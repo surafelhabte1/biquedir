@@ -1,0 +1,32 @@
+{
+  "name": "@biquedir/database",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prisma:generate": "prisma generate --schema=prisma/schema.prisma --config=prisma7.config.ts",
+    "prisma:format": "prisma format --schema=prisma/schema.prisma --config=prisma7.config.ts",
+    "prisma:validate": "prisma validate --schema=prisma/schema.prisma --config=prisma7.config.ts",
+    "prisma:migrate": "prisma migrate dev --schema=prisma/schema.prisma --config=prisma7.config.ts",
+    "prisma:deploy": "prisma migrate deploy --schema=prisma/schema.prisma --config=prisma7.config.ts",
+    "prisma:status": "prisma migrate status --schema=prisma/schema.prisma --config=prisma7.config.ts",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "typecheck:test": "tsc --project tsconfig.test.json --noEmit",
+    "verify:runtime": "tsx test/runtime-rls-verification.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.3",
+    "@types/pg": "^8.23.1",
+    "dotenv": "^17",
+    "prisma": "^7",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

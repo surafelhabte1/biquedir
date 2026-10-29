@@ -1,0 +1,130 @@
+import { spawnSync, spawn } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const mode = process.argv[2];
+if (existsSync(resolve(root, '.env'))) process.loadEnvFile(resolve(root, '.env'));
+function run(cmd, args, options = {}) {
+  const result = spawnSync(cmd, args, {cwd: root, env: process.env, stdio: 'inherit', windowsHide: true, ...options});
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw Error(`${cmd} ${args.join(' ')} failed (${result.status})`);
+  return result.stdout?.toString().trim();
+}
+function pnpm(args, options) {
+  if (process.env.npm_execpath) return run(process.execPath, [process.env.npm_execpath, ...args], options);
+  return run(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', args, {...options, shell: process.platform === 'win32'});
+}
+const ts = (dir, file) => pnpm(['--dir', dir, 'exec', 'tsx', file]);
+function assertDisposable() {
+  for (const key of ['DATABASE_URL', 'DIRECT_URL']) {
+    const url = new URL(process.env[key] ?? '');
+    if (!['localhost', '127.0.0.1'].includes(url.hostname) || url.pathname !== '/biquedir_handover') throw Error('Database tests require a local disposable database named biquedir_handover.');
+  }
+  if (new URL(process.env.DATABASE_URL).username !== 'biquedir_app') throw Error('Restricted runtime role required.');
+  if (!/^biquedir-handover-[a-f0-9]+$/.test(process.env.BIQUEDIR_TEST_CONTAINER ?? '')) throw Error('Use the isolated verify:disposable runner.');
+}
+function sql(text, vars = []) {
+  assertDisposable();
+  return run('docker', ['exec', '-i', process.env.BIQUEDIR_TEST_CONTAINER, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', 'biquedir', '-d', 'biquedir_handover', ...vars], {input: text, stdio: ['pipe','inherit','inherit']});
+}
+const sqlFile = (path, vars) => sql(readFileSync(resolve(root, path), 'utf8'), vars);
+async function suite() {
+  assertDisposable();
+  const expected = '57cfd3271d7a340d8da1374ae0a72a47e2f0ed146006f0b25650d1938cf631c4';
+  for (const path of ['packages/database/sql/baseline/schema.sql','packages/database/prisma/migrations/0001_initial_baseline/migration.sql']) {
+    if (createHash('sha256').update(readFileSync(resolve(root,path))).digest('hex') !== expected) throw Error(`Frozen baseline changed: ${path}`);
+  }
+  pnpm(['--filter','@biquedir/database','prisma:deploy']);
+  pnpm(['--filter','@biquedir/database','prisma:status']);
+  sqlFile('infra/scripts/database/Provision-BiquedirAppRole.sql');
+  sqlFile('packages/database/sql/verification/verify.sql');
+  sqlFile('packages/database/sql/verification/verify-rls.sql');
+  ts('packages/database','test/runtime-rls-verification.ts');
+  for (const [label, setup, cleanup, test] of [
+    ['tenant','setupsql','cleanupsql','tenant-context-verification.ts'],
+    ['authorization','setup','cleanup','authorization-verification.ts']]) {
+    try { sqlFile(`tools/scripts/fixtures/${label}-${setup}.sql`); ts('packages/database',`../auth/test/${test}`); }
+    finally { sqlFile(`tools/scripts/fixtures/${label}-${cleanup}.sql`); }
+  }
+  ts('packages/database','../auth/test/better-auth-persistence-verification.ts');
+  try {
+    sqlFile('tools/scripts/fixtures/request-preclean.sql');
+    const output = pnpm(['--dir','apps/api','exec','tsx','test/e2e/handover-auth-bootstrap.ts'], {stdio: ['ignore','pipe','inherit']});
+    const id = output.match(/AUTH_USER_ID=([a-f0-9-]{36})/)?.[1];
+    if (!id) throw Error('Missing Better Auth fixture identity');
+    sqlFile('tools/scripts/fixtures/request-setup.sql',['-v',`auth_user_id=${id}`]);
+    ts('apps/api','test/e2e/auth-boundary-verification.ts');
+  } finally { sqlFile('tools/scripts/fixtures/request-cleanup.sql'); }
+  ts('packages/database','test/pretenant-context-verification.ts');
+  for (const file of ['workspace-resolution','selected-context','person','edir','equb-core','equb-participation','domain-coexistence']) ts('apps/api',`test/e2e/${file}-verification.ts`);
+  await startup();
+}
+async function startup() {
+  const children = [];
+  const start = (dir, args, env = {}) => {
+    const child = spawn(process.execPath,args,{cwd:resolve(root,dir),env:{...process.env,...env},stdio:'inherit',windowsHide:true});
+    children.push(child); return child;
+  };
+  const wait = async (url, child) => {
+    for (let i=0;i<120;i++) {
+      if (child.exitCode !== null) throw Error('Startup process exited');
+      try { const res=await fetch(url); if(res.ok) return res; } catch {}
+      await new Promise(r=>setTimeout(r,500));
+    }
+    throw Error(`Startup timeout: ${url}`);
+  };
+  try {
+    const api=start('apps/api',['--import','tsx','src/main.ts'],{PORT:'3210',BETTER_AUTH_URL:'http://localhost:3210'});
+    await wait('http://localhost:3210/api/auth/get-session',api);
+    const { createRequire } = await import('node:module');
+    const req=createRequire(resolve(root,'apps/web/package.json'));
+    const web=start('apps/web',[req.resolve('next/dist/bin/next'),'start','--port','3211'],{BIQUEDIR_API_ORIGIN:'http://localhost:3210',NODE_ENV:'production'});
+    await wait('http://localhost:3211/login',web);
+    console.log('[PASS] API auth endpoint and production frontend login startup');
+  } finally {
+    for(const child of children) if(child.exitCode===null) child.kill();
+    await Promise.all(children.map(child => child.exitCode!==null ? Promise.resolve() : new Promise(r=>child.once('exit',r))));
+  }
+}
+async function disposable() {
+  const name='biquedir-handover-'+randomBytes(5).toString('hex');
+  const password=randomBytes(24).toString('hex');
+  const env={...process.env,POSTGRES_PASSWORD:password};
+  run('docker',['run','--detach','--name',name,'--publish','127.0.0.1::5432','--env','POSTGRES_PASSWORD','--env','POSTGRES_USER=biquedir','--env','POSTGRES_DB=biquedir_handover','postgres:16'],{env});
+  try {
+    process.env.BIQUEDIR_TEST_CONTAINER=name;
+    for(let i=0;i<90;i++) {
+      const ready=spawnSync('docker',['exec',name,'pg_isready','-U','biquedir','-d','biquedir_handover'],{stdio:'ignore',windowsHide:true});
+      if(ready.status===0) break;
+      if(i===89) throw Error('Disposable PostgreSQL startup timeout');
+      await new Promise(r=>setTimeout(r,500));
+    }
+    const port=run('docker',['port',name,'5432/tcp'],{stdio:['ignore','pipe','inherit']}).split(':').at(-1);
+    process.env.DIRECT_URL=`postgresql://biquedir:${password}@127.0.0.1:${port}/biquedir_handover`;
+    process.env.DATABASE_URL=`postgresql://biquedir_app:${password}@127.0.0.1:${port}/biquedir_handover`;
+    process.env.BETTER_AUTH_SECRET=randomBytes(32).toString('hex');
+    process.env.BETTER_AUTH_URL='http://localhost:3000';
+    process.env.BETTER_AUTH_TRUSTED_WEB_ORIGIN='http://localhost:3001';
+    process.env.NODE_ENV='development';
+    sql(`CREATE ROLE biquedir_app LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;`);
+    await suite();
+  } finally {
+    run('docker',['stop',name]);
+    console.log(`Disposable container retained stopped for review: ${name}. Remove only after approval.`);
+  }
+}
+try {
+  if(mode==='disposable') await disposable();
+  else if(mode==='integration') await suite();
+  else if(mode==='startup') { assertDisposable(); await startup(); }
+  else if(mode==='unit') {
+    pnpm(['--filter','@biquedir/web','test']);
+    run(process.execPath,['--experimental-strip-types','packages/validation/test/shared-validation-verification.mjs']);
+  } else if(mode==='dev') {
+    const target=process.argv[3];
+    if(!['api','web'].includes(target)) throw Error('Expected api or web');
+    pnpm(['--filter',`@biquedir/${target}`,'dev']);
+  } else throw Error(`Unknown command: ${mode}`);
+} catch(error) { console.error(error); process.exitCode=1; }

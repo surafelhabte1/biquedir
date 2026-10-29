@@ -1,0 +1,23 @@
+{
+  "name": "@biquedir/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./shared": "./src/shared/index.ts",
+    "./platform": "./src/platform/index.ts",
+    "./audit-trust": "./src/audit-trust/index.ts",
+    "./communication": "./src/communication/index.ts",
+    "./edir": "./src/edir/index.ts",
+    "./equb": "./src/equb/index.ts",
+    "./finance": "./src/finance/index.ts",
+    "./reporting": "./src/reporting/index.ts",
+    "./sync": "./src/sync/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

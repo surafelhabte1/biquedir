@@ -1,0 +1,23 @@
+{
+    "name":  "@biquedir/auth",
+    "private":  true,
+    "type":  "module",
+    "exports":  {
+                    ".":  "./src/index.ts",
+                    "./authentication":  "./src/authentication/index.ts",
+                    "./authorization":  "./src/authorization/index.ts",
+                    "./permissions":  "./src/permissions/index.ts",
+                    "./tenant-context":  "./src/tenant-context/index.ts"
+                },
+    "scripts":  {
+                    "typecheck":  "tsc --project tsconfig.json --noEmit"
+                },
+    "dependencies":  {
+                         "@biquedir/contracts": "workspace:*",
+                         "@biquedir/database":  "workspace:*",
+                         "better-auth":  "1.7.7"
+                     },
+    "devDependencies":  {
+                            "typescript":  "^7.0.2"
+                        }
+}

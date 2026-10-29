@@ -1,0 +1,252 @@
+import { randomUUID } from "node:crypto";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
+import {
+  withTenantTransaction,
+  Prisma,
+  type TenantTransaction,
+} from "@biquedir/database";
+import { PlatformValidation, SharedValidation } from "@biquedir/validation";
+import type { PersonIdentity, PersonLookupResult } from "@biquedir/contracts";
+import {
+  AuthenticationRequiredError,
+  resolveAuthorizedRequest,
+} from "../identity-access/authenticated-request.js";
+
+const personFields = {
+  personId: true,
+  givenName: true,
+  fatherName: true,
+  grandfatherName: true,
+  displayName: true,
+  phone: true,
+  email: true,
+  identityType: true,
+  identityValue: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export class PersonService {
+  private async operation<T>(
+    headers: Headers,
+    tenantId: string,
+    permissionCode: "PERSON_READ" | "PERSON_CREATE",
+    work: (
+      tx: TenantTransaction,
+      actorId: string,
+      authorizedTenantId: string,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const now = new Date();
+    const request = { permissionCode, domainScope: "SHARED" as const };
+    try {
+      const resolved = await resolveAuthorizedRequest(
+        headers,
+        tenantId,
+        request,
+        now,
+      );
+      return await withTenantTransaction(
+        resolved.tenant.tenantId,
+        async (tx) => {
+          const user = await tx.platformUserAccount.findUnique({
+            where: { userId: resolved.tenant.userId },
+            select: { accountStatus: true, authUserId: true },
+          });
+          if (
+            user?.accountStatus !== "ACTIVE" ||
+            user.authUserId !== resolved.authUserId
+          )
+            throw new Permissions.AuthorizationDeniedError();
+          const tenant = await tx.platformTenant.findFirst({
+            where: {
+              tenantId: resolved.tenant.tenantId,
+              lifecycleStatus: "ACTIVE",
+            },
+            select: { tenantId: true },
+          });
+          if (!tenant) throw new Permissions.AuthorizationDeniedError();
+          await Authorization.authorizeTenantOperation(
+            resolved.tenant,
+            request,
+            now,
+            tx,
+          );
+          return work(tx, resolved.tenant.userId, resolved.tenant.tenantId);
+        },
+      );
+    } catch (error) {
+      if (error instanceof AuthenticationRequiredError)
+        throw new UnauthorizedException();
+      if (
+        error instanceof Permissions.AuthorizationDeniedError ||
+        error instanceof TenantContext.TenantContextResolutionError
+      )
+        throw new ForbiddenException();
+      throw error;
+    }
+  }
+
+  async retrieve(
+    headers: Headers,
+    tenantId: string,
+    personId: string,
+  ): Promise<PersonIdentity> {
+    return this.operation(
+      headers,
+      tenantId,
+      "PERSON_READ",
+      async (tx, _actor, authorizedTenantId) => {
+        if (!SharedValidation.UuidSchema.safeParse(personId).success)
+          throw new BadRequestException();
+        const person = await tx.platformPerson.findFirst({
+          where: { tenantId: authorizedTenantId, personId },
+          select: personFields,
+        });
+        if (!person) throw new NotFoundException();
+        return this.identity(person);
+      },
+    );
+  }
+
+  async lookup(
+    headers: Headers,
+    tenantId: string,
+    input: unknown,
+  ): Promise<PersonLookupResult> {
+    return this.operation(
+      headers,
+      tenantId,
+      "PERSON_READ",
+      async (tx, _actor, authorizedTenantId) => {
+        const parsed = PlatformValidation.PersonLookupSchema.safeParse(input);
+        if (!parsed.success) throw new BadRequestException();
+        const value = parsed.data;
+        const conditions: Prisma.PlatformPersonWhereInput[] = [];
+        if (value.name) {
+          const literalName = value.name.replace(/[\\%_]/g, "\\$&");
+          conditions.push({
+            OR: [
+              "givenName",
+              "fatherName",
+              "grandfatherName",
+              "displayName",
+            ].map((field) => ({
+              [field]: { contains: literalName, mode: "insensitive" },
+            })),
+          });
+        }
+        if (value.phone) conditions.push({ phone: value.phone });
+        if (value.email)
+          conditions.push({
+            email: { equals: value.email, mode: "insensitive" },
+          });
+        if (value.identityType && value.identityValue) {
+          // SQL normalization also covers legacy records containing surrounding spaces.
+          const matches = await tx.$queryRaw<
+            { person_id: string }[]
+          >`SELECT person_id FROM platform.person WHERE tenant_id=${authorizedTenantId}::uuid AND btrim(identity_type, ' ')=${value.identityType} AND btrim(identity_value, ' ')=${value.identityValue} LIMIT 21`;
+          conditions.push({
+            personId: { in: matches.map((row) => row.person_id) },
+          });
+        }
+        const rows = await tx.platformPerson.findMany({
+          where: { tenantId: authorizedTenantId, AND: conditions },
+          orderBy: { personId: "asc" },
+          take: value.limit + 1,
+          select: {
+            personId: true,
+            givenName: true,
+            fatherName: true,
+            grandfatherName: true,
+            displayName: true,
+          },
+        });
+        return {
+          candidates: rows
+            .slice(0, value.limit)
+            .map((row) => ({
+              personId: row.personId,
+              givenName: row.givenName,
+              fatherName: row.fatherName ?? undefined,
+              grandfatherName: row.grandfatherName ?? undefined,
+              displayName: row.displayName ?? undefined,
+            })),
+          hasMore: rows.length > value.limit,
+        };
+      },
+    );
+  }
+
+  async create(
+    headers: Headers,
+    tenantId: string,
+    input: unknown,
+  ): Promise<PersonIdentity> {
+    return this.operation(
+      headers,
+      tenantId,
+      "PERSON_CREATE",
+      async (tx, actorId, authorizedTenantId) => {
+        const parsed = PlatformValidation.CreatePersonSchema.safeParse(input);
+        if (!parsed.success) throw new BadRequestException();
+        const person = await tx.platformPerson
+          .create({
+            data: {
+              ...parsed.data,
+              tenantId: authorizedTenantId,
+              status: "ACTIVE",
+            },
+            select: personFields,
+          })
+          .catch((error) => {
+            if (
+              error instanceof Prisma.PrismaClientKnownRequestError &&
+              error.code === "P2002"
+            )
+              throw new ConflictException("Person identifier already exists.");
+            throw error;
+          });
+        await tx.auditAuditEvent.create({
+          data: {
+            tenantId: authorizedTenantId,
+            actorUserId: actorId,
+            effectiveActorUserId: actorId,
+            domain: "SHARED",
+            resourceType: "PERSON",
+            resourceId: person.personId,
+            action: "PERSON_CREATED",
+            correlationId: randomUUID(),
+            contextJson: {},
+          },
+        });
+        return this.identity(person);
+      },
+    );
+  }
+
+  private identity(
+    person: Prisma.PlatformPersonGetPayload<{ select: typeof personFields }>,
+  ): PersonIdentity {
+    return {
+      ...person,
+      fatherName: person.fatherName ?? undefined,
+      grandfatherName: person.grandfatherName ?? undefined,
+      displayName: person.displayName ?? undefined,
+      phone: person.phone ?? undefined,
+      email: person.email ?? undefined,
+      identityType: person.identityType ?? undefined,
+      identityValue: person.identityValue ?? undefined,
+      createdAt: person.createdAt.toISOString(),
+      updatedAt: person.updatedAt.toISOString(),
+    };
+  }
+}

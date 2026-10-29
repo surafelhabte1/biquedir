@@ -1,0 +1,23 @@
+{
+    "name":  "@biquedir/validation",
+    "private":  true,
+    "type":  "module",
+    "exports":  {
+                    ".":  "./src/index.ts",
+                    "./platform":  "./src/platform/index.ts",
+                    "./edir":  "./src/edir/index.ts",
+                    "./equb":  "./src/equb/index.ts",
+                    "./finance":  "./src/finance/index.ts",
+                    "./sync":  "./src/sync/index.ts",
+                    "./shared":  "./src/shared/index.ts"
+                },
+    "scripts":  {
+                    "typecheck":  "tsc --project tsconfig.json --noEmit"
+                },
+    "dependencies":  {
+                         "zod":  "^4"
+                     },
+    "devDependencies":  {
+                            "typescript":  "^7.0.2"
+                        }
+}

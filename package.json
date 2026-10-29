@@ -1,0 +1,21 @@
+{
+  "name": "biquedir",
+  "private": true,
+  "packageManager": "pnpm@11.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "node tools/scripts/run.mjs dev api",
+    "dev:web": "node tools/scripts/run.mjs dev web",
+    "build": "pnpm --filter @biquedir/web build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "node tools/scripts/run.mjs unit",
+    "db:generate": "pnpm --filter @biquedir/database prisma:generate",
+    "db:migrate": "pnpm --filter @biquedir/database prisma:migrate",
+    "db:deploy": "pnpm --filter @biquedir/database prisma:deploy",
+    "verify:disposable": "node tools/scripts/run.mjs disposable",
+    "verify:integration": "node tools/scripts/run.mjs integration",
+    "verify:foundation": "pnpm typecheck && pnpm test && pnpm build && pnpm verify:disposable"
+  }
+}

@@ -1,0 +1,48 @@
+/**
+ * Domain contract boundary.
+ *
+ * Contracts are added here only when the corresponding application
+ * capability is implemented. This package must not depend on Prisma
+ * or on another business domain's contracts.
+ */
+export interface RegistrationRules {
+  membership: { initialStatus: "ACTIVE"; memberNumberAssignment: "MANUAL" | "SYSTEM_SEQUENTIAL"; memberNumberUniqueness: "WORKSPACE"; joiningDateRequired: true };
+}
+export interface Workspace {
+  workspaceId: string; name: string; status: string;
+  rule: { version: number; effectiveFrom: string; status: string; payload: RegistrationRules } | null;
+}
+export interface Membership {
+  membershipId: string; workspaceId: string; personId: string; memberNumber: string; status: string; joinDate: string;
+  person: { givenName: string; fatherName: string | null; grandfatherName: string | null; displayName: string | null };
+}
+export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
+/** Presentation hints only: never substitute for fresh operation authorization. */
+export interface AvailableActions {
+  readBylaws: boolean; manageBylaws: boolean;
+  readFamily: boolean; manageFamily: boolean;
+  readWorkspaces: boolean; establish: boolean; configure: boolean; readMembers: boolean;
+  register: boolean; findPerson: boolean; createPerson: boolean;
+}
+export type FamilyType = "SPOUSE" | "CHILD" | "FATHER" | "MOTHER";
+export interface FamilyRelationship {
+  relationshipId: string; membershipId: string; relatedPersonId: string; relationshipType: string;
+  effectiveFrom: string; effectiveTo: string | null; status: string;
+  person: Membership["person"];
+}
+export interface FamilyPage { relationships: FamilyRelationship[]; hasMore: boolean; nextCursor: string | null }
+export interface FamilyDetail extends FamilyRelationship {
+  history: { status: string; effectiveFrom: string; effectiveTo: string | null; recordedAt: string }[];
+}
+export interface BylawSummary {
+  bylawVersionId: string; workspaceId: string; version: number; revision: number; title: string;
+  status: "DRAFT" | "EFFECTIVE" | "SUPERSEDED";
+  adoptionDate: string | null; effectiveFrom: string | null; effectiveTo: string | null;
+  createdByUserId: string; adoptedByUserId: string | null; createdAt: string; updatedAt: string;
+}
+export interface BylawPage { versions: BylawSummary[]; current: BylawSummary | null; hasMore: boolean; nextCursor: string | null }
+export interface BylawDetail extends BylawSummary {
+  body: string;
+  history: { action: string; revision: number; actorUserId: string; recordedAt: string }[];
+  historyHasMore: boolean;
+}

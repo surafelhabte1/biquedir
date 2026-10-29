@@ -1,0 +1,1834 @@
+// BIQUEDIR Prisma ORM 7 application schema
+// PostgreSQL DDL remains authoritative for RLS, triggers, CHECK constraints, partial indexes,
+// cross-domain validation, aggregate/tenant integrity triggers, append-only enforcement,
+// deferred constraints and other PostgreSQL-specific enforcement.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["auth", "platform", "edir", "equb", "finance", "comms", "records", "sync", "audit"]
+}
+
+model PlatformTenant {
+  tenantId                                  String                            @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_id") @db.Uuid
+  tenantCode                                String                            @unique @map("tenant_code")
+  name                                      String
+  lifecycleStatus                           String                            @default("PROVISIONING") @map("lifecycle_status")
+  locale                                    String                            @default("en-ET")
+  timezone                                  String                            @default("Africa/Addis_Ababa")
+  createdAt                                 DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                 DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  platformtenantproductaccessByTenantId     PlatformTenantProductAccess[]     @relation("PlatformTenantProductAccess_tenantId")
+  platformpersonByTenantId                  PlatformPerson[]                  @relation("PlatformPerson_tenantId")
+  platformtenantaccessByTenantId            PlatformTenantAccess[]            @relation("PlatformTenantAccess_tenantId")
+  platformroleByTenantId                    PlatformRole[]                    @relation("PlatformRole_tenantId")
+  platformroleassignmentByTenantId          PlatformRoleAssignment[]          @relation("PlatformRoleAssignment_tenantId")
+  platformdeviceByTenantId                  PlatformDevice[]                  @relation("PlatformDevice_tenantId")
+  platformsupportcaseByTenantId             PlatformSupportCase[]             @relation("PlatformSupportCase_tenantId")
+  platformsupportaccessgrantByTenantId      PlatformSupportAccessGrant[]      @relation("PlatformSupportAccessGrant_tenantId")
+  financeobligationidentityByTenantId       FinanceObligationIdentity[]       @relation("FinanceObligationIdentity_tenantId")
+  financecollectionreferenceByTenantId      FinanceCollectionReference[]      @relation("FinanceCollectionReference_tenantId")
+  edirworkspaceByTenantId                   EdirWorkspace[]                   @relation("EdirWorkspace_tenantId")
+  edirruleversionByTenantId                 EdirRuleVersion[]                 @relation("EdirRuleVersion_tenantId")
+  edirmembershipByTenantId                  EdirMembership[]                  @relation("EdirMembership_tenantId")
+  edirmembershiphistoryByTenantId           EdirMembershipHistory[]           @relation("EdirMembershipHistory_tenantId")
+  edirrelationshipByTenantId                EdirRelationship[]                @relation("EdirRelationship_tenantId")
+  edircontributionobligationByTenantId      EdirContributionObligation[]      @relation("EdirContributionObligation_tenantId")
+  edirpenaltyByTenantId                     EdirPenalty[]                     @relation("EdirPenalty_tenantId")
+  edirexemptionByTenantId                   EdirExemption[]                   @relation("EdirExemption_tenantId")
+  edirmeetingByTenantId                     EdirMeeting[]                     @relation("EdirMeeting_tenantId")
+  edirattendanceByTenantId                  EdirAttendance[]                  @relation("EdirAttendance_tenantId")
+  edirgovernancedecisionByTenantId          EdirGovernanceDecision[]          @relation("EdirGovernanceDecision_tenantId")
+  edircommitteeByTenantId                   EdirCommittee[]                   @relation("EdirCommittee_tenantId")
+  edirofficeholderassignmentByTenantId      EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_tenantId")
+  edirdeatheventByTenantId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_tenantId")
+  edirtirumbaeventByTenantId                EdirTirumbaEvent[]                @relation("EdirTirumbaEvent_tenantId")
+  edirbenefitruleByTenantId                 EdirBenefitRule[]                 @relation("EdirBenefitRule_tenantId")
+  edirbenefitcaseByTenantId                 EdirBenefitCase[]                 @relation("EdirBenefitCase_tenantId")
+  edirbenefitapprovalByTenantId             EdirBenefitApproval[]             @relation("EdirBenefitApproval_tenantId")
+  edirbenefitfulfillmentByTenantId          EdirBenefitFulfillment[]          @relation("EdirBenefitFulfillment_tenantId")
+  edirhistoricalregisterentryByTenantId     EdirHistoricalRegisterEntry[]     @relation("EdirHistoricalRegisterEntry_tenantId")
+  equbworkspaceByTenantId                   EqubWorkspace[]                   @relation("EqubWorkspace_tenantId")
+  equbtemplateByTenantId                    EqubTemplate[]                    @relation("EqubTemplate_tenantId")
+  equbcycleByTenantId                       EqubCycle[]                       @relation("EqubCycle_tenantId")
+  equbcyclerulesnapshotByTenantId           EqubCycleRuleSnapshot[]           @relation("EqubCycleRuleSnapshot_tenantId")
+  equbcycleparticipationByTenantId          EqubCycleParticipation[]          @relation("EqubCycleParticipation_tenantId")
+  equbparticipationhistoryByTenantId        EqubParticipationHistory[]        @relation("EqubParticipationHistory_tenantId")
+  equbcontributionscheduleitemByTenantId    EqubContributionScheduleItem[]    @relation("EqubContributionScheduleItem_tenantId")
+  equbsessionByTenantId                     EqubSession[]                     @relation("EqubSession_tenantId")
+  equbattendanceByTenantId                  EqubAttendance[]                  @relation("EqubAttendance_tenantId")
+  equbhospitalitycontributionByTenantId     EqubHospitalityContribution[]     @relation("EqubHospitalityContribution_tenantId")
+  equbselectionresultByTenantId             EqubSelectionResult[]             @relation("EqubSelectionResult_tenantId")
+  equbturnassignmentByTenantId              EqubTurnAssignment[]              @relation("EqubTurnAssignment_tenantId")
+  equbpayoutauthorizationByTenantId         EqubPayoutAuthorization[]         @relation("EqubPayoutAuthorization_tenantId")
+  equbpayoutfulfillmentByTenantId           EqubPayoutFulfillment[]           @relation("EqubPayoutFulfillment_tenantId")
+  equbcyclereconciliationByTenantId         EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_tenantId")
+  financepaymentByTenantId                  FinancePayment[]                  @relation("FinancePayment_tenantId")
+  financepaymentallocationByTenantId        FinancePaymentAllocation[]        @relation("FinancePaymentAllocation_tenantId")
+  financepaymentevidenceByTenantId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_tenantId")
+  financereceiptByTenantId                  FinanceReceipt[]                  @relation("FinanceReceipt_tenantId")
+  financecollectionreconciliationByTenantId FinanceCollectionReconciliation[] @relation("FinanceCollectionReconciliation_tenantId")
+  financefinancialadjustmentByTenantId      FinanceFinancialAdjustment[]      @relation("FinanceFinancialAdjustment_tenantId")
+  recordsfileobjectByTenantId               RecordsFileObject[]               @relation("RecordsFileObject_tenantId")
+  recordsfileassociationByTenantId          RecordsFileAssociation[]          @relation("RecordsFileAssociation_tenantId")
+  commscommunicationeventByTenantId         CommsCommunicationEvent[]         @relation("CommsCommunicationEvent_tenantId")
+  commsrecipientsnapshotByTenantId          CommsRecipientSnapshot[]          @relation("CommsRecipientSnapshot_tenantId")
+  commsdeliveryattemptByTenantId            CommsDeliveryAttempt[]            @relation("CommsDeliveryAttempt_tenantId")
+  commsacknowledgementByTenantId            CommsAcknowledgement[]            @relation("CommsAcknowledgement_tenantId")
+  commsnotificationpreferenceByTenantId     CommsNotificationPreference[]     @relation("CommsNotificationPreference_tenantId")
+  recordsimportbatchByTenantId              RecordsImportBatch[]              @relation("RecordsImportBatch_tenantId")
+  recordssourcerecordByTenantId             RecordsSourceRecord[]             @relation("RecordsSourceRecord_tenantId")
+  recordsimportedfactByTenantId             RecordsImportedFact[]             @relation("RecordsImportedFact_tenantId")
+  recordsverificationrecordByTenantId       RecordsVerificationRecord[]       @relation("RecordsVerificationRecord_tenantId")
+  recordsimportcorrectionByTenantId         RecordsImportCorrection[]         @relation("RecordsImportCorrection_tenantId")
+  recordsduplicatecandidateByTenantId       RecordsDuplicateCandidate[]       @relation("RecordsDuplicateCandidate_tenantId")
+  syncdevicedatascopeByTenantId             SyncDeviceDataScope[]             @relation("SyncDeviceDataScope_tenantId")
+  syncsyncoperationByTenantId               SyncSyncOperation[]               @relation("SyncSyncOperation_tenantId")
+  syncidempotencyrecordByTenantId           SyncIdempotencyRecord[]           @relation("SyncIdempotencyRecord_tenantId")
+  syncsyncconflictByTenantId                SyncSyncConflict[]                @relation("SyncSyncConflict_tenantId")
+  syncconflictresolutionByTenantId          SyncConflictResolution[]          @relation("SyncConflictResolution_tenantId")
+  syncsynccursorByTenantId                  SyncSyncCursor[]                  @relation("SyncSyncCursor_tenantId")
+  auditauditeventByTenantId                 AuditAuditEvent[]                 @relation("AuditAuditEvent_tenantId")
+  audittrusteventByTenantId                 AuditTrustEvent[]                 @relation("AuditTrustEvent_tenantId")
+  auditauditaccessrecordByTenantId          AuditAuditAccessRecord[]          @relation("AuditAuditAccessRecord_tenantId")
+
+  @@map("tenant")
+  @@schema("platform")
+}
+
+model PlatformTenantProductAccess {
+  tenantProductAccessId String         @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_product_access_id") @db.Uuid
+  tenantId              String         @map("tenant_id") @db.Uuid
+  productCode           String         @map("product_code")
+  enabled               Boolean        @default(true)
+  edirWorkspaceCapacity Int?           @map("edir_workspace_capacity")
+  effectiveFrom         DateTime       @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo           DateTime?      @map("effective_to") @db.Timestamptz(6)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant @relation("PlatformTenantProductAccess_tenantId", fields: [tenantId], references: [tenantId])
+
+  @@map("tenant_product_access")
+  @@schema("platform")
+}
+
+model PlatformPerson {
+  personId                              String                        @id @default(dbgenerated("gen_random_uuid()")) @map("person_id") @db.Uuid
+  tenantId                              String                        @map("tenant_id") @db.Uuid
+  givenName                             String                        @map("given_name")
+  fatherName                            String?                       @map("father_name")
+  grandfatherName                       String?                       @map("grandfather_name")
+  displayName                           String?                       @map("display_name")
+  phone                                 String?
+  email                                 String?
+  identityType                          String?                       @map("identity_type")
+  identityValue                         String?                       @map("identity_value")
+  status                                String                        @default("ACTIVE")
+  createdAt                             DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                             DateTime                      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef                             PlatformTenant                @relation("PlatformPerson_tenantId", fields: [tenantId], references: [tenantId])
+  edirmembershipByPersonId              EdirMembership[]              @relation("EdirMembership_personId")
+  edirrelationshipByRelatedPersonId     EdirRelationship[]            @relation("EdirRelationship_relatedPersonId")
+  edirofficeholderassignmentByPersonId  EdirOfficeHolderAssignment[]  @relation("EdirOfficeHolderAssignment_personId")
+  edirdeatheventBySubjectPersonId       EdirDeathEvent[]              @relation("EdirDeathEvent_subjectPersonId")
+  equbcycleparticipationByPersonId      EqubCycleParticipation[]      @relation("EqubCycleParticipation_personId")
+  financepaymentByPayerPersonId         FinancePayment[]              @relation("FinancePayment_payerPersonId")
+  commsrecipientsnapshotByPersonId      CommsRecipientSnapshot[]      @relation("CommsRecipientSnapshot_personId")
+  commsnotificationpreferenceByPersonId CommsNotificationPreference[] @relation("CommsNotificationPreference_personId")
+  platformtenantaccessByPersonId        PlatformTenantAccess[]        @relation("PlatformTenantAccess_personId")
+
+  @@index([tenantId, givenName, fatherName], map: "ix_person_tenant_name")
+  @@map("person")
+  @@schema("platform")
+}
+
+model PlatformUserAccount {
+  bylawCreated                                      EdirBylawVersion[]                @relation("BylawCreator")
+  bylawAdopted                                      EdirBylawVersion[]                @relation("BylawAdopter")
+  bylawHistory                                      EdirBylawHistory[]                @relation("BylawHistoryActor")
+  familyHistory                                     EdirRelationshipHistory[]         @relation("EdirRelationshipHistory_actorUserId")
+  userId                                            String                            @id @default(dbgenerated("gen_random_uuid()")) @map("user_id") @db.Uuid
+  authUserId                                        String?                           @unique @map("auth_user_id") @db.Uuid
+  loginIdentifier                                   String                            @unique @map("login_identifier")
+  passwordHash                                      String?                           @map("password_hash")
+  accountStatus                                     String                            @default("ACTIVE") @map("account_status")
+  lastLoginAt                                       DateTime?                         @map("last_login_at") @db.Timestamptz(6)
+  createdAt                                         DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                         DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  authUser                                          AuthUser?                         @relation("AuthUser_PlatformUserAccount", fields: [authUserId], references: [id], onDelete: Restrict)
+  platformtenantaccessByUserId                      PlatformTenantAccess[]            @relation("PlatformTenantAccess_userId")
+  platformtenantaccessByGrantedByUserId             PlatformTenantAccess[]            @relation("PlatformTenantAccess_grantedByUserId")
+  platformtenantaccessByRevokedByUserId             PlatformTenantAccess[]            @relation("PlatformTenantAccess_revokedByUserId")
+  platformroleassignmentByUserId                    PlatformRoleAssignment[]          @relation("PlatformRoleAssignment_userId")
+  platformroleassignmentByAssignedByUserId          PlatformRoleAssignment[]          @relation("PlatformRoleAssignment_assignedByUserId")
+  platformdeviceByRegisteredUserId                  PlatformDevice[]                  @relation("PlatformDevice_registeredUserId")
+  platformsupportcaseByRequestedByUserId            PlatformSupportCase[]             @relation("PlatformSupportCase_requestedByUserId")
+  platformsupportcaseByApprovedByUserId             PlatformSupportCase[]             @relation("PlatformSupportCase_approvedByUserId")
+  platformsupportaccessgrantByOperatorUserId        PlatformSupportAccessGrant[]      @relation("PlatformSupportAccessGrant_operatorUserId")
+  platformsupportaccessgrantByRevokedByUserId       PlatformSupportAccessGrant[]      @relation("PlatformSupportAccessGrant_revokedByUserId")
+  edirruleversionByCreatedByUserId                  EdirRuleVersion[]                 @relation("EdirRuleVersion_createdByUserId")
+  edirmembershiphistoryByChangedByUserId            EdirMembershipHistory[]           @relation("EdirMembershipHistory_changedByUserId")
+  edirrelationshipByVerifiedByUserId                EdirRelationship[]                @relation("EdirRelationship_verifiedByUserId")
+  edirexemptionByApprovedByUserId                   EdirExemption[]                   @relation("EdirExemption_approvedByUserId")
+  edirgovernancedecisionByRecordedByUserId          EdirGovernanceDecision[]          @relation("EdirGovernanceDecision_recordedByUserId")
+  edirofficeholderassignmentByAppointedByUserId     EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_appointedByUserId")
+  edirdeatheventByReportedByUserId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_reportedByUserId")
+  edirdeatheventByVerifiedByUserId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_verifiedByUserId")
+  edirtirumbaeventByCreatedByUserId                 EdirTirumbaEvent[]                @relation("EdirTirumbaEvent_createdByUserId")
+  edirbenefitapprovalByApproverUserId               EdirBenefitApproval[]             @relation("EdirBenefitApproval_approverUserId")
+  equbparticipationhistoryByChangedByUserId         EqubParticipationHistory[]        @relation("EqubParticipationHistory_changedByUserId")
+  equbselectionresultByRecordedByUserId             EqubSelectionResult[]             @relation("EqubSelectionResult_recordedByUserId")
+  equbselectionresultByApprovedByUserId             EqubSelectionResult[]             @relation("EqubSelectionResult_approvedByUserId")
+  equbpayoutauthorizationByApproverUserId           EqubPayoutAuthorization[]         @relation("EqubPayoutAuthorization_approverUserId")
+  equbcyclereconciliationByClosedByUserId           EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_closedByUserId")
+  financepaymentByRecordedByUserId                  FinancePayment[]                  @relation("FinancePayment_recordedByUserId")
+  financepaymentevidenceByCapturedByUserId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_capturedByUserId")
+  financecollectionreconciliationByResolvedByUserId FinanceCollectionReconciliation[] @relation("FinanceCollectionReconciliation_resolvedByUserId")
+  financefinancialadjustmentByActorUserId           FinanceFinancialAdjustment[]      @relation("FinanceFinancialAdjustment_actorUserId")
+  recordsfileobjectByCreatedByUserId                RecordsFileObject[]               @relation("RecordsFileObject_createdByUserId")
+  commscommunicationeventByCreatedByUserId          CommsCommunicationEvent[]         @relation("CommsCommunicationEvent_createdByUserId")
+  commsnotificationpreferenceByUserId               CommsNotificationPreference[]     @relation("CommsNotificationPreference_userId")
+  recordsimportbatchByOperatorUserId                RecordsImportBatch[]              @relation("RecordsImportBatch_operatorUserId")
+  recordsimportedfactByEnteredByUserId              RecordsImportedFact[]             @relation("RecordsImportedFact_enteredByUserId")
+  recordsverificationrecordByVerifierUserId         RecordsVerificationRecord[]       @relation("RecordsVerificationRecord_verifierUserId")
+  recordsimportcorrectionByActorUserId              RecordsImportCorrection[]         @relation("RecordsImportCorrection_actorUserId")
+  recordsduplicatecandidateByReviewerUserId         RecordsDuplicateCandidate[]       @relation("RecordsDuplicateCandidate_reviewerUserId")
+  syncconflictresolutionByActorUserId               SyncConflictResolution[]          @relation("SyncConflictResolution_actorUserId")
+  auditauditeventByActorUserId                      AuditAuditEvent[]                 @relation("AuditAuditEvent_actorUserId")
+  auditauditeventByEffectiveActorUserId             AuditAuditEvent[]                 @relation("AuditAuditEvent_effectiveActorUserId")
+  auditauditaccessrecordByUserId                    AuditAuditAccessRecord[]          @relation("AuditAuditAccessRecord_userId")
+
+  @@map("user_account")
+  @@schema("platform")
+}
+
+model PlatformTenantAccess {
+  tenantAccessId                         String                   @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_access_id") @db.Uuid
+  userId                                 String                   @map("user_id") @db.Uuid
+  tenantId                               String                   @map("tenant_id") @db.Uuid
+  personId                               String?                  @map("person_id") @db.Uuid
+  accessStatus                           String                   @default("ACTIVE") @map("access_status")
+  effectiveFrom                          DateTime                 @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo                            DateTime?                @map("effective_to") @db.Timestamptz(6)
+  grantedByUserId                        String?                  @map("granted_by_user_id") @db.Uuid
+  revokedByUserId                        String?                  @map("revoked_by_user_id") @db.Uuid
+  revokedAt                              DateTime?                @map("revoked_at") @db.Timestamptz(6)
+  createdAt                              DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  userRef                                PlatformUserAccount      @relation("PlatformTenantAccess_userId", fields: [userId], references: [userId])
+  tenantRef                              PlatformTenant           @relation("PlatformTenantAccess_tenantId", fields: [tenantId], references: [tenantId])
+  personRef                              PlatformPerson?          @relation("PlatformTenantAccess_personId", fields: [personId], references: [personId])
+  grantedByUserRef                       PlatformUserAccount?     @relation("PlatformTenantAccess_grantedByUserId", fields: [grantedByUserId], references: [userId])
+  revokedByUserRef                       PlatformUserAccount?     @relation("PlatformTenantAccess_revokedByUserId", fields: [revokedByUserId], references: [userId])
+  platformroleassignmentByTenantAccessId PlatformRoleAssignment[] @relation("PlatformRoleAssignment_tenantAccessId")
+
+  @@map("tenant_access")
+  @@schema("platform")
+}
+
+model PlatformRole {
+  roleId                         String                   @id @default(dbgenerated("gen_random_uuid()")) @map("role_id") @db.Uuid
+  ownerScope                     String                   @map("owner_scope")
+  tenantId                       String?                  @map("tenant_id") @db.Uuid
+  roleCode                       String                   @map("role_code")
+  name                           String
+  domainScope                    String?                  @map("domain_scope")
+  status                         String                   @default("ACTIVE")
+  createdAt                      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                      PlatformTenant?          @relation("PlatformRole_tenantId", fields: [tenantId], references: [tenantId])
+  platformrolepermissionByRoleId PlatformRolePermission[] @relation("PlatformRolePermission_roleId")
+  platformroleassignmentByRoleId PlatformRoleAssignment[] @relation("PlatformRoleAssignment_roleId")
+
+  @@map("role")
+  @@schema("platform")
+}
+
+model PlatformPermission {
+  permissionId                         String                   @id @default(dbgenerated("gen_random_uuid()")) @map("permission_id") @db.Uuid
+  permissionCode                       String                   @unique @map("permission_code")
+  description                          String
+  platformrolepermissionByPermissionId PlatformRolePermission[] @relation("PlatformRolePermission_permissionId")
+
+  @@map("permission")
+  @@schema("platform")
+}
+
+model PlatformRolePermission {
+  roleId        String             @map("role_id") @db.Uuid
+  permissionId  String             @map("permission_id") @db.Uuid
+  roleRef       PlatformRole       @relation("PlatformRolePermission_roleId", fields: [roleId], references: [roleId], onDelete: Cascade)
+  permissionRef PlatformPermission @relation("PlatformRolePermission_permissionId", fields: [permissionId], references: [permissionId], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permission")
+  @@schema("platform")
+}
+
+model PlatformRoleAssignment {
+  roleAssignmentId  String                @id @default(dbgenerated("gen_random_uuid()")) @map("role_assignment_id") @db.Uuid
+  userId            String                @map("user_id") @db.Uuid
+  roleId            String                @map("role_id") @db.Uuid
+  tenantAccessId    String?               @map("tenant_access_id") @db.Uuid
+  tenantId          String?               @map("tenant_id") @db.Uuid
+  domainScope       String?               @map("domain_scope")
+  resourceType      String?               @map("resource_type")
+  resourceId        String?               @map("resource_id") @db.Uuid
+  effectiveFrom     DateTime              @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo       DateTime?             @map("effective_to") @db.Timestamptz(6)
+  assignedByUserId  String?               @map("assigned_by_user_id") @db.Uuid
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  userRef           PlatformUserAccount   @relation("PlatformRoleAssignment_userId", fields: [userId], references: [userId])
+  roleRef           PlatformRole          @relation("PlatformRoleAssignment_roleId", fields: [roleId], references: [roleId])
+  tenantAccessRef   PlatformTenantAccess? @relation("PlatformRoleAssignment_tenantAccessId", fields: [tenantAccessId], references: [tenantAccessId])
+  tenantRef         PlatformTenant?       @relation("PlatformRoleAssignment_tenantId", fields: [tenantId], references: [tenantId])
+  assignedByUserRef PlatformUserAccount?  @relation("PlatformRoleAssignment_assignedByUserId", fields: [assignedByUserId], references: [userId])
+
+  @@map("role_assignment")
+  @@schema("platform")
+}
+
+model PlatformDevice {
+  deviceId                        String                  @id @default(dbgenerated("gen_random_uuid()")) @map("device_id") @db.Uuid
+  tenantId                        String                  @map("tenant_id") @db.Uuid
+  registeredUserId                String?                 @map("registered_user_id") @db.Uuid
+  deviceFingerprint               String?                 @map("device_fingerprint")
+  platform                        String?
+  status                          String                  @default("ACTIVE")
+  registeredAt                    DateTime                @default(now()) @map("registered_at") @db.Timestamptz(6)
+  lastSeenAt                      DateTime?               @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt                       DateTime?               @map("revoked_at") @db.Timestamptz(6)
+  createdAt                       DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                       PlatformTenant          @relation("PlatformDevice_tenantId", fields: [tenantId], references: [tenantId])
+  registeredUserRef               PlatformUserAccount?    @relation("PlatformDevice_registeredUserId", fields: [registeredUserId], references: [userId])
+  syncdevicedatascopeByDeviceId   SyncDeviceDataScope[]   @relation("SyncDeviceDataScope_deviceId")
+  syncsyncoperationByDeviceId     SyncSyncOperation[]     @relation("SyncSyncOperation_deviceId")
+  syncidempotencyrecordByDeviceId SyncIdempotencyRecord[] @relation("SyncIdempotencyRecord_deviceId")
+  syncsynccursorByDeviceId        SyncSyncCursor[]        @relation("SyncSyncCursor_deviceId")
+
+  @@index([tenantId, registeredUserId], map: "ix_device_tenant_user")
+  @@map("device")
+  @@schema("platform")
+}
+
+model PlatformSupportCase {
+  supportCaseId                             String                       @id @default(dbgenerated("gen_random_uuid()")) @map("support_case_id") @db.Uuid
+  tenantId                                  String                       @map("tenant_id") @db.Uuid
+  purpose                                   String
+  status                                    String
+  requestedByUserId                         String?                      @map("requested_by_user_id") @db.Uuid
+  approvedByUserId                          String?                      @map("approved_by_user_id") @db.Uuid
+  openedAt                                  DateTime                     @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt                                  DateTime?                    @map("closed_at") @db.Timestamptz(6)
+  tenantRef                                 PlatformTenant               @relation("PlatformSupportCase_tenantId", fields: [tenantId], references: [tenantId])
+  requestedByUserRef                        PlatformUserAccount?         @relation("PlatformSupportCase_requestedByUserId", fields: [requestedByUserId], references: [userId])
+  approvedByUserRef                         PlatformUserAccount?         @relation("PlatformSupportCase_approvedByUserId", fields: [approvedByUserId], references: [userId])
+  platformsupportaccessgrantBySupportCaseId PlatformSupportAccessGrant[] @relation("PlatformSupportAccessGrant_supportCaseId")
+  auditauditaccessrecordBySupportCaseId     AuditAuditAccessRecord[]     @relation("AuditAuditAccessRecord_supportCaseId")
+
+  @@map("support_case")
+  @@schema("platform")
+}
+
+model PlatformSupportAccessGrant {
+  supportGrantId   String               @id @default(dbgenerated("gen_random_uuid()")) @map("support_grant_id") @db.Uuid
+  supportCaseId    String               @map("support_case_id") @db.Uuid
+  tenantId         String               @map("tenant_id") @db.Uuid
+  operatorUserId   String               @map("operator_user_id") @db.Uuid
+  scopeJson        Json                 @default("{}") @map("scope_json") @db.JsonB
+  startsAt         DateTime             @map("starts_at") @db.Timestamptz(6)
+  expiresAt        DateTime             @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime?            @map("revoked_at") @db.Timestamptz(6)
+  revokedByUserId  String?              @map("revoked_by_user_id") @db.Uuid
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  supportCaseRef   PlatformSupportCase  @relation("PlatformSupportAccessGrant_supportCaseId", fields: [supportCaseId], references: [supportCaseId])
+  tenantRef        PlatformTenant       @relation("PlatformSupportAccessGrant_tenantId", fields: [tenantId], references: [tenantId])
+  operatorUserRef  PlatformUserAccount  @relation("PlatformSupportAccessGrant_operatorUserId", fields: [operatorUserId], references: [userId])
+  revokedByUserRef PlatformUserAccount? @relation("PlatformSupportAccessGrant_revokedByUserId", fields: [revokedByUserId], references: [userId])
+
+  @@map("support_access_grant")
+  @@schema("platform")
+}
+
+model FinanceObligationIdentity {
+  obligationIdentityId                               String                         @id @default(dbgenerated("gen_random_uuid()")) @map("obligation_identity_id") @db.Uuid
+  tenantId                                           String                         @map("tenant_id") @db.Uuid
+  domain                                             String
+  obligationType                                     String                         @map("obligation_type")
+  status                                             String                         @default("ACTIVE")
+  createdAt                                          DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                          PlatformTenant                 @relation("FinanceObligationIdentity_tenantId", fields: [tenantId], references: [tenantId])
+  edircontributionobligationByObligationIdentityId   EdirContributionObligation[]   @relation("EdirContributionObligation_obligationIdentityId")
+  equbcontributionscheduleitemByObligationIdentityId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_obligationIdentityId")
+  financepaymentallocationByObligationIdentityId     FinancePaymentAllocation[]     @relation("FinancePaymentAllocation_obligationIdentityId")
+
+  @@map("obligation_identity")
+  @@schema("finance")
+}
+
+model FinanceCollectionReference {
+  collectionReferenceId                                  String                            @id @default(dbgenerated("gen_random_uuid()")) @map("collection_reference_id") @db.Uuid
+  tenantId                                               String                            @map("tenant_id") @db.Uuid
+  domain                                                 String
+  collectionType                                         String                            @map("collection_type")
+  edirMeetingId                                          String?                           @map("edir_meeting_id") @db.Uuid
+  equbSessionId                                          String?                           @map("equb_session_id") @db.Uuid
+  occurredAt                                             DateTime?                         @map("occurred_at") @db.Timestamptz(6)
+  status                                                 String                            @default("OPEN")
+  createdAt                                              DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                              PlatformTenant                    @relation("FinanceCollectionReference_tenantId", fields: [tenantId], references: [tenantId])
+  edirMeetingRef                                         EdirMeeting?                      @relation("FinanceCollectionReference_edirMeetingId", fields: [edirMeetingId], references: [edirMeetingId])
+  equbSessionRef                                         EqubSession?                      @relation("FinanceCollectionReference_equbSessionId", fields: [equbSessionId], references: [equbSessionId])
+  financecollectionreconciliationByCollectionReferenceId FinanceCollectionReconciliation[] @relation("FinanceCollectionReconciliation_collectionReferenceId")
+
+  @@map("collection_reference")
+  @@schema("finance")
+}
+
+model EdirWorkspace {
+  bylaws                                       EdirBylawVersion[]
+  lastMemberNumber                             BigInt                        @default(0) @map("last_member_number")
+  edirWorkspaceId                              String                        @id @default(dbgenerated("gen_random_uuid()")) @map("edir_workspace_id") @db.Uuid
+  tenantId                                     String                        @map("tenant_id") @db.Uuid
+  name                                         String
+  status                                       String                        @default("ACTIVE")
+  profileJson                                  Json                          @default("{}") @map("profile_json") @db.JsonB
+  createdAt                                    DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                    DateTime                      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef                                    PlatformTenant                @relation("EdirWorkspace_tenantId", fields: [tenantId], references: [tenantId])
+  edirruleversionByEdirWorkspaceId             EdirRuleVersion[]             @relation("EdirRuleVersion_edirWorkspaceId")
+  edirmembershipByEdirWorkspaceId              EdirMembership[]              @relation("EdirMembership_edirWorkspaceId")
+  edirrelationshipByEdirWorkspaceId            EdirRelationship[]            @relation("EdirRelationship_edirWorkspaceId")
+  edirmeetingByEdirWorkspaceId                 EdirMeeting[]                 @relation("EdirMeeting_edirWorkspaceId")
+  edirgovernancedecisionByEdirWorkspaceId      EdirGovernanceDecision[]      @relation("EdirGovernanceDecision_edirWorkspaceId")
+  edircommitteeByEdirWorkspaceId               EdirCommittee[]               @relation("EdirCommittee_edirWorkspaceId")
+  edirofficeholderassignmentByEdirWorkspaceId  EdirOfficeHolderAssignment[]  @relation("EdirOfficeHolderAssignment_edirWorkspaceId")
+  edirdeatheventByEdirWorkspaceId              EdirDeathEvent[]              @relation("EdirDeathEvent_edirWorkspaceId")
+  edirbenefitcaseByEdirWorkspaceId             EdirBenefitCase[]             @relation("EdirBenefitCase_edirWorkspaceId")
+  edirhistoricalregisterentryByEdirWorkspaceId EdirHistoricalRegisterEntry[] @relation("EdirHistoricalRegisterEntry_edirWorkspaceId")
+
+  @@unique([tenantId, edirWorkspaceId])
+  @@index([tenantId, status], map: "ix_edir_workspace_tenant")
+  @@map("workspace")
+  @@schema("edir")
+}
+
+model EdirBylawVersion {
+  bylawVersionId  String               @id @default(dbgenerated("gen_random_uuid()")) @map("bylaw_version_id") @db.Uuid
+  tenantId        String               @map("tenant_id") @db.Uuid
+  edirWorkspaceId String               @map("edir_workspace_id") @db.Uuid
+  versionNo       Int                  @map("version_no")
+  revision        Int                  @default(1)
+  title           String
+  body            String
+  status          String               @default("DRAFT")
+  adoptionDate    DateTime?            @map("adoption_date") @db.Date
+  effectiveFrom   DateTime?            @map("effective_from") @db.Date
+  effectiveTo     DateTime?            @map("effective_to") @db.Date
+  createdByUserId String               @map("created_by_user_id") @db.Uuid
+  adoptedByUserId String?              @map("adopted_by_user_id") @db.Uuid
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  workspace       EdirWorkspace        @relation(fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId])
+  creator         PlatformUserAccount  @relation("BylawCreator", fields: [createdByUserId], references: [userId])
+  adopter         PlatformUserAccount? @relation("BylawAdopter", fields: [adoptedByUserId], references: [userId])
+  history         EdirBylawHistory[]
+
+  @@unique([edirWorkspaceId, versionNo])
+  @@unique([tenantId, edirWorkspaceId, bylawVersionId])
+  @@map("bylaw_version")
+  @@schema("edir")
+}
+
+model EdirBylawHistory {
+  bylawHistoryId  String              @id @default(dbgenerated("gen_random_uuid()")) @map("bylaw_history_id") @db.Uuid
+  tenantId        String              @map("tenant_id") @db.Uuid
+  edirWorkspaceId String              @map("edir_workspace_id") @db.Uuid
+  bylawVersionId  String              @map("bylaw_version_id") @db.Uuid
+  revision        Int
+  action          String
+  actorUserId     String              @map("actor_user_id") @db.Uuid
+  recordedAt      DateTime            @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  version         EdirBylawVersion    @relation(fields: [tenantId, edirWorkspaceId, bylawVersionId], references: [tenantId, edirWorkspaceId, bylawVersionId])
+  actor           PlatformUserAccount @relation("BylawHistoryActor", fields: [actorUserId], references: [userId])
+
+  @@index([bylawVersionId, recordedAt], map: "ix_bylaw_history")
+  @@map("bylaw_history")
+  @@schema("edir")
+}
+
+model EdirRuleVersion {
+  edirRuleVersionId                             String                       @id @default(dbgenerated("gen_random_uuid()")) @map("edir_rule_version_id") @db.Uuid
+  tenantId                                      String                       @map("tenant_id") @db.Uuid
+  edirWorkspaceId                               String                       @map("edir_workspace_id") @db.Uuid
+  versionNo                                     Int                          @map("version_no")
+  effectiveFrom                                 DateTime                     @map("effective_from") @db.Timestamptz(6)
+  effectiveTo                                   DateTime?                    @map("effective_to") @db.Timestamptz(6)
+  status                                        String
+  rulePayload                                   Json                         @map("rule_payload") @db.JsonB
+  createdByUserId                               String?                      @map("created_by_user_id") @db.Uuid
+  createdAt                                     DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                     PlatformTenant               @relation("EdirRuleVersion_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef                              EdirWorkspace                @relation("EdirRuleVersion_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  createdByUserRef                              PlatformUserAccount?         @relation("EdirRuleVersion_createdByUserId", fields: [createdByUserId], references: [userId])
+  edircontributionobligationByEdirRuleVersionId EdirContributionObligation[] @relation("EdirContributionObligation_edirRuleVersionId")
+  edirpenaltyByEdirRuleVersionId                EdirPenalty[]                @relation("EdirPenalty_edirRuleVersionId")
+  edirbenefitruleByEdirRuleVersionId            EdirBenefitRule[]            @relation("EdirBenefitRule_edirRuleVersionId")
+  edirbenefitcaseByEdirRuleVersionId            EdirBenefitCase[]            @relation("EdirBenefitCase_edirRuleVersionId")
+
+  @@unique([edirWorkspaceId, versionNo])
+  @@map("rule_version")
+  @@schema("edir")
+}
+
+model EdirMembership {
+  edirMembershipId                              String                        @id @default(dbgenerated("gen_random_uuid()")) @map("edir_membership_id") @db.Uuid
+  tenantId                                      String                        @map("tenant_id") @db.Uuid
+  edirWorkspaceId                               String                        @map("edir_workspace_id") @db.Uuid
+  personId                                      String                        @map("person_id") @db.Uuid
+  memberNumber                                  String                        @map("member_number")
+  currentStatus                                 String                        @map("current_status")
+  joinDate                                      DateTime                      @map("join_date") @db.Date
+  exitDate                                      DateTime?                     @map("exit_date") @db.Date
+  createdAt                                     DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                     DateTime                      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef                                     PlatformTenant                @relation("EdirMembership_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef                              EdirWorkspace                 @relation("EdirMembership_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  personRef                                     PlatformPerson                @relation("EdirMembership_personId", fields: [personId], references: [personId])
+  edirmembershiphistoryByEdirMembershipId       EdirMembershipHistory[]       @relation("EdirMembershipHistory_edirMembershipId")
+  edirrelationshipByEdirMembershipId            EdirRelationship[]            @relation("EdirRelationship_edirMembershipId")
+  edircontributionobligationByEdirMembershipId  EdirContributionObligation[]  @relation("EdirContributionObligation_edirMembershipId")
+  edirpenaltyByEdirMembershipId                 EdirPenalty[]                 @relation("EdirPenalty_edirMembershipId")
+  edirexemptionByEdirMembershipId               EdirExemption[]               @relation("EdirExemption_edirMembershipId")
+  edirattendanceByEdirMembershipId              EdirAttendance[]              @relation("EdirAttendance_edirMembershipId")
+  edirofficeholderassignmentByEdirMembershipId  EdirOfficeHolderAssignment[]  @relation("EdirOfficeHolderAssignment_edirMembershipId")
+  edirdeatheventBySubjectMembershipId           EdirDeathEvent[]              @relation("EdirDeathEvent_subjectMembershipId")
+  edirbenefitcaseByEdirMembershipId             EdirBenefitCase[]             @relation("EdirBenefitCase_edirMembershipId")
+  edirhistoricalregisterentryByEdirMembershipId EdirHistoricalRegisterEntry[] @relation("EdirHistoricalRegisterEntry_edirMembershipId")
+
+  @@unique([edirWorkspaceId, memberNumber])
+  @@unique([edirWorkspaceId, personId])
+  @@index([tenantId, personId], map: "ix_edir_membership_person")
+  @@map("membership")
+  @@schema("edir")
+}
+
+model EdirMembershipHistory {
+  membershipHistoryId String               @id @default(dbgenerated("gen_random_uuid()")) @map("membership_history_id") @db.Uuid
+  tenantId            String               @map("tenant_id") @db.Uuid
+  edirMembershipId    String               @map("edir_membership_id") @db.Uuid
+  status              String
+  effectiveFrom       DateTime             @map("effective_from") @db.Timestamptz(6)
+  effectiveTo         DateTime?            @map("effective_to") @db.Timestamptz(6)
+  reason              String?
+  changedByUserId     String?              @map("changed_by_user_id") @db.Uuid
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef           PlatformTenant       @relation("EdirMembershipHistory_tenantId", fields: [tenantId], references: [tenantId])
+  edirMembershipRef   EdirMembership       @relation("EdirMembershipHistory_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  changedByUserRef    PlatformUserAccount? @relation("EdirMembershipHistory_changedByUserId", fields: [changedByUserId], references: [userId])
+
+  @@index([edirMembershipId, effectiveFrom(sort: Desc)], map: "ix_edir_membership_history")
+  @@map("membership_history")
+  @@schema("edir")
+}
+
+model EdirRelationship {
+  history                                 EdirRelationshipHistory[]
+  edirRelationshipId                      String                    @id @default(dbgenerated("gen_random_uuid()")) @map("edir_relationship_id") @db.Uuid
+  tenantId                                String                    @map("tenant_id") @db.Uuid
+  edirWorkspaceId                         String                    @map("edir_workspace_id") @db.Uuid
+  edirMembershipId                        String                    @map("edir_membership_id") @db.Uuid
+  relatedPersonId                         String                    @map("related_person_id") @db.Uuid
+  relationshipType                        String                    @map("relationship_type")
+  eligibilityCategory                     String?                   @map("eligibility_category")
+  registeredAt                            DateTime                  @default(now()) @map("registered_at") @db.Timestamptz(6)
+  effectiveFrom                           DateTime                  @map("effective_from") @db.Date
+  effectiveTo                             DateTime?                 @map("effective_to") @db.Date
+  status                                  String                    @default("ACTIVE")
+  verifiedByUserId                        String?                   @map("verified_by_user_id") @db.Uuid
+  verifiedAt                              DateTime?                 @map("verified_at") @db.Timestamptz(6)
+  createdAt                               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                               PlatformTenant            @relation("EdirRelationship_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef                        EdirWorkspace             @relation("EdirRelationship_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  edirMembershipRef                       EdirMembership            @relation("EdirRelationship_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  relatedPersonRef                        PlatformPerson            @relation("EdirRelationship_relatedPersonId", fields: [relatedPersonId], references: [personId])
+  verifiedByUserRef                       PlatformUserAccount?      @relation("EdirRelationship_verifiedByUserId", fields: [verifiedByUserId], references: [userId])
+  edirbenefitcaseByEligibleRelationshipId EdirBenefitCase[]         @relation("EdirBenefitCase_eligibleRelationshipId")
+
+  @@unique([tenantId, edirWorkspaceId, edirRelationshipId], map: "uq_relationship_tenant_workspace")
+  @@index([edirMembershipId, relatedPersonId, effectiveFrom, effectiveTo], map: "ix_edir_relationship_event_lookup")
+  @@map("relationship")
+  @@schema("edir")
+}
+
+model EdirRelationshipHistory {
+  relationshipHistoryId String              @id @default(dbgenerated("gen_random_uuid()")) @map("relationship_history_id") @db.Uuid
+  tenantId              String              @map("tenant_id") @db.Uuid
+  edirWorkspaceId       String              @map("edir_workspace_id") @db.Uuid
+  edirRelationshipId    String              @map("edir_relationship_id") @db.Uuid
+  status                String
+  effectiveFrom         DateTime            @map("effective_from") @db.Date
+  effectiveTo           DateTime?           @map("effective_to") @db.Date
+  actorUserId           String              @map("actor_user_id") @db.Uuid
+  actor                 PlatformUserAccount @relation("EdirRelationshipHistory_actorUserId", fields: [actorUserId], references: [userId])
+  recordedAt            DateTime            @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  relationship          EdirRelationship    @relation(fields: [tenantId, edirWorkspaceId, edirRelationshipId], references: [tenantId, edirWorkspaceId, edirRelationshipId])
+
+  @@index([edirRelationshipId, recordedAt], map: "ix_family_history")
+  @@map("relationship_history")
+  @@schema("edir")
+}
+
+model EdirContributionObligation {
+  edirObligationId                String                    @id @default(dbgenerated("gen_random_uuid()")) @map("edir_obligation_id") @db.Uuid
+  obligationIdentityId            String                    @unique @map("obligation_identity_id") @db.Uuid
+  tenantId                        String                    @map("tenant_id") @db.Uuid
+  edirMembershipId                String                    @map("edir_membership_id") @db.Uuid
+  edirRuleVersionId               String                    @map("edir_rule_version_id") @db.Uuid
+  obligationType                  String                    @map("obligation_type")
+  periodStart                     DateTime?                 @map("period_start") @db.Date
+  periodEnd                       DateTime?                 @map("period_end") @db.Date
+  dueDate                         DateTime                  @map("due_date") @db.Date
+  amount                          Decimal                   @db.Decimal(19, 4)
+  currency                        String                    @default("ETB") @db.Char(3)
+  status                          String
+  createdAt                       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  obligationIdentityRef           FinanceObligationIdentity @relation("EdirContributionObligation_obligationIdentityId", fields: [obligationIdentityId], references: [obligationIdentityId])
+  tenantRef                       PlatformTenant            @relation("EdirContributionObligation_tenantId", fields: [tenantId], references: [tenantId])
+  edirMembershipRef               EdirMembership            @relation("EdirContributionObligation_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  edirRuleVersionRef              EdirRuleVersion           @relation("EdirContributionObligation_edirRuleVersionId", fields: [edirRuleVersionId], references: [edirRuleVersionId])
+  edirpenaltyByEdirObligationId   EdirPenalty[]             @relation("EdirPenalty_edirObligationId")
+  edirexemptionByEdirObligationId EdirExemption[]           @relation("EdirExemption_edirObligationId")
+
+  @@index([tenantId, dueDate, status], map: "ix_edir_obligation_due")
+  @@map("contribution_obligation")
+  @@schema("edir")
+}
+
+model EdirPenalty {
+  edirPenaltyId                String                      @id @default(dbgenerated("gen_random_uuid()")) @map("edir_penalty_id") @db.Uuid
+  tenantId                     String                      @map("tenant_id") @db.Uuid
+  edirMembershipId             String                      @map("edir_membership_id") @db.Uuid
+  edirObligationId             String?                     @map("edir_obligation_id") @db.Uuid
+  edirRuleVersionId            String                      @map("edir_rule_version_id") @db.Uuid
+  amount                       Decimal                     @db.Decimal(19, 4)
+  currency                     String                      @default("ETB") @db.Char(3)
+  reason                       String
+  status                       String
+  createdAt                    DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                    PlatformTenant              @relation("EdirPenalty_tenantId", fields: [tenantId], references: [tenantId])
+  edirMembershipRef            EdirMembership              @relation("EdirPenalty_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  edirObligationRef            EdirContributionObligation? @relation("EdirPenalty_edirObligationId", fields: [edirObligationId], references: [edirObligationId])
+  edirRuleVersionRef           EdirRuleVersion             @relation("EdirPenalty_edirRuleVersionId", fields: [edirRuleVersionId], references: [edirRuleVersionId])
+  edirexemptionByEdirPenaltyId EdirExemption[]             @relation("EdirExemption_edirPenaltyId")
+
+  @@map("penalty")
+  @@schema("edir")
+}
+
+model EdirExemption {
+  edirExemptionId   String                      @id @default(dbgenerated("gen_random_uuid()")) @map("edir_exemption_id") @db.Uuid
+  tenantId          String                      @map("tenant_id") @db.Uuid
+  edirMembershipId  String                      @map("edir_membership_id") @db.Uuid
+  edirObligationId  String?                     @map("edir_obligation_id") @db.Uuid
+  edirPenaltyId     String?                     @map("edir_penalty_id") @db.Uuid
+  decision          String
+  reason            String
+  approvedByUserId  String                      @map("approved_by_user_id") @db.Uuid
+  decidedAt         DateTime                    @default(now()) @map("decided_at") @db.Timestamptz(6)
+  tenantRef         PlatformTenant              @relation("EdirExemption_tenantId", fields: [tenantId], references: [tenantId])
+  edirMembershipRef EdirMembership              @relation("EdirExemption_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  edirObligationRef EdirContributionObligation? @relation("EdirExemption_edirObligationId", fields: [edirObligationId], references: [edirObligationId])
+  edirPenaltyRef    EdirPenalty?                @relation("EdirExemption_edirPenaltyId", fields: [edirPenaltyId], references: [edirPenaltyId])
+  approvedByUserRef PlatformUserAccount         @relation("EdirExemption_approvedByUserId", fields: [approvedByUserId], references: [userId])
+
+  @@map("exemption")
+  @@schema("edir")
+}
+
+model EdirMeeting {
+  edirMeetingId                             String                       @id @default(dbgenerated("gen_random_uuid()")) @map("edir_meeting_id") @db.Uuid
+  tenantId                                  String                       @map("tenant_id") @db.Uuid
+  edirWorkspaceId                           String                       @map("edir_workspace_id") @db.Uuid
+  scheduledAt                               DateTime?                    @map("scheduled_at") @db.Timestamptz(6)
+  heldAt                                    DateTime?                    @map("held_at") @db.Timestamptz(6)
+  status                                    String
+  notes                                     String?
+  createdAt                                 DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                 PlatformTenant               @relation("EdirMeeting_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef                          EdirWorkspace                @relation("EdirMeeting_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  edirattendanceByEdirMeetingId             EdirAttendance[]             @relation("EdirAttendance_edirMeetingId")
+  edirgovernancedecisionByEdirMeetingId     EdirGovernanceDecision[]     @relation("EdirGovernanceDecision_edirMeetingId")
+  financecollectionreferenceByEdirMeetingId FinanceCollectionReference[] @relation("FinanceCollectionReference_edirMeetingId")
+
+  @@map("meeting")
+  @@schema("edir")
+}
+
+model EdirAttendance {
+  edirAttendanceId  String         @id @default(dbgenerated("gen_random_uuid()")) @map("edir_attendance_id") @db.Uuid
+  tenantId          String         @map("tenant_id") @db.Uuid
+  edirMeetingId     String         @map("edir_meeting_id") @db.Uuid
+  edirMembershipId  String         @map("edir_membership_id") @db.Uuid
+  attendanceStatus  String         @map("attendance_status")
+  recordedAt        DateTime       @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  tenantRef         PlatformTenant @relation("EdirAttendance_tenantId", fields: [tenantId], references: [tenantId])
+  edirMeetingRef    EdirMeeting    @relation("EdirAttendance_edirMeetingId", fields: [edirMeetingId], references: [edirMeetingId])
+  edirMembershipRef EdirMembership @relation("EdirAttendance_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+
+  @@unique([edirMeetingId, edirMembershipId])
+  @@map("attendance")
+  @@schema("edir")
+}
+
+model EdirGovernanceDecision {
+  governanceDecisionId String               @id @default(dbgenerated("gen_random_uuid()")) @map("governance_decision_id") @db.Uuid
+  tenantId             String               @map("tenant_id") @db.Uuid
+  edirWorkspaceId      String               @map("edir_workspace_id") @db.Uuid
+  edirMeetingId        String?              @map("edir_meeting_id") @db.Uuid
+  decisionType         String               @map("decision_type")
+  decisionText         String               @map("decision_text")
+  effectiveDate        DateTime?            @map("effective_date") @db.Date
+  recordedByUserId     String?              @map("recorded_by_user_id") @db.Uuid
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef            PlatformTenant       @relation("EdirGovernanceDecision_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef     EdirWorkspace        @relation("EdirGovernanceDecision_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  edirMeetingRef       EdirMeeting?         @relation("EdirGovernanceDecision_edirMeetingId", fields: [edirMeetingId], references: [edirMeetingId])
+  recordedByUserRef    PlatformUserAccount? @relation("EdirGovernanceDecision_recordedByUserId", fields: [recordedByUserId], references: [userId])
+
+  @@map("governance_decision")
+  @@schema("edir")
+}
+
+model EdirCommittee {
+  committeeId                             String                       @id @default(dbgenerated("gen_random_uuid()")) @map("committee_id") @db.Uuid
+  tenantId                                String                       @map("tenant_id") @db.Uuid
+  edirWorkspaceId                         String                       @map("edir_workspace_id") @db.Uuid
+  name                                    String
+  status                                  String
+  effectiveFrom                           DateTime?                    @map("effective_from") @db.Date
+  effectiveTo                             DateTime?                    @map("effective_to") @db.Date
+  createdAt                               DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                               PlatformTenant               @relation("EdirCommittee_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef                        EdirWorkspace                @relation("EdirCommittee_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  edirofficeholderassignmentByCommitteeId EdirOfficeHolderAssignment[] @relation("EdirOfficeHolderAssignment_committeeId")
+
+  @@map("committee")
+  @@schema("edir")
+}
+
+model EdirOfficeHolderAssignment {
+  officeHolderAssignmentId String               @id @default(dbgenerated("gen_random_uuid()")) @map("office_holder_assignment_id") @db.Uuid
+  tenantId                 String               @map("tenant_id") @db.Uuid
+  edirWorkspaceId          String               @map("edir_workspace_id") @db.Uuid
+  committeeId              String?              @map("committee_id") @db.Uuid
+  officeCode               String               @map("office_code")
+  edirMembershipId         String?              @map("edir_membership_id") @db.Uuid
+  personId                 String?              @map("person_id") @db.Uuid
+  effectiveFrom            DateTime             @map("effective_from") @db.Date
+  effectiveTo              DateTime?            @map("effective_to") @db.Date
+  appointedByUserId        String?              @map("appointed_by_user_id") @db.Uuid
+  createdAt                DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                PlatformTenant       @relation("EdirOfficeHolderAssignment_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef         EdirWorkspace        @relation("EdirOfficeHolderAssignment_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  committeeRef             EdirCommittee?       @relation("EdirOfficeHolderAssignment_committeeId", fields: [committeeId], references: [committeeId])
+  edirMembershipRef        EdirMembership?      @relation("EdirOfficeHolderAssignment_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  personRef                PlatformPerson?      @relation("EdirOfficeHolderAssignment_personId", fields: [personId], references: [personId])
+  appointedByUserRef       PlatformUserAccount? @relation("EdirOfficeHolderAssignment_appointedByUserId", fields: [appointedByUserId], references: [userId])
+
+  @@map("office_holder_assignment")
+  @@schema("edir")
+}
+
+model EdirDeathEvent {
+  deathEventId                   String               @id @default(dbgenerated("gen_random_uuid()")) @map("death_event_id") @db.Uuid
+  tenantId                       String               @map("tenant_id") @db.Uuid
+  edirWorkspaceId                String               @map("edir_workspace_id") @db.Uuid
+  subjectMembershipId            String?              @map("subject_membership_id") @db.Uuid
+  subjectPersonId                String?              @map("subject_person_id") @db.Uuid
+  dateOfDeath                    DateTime?            @map("date_of_death") @db.Date
+  reportedAt                     DateTime             @default(now()) @map("reported_at") @db.Timestamptz(6)
+  reportedByUserId               String?              @map("reported_by_user_id") @db.Uuid
+  verifiedAt                     DateTime?            @map("verified_at") @db.Timestamptz(6)
+  verifiedByUserId               String?              @map("verified_by_user_id") @db.Uuid
+  status                         String
+  createdAt                      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                      PlatformTenant       @relation("EdirDeathEvent_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef               EdirWorkspace        @relation("EdirDeathEvent_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  subjectMembershipRef           EdirMembership?      @relation("EdirDeathEvent_subjectMembershipId", fields: [subjectMembershipId], references: [edirMembershipId])
+  subjectPersonRef               PlatformPerson?      @relation("EdirDeathEvent_subjectPersonId", fields: [subjectPersonId], references: [personId])
+  reportedByUserRef              PlatformUserAccount? @relation("EdirDeathEvent_reportedByUserId", fields: [reportedByUserId], references: [userId])
+  verifiedByUserRef              PlatformUserAccount? @relation("EdirDeathEvent_verifiedByUserId", fields: [verifiedByUserId], references: [userId])
+  edirtirumbaeventByDeathEventId EdirTirumbaEvent[]   @relation("EdirTirumbaEvent_deathEventId")
+  edirbenefitcaseByDeathEventId  EdirBenefitCase[]    @relation("EdirBenefitCase_deathEventId")
+
+  @@map("death_event")
+  @@schema("edir")
+}
+
+model EdirTirumbaEvent {
+  tirumbaEventId        String               @id @default(dbgenerated("gen_random_uuid()")) @map("tirumba_event_id") @db.Uuid
+  tenantId              String               @map("tenant_id") @db.Uuid
+  deathEventId          String               @map("death_event_id") @db.Uuid
+  recipientRuleSnapshot Json                 @map("recipient_rule_snapshot") @db.JsonB
+  messagePayload        Json                 @map("message_payload") @db.JsonB
+  status                String
+  createdByUserId       String?              @map("created_by_user_id") @db.Uuid
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant       @relation("EdirTirumbaEvent_tenantId", fields: [tenantId], references: [tenantId])
+  deathEventRef         EdirDeathEvent       @relation("EdirTirumbaEvent_deathEventId", fields: [deathEventId], references: [deathEventId])
+  createdByUserRef      PlatformUserAccount? @relation("EdirTirumbaEvent_createdByUserId", fields: [createdByUserId], references: [userId])
+
+  @@map("tirumba_event")
+  @@schema("edir")
+}
+
+model EdirBenefitRule {
+  edirBenefitRuleId     String          @id @default(dbgenerated("gen_random_uuid()")) @map("edir_benefit_rule_id") @db.Uuid
+  tenantId              String          @map("tenant_id") @db.Uuid
+  edirRuleVersionId     String          @map("edir_rule_version_id") @db.Uuid
+  eventType             String          @map("event_type")
+  relationshipCategory  String          @map("relationship_category")
+  eligibilityConditions Json            @default("{}") @map("eligibility_conditions") @db.JsonB
+  benefitMethod         String          @map("benefit_method")
+  benefitAmount         Decimal?        @map("benefit_amount") @db.Decimal(19, 4)
+  benefitPayload        Json?           @map("benefit_payload") @db.JsonB
+  currency              String?         @default("ETB") @db.Char(3)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant  @relation("EdirBenefitRule_tenantId", fields: [tenantId], references: [tenantId])
+  edirRuleVersionRef    EdirRuleVersion @relation("EdirBenefitRule_edirRuleVersionId", fields: [edirRuleVersionId], references: [edirRuleVersionId])
+
+  @@unique([edirRuleVersionId, eventType, relationshipCategory], map: "uq_edir_benefit_rule")
+  @@map("benefit_rule")
+  @@schema("edir")
+}
+
+model EdirBenefitCase {
+  benefitCaseId                         String                   @id @default(dbgenerated("gen_random_uuid()")) @map("benefit_case_id") @db.Uuid
+  tenantId                              String                   @map("tenant_id") @db.Uuid
+  edirWorkspaceId                       String                   @map("edir_workspace_id") @db.Uuid
+  deathEventId                          String?                  @map("death_event_id") @db.Uuid
+  edirMembershipId                      String                   @map("edir_membership_id") @db.Uuid
+  eligibleRelationshipId                String?                  @map("eligible_relationship_id") @db.Uuid
+  edirRuleVersionId                     String                   @map("edir_rule_version_id") @db.Uuid
+  benefitType                           String                   @map("benefit_type")
+  eligibilityStatus                     String                   @map("eligibility_status")
+  status                                String
+  openedAt                              DateTime                 @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt                              DateTime?                @map("closed_at") @db.Timestamptz(6)
+  tenantRef                             PlatformTenant           @relation("EdirBenefitCase_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef                      EdirWorkspace            @relation("EdirBenefitCase_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  deathEventRef                         EdirDeathEvent?          @relation("EdirBenefitCase_deathEventId", fields: [deathEventId], references: [deathEventId])
+  edirMembershipRef                     EdirMembership           @relation("EdirBenefitCase_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  eligibleRelationshipRef               EdirRelationship?        @relation("EdirBenefitCase_eligibleRelationshipId", fields: [eligibleRelationshipId], references: [edirRelationshipId])
+  edirRuleVersionRef                    EdirRuleVersion          @relation("EdirBenefitCase_edirRuleVersionId", fields: [edirRuleVersionId], references: [edirRuleVersionId])
+  edirbenefitapprovalByBenefitCaseId    EdirBenefitApproval[]    @relation("EdirBenefitApproval_benefitCaseId")
+  edirbenefitfulfillmentByBenefitCaseId EdirBenefitFulfillment[] @relation("EdirBenefitFulfillment_benefitCaseId")
+
+  @@map("benefit_case")
+  @@schema("edir")
+}
+
+model EdirBenefitApproval {
+  benefitApprovalId                         String                   @id @default(dbgenerated("gen_random_uuid()")) @map("benefit_approval_id") @db.Uuid
+  tenantId                                  String                   @map("tenant_id") @db.Uuid
+  benefitCaseId                             String                   @map("benefit_case_id") @db.Uuid
+  decision                                  String
+  approvedAmount                            Decimal?                 @map("approved_amount") @db.Decimal(19, 4)
+  approvedValueJson                         Json?                    @map("approved_value_json") @db.JsonB
+  currency                                  String?                  @default("ETB") @db.Char(3)
+  approverUserId                            String                   @map("approver_user_id") @db.Uuid
+  decidedAt                                 DateTime                 @default(now()) @map("decided_at") @db.Timestamptz(6)
+  tenantRef                                 PlatformTenant           @relation("EdirBenefitApproval_tenantId", fields: [tenantId], references: [tenantId])
+  benefitCaseRef                            EdirBenefitCase          @relation("EdirBenefitApproval_benefitCaseId", fields: [benefitCaseId], references: [benefitCaseId])
+  approverUserRef                           PlatformUserAccount      @relation("EdirBenefitApproval_approverUserId", fields: [approverUserId], references: [userId])
+  edirbenefitfulfillmentByBenefitApprovalId EdirBenefitFulfillment[] @relation("EdirBenefitFulfillment_benefitApprovalId")
+
+  @@map("benefit_approval")
+  @@schema("edir")
+}
+
+model EdirBenefitFulfillment {
+  benefitFulfillmentId String              @id @default(dbgenerated("gen_random_uuid()")) @map("benefit_fulfillment_id") @db.Uuid
+  tenantId             String              @map("tenant_id") @db.Uuid
+  benefitCaseId        String              @map("benefit_case_id") @db.Uuid
+  benefitApprovalId    String              @map("benefit_approval_id") @db.Uuid
+  fulfillmentType      String              @map("fulfillment_type")
+  fulfilledAmount      Decimal?            @map("fulfilled_amount") @db.Decimal(19, 4)
+  fulfilledValueJson   Json?               @map("fulfilled_value_json") @db.JsonB
+  currency             String?             @default("ETB") @db.Char(3)
+  fulfilledAt          DateTime?           @map("fulfilled_at") @db.Timestamptz(6)
+  status               String
+  reference            String?
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef            PlatformTenant      @relation("EdirBenefitFulfillment_tenantId", fields: [tenantId], references: [tenantId])
+  benefitCaseRef       EdirBenefitCase     @relation("EdirBenefitFulfillment_benefitCaseId", fields: [benefitCaseId], references: [benefitCaseId])
+  benefitApprovalRef   EdirBenefitApproval @relation("EdirBenefitFulfillment_benefitApprovalId", fields: [benefitApprovalId], references: [benefitApprovalId])
+
+  @@map("benefit_fulfillment")
+  @@schema("edir")
+}
+
+model EdirHistoricalRegisterEntry {
+  edirHistoricalEntryId String               @id @default(dbgenerated("gen_random_uuid()")) @map("edir_historical_entry_id") @db.Uuid
+  tenantId              String               @map("tenant_id") @db.Uuid
+  edirWorkspaceId       String               @map("edir_workspace_id") @db.Uuid
+  edirMembershipId      String?              @map("edir_membership_id") @db.Uuid
+  factType              String               @map("fact_type")
+  effectiveDate         DateTime?            @map("effective_date") @db.Date
+  importedFactId        String?              @map("imported_fact_id") @db.Uuid
+  status                String
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant       @relation("EdirHistoricalRegisterEntry_tenantId", fields: [tenantId], references: [tenantId])
+  edirWorkspaceRef      EdirWorkspace        @relation("EdirHistoricalRegisterEntry_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  edirMembershipRef     EdirMembership?      @relation("EdirHistoricalRegisterEntry_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  importedFactRef       RecordsImportedFact? @relation("EdirHistoricalRegisterEntry_importedFactId", fields: [importedFactId], references: [importedFactId])
+
+  @@map("historical_register_entry")
+  @@schema("edir")
+}
+
+model EqubWorkspace {
+  equbWorkspaceId               String         @id @default(dbgenerated("gen_random_uuid()")) @map("equb_workspace_id") @db.Uuid
+  tenantId                      String         @map("tenant_id") @db.Uuid
+  name                          String
+  status                        String         @default("ACTIVE")
+  profileJson                   Json           @default("{}") @map("profile_json") @db.JsonB
+  createdAt                     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef                     PlatformTenant @relation("EqubWorkspace_tenantId", fields: [tenantId], references: [tenantId])
+  equbtemplateByEqubWorkspaceId EqubTemplate[] @relation("EqubTemplate_equbWorkspaceId")
+  equbcycleByEqubWorkspaceId    EqubCycle[]    @relation("EqubCycle_equbWorkspaceId")
+
+  @@unique([tenantId, equbWorkspaceId], map: "uq_equb_workspace_tenant")
+  @@map("workspace")
+  @@schema("equb")
+}
+
+model EqubTemplate {
+  equbTemplateId            String         @id @default(dbgenerated("gen_random_uuid()")) @map("equb_template_id") @db.Uuid
+  tenantId                  String         @map("tenant_id") @db.Uuid
+  equbWorkspaceId           String         @map("equb_workspace_id") @db.Uuid
+  name                      String
+  versionNo                 Int            @default(1) @map("version_no")
+  configurationJson         Json           @map("configuration_json") @db.JsonB
+  status                    String
+  createdAt                 DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                 PlatformTenant @relation("EqubTemplate_tenantId", fields: [tenantId], references: [tenantId])
+  equbWorkspaceRef          EqubWorkspace  @relation("EqubTemplate_equbWorkspaceId", fields: [equbWorkspaceId], references: [equbWorkspaceId])
+  equbcycleByEqubTemplateId EqubCycle[]    @relation("EqubCycle_equbTemplateId")
+
+  @@unique([equbWorkspaceId, name, versionNo])
+  @@unique([tenantId, equbWorkspaceId, equbTemplateId], map: "uq_equb_template_scope")
+  @@map("template")
+  @@schema("equb")
+}
+
+model EqubCycle {
+  equbCycleId                               String                         @id @default(dbgenerated("gen_random_uuid()")) @map("equb_cycle_id") @db.Uuid
+  tenantId                                  String                         @map("tenant_id") @db.Uuid
+  equbWorkspaceId                           String                         @map("equb_workspace_id") @db.Uuid
+  equbTemplateId                            String?                        @map("equb_template_id") @db.Uuid
+  predecessorCycleId                        String?                        @map("predecessor_cycle_id") @db.Uuid
+  name                                      String
+  lifecycleStatus                           String                         @map("lifecycle_status")
+  startsOn                                  DateTime?                      @map("starts_on") @db.Date
+  endsOn                                    DateTime?                      @map("ends_on") @db.Date
+  createdAt                                 DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                                 DateTime                       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef                                 PlatformTenant                 @relation("EqubCycle_tenantId", fields: [tenantId], references: [tenantId])
+  equbWorkspaceRef                          EqubWorkspace                  @relation("EqubCycle_equbWorkspaceId", fields: [equbWorkspaceId], references: [equbWorkspaceId])
+  equbTemplateRef                           EqubTemplate?                  @relation("EqubCycle_equbTemplateId", fields: [equbTemplateId], references: [equbTemplateId])
+  predecessorCycleRef                       EqubCycle?                     @relation("EqubCycle_predecessorCycleId", fields: [predecessorCycleId], references: [equbCycleId])
+  equbcycleByPredecessorCycleId             EqubCycle[]                    @relation("EqubCycle_predecessorCycleId")
+  equbcyclerulesnapshotByEqubCycleId        EqubCycleRuleSnapshot[]        @relation("EqubCycleRuleSnapshot_equbCycleId")
+  equbcycleparticipationByEqubCycleId       EqubCycleParticipation[]       @relation("EqubCycleParticipation_equbCycleId")
+  equbcontributionscheduleitemByEqubCycleId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_equbCycleId")
+  equbsessionByEqubCycleId                  EqubSession[]                  @relation("EqubSession_equbCycleId")
+  equbselectionresultByEqubCycleId          EqubSelectionResult[]          @relation("EqubSelectionResult_equbCycleId")
+  equbturnassignmentByEqubCycleId           EqubTurnAssignment[]           @relation("EqubTurnAssignment_equbCycleId")
+  equbpayoutauthorizationByEqubCycleId      EqubPayoutAuthorization[]      @relation("EqubPayoutAuthorization_equbCycleId")
+  equbcyclereconciliationByEqubCycleId      EqubCycleReconciliation[]      @relation("EqubCycleReconciliation_equbCycleId")
+
+  @@unique([tenantId, equbCycleId], map: "uq_equb_cycle_tenant")
+  @@index([equbWorkspaceId, lifecycleStatus], map: "ix_equb_cycle_workspace_status")
+  @@map("cycle")
+  @@schema("equb")
+}
+
+model EqubCycleRuleSnapshot {
+  cycleRuleSnapshotId String         @id @default(dbgenerated("gen_random_uuid()")) @map("cycle_rule_snapshot_id") @db.Uuid
+  tenantId            String         @map("tenant_id") @db.Uuid
+  equbCycleId         String         @map("equb_cycle_id") @db.Uuid
+  versionNo           Int            @map("version_no")
+  contributionAmount  Decimal        @map("contribution_amount") @db.Decimal(19, 4)
+  currency            String         @default("ETB") @db.Char(3)
+  frequencyCode       String         @map("frequency_code")
+  expectedTurnCount   Int?           @map("expected_turn_count")
+  selectionMethod     String         @map("selection_method")
+  penaltyRules        Json           @default("{}") @map("penalty_rules") @db.JsonB
+  rulePayload         Json           @default("{}") @map("rule_payload") @db.JsonB
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef           PlatformTenant @relation("EqubCycleRuleSnapshot_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef        EqubCycle      @relation("EqubCycleRuleSnapshot_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+
+  @@unique([equbCycleId, versionNo])
+  @@map("cycle_rule_snapshot")
+  @@schema("equb")
+}
+
+model EqubCycleParticipation {
+  cycleParticipationId                               String                         @id @default(dbgenerated("gen_random_uuid()")) @map("cycle_participation_id") @db.Uuid
+  tenantId                                           String                         @map("tenant_id") @db.Uuid
+  equbCycleId                                        String                         @map("equb_cycle_id") @db.Uuid
+  personId                                           String                         @map("person_id") @db.Uuid
+  participationNo                                    Int                            @map("participation_no")
+  currentStatus                                      String                         @map("current_status")
+  joinedAt                                           DateTime                       @default(now()) @map("joined_at") @db.Timestamptz(6)
+  createdAt                                          DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                          PlatformTenant                 @relation("EqubCycleParticipation_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef                                       EqubCycle                      @relation("EqubCycleParticipation_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  personRef                                          PlatformPerson                 @relation("EqubCycleParticipation_personId", fields: [personId], references: [personId])
+  equbparticipationhistoryByCycleParticipationId     EqubParticipationHistory[]     @relation("EqubParticipationHistory_cycleParticipationId")
+  equbcontributionscheduleitemByCycleParticipationId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_cycleParticipationId")
+  equbattendanceByCycleParticipationId               EqubAttendance[]               @relation("EqubAttendance_cycleParticipationId")
+  equbhospitalitycontributionByCycleParticipationId  EqubHospitalityContribution[]  @relation("EqubHospitalityContribution_cycleParticipationId")
+  equbselectionresultBySelectedParticipationId       EqubSelectionResult[]          @relation("EqubSelectionResult_selectedParticipationId")
+  equbturnassignmentByCycleParticipationId           EqubTurnAssignment[]           @relation("EqubTurnAssignment_cycleParticipationId")
+  equbpayoutauthorizationByCycleParticipationId      EqubPayoutAuthorization[]      @relation("EqubPayoutAuthorization_cycleParticipationId")
+
+  @@unique([equbCycleId, participationNo])
+  @@index([equbCycleId, personId], map: "ix_equb_participation_person")
+  @@map("cycle_participation")
+  @@schema("equb")
+}
+
+model EqubParticipationHistory {
+  participationHistoryId String                 @id @default(dbgenerated("gen_random_uuid()")) @map("participation_history_id") @db.Uuid
+  tenantId               String                 @map("tenant_id") @db.Uuid
+  cycleParticipationId   String                 @map("cycle_participation_id") @db.Uuid
+  status                 String
+  positionNo             Int?                   @map("position_no")
+  effectiveAt            DateTime               @map("effective_at") @db.Timestamptz(6)
+  reason                 String?
+  changedByUserId        String?                @map("changed_by_user_id") @db.Uuid
+  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef              PlatformTenant         @relation("EqubParticipationHistory_tenantId", fields: [tenantId], references: [tenantId])
+  cycleParticipationRef  EqubCycleParticipation @relation("EqubParticipationHistory_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+  changedByUserRef       PlatformUserAccount?   @relation("EqubParticipationHistory_changedByUserId", fields: [changedByUserId], references: [userId])
+
+  @@map("participation_history")
+  @@schema("equb")
+}
+
+model EqubContributionScheduleItem {
+  equbObligationId      String                    @id @default(dbgenerated("gen_random_uuid()")) @map("equb_obligation_id") @db.Uuid
+  obligationIdentityId  String                    @unique @map("obligation_identity_id") @db.Uuid
+  tenantId              String                    @map("tenant_id") @db.Uuid
+  cycleParticipationId  String                    @map("cycle_participation_id") @db.Uuid
+  equbCycleId           String                    @map("equb_cycle_id") @db.Uuid
+  dueSessionNo          Int?                      @map("due_session_no")
+  dueDate               DateTime?                 @map("due_date") @db.Date
+  amount                Decimal                   @db.Decimal(19, 4)
+  currency              String                    @default("ETB") @db.Char(3)
+  status                String
+  createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  obligationIdentityRef FinanceObligationIdentity @relation("EqubContributionScheduleItem_obligationIdentityId", fields: [obligationIdentityId], references: [obligationIdentityId])
+  tenantRef             PlatformTenant            @relation("EqubContributionScheduleItem_tenantId", fields: [tenantId], references: [tenantId])
+  cycleParticipationRef EqubCycleParticipation    @relation("EqubContributionScheduleItem_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+  equbCycleRef          EqubCycle                 @relation("EqubContributionScheduleItem_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+
+  @@index([tenantId, equbCycleId, dueDate, status], map: "ix_equb_obligation_due")
+  @@map("contribution_schedule_item")
+  @@schema("equb")
+}
+
+model EqubSession {
+  equbSessionId                              String                        @id @default(dbgenerated("gen_random_uuid()")) @map("equb_session_id") @db.Uuid
+  tenantId                                   String                        @map("tenant_id") @db.Uuid
+  equbCycleId                                String                        @map("equb_cycle_id") @db.Uuid
+  sequenceNo                                 Int                           @map("sequence_no")
+  scheduledAt                                DateTime?                     @map("scheduled_at") @db.Timestamptz(6)
+  heldAt                                     DateTime?                     @map("held_at") @db.Timestamptz(6)
+  status                                     String
+  notes                                      String?
+  createdAt                                  DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                  PlatformTenant                @relation("EqubSession_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef                               EqubCycle                     @relation("EqubSession_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  equbattendanceByEqubSessionId              EqubAttendance[]              @relation("EqubAttendance_equbSessionId")
+  equbhospitalitycontributionByEqubSessionId EqubHospitalityContribution[] @relation("EqubHospitalityContribution_equbSessionId")
+  equbselectionresultByEqubSessionId         EqubSelectionResult[]         @relation("EqubSelectionResult_equbSessionId")
+  financecollectionreferenceByEqubSessionId  FinanceCollectionReference[]  @relation("FinanceCollectionReference_equbSessionId")
+
+  @@unique([equbCycleId, sequenceNo])
+  @@map("session")
+  @@schema("equb")
+}
+
+model EqubAttendance {
+  equbAttendanceId      String                 @id @default(dbgenerated("gen_random_uuid()")) @map("equb_attendance_id") @db.Uuid
+  tenantId              String                 @map("tenant_id") @db.Uuid
+  equbSessionId         String                 @map("equb_session_id") @db.Uuid
+  cycleParticipationId  String                 @map("cycle_participation_id") @db.Uuid
+  attendanceStatus      String                 @map("attendance_status")
+  recordedAt            DateTime               @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant         @relation("EqubAttendance_tenantId", fields: [tenantId], references: [tenantId])
+  equbSessionRef        EqubSession            @relation("EqubAttendance_equbSessionId", fields: [equbSessionId], references: [equbSessionId])
+  cycleParticipationRef EqubCycleParticipation @relation("EqubAttendance_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+
+  @@unique([equbSessionId, cycleParticipationId])
+  @@map("attendance")
+  @@schema("equb")
+}
+
+model EqubHospitalityContribution {
+  hospitalityContributionId String                 @id @default(dbgenerated("gen_random_uuid()")) @map("hospitality_contribution_id") @db.Uuid
+  tenantId                  String                 @map("tenant_id") @db.Uuid
+  equbSessionId             String                 @map("equb_session_id") @db.Uuid
+  cycleParticipationId      String                 @map("cycle_participation_id") @db.Uuid
+  expectedAmount            Decimal?               @map("expected_amount") @db.Decimal(19, 4)
+  recordedAmount            Decimal?               @map("recorded_amount") @db.Decimal(19, 4)
+  currency                  String                 @default("ETB") @db.Char(3)
+  status                    String
+  createdAt                 DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                 PlatformTenant         @relation("EqubHospitalityContribution_tenantId", fields: [tenantId], references: [tenantId])
+  equbSessionRef            EqubSession            @relation("EqubHospitalityContribution_equbSessionId", fields: [equbSessionId], references: [equbSessionId])
+  cycleParticipationRef     EqubCycleParticipation @relation("EqubHospitalityContribution_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+
+  @@map("hospitality_contribution")
+  @@schema("equb")
+}
+
+model EqubSelectionResult {
+  selectionResultId                                  String                 @id @default(dbgenerated("gen_random_uuid()")) @map("selection_result_id") @db.Uuid
+  tenantId                                           String                 @map("tenant_id") @db.Uuid
+  equbCycleId                                        String                 @map("equb_cycle_id") @db.Uuid
+  equbSessionId                                      String?                @map("equb_session_id") @db.Uuid
+  selectionMethod                                    String                 @map("selection_method")
+  selectedParticipationId                            String                 @map("selected_participation_id") @db.Uuid
+  selectedTurnNo                                     Int?                   @map("selected_turn_no")
+  recordedByUserId                                   String?                @map("recorded_by_user_id") @db.Uuid
+  approvedByUserId                                   String?                @map("approved_by_user_id") @db.Uuid
+  selectedAt                                         DateTime               @default(now()) @map("selected_at") @db.Timestamptz(6)
+  status                                             String
+  correctionOfSelectionResultId                      String?                @map("correction_of_selection_result_id") @db.Uuid
+  tenantRef                                          PlatformTenant         @relation("EqubSelectionResult_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef                                       EqubCycle              @relation("EqubSelectionResult_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  equbSessionRef                                     EqubSession?           @relation("EqubSelectionResult_equbSessionId", fields: [equbSessionId], references: [equbSessionId])
+  selectedParticipationRef                           EqubCycleParticipation @relation("EqubSelectionResult_selectedParticipationId", fields: [selectedParticipationId], references: [cycleParticipationId])
+  recordedByUserRef                                  PlatformUserAccount?   @relation("EqubSelectionResult_recordedByUserId", fields: [recordedByUserId], references: [userId])
+  approvedByUserRef                                  PlatformUserAccount?   @relation("EqubSelectionResult_approvedByUserId", fields: [approvedByUserId], references: [userId])
+  correctionOfSelectionResultRef                     EqubSelectionResult?   @relation("EqubSelectionResult_correctionOfSelectionResultId", fields: [correctionOfSelectionResultId], references: [selectionResultId])
+  equbselectionresultByCorrectionOfSelectionResultId EqubSelectionResult[]  @relation("EqubSelectionResult_correctionOfSelectionResultId")
+  equbturnassignmentBySelectionResultId              EqubTurnAssignment[]   @relation("EqubTurnAssignment_selectionResultId")
+
+  @@map("selection_result")
+  @@schema("equb")
+}
+
+model EqubTurnAssignment {
+  equbTurnAssignmentId                           String                    @id @default(dbgenerated("gen_random_uuid()")) @map("equb_turn_assignment_id") @db.Uuid
+  tenantId                                       String                    @map("tenant_id") @db.Uuid
+  equbCycleId                                    String                    @map("equb_cycle_id") @db.Uuid
+  cycleParticipationId                           String                    @map("cycle_participation_id") @db.Uuid
+  turnNo                                         Int                       @map("turn_no")
+  assignmentMethod                               String                    @map("assignment_method")
+  selectionResultId                              String?                   @map("selection_result_id") @db.Uuid
+  assignedAt                                     DateTime                  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  status                                         String
+  supersedesTurnAssignmentId                     String?                   @map("supersedes_turn_assignment_id") @db.Uuid
+  createdAt                                      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                      PlatformTenant            @relation("EqubTurnAssignment_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef                                   EqubCycle                 @relation("EqubTurnAssignment_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  cycleParticipationRef                          EqubCycleParticipation    @relation("EqubTurnAssignment_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+  selectionResultRef                             EqubSelectionResult?      @relation("EqubTurnAssignment_selectionResultId", fields: [selectionResultId], references: [selectionResultId])
+  supersedesTurnAssignmentRef                    EqubTurnAssignment?       @relation("EqubTurnAssignment_supersedesTurnAssignmentId", fields: [supersedesTurnAssignmentId], references: [equbTurnAssignmentId])
+  equbturnassignmentBySupersedesTurnAssignmentId EqubTurnAssignment[]      @relation("EqubTurnAssignment_supersedesTurnAssignmentId")
+  equbpayoutauthorizationByEqubTurnAssignmentId  EqubPayoutAuthorization[] @relation("EqubPayoutAuthorization_equbTurnAssignmentId")
+
+  @@map("turn_assignment")
+  @@schema("equb")
+}
+
+model EqubPayoutAuthorization {
+  payoutAuthorizationId                        String                  @id @default(dbgenerated("gen_random_uuid()")) @map("payout_authorization_id") @db.Uuid
+  tenantId                                     String                  @map("tenant_id") @db.Uuid
+  equbCycleId                                  String                  @map("equb_cycle_id") @db.Uuid
+  cycleParticipationId                         String                  @map("cycle_participation_id") @db.Uuid
+  equbTurnAssignmentId                         String                  @map("equb_turn_assignment_id") @db.Uuid
+  authorizedAmount                             Decimal                 @map("authorized_amount") @db.Decimal(19, 4)
+  currency                                     String                  @default("ETB") @db.Char(3)
+  approverUserId                               String                  @map("approver_user_id") @db.Uuid
+  authorizedAt                                 DateTime                @default(now()) @map("authorized_at") @db.Timestamptz(6)
+  status                                       String
+  tenantRef                                    PlatformTenant          @relation("EqubPayoutAuthorization_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef                                 EqubCycle               @relation("EqubPayoutAuthorization_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  cycleParticipationRef                        EqubCycleParticipation  @relation("EqubPayoutAuthorization_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+  equbTurnAssignmentRef                        EqubTurnAssignment      @relation("EqubPayoutAuthorization_equbTurnAssignmentId", fields: [equbTurnAssignmentId], references: [equbTurnAssignmentId])
+  approverUserRef                              PlatformUserAccount     @relation("EqubPayoutAuthorization_approverUserId", fields: [approverUserId], references: [userId])
+  equbpayoutfulfillmentByPayoutAuthorizationId EqubPayoutFulfillment[] @relation("EqubPayoutFulfillment_payoutAuthorizationId")
+
+  @@map("payout_authorization")
+  @@schema("equb")
+}
+
+model EqubPayoutFulfillment {
+  payoutFulfillmentId    String                  @id @default(dbgenerated("gen_random_uuid()")) @map("payout_fulfillment_id") @db.Uuid
+  tenantId               String                  @map("tenant_id") @db.Uuid
+  payoutAuthorizationId  String                  @map("payout_authorization_id") @db.Uuid
+  fulfilledAmount        Decimal                 @map("fulfilled_amount") @db.Decimal(19, 4)
+  currency               String                  @default("ETB") @db.Char(3)
+  fulfillmentMethod      String?                 @map("fulfillment_method")
+  externalReference      String?                 @map("external_reference")
+  fulfilledAt            DateTime?               @map("fulfilled_at") @db.Timestamptz(6)
+  status                 String
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef              PlatformTenant          @relation("EqubPayoutFulfillment_tenantId", fields: [tenantId], references: [tenantId])
+  payoutAuthorizationRef EqubPayoutAuthorization @relation("EqubPayoutFulfillment_payoutAuthorizationId", fields: [payoutAuthorizationId], references: [payoutAuthorizationId])
+
+  @@map("payout_fulfillment")
+  @@schema("equb")
+}
+
+model EqubCycleReconciliation {
+  cycleReconciliationId String               @id @default(dbgenerated("gen_random_uuid()")) @map("cycle_reconciliation_id") @db.Uuid
+  tenantId              String               @map("tenant_id") @db.Uuid
+  equbCycleId           String               @map("equb_cycle_id") @db.Uuid
+  status                String
+  expectedTotal         Decimal?             @map("expected_total") @db.Decimal(19, 4)
+  recordedTotal         Decimal?             @map("recorded_total") @db.Decimal(19, 4)
+  discrepancyAmount     Decimal?             @map("discrepancy_amount") @db.Decimal(19, 4)
+  exceptionsJson        Json                 @default("[]") @map("exceptions_json") @db.JsonB
+  closedByUserId        String?              @map("closed_by_user_id") @db.Uuid
+  closedAt              DateTime?            @map("closed_at") @db.Timestamptz(6)
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant       @relation("EqubCycleReconciliation_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef          EqubCycle            @relation("EqubCycleReconciliation_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  closedByUserRef       PlatformUserAccount? @relation("EqubCycleReconciliation_closedByUserId", fields: [closedByUserId], references: [userId])
+
+  @@map("cycle_reconciliation")
+  @@schema("equb")
+}
+
+model FinancePayment {
+  paymentId                           String                     @id @default(dbgenerated("gen_random_uuid()")) @map("payment_id") @db.Uuid
+  tenantId                            String                     @map("tenant_id") @db.Uuid
+  payerPersonId                       String?                    @map("payer_person_id") @db.Uuid
+  amount                              Decimal                    @db.Decimal(19, 4)
+  currency                            String                     @default("ETB") @db.Char(3)
+  paymentMethod                       String                     @map("payment_method")
+  paidAt                              DateTime                   @map("paid_at") @db.Timestamptz(6)
+  externalReference                   String?                    @map("external_reference")
+  status                              String
+  recordedByUserId                    String?                    @map("recorded_by_user_id") @db.Uuid
+  createdAt                           DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                           PlatformTenant             @relation("FinancePayment_tenantId", fields: [tenantId], references: [tenantId])
+  payerPersonRef                      PlatformPerson?            @relation("FinancePayment_payerPersonId", fields: [payerPersonId], references: [personId])
+  recordedByUserRef                   PlatformUserAccount?       @relation("FinancePayment_recordedByUserId", fields: [recordedByUserId], references: [userId])
+  financepaymentallocationByPaymentId FinancePaymentAllocation[] @relation("FinancePaymentAllocation_paymentId")
+  financepaymentevidenceByPaymentId   FinancePaymentEvidence[]   @relation("FinancePaymentEvidence_paymentId")
+  financereceiptByPaymentId           FinanceReceipt[]           @relation("FinanceReceipt_paymentId")
+
+  @@index([tenantId, paidAt(sort: Desc)], map: "ix_payment_tenant_paid_at")
+  @@map("payment")
+  @@schema("finance")
+}
+
+model FinancePaymentAllocation {
+  paymentAllocationId   String                    @id @default(dbgenerated("gen_random_uuid()")) @map("payment_allocation_id") @db.Uuid
+  tenantId              String                    @map("tenant_id") @db.Uuid
+  paymentId             String                    @map("payment_id") @db.Uuid
+  obligationIdentityId  String                    @map("obligation_identity_id") @db.Uuid
+  allocatedAmount       Decimal                   @map("allocated_amount") @db.Decimal(19, 4)
+  createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant            @relation("FinancePaymentAllocation_tenantId", fields: [tenantId], references: [tenantId])
+  paymentRef            FinancePayment            @relation("FinancePaymentAllocation_paymentId", fields: [paymentId], references: [paymentId])
+  obligationIdentityRef FinanceObligationIdentity @relation("FinancePaymentAllocation_obligationIdentityId", fields: [obligationIdentityId], references: [obligationIdentityId])
+
+  @@unique([paymentId, obligationIdentityId])
+  @@index([obligationIdentityId], map: "ix_payment_allocation_obligation")
+  @@map("payment_allocation")
+  @@schema("finance")
+}
+
+model FinancePaymentEvidence {
+  paymentEvidenceId String               @id @default(dbgenerated("gen_random_uuid()")) @map("payment_evidence_id") @db.Uuid
+  tenantId          String               @map("tenant_id") @db.Uuid
+  paymentId         String               @map("payment_id") @db.Uuid
+  fileId            String?              @map("file_id") @db.Uuid
+  evidenceType      String?              @map("evidence_type")
+  externalReference String?              @map("external_reference")
+  capturedByUserId  String?              @map("captured_by_user_id") @db.Uuid
+  capturedAt        DateTime             @default(now()) @map("captured_at") @db.Timestamptz(6)
+  tenantRef         PlatformTenant       @relation("FinancePaymentEvidence_tenantId", fields: [tenantId], references: [tenantId])
+  paymentRef        FinancePayment       @relation("FinancePaymentEvidence_paymentId", fields: [paymentId], references: [paymentId])
+  capturedByUserRef PlatformUserAccount? @relation("FinancePaymentEvidence_capturedByUserId", fields: [capturedByUserId], references: [userId])
+  fileRef           RecordsFileObject?   @relation("FinancePaymentEvidence_fileId", fields: [fileId], references: [fileId])
+
+  @@map("payment_evidence")
+  @@schema("finance")
+}
+
+model FinanceReceipt {
+  receiptId     String         @id @default(dbgenerated("gen_random_uuid()")) @map("receipt_id") @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  paymentId     String         @map("payment_id") @db.Uuid
+  receiptNumber String         @map("receipt_number")
+  issuedAt      DateTime       @default(now()) @map("issued_at") @db.Timestamptz(6)
+  status        String
+  tenantRef     PlatformTenant @relation("FinanceReceipt_tenantId", fields: [tenantId], references: [tenantId])
+  paymentRef    FinancePayment @relation("FinanceReceipt_paymentId", fields: [paymentId], references: [paymentId])
+
+  @@unique([tenantId, receiptNumber])
+  @@map("receipt")
+  @@schema("finance")
+}
+
+model FinanceCollectionReconciliation {
+  collectionReconciliationId String                     @id @default(dbgenerated("gen_random_uuid()")) @map("collection_reconciliation_id") @db.Uuid
+  tenantId                   String                     @map("tenant_id") @db.Uuid
+  collectionReferenceId      String                     @map("collection_reference_id") @db.Uuid
+  status                     String
+  expectedTotal              Decimal?                   @map("expected_total") @db.Decimal(19, 4)
+  recordedTotal              Decimal?                   @map("recorded_total") @db.Decimal(19, 4)
+  discrepancyAmount          Decimal?                   @map("discrepancy_amount") @db.Decimal(19, 4)
+  resolvedByUserId           String?                    @map("resolved_by_user_id") @db.Uuid
+  resolvedAt                 DateTime?                  @map("resolved_at") @db.Timestamptz(6)
+  resolutionNote             String?                    @map("resolution_note")
+  createdAt                  DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                  PlatformTenant             @relation("FinanceCollectionReconciliation_tenantId", fields: [tenantId], references: [tenantId])
+  collectionReferenceRef     FinanceCollectionReference @relation("FinanceCollectionReconciliation_collectionReferenceId", fields: [collectionReferenceId], references: [collectionReferenceId])
+  resolvedByUserRef          PlatformUserAccount?       @relation("FinanceCollectionReconciliation_resolvedByUserId", fields: [resolvedByUserId], references: [userId])
+
+  @@map("collection_reconciliation")
+  @@schema("finance")
+}
+
+model FinanceFinancialAdjustment {
+  financialAdjustmentId String              @id @default(dbgenerated("gen_random_uuid()")) @map("financial_adjustment_id") @db.Uuid
+  tenantId              String              @map("tenant_id") @db.Uuid
+  recordType            String              @map("record_type")
+  recordId              String              @map("record_id") @db.Uuid
+  adjustmentType        String              @map("adjustment_type")
+  reason                String
+  replacementRecordType String?             @map("replacement_record_type")
+  replacementRecordId   String?             @map("replacement_record_id") @db.Uuid
+  actorUserId           String              @map("actor_user_id") @db.Uuid
+  adjustedAt            DateTime            @default(now()) @map("adjusted_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant      @relation("FinanceFinancialAdjustment_tenantId", fields: [tenantId], references: [tenantId])
+  actorUserRef          PlatformUserAccount @relation("FinanceFinancialAdjustment_actorUserId", fields: [actorUserId], references: [userId])
+
+  @@map("financial_adjustment")
+  @@schema("finance")
+}
+
+model RecordsFileObject {
+  fileId                                    String                      @id @default(dbgenerated("gen_random_uuid()")) @map("file_id") @db.Uuid
+  tenantId                                  String                      @map("tenant_id") @db.Uuid
+  objectKey                                 String                      @map("object_key")
+  filename                                  String
+  mediaType                                 String?                     @map("media_type")
+  byteSize                                  BigInt?                     @map("byte_size")
+  sha256Hex                                 String?                     @map("sha256_hex") @db.Char(64)
+  status                                    String                      @default("ACTIVE")
+  createdByUserId                           String?                     @map("created_by_user_id") @db.Uuid
+  createdAt                                 DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                 PlatformTenant              @relation("RecordsFileObject_tenantId", fields: [tenantId], references: [tenantId])
+  createdByUserRef                          PlatformUserAccount?        @relation("RecordsFileObject_createdByUserId", fields: [createdByUserId], references: [userId])
+  recordsfileassociationByFileId            RecordsFileAssociation[]    @relation("RecordsFileAssociation_fileId")
+  recordssourcerecordByFileId               RecordsSourceRecord[]       @relation("RecordsSourceRecord_fileId")
+  recordsverificationrecordByEvidenceFileId RecordsVerificationRecord[] @relation("RecordsVerificationRecord_evidenceFileId")
+  financepaymentevidenceByFileId            FinancePaymentEvidence[]    @relation("FinancePaymentEvidence_fileId")
+
+  @@unique([tenantId, objectKey])
+  @@map("file_object")
+  @@schema("records")
+}
+
+model RecordsFileAssociation {
+  fileAssociationId String            @id @default(dbgenerated("gen_random_uuid()")) @map("file_association_id") @db.Uuid
+  tenantId          String            @map("tenant_id") @db.Uuid
+  fileId            String            @map("file_id") @db.Uuid
+  domain            String
+  entityType        String            @map("entity_type")
+  entityId          String            @map("entity_id") @db.Uuid
+  purpose           String
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef         PlatformTenant    @relation("RecordsFileAssociation_tenantId", fields: [tenantId], references: [tenantId])
+  fileRef           RecordsFileObject @relation("RecordsFileAssociation_fileId", fields: [fileId], references: [fileId])
+
+  @@index([tenantId, domain, entityType, entityId], map: "ix_file_association_target")
+  @@map("file_association")
+  @@schema("records")
+}
+
+model CommsCommunicationEvent {
+  communicationEventId                         String                   @id @default(dbgenerated("gen_random_uuid()")) @map("communication_event_id") @db.Uuid
+  tenantId                                     String                   @map("tenant_id") @db.Uuid
+  sourceDomain                                 String                   @map("source_domain")
+  sourceEntityType                             String?                  @map("source_entity_type")
+  sourceEntityId                               String?                  @map("source_entity_id") @db.Uuid
+  eventType                                    String                   @map("event_type")
+  subject                                      String?
+  contentPayload                               Json                     @map("content_payload") @db.JsonB
+  status                                       String
+  createdByUserId                              String?                  @map("created_by_user_id") @db.Uuid
+  createdAt                                    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                    PlatformTenant           @relation("CommsCommunicationEvent_tenantId", fields: [tenantId], references: [tenantId])
+  createdByUserRef                             PlatformUserAccount?     @relation("CommsCommunicationEvent_createdByUserId", fields: [createdByUserId], references: [userId])
+  commsrecipientsnapshotByCommunicationEventId CommsRecipientSnapshot[] @relation("CommsRecipientSnapshot_communicationEventId")
+  commsacknowledgementByCommunicationEventId   CommsAcknowledgement[]   @relation("CommsAcknowledgement_communicationEventId")
+
+  @@map("communication_event")
+  @@schema("comms")
+}
+
+model CommsRecipientSnapshot {
+  recipientSnapshotId                       String                  @id @default(dbgenerated("gen_random_uuid()")) @map("recipient_snapshot_id") @db.Uuid
+  tenantId                                  String                  @map("tenant_id") @db.Uuid
+  communicationEventId                      String                  @map("communication_event_id") @db.Uuid
+  personId                                  String?                 @map("person_id") @db.Uuid
+  addressValue                              String                  @map("address_value")
+  recipientRoleContext                      String?                 @map("recipient_role_context")
+  createdAt                                 DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                 PlatformTenant          @relation("CommsRecipientSnapshot_tenantId", fields: [tenantId], references: [tenantId])
+  communicationEventRef                     CommsCommunicationEvent @relation("CommsRecipientSnapshot_communicationEventId", fields: [communicationEventId], references: [communicationEventId])
+  personRef                                 PlatformPerson?         @relation("CommsRecipientSnapshot_personId", fields: [personId], references: [personId])
+  commsdeliveryattemptByRecipientSnapshotId CommsDeliveryAttempt[]  @relation("CommsDeliveryAttempt_recipientSnapshotId")
+  commsacknowledgementByRecipientSnapshotId CommsAcknowledgement[]  @relation("CommsAcknowledgement_recipientSnapshotId")
+
+  @@map("recipient_snapshot")
+  @@schema("comms")
+}
+
+model CommsDeliveryAttempt {
+  deliveryAttemptId    String                 @id @default(dbgenerated("gen_random_uuid()")) @map("delivery_attempt_id") @db.Uuid
+  tenantId             String                 @map("tenant_id") @db.Uuid
+  recipientSnapshotId  String                 @map("recipient_snapshot_id") @db.Uuid
+  channel              String
+  providerCode         String?                @map("provider_code")
+  attemptNo            Int                    @default(1) @map("attempt_no")
+  status               String
+  attemptedAt          DateTime               @default(now()) @map("attempted_at") @db.Timestamptz(6)
+  deliveredAt          DateTime?              @map("delivered_at") @db.Timestamptz(6)
+  providerReference    String?                @map("provider_reference")
+  errorCode            String?                @map("error_code")
+  errorDetail          String?                @map("error_detail")
+  tenantRef            PlatformTenant         @relation("CommsDeliveryAttempt_tenantId", fields: [tenantId], references: [tenantId])
+  recipientSnapshotRef CommsRecipientSnapshot @relation("CommsDeliveryAttempt_recipientSnapshotId", fields: [recipientSnapshotId], references: [recipientSnapshotId])
+
+  @@unique([recipientSnapshotId, channel, attemptNo])
+  @@map("delivery_attempt")
+  @@schema("comms")
+}
+
+model CommsAcknowledgement {
+  acknowledgementId     String                  @id @default(dbgenerated("gen_random_uuid()")) @map("acknowledgement_id") @db.Uuid
+  tenantId              String                  @map("tenant_id") @db.Uuid
+  communicationEventId  String                  @map("communication_event_id") @db.Uuid
+  recipientSnapshotId   String                  @map("recipient_snapshot_id") @db.Uuid
+  acknowledgementType   String                  @map("acknowledgement_type")
+  acknowledgedAt        DateTime                @default(now()) @map("acknowledged_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant          @relation("CommsAcknowledgement_tenantId", fields: [tenantId], references: [tenantId])
+  communicationEventRef CommsCommunicationEvent @relation("CommsAcknowledgement_communicationEventId", fields: [communicationEventId], references: [communicationEventId])
+  recipientSnapshotRef  CommsRecipientSnapshot  @relation("CommsAcknowledgement_recipientSnapshotId", fields: [recipientSnapshotId], references: [recipientSnapshotId])
+
+  @@unique([communicationEventId, recipientSnapshotId, acknowledgementType])
+  @@map("acknowledgement")
+  @@schema("comms")
+}
+
+model CommsNotificationPreference {
+  notificationPreferenceId String               @id @default(dbgenerated("gen_random_uuid()")) @map("notification_preference_id") @db.Uuid
+  tenantId                 String               @map("tenant_id") @db.Uuid
+  personId                 String?              @map("person_id") @db.Uuid
+  userId                   String?              @map("user_id") @db.Uuid
+  scope                    String
+  channel                  String
+  enabled                  Boolean
+  createdAt                DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef                PlatformTenant       @relation("CommsNotificationPreference_tenantId", fields: [tenantId], references: [tenantId])
+  personRef                PlatformPerson?      @relation("CommsNotificationPreference_personId", fields: [personId], references: [personId])
+  userRef                  PlatformUserAccount? @relation("CommsNotificationPreference_userId", fields: [userId], references: [userId])
+
+  @@map("notification_preference")
+  @@schema("comms")
+}
+
+model RecordsImportBatch {
+  importBatchId                            String                      @id @default(dbgenerated("gen_random_uuid()")) @map("import_batch_id") @db.Uuid
+  tenantId                                 String                      @map("tenant_id") @db.Uuid
+  domain                                   String
+  sourceDescription                        String                      @map("source_description")
+  operatorUserId                           String                      @map("operator_user_id") @db.Uuid
+  status                                   String
+  totalCount                               Int                         @default(0) @map("total_count")
+  acceptedCount                            Int                         @default(0) @map("accepted_count")
+  rejectedCount                            Int                         @default(0) @map("rejected_count")
+  startedAt                                DateTime                    @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt                              DateTime?                   @map("completed_at") @db.Timestamptz(6)
+  tenantRef                                PlatformTenant              @relation("RecordsImportBatch_tenantId", fields: [tenantId], references: [tenantId])
+  operatorUserRef                          PlatformUserAccount         @relation("RecordsImportBatch_operatorUserId", fields: [operatorUserId], references: [userId])
+  recordssourcerecordByImportBatchId       RecordsSourceRecord[]       @relation("RecordsSourceRecord_importBatchId")
+  recordsimportedfactByImportBatchId       RecordsImportedFact[]       @relation("RecordsImportedFact_importBatchId")
+  recordsduplicatecandidateByImportBatchId RecordsDuplicateCandidate[] @relation("RecordsDuplicateCandidate_importBatchId")
+
+  @@map("import_batch")
+  @@schema("records")
+}
+
+model RecordsSourceRecord {
+  sourceRecordId                            String                      @id @default(dbgenerated("gen_random_uuid()")) @map("source_record_id") @db.Uuid
+  tenantId                                  String                      @map("tenant_id") @db.Uuid
+  importBatchId                             String                      @map("import_batch_id") @db.Uuid
+  sourceType                                String                      @map("source_type")
+  sourceReference                           String?                     @map("source_reference")
+  fileId                                    String?                     @map("file_id") @db.Uuid
+  locator                                   String?
+  sourcePayload                             Json?                       @map("source_payload") @db.JsonB
+  createdAt                                 DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                 PlatformTenant              @relation("RecordsSourceRecord_tenantId", fields: [tenantId], references: [tenantId])
+  importBatchRef                            RecordsImportBatch          @relation("RecordsSourceRecord_importBatchId", fields: [importBatchId], references: [importBatchId])
+  fileRef                                   RecordsFileObject?          @relation("RecordsSourceRecord_fileId", fields: [fileId], references: [fileId])
+  recordsimportedfactBySourceRecordId       RecordsImportedFact[]       @relation("RecordsImportedFact_sourceRecordId")
+  recordsduplicatecandidateBySourceRecordId RecordsDuplicateCandidate[] @relation("RecordsDuplicateCandidate_sourceRecordId")
+
+  @@map("source_record")
+  @@schema("records")
+}
+
+model RecordsImportedFact {
+  importedFactId                              String                        @id @default(dbgenerated("gen_random_uuid()")) @map("imported_fact_id") @db.Uuid
+  tenantId                                    String                        @map("tenant_id") @db.Uuid
+  importBatchId                               String                        @map("import_batch_id") @db.Uuid
+  sourceRecordId                              String                        @map("source_record_id") @db.Uuid
+  targetDomain                                String                        @map("target_domain")
+  targetEntityType                            String?                       @map("target_entity_type")
+  targetEntityId                              String?                       @map("target_entity_id") @db.Uuid
+  factType                                    String                        @map("fact_type")
+  effectiveDate                               DateTime?                     @map("effective_date") @db.Date
+  factPayload                                 Json                          @map("fact_payload") @db.JsonB
+  verificationStatus                          String                        @default("UNVERIFIED") @map("verification_status")
+  enteredByUserId                             String                        @map("entered_by_user_id") @db.Uuid
+  enteredAt                                   DateTime                      @default(now()) @map("entered_at") @db.Timestamptz(6)
+  tenantRef                                   PlatformTenant                @relation("RecordsImportedFact_tenantId", fields: [tenantId], references: [tenantId])
+  importBatchRef                              RecordsImportBatch            @relation("RecordsImportedFact_importBatchId", fields: [importBatchId], references: [importBatchId])
+  sourceRecordRef                             RecordsSourceRecord           @relation("RecordsImportedFact_sourceRecordId", fields: [sourceRecordId], references: [sourceRecordId])
+  enteredByUserRef                            PlatformUserAccount           @relation("RecordsImportedFact_enteredByUserId", fields: [enteredByUserId], references: [userId])
+  recordsverificationrecordByImportedFactId   RecordsVerificationRecord[]   @relation("RecordsVerificationRecord_importedFactId")
+  recordsimportcorrectionByImportedFactId     RecordsImportCorrection[]     @relation("RecordsImportCorrection_importedFactId")
+  recordsduplicatecandidateByImportedFactId   RecordsDuplicateCandidate[]   @relation("RecordsDuplicateCandidate_importedFactId")
+  edirhistoricalregisterentryByImportedFactId EdirHistoricalRegisterEntry[] @relation("EdirHistoricalRegisterEntry_importedFactId")
+
+  @@map("imported_fact")
+  @@schema("records")
+}
+
+model RecordsVerificationRecord {
+  verificationRecordId String              @id @default(dbgenerated("gen_random_uuid()")) @map("verification_record_id") @db.Uuid
+  tenantId             String              @map("tenant_id") @db.Uuid
+  importedFactId       String              @map("imported_fact_id") @db.Uuid
+  verificationStatus   String              @map("verification_status")
+  verifierUserId       String              @map("verifier_user_id") @db.Uuid
+  verifiedAt           DateTime            @default(now()) @map("verified_at") @db.Timestamptz(6)
+  evidenceFileId       String?             @map("evidence_file_id") @db.Uuid
+  note                 String?
+  tenantRef            PlatformTenant      @relation("RecordsVerificationRecord_tenantId", fields: [tenantId], references: [tenantId])
+  importedFactRef      RecordsImportedFact @relation("RecordsVerificationRecord_importedFactId", fields: [importedFactId], references: [importedFactId])
+  verifierUserRef      PlatformUserAccount @relation("RecordsVerificationRecord_verifierUserId", fields: [verifierUserId], references: [userId])
+  evidenceFileRef      RecordsFileObject?  @relation("RecordsVerificationRecord_evidenceFileId", fields: [evidenceFileId], references: [fileId])
+
+  @@map("verification_record")
+  @@schema("records")
+}
+
+model RecordsImportCorrection {
+  importCorrectionId        String              @id @default(dbgenerated("gen_random_uuid()")) @map("import_correction_id") @db.Uuid
+  tenantId                  String              @map("tenant_id") @db.Uuid
+  importedFactId            String              @map("imported_fact_id") @db.Uuid
+  correctionType            String              @map("correction_type")
+  reason                    String
+  correctedFactPayload      Json?               @map("corrected_fact_payload") @db.JsonB
+  correctedTargetEntityType String?             @map("corrected_target_entity_type")
+  correctedTargetEntityId   String?             @map("corrected_target_entity_id") @db.Uuid
+  actorUserId               String              @map("actor_user_id") @db.Uuid
+  correctedAt               DateTime            @default(now()) @map("corrected_at") @db.Timestamptz(6)
+  tenantRef                 PlatformTenant      @relation("RecordsImportCorrection_tenantId", fields: [tenantId], references: [tenantId])
+  importedFactRef           RecordsImportedFact @relation("RecordsImportCorrection_importedFactId", fields: [importedFactId], references: [importedFactId])
+  actorUserRef              PlatformUserAccount @relation("RecordsImportCorrection_actorUserId", fields: [actorUserId], references: [userId])
+
+  @@map("import_correction")
+  @@schema("records")
+}
+
+model RecordsDuplicateCandidate {
+  duplicateCandidateId String               @id @default(dbgenerated("gen_random_uuid()")) @map("duplicate_candidate_id") @db.Uuid
+  tenantId             String               @map("tenant_id") @db.Uuid
+  importBatchId        String               @map("import_batch_id") @db.Uuid
+  sourceRecordId       String?              @map("source_record_id") @db.Uuid
+  importedFactId       String?              @map("imported_fact_id") @db.Uuid
+  candidateEntityType  String               @map("candidate_entity_type")
+  candidateEntityId    String               @map("candidate_entity_id") @db.Uuid
+  matchBasis           String               @map("match_basis")
+  matchScore           Decimal?             @map("match_score") @db.Decimal(5, 4)
+  reviewStatus         String               @default("PENDING") @map("review_status")
+  reviewerUserId       String?              @map("reviewer_user_id") @db.Uuid
+  reviewedAt           DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote           String?              @map("review_note")
+  tenantRef            PlatformTenant       @relation("RecordsDuplicateCandidate_tenantId", fields: [tenantId], references: [tenantId])
+  importBatchRef       RecordsImportBatch   @relation("RecordsDuplicateCandidate_importBatchId", fields: [importBatchId], references: [importBatchId])
+  sourceRecordRef      RecordsSourceRecord? @relation("RecordsDuplicateCandidate_sourceRecordId", fields: [sourceRecordId], references: [sourceRecordId])
+  importedFactRef      RecordsImportedFact? @relation("RecordsDuplicateCandidate_importedFactId", fields: [importedFactId], references: [importedFactId])
+  reviewerUserRef      PlatformUserAccount? @relation("RecordsDuplicateCandidate_reviewerUserId", fields: [reviewerUserId], references: [userId])
+
+  @@map("duplicate_candidate")
+  @@schema("records")
+}
+
+model SyncDeviceDataScope {
+  deviceDataScopeId String         @id @default(dbgenerated("gen_random_uuid()")) @map("device_data_scope_id") @db.Uuid
+  deviceId          String         @map("device_id") @db.Uuid
+  tenantId          String         @map("tenant_id") @db.Uuid
+  domain            String
+  workspaceId       String?        @map("workspace_id") @db.Uuid
+  effectiveFrom     DateTime       @default(now()) @map("effective_from") @db.Timestamptz(6)
+  effectiveTo       DateTime?      @map("effective_to") @db.Timestamptz(6)
+  status            String         @default("ACTIVE")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  deviceRef         PlatformDevice @relation("SyncDeviceDataScope_deviceId", fields: [deviceId], references: [deviceId])
+  tenantRef         PlatformTenant @relation("SyncDeviceDataScope_tenantId", fields: [tenantId], references: [tenantId])
+
+  @@map("device_data_scope")
+  @@schema("sync")
+}
+
+model SyncSyncOperation {
+  syncOperationId                              String                   @id @default(dbgenerated("gen_random_uuid()")) @map("sync_operation_id") @db.Uuid
+  tenantId                                     String                   @map("tenant_id") @db.Uuid
+  deviceId                                     String                   @map("device_id") @db.Uuid
+  clientOperationId                            String                   @map("client_operation_id") @db.Uuid
+  operationType                                String                   @map("operation_type")
+  targetDomain                                 String                   @map("target_domain")
+  targetEntityType                             String?                  @map("target_entity_type")
+  targetEntityId                               String?                  @map("target_entity_id") @db.Uuid
+  state                                        String
+  attemptCount                                 Int                      @default(0) @map("attempt_count")
+  firstQueuedAt                                DateTime                 @map("first_queued_at") @db.Timestamptz(6)
+  lastAttemptAt                                DateTime?                @map("last_attempt_at") @db.Timestamptz(6)
+  synchronizedAt                               DateTime?                @map("synchronized_at") @db.Timestamptz(6)
+  errorCode                                    String?                  @map("error_code")
+  errorDetail                                  String?                  @map("error_detail")
+  createdAt                                    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef                                    PlatformTenant           @relation("SyncSyncOperation_tenantId", fields: [tenantId], references: [tenantId])
+  deviceRef                                    PlatformDevice           @relation("SyncSyncOperation_deviceId", fields: [deviceId], references: [deviceId])
+  syncsyncconflictBySyncOperationId            SyncSyncConflict[]       @relation("SyncSyncConflict_syncOperationId")
+  syncconflictresolutionByResultingOperationId SyncConflictResolution[] @relation("SyncConflictResolution_resultingOperationId")
+
+  @@unique([tenantId, deviceId, clientOperationId])
+  @@index([tenantId, deviceId, state, firstQueuedAt], map: "ix_sync_operation_pending")
+  @@map("sync_operation")
+  @@schema("sync")
+}
+
+model SyncIdempotencyRecord {
+  idempotencyRecordId  String          @id @default(dbgenerated("gen_random_uuid()")) @map("idempotency_record_id") @db.Uuid
+  tenantId             String          @map("tenant_id") @db.Uuid
+  deviceId             String?         @map("device_id") @db.Uuid
+  clientOperationId    String          @map("client_operation_id") @db.Uuid
+  idempotencyKey       String?         @map("idempotency_key")
+  operationFingerprint String          @map("operation_fingerprint") @db.Char(64)
+  resultEntityType     String?         @map("result_entity_type")
+  resultEntityId       String?         @map("result_entity_id") @db.Uuid
+  resultStatus         String          @map("result_status")
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef            PlatformTenant  @relation("SyncIdempotencyRecord_tenantId", fields: [tenantId], references: [tenantId])
+  deviceRef            PlatformDevice? @relation("SyncIdempotencyRecord_deviceId", fields: [deviceId], references: [deviceId])
+
+  @@unique([tenantId, clientOperationId])
+  @@map("idempotency_record")
+  @@schema("sync")
+}
+
+model SyncSyncConflict {
+  syncConflictId                         String                   @id @default(dbgenerated("gen_random_uuid()")) @map("sync_conflict_id") @db.Uuid
+  tenantId                               String                   @map("tenant_id") @db.Uuid
+  syncOperationId                        String                   @map("sync_operation_id") @db.Uuid
+  conflictType                           String                   @map("conflict_type")
+  serverReference                        Json?                    @map("server_reference") @db.JsonB
+  clientReference                        Json?                    @map("client_reference") @db.JsonB
+  status                                 String                   @default("OPEN")
+  detectedAt                             DateTime                 @default(now()) @map("detected_at") @db.Timestamptz(6)
+  tenantRef                              PlatformTenant           @relation("SyncSyncConflict_tenantId", fields: [tenantId], references: [tenantId])
+  syncOperationRef                       SyncSyncOperation        @relation("SyncSyncConflict_syncOperationId", fields: [syncOperationId], references: [syncOperationId])
+  syncconflictresolutionBySyncConflictId SyncConflictResolution[] @relation("SyncConflictResolution_syncConflictId")
+
+  @@map("sync_conflict")
+  @@schema("sync")
+}
+
+model SyncConflictResolution {
+  conflictResolutionId  String              @id @default(dbgenerated("gen_random_uuid()")) @map("conflict_resolution_id") @db.Uuid
+  tenantId              String              @map("tenant_id") @db.Uuid
+  syncConflictId        String              @map("sync_conflict_id") @db.Uuid
+  decision              String
+  actorUserId           String              @map("actor_user_id") @db.Uuid
+  resolvedAt            DateTime            @default(now()) @map("resolved_at") @db.Timestamptz(6)
+  resultingOperationId  String?             @map("resulting_operation_id") @db.Uuid
+  note                  String?
+  tenantRef             PlatformTenant      @relation("SyncConflictResolution_tenantId", fields: [tenantId], references: [tenantId])
+  syncConflictRef       SyncSyncConflict    @relation("SyncConflictResolution_syncConflictId", fields: [syncConflictId], references: [syncConflictId])
+  actorUserRef          PlatformUserAccount @relation("SyncConflictResolution_actorUserId", fields: [actorUserId], references: [userId])
+  resultingOperationRef SyncSyncOperation?  @relation("SyncConflictResolution_resultingOperationId", fields: [resultingOperationId], references: [syncOperationId])
+
+  @@map("conflict_resolution")
+  @@schema("sync")
+}
+
+model SyncSyncCursor {
+  syncCursorId String         @id @default(dbgenerated("gen_random_uuid()")) @map("sync_cursor_id") @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  deviceId     String         @map("device_id") @db.Uuid
+  domain       String
+  scopeKey     String         @map("scope_key")
+  cursorValue  String         @map("cursor_value")
+  lastSyncedAt DateTime       @map("last_synced_at") @db.Timestamptz(6)
+  tenantRef    PlatformTenant @relation("SyncSyncCursor_tenantId", fields: [tenantId], references: [tenantId])
+  deviceRef    PlatformDevice @relation("SyncSyncCursor_deviceId", fields: [deviceId], references: [deviceId])
+
+  @@unique([deviceId, domain, scopeKey])
+  @@map("sync_cursor")
+  @@schema("sync")
+}
+
+model AuditAuditEvent {
+  auditEventId                  String               @id @default(dbgenerated("gen_random_uuid()")) @map("audit_event_id") @db.Uuid
+  tenantId                      String?              @map("tenant_id") @db.Uuid
+  actorUserId                   String?              @map("actor_user_id") @db.Uuid
+  effectiveActorUserId          String?              @map("effective_actor_user_id") @db.Uuid
+  domain                        String
+  resourceType                  String?              @map("resource_type")
+  resourceId                    String?              @map("resource_id") @db.Uuid
+  action                        String
+  occurredAt                    DateTime             @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  correlationId                 String?              @map("correlation_id") @db.Uuid
+  contextJson                   Json                 @default("{}") @map("context_json") @db.JsonB
+  tenantRef                     PlatformTenant?      @relation("AuditAuditEvent_tenantId", fields: [tenantId], references: [tenantId])
+  actorUserRef                  PlatformUserAccount? @relation("AuditAuditEvent_actorUserId", fields: [actorUserId], references: [userId])
+  effectiveActorUserRef         PlatformUserAccount? @relation("AuditAuditEvent_effectiveActorUserId", fields: [effectiveActorUserId], references: [userId])
+  audittrusteventByAuditEventId AuditTrustEvent[]    @relation("AuditTrustEvent_auditEventId")
+
+  @@index([tenantId, occurredAt(sort: Desc)], map: "ix_audit_tenant_time")
+  @@index([tenantId, domain, resourceType, resourceId, occurredAt(sort: Desc)], map: "ix_audit_resource")
+  @@map("audit_event")
+  @@schema("audit")
+}
+
+model AuditTrustEvent {
+  trustEventId                              String            @id @default(dbgenerated("gen_random_uuid()")) @map("trust_event_id") @db.Uuid
+  tenantId                                  String            @map("tenant_id") @db.Uuid
+  domain                                    String
+  sourceType                                String            @map("source_type")
+  sourceId                                  String            @map("source_id") @db.Uuid
+  eventType                                 String            @map("event_type")
+  auditEventId                              String?           @map("audit_event_id") @db.Uuid
+  priorTrustEventId                         String?           @map("prior_trust_event_id") @db.Uuid
+  correctionOfTrustEventId                  String?           @map("correction_of_trust_event_id") @db.Uuid
+  payloadHash                               String?           @map("payload_hash") @db.Char(64)
+  chainHash                                 String?           @map("chain_hash") @db.Char(64)
+  integrityMetadata                         Json              @default("{}") @map("integrity_metadata") @db.JsonB
+  occurredAt                                DateTime          @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  tenantRef                                 PlatformTenant    @relation("AuditTrustEvent_tenantId", fields: [tenantId], references: [tenantId])
+  auditEventRef                             AuditAuditEvent?  @relation("AuditTrustEvent_auditEventId", fields: [auditEventId], references: [auditEventId])
+  priorTrustEventRef                        AuditTrustEvent?  @relation("AuditTrustEvent_priorTrustEventId", fields: [priorTrustEventId], references: [trustEventId])
+  correctionOfTrustEventRef                 AuditTrustEvent?  @relation("AuditTrustEvent_correctionOfTrustEventId", fields: [correctionOfTrustEventId], references: [trustEventId])
+  audittrusteventByPriorTrustEventId        AuditTrustEvent[] @relation("AuditTrustEvent_priorTrustEventId")
+  audittrusteventByCorrectionOfTrustEventId AuditTrustEvent[] @relation("AuditTrustEvent_correctionOfTrustEventId")
+
+  @@index([tenantId, occurredAt(sort: Desc)], map: "ix_trust_tenant_time")
+  @@map("trust_event")
+  @@schema("audit")
+}
+
+model AuditAuditAccessRecord {
+  auditAccessRecordId String               @id @default(dbgenerated("gen_random_uuid()")) @map("audit_access_record_id") @db.Uuid
+  tenantId            String               @map("tenant_id") @db.Uuid
+  userId              String               @map("user_id") @db.Uuid
+  action              String
+  scopeFilter         Json                 @default("{}") @map("scope_filter") @db.JsonB
+  supportCaseId       String?              @map("support_case_id") @db.Uuid
+  occurredAt          DateTime             @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  tenantRef           PlatformTenant       @relation("AuditAuditAccessRecord_tenantId", fields: [tenantId], references: [tenantId])
+  userRef             PlatformUserAccount  @relation("AuditAuditAccessRecord_userId", fields: [userId], references: [userId])
+  supportCaseRef      PlatformSupportCase? @relation("AuditAuditAccessRecord_supportCaseId", fields: [supportCaseId], references: [supportCaseId])
+
+  @@map("audit_access_record")
+  @@schema("audit")
+}
+
+model AuthUser {
+  id                  String               @id @default(dbgenerated("pg_catalog.gen_random_uuid()")) @db.Uuid
+  name                String
+  email               String               @unique
+  emailVerified       Boolean              @default(false) @map("email_verified")
+  image               String?
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sessions            AuthSession[]
+  accounts            AuthAccount[]
+  platformUserAccount PlatformUserAccount? @relation("AuthUser_PlatformUserAccount")
+
+  @@map("user")
+  @@schema("auth")
+}
+
+model AuthSession {
+  id        String   @id @default(dbgenerated("pg_catalog.gen_random_uuid()")) @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id") @db.Uuid
+  user      AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+  @@schema("auth")
+}
+
+model AuthAccount {
+  id                    String    @id @default(dbgenerated("pg_catalog.gen_random_uuid()")) @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id") @db.Uuid
+  user                  AuthUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("account")
+  @@schema("auth")
+}
+
+model AuthVerification {
+  id         String   @id @default(dbgenerated("pg_catalog.gen_random_uuid()")) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verification")
+  @@schema("auth")
+}

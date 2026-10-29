@@ -1,0 +1,175 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  Post,
+  Query,
+  Req,
+} from "@nestjs/common";
+import { fromNodeHeaders } from "better-auth/node";
+import type { IncomingHttpHeaders } from "node:http";
+import { EqubWorkspaceService } from "./workspace.service.js";
+type Request = { headers: IncomingHttpHeaders };
+@Controller("api/equb/tenants/:tenantId/workspaces")
+export class EqubWorkspaceController {
+  private readonly service = new EqubWorkspaceService();
+  @Get()
+  @Header("Cache-Control", "no-store")
+  list(@Req() r: Request, @Param("tenantId") t: string, @Query() q: unknown) {
+    return this.service.list(fromNodeHeaders(r.headers), t, q);
+  }
+  @Post()
+  @Header("Cache-Control", "no-store")
+  create(@Req() r: Request, @Param("tenantId") t: string, @Body() b: unknown) {
+    return this.service.create(fromNodeHeaders(r.headers), t, b);
+  }
+  @Get(":workspaceId")
+  @Header("Cache-Control", "no-store")
+  read(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+  ) {
+    return this.service.read(fromNodeHeaders(r.headers), t, w);
+  }
+  @Get(":workspaceId/templates")
+  @Header("Cache-Control", "no-store")
+  templates(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Query() q: unknown,
+  ) {
+    return this.service.templates(fromNodeHeaders(r.headers), t, w, q);
+  }
+  @Post(":workspaceId/templates")
+  @Header("Cache-Control", "no-store")
+  template(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.createTemplate(fromNodeHeaders(r.headers), t, w, b);
+  }
+  @Get(":workspaceId/cycles")
+  @Header("Cache-Control", "no-store")
+  cycles(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Query() q: unknown,
+  ) {
+    return this.service.cycles(fromNodeHeaders(r.headers), t, w, q);
+  }
+  @Post(":workspaceId/cycles")
+  @Header("Cache-Control", "no-store")
+  createCycle(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.createCycle(fromNodeHeaders(r.headers), t, w, b);
+  }
+  @Get(":workspaceId/cycles/:cycleId")
+  @Header("Cache-Control", "no-store")
+  cycle(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.readCycle(fromNodeHeaders(r.headers), t, w, c);
+  }
+  @Post(":workspaceId/cycles/:cycleId/configuration")
+  @Header("Cache-Control", "no-store")
+  configure(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.configure(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+  @Post(":workspaceId/cycles/:cycleId/ready")
+  @Header("Cache-Control", "no-store")
+  ready(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.ready(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+  @Get(":workspaceId/cycles/:cycleId/participants")
+  @Header("Cache-Control", "no-store")
+  participants(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Query() q: unknown,
+  ) {
+    return this.service.participants(fromNodeHeaders(r.headers), t, w, c, q);
+  }
+  @Get(":workspaceId/cycles/:cycleId/participants/:participationId")
+  @Header("Cache-Control", "no-store")
+  participant(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+  ) {
+    return this.service.participants(
+      fromNodeHeaders(r.headers),
+      t,
+      w,
+      c,
+      {},
+      p,
+    );
+  }
+  @Post(":workspaceId/cycles/:cycleId/participants")
+  @Header("Cache-Control", "no-store")
+  enroll(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.enroll(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+  @Get(":workspaceId/cycles/:cycleId/activation-readiness")
+  @Header("Cache-Control", "no-store")
+  readiness(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.activationReadiness(
+      fromNodeHeaders(r.headers),
+      t,
+      w,
+      c,
+    );
+  }
+  @Post(":workspaceId/cycles/:cycleId/activate")
+  @Header("Cache-Control", "no-store")
+  activate(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.activate(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+}
