@@ -14,6 +14,9 @@
     "db:generate": "pnpm --filter @biquedir/database prisma:generate",
     "db:migrate": "pnpm --filter @biquedir/database prisma:migrate",
     "db:deploy": "pnpm --filter @biquedir/database prisma:deploy",
+    "seed": "pnpm run seed:local-demo",
+    "seed:local-demo": "pnpm --filter @biquedir/api run seed:local-demo",
+    "seed:default-user": "pnpm run seed:local-demo",
     "verify:disposable": "node tools/scripts/run.mjs disposable",
     "verify:integration": "node tools/scripts/run.mjs integration",
     "verify:foundation": "pnpm typecheck && pnpm test && pnpm build && pnpm verify:disposable"

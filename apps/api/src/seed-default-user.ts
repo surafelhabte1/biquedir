@@ -1,0 +1,509 @@
+import { auth } from "@biquedir/auth";
+import {
+  createDatabaseClient,
+  disconnectDatabase,
+  prisma,
+  type Prisma,
+} from "@biquedir/database";
+
+const defaultEmail = "surafelhabte1@gmail.com";
+const email = (process.env.BIQUEDIR_SEED_DEFAULT_USER_EMAIL ?? defaultEmail)
+  .trim()
+  .toLowerCase();
+const password = process.env.BIQUEDIR_SEED_DEFAULT_USER_PASSWORD;
+const directUrl = process.env.DIRECT_URL;
+const tenantCode = "BIQUEDIR-LOCAL-DEMO";
+const tenantName = "Biquedir Local Demo";
+
+const permissions = [
+  ["EDIR_WORKSPACE_ACCESS", "Enter an entitled EDIR tenant context; grants no operational permissions."],
+  ["EDIR_WORKSPACE_READ", "Read EDIR workspaces and effective registration configuration; grants no mutation authority."],
+  ["EDIR_MEMBERSHIP_READ", "Read bounded EDIR membership records within authorized workspace scope."],
+  ["EDIR_FAMILY_READ", "Read effective and historical family relationships within an authorized EDIR workspace."],
+  ["EDIR_BYLAW_READ", "Read recorded EDIR human governance bylaws and historical versions within an authorized workspace."],
+  ["EQUB_WORKSPACE_ACCESS", "Enter an entitled EQUB tenant context; grants no operational permissions."],
+  ["EQUB_WORKSPACE_READ", "Read EQUB workspaces through explicit EQUB authority."],
+  ["EQUB_TEMPLATE_READ", "Read and reuse EQUB workspace template versions."],
+  ["EQUB_CYCLE_READ", "Read EQUB cycles and authoritative rule snapshots."],
+  ["EQUB_PARTICIPATION_READ", "Read cycle-scoped EQUB participation positions."],
+  ["PERSON_READ", "Read and look up tenant-scoped Person identities through SHARED authority."],
+] as const;
+
+const people = [
+  { givenName: "Surafel", fatherName: "Habte", email },
+  { givenName: "Mekdes", fatherName: "Tesfaye", email: "mekdes.demo@biquedir.test" },
+  { givenName: "Dawit", fatherName: "Bekele", email: "dawit.demo@biquedir.test" },
+] as const;
+
+const equbRules = {
+  contributionAmount: "500",
+  currency: "ETB",
+  frequencyCode: "MONTHLY",
+  expectedTurnCount: people.length,
+  allowMultiplePositions: false,
+  selectionMethod: "ROTATION",
+  paymentMethods: ["CASH"],
+  venue: "Local Demo Hall",
+} satisfies Prisma.InputJsonValue;
+
+if (!email || !password || !directUrl) {
+  throw new Error(
+    "Set BIQUEDIR_SEED_DEFAULT_USER_PASSWORD and DIRECT_URL in the repository-root .env file.",
+  );
+}
+
+const adminPrisma = createDatabaseClient(directUrl);
+
+try {
+  let authUser = await prisma.authUser.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+
+  if (!authUser) {
+    const result = await auth.api.signUpEmail({
+      body: { name: "Surafel Habte", email, password },
+    });
+    authUser = { id: result.user.id };
+  }
+
+  let platformUser = await adminPrisma.platformUserAccount.findUnique({
+    where: { authUserId: authUser.id },
+    select: { userId: true, loginIdentifier: true, accountStatus: true },
+  });
+
+  if (platformUser && platformUser.loginIdentifier !== email) {
+    throw new Error(
+      `The authentication user for ${email} is linked to a different platform login identifier.`,
+    );
+  }
+  if (platformUser && platformUser.accountStatus !== "ACTIVE") {
+    throw new Error(`The platform account for ${email} is not active.`);
+  }
+
+  if (!platformUser) {
+    const existingAccount =
+      await adminPrisma.platformUserAccount.findUnique({
+        where: { loginIdentifier: email },
+        select: { userId: true, authUserId: true, accountStatus: true },
+      });
+
+    if (existingAccount?.authUserId && existingAccount.authUserId !== authUser.id) {
+      throw new Error(
+        `A different authentication user is already linked to ${email}.`,
+      );
+    }
+    if (existingAccount && existingAccount.accountStatus !== "ACTIVE") {
+      throw new Error(`The platform account for ${email} is not active.`);
+    }
+
+    platformUser = existingAccount
+      ? await adminPrisma.platformUserAccount.update({
+          where: { userId: existingAccount.userId },
+          data: { authUserId: authUser.id },
+          select: { userId: true, loginIdentifier: true, accountStatus: true },
+        })
+      : await adminPrisma.platformUserAccount.create({
+          data: { authUserId: authUser.id, loginIdentifier: email },
+          select: { userId: true, loginIdentifier: true, accountStatus: true },
+        });
+  }
+
+  let tenant = await adminPrisma.platformTenant.findUnique({
+    where: { tenantCode },
+    select: { tenantId: true, name: true, lifecycleStatus: true },
+  });
+
+  if (!tenant) {
+    tenant = await adminPrisma.platformTenant.create({
+      data: {
+        tenantCode,
+        name: tenantName,
+        lifecycleStatus: "ACTIVE",
+      },
+      select: { tenantId: true, name: true, lifecycleStatus: true },
+    });
+  } else if (tenant.name !== tenantName || tenant.lifecycleStatus !== "ACTIVE") {
+    throw new Error(
+      `The ${tenantCode} tenant already exists but is not the active local demo tenant.`,
+    );
+  }
+
+  await adminPrisma.$transaction(async (tx) => {
+    await tx.$executeRaw`
+      SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)
+    `;
+
+    const now = new Date();
+    const personRows: {
+      personId: string;
+      givenName: string;
+      fatherName: string | null;
+    }[] = [];
+    for (const person of people) {
+      let row = await tx.platformPerson.findFirst({
+        where: { tenantId: tenant.tenantId, email: person.email },
+        select: { personId: true, givenName: true, fatherName: true, status: true },
+      });
+      if (!row) {
+        row = await tx.platformPerson.create({
+          data: { tenantId: tenant.tenantId, ...person },
+          select: { personId: true, givenName: true, fatherName: true, status: true },
+        });
+      } else if (
+        row.givenName !== person.givenName ||
+        row.fatherName !== person.fatherName
+      ) {
+        throw new Error(
+          `The local demo person ${person.email} already exists with different identity details.`,
+        );
+      }
+      if (row.status !== "ACTIVE") {
+        throw new Error(`The local demo person ${person.email} is not active.`);
+      }
+      personRows.push({
+        personId: row.personId,
+        givenName: row.givenName,
+        fatherName: row.fatherName,
+      });
+    }
+
+    const edirWorkspaceName = "Local Demo EDIR";
+    let edirWorkspace = await tx.edirWorkspace.findFirst({
+      where: { tenantId: tenant.tenantId, name: edirWorkspaceName },
+      select: { edirWorkspaceId: true, status: true },
+    });
+    if (!edirWorkspace) {
+      edirWorkspace = await tx.edirWorkspace.create({
+        data: {
+          tenantId: tenant.tenantId,
+          name: edirWorkspaceName,
+          status: "ACTIVE",
+        },
+        select: { edirWorkspaceId: true, status: true },
+      });
+    } else if (edirWorkspace.status !== "ACTIVE") {
+      throw new Error("The local demo EDIR workspace is not active.");
+    }
+
+    const edirRules = {
+      membership: {
+        initialStatus: "ACTIVE",
+        memberNumberAssignment: "SYSTEM_SEQUENTIAL",
+        memberNumberUniqueness: "WORKSPACE",
+        joiningDateRequired: true,
+      },
+    } satisfies Prisma.InputJsonValue;
+    const existingEdirRules = await tx.edirRuleVersion.findFirst({
+      where: {
+        tenantId: tenant.tenantId,
+        edirWorkspaceId: edirWorkspace.edirWorkspaceId,
+        versionNo: 1,
+      },
+      select: { status: true, effectiveFrom: true, effectiveTo: true },
+    });
+    if (!existingEdirRules) {
+      await tx.edirRuleVersion.create({
+        data: {
+          tenantId: tenant.tenantId,
+          edirWorkspaceId: edirWorkspace.edirWorkspaceId,
+          versionNo: 1,
+          effectiveFrom: new Date("2024-01-01T00:00:00.000Z"),
+          status: "ACTIVE",
+          rulePayload: edirRules,
+          createdByUserId: platformUser.userId,
+        },
+      });
+    } else if (
+      existingEdirRules.status !== "ACTIVE" ||
+      existingEdirRules.effectiveFrom > now ||
+      (existingEdirRules.effectiveTo !== null &&
+        existingEdirRules.effectiveTo <= now)
+    ) {
+      throw new Error("The local demo EDIR registration rules are not effective.");
+    }
+
+    for (const [index, person] of personRows.entries()) {
+      const memberNumber = `DEMO-${String(index + 1).padStart(4, "0")}`;
+      const membership = await tx.edirMembership.findFirst({
+        where: {
+          edirWorkspaceId: edirWorkspace.edirWorkspaceId,
+          memberNumber,
+        },
+        select: { personId: true, currentStatus: true },
+      });
+      if (!membership) {
+        await tx.edirMembership.create({
+          data: {
+            tenantId: tenant.tenantId,
+            edirWorkspaceId: edirWorkspace.edirWorkspaceId,
+            personId: person.personId,
+            memberNumber,
+            currentStatus: "ACTIVE",
+            joinDate: new Date("2024-01-01T00:00:00.000Z"),
+          },
+        });
+      } else if (membership.personId !== person.personId) {
+        throw new Error(
+          `EDIR member number ${memberNumber} is already assigned to a different person.`,
+        );
+      } else if (membership.currentStatus !== "ACTIVE") {
+        throw new Error(`EDIR member number ${memberNumber} is not active.`);
+      }
+    }
+
+    const equbWorkspaceName = "Local Demo EQUB";
+    let equbWorkspace = await tx.equbWorkspace.findFirst({
+      where: { tenantId: tenant.tenantId, name: equbWorkspaceName },
+      select: { equbWorkspaceId: true, status: true },
+    });
+    if (!equbWorkspace) {
+      equbWorkspace = await tx.equbWorkspace.create({
+        data: {
+          tenantId: tenant.tenantId,
+          name: equbWorkspaceName,
+          status: "ACTIVE",
+          profileJson: {
+            venue: "Local Demo Hall",
+            sessionSchedule: "Monthly",
+            description: "Sample rotating savings group for local development.",
+          },
+        },
+        select: { equbWorkspaceId: true, status: true },
+      });
+    } else if (equbWorkspace.status !== "ACTIVE") {
+      throw new Error("The local demo EQUB workspace is not active.");
+    }
+
+    let equbTemplate = await tx.equbTemplate.findFirst({
+      where: {
+        tenantId: tenant.tenantId,
+        equbWorkspaceId: equbWorkspace.equbWorkspaceId,
+        name: "Monthly Demo",
+        versionNo: 1,
+      },
+      select: { equbTemplateId: true, status: true },
+    });
+    if (!equbTemplate) {
+      equbTemplate = await tx.equbTemplate.create({
+        data: {
+          tenantId: tenant.tenantId,
+          equbWorkspaceId: equbWorkspace.equbWorkspaceId,
+          name: "Monthly Demo",
+          versionNo: 1,
+          configurationJson: equbRules,
+          status: "ACTIVE",
+        },
+        select: { equbTemplateId: true, status: true },
+      });
+    } else if (equbTemplate.status !== "ACTIVE") {
+      throw new Error("The local demo EQUB template is not active.");
+    }
+
+    const cycleName = "Local Demo Cycle";
+    let equbCycle = await tx.equbCycle.findFirst({
+      where: {
+        tenantId: tenant.tenantId,
+        equbWorkspaceId: equbWorkspace.equbWorkspaceId,
+        name: cycleName,
+      },
+      select: { equbCycleId: true, lifecycleStatus: true },
+    });
+    if (!equbCycle) {
+      equbCycle = await tx.equbCycle.create({
+        data: {
+          tenantId: tenant.tenantId,
+          equbWorkspaceId: equbWorkspace.equbWorkspaceId,
+          equbTemplateId: equbTemplate.equbTemplateId,
+          name: cycleName,
+          lifecycleStatus: "DRAFT",
+          startsOn: new Date("2024-01-01T00:00:00.000Z"),
+        },
+        select: { equbCycleId: true, lifecycleStatus: true },
+      });
+    }
+
+    const snapshot = await tx.equbCycleRuleSnapshot.findFirst({
+      where: { equbCycleId: equbCycle.equbCycleId, versionNo: 1 },
+      select: { cycleRuleSnapshotId: true },
+    });
+    if (!snapshot) {
+      if (equbCycle.lifecycleStatus !== "DRAFT") {
+        throw new Error(
+          "The local demo EQUB cycle must be a draft before its initial rule snapshot is added.",
+        );
+      }
+      await tx.equbCycleRuleSnapshot.create({
+        data: {
+          tenantId: tenant.tenantId,
+          equbCycleId: equbCycle.equbCycleId,
+          versionNo: 1,
+          contributionAmount: "500",
+          currency: "ETB",
+          frequencyCode: "MONTHLY",
+          expectedTurnCount: people.length,
+          selectionMethod: "ROTATION",
+          rulePayload: equbRules,
+        },
+      });
+    }
+
+    for (const [index, person] of personRows.entries()) {
+      const participationNo = index + 1;
+      const participation = await tx.equbCycleParticipation.findFirst({
+        where: {
+          equbCycleId: equbCycle.equbCycleId,
+          participationNo,
+        },
+        select: { personId: true, currentStatus: true },
+      });
+      if (!participation) {
+        await tx.equbCycleParticipation.create({
+          data: {
+            tenantId: tenant.tenantId,
+            equbCycleId: equbCycle.equbCycleId,
+            personId: person.personId,
+            participationNo,
+            currentStatus: "ACTIVE",
+          },
+        });
+      } else if (participation.personId !== person.personId) {
+        throw new Error(
+          `EQUB participation number ${participationNo} is already assigned to a different person.`,
+        );
+      } else if (participation.currentStatus !== "ACTIVE") {
+        throw new Error(`EQUB participation number ${participationNo} is not active.`);
+      }
+    }
+
+    const tenantAccess = await tx.platformTenantAccess.findFirst({
+      where: {
+        userId: platformUser.userId,
+        tenantId: tenant.tenantId,
+        accessStatus: "ACTIVE",
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+      },
+      select: { tenantAccessId: true, personId: true },
+    });
+    let activeTenantAccess = tenantAccess;
+    if (!activeTenantAccess) {
+      activeTenantAccess = await tx.platformTenantAccess.create({
+        data: {
+          userId: platformUser.userId,
+          tenantId: tenant.tenantId,
+          personId: personRows[0]!.personId,
+          accessStatus: "ACTIVE",
+        },
+        select: { tenantAccessId: true, personId: true },
+      });
+    }
+
+    if (
+      activeTenantAccess.personId &&
+      activeTenantAccess.personId !== personRows[0]!.personId
+    ) {
+      throw new Error("The default user's tenant access is linked to another person.");
+    }
+    if (!activeTenantAccess.personId) {
+      activeTenantAccess = await tx.platformTenantAccess.update({
+        where: { tenantAccessId: activeTenantAccess.tenantAccessId },
+        data: { personId: personRows[0]!.personId },
+        select: { tenantAccessId: true, personId: true },
+      });
+    }
+
+    for (const productCode of ["EDIR", "EQUB"] as const) {
+      const productAccess = await tx.platformTenantProductAccess.findFirst({
+        where: {
+          tenantId: tenant.tenantId,
+          productCode,
+          enabled: true,
+          effectiveFrom: { lte: now },
+          OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+        },
+        select: { tenantProductAccessId: true },
+      });
+      if (!productAccess) {
+        await tx.platformTenantProductAccess.create({
+          data: {
+            tenantId: tenant.tenantId,
+            productCode,
+            enabled: true,
+          },
+        });
+      }
+    }
+
+    const roleCode = "LOCAL_DEMO_READ_ONLY";
+    let role = await tx.platformRole.findFirst({
+      where: { tenantId: tenant.tenantId, roleCode },
+      select: { roleId: true, ownerScope: true, status: true },
+    });
+    if (!role) {
+      role = await tx.platformRole.create({
+        data: {
+          ownerScope: "TENANT",
+          tenantId: tenant.tenantId,
+          roleCode,
+          name: "Local Demo Read Only",
+          status: "ACTIVE",
+        },
+        select: { roleId: true, ownerScope: true, status: true },
+      });
+    } else if (role.ownerScope !== "TENANT" || role.status !== "ACTIVE") {
+      throw new Error("The local demo read-only role is not active and tenant-scoped.");
+    }
+
+    for (const [permissionCode, description] of permissions) {
+      const permission = await tx.platformPermission.upsert({
+        where: { permissionCode },
+        update: {},
+        create: { permissionCode, description },
+        select: { permissionId: true },
+      });
+      await tx.platformRolePermission.upsert({
+        where: {
+          roleId_permissionId: {
+            roleId: role.roleId,
+            permissionId: permission.permissionId,
+          },
+        },
+        update: {},
+        create: {
+          roleId: role.roleId,
+          permissionId: permission.permissionId,
+        },
+      });
+    }
+
+    const assignment = await tx.platformRoleAssignment.findFirst({
+      where: {
+        userId: platformUser.userId,
+        roleId: role.roleId,
+        tenantAccessId: activeTenantAccess.tenantAccessId,
+        tenantId: tenant.tenantId,
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+      },
+      select: { roleAssignmentId: true },
+    });
+    if (!assignment) {
+      await tx.platformRoleAssignment.create({
+        data: {
+          userId: platformUser.userId,
+          roleId: role.roleId,
+          tenantAccessId: activeTenantAccess.tenantAccessId,
+          tenantId: tenant.tenantId,
+        },
+      });
+    }
+  });
+
+  console.log(`Local demo seed is ready for ${email}.`);
+  console.log(`Tenant: ${tenantName} (${tenantCode})`);
+  console.log("Created/readied EDIR and EQUB workspaces with sample people and records.");
+  console.log("The account has read-only product permissions and no platform-wide authority.");
+} finally {
+  await Promise.all([adminPrisma.$disconnect(), disconnectDatabase()]);
+}

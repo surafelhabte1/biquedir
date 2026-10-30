@@ -1,21 +1,17 @@
 ﻿import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/client/client.ts";
 
-function requireDatabaseUrl(): string {
-  const databaseUrl = process.env.DATABASE_URL;
-
+export function createDatabaseClient(databaseUrl: string): PrismaClient {
   if (!databaseUrl) {
-    throw new Error("DATABASE_URL is required.");
+    throw new Error("A database connection URL is required.");
   }
 
-  return databaseUrl;
+  return new PrismaClient({
+    adapter: new PrismaPg(databaseUrl),
+  });
 }
 
-const adapter = new PrismaPg(requireDatabaseUrl());
-
-export const prisma = new PrismaClient({
-  adapter,
-});
+export const prisma = createDatabaseClient(process.env.DATABASE_URL ?? "");
 
 export type DatabaseClient = typeof prisma;
 

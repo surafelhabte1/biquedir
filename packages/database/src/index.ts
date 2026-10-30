@@ -1,5 +1,6 @@
 ﻿export {
   prisma,
+  createDatabaseClient,
   disconnectDatabase,
   type DatabaseClient,
 } from "./client/index.ts";

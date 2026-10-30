@@ -47,6 +47,18 @@ psql -X -v ON_ERROR_STOP=1 -d YOUR_DEVELOPMENT_DATABASE -U biquedir -f infra/scr
 
 Supply host/port and credentials through your database client's prompt or credential mechanism. The SQL uses psql's built-in `DBNAME` variable. Reapply provisioning after migrations add tables/sequences. Keep runtime and administrative credentials separate. Use the complete migration chain: Prisma schema alone does not replace RLS, triggers and SQL integrity controls. `pnpm db:migrate` authors new migrations and may require a separate shadow database; never reset a shared or original developer database.
 
+## Seed the local demo
+
+After migrations and runtime-role provisioning are complete, add `BIQUEDIR_SEED_DEFAULT_USER_PASSWORD` to the repository-root `.env` with a password chosen for this local environment. The default email is `surafelhabte1@gmail.com`; optionally override it with `BIQUEDIR_SEED_DEFAULT_USER_EMAIL`. Do not put a real password in tracked files or command history.
+
+Run from the repository root:
+
+```text
+pnpm seed
+```
+
+The seed creates or links a Better Auth login and platform account, then provisions a `BIQUEDIR-LOCAL-DEMO` tenant with active EDIR/EQUB products, a read-only role, EDIR and EQUB workspaces, registration/cycle configuration, and three sample people with membership and cycle-participation records. It uses `DATABASE_URL` for authentication and the administrative `DIRECT_URL` for platform identity and demo setup. Running it again leaves an existing password unchanged and does not duplicate its seed records. Conflicting or inactive records stop with an error. The default user gets read-only access only to the local demo tenant; no platform-wide authority or write permissions are granted. Ensure `DIRECT_URL` is restricted to this trusted setup operation and has the privileges required to write tenant-scoped records under row-level security. `pnpm seed:local-demo` is an explicit alias for `pnpm seed`.
+
 ## Start the applications
 
 In separate terminals at repository root:
@@ -56,7 +68,7 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-Open `http://localhost:3001/login`. Initial administrator, business identity, tenant access, product access and permission provisioning are explicit team setup tasks; authentication alone does not grant them. For a production frontend preview, run `pnpm build` followed by `pnpm --filter @biquedir/web start`.
+Open `http://localhost:3001/login`. The local demo seed grants only read-only access to its demo tenant; authentication alone does not grant business access. Production administrator, business identity, tenant access, product access and permissions remain explicit team setup tasks. For a production frontend preview, run `pnpm build` followed by `pnpm --filter @biquedir/web start`.
 
 The existing API launcher runs TypeScript through `tsx`, currently a development dependency. API `start` expects environment variables already loaded; the root `dev:api` command loads `.env`. Production packaging that prunes development dependencies requires a separate deployment arrangement.
 
