@@ -57,7 +57,7 @@ Run from the repository root:
 pnpm seed
 ```
 
-The seed creates or links a Better Auth login and platform account, then provisions a `BIQUEDIR-LOCAL-DEMO` tenant with active EDIR/EQUB products, a read-only role, EDIR and EQUB workspaces, registration/cycle configuration, and three sample people with membership and cycle-participation records. It uses `DATABASE_URL` for authentication and the administrative `DIRECT_URL` for platform identity and demo setup. Running it again leaves an existing password unchanged and does not duplicate its seed records. Conflicting or inactive records stop with an error. The default user gets read-only access only to the local demo tenant; no platform-wide authority or write permissions are granted. Ensure `DIRECT_URL` is restricted to this trusted setup operation and has the privileges required to write tenant-scoped records under row-level security. `pnpm seed:local-demo` is an explicit alias for `pnpm seed`.
+The seed creates or links a Better Auth login and platform account, then provisions a `BIQUEDIR-LOCAL-DEMO` tenant with active EDIR/EQUB products, a platform admin role, a read-only demo role, EDIR and EQUB workspaces, registration/cycle configuration, and three sample people with membership and cycle-participation records. It uses `DATABASE_URL` for authentication and the administrative `DIRECT_URL` for platform identity and demo setup. Running it again leaves an existing password unchanged and does not duplicate its seed records. Conflicting or inactive records stop with an error. The default user gets platform entry authority plus read-only access to the local demo tenant; no additional platform-wide writes are granted beyond the explicit admin role. Ensure `DIRECT_URL` is restricted to this trusted setup operation and has the privileges required to write tenant-scoped records under row-level security. `pnpm seed:local-demo` is an explicit alias for `pnpm seed`.
 
 ## Start the applications
 
@@ -68,7 +68,7 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-Open `http://localhost:3001/login`. The local demo seed grants only read-only access to its demo tenant; authentication alone does not grant business access. Production administrator, business identity, tenant access, product access and permissions remain explicit team setup tasks. For a production frontend preview, run `pnpm build` followed by `pnpm --filter @biquedir/web start`.
+Open `http://localhost:3001/login`. The local demo seed grants platform entry authority and read-only access to its demo tenant; authentication alone does not grant business access. Production administrator, business identity, tenant access, product access and permissions remain explicit team setup tasks. For a production frontend preview, run `pnpm build` followed by `pnpm --filter @biquedir/web start`.
 
 The existing API launcher runs TypeScript through `tsx`, currently a development dependency. API `start` expects environment variables already loaded; the root `dev:api` command loads `.env`. Production packaging that prunes development dependencies requires a separate deployment arrangement.
 

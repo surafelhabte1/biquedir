@@ -6,7 +6,7 @@ import {
   type Prisma,
 } from "@biquedir/database";
 
-const defaultEmail = "surafelhabte1@gmail.com";
+const defaultEmail = "platformAdmin@gmail.com";
 const email = (process.env.BIQUEDIR_SEED_DEFAULT_USER_EMAIL ?? defaultEmail)
   .trim()
   .toLowerCase();
@@ -435,6 +435,90 @@ try {
       }
     }
 
+    const platformRoleCode = "PLATFORM_ADMIN";
+    let platformRole = await tx.platformRole.findFirst({
+      where: { roleCode: platformRoleCode, tenantId: null },
+      select: {
+        roleId: true,
+        ownerScope: true,
+        status: true,
+        domainScope: true,
+      },
+    });
+    if (!platformRole) {
+      platformRole = await tx.platformRole.create({
+        data: {
+          ownerScope: "PLATFORM",
+          roleCode: platformRoleCode,
+          name: "Platform Admin",
+          domainScope: "PLATFORM",
+          status: "ACTIVE",
+        },
+        select: {
+          roleId: true,
+          ownerScope: true,
+          status: true,
+          domainScope: true,
+        },
+      });
+    } else if (
+      platformRole.ownerScope !== "PLATFORM" ||
+      platformRole.status !== "ACTIVE" ||
+      platformRole.domainScope !== "PLATFORM"
+    ) {
+      throw new Error("The platform admin role is not active and platform-scoped.");
+    }
+
+    const platformPermission = await tx.platformPermission.upsert({
+      where: { permissionCode: "PLATFORM_ACCESS" },
+      update: {
+        description:
+          "Enter the platform context through effective global authority; grants no tenant authority.",
+      },
+      create: {
+        permissionCode: "PLATFORM_ACCESS",
+        description:
+          "Enter the platform context through effective global authority; grants no tenant authority.",
+      },
+      select: { permissionId: true },
+    });
+    await tx.platformRolePermission.upsert({
+      where: {
+        roleId_permissionId: {
+          roleId: platformRole.roleId,
+          permissionId: platformPermission.permissionId,
+        },
+      },
+      update: {},
+      create: {
+        roleId: platformRole.roleId,
+        permissionId: platformPermission.permissionId,
+      },
+    });
+
+    const platformAssignment = await tx.platformRoleAssignment.findFirst({
+      where: {
+        userId: platformUser.userId,
+        roleId: platformRole.roleId,
+        tenantId: null,
+        tenantAccessId: null,
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+      },
+      select: { roleAssignmentId: true },
+    });
+    if (!platformAssignment) {
+      await tx.platformRoleAssignment.create({
+        data: {
+          userId: platformUser.userId,
+          roleId: platformRole.roleId,
+          tenantId: null,
+          tenantAccessId: null,
+          domainScope: "PLATFORM",
+        },
+      });
+    }
+
     const roleCode = "LOCAL_DEMO_READ_ONLY";
     let role = await tx.platformRole.findFirst({
       where: { tenantId: tenant.tenantId, roleCode },
@@ -503,7 +587,7 @@ try {
   console.log(`Local demo seed is ready for ${email}.`);
   console.log(`Tenant: ${tenantName} (${tenantCode})`);
   console.log("Created/readied EDIR and EQUB workspaces with sample people and records.");
-  console.log("The account has read-only product permissions and no platform-wide authority.");
+  console.log("The account has platform-level entry authority and read-only tenant permissions.");
 } finally {
   await Promise.all([adminPrisma.$disconnect(), disconnectDatabase()]);
 }
