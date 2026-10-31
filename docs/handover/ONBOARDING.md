@@ -49,7 +49,7 @@ Supply host/port and credentials through your database client's prompt or creden
 
 ## Seed the local demo
 
-After migrations and runtime-role provisioning are complete, add `BIQUEDIR_SEED_DEFAULT_USER_PASSWORD` to the repository-root `.env` with a password chosen for this local environment. The default email is `surafelhabte1@gmail.com`; optionally override it with `BIQUEDIR_SEED_DEFAULT_USER_EMAIL`. Do not put a real password in tracked files or command history.
+After migrations and runtime-role provisioning are complete, add `BIQUEDIR_SEED_DEFAULT_USER_PASSWORD` to the repository-root `.env` with a password chosen for this local environment. The seed also uses `BIQUEDIR_SEED_TENANT_ADMIN_PASSWORD` when it needs to create the tenant admin login; choose a different password for that account. The platform admin email defaults to `platformAdmin@gmail.com`; optionally override it with `BIQUEDIR_SEED_DEFAULT_USER_EMAIL`. The tenant admin email is `tenantAdmin@gmail.com`. Existing Better Auth passwords are never changed by the seed. Do not put real passwords in tracked files or command history.
 
 Run from the repository root:
 
@@ -57,7 +57,7 @@ Run from the repository root:
 pnpm seed
 ```
 
-The seed creates or links a Better Auth login and platform account, then provisions a `BIQUEDIR-LOCAL-DEMO` tenant with active EDIR/EQUB products, a platform admin role, a read-only demo role, EDIR and EQUB workspaces, registration/cycle configuration, and three sample people with membership and cycle-participation records. It uses `DATABASE_URL` for authentication and the administrative `DIRECT_URL` for platform identity and demo setup. Running it again leaves an existing password unchanged and does not duplicate its seed records. Conflicting or inactive records stop with an error. The default user gets platform entry authority plus read-only access to the local demo tenant; no additional platform-wide writes are granted beyond the explicit admin role. Ensure `DIRECT_URL` is restricted to this trusted setup operation and has the privileges required to write tenant-scoped records under row-level security. `pnpm seed:local-demo` is an explicit alias for `pnpm seed`.
+The seed creates or links Better Auth logins and platform accounts, then provisions a `BIQUEDIR-LOCAL-DEMO` tenant with active EDIR/EQUB products, a platform admin role, a tenant admin role, a read-only demo role, EDIR and EQUB workspaces, registration/cycle configuration, and three sample people with membership and cycle-participation records. It uses `DATABASE_URL` for authentication and the administrative `DIRECT_URL` for platform identity and demo setup. Running it again leaves existing passwords unchanged and does not duplicate its seed records. Conflicting or inactive records stop with an error. The platform admin receives platform entry authority plus read-only access to the demo tenant. `tenantAdmin@gmail.com` receives all EDIR/EQUB and shared-person permissions currently implemented for the demo tenant, but no platform authority. Ensure `DIRECT_URL` is restricted to this trusted setup operation and has the privileges required to write tenant-scoped records under row-level security. `pnpm seed:local-demo` is an explicit alias for `pnpm seed`.
 
 ## Start the applications
 

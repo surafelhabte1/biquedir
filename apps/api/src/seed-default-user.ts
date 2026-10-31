@@ -11,28 +11,119 @@ const email = (process.env.BIQUEDIR_SEED_DEFAULT_USER_EMAIL ?? defaultEmail)
   .trim()
   .toLowerCase();
 const password = process.env.BIQUEDIR_SEED_DEFAULT_USER_PASSWORD;
+const tenantAdminEmail = (process.env.BIQUEDIR_SEED_TENANT_ADMIN_EMAIL ?? "")
+  .trim()
+  .toLowerCase();
+const tenantAdminPassword = process.env.BIQUEDIR_SEED_TENANT_ADMIN_PASSWORD;
 const directUrl = process.env.DIRECT_URL;
 const tenantCode = "BIQUEDIR-LOCAL-DEMO";
 const tenantName = "Biquedir Local Demo";
 
 const permissions = [
-  ["EDIR_WORKSPACE_ACCESS", "Enter an entitled EDIR tenant context; grants no operational permissions."],
-  ["EDIR_WORKSPACE_READ", "Read EDIR workspaces and effective registration configuration; grants no mutation authority."],
-  ["EDIR_MEMBERSHIP_READ", "Read bounded EDIR membership records within authorized workspace scope."],
-  ["EDIR_FAMILY_READ", "Read effective and historical family relationships within an authorized EDIR workspace."],
-  ["EDIR_BYLAW_READ", "Read recorded EDIR human governance bylaws and historical versions within an authorized workspace."],
-  ["EQUB_WORKSPACE_ACCESS", "Enter an entitled EQUB tenant context; grants no operational permissions."],
-  ["EQUB_WORKSPACE_READ", "Read EQUB workspaces through explicit EQUB authority."],
+  [
+    "EDIR_WORKSPACE_ACCESS",
+    "Enter an entitled EDIR tenant context; grants no operational permissions.",
+  ],
+  [
+    "EDIR_WORKSPACE_READ",
+    "Read EDIR workspaces and effective registration configuration; grants no mutation authority.",
+  ],
+  [
+    "EDIR_MEMBERSHIP_READ",
+    "Read bounded EDIR membership records within authorized workspace scope.",
+  ],
+  [
+    "EDIR_FAMILY_READ",
+    "Read effective and historical family relationships within an authorized EDIR workspace.",
+  ],
+  [
+    "EDIR_BYLAW_READ",
+    "Read recorded EDIR human governance bylaws and historical versions within an authorized workspace.",
+  ],
+  [
+    "EQUB_WORKSPACE_ACCESS",
+    "Enter an entitled EQUB tenant context; grants no operational permissions.",
+  ],
+  [
+    "EQUB_WORKSPACE_READ",
+    "Read EQUB workspaces through explicit EQUB authority.",
+  ],
   ["EQUB_TEMPLATE_READ", "Read and reuse EQUB workspace template versions."],
   ["EQUB_CYCLE_READ", "Read EQUB cycles and authoritative rule snapshots."],
-  ["EQUB_PARTICIPATION_READ", "Read cycle-scoped EQUB participation positions."],
-  ["PERSON_READ", "Read and look up tenant-scoped Person identities through SHARED authority."],
+  [
+    "EQUB_PARTICIPATION_READ",
+    "Read cycle-scoped EQUB participation positions.",
+  ],
+  [
+    "PERSON_READ",
+    "Read and look up tenant-scoped Person identities through SHARED authority.",
+  ],
+] as const;
+
+const tenantAdminPermissions = [
+  ...permissions,
+  [
+    "EDIR_WORKSPACE_CREATE",
+    "Establish an EDIR workspace in SETUP; grants no configuration or membership authority.",
+  ],
+  [
+    "EDIR_RULES_CONFIGURE",
+    "Establish effective initial EDIR registration rules and activate a SETUP workspace.",
+  ],
+  [
+    "EDIR_MEMBERSHIP_CREATE",
+    "Register a tenant Person in an operational EDIR workspace under effective rules.",
+  ],
+  [
+    "EDIR_FAMILY_MANAGE",
+    "Establish and end EDIR family relationships; grants no Person mutation or benefit authority.",
+  ],
+  [
+    "EDIR_BYLAW_MANAGE",
+    "Prepare and adopt EDIR human governance bylaw versions; grants no executable configuration authority.",
+  ],
+  [
+    "EQUB_WORKSPACE_CREATE",
+    "Establish an EQUB workspace; grants no other operational authority.",
+  ],
+  [
+    "EQUB_TEMPLATE_CREATE",
+    "Create immutable EQUB workspace template configuration.",
+  ],
+  [
+    "EQUB_CYCLE_CREATE",
+    "Create a draft EQUB cycle with a versioned rule snapshot.",
+  ],
+  [
+    "EQUB_CYCLE_CONFIGURE",
+    "Version draft EQUB configuration and mark it READY; grants no activation authority.",
+  ],
+  [
+    "EQUB_PARTICIPATION_CREATE",
+    "Enroll a tenant Person in a configured EQUB cycle before activation.",
+  ],
+  [
+    "EQUB_CYCLE_ACTIVATE",
+    "Activate a configured EQUB cycle after authoritative readiness checks.",
+  ],
+  [
+    "PERSON_CREATE",
+    "Create tenant-scoped Person identities through SHARED authority; grants no product or account authority.",
+  ],
 ] as const;
 
 const people = [
   { givenName: "Surafel", fatherName: "Habte", email },
-  { givenName: "Mekdes", fatherName: "Tesfaye", email: "mekdes.demo@biquedir.test" },
-  { givenName: "Dawit", fatherName: "Bekele", email: "dawit.demo@biquedir.test" },
+  {
+    givenName: "Mekdes",
+    fatherName: "Tesfaye",
+    email: "mekdes.demo@biquedir.test",
+  },
+  {
+    givenName: "Dawit",
+    fatherName: "Bekele",
+    email: "dawit.demo@biquedir.test",
+  },
 ] as const;
 
 const equbRules = {
@@ -51,18 +142,32 @@ if (!email || !password || !directUrl) {
     "Set BIQUEDIR_SEED_DEFAULT_USER_PASSWORD and DIRECT_URL in the repository-root .env file.",
   );
 }
+if (email === tenantAdminEmail) {
+  throw new Error(
+    "BIQUEDIR_SEED_DEFAULT_USER_EMAIL must differ from the tenant admin email.",
+  );
+}
 
 const adminPrisma = createDatabaseClient(directUrl);
 
-try {
+async function ensurePlatformUserAccount(
+  userEmail: string,
+  name: string,
+  userPassword: string | undefined,
+) {
   let authUser = await prisma.authUser.findUnique({
-    where: { email },
+    where: { email: userEmail },
     select: { id: true },
   });
 
   if (!authUser) {
+    if (!userPassword) {
+      throw new Error(
+        `Set BIQUEDIR_SEED_TENANT_ADMIN_PASSWORD to create the ${userEmail} login.`,
+      );
+    }
     const result = await auth.api.signUpEmail({
-      body: { name: "Surafel Habte", email, password },
+      body: { name, email: userEmail, password: userPassword },
     });
     authUser = { id: result.user.id };
   }
@@ -72,29 +177,31 @@ try {
     select: { userId: true, loginIdentifier: true, accountStatus: true },
   });
 
-  if (platformUser && platformUser.loginIdentifier !== email) {
+  if (platformUser && platformUser.loginIdentifier !== userEmail) {
     throw new Error(
-      `The authentication user for ${email} is linked to a different platform login identifier.`,
+      `The authentication user for ${userEmail} is linked to a different platform login identifier.`,
     );
   }
   if (platformUser && platformUser.accountStatus !== "ACTIVE") {
-    throw new Error(`The platform account for ${email} is not active.`);
+    throw new Error(`The platform account for ${userEmail} is not active.`);
   }
 
   if (!platformUser) {
-    const existingAccount =
-      await adminPrisma.platformUserAccount.findUnique({
-        where: { loginIdentifier: email },
-        select: { userId: true, authUserId: true, accountStatus: true },
-      });
+    const existingAccount = await adminPrisma.platformUserAccount.findUnique({
+      where: { loginIdentifier: userEmail },
+      select: { userId: true, authUserId: true, accountStatus: true },
+    });
 
-    if (existingAccount?.authUserId && existingAccount.authUserId !== authUser.id) {
+    if (
+      existingAccount?.authUserId &&
+      existingAccount.authUserId !== authUser.id
+    ) {
       throw new Error(
-        `A different authentication user is already linked to ${email}.`,
+        `A different authentication user is already linked to ${userEmail}.`,
       );
     }
     if (existingAccount && existingAccount.accountStatus !== "ACTIVE") {
-      throw new Error(`The platform account for ${email} is not active.`);
+      throw new Error(`The platform account for ${userEmail} is not active.`);
     }
 
     platformUser = existingAccount
@@ -104,10 +211,25 @@ try {
           select: { userId: true, loginIdentifier: true, accountStatus: true },
         })
       : await adminPrisma.platformUserAccount.create({
-          data: { authUserId: authUser.id, loginIdentifier: email },
+          data: { authUserId: authUser.id, loginIdentifier: userEmail },
           select: { userId: true, loginIdentifier: true, accountStatus: true },
         });
   }
+
+  return platformUser;
+}
+
+try {
+  const platformUser = await ensurePlatformUserAccount(
+    email,
+    "Platform Admin",
+    password,
+  );
+  const tenantAdminUser = await ensurePlatformUserAccount(
+    tenantAdminEmail,
+    "Tenant Admin",
+    tenantAdminPassword,
+  );
 
   let tenant = await adminPrisma.platformTenant.findUnique({
     where: { tenantCode },
@@ -123,7 +245,10 @@ try {
       },
       select: { tenantId: true, name: true, lifecycleStatus: true },
     });
-  } else if (tenant.name !== tenantName || tenant.lifecycleStatus !== "ACTIVE") {
+  } else if (
+    tenant.name !== tenantName ||
+    tenant.lifecycleStatus !== "ACTIVE"
+  ) {
     throw new Error(
       `The ${tenantCode} tenant already exists but is not the active local demo tenant.`,
     );
@@ -143,12 +268,22 @@ try {
     for (const person of people) {
       let row = await tx.platformPerson.findFirst({
         where: { tenantId: tenant.tenantId, email: person.email },
-        select: { personId: true, givenName: true, fatherName: true, status: true },
+        select: {
+          personId: true,
+          givenName: true,
+          fatherName: true,
+          status: true,
+        },
       });
       if (!row) {
         row = await tx.platformPerson.create({
           data: { tenantId: tenant.tenantId, ...person },
-          select: { personId: true, givenName: true, fatherName: true, status: true },
+          select: {
+            personId: true,
+            givenName: true,
+            fatherName: true,
+            status: true,
+          },
         });
       } else if (
         row.givenName !== person.givenName ||
@@ -220,7 +355,9 @@ try {
       (existingEdirRules.effectiveTo !== null &&
         existingEdirRules.effectiveTo <= now)
     ) {
-      throw new Error("The local demo EDIR registration rules are not effective.");
+      throw new Error(
+        "The local demo EDIR registration rules are not effective.",
+      );
     }
 
     for (const [index, person] of personRows.entries()) {
@@ -372,7 +509,9 @@ try {
           `EQUB participation number ${participationNo} is already assigned to a different person.`,
         );
       } else if (participation.currentStatus !== "ACTIVE") {
-        throw new Error(`EQUB participation number ${participationNo} is not active.`);
+        throw new Error(
+          `EQUB participation number ${participationNo} is not active.`,
+        );
       }
     }
 
@@ -403,7 +542,9 @@ try {
       activeTenantAccess.personId &&
       activeTenantAccess.personId !== personRows[0]!.personId
     ) {
-      throw new Error("The default user's tenant access is linked to another person.");
+      throw new Error(
+        "The default user's tenant access is linked to another person.",
+      );
     }
     if (!activeTenantAccess.personId) {
       activeTenantAccess = await tx.platformTenantAccess.update({
@@ -466,7 +607,9 @@ try {
       platformRole.status !== "ACTIVE" ||
       platformRole.domainScope !== "PLATFORM"
     ) {
-      throw new Error("The platform admin role is not active and platform-scoped.");
+      throw new Error(
+        "The platform admin role is not active and platform-scoped.",
+      );
     }
 
     const platformPermission = await tx.platformPermission.upsert({
@@ -536,7 +679,9 @@ try {
         select: { roleId: true, ownerScope: true, status: true },
       });
     } else if (role.ownerScope !== "TENANT" || role.status !== "ACTIVE") {
-      throw new Error("The local demo read-only role is not active and tenant-scoped.");
+      throw new Error(
+        "The local demo read-only role is not active and tenant-scoped.",
+      );
     }
 
     for (const [permissionCode, description] of permissions) {
@@ -582,12 +727,127 @@ try {
         },
       });
     }
+
+    let tenantAdminAccess = await tx.platformTenantAccess.findFirst({
+      where: {
+        userId: tenantAdminUser.userId,
+        tenantId: tenant.tenantId,
+        accessStatus: "ACTIVE",
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+      },
+      select: { tenantAccessId: true },
+    });
+    if (!tenantAdminAccess) {
+      tenantAdminAccess = await tx.platformTenantAccess.create({
+        data: {
+          userId: tenantAdminUser.userId,
+          tenantId: tenant.tenantId,
+          accessStatus: "ACTIVE",
+        },
+        select: { tenantAccessId: true },
+      });
+    }
+
+    const tenantAdminRoleCode = "TENANT_ADMIN";
+    let tenantAdminRole = await tx.platformRole.findFirst({
+      where: {
+        roleCode: tenantAdminRoleCode,
+        tenantId: tenant.tenantId,
+      },
+      select: {
+        roleId: true,
+        ownerScope: true,
+        status: true,
+        domainScope: true,
+      },
+    });
+    if (!tenantAdminRole) {
+      tenantAdminRole = await tx.platformRole.create({
+        data: {
+          ownerScope: "TENANT",
+          tenantId: tenant.tenantId,
+          roleCode: tenantAdminRoleCode,
+          name: "Tenant Admin",
+          status: "ACTIVE",
+        },
+        select: {
+          roleId: true,
+          ownerScope: true,
+          status: true,
+          domainScope: true,
+        },
+      });
+    } else if (
+      tenantAdminRole.ownerScope !== "TENANT" ||
+      tenantAdminRole.status !== "ACTIVE" ||
+      tenantAdminRole.domainScope !== null
+    ) {
+      throw new Error("The tenant admin role is not active and tenant-scoped.");
+    }
+
+    for (const [permissionCode, description] of tenantAdminPermissions) {
+      const permission = await tx.platformPermission.upsert({
+        where: { permissionCode },
+        update: {},
+        create: { permissionCode, description },
+        select: { permissionId: true },
+      });
+      await tx.platformRolePermission.upsert({
+        where: {
+          roleId_permissionId: {
+            roleId: tenantAdminRole.roleId,
+            permissionId: permission.permissionId,
+          },
+        },
+        update: {},
+        create: {
+          roleId: tenantAdminRole.roleId,
+          permissionId: permission.permissionId,
+        },
+      });
+    }
+
+    const tenantAdminAssignment = await tx.platformRoleAssignment.findFirst({
+      where: {
+        userId: tenantAdminUser.userId,
+        roleId: tenantAdminRole.roleId,
+        tenantAccessId: tenantAdminAccess.tenantAccessId,
+        tenantId: tenant.tenantId,
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+      },
+      select: { roleAssignmentId: true, domainScope: true },
+    });
+    if (tenantAdminAssignment && tenantAdminAssignment.domainScope !== null) {
+      throw new Error(
+        "The tenant admin role assignment is not valid for all tenant domains.",
+      );
+    }
+    if (!tenantAdminAssignment) {
+      await tx.platformRoleAssignment.create({
+        data: {
+          userId: tenantAdminUser.userId,
+          roleId: tenantAdminRole.roleId,
+          tenantAccessId: tenantAdminAccess.tenantAccessId,
+          tenantId: tenant.tenantId,
+        },
+      });
+    }
   });
 
   console.log(`Local demo seed is ready for ${email}.`);
+  console.log(`Tenant admin seed is ready for ${tenantAdminEmail}.`);
   console.log(`Tenant: ${tenantName} (${tenantCode})`);
-  console.log("Created/readied EDIR and EQUB workspaces with sample people and records.");
-  console.log("The account has platform-level entry authority and read-only tenant permissions.");
+  console.log(
+    "Created/readied EDIR and EQUB workspaces with sample people and records.",
+  );
+  console.log(
+    "Platform admin has platform entry authority and read-only tenant permissions.",
+  );
+  console.log(
+    "Tenant admin has all currently implemented EDIR/EQUB tenant permissions.",
+  );
 } finally {
   await Promise.all([adminPrisma.$disconnect(), disconnectDatabase()]);
 }
