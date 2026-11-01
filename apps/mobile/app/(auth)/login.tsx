@@ -6,9 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { KeyboardAvoidingView, Platform, View } from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
-import { Card, useTheme } from "react-native-paper";
+import { View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import {
@@ -17,11 +16,11 @@ import {
   ModalPropsType,
 } from "@/src/store/modal.store";
 import { UserDataType, useUserStore } from "@/src/store/auth.store";
-import { Lock, Mail, Receipt } from "lucide-react-native";
 import { scale } from "react-native-size-matters";
-import { useUtilStore } from "@/src/store/util.store";
 import { signIn } from "@/lib/auth/auth-client";
 import Toast from "@/src/utils/toast";
+import { AuthScreen } from "@/src/components/auth/auth-screen";
+import { textInputMode } from "@/src/components/ui/text-inputs";
 
 // Crude check mirroring apps/web's login page: contains "@" and at least
 // one "." after it -> treat as an email, otherwise treat it as a username.
@@ -31,8 +30,6 @@ export default function Index() {
   const [loading, setLoading] = useState(false);
   const { setUserData } = useUserStore((state) => state);
   const { setModalProps } = useModalStore((state) => state);
-  const appName = useUtilStore.getState().data.appName;
-  const appVersion = useUtilStore.getState().data.appVersion;
 
   const { colors } = useTheme();
 
@@ -43,8 +40,9 @@ export default function Index() {
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      emailOrUsername: "melaku2",
-      password: "MelakuPass123!",
+      emailOrUsername: "",
+      password: "",
+      rememberMe: false,
     },
   });
 
@@ -116,171 +114,91 @@ export default function Index() {
   }, [setModalProps]);
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <AuthScreen
+      eyebrow="WELCOME BACK"
+      title="Sign in to BIQUEDIR"
+      description="Use your email and password to continue."
     >
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          paddingHorizontal: 20,
-          paddingVertical: 32,
+      <Controller
+        control={control}
+        name="emailOrUsername"
+        render={({ field }) => (
+          <TextInput
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.emailOrUsername}
+            errorMessage={errors?.emailOrUsername?.message}
+            label="Email address or username"
+            mode={textInputMode.OUTLINE}
+            outlineStyle={{
+              borderRadius: 7,
+              borderColor: colors.onSurfaceVariant,
+            }}
+            style={{ marginTop: 0, marginBottom: 16 }}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="password"
+        render={({ field }) => (
+          <PasswordInput
+            secureTextEntry
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.password}
+            errorMessage={errors?.password?.message}
+            style={{ marginTop: 0, marginBottom: 0 }}
+            label="Password"
+            mode={textInputMode.OUTLINE}
+            outlineStyle={{
+              borderRadius: 7,
+              borderColor: colors.onSurfaceVariant,
+            }}
+          />
+        )}
+      />
+
+      <View style={{ alignItems: "flex-end", marginTop: 8 }}>
+        <TouchableOpacity
+          onPress={() => {
+            router.push("/(auth)/forget-password");
+          }}
+        >
+          <Text
+            style={{
+              color: colors.primary,
+              fontFamily: "PlusJakartaSansSemiBold",
+              fontSize: scale(13),
+            }}
+          >
+            Forgot password?
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <Button
+        title={loading ? "Signing in..." : "Sign in"}
+        onPress={handleSubmit(
+          async (values) => {
+            handlelogin(values);
+          },
+          () => {},
+        )}
+        loading={loading}
+        style={{
+          marginTop: 20,
+          marginBottom: 0,
+          borderRadius: 7,
+          backgroundColor: colors.primary,
         }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="flex justify-center items-center">
-          <View
-            style={{
-              backgroundColor: colors.primary,
-              padding: 20,
-              borderRadius: 20,
-              width: scale(68),
-              height: scale(68),
-              shadowColor: colors.primary,
-              shadowOpacity: 0.3,
-              shadowRadius: 12,
-              shadowOffset: { width: 0, height: 6 },
-              elevation: 6,
-            }}
-            className="flex justify-center items-center"
-          >
-            <Receipt color={colors.onPrimary} size={scale(32)} />
-          </View>
-          <Text
-            className="font-extrabold mt-4"
-            variant="displaySmall"
-            style={{
-              color: colors.onSurface,
-              fontFamily: "PlusJakartaSansBold",
-              fontSize: scale(30),
-            }}
-          >
-            BOS
-          </Text>
-          <Text
-            className="mt-1"
-            variant="titleLarge"
-            style={{
-              color: colors.onSurfaceVariant,
-              fontSize: scale(14),
-              fontFamily: "PlusJakartaSans",
-            }}
-          >
-            {`${appName}`}
-          </Text>
-        </View>
-        <Card
-          className="w-full"
-          mode="elevated"
-          style={{
-            backgroundColor: colors.surface,
-            marginTop: 28,
-            borderRadius: 24,
-          }}
-        >
-          <Card.Content style={{ paddingVertical: 24 }}>
-            <Text
-              style={{
-                fontFamily: "PlusJakartaSansBold",
-                fontSize: scale(18),
-                color: colors.onSurface,
-                marginBottom: 4,
-              }}
-            >
-              Welcome back
-            </Text>
-            <Text
-              style={{
-                fontSize: scale(13),
-                color: colors.onSurfaceVariant,
-                marginBottom: 20,
-              }}
-            >
-              Sign in to continue to your account.
-            </Text>
-
-            <Controller
-              control={control}
-              name="emailOrUsername"
-              render={({ field }) => (
-                <TextInput
-                  style={{ marginBottom: 0 }}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  error={!!errors.emailOrUsername}
-                  errorMessage={errors?.emailOrUsername?.message}
-                  label="Email or Username"
-                  left={() => <Mail color={colors.onSurfaceVariant} />}
-                />
-              )}
-            />
-            <Controller
-              control={control}
-              name="password"
-              render={({ field }) => (
-                <PasswordInput
-                  secureTextEntry={true}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  error={!!errors.password}
-                  errorMessage={errors?.password?.message}
-                  style={{ marginBottom: 0, marginTop: 16 }}
-                  label="Password"
-                  left={() => {
-                    return <Lock color={colors.onSurfaceVariant} />;
-                  }}
-                />
-              )}
-            />
-
-            <View className="flex-row justify-end items-center mt-1">
-              <TouchableOpacity
-                onPress={() => {
-                  router.push("/(auth)/forget-password");
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.primary,
-                    fontFamily: "PlusJakartaSansSemiBold",
-                    fontSize: scale(13),
-                  }}
-                >
-                  Forgot Password?
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <Button
-              className="mt-4"
-              title={loading ? "Signing in..." : "Sign In"}
-              onPress={handleSubmit(
-                async (values) => {
-                  handlelogin(values);
-                },
-                (errors) => {},
-              )}
-              loading={loading}
-              labelStyle={{
-                lineHeight: scale(21),
-              }}
-            />
-          </Card.Content>
-        </Card>
-        <Text
-          className="text-semibold mt-6"
-          style={{
-            color: colors.onSurfaceVariant,
-            fontFamily: "PlusJakartaSans",
-            fontSize: scale(12),
-          }}
-        >
-          {`${appVersion}`}
-        </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        contentStyle={{ height: 48 }}
+        labelStyle={{
+          lineHeight: scale(21),
+          fontSize: scale(15),
+          fontFamily: "PlusJakartaSansSemiBold",
+        }}
+      />
+    </AuthScreen>
   );
 }

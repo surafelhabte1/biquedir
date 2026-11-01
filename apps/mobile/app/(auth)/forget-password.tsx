@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, View } from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
-import { Card, useTheme } from "react-native-paper";
+import { View } from "react-native";
+import { useTheme } from "react-native-paper";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { router } from "expo-router";
-import { ArrowLeft, CheckCircle2, Mail } from "lucide-react-native";
+import { ArrowLeft, CheckCircle2 } from "lucide-react-native";
 import { scale } from "react-native-size-matters";
 import Button from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { TextInput } from "@/src/components/ui/text-inputs";
+import { textInputMode, TextInput } from "@/src/components/ui/text-inputs";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { forgetPasswordForm, forgetPasswordSchema } from "@/schema";
 import { requestPasswordReset } from "@/lib/auth/auth-client";
 import Toast from "@/src/utils/toast";
+import { AuthScreen } from "@/src/components/auth/auth-screen";
 
 // Deep link back into this app (registered as scheme "BOS" in app.json and
 // whitelisted server-side in apps/api/lib/auth.ts's trustedOrigins) - the
@@ -68,150 +68,94 @@ export default function Index() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <AuthScreen
+      eyebrow={sent ? "RESET LINK SENT" : "ACCOUNT RECOVERY"}
+      title={sent ? "Check your email" : "Forgot your password?"}
+      description={
+        sent
+          ? "If an account exists for that email, we’ve sent a link to reset your password."
+          : "Enter your email address and we’ll send you a link to reset your password."
+      }
     >
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          paddingHorizontal: 20,
-          paddingVertical: 32,
-        }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Card
-          className="w-full"
-          mode="elevated"
+      {sent ? (
+        <View
           style={{
-            backgroundColor: colors.surface,
-            borderRadius: 24,
+            alignSelf: "flex-start",
+            backgroundColor: colors.primaryContainer,
+            borderRadius: 999,
+            padding: 12,
+            marginBottom: 18,
           }}
         >
-          <Card.Content style={{ paddingVertical: 24 }}>
-            {sent ? (
-              <View
-                style={{ alignItems: "center", paddingVertical: 12, gap: 10 }}
-              >
-                <View
-                  style={{
-                    backgroundColor: colors.primaryContainer,
-                    borderRadius: 999,
-                    width: scale(64),
-                    height: scale(64),
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: 4,
-                  }}
-                >
-                  <CheckCircle2
-                    size={scale(32)}
-                    color={colors.onPrimaryContainer}
-                  />
-                </View>
-                <Text
-                  style={{
-                    fontFamily: "PlusJakartaSansBold",
-                    fontSize: scale(18),
-                    color: colors.onSurface,
-                    textAlign: "center",
-                  }}
-                >
-                  Check your email
-                </Text>
-                <Text
-                  style={{
-                    fontSize: scale(13),
-                    color: colors.onSurfaceVariant,
-                    textAlign: "center",
-                  }}
-                >
-                  If an account exists for that email, we&apos;ve sent a link
-                  to reset your password.
-                </Text>
-              </View>
-            ) : (
-              <>
-                <View
-                  style={{
-                    backgroundColor: colors.primaryContainer,
-                    borderRadius: 999,
-                    width: scale(56),
-                    height: scale(56),
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: 16,
-                  }}
-                >
-                  <Mail size={scale(26)} color={colors.onPrimaryContainer} />
-                </View>
-                <Text
-                  style={{
-                    fontFamily: "PlusJakartaSansBold",
-                    fontSize: scale(18),
-                    color: colors.onSurface,
-                    marginBottom: 4,
-                  }}
-                >
-                  Forgot your password?
-                </Text>
-                <Text
-                  style={{
-                    fontSize: scale(13),
-                    color: colors.onSurfaceVariant,
-                    marginBottom: 20,
-                  }}
-                >
-                  Enter your email and we&apos;ll send you a reset link.
-                </Text>
-
-                <Controller
-                  control={control}
-                  name="email"
-                  render={({ field }) => (
-                    <TextInput
-                      keyboardType="email-address"
-                      left={() => <Mail color={colors.onSurfaceVariant} />}
-                      style={{ marginBottom: 0 }}
-                      value={field.value}
-                      onChangeText={field.onChange}
-                      error={!!errors.email}
-                      errorMessage={errors?.email?.message}
-                      label="Email"
-                    />
-                  )}
-                />
-
-                <Button
-                  className="mt-4"
-                  title={loading ? "Sending..." : "Send reset link"}
-                  onPress={handleSubmit(handleForgetPassword)}
-                  loading={loading}
-                  labelStyle={{ lineHeight: scale(21) }}
-                />
-              </>
+          <CheckCircle2
+            size={scale(24)}
+            color={colors.onPrimaryContainer}
+          />
+        </View>
+      ) : (
+        <>
+          <Controller
+            control={control}
+            name="email"
+            render={({ field }) => (
+              <TextInput
+                keyboardType="email-address"
+                style={{ marginTop: 0, marginBottom: 0 }}
+                value={field.value}
+                onChangeText={field.onChange}
+                error={!!errors.email}
+                errorMessage={errors?.email?.message}
+                label="Email address"
+                mode={textInputMode.OUTLINE}
+                outlineStyle={{
+                  borderRadius: 7,
+                  borderColor: colors.onSurfaceVariant,
+                }}
+              />
             )}
+          />
+          <Button
+            title={loading ? "Sending..." : "Send reset link"}
+            onPress={handleSubmit(handleForgetPassword)}
+            loading={loading}
+            style={{
+              marginTop: 20,
+              marginBottom: 0,
+              borderRadius: 7,
+              backgroundColor: colors.primary,
+            }}
+            contentStyle={{ height: 48 }}
+            labelStyle={{
+              lineHeight: scale(21),
+              fontSize: scale(15),
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          />
+        </>
+      )}
 
-            <View className="flex-row justify-center items-center gap-1 mt-4">
-              <ArrowLeft size={scale(14)} color={colors.onSurfaceVariant} />
-              <TouchableOpacity onPress={() => router.back()}>
-                <Text
-                  style={{
-                    color: colors.onSurfaceVariant,
-                    fontFamily: "PlusJakartaSansSemiBold",
-                    fontSize: scale(14),
-                  }}
-                >
-                  Back to Sign In
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </Card.Content>
-        </Card>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: 6,
+          marginTop: 20,
+        }}
+      >
+        <ArrowLeft size={scale(14)} color={colors.onSurfaceVariant} />
+        <TouchableOpacity onPress={() => router.back()}>
+          <Text
+            style={{
+              color: colors.onSurfaceVariant,
+              fontFamily: "PlusJakartaSansSemiBold",
+              fontSize: scale(13),
+            }}
+          >
+            Back to sign in
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </AuthScreen>
   );
 }
