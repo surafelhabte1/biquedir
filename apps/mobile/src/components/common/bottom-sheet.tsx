@@ -1,0 +1,200 @@
+import { Text } from "@/src/components/ui/text";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
+import BottomSheet, {
+  BottomSheetBackdrop,
+  BottomSheetScrollView,
+} from "@gorhom/bottom-sheet";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { StyleSheet, View, ViewStyle } from "react-native";
+import { useTheme } from "react-native-paper";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { X } from "lucide-react-native";
+import { ListRow } from "./list-row";
+
+export type bottomSheetContainerStyleType = {
+  header?: ViewStyle;
+  body?: ViewStyle;
+};
+
+const SheetBody = ({
+  title,
+  content,
+  children,
+  footer,
+  containerStyle,
+  showCloseIcon,
+  onClose,
+}: {
+  title?: React.ReactNode;
+  content?: React.ReactNode;
+  children?: React.ReactNode;
+  footer?: React.ReactNode;
+  containerStyle?: bottomSheetContainerStyleType;
+  showCloseIcon?: boolean;
+  onClose?: () => void;
+}) => {
+  const { colors } = useTheme();
+
+  return (
+    // Plain View, not BottomSheetView - this is always rendered inside
+    // BottomSheetScrollView (see Index below), and nesting BottomSheetView's
+    // own layout/height reporting inside BottomSheetScrollView is what was
+    // clipping content past a certain point instead of letting the scroll
+    // view size to it naturally.
+    <View style={[styles.sheetBody, containerStyle?.body]}>
+      <ListRow
+        center={
+          title ? (
+            typeof title === "string" ? (
+              <Text>{title}</Text>
+            ) : (
+              title
+            )
+          ) : undefined
+        }
+        right={
+          showCloseIcon === true && (
+            <TouchableOpacity
+              onPress={onClose}
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderRadius: 50,
+                padding: 5,
+              }}
+            >
+              <X size={20} color={colors.inverseSurface} />
+            </TouchableOpacity>
+          )
+        }
+        containerStyle={StyleSheet.flatten([containerStyle?.header])}
+      />
+
+      <View style={styles.contentWrap}>
+        {typeof content === "string" ? (
+          <Text variant="bodyLarge" disableTranslation>
+            {content}
+          </Text>
+        ) : (
+          content
+        )}
+
+        {children}
+      </View>
+      {footer}
+    </View>
+  );
+};
+
+export const Index = () => {
+  const open = useBottomSheetStore((state) => state.openBottomSheet);
+  const props = useBottomSheetStore((state) => state.bottomSheetProps);
+  const close = useBottomSheetStore((state) => state.closeBottomSheet);
+
+  const bottomSheetRef = useRef<BottomSheet>(null);
+
+  // This is mounted globally (app/_layout.tsx) regardless of route, so
+  // rendering <BottomSheet> unconditionally means its (supposedly closed)
+  // container is present on every screen from first launch, including ones
+  // that never open it - on some devices that shows up as a small sliver of
+  // the sheet peeking up from the bottom. Skip mounting it at all until the
+  // first time it's actually opened.
+  const [hasOpened, setHasOpened] = useState(!!props?.show);
+
+  const snapPoints = useMemo(
+    () =>
+      props.snapPoints
+        ? props.snapPoints
+        : props.fitToContents
+          ? ["75%"]
+          : ["40%"],
+    [props.fitToContents],
+  );
+
+  const handleClose = useCallback(() => {
+    props.onClose?.();
+    close();
+  }, [props, close]);
+
+  const renderBackdrop = useCallback(
+    (backdropProps: React.ComponentProps<typeof BottomSheetBackdrop>) => (
+      <BottomSheetBackdrop
+        {...backdropProps}
+        appearsOnIndex={0}
+        disappearsOnIndex={-1}
+        pressBehavior="close"
+      />
+    ),
+    [],
+  );
+
+  useEffect(() => {
+    if (props?.show === true) {
+      setHasOpened(true);
+      bottomSheetRef.current?.snapToIndex(0);
+    } else {
+      bottomSheetRef.current?.close();
+    }
+  }, [props?.show]);
+
+  if (!hasOpened && !props?.show) return null;
+
+  return (
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill]}>
+      <BottomSheet
+        ref={bottomSheetRef}
+        // Reactive rather than a hard-coded -1: since this now only mounts
+        // once `hasOpened` flips true (one render after `show` first
+        // becomes true - see above), the imperative snapToIndex(0) call
+        // below would otherwise fire before `bottomSheetRef.current` exists
+        // on that very first open, leaving it mounted but still closed.
+        index={props.show ? 0 : -1}
+        snapPoints={snapPoints}
+        // @gorhom/bottom-sheet v5 defaults enableDynamicSizing to true, so
+        // passing `undefined` here (whenever a caller only sets snapPoints)
+        // silently leaves dynamic sizing on and fights the fixed snap point,
+        // breaking BottomSheetScrollView's scrolling. Must be explicitly
+        // false unless a caller opts into fitToContents.
+        enableDynamicSizing={props.fitToContents === true}
+        enablePanDownToClose
+        onClose={handleClose}
+        backdropComponent={renderBackdrop}
+        handleIndicatorStyle={{
+          display: "none",
+        }}
+      >
+        <BottomSheetScrollView>
+          <SheetBody
+            title={props.title}
+            content={props.content}
+            footer={props.footer}
+            containerStyle={props.containerStyle}
+            showCloseIcon={props?.showCloseIcon}
+            onClose={() => bottomSheetRef.current?.close()}
+          >
+            {props.children}
+          </SheetBody>
+        </BottomSheetScrollView>
+      </BottomSheet>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  sheetBody: {
+    paddingTop: 12,
+    paddingBottom: 18,
+    gap: 12,
+    backgroundColor: "white",
+  },
+  contentWrap: {
+    gap: 8,
+  },
+});
+
+export default Index;

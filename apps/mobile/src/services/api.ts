@@ -1,0 +1,160 @@
+import { create, isCancel, type AxiosRequestConfig } from "axios";
+import { router } from "expo-router";
+import Toast from "@/src/utils/toast";
+
+import { useUserStore } from "@/src/store/auth.store";
+import { API_ENDPOINT } from "@/constants/constants";
+import { authClient } from "@/lib/auth/auth-client";
+
+const API_BASE_URL = (
+  process.env.EXPO_PUBLIC_API_ENDPOINT || API_ENDPOINT
+).replace(/\/+$/, "");
+
+export const apiEndpoint = API_BASE_URL;
+
+const api = create({
+  baseURL: apiEndpoint,
+});
+
+// Request interceptor
+api.interceptors.request.use(
+  (config) => {
+    // console.log("➡️ API REQUEST", {
+    //   method: config.method?.toUpperCase(),
+    //   url: `${config.baseURL}${config.url}`,
+    //   params: config.params,
+    //   data: config.data,
+    // });
+
+    return config;
+  },
+  (error) => {
+    // console.error("❌ REQUEST SETUP ERROR", error);
+    return Promise.reject(error);
+  },
+);
+
+let isHandlingSessionExpiry = false;
+
+// Response interceptor
+api.interceptors.response.use(
+  (response) => {
+    console.log("✅ API RESPONSE", {
+      status: response.status,
+      url: `${response.config.baseURL}${response.config.url}`,
+      data: response.data.data,
+    });
+
+    return response;
+  },
+  async (error) => {
+    const status = error.response?.status;
+
+    if (isCancel(error)) {
+      return Promise.reject(error);
+    }
+
+    console.error("❌ API ERROR", {
+      status,
+      url: `${error.config?.baseURL}${error.config?.url}`,
+      data: error.response?.data,
+      message: error.message,
+    });
+
+    if (status === 401 && !isHandlingSessionExpiry) {
+      isHandlingSessionExpiry = true;
+
+      try {
+        await authClient.signOut();
+        await useUserStore.getState().clearPersistedUserData();
+      } finally {
+        Toast.show({
+          type: "error",
+          text1: error.message,
+          text2: "Please sign in again.",
+        });
+        router.replace("/(auth)/login");
+        isHandlingSessionExpiry = false;
+      }
+    } else {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2:
+          error?.response?.data?.message ??
+          error?.error?.message ??
+          "unknown error occured.",
+      });
+    }
+
+    return Promise.reject(error);
+  },
+);
+
+// Non-hook request path, so callers outside React (e.g. the cart zustand
+// store, which many disconnected components read/mutate directly rather
+// than through react-query) can still make authenticated API calls.
+// useUserStore.getState() reads the current token without subscribing,
+// which is exactly what's needed for a one-off imperative call.
+export const apiRequest = async <T>(
+  url: string,
+  options?: AxiosRequestConfig,
+): Promise<T> => {
+  const userData = useUserStore.getState().userData;
+  const normalizedUrl = url.replace(/^\/+/, "");
+
+  const isFormData =
+    typeof FormData !== "undefined" && options?.data instanceof FormData;
+
+  const { headers: optionHeaders, ...restOptions } = options ?? {};
+  const sessionCookie = await authClient.getCookie();
+
+  const response = await api({
+    url: `/${normalizedUrl}`,
+    headers: {
+      ...(isFormData
+        ? { "Content-Type": "multipart/form-data" }
+        : { "Content-Type": "application/json" }),
+
+      ...(userData?.token
+        ? { Authorization: `Bearer ${userData?.token}` }
+        : {}),
+
+      ...(sessionCookie ? { Cookie: sessionCookie } : {}),
+
+      ...optionHeaders,
+    },
+    ...restOptions,
+  });
+
+  return response.data as T;
+};
+
+export const getData = <T>(url: string, signal?: AbortSignal) => {
+  return apiRequest<T>(url, { signal });
+};
+
+export const postData = <T>(
+  url: string,
+  body: unknown,
+  method = "POST",
+  signal?: AbortSignal,
+) =>
+  apiRequest<T>(url, {
+    method,
+    data:
+      typeof FormData !== "undefined" && body instanceof FormData
+        ? body
+        : JSON.stringify(body, (_, value) =>
+            value === undefined ? null : value,
+          ),
+    signal,
+  });
+
+export const useApi = () => {
+  return {
+    getData,
+    postData,
+    apiRequest,
+  };
+};

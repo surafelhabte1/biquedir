@@ -1,0 +1,82 @@
+import {
+  SegmentedButtons as MainSegmentedButtons,
+  useTheme,
+} from "react-native-paper";
+import { scale } from "react-native-size-matters";
+import { Text } from "../ui/text";
+
+type ButtonItem<T extends string> = {
+  value: T;
+  label: string;
+};
+
+type SegmentedButtonProps<T extends string> = {
+  buttons: ButtonItem<T>[];
+  value: T;
+  label?: string;
+  onValueChange: (value: T) => void;
+};
+
+export const SegmentedButtons = <T extends string>({
+  buttons,
+  value,
+  onValueChange,
+  label,
+}: SegmentedButtonProps<T>) => {
+  const { colors } = useTheme();
+
+  const getStyle = (buttonValue: T, radiusDir: "Left" | "Right") => {
+    const isSelected = value === buttonValue;
+
+    return {
+      checkedColor: colors.inverseSurface,
+      uncheckedColor: colors.onSurfaceVariant,
+      style: {
+        borderRadius: 50,
+        [`borderBottom${radiusDir}Radius`]: 50,
+        [`borderTop${radiusDir}Radius`]: 50,
+        backgroundColor: isSelected ? colors.surface : colors.surfaceVariant,
+        borderWidth: isSelected ? 1 : 0,
+        borderColor: colors.outline,
+      },
+    };
+  };
+
+  return (
+    <>
+      {label && (
+        <Text
+          className={`font-semibold uppercase`}
+          style={{
+            color: colors.onSurfaceVariant,
+            fontSize: scale(12),
+            fontFamily: "PlusJakartaSansSemiBold",
+          }}
+        >
+          {label}
+        </Text>
+      )}
+
+      <MainSegmentedButtons
+        value={value}
+        onValueChange={(newValue) => {
+          onValueChange(newValue as T);
+        }}
+        buttons={buttons.map((button, index) => ({
+          ...button,
+          ...getStyle(button.value, index === 0 ? "Right" : "Left"),
+        }))}
+        style={{
+          backgroundColor: colors.surfaceVariant,
+          height: scale(44),
+          paddingVertical: 4,
+          paddingHorizontal: 10,
+          gap: 8,
+          borderRadius: 50,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      />
+    </>
+  );
+};

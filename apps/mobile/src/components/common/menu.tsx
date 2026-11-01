@@ -1,0 +1,145 @@
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import {
+  ModalPropsType,
+  ModalSearchConfig,
+  useModalStore,
+} from "@/src/store/modal.store";
+
+import { ReactElement, useMemo } from "react";
+import { ViewStyle } from "react-native";
+import { Menu } from "react-native-paper";
+
+export type MenuItemtype = {
+  title: string;
+  value: any;
+  leadingIcon?: string | ReactElement;
+  onPress: (item: any) => void;
+};
+
+export type MenuSearchConfig = Omit<ModalSearchConfig, "data" | "renderItem">;
+
+export const Index = ({
+  items,
+  headerTitle,
+  onClose,
+  icon,
+  disabled,
+  search,
+  showCloseIcon = false,
+  style,
+}: {
+  items: MenuItemtype[];
+  headerTitle: string;
+  onClose?: () => void;
+  icon: ReactElement;
+  disabled?: boolean;
+  search?: MenuSearchConfig;
+  showCloseIcon?: boolean;
+  style?: ViewStyle;
+}) => {
+  const { setModalProps } = useModalStore();
+
+  const searchEnabled = search ? (search.enabled ?? true) : false;
+
+  const modalValues = useMemo(
+    () => ({
+      show: false,
+      showLoadingSpin: false,
+      header: {
+        show: true,
+        title: headerTitle,
+        showCloseIcon,
+      },
+      search: searchEnabled
+        ? {
+            enabled: true,
+            placeholder: search?.placeholder,
+            filterKey: search?.filterKey,
+            filterFn: search?.filterFn,
+            keyExtractor: search?.keyExtractor,
+            emptyText: search?.emptyText,
+            data: items,
+            renderItem: (item: MenuItemtype) => (
+              <Menu.Item
+                key={item.title}
+                title={item.title}
+                leadingIcon={
+                  typeof item.leadingIcon === "string"
+                    ? item.leadingIcon
+                    : item.leadingIcon
+                      ? () => item.leadingIcon
+                      : undefined
+                }
+                onPress={async () => {
+                  await item?.onPress?.(item);
+                  setModalProps((prev: ModalPropsType) => ({
+                    ...prev,
+                    show: false,
+                  }));
+                  onClose?.();
+                }}
+              />
+            ),
+          }
+        : undefined,
+      content: (
+        <>
+          {items.map((item: MenuItemtype) => (
+            <Menu.Item
+              key={item.title}
+              title={item.title}
+              leadingIcon={
+                typeof item?.leadingIcon === "string"
+                  ? item.leadingIcon
+                  : item?.leadingIcon
+                    ? () => item.leadingIcon
+                    : undefined
+              }
+              onPress={async () => {
+                await item?.onPress?.(item);
+                setModalProps((prev: ModalPropsType) => ({
+                  ...prev,
+                  show: false,
+                }));
+                onClose?.();
+              }}
+            />
+          ))}
+        </>
+      ),
+    }),
+    [
+      headerTitle,
+      items,
+      onClose,
+      search?.emptyText,
+      search?.filterFn,
+      search?.filterKey,
+      search?.keyExtractor,
+      search?.placeholder,
+      searchEnabled,
+      showCloseIcon,
+      setModalProps,
+    ],
+  );
+
+  return (
+    <TouchableOpacity
+      onPress={() => {
+        setModalProps((prev: ModalPropsType) => ({
+          ...modalValues,
+          show: true,
+        }));
+      }}
+      disabled={disabled}
+      style={[
+        {
+          justifyContent: "center",
+        },
+        style,
+      ]}
+    >
+      {icon}
+    </TouchableOpacity>
+  );
+};

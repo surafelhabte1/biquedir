@@ -124,7 +124,8 @@ try {
     run(process.execPath,['--experimental-strip-types','packages/validation/test/shared-validation-verification.mjs']);
   } else if(mode==='dev') {
     const target=process.argv[3];
-    if(!['api','web'].includes(target)) throw Error('Expected api or web');
-    pnpm(['--filter',`@biquedir/${target}`,'dev']);
+    const packages={api:'@biquedir/api',web:'@biquedir/web',mobile:'mobile'};
+    if(!packages[target]) throw Error('Expected api, web, or mobile');
+    pnpm(['--filter',packages[target],'dev']);
   } else throw Error(`Unknown command: ${mode}`);
 } catch(error) { console.error(error); process.exitCode=1; }

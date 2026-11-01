@@ -1,0 +1,23 @@
+import { useUserStore } from "@/src/store/auth.store";
+import { useTenantStore } from "@/src/store/tenant.store";
+import { Redirect } from "expo-router";
+
+export default function Index() {
+  const { userData } = useUserStore((state) => state);
+  const skipOnBoarding = useTenantStore((state) => state.skipOnBoarding);
+  const isTenantHydrated = useTenantStore((state) => state.isHydrated);
+
+  if (!userData?.token) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  if (!isTenantHydrated) {
+    return null;
+  }
+
+  if (skipOnBoarding === false) {
+    return <Redirect href="/(onBoarding)" />;
+  }
+
+  return <Redirect href="/home" />;
+}

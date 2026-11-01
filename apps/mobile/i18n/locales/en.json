@@ -1,0 +1,11 @@
+{
+ "login": {
+   "title": "Login",
+   "email": "Email",
+   "password": "Password",
+   "forgotPassword": "Forgot Password?",
+   "loginButton": "Login",
+   "noAccount": "Don't have an account?",
+   "signUp": "Sign Up"
+ }
+}
