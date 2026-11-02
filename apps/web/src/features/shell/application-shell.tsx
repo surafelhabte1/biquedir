@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { ApplicationHeader } from "./application-header";
 import { PrimaryNavigation } from "./primary-navigation";
 import type { NavigationItem } from "./navigation";
@@ -5,5 +8,32 @@ import type { NavigationItem } from "./navigation";
 export function ApplicationShell({ context, organization, canSwitch, switchLabel, navigation, children, pageTitle = "Overview" }: {
   context: string; organization?: string; canSwitch: boolean; switchLabel?: string; navigation: NavigationItem[]; children: React.ReactNode; pageTitle?: string;
 }) {
-  return <div className="application-shell"><a className="skip-link" href="#main-content">Skip to content</a><ApplicationHeader context={context} organization={organization} canSwitch={canSwitch} switchLabel={switchLabel} /><div className="application-body"><PrimaryNavigation context={context} items={navigation} /><main id="main-content" className="application-content" tabIndex={-1}>{pageTitle && <h1>{pageTitle}</h1>}{children}</main></div></div>;
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  return (
+    <div className="application-shell" data-sidebar-collapsed={sidebarCollapsed}>
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <PrimaryNavigation
+        context={context}
+        items={navigation}
+        desktopCollapsed={sidebarCollapsed}
+        mobileOpen={mobileNavigationOpen}
+        onDesktopToggle={() => setSidebarCollapsed(value => !value)}
+        onMobileClose={() => setMobileNavigationOpen(false)}
+      />
+      <div className="application-main">
+        <ApplicationHeader
+          title={pageTitle || context}
+          navigation={navigation}
+          organization={organization}
+          canSwitch={canSwitch}
+          switchLabel={switchLabel}
+          onMenuClick={() => setMobileNavigationOpen(true)}
+        />
+        <main id="main-content" className="application-content" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+    </div>
+  );
 }

@@ -1,5 +1,5 @@
 export interface NavigationItem {
   label: string;
   href: string;
-  group?: string;
+  icon: "dashboard" | "people" | "book" | "calendar" | "users" | "settings";
 }

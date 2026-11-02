@@ -1,5 +1,7 @@
 import { EdirWorkflow } from "./workflow";
 import { loadEdirPage } from "./page-data";
+import { EdirDemoDashboard } from "./demo-dashboard";
+import { productPath } from "../../lib/workspace";
 export async function EdirOverview({
   tenantId,
   cookie,
@@ -13,6 +15,14 @@ export async function EdirOverview({
   view?: "overview" | "members";
   after?: string;
 }) {
+  if (view === "overview") {
+    const workspaceQuery = workspaceId ? `?edir=${encodeURIComponent(workspaceId)}` : "";
+    return (
+      <div className="ui-workflow edir-workflow">
+        <EdirDemoDashboard membersHref={`${productPath(tenantId, "EDIR")}/members${workspaceQuery}`} />
+      </div>
+    );
+  }
   const data = await loadEdirPage(cookie, tenantId, workspaceId, after);
   return (
     <EdirWorkflow

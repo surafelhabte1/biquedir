@@ -11,6 +11,7 @@ const config: NextConfig = {
   async rewrites() {
     return [
       { source: "/api/auth/:path*", destination: `${apiOrigin.origin}/api/auth/:path*` },
+      { source: "/api/platform/workspaces/:path*", destination: `${apiOrigin.origin}/api/platform/workspaces/:path*` },
       { source: "/api/equb/:path*", destination: `${apiOrigin.origin}/api/equb/:path*` },
       { source: "/api/platform/tenants/:tenantId/persons/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/persons/:path*` },
     ];

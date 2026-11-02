@@ -10,6 +10,7 @@ import { PersonJsonMiddleware } from "./platform/person/person-json.middleware.j
 import { EdirController } from "./edir/workspace/edir.controller.js";
 import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.js";
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
+import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
 
 @Module({
   controllers: [
@@ -18,6 +19,7 @@ import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
     PersonController,
     EdirController,
     EqubWorkspaceController,
+    PlatformWorkspaceManagementController,
   ],
 })
 export class AppModule implements NestModule {

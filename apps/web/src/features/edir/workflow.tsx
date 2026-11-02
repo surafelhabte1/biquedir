@@ -6,7 +6,6 @@ import {
   PageHeader,
   SectionCard,
   StatusBadge,
-  SummaryMetric,
   Field,
   Input,
   Select,
@@ -18,6 +17,7 @@ import {
 import { Dialog } from "../../components/ui/dialog";
 import { formErrors } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
+import { EdirDemoDashboard } from "./demo-dashboard";
 import { edirAction } from "./actions";
 import { MemberDialog } from "./member-dialog";
 import { FamilyPanel } from "./family-panel";
@@ -251,12 +251,16 @@ export function EdirWorkflow({
             : "EDIR"
         }
         title={
-          view === "members" && workspace
+          view === "overview"
+            ? "EDIR dashboard"
+            : view === "members" && workspace
             ? "Members"
             : (workspace?.name ?? "Your Edir")
         }
         description={
-          view === "members" && workspace
+          view === "overview"
+            ? "Membership, contributions, governance, and benefits at a glance."
+            : view === "members" && workspace
             ? workspace.name
             : workspace?.status === "SETUP"
               ? "Complete registration settings to get started."
@@ -264,7 +268,7 @@ export function EdirWorkflow({
                 ? "Your organization's operating overview."
                 : "Establish your Edir and start your membership register."
         }
-        badge={workspace && <StatusBadge status={workspace.status} />}
+        badge={view !== "overview" && workspace && <StatusBadge status={workspace.status} />}
         actions={
           <>
             {workspace?.status === "ACTIVE" && addButton}
@@ -403,50 +407,7 @@ export function EdirWorkflow({
             ]}
           />
           {view === "overview" && (
-            <>
-              <div className="ui-summary">
-                <SummaryMetric
-                  label={members?.hasMore ? "Members recorded" : "Members"}
-                  value={
-                    members
-                      ? `${members.memberships.length}${members.hasMore ? "+" : ""}`
-                      : "Unavailable"
-                  }
-                  hint={
-                    members?.hasMore
-                      ? "First 20 records; open Members to browse."
-                      : "Current membership register"
-                  }
-                />
-                <SummaryMetric
-                  label="Registration"
-                  value={workspace.rule ? "Open" : "Not configured"}
-                  hint={
-                    workspace.rule
-                      ? `Registration settings version ${workspace.rule.version}`
-                      : "Effective settings are required"
-                  }
-                />
-              </div>
-              <SectionCard
-                title="Registration configuration"
-                description="Settings currently in effect."
-              >
-                {workspace.rule ? (
-                  configuration()
-                ) : (
-                  <Notice tone="error">
-                    Effective registration settings are unavailable.
-                  </Notice>
-                )}
-              </SectionCard>
-              <SectionCard
-                title="Current members"
-                description="A preview of your membership register."
-              >
-                {memberCollection(true)}
-              </SectionCard>
-            </>
+            <EdirDemoDashboard membersHref={membersUrl} />
           )}
           {view === "members" && (
             <SectionCard
