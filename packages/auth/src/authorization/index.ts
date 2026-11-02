@@ -154,35 +154,15 @@ export async function authorizeTenantOperation(
       throw new AuthorizationDeniedError();
     }
 
-    /*
-     * Product enablement is independent from user permission.
-     */
+    // A tenant has exactly one product type; a permission in another product
+    // cannot grant access to that product's data under this tenant.
     if (request.productCode !== undefined) {
-      const productAccess = await tx.platformTenantProductAccess.findFirst({
-        where: {
-          tenantId: context.tenantId,
-          productCode: request.productCode,
-          enabled: true,
-          effectiveFrom: {
-            lte: now,
-          },
-          OR: [
-            {
-              effectiveTo: null,
-            },
-            {
-              effectiveTo: {
-                gt: now,
-              },
-            },
-          ],
-        },
-        select: {
-          tenantProductAccessId: true,
-        },
+      const tenantType = await tx.platformTenant.findFirst({
+        where: { tenantId: context.tenantId, tenantType: request.productCode },
+        select: { tenantId: true },
       });
 
-      if (!productAccess) {
+      if (!tenantType) {
         throw new AuthorizationDeniedError();
       }
     }

@@ -228,7 +228,7 @@ async function main() {
     // Changes never destroy existing workspaces or remove product entry.
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET edir_workspace_capacity=0 WHERE tenant_id=$1 AND product_code='EDIR'",
+        "UPDATE platform.tenant SET edir_workspace_capacity=0 WHERE tenant_id=$1",
         [ta],
       );
     });
@@ -243,7 +243,7 @@ async function main() {
     );
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET edir_workspace_capacity=2 WHERE tenant_id=$1 AND product_code='EDIR'",
+        "UPDATE platform.tenant SET edir_workspace_capacity=2 WHERE tenant_id=$1",
         [ta],
       );
     });
@@ -256,7 +256,7 @@ async function main() {
     await assert.rejects(
       fixture.scope(ta, async () => {
         await fixture.admin.query(
-          "UPDATE platform.tenant_product_access SET edir_workspace_capacity=-1 WHERE tenant_id=$1 AND product_code='EDIR'",
+          "UPDATE platform.tenant SET edir_workspace_capacity=-1 WHERE tenant_id=$1",
           [ta],
         );
       }),
@@ -264,7 +264,7 @@ async function main() {
     await assert.rejects(
       fixture.scope(ta, async () => {
         await fixture.admin.query(
-          "UPDATE platform.tenant_product_access SET edir_workspace_capacity=1 WHERE tenant_id=$1 AND product_code='EQUB'",
+          "UPDATE platform.tenant SET edir_workspace_capacity=1 WHERE tenant_id=$1",
           [ta],
         );
       }),
@@ -462,14 +462,14 @@ async function main() {
         [aa],
       );
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET enabled=false WHERE tenant_id=$1 AND product_code='EDIR'",
+        "UPDATE platform.tenant SET lifecycle_status='SUSPENDED' WHERE tenant_id=$1",
         [ta],
       );
     });
     await call(path(), "GET", undefined, a.cookie, 403);
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET enabled=true WHERE tenant_id=$1 AND product_code='EDIR'",
+        "UPDATE platform.tenant SET lifecycle_status='ACTIVE' WHERE tenant_id=$1",
         [ta],
       );
     });
@@ -525,7 +525,7 @@ async function main() {
     assert.equal((await call(`${path()}/available-actions`)).establish, false);
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET edir_workspace_capacity=3 WHERE tenant_id=$1 AND product_code='EDIR'",
+        "UPDATE platform.tenant SET edir_workspace_capacity=3 WHERE tenant_id=$1",
         [ta],
       );
     });
@@ -613,7 +613,7 @@ async function main() {
     );
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET edir_workspace_capacity=4 WHERE tenant_id=$1 AND product_code='EDIR'",
+        "UPDATE platform.tenant SET edir_workspace_capacity=4 WHERE tenant_id=$1",
         [ta],
       );
     });

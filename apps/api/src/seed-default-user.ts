@@ -18,6 +18,8 @@ const tenantAdminPassword = process.env.BIQUEDIR_SEED_TENANT_ADMIN_PASSWORD;
 const directUrl = process.env.DIRECT_URL;
 const tenantCode = "BIQUEDIR-LOCAL-DEMO";
 const tenantName = "Biquedir Local Demo";
+const equbTenantCode = "BIQUEDIR-LOCAL-DEMO-EQUB";
+const equbTenantName = "Biquedir Local Demo EQUB";
 
 const permissions = [
   [
@@ -110,6 +112,11 @@ const tenantAdminPermissions = [
     "PERSON_CREATE",
     "Create tenant-scoped Person identities through SHARED authority; grants no product or account authority.",
   ],
+] as const;
+
+const chairpersonPermissions = [
+  ["TENANT_SETTINGS_READ", "Read permitted settings for an authorized tenant."],
+  ["TENANT_SETTINGS_UPDATE", "Update permitted settings for an authorized tenant."],
 ] as const;
 
 const people = [
@@ -231,36 +238,75 @@ try {
     tenantAdminPassword,
   );
 
-  let tenant = await adminPrisma.platformTenant.findUnique({
+  let edirTenant = await adminPrisma.platformTenant.findUnique({
     where: { tenantCode },
-    select: { tenantId: true, name: true, lifecycleStatus: true },
+    select: { tenantId: true, tenantType: true, name: true, lifecycleStatus: true },
   });
 
-  if (!tenant) {
-    tenant = await adminPrisma.platformTenant.create({
+  if (!edirTenant) {
+    edirTenant = await adminPrisma.platformTenant.create({
       data: {
         tenantCode,
+        tenantType: "EDIR",
+        edirWorkspaceCapacity: 1,
         name: tenantName,
         lifecycleStatus: "ACTIVE",
       },
-      select: { tenantId: true, name: true, lifecycleStatus: true },
+      select: { tenantId: true, tenantType: true, name: true, lifecycleStatus: true },
     });
   } else if (
-    tenant.name !== tenantName ||
-    tenant.lifecycleStatus !== "ACTIVE"
+    edirTenant.tenantType !== "EDIR" ||
+    edirTenant.name !== tenantName ||
+    edirTenant.lifecycleStatus !== "ACTIVE"
   ) {
     throw new Error(
       `The ${tenantCode} tenant already exists but is not the active local demo tenant.`,
     );
   }
 
+  const legacyEqubWorkspace = await adminPrisma.equbWorkspace.findFirst({
+    where: { tenantId: edirTenant.tenantId },
+    select: { equbWorkspaceId: true },
+  });
+  if (legacyEqubWorkspace) {
+    throw new Error(
+      "The existing local demo still has EQUB data under its EDIR tenant. Run the tenant-separation migration before reseeding so existing EQUB records are preserved.",
+    );
+  }
+
+  let equbTenant = await adminPrisma.platformTenant.findUnique({
+    where: { tenantCode: equbTenantCode },
+    select: { tenantId: true, tenantType: true, name: true, lifecycleStatus: true },
+  });
+  if (!equbTenant) {
+    equbTenant = await adminPrisma.platformTenant.create({
+      data: {
+        tenantCode: equbTenantCode,
+        tenantType: "EQUB",
+        edirWorkspaceCapacity: null,
+        name: equbTenantName,
+        lifecycleStatus: "ACTIVE",
+      },
+      select: { tenantId: true, tenantType: true, name: true, lifecycleStatus: true },
+    });
+  } else if (
+    equbTenant.tenantType !== "EQUB" ||
+    equbTenant.name !== equbTenantName ||
+    equbTenant.lifecycleStatus !== "ACTIVE"
+  ) {
+    throw new Error(
+      `The ${equbTenantCode} tenant already exists but is not the active local demo tenant.`,
+    );
+  }
+
   await adminPrisma.$transaction(async (tx) => {
+    let tenant = edirTenant;
     await tx.$executeRaw`
       SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)
     `;
 
     const now = new Date();
-    const personRows: {
+    let personRows: {
       personId: string;
       givenName: string;
       fatherName: string | null;
@@ -302,6 +348,7 @@ try {
         fatherName: row.fatherName,
       });
     }
+    const edirPersonRows = personRows;
 
     const edirWorkspaceName = "Local Demo EDIR";
     let edirWorkspace = await tx.edirWorkspace.findFirst({
@@ -388,6 +435,37 @@ try {
         throw new Error(`EDIR member number ${memberNumber} is not active.`);
       }
     }
+
+    tenant = equbTenant;
+    await tx.$executeRaw`
+      SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)
+    `;
+    personRows = [];
+    for (const person of people) {
+      let row = await tx.platformPerson.findFirst({
+        where: { tenantId: tenant.tenantId, email: person.email },
+        select: { personId: true, givenName: true, fatherName: true, status: true },
+      });
+      if (!row) {
+        row = await tx.platformPerson.create({
+          data: { tenantId: tenant.tenantId, ...person },
+          select: { personId: true, givenName: true, fatherName: true, status: true },
+        });
+      } else if (row.givenName !== person.givenName || row.fatherName !== person.fatherName) {
+        throw new Error(
+          `The local demo person ${person.email} already exists with different identity details in the EQUB tenant.`,
+        );
+      }
+      if (row.status !== "ACTIVE") {
+        throw new Error(`The local demo person ${person.email} is not active in the EQUB tenant.`);
+      }
+      personRows.push({
+        personId: row.personId,
+        givenName: row.givenName,
+        fatherName: row.fatherName,
+      });
+    }
+    const equbPersonRows = personRows;
 
     const equbWorkspaceName = "Local Demo EQUB";
     let equbWorkspace = await tx.equbWorkspace.findFirst({
@@ -515,6 +593,15 @@ try {
       }
     }
 
+    for (const context of [
+      { tenant: edirTenant, personRows: edirPersonRows, productCode: "EDIR" as const },
+      { tenant: equbTenant, personRows: equbPersonRows, productCode: "EQUB" as const },
+    ]) {
+    const { tenant, personRows, productCode } = context;
+    await tx.$executeRaw`
+      SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)
+    `;
+
     const tenantAccess = await tx.platformTenantAccess.findFirst({
       where: {
         userId: platformUser.userId,
@@ -554,27 +641,16 @@ try {
       });
     }
 
-    for (const productCode of ["EDIR", "EQUB"] as const) {
-      const productAccess = await tx.platformTenantProductAccess.findFirst({
-        where: {
-          tenantId: tenant.tenantId,
-          productCode,
-          enabled: true,
-          effectiveFrom: { lte: now },
-          OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-        },
-        select: { tenantProductAccessId: true },
-      });
-      if (!productAccess) {
-        await tx.platformTenantProductAccess.create({
-          data: {
-            tenantId: tenant.tenantId,
-            productCode,
-            enabled: true,
-          },
-        });
-      }
-    }
+    const productPermissions = permissions.filter(
+      ([permissionCode]) =>
+        permissionCode.startsWith(`${productCode}_`) ||
+        permissionCode.startsWith("PERSON_"),
+    );
+    const productTenantAdminPermissions = tenantAdminPermissions.filter(
+      ([permissionCode]) =>
+        permissionCode.startsWith(`${productCode}_`) ||
+        permissionCode.startsWith("PERSON_"),
+    );
 
     const platformRoleCode = "PLATFORM_ADMIN";
     let platformRole = await tx.platformRole.findFirst({
@@ -684,13 +760,15 @@ try {
       );
     }
 
-    for (const [permissionCode, description] of permissions) {
+    const readOnlyPermissionIds: string[] = [];
+    for (const [permissionCode, description] of productPermissions) {
       const permission = await tx.platformPermission.upsert({
         where: { permissionCode },
         update: {},
         create: { permissionCode, description },
         select: { permissionId: true },
       });
+      readOnlyPermissionIds.push(permission.permissionId);
       await tx.platformRolePermission.upsert({
         where: {
           roleId_permissionId: {
@@ -705,6 +783,12 @@ try {
         },
       });
     }
+    await tx.platformRolePermission.deleteMany({
+      where: {
+        roleId: role.roleId,
+        permissionId: { notIn: readOnlyPermissionIds },
+      },
+    });
 
     const assignment = await tx.platformRoleAssignment.findFirst({
       where: {
@@ -786,13 +870,15 @@ try {
       throw new Error("The tenant admin role is not active and tenant-scoped.");
     }
 
-    for (const [permissionCode, description] of tenantAdminPermissions) {
+    const tenantAdminPermissionIds: string[] = [];
+    for (const [permissionCode, description] of productTenantAdminPermissions) {
       const permission = await tx.platformPermission.upsert({
         where: { permissionCode },
         update: {},
         create: { permissionCode, description },
         select: { permissionId: true },
       });
+      tenantAdminPermissionIds.push(permission.permissionId);
       await tx.platformRolePermission.upsert({
         where: {
           roleId_permissionId: {
@@ -804,6 +890,104 @@ try {
         create: {
           roleId: tenantAdminRole.roleId,
           permissionId: permission.permissionId,
+        },
+      });
+    }
+    await tx.platformRolePermission.deleteMany({
+      where: {
+        roleId: tenantAdminRole.roleId,
+        permissionId: { notIn: tenantAdminPermissionIds },
+      },
+    });
+
+    const chairpersonPermissionRows = await Promise.all(
+      chairpersonPermissions.map(([permissionCode, description]) =>
+        tx.platformPermission.upsert({
+          where: { permissionCode },
+          update: {},
+          create: { permissionCode, description },
+          select: { permissionId: true },
+        }),
+      ),
+    );
+    await tx.platformRolePermission.deleteMany({
+      where: {
+        roleId: tenantAdminRole.roleId,
+        permissionId: {
+          in: chairpersonPermissionRows.map(({ permissionId }) => permissionId),
+        },
+      },
+    });
+
+    const chairpersonRoleCode = "CHAIRPERSON";
+    let chairpersonRole = await tx.platformRole.findFirst({
+      where: { roleCode: chairpersonRoleCode, tenantId: tenant.tenantId },
+      select: { roleId: true, ownerScope: true, status: true, domainScope: true },
+    });
+    if (!chairpersonRole) {
+      chairpersonRole = await tx.platformRole.create({
+        data: {
+          ownerScope: "TENANT",
+          tenantId: tenant.tenantId,
+          roleCode: chairpersonRoleCode,
+          name: "Chairperson",
+          status: "ACTIVE",
+        },
+        select: { roleId: true, ownerScope: true, status: true, domainScope: true },
+      });
+    } else if (
+      chairpersonRole.ownerScope !== "TENANT" ||
+      chairpersonRole.status !== "ACTIVE" ||
+      chairpersonRole.domainScope !== null
+    ) {
+      throw new Error("The Chairperson role is not active and tenant-scoped.");
+    }
+
+    for (const permission of chairpersonPermissionRows) {
+      await tx.platformRolePermission.upsert({
+        where: {
+          roleId_permissionId: {
+            roleId: chairpersonRole.roleId,
+            permissionId: permission.permissionId,
+          },
+        },
+        update: {},
+        create: {
+          roleId: chairpersonRole.roleId,
+          permissionId: permission.permissionId,
+        },
+      });
+    }
+    await tx.platformRolePermission.deleteMany({
+      where: {
+        roleId: chairpersonRole.roleId,
+        permissionId: {
+          notIn: chairpersonPermissionRows.map(({ permissionId }) => permissionId),
+        },
+      },
+    });
+
+    const chairpersonAssignment = await tx.platformRoleAssignment.findFirst({
+      where: {
+        userId: tenantAdminUser.userId,
+        roleId: chairpersonRole.roleId,
+        tenantAccessId: tenantAdminAccess.tenantAccessId,
+        tenantId: tenant.tenantId,
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+      },
+      select: { roleAssignmentId: true, domainScope: true },
+    });
+    if (chairpersonAssignment && chairpersonAssignment.domainScope !== null) {
+      throw new Error("The Chairperson role assignment is not tenant-wide.");
+    }
+    if (!chairpersonAssignment) {
+      await tx.platformRoleAssignment.create({
+        data: {
+          userId: tenantAdminUser.userId,
+          roleId: chairpersonRole.roleId,
+          tenantAccessId: tenantAdminAccess.tenantAccessId,
+          tenantId: tenant.tenantId,
         },
       });
     }
@@ -834,19 +1018,21 @@ try {
         },
       });
     }
+    }
   });
 
   console.log(`Local demo seed is ready for ${email}.`);
   console.log(`Tenant admin seed is ready for ${tenantAdminEmail}.`);
-  console.log(`Tenant: ${tenantName} (${tenantCode})`);
+  console.log(`EDIR tenant: ${tenantName} (${tenantCode})`);
+  console.log(`EQUB tenant: ${equbTenantName} (${equbTenantCode})`);
   console.log(
-    "Created/readied EDIR and EQUB workspaces with sample people and records.",
+    "Created/readied independent EDIR and EQUB tenants with separate people, workspaces, access, and tenant-scoped roles.",
   );
   console.log(
     "Platform admin has platform entry authority and read-only tenant permissions.",
   );
   console.log(
-    "Tenant admin has all currently implemented EDIR/EQUB tenant permissions.",
+    "Tenant admin has product-scoped permissions in both tenants and is assigned the Chairperson settings role separately in each tenant.",
   );
 } finally {
   await Promise.all([adminPrisma.$disconnect(), disconnectDatabase()]);

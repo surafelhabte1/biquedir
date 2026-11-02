@@ -151,7 +151,7 @@ async function main() {
     // Person authority is neutral: no product entitlement is needed for a tenant-only Person operation.
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET enabled=false WHERE tenant_id=$1",
+        "UPDATE platform.tenant SET lifecycle_status='SUSPENDED' WHERE tenant_id=$1",
         [ta],
       );
     });

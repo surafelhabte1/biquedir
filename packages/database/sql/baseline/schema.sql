@@ -30,26 +30,18 @@ BEGIN NEW.updated_at = now(); RETURN NEW; END $$;
 CREATE TABLE platform.tenant (
   tenant_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_code text NOT NULL UNIQUE,
+  tenant_type text NOT NULL CHECK (tenant_type IN ('EDIR','EQUB')),
+  edir_workspace_capacity integer,
   name text NOT NULL,
   lifecycle_status text NOT NULL DEFAULT 'PROVISIONING',
   locale text NOT NULL DEFAULT 'en-ET',
   timezone text NOT NULL DEFAULT 'Africa/Addis_Ababa',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (lifecycle_status IN ('PROVISIONING','ACTIVE','SUSPENDED','DECOMMISSIONING','DECOMMISSIONED'))
+  CHECK (lifecycle_status IN ('PROVISIONING','ACTIVE','SUSPENDED','DECOMMISSIONING','DECOMMISSIONED')),
+  CHECK ((tenant_type = 'EDIR' AND edir_workspace_capacity IS NOT NULL AND edir_workspace_capacity >= 0)
+      OR (tenant_type = 'EQUB' AND edir_workspace_capacity IS NULL))
 );
-
-CREATE TABLE platform.tenant_product_access (
-  tenant_product_access_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL REFERENCES platform.tenant(tenant_id),
-  product_code text NOT NULL CHECK (product_code IN ('EDIR','EQUB')),
-  enabled boolean NOT NULL DEFAULT true,
-  effective_from timestamptz NOT NULL DEFAULT now(),
-  effective_to timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (effective_to IS NULL OR effective_to > effective_from)
-);
-CREATE UNIQUE INDEX uq_tenant_product_active ON platform.tenant_product_access(tenant_id, product_code) WHERE effective_to IS NULL;
 
 CREATE TABLE platform.person (
   person_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

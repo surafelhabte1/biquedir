@@ -10,19 +10,22 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["auth", "platform", "edir", "equb", "finance", "comms", "records", "sync", "audit"]
+  schemas  = ["app", "auth", "platform", "edir", "equb", "finance", "comms", "records", "sync", "audit"]
 }
 
 model PlatformTenant {
   tenantId                                  String                            @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_id") @db.Uuid
   tenantCode                                String                            @unique @map("tenant_code")
+  tenantType                                String                            @map("tenant_type")
+  edirWorkspaceCapacity                    Int?                              @map("edir_workspace_capacity")
   name                                      String
+  description                               String?
+  contactInformation                        String?                           @map("contact_information")
   lifecycleStatus                           String                            @default("PROVISIONING") @map("lifecycle_status")
   locale                                    String                            @default("en-ET")
   timezone                                  String                            @default("Africa/Addis_Ababa")
   createdAt                                 DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                                 DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
-  platformtenantproductaccessByTenantId     PlatformTenantProductAccess[]     @relation("PlatformTenantProductAccess_tenantId")
   platformpersonByTenantId                  PlatformPerson[]                  @relation("PlatformPerson_tenantId")
   platformtenantaccessByTenantId            PlatformTenantAccess[]            @relation("PlatformTenantAccess_tenantId")
   platformroleByTenantId                    PlatformRole[]                    @relation("PlatformRole_tenantId")
@@ -97,21 +100,6 @@ model PlatformTenant {
   auditauditaccessrecordByTenantId          AuditAuditAccessRecord[]          @relation("AuditAuditAccessRecord_tenantId")
 
   @@map("tenant")
-  @@schema("platform")
-}
-
-model PlatformTenantProductAccess {
-  tenantProductAccessId String         @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_product_access_id") @db.Uuid
-  tenantId              String         @map("tenant_id") @db.Uuid
-  productCode           String         @map("product_code")
-  enabled               Boolean        @default(true)
-  edirWorkspaceCapacity Int?           @map("edir_workspace_capacity")
-  effectiveFrom         DateTime       @default(now()) @map("effective_from") @db.Timestamptz(6)
-  effectiveTo           DateTime?      @map("effective_to") @db.Timestamptz(6)
-  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  tenantRef             PlatformTenant @relation("PlatformTenantProductAccess_tenantId", fields: [tenantId], references: [tenantId])
-
-  @@map("tenant_product_access")
   @@schema("platform")
 }
 

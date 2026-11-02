@@ -6,3 +6,4 @@
  */
 
 export { CreatePersonSchema, PersonLookupSchema } from "./person.js";
+export { TenantSettingKeySchema, TenantSettingUpdateSchema } from "./tenant-settings.js";

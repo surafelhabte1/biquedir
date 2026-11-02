@@ -116,7 +116,7 @@ CREATE INDEX "verification_identifier_idx"
     ON "auth"."verification"("identifier");
 
 -- ============================================================
--- BIQUEDIR ↔ BETTER AUTH IDENTITY BRIDGE
+-- BIQUEDIR TO BETTER AUTH IDENTITY BRIDGE
 -- ============================================================
 
 ALTER TABLE "platform"."user_account"
