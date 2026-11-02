@@ -68,7 +68,7 @@ async function main() {
     // Enterprise fixture explicitly permits the second workspace in this check.
     await fixture.scope(tenant, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET edir_workspace_capacity=2 WHERE tenant_id=$1 AND product_code='EDIR'",
+        "UPDATE platform.tenant SET edir_workspace_capacity=2 WHERE tenant_id=$1",
         [tenant],
       );
     });

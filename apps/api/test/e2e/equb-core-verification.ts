@@ -205,14 +205,14 @@ async function main() {
     );
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET enabled=false WHERE tenant_id=$1 AND product_code='EQUB'",
+        "UPDATE platform.tenant SET lifecycle_status='SUSPENDED' WHERE tenant_id=$1",
         [ta],
       );
     });
     await request(ta, "", "GET", undefined, a.cookie, 403);
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "UPDATE platform.tenant_product_access SET enabled=true WHERE tenant_id=$1",
+        "UPDATE platform.tenant SET lifecycle_status='ACTIVE' WHERE tenant_id=$1",
         [ta],
       );
     });

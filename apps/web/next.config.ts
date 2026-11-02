@@ -12,6 +12,7 @@ const config: NextConfig = {
     return [
       { source: "/api/auth/:path*", destination: `${apiOrigin.origin}/api/auth/:path*` },
       { source: "/api/equb/:path*", destination: `${apiOrigin.origin}/api/equb/:path*` },
+      { source: "/api/platform/tenants/:tenantId/settings", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/settings` },
       { source: "/api/platform/tenants/:tenantId/persons/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/persons/:path*` },
     ];
   },

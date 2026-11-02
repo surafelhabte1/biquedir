@@ -136,14 +136,14 @@ async function main() {
       [ta],
     );
     for (const sql of [
-      "UPDATE platform.tenant_product_access SET enabled=false WHERE tenant_id=$1",
-      "UPDATE platform.tenant_product_access SET effective_from=now()-interval '2 days',effective_to=now()-interval '1 day' WHERE tenant_id=$1",
-      "UPDATE platform.tenant_product_access SET effective_from=now()+interval '1 day' WHERE tenant_id=$1",
+      "UPDATE platform.tenant SET lifecycle_status='SUSPENDED' WHERE tenant_id=$1",
+      "UPDATE platform.tenant SET lifecycle_status='PROVISIONING' WHERE tenant_id=$1",
+      "UPDATE platform.tenant SET lifecycle_status='DECOMMISSIONING' WHERE tenant_id=$1",
     ]) {
       await change(sql, [ta]);
       await request(edirPath);
       await change(
-        "UPDATE platform.tenant_product_access SET enabled=true,effective_from=now()-interval '1 hour',effective_to=NULL WHERE tenant_id=$1",
+        "UPDATE platform.tenant SET lifecycle_status='ACTIVE' WHERE tenant_id=$1",
         [ta],
       );
     }
