@@ -43,3 +43,10 @@ export const ParticipantDirectorySchema = z.strictObject({
   status: z.enum(["ALL", "ACTIVE", "WITHDRAWN"]).default("ALL"),
   payoutStatus: z.enum(["ALL", "NOT_SCHEDULED", "ORDER_ASSIGNED", "AUTHORIZED", "PARTIALLY_PAID", "PAID"]).default("ALL"),
 });
+
+export const UpdateParticipantProfileSchema = z.strictObject({
+  name: text(200),
+  phone: z.string().trim().max(40).optional(),
+  email: z.string().trim().email().max(120).optional().or(z.literal("")),
+  role: z.string().trim().max(50).optional(),
+});

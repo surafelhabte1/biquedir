@@ -25,8 +25,13 @@ type ParticipantPositionRow = {
   personId: string;
   participationNo: number;
   currentStatus: string;
+  joinedAt: string | null;
   personName: string | null;
   phone: string | null;
+  email: string | null;
+  role: string | null;
+  positions: string | null;
+  turnNo: number | null;
   expectedContributions: string;
   recordedContributions: string;
   outstandingAmount: string;
@@ -753,8 +758,13 @@ export class EqubWorkspaceService {
       WITH directory AS (SELECT cp.cycle_participation_id AS "cycleParticipationId",
         cp.person_id AS "personId", cp.participation_no AS "participationNo",
         cp.current_status AS "currentStatus",
+        cp.joined_at::text AS "joinedAt",
         CASE WHEN ${canReadPerson}::boolean THEN COALESCE(NULLIF(p.display_name, ''), concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)) END AS "personName",
         CASE WHEN ${canReadPerson}::boolean THEN p.phone END AS phone,
+        CASE WHEN ${canReadPerson}::boolean THEN p.email END AS email,
+        COALESCE(pos.positions, cp.participation_no::text) AS positions,
+        COALESCE(r.role_name, 'Member') AS role,
+        turn.turn_no AS "turnNo",
         COALESCE(contributions.expected, 0)::text AS "expectedContributions",
         COALESCE(contributions.recorded, 0)::text AS "recordedContributions",
         COALESCE(contributions.outstanding, 0)::text AS "outstandingAmount",
@@ -762,6 +772,31 @@ export class EqubWorkspaceService {
         ${currency}::text AS currency
       FROM equb.cycle_participation cp
       JOIN platform.person p ON p.person_id = cp.person_id AND p.tenant_id = cp.tenant_id
+      LEFT JOIN LATERAL (
+        SELECT ta.turn_no
+        FROM equb.turn_assignment ta
+        WHERE ta.tenant_id = cp.tenant_id AND ta.equb_cycle_id = cp.equb_cycle_id
+          AND ta.cycle_participation_id = cp.cycle_participation_id AND ta.status = 'ACTIVE'
+        ORDER BY ta.assigned_at DESC
+        LIMIT 1
+      ) turn ON true
+      LEFT JOIN LATERAL (
+        SELECT string_agg(p2.participation_no::text, ', ' ORDER BY p2.participation_no) AS positions
+        FROM equb.cycle_participation p2
+        WHERE p2.tenant_id = cp.tenant_id AND p2.equb_cycle_id = cp.equb_cycle_id
+          AND p2.person_id = cp.person_id AND p2.current_status = 'ACTIVE'
+      ) pos ON true
+      LEFT JOIN LATERAL (
+        SELECT r.name AS role_name
+        FROM platform.tenant_access ta
+        JOIN platform.role_assignment ra ON ra.tenant_access_id = ta.tenant_access_id AND ra.tenant_id = ta.tenant_id
+        JOIN platform.role r ON r.role_id = ra.role_id
+        WHERE ta.tenant_id = cp.tenant_id AND ta.person_id = cp.person_id
+          AND ta.access_status = 'ACTIVE'
+          AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+        ORDER BY CASE WHEN r.role_code = 'CHAIRPERSON' THEN 1 WHEN r.role_code = 'SECRETARY' THEN 2 WHEN r.role_code = 'COLLECTOR' THEN 3 ELSE 4 END
+        LIMIT 1
+      ) r ON true
       LEFT JOIN LATERAL (
         SELECT COALESCE(sum(obligation.amount), 0) AS expected,
           COALESCE(sum(LEAST(obligation.recorded, obligation.amount)), 0) AS recorded,
@@ -805,8 +840,11 @@ export class EqubWorkspaceService {
         AND (${payoutStatus} = 'ALL' OR directory."payoutStatus" = ${payoutStatus})
         AND (${search} = '' OR directory."cycleParticipationId"::text ILIKE '%' || ${search} || '%'
           OR directory."participationNo"::text ILIKE '%' || ${search} || '%'
+          OR COALESCE(directory.positions, '') ILIKE '%' || ${search} || '%'
+          OR COALESCE(directory.role, '') ILIKE '%' || ${search} || '%'
           OR (${canReadPerson}::boolean AND (COALESCE(directory."personName", '') ILIKE '%' || ${search} || '%'
-            OR COALESCE(directory.phone, '') ILIKE '%' || ${search} || '%')))
+            OR COALESCE(directory.phone, '') ILIKE '%' || ${search} || '%'
+            OR COALESCE(directory.email, '') ILIKE '%' || ${search} || '%')))
       ORDER BY directory."cycleParticipationId" ASC LIMIT ${limit} OFFSET ${offset}`;
   }
   participantContributionHistory(
@@ -891,6 +929,101 @@ export class EqubWorkspaceService {
       await tx.equbParticipationHistory.create({ data: { tenantId: tenant, cycleParticipationId: participationId, status: "WITHDRAWN", positionNo: participant.participationNo, effectiveAt: new Date(), changedByUserId: actor, reason: "Withdrawn before cycle activation" } });
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_DEACTIVATED", { cycleId, participationNo: participant.participationNo });
       return { cycleParticipationId: updated.cycleParticipationId, participationNo: updated.participationNo, currentStatus: updated.currentStatus };
+    });
+  }
+  updateParticipantProfile(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    participationId: string,
+    input: unknown,
+  ) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_READ", workspaceId, async (tx, tenant, actor, context) => {
+      const canUpdate = (await this.allowed(tx, context, "EQUB_PARTICIPATION_CREATE", workspaceId)) || (await this.allowed(tx, context, "PERSON_CREATE"));
+      const actorRoles = await tx.$queryRaw<{ role_code: string }[]>`
+        SELECT r.role_code FROM platform.role_assignment ra
+        JOIN platform.role r ON r.role_id = ra.role_id
+        WHERE ra.tenant_id = ${tenant}::uuid AND ra.user_id = ${actor}::uuid
+          AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+      `;
+      const roleCodes = actorRoles.map(r => r.role_code.toUpperCase());
+      const isAuthorizedRole = roleCodes.some(c => ["CHAIRPERSON", "SECRETARY", "COLLECTOR"].includes(c));
+      if (!canUpdate && !isAuthorizedRole) {
+        throw new ForbiddenException("Only Secretary, Chairperson, or Collector can edit participant details.");
+      }
+
+      const value = this.parse(EqubValidation.UpdateParticipantProfileSchema, input);
+      if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      const participant = await tx.equbCycleParticipation.findFirst({
+        where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId },
+      });
+      if (!participant) throw new NotFoundException();
+
+      const nameParts = value.name.trim().split(/\s+/);
+      const givenName = nameParts[0] || "";
+      const fatherName = nameParts[1] || "";
+      const grandfatherName = nameParts.slice(2).join(" ") || null;
+
+      await tx.platformPerson.update({
+        where: { personId: participant.personId },
+        data: {
+          displayName: value.name.trim(),
+          givenName,
+          fatherName,
+          grandfatherName,
+          phone: value.phone ? value.phone.trim() : null,
+          email: value.email ? value.email.trim() : null,
+        },
+      });
+
+      if (value.role) {
+        const targetRoleCode = value.role.toUpperCase();
+        const roleRecord = await tx.platformRole.findFirst({
+          where: { tenantId: tenant, roleCode: targetRoleCode, status: "ACTIVE" },
+        });
+        if (roleRecord) {
+          const tenantAccess = await tx.platformTenantAccess.findFirst({
+            where: { tenantId: tenant, personId: participant.personId, accessStatus: "ACTIVE" },
+          });
+          if (tenantAccess) {
+            const existingAssignment = await tx.platformRoleAssignment.findFirst({
+              where: {
+                tenantId: tenant,
+                tenantAccessId: tenantAccess.tenantAccessId,
+                effectiveFrom: { lte: new Date() },
+                OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+              },
+            });
+            if (existingAssignment) {
+              await tx.platformRoleAssignment.update({
+                where: { roleAssignmentId: existingAssignment.roleAssignmentId },
+                data: { roleId: roleRecord.roleId },
+              });
+            } else {
+              await tx.platformRoleAssignment.create({
+                data: {
+                  tenantId: tenant,
+                  userId: tenantAccess.userId,
+                  tenantAccessId: tenantAccess.tenantAccessId,
+                  roleId: roleRecord.roleId,
+                  assignedByUserId: actor,
+                },
+              });
+            }
+          }
+        }
+      }
+
+      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPANT_PROFILE_UPDATED", {
+        name: value.name,
+        phone: value.phone,
+        email: value.email,
+        role: value.role,
+      });
+
+      return { success: true };
     });
   }
   enroll(

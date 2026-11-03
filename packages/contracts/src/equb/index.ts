@@ -36,6 +36,11 @@ export interface EqubParticipation {
   currentStatus: string;
   personName?: string;
   phone?: string;
+  role?: string;
+  positions?: string;
+  email?: string;
+  joinedAt?: string;
+  turnNo?: number | null;
   expectedContributions?: string;
   recordedContributions?: string;
   outstandingAmount?: string;
