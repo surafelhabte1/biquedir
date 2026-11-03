@@ -45,7 +45,7 @@ async function main() {
         stdio: "ignore",
         env: {
           ...process.env,
-          BIQUEDIR_API_ORIGIN: "http://localhost:3100",
+          API_ORIGIN: "http://localhost:3100",
           BIQUEDIR_EQUB_BROWSER_CHECK: "1",
         },
       },

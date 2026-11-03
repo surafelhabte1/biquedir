@@ -18,6 +18,7 @@ const ETHIOPIAN_WEEKDAYS = [
 export function ApplicationHeader({ title, navigation, organization, canSwitch, switchLabel = "Switch organization or product", onMenuClick }: { title: string; navigation: NavigationItem[]; organization?: string; canSwitch: boolean; switchLabel?: string; onMenuClick: () => void }) {
   const pathname = usePathname();
   const activeTitle = navigation.find((item) => pathname === item.href.split("?")[0])?.label ?? title;
+  const profileSettings = navigation.find((item) => item.profileOnly);
   const [dateLabel, setDateLabel] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -96,6 +97,7 @@ export function ApplicationHeader({ title, navigation, organization, canSwitch, 
             </svg>
           </button>
           {profileOpen && <div id="profile-menu-panel" className="profile-menu-panel" role="group" aria-label="Profile actions">
+            {profileSettings && <a href={profileSettings.href} onClick={() => setProfileOpen(false)}>Tenant settings</a>}
             {canSwitch && <a href="/contexts" onClick={() => setProfileOpen(false)}>{switchLabel}</a>}
             <div className="profile-menu-signout"><SignOutButton /></div>
           </div>}

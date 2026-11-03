@@ -1,8 +1,17 @@
 import type { NextConfig } from "next";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 
-const apiOrigin = new URL(process.env.BIQUEDIR_API_ORIGIN ?? "http://localhost:3000");
+// Load the repository's shared configuration for direct commands such as
+// `pnpm dev` inside apps/web. Existing shell-provided values take precedence.
+const rootEnvFile = resolve(process.cwd(), "../../.env");
+if (existsSync(rootEnvFile)) process.loadEnvFile(rootEnvFile);
+
+const configuredApiOrigin = process.env.API_ORIGIN;
+if (!configuredApiOrigin) throw new Error("API_ORIGIN must be configured.");
+const apiOrigin = new URL(configuredApiOrigin);
 if (!["http:", "https:"].includes(apiOrigin.protocol) || apiOrigin.username || apiOrigin.password || apiOrigin.href !== `${apiOrigin.origin}/`) {
-  throw new Error("BIQUEDIR_API_ORIGIN must be an HTTP(S) origin without credentials or a path.");
+  throw new Error("API_ORIGIN must be an HTTP(S) origin without credentials or a path.");
 }
 
 const config: NextConfig = {

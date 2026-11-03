@@ -1,13 +1,13 @@
+import { getApiOrigin } from "../api-origin.ts";
+
 export interface AuthenticatedSession {
   session: { id: string; userId: string; expiresAt: string };
   user: { id: string; email: string };
 }
-
 // Called exclusively by server pages. The API validates the cookie; this app
 // never interprets a cookie as proof of authentication.
 export async function readSession(cookie: string): Promise<AuthenticatedSession | null> {
-  const origin = process.env.BIQUEDIR_API_ORIGIN ?? "http://localhost:3000";
-  const response = await fetch(`${origin}/api/auth/get-session`, {
+  const response = await fetch(`${getApiOrigin()}/api/auth/get-session`, {
     headers: { cookie },
     cache: "no-store",
   });

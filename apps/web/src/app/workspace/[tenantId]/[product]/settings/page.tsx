@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { hasContextChoice, destinationSwitchLabel, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
+import { getApiOrigin } from "../../../../../lib/api-origin.ts";
 import { AccessDenied, ContextLanding } from "../../../../../features/workspace/context-view";
 import { TenantSettingsWorkflow } from "../../../../../features/platform/tenant-settings-workflow";
 import type { TenantSettings } from "../../../../../../../../packages/contracts/src/platform/tenant-settings";
@@ -14,8 +15,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
   if (context.kind === "denied") return <AccessDenied />;
   const discovery = await readWorkspaceResolution(cookie);
   if (discovery.kind === "unauthenticated") redirect("/login");
-  const origin = process.env.BIQUEDIR_API_ORIGIN ?? "http://localhost:3000";
-  const response = await fetch(`${origin}/api/platform/tenants/${encodeURIComponent(context.value.tenantId)}/settings`, { headers: { cookie }, cache: "no-store" });
+  const response = await fetch(`${getApiOrigin()}/api/platform/tenants/${encodeURIComponent(context.value.tenantId)}/settings`, { headers: { cookie }, cache: "no-store" });
   if (response.status === 401) redirect("/login");
   if (response.status === 403) return <AccessDenied />;
   if (!response.ok) throw new Error("Tenant settings are unavailable.");
