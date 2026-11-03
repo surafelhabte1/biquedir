@@ -855,6 +855,10 @@ footer {
   background: var(--ui-subtle);
   color: var(--ui-muted);
 }
+.tenant-setting-textarea {
+  min-height: 120px;
+  resize: vertical;
+}
 .edir-bylaw-editor {
   resize: vertical;
 }

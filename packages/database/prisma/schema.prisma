@@ -26,6 +26,7 @@ model PlatformTenant {
   timezone                                  String                            @default("Africa/Addis_Ababa")
   createdAt                                 DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                                 DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  platformtenantsettingsByTenantId          PlatformTenantSettings?            @relation("PlatformTenantSettings_tenantId")
   platformpersonByTenantId                  PlatformPerson[]                  @relation("PlatformPerson_tenantId")
   platformtenantaccessByTenantId            PlatformTenantAccess[]            @relation("PlatformTenantAccess_tenantId")
   platformroleByTenantId                    PlatformRole[]                    @relation("PlatformRole_tenantId")
@@ -100,6 +101,16 @@ model PlatformTenant {
   auditauditaccessrecordByTenantId          AuditAuditAccessRecord[]          @relation("AuditAuditAccessRecord_tenantId")
 
   @@map("tenant")
+  @@schema("platform")
+}
+
+model PlatformTenantSettings {
+  tenantId   String         @id @map("tenant_id") @db.Uuid
+  settings   Json           @default("{}") @db.JsonB
+  updatedAt  DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef  PlatformTenant @relation("PlatformTenantSettings_tenantId", fields: [tenantId], references: [tenantId], onDelete: Cascade)
+
+  @@map("tenant_settings")
   @@schema("platform")
 }
 

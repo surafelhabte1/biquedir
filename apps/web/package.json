@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --webpack --port 3001",
-    "start": "next start --port 3001",
-    "build": "next build --webpack",
+    "dev": "node ../../tools/scripts/run.mjs dev web",
+    "start": "node ../../tools/scripts/run.mjs start web",
+    "build": "node ../../tools/scripts/run.mjs build web",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types tests/session-verification.mjs && node --experimental-strip-types tests/workspace-verification.mjs && node --experimental-strip-types tests/edir-verification.mjs && node --experimental-strip-types tests/ui-workflow-verification.mjs && node --experimental-strip-types tests/equb-ui-verification.mjs"
   },

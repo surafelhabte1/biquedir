@@ -1,4 +1,5 @@
 import { readTenantContext } from "./workspace.ts";
+import { getApiOrigin } from "./api-origin.ts";
 
 export type Operation =
   | "establish"
@@ -106,7 +107,7 @@ export async function requestEdir(
       return { ok: false, message: "Invalid operation." };
     const route = routes[operation];
     const response = await fetch(
-      `${process.env.BIQUEDIR_API_ORIGIN ?? "http://localhost:3000"}${route.path}`,
+      `${getApiOrigin()}${route.path}`,
       {
         method: route.method,
         headers: { cookie, "content-type": "application/json" },
