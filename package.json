@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "node tools/scripts/run.mjs dev all",
     "dev:api": "node tools/scripts/run.mjs dev api",
     "dev:web": "node tools/scripts/run.mjs dev web",
     "dev:mobile": "node tools/scripts/run.mjs dev mobile",

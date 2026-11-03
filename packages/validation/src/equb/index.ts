@@ -46,7 +46,13 @@ export const ParticipantDirectorySchema = z.strictObject({
 
 export const UpdateParticipantProfileSchema = z.strictObject({
   name: text(200),
-  phone: z.string().trim().max(40).optional(),
-  email: z.string().trim().email().max(120).optional().or(z.literal("")),
-  role: z.string().trim().max(50).optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  email: z.string().trim().email().max(120).or(z.literal("")).nullable().optional(),
+  role: z.string().trim().max(50).nullable().optional(),
+});
+
+export const UpdateContributionSettingsSchema = z.strictObject({
+  contributionAmount: amount,
+  frequencyCode: text(80),
+  frequencyIntervalDays: count.optional(),
 });

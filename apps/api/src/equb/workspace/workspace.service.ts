@@ -1291,4 +1291,696 @@ export class EqubWorkspaceService {
       },
     );
   }
+
+  getCycleContributionActivity(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+  ): Promise<EqubContracts.EqubContributionActivity> {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant) => {
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      const rules = cycle.snapshot.rules;
+      const currency = rules.currency || "ETB";
+      const contributionAmount = rules.contributionAmount || "0";
+      const frequencyCode = rules.frequencyCode || "MONTHLY";
+      const frequencyIntervalDays = rules.frequencyIntervalDays || (frequencyCode === "WEEKLY" ? 7 : frequencyCode === "DAILY" ? 1 : 30);
+
+      const participantCountResult = await tx.$queryRaw<{ count: number }[]>`
+        SELECT count(*)::int AS count
+        FROM equb.cycle_participation
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+          AND current_status = 'ACTIVE'
+      `;
+      const totalParticipants = Number(participantCountResult[0]?.count ?? 0);
+
+      const turnsTakenResult = await tx.$queryRaw<{ count: number }[]>`
+        SELECT count(DISTINCT cycle_participation_id)::int AS count
+        FROM equb.turn_assignment
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+          AND status = 'ACTIVE'
+      `;
+      const turnsTaken = Number(turnsTakenResult[0]?.count ?? 0);
+
+      const remainingParticipants = Math.max(0, totalParticipants - turnsTaken);
+      const expectedEndPeriod = turnsTaken + remainingParticipants;
+      let expectedEndDate: string | null = null;
+      const baseDate = cycle.startsOn ? new Date(cycle.startsOn) : new Date();
+      if (!isNaN(baseDate.getTime())) {
+        const totalDurationDays = (turnsTaken + remainingParticipants) * frequencyIntervalDays;
+        const projected = new Date(baseDate.getTime() + totalDurationDays * 86400000);
+        expectedEndDate = projected.toISOString().split("T")[0];
+      }
+
+      const periodRows = await tx.$queryRaw<{
+        sessionNo: number;
+        dueDate: string | null;
+        expectedAmount: string;
+        collectedAmount: string;
+        outstandingAmount: string;
+        participantsCount: number;
+        missedCount: number;
+      }[]>`
+        SELECT
+          s.due_session_no AS "sessionNo",
+          to_char(s.due_date, 'YYYY-MM-DD') AS "dueDate",
+          COALESCE(sum(s.amount), 0)::text AS "expectedAmount",
+          COALESCE(sum(a.allocated_amount) FILTER (WHERE pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0)::text AS "collectedAmount",
+          GREATEST(COALESCE(sum(s.amount), 0) - COALESCE(sum(a.allocated_amount) FILTER (WHERE pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0), 0)::text AS "outstandingAmount",
+          count(DISTINCT s.cycle_participation_id)::int AS "participantsCount",
+          count(s.equb_obligation_id) FILTER (WHERE s.due_date < CURRENT_DATE AND (a.allocated_amount IS NULL OR a.allocated_amount < s.amount))::int AS "missedCount"
+        FROM equb.contribution_schedule_item s
+        JOIN finance.obligation_identity oi ON oi.obligation_identity_id = s.obligation_identity_id AND oi.tenant_id = s.tenant_id
+        LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = oi.obligation_identity_id AND a.tenant_id = s.tenant_id
+        LEFT JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = s.tenant_id
+        WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
+          AND s.status NOT IN ('CANCELLED','VOID')
+        GROUP BY s.due_session_no, s.due_date
+        ORDER BY s.due_session_no ASC, s.due_date ASC
+      `;
+
+      let overallExpected = 0;
+      let overallCollected = 0;
+      let overallOutstanding = 0;
+      let overallMissed = 0;
+
+      let periods: EqubContracts.EqubContributionPeriodItem[] = [];
+
+      if (periodRows.length > 0) {
+        periods = periodRows.map(row => {
+          const exp = Number(row.expectedAmount);
+          const col = Number(row.collectedAmount);
+          const out = Number(row.outstandingAmount);
+          const missed = Number(row.missedCount);
+          overallExpected += exp;
+          overallCollected += col;
+          overallOutstanding += out;
+          overallMissed += missed;
+
+          let status: EqubContracts.EqubContributionPeriodItem["status"] = "UPCOMING";
+          if (col >= exp && exp > 0) {
+            status = "COLLECTED";
+          } else if (col > 0) {
+            status = "PARTIALLY_COLLECTED";
+          } else if (missed > 0) {
+            status = "OVERDUE";
+          } else {
+            status = "DUE";
+          }
+
+          return {
+            sessionNo: row.sessionNo,
+            dueDate: row.dueDate,
+            expectedAmount: row.expectedAmount,
+            collectedAmount: row.collectedAmount,
+            outstandingAmount: row.outstandingAmount,
+            participantsCount: row.participantsCount,
+            missedCount: missed,
+            status,
+          };
+        });
+      } else {
+        const periodCount = totalParticipants > 0 ? totalParticipants : (rules.expectedTurnCount || rules.durationPeriods || 1);
+        const perPeriodExpected = Number(contributionAmount) * (totalParticipants > 0 ? totalParticipants : 1);
+        overallExpected = perPeriodExpected * periodCount;
+        overallOutstanding = overallExpected;
+
+        for (let i = 1; i <= periodCount; i++) {
+          let projectedDue: string | null = null;
+          if (!isNaN(baseDate.getTime())) {
+            const date = new Date(baseDate.getTime() + (i - 1) * frequencyIntervalDays * 86400000);
+            projectedDue = date.toISOString().split("T")[0];
+          }
+          periods.push({
+            sessionNo: i,
+            dueDate: projectedDue,
+            expectedAmount: String(perPeriodExpected),
+            collectedAmount: "0",
+            outstandingAmount: String(perPeriodExpected),
+            participantsCount: totalParticipants,
+            missedCount: 0,
+            status: "UPCOMING",
+          });
+        }
+      }
+
+      return {
+        contributionAmount,
+        currency,
+        frequencyCode,
+        frequencyIntervalDays,
+        totalParticipants,
+        turnsTaken,
+        remainingParticipants,
+        expectedEndPeriod,
+        expectedEndDate,
+        overallExpectedAmount: String(overallExpected),
+        overallCollectedAmount: String(overallCollected),
+        overallOutstandingAmount: String(overallOutstanding),
+        overallMissedCount: overallMissed,
+        penaltyRules: rules.penalties || rules.missedContributionRules,
+        missedContributionRules: rules.missedContributionRules,
+        periods,
+      };
+    });
+  }
+
+
+  updateContributionSettings(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor, context) => {
+      const canConfigure = (await this.allowed(tx, context, "EQUB_CYCLE_CONFIGURE", workspaceId)) || (await this.allowed(tx, context, "EQUB_CYCLE_CREATE"));
+      const actorRoles = await tx.$queryRaw<{ role_code: string }[]>`
+        SELECT r.role_code FROM platform.role_assignment ra
+        JOIN platform.role r ON r.role_id = ra.role_id
+        WHERE ra.tenant_id = ${tenant}::uuid AND ra.user_id = ${actor}::uuid
+          AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+      `;
+      const roleCodes = actorRoles.map(r => r.role_code.toUpperCase());
+      const isAuthorizedRole = roleCodes.some(c => ["CHAIRPERSON", "SECRETARY", "COLLECTOR"].includes(c));
+      if (!canConfigure && !isAuthorizedRole) {
+        throw new ForbiddenException("Only Chairperson, Secretary, or Collector can edit contribution settings.");
+      }
+
+      const value = this.parse(EqubValidation.UpdateContributionSettingsSchema, input);
+      const current = await this.cycle(tx, tenant, workspaceId, cycleId);
+      const nextVersion = current.snapshot.versionNo + 1;
+      const updatedRules: EqubContracts.EqubRules = {
+        ...current.snapshot.rules,
+        contributionAmount: value.contributionAmount,
+        frequencyCode: value.frequencyCode,
+        frequencyIntervalDays: value.frequencyIntervalDays ?? current.snapshot.rules.frequencyIntervalDays,
+      };
+
+      await this.snapshot(tx, tenant, cycleId, nextVersion, updatedRules);
+      await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_CONTRIBUTION_SETTINGS_UPDATED", {
+        contributionAmount: value.contributionAmount,
+        frequencyCode: value.frequencyCode,
+        frequencyIntervalDays: value.frequencyIntervalDays,
+        versionNo: nextVersion,
+      });
+
+      return this.cycle(tx, tenant, workspaceId, cycleId);
+    });
+  }
+
+  // Payout operations
+  currentPayout(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        
+        // Get current period (mock for now - should be calculated from cycle start date and frequency)
+        const currentPeriod = 3;
+        
+        // Check if there's an existing payout for current period
+        const existingPayout = await tx.$queryRaw<Array<{
+          payoutId: string;
+          period: number;
+          amount: string;
+          status: string;
+          winnerPosition: number | null;
+          winnerMemberId: string | null;
+          winnerName: string | null;
+          selectedAt: Date | null;
+          selectedBy: string | null;
+          selectionMethod: string | null;
+          authorizedBy: string | null;
+          authorizedAt: Date | null;
+          authNotes: string | null;
+          authorized: boolean | null;
+          fulfilledBy: string | null;
+          fulfilledAt: Date | null;
+          fulfilled: boolean | null;
+          paymentMethod: string | null;
+          paymentReference: string | null;
+          paymentEvidence: string | null;
+          fulfillNotes: string | null;
+        }>>`
+          SELECT 
+            p.payout_id AS "payoutId",
+            p.period,
+            p.amount::text,
+            p.status,
+            p.winner_position AS "winnerPosition",
+            p.winner_member_id AS "winnerMemberId",
+            per.display_name AS "winnerName",
+            p.selected_at AS "selectedAt",
+            p.selected_by AS "selectedBy",
+            p.selection_method AS "selectionMethod",
+            a.authorized_by AS "authorizedBy",
+            a.authorized_at AS "authorizedAt",
+            a.notes AS "authNotes",
+            a.authorized,
+            f.fulfilled_by AS "fulfilledBy",
+            f.fulfilled_at AS "fulfilledAt",
+            f.fulfilled,
+            f.payment_method AS "paymentMethod",
+            f.payment_reference AS "paymentReference",
+            f.payment_evidence AS "paymentEvidence",
+            f.notes AS "fulfillNotes"
+          FROM equb.payout p
+          LEFT JOIN platform.person per ON per.person_id = p.winner_member_id AND per.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          WHERE p.tenant_id = ${tenant}::uuid 
+            AND p.equb_cycle_id = ${cycleId}::uuid
+            AND p.period = ${currentPeriod}
+          LIMIT 1
+        `;
+        
+        if (existingPayout.length > 0) {
+          const p = existingPayout[0];
+          return {
+            cycleId,
+            period: p.period,
+            status: p.status,
+            amount: p.amount,
+            currency: cycle.snapshot.rules.currency,
+            winner: p.winnerPosition ? {
+              positionNumber: p.winnerPosition,
+              memberId: p.winnerMemberId!,
+              memberName: p.winnerName!,
+              selectionMethod: p.selectionMethod as "RANDOM_DRAW" | "AGREED_ORDER" | "ROTATION",
+              selectedAt: p.selectedAt!.toISOString(),
+              selectedBy: p.selectedBy!,
+            } : undefined,
+            authorization: p.authorizedBy ? {
+              authorized: p.authorized!,
+              authorizedBy: p.authorizedBy,
+              authorizedAt: p.authorizedAt!.toISOString(),
+              notes: p.authNotes || undefined,
+            } : undefined,
+            fulfillment: p.fulfilledBy ? {
+              fulfilled: p.fulfilled!,
+              fulfilledBy: p.fulfilledBy,
+              fulfilledAt: p.fulfilledAt!.toISOString(),
+              paymentMethod: p.paymentMethod as "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY",
+              reference: p.paymentReference || undefined,
+              evidence: p.paymentEvidence || undefined,
+              notes: p.fulfillNotes || undefined,
+            } : undefined,
+          };
+        }
+        
+        // No existing payout - return NO_WINNER state
+        return {
+          cycleId,
+          period: currentPeriod,
+          status: "NO_WINNER",
+          amount: cycle.snapshot.rules.contributionAmount,
+          currency: cycle.snapshot.rules.currency,
+        };
+      },
+    );
+  }
+
+  eligiblePositions(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        // Get all active participants with their positions
+        const positions = await tx.$queryRaw<Array<{
+          positionNumber: number;
+          memberId: string;
+          memberName: string;
+          hasReceived: boolean;
+        }>>`
+          SELECT 
+            cp.participation_no AS "positionNumber",
+            cp.person_id AS "memberId",
+            COALESCE(p.display_name, CONCAT_WS(' ', p.given_name, p.father_name)) AS "memberName",
+            EXISTS(
+              SELECT 1 FROM equb.payout pay
+              WHERE pay.tenant_id = cp.tenant_id
+                AND pay.equb_cycle_id = cp.equb_cycle_id
+                AND pay.winner_member_id = cp.person_id
+                AND pay.winner_position = cp.participation_no
+                AND pay.status IN ('FULFILLED', 'AUTHORIZED')
+            ) AS "hasReceived"
+          FROM equb.cycle_participation cp
+          JOIN platform.person p ON p.person_id = cp.person_id AND p.tenant_id = cp.tenant_id
+          WHERE cp.tenant_id = ${tenant}::uuid
+            AND cp.equb_cycle_id = ${cycleId}::uuid
+            AND cp.current_status = 'ACTIVE'
+          ORDER BY cp.participation_no
+        `;
+        
+        return positions.map(p => ({
+          positionNumber: p.positionNumber,
+          memberId: p.memberId,
+          memberName: p.memberName,
+          isEligible: !p.hasReceived,
+          reason: p.hasReceived ? "Already received payout this cycle" : undefined,
+        }));
+      },
+    );
+  }
+
+  payoutHistory(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    _input: unknown,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        
+        const history = await tx.$queryRaw<Array<{
+          payoutId: string;
+          period: number;
+          positionNumber: number;
+          memberId: string;
+          memberName: string;
+          amount: string;
+          status: string;
+          selectedAt: Date;
+          selectedBy: string;
+          selectionMethod: string;
+          authorizedBy: string | null;
+          authorizedAt: Date | null;
+          authorized: boolean | null;
+          authNotes: string | null;
+          fulfilledBy: string | null;
+          fulfilledAt: Date | null;
+          fulfilled: boolean | null;
+          paymentMethod: string | null;
+          paymentReference: string | null;
+          paymentEvidence: string | null;
+          fulfillNotes: string | null;
+        }>>`
+          SELECT 
+            p.payout_id AS "payoutId",
+            p.period,
+            p.winner_position AS "positionNumber",
+            p.winner_member_id AS "memberId",
+            per.display_name AS "memberName",
+            p.amount::text,
+            p.status,
+            p.selected_at AS "selectedAt",
+            p.selected_by AS "selectedBy",
+            p.selection_method AS "selectionMethod",
+            a.authorized_by AS "authorizedBy",
+            a.authorized_at AS "authorizedAt",
+            a.authorized,
+            a.notes AS "authNotes",
+            f.fulfilled_by AS "fulfilledBy",
+            f.fulfilled_at AS "fulfilledAt",
+            f.fulfilled,
+            f.payment_method AS "paymentMethod",
+            f.payment_reference AS "paymentReference",
+            f.payment_evidence AS "paymentEvidence",
+            f.notes AS "fulfillNotes"
+          FROM equb.payout p
+          JOIN platform.person per ON per.person_id = p.winner_member_id AND per.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          WHERE p.tenant_id = ${tenant}::uuid 
+            AND p.equb_cycle_id = ${cycleId}::uuid
+            AND p.status != 'NO_WINNER'
+          ORDER BY p.period DESC
+        `;
+        
+        return history.map(h => ({
+          payoutId: h.payoutId,
+          cycleId,
+          period: h.period,
+          positionNumber: h.positionNumber,
+          memberId: h.memberId,
+          memberName: h.memberName,
+          amount: h.amount,
+          currency: cycle.snapshot.rules.currency,
+          status: h.status,
+          winner: {
+            positionNumber: h.positionNumber,
+            memberId: h.memberId,
+            memberName: h.memberName,
+            selectionMethod: h.selectionMethod as "RANDOM_DRAW" | "AGREED_ORDER" | "ROTATION",
+            selectedAt: h.selectedAt.toISOString(),
+            selectedBy: h.selectedBy,
+          },
+          authorization: h.authorizedBy ? {
+            authorized: h.authorized!,
+            authorizedBy: h.authorizedBy,
+            authorizedAt: h.authorizedAt!.toISOString(),
+            notes: h.authNotes || undefined,
+          } : undefined,
+          fulfillment: h.fulfilledBy ? {
+            fulfilled: h.fulfilled!,
+            fulfilledBy: h.fulfilledBy,
+            fulfilledAt: h.fulfilledAt!.toISOString(),
+            paymentMethod: h.paymentMethod as "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY",
+            reference: h.paymentReference || undefined,
+            evidence: h.paymentEvidence || undefined,
+            notes: h.fulfillNotes || undefined,
+          } : undefined,
+        }));
+      },
+    );
+  }
+
+  selectWinner(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_CONFIGURE", // TODO: Create specific EQUB_PAYOUT_MANAGE permission
+      workspaceId,
+      async (tx, tenant, actor) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const data = input as { positionNumber: number; memberId: string };
+        
+        const currentPeriod = 3; // TODO: Calculate from cycle
+        
+        // Check if payout already exists for this period
+        const existing = await tx.$queryRaw<Array<{ payoutId: string }>>`
+          SELECT payout_id AS "payoutId"
+          FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid
+            AND equb_cycle_id = ${cycleId}::uuid
+            AND period = ${currentPeriod}
+          FOR UPDATE
+        `;
+        
+        const person = await tx.platformPerson.findFirst({
+          where: { tenantId: tenant, personId: data.memberId },
+          select: { displayName: true, givenName: true, fatherName: true },
+        });
+        
+        if (!person) throw new NotFoundException("Member not found");
+        
+        const memberName = person.displayName || `${person.givenName} ${person.fatherName}`.trim();
+        
+        if (existing.length > 0) {
+          // Update existing payout
+          await tx.$executeRaw`
+            UPDATE equb.payout
+            SET winner_position = ${data.positionNumber},
+                winner_member_id = ${data.memberId}::uuid,
+                selected_at = NOW(),
+                selected_by = ${actor},
+                selection_method = 'RANDOM_DRAW',
+                status = 'SELECTED',
+                updated_at = NOW()
+            WHERE payout_id = ${existing[0].payoutId}::uuid
+              AND tenant_id = ${tenant}::uuid
+          `;
+        } else {
+          // Create new payout
+          await tx.$executeRaw`
+            INSERT INTO equb.payout (
+              tenant_id, equb_cycle_id, period, amount, status,
+              winner_position, winner_member_id, selected_at, selected_by, selection_method
+            ) VALUES (
+              ${tenant}::uuid, ${cycleId}::uuid, ${currentPeriod}, ${cycle.snapshot.rules.contributionAmount}::decimal, 'SELECTED',
+              ${data.positionNumber}, ${data.memberId}::uuid, NOW(), ${actor}, 'RANDOM_DRAW'
+            )
+          `;
+        }
+        
+        await this.audit(tx, tenant, actor, "EQUB_PAYOUT", cycleId, "PAYOUT_WINNER_SELECTED", {
+          period: currentPeriod,
+          position: data.positionNumber,
+          memberId: data.memberId,
+        });
+        
+        return this.currentPayout(headers, tenantId, workspaceId, cycleId);
+      },
+    );
+  }
+
+  authorizePayout(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_CONFIGURE", // TODO: Create EQUB_PAYOUT_AUTHORIZE permission
+      workspaceId,
+      async (tx, tenant, actor) => {
+        const data = input as { approved: boolean; notes?: string };
+        const currentPeriod = 3;
+        
+        const payout = await tx.$queryRaw<Array<{ payoutId: string; status: string }>>`
+          SELECT payout_id AS "payoutId", status
+          FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid
+            AND equb_cycle_id = ${cycleId}::uuid
+            AND period = ${currentPeriod}
+          FOR UPDATE
+        `;
+        
+        if (payout.length === 0 || payout[0].status !== 'SELECTED') {
+          throw new ConflictException("No winner selected for authorization");
+        }
+        
+        const payoutId = payout[0].payoutId;
+        const newStatus = data.approved ? 'AUTHORIZED' : 'REJECTED';
+        
+        // Update payout status
+        await tx.$executeRaw`
+          UPDATE equb.payout
+          SET status = ${newStatus}::text,
+              updated_at = NOW()
+          WHERE payout_id = ${payoutId}::uuid
+            AND tenant_id = ${tenant}::uuid
+        `;
+        
+        // Insert authorization record
+        await tx.$executeRaw`
+          INSERT INTO equb.payout_authorization (
+            tenant_id, payout_id, authorized, authorized_by, authorized_at, notes
+          ) VALUES (
+            ${tenant}::uuid, ${payoutId}::uuid, ${data.approved}, ${actor}, NOW(), ${data.notes || null}
+          )
+          ON CONFLICT (tenant_id, payout_id) 
+          DO UPDATE SET 
+            authorized = ${data.approved},
+            authorized_by = ${actor},
+            authorized_at = NOW(),
+            notes = ${data.notes || null}
+        `;
+        
+        await this.audit(tx, tenant, actor, "EQUB_PAYOUT", cycleId, data.approved ? "PAYOUT_AUTHORIZED" : "PAYOUT_REJECTED", {
+          period: currentPeriod,
+          payoutId,
+        });
+        
+        return this.currentPayout(headers, tenantId, workspaceId, cycleId);
+      },
+    );
+  }
+
+  fulfillPayout(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_CONFIGURE", // TODO: Create EQUB_PAYOUT_FULFILL permission
+      workspaceId,
+      async (tx, tenant, actor) => {
+        const data = input as { 
+          paymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY";
+          reference?: string;
+          evidence?: string;
+          notes?: string;
+        };
+        const currentPeriod = 3;
+        
+        const payout = await tx.$queryRaw<Array<{ payoutId: string; status: string }>>`
+          SELECT payout_id AS "payoutId", status
+          FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid
+            AND equb_cycle_id = ${cycleId}::uuid
+            AND period = ${currentPeriod}
+          FOR UPDATE
+        `;
+        
+        if (payout.length === 0 || payout[0].status !== 'AUTHORIZED') {
+          throw new ConflictException("Payout must be authorized before fulfillment");
+        }
+        
+        const payoutId = payout[0].payoutId;
+        
+        // Update payout status
+        await tx.$executeRaw`
+          UPDATE equb.payout
+          SET status = 'FULFILLED',
+              updated_at = NOW()
+          WHERE payout_id = ${payoutId}::uuid
+            AND tenant_id = ${tenant}::uuid
+        `;
+        
+        // Insert fulfillment record
+        await tx.$executeRaw`
+          INSERT INTO equb.payout_fulfillment (
+            tenant_id, payout_id, fulfilled, fulfilled_by, fulfilled_at, 
+            payment_method, payment_reference, payment_evidence, notes
+          ) VALUES (
+            ${tenant}::uuid, ${payoutId}::uuid, true, ${actor}, NOW(),
+            ${data.paymentMethod}::text, ${data.reference || null}, ${data.evidence || null}, ${data.notes || null}
+          )
+          ON CONFLICT (tenant_id, payout_id)
+          DO UPDATE SET
+            fulfilled = true,
+            fulfilled_by = ${actor},
+            fulfilled_at = NOW(),
+            payment_method = ${data.paymentMethod}::text,
+            payment_reference = ${data.reference || null},
+            payment_evidence = ${data.evidence || null},
+            notes = ${data.notes || null}
+        `;
+        
+        await this.audit(tx, tenant, actor, "EQUB_PAYOUT", cycleId, "PAYOUT_FULFILLED", {
+          period: currentPeriod,
+          payoutId,
+          paymentMethod: data.paymentMethod,
+        });
+        
+        return this.currentPayout(headers, tenantId, workspaceId, cycleId);
+      },
+    );
+  }
 }

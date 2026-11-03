@@ -1,3 +1,23 @@
+async function runDev(target) {
+  if (target === 'all' || target === 'both') {
+    const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+    const api = spawn(pnpmCmd, ['--filter', '@biquedir/api', 'dev'], { cwd: root, stdio: 'inherit', shell: true });
+    const web = spawn(pnpmCmd, ['--filter', '@biquedir/web', 'dev'], { cwd: root, stdio: 'inherit', shell: true });
+    const kill = () => {
+      try { api.kill(); } catch {}
+      try { web.kill(); } catch {}
+    };
+    process.on('SIGINT', () => { kill(); process.exit(0); });
+    process.on('SIGTERM', () => { kill(); process.exit(0); });
+    process.on('exit', kill);
+    await new Promise(() => {});
+    return;
+  }
+  const packages = { api: '@biquedir/api', web: '@biquedir/web', mobile: 'mobile' };
+  if (!packages[target]) throw Error('Expected api, web, or mobile');
+  if (target === 'web') runWeb('dev');
+  else pnpm(['--filter', packages[target], 'dev']);
+}
 import { spawnSync, spawn } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -135,11 +155,7 @@ try {
     run(process.execPath,['--experimental-strip-types','packages/validation/test/shared-validation-verification.mjs']);
     run(process.execPath,['--experimental-strip-types','packages/validation/test/tenant-settings-verification.mjs']);
   } else if(mode==='dev') {
-    const target=process.argv[3];
-    const packages={api:'@biquedir/api',web:'@biquedir/web',mobile:'mobile'};
-    if(!packages[target]) throw Error('Expected api, web, or mobile');
-    if(target==='web') runWeb('dev');
-    else pnpm(['--filter',packages[target],'dev']);
+    await runDev(process.argv[3] ?? 'all');
   } else if(mode==='start' || mode==='build') {
     const target=process.argv[3];
     if(target!=='web') throw Error(`Expected web target for ${mode}.`);

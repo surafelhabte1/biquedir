@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { hasContextChoice, destinationSwitchLabel, readTenantContext, readWorkspaceResolution } from "../../lib/workspace";
-import { AccessDenied, ContextLanding } from "../workspace/context-view";
+import { AccessDenied, ContextLanding, ServiceUnavailable } from "../workspace/context-view";
 import type { EqubView } from "./presentation";
 
 export type EqubRouteProps = {
@@ -16,8 +16,11 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
   const result = await readTenantContext(cookie, tenantId, "EQUB");
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "denied") return <AccessDenied />;
+  if (result.kind === "unavailable") return <ServiceUnavailable message="The backend API is unreachable. Please ensure the API is running on port 3002 (pnpm dev:api)." />;
   const discovery = await readWorkspaceResolution(cookie);
   if (discovery.kind === "unauthenticated") redirect("/login");
+  if (discovery.kind === "denied") return <AccessDenied />;
+  if (discovery.kind === "unavailable") return <ServiceUnavailable message="The backend API is unreachable. Please ensure the API is running on port 3002 (pnpm dev:api)." />;
   return <ContextLanding title="EQUB" tenantName={result.value.tenantName} tenantId={result.value.tenantId}
     workspaceId={typeof equb === "string" ? equb : undefined} cycleId={typeof cycle === "string" ? cycle : undefined}
     cycleStatus={cycleStatus === "finished" ? "finished" : "active"}
