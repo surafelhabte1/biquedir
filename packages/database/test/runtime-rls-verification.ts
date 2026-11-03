@@ -112,6 +112,7 @@ async function main(): Promise<void> {
       create: {
         tenantId: TENANT_A,
         tenantCode: "RLS-RUNTIME-A",
+        tenantType: "EDIR",
         name: "RLS Runtime Tenant A",
       },
       update: {
@@ -143,6 +144,7 @@ async function main(): Promise<void> {
       create: {
         tenantId: TENANT_B,
         tenantCode: "RLS-RUNTIME-B",
+        tenantType: "EDIR",
         name: "RLS Runtime Tenant B",
       },
       update: {

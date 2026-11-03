@@ -397,70 +397,8 @@ async function main(): Promise<void> {
     },
   );
 
-  const edirProductAccess =
-    await withTenantTransaction(
-      TENANT_A,
-      async (tx) =>
-        tx.platformTenantProductAccess.findFirst({
-          where: {
-            tenantId: TENANT_A,
-            productCode: "EDIR",
-            enabled: true,
-          },
-          select: {
-            tenantProductAccessId: true,
-          },
-        }),
-    );
-
-  assert(
-    edirProductAccess,
-    "EDIR product-access fixture not found.",
-  );
-
-  await withTenantTransaction(
-    TENANT_A,
-    async (tx) => {
-      await tx.platformTenantProductAccess.update({
-        where: {
-          tenantProductAccessId:
-            edirProductAccess.tenantProductAccessId,
-        },
-        data: {
-          effectiveTo:
-            new Date(Date.now() - 60_000),
-        },
-      });
-    },
-  );
-
-  await expectDenied(
-    "Expired product access denied",
-    () =>
-      authorizeTenantOperation(
-        context,
-        {
-          permissionCode: "EDIR_MEMBER_READ",
-          productCode: "EDIR",
-          domainScope: "EDIR",
-        },
-      ),
-  );
-
-  await withTenantTransaction(
-    TENANT_A,
-    async (tx) => {
-      await tx.platformTenantProductAccess.update({
-        where: {
-          tenantProductAccessId:
-            edirProductAccess.tenantProductAccessId,
-        },
-        data: {
-          effectiveTo: null,
-        },
-      });
-    },
-  );
+  // Product eligibility is now inherent in tenant type; there is no separately
+  // mutable product-entitlement record to expire or re-enable.
 
   /*
    * Confirm that restoring every state restores authorization.

@@ -11,6 +11,7 @@ import { EdirController } from "./edir/workspace/edir.controller.js";
 import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.js";
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
 import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
+import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
 
 @Module({
   controllers: [
@@ -20,13 +21,14 @@ import { PlatformWorkspaceManagementController } from "./platform/workspace-mana
     EdirController,
     EqubWorkspaceController,
     PlatformWorkspaceManagementController,
+    TenantSettingsController,
   ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(PersonJsonMiddleware)
-      .forRoutes(PersonController, EdirController);
+      .forRoutes(PersonController, EdirController, TenantSettingsController);
     consumer.apply(EqubJsonMiddleware).forRoutes(EqubWorkspaceController);
   }
 }
