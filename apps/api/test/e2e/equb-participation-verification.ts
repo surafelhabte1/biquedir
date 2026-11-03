@@ -332,6 +332,13 @@ async function main() {
         { personId: pa.personId, participationNo },
         201,
       );
+    const multiRoster = await http(`${multi.path}/participants`);
+    assert.equal(multiRoster.items.length, 3, "Every position is a separate roster row.");
+    assert.equal(new Set(multiRoster.items.map((row: { cycleParticipationId: string }) => row.cycleParticipationId)).size, 3);
+    assert(multiRoster.items.every((row: { personName: string; expectedContributions: string; recordedContributions: string; outstandingAmount: string; payoutStatus: string }) => row.personName === "First" && Number(row.expectedContributions) === 0 && Number(row.recordedContributions) === 0 && Number(row.outstandingAmount) === 0 && row.payoutStatus === "NOT_SCHEDULED"));
+    const sameMemberPositions = multiRoster.items.filter((row: { personId: string }) => row.personId === pa.personId);
+    assert.equal(sameMemberPositions.length, 3, "One member may hold multiple positions when cycle rules allow it.");
+    assert.deepEqual(await http(`${multi.path}/participants/${sameMemberPositions[0].cycleParticipationId}/contributions`), []);
     await http(
       `${multi.path}/participants`,
       "POST",
@@ -342,6 +349,12 @@ async function main() {
       (await http(`${multi.path}/activation-readiness`)).positionCount,
       3,
     );
+    await http(`${multi.path}/participants/${sameMemberPositions[0].cycleParticipationId}/position`, "PUT", { participationNo: 4 }, 200);
+    await http(`${multi.path}/participants/${sameMemberPositions[1].cycleParticipationId}`, "DELETE", undefined, 200);
+    const afterRosterUpdate = await http(`${multi.path}/participants`);
+    assert.equal(afterRosterUpdate.items.find((row: { cycleParticipationId: string }) => row.cycleParticipationId === sameMemberPositions[0].cycleParticipationId).participationNo, 4);
+    assert.equal(afterRosterUpdate.items.find((row: { cycleParticipationId: string }) => row.cycleParticipationId === sameMemberPositions[1].cycleParticipationId).currentStatus, "WITHDRAWN");
+    assert.equal((await http(`${multi.path}/activation-readiness`)).positionCount, 2);
     const statuses = await Promise.all(
       [1, 2].map(
         async () =>

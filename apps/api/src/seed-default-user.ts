@@ -1007,6 +1007,7 @@ try {
           ...productTenantAdminPermissions.filter(([code]) =>
             code === "PERSON_CREATE" || code === "EDIR_MEMBERSHIP_CREATE" || code === "EQUB_PARTICIPATION_CREATE",
           ),
+          ...chairpersonPermissions.filter(([code]) => code === "TENANT_SETTINGS_READ"),
         ],
       },
       {

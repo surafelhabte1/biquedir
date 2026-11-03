@@ -71,6 +71,7 @@ model PlatformTenant {
   equbpayoutauthorizationByTenantId         EqubPayoutAuthorization[]         @relation("EqubPayoutAuthorization_tenantId")
   equbpayoutfulfillmentByTenantId           EqubPayoutFulfillment[]           @relation("EqubPayoutFulfillment_tenantId")
   equbcyclereconciliationByTenantId         EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_tenantId")
+  equbcycleexpenseByTenantId                EqubCycleExpense[]                @relation("EqubCycleExpense_tenantId")
   financepaymentByTenantId                  FinancePayment[]                  @relation("FinancePayment_tenantId")
   financepaymentallocationByTenantId        FinancePaymentAllocation[]        @relation("FinancePaymentAllocation_tenantId")
   financepaymentevidenceByTenantId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_tenantId")
@@ -183,6 +184,7 @@ model PlatformUserAccount {
   equbselectionresultByApprovedByUserId             EqubSelectionResult[]             @relation("EqubSelectionResult_approvedByUserId")
   equbpayoutauthorizationByApproverUserId           EqubPayoutAuthorization[]         @relation("EqubPayoutAuthorization_approverUserId")
   equbcyclereconciliationByClosedByUserId           EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_closedByUserId")
+  equbcycleexpenseByRecordedByUserId                EqubCycleExpense[]                @relation("EqubCycleExpense_recordedByUserId")
   financepaymentByRecordedByUserId                  FinancePayment[]                  @relation("FinancePayment_recordedByUserId")
   financepaymentevidenceByCapturedByUserId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_capturedByUserId")
   financecollectionreconciliationByResolvedByUserId FinanceCollectionReconciliation[] @relation("FinanceCollectionReconciliation_resolvedByUserId")
@@ -949,6 +951,7 @@ model EqubCycle {
   equbturnassignmentByEqubCycleId           EqubTurnAssignment[]           @relation("EqubTurnAssignment_equbCycleId")
   equbpayoutauthorizationByEqubCycleId      EqubPayoutAuthorization[]      @relation("EqubPayoutAuthorization_equbCycleId")
   equbcyclereconciliationByEqubCycleId      EqubCycleReconciliation[]      @relation("EqubCycleReconciliation_equbCycleId")
+  equbcycleexpenseByEqubCycleId             EqubCycleExpense[]             @relation("EqubCycleExpense_equbCycleId")
 
   @@unique([tenantId, equbCycleId], map: "uq_equb_cycle_tenant")
   @@index([equbWorkspaceId, lifecycleStatus], map: "ix_equb_cycle_workspace_status")
@@ -1207,6 +1210,27 @@ model EqubCycleReconciliation {
   closedByUserRef       PlatformUserAccount? @relation("EqubCycleReconciliation_closedByUserId", fields: [closedByUserId], references: [userId])
 
   @@map("cycle_reconciliation")
+  @@schema("equb")
+}
+
+model EqubCycleExpense {
+  cycleExpenseId String         @id @default(dbgenerated("gen_random_uuid()")) @map("cycle_expense_id") @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  equbCycleId    String         @map("equb_cycle_id") @db.Uuid
+  category       String
+  description    String
+  amount         Decimal        @db.Decimal(19, 4)
+  currency       String         @default("ETB") @db.Char(3)
+  incurredAt     DateTime       @map("incurred_at") @db.Timestamptz(6)
+  status         String         @default("RECORDED")
+  recordedByUserId String       @map("recorded_by_user_id") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef      PlatformTenant @relation("EqubCycleExpense_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef   EqubCycle      @relation("EqubCycleExpense_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  recordedByUserRef PlatformUserAccount @relation("EqubCycleExpense_recordedByUserId", fields: [recordedByUserId], references: [userId])
+
+  @@index([tenantId, equbCycleId, incurredAt(sort: Desc)], map: "ix_equb_cycle_expense_time")
+  @@map("cycle_expense")
   @@schema("equb")
 }
 

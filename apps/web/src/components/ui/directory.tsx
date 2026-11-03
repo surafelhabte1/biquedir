@@ -13,6 +13,7 @@ export type DirectorySelectFilter = {
   options: DirectoryFilterOption[];
   allValue?: string;
   allLabel?: string;
+  includeAllOption?: boolean;
 };
 
 export function DirectorySearchBar({
@@ -75,7 +76,7 @@ export function DirectoryFilterOptions({
     {open && <div className="ui-directory-filter-popover" id={`${prefix}-filters`} aria-label="Directory filters">
       {filters.map((filter) => <Field key={filter.id} id={`${prefix}-${filter.id}`} label={filter.label}>
         <Select value={filter.value} onChange={(event) => filter.onChange(event.target.value)}>
-          <option value={filter.allValue ?? "ALL"}>{filter.allLabel ?? `All ${filter.label.toLocaleLowerCase()}`}</option>
+        {filter.includeAllOption !== false && <option value={filter.allValue ?? "ALL"}>{filter.allLabel ?? `All ${filter.label.toLocaleLowerCase()}`}</option>}
           {filter.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </Select>
       </Field>)}

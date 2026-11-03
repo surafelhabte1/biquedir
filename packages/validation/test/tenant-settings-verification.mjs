@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { TenantSettingUpdateSchema } from "../src/platform/tenant-settings.ts";
+import { RulesSchema } from "../src/equb/index.ts";
 
 for (const key of [
   "membershipRules",
@@ -24,5 +25,13 @@ assert(TenantSettingUpdateSchema.safeParse({ key: "payoutRules", value: "RANDOM_
 assert(!TenantSettingUpdateSchema.safeParse({ key: "payoutRules", value: "UNSUPPORTED" }).success);
 assert(!TenantSettingUpdateSchema.safeParse({ key: "membershipRules", value: "invalid\u0000rule" }).success);
 assert(!TenantSettingUpdateSchema.safeParse({ key: "unknownSetting", value: "value" }).success);
+
+const cycleRules = { contributionAmount: "500", currency: "ETB", frequencyCode: "WEEKLY", expectedTurnCount: 12 };
+const parsedCycleRules = RulesSchema.safeParse(cycleRules);
+assert(parsedCycleRules.success);
+assert.equal(parsedCycleRules.data.allowMultiplePositions, true, "New cycles allow multiple positions by default");
+assert(!RulesSchema.safeParse({ ...cycleRules, frequencyCode: "CUSTOM" }).success, "Custom frequency requires an interval in days");
+assert(RulesSchema.safeParse({ ...cycleRules, frequencyCode: "CUSTOM", frequencyIntervalDays: 14 }).success);
+assert(!RulesSchema.safeParse({ ...cycleRules, frequencyIntervalDays: 7 }).success, "Only custom frequency accepts a custom interval");
 
 console.log("[PASS] Tenant setting keys and values are validated, bounded, and reject unsupported keys.");

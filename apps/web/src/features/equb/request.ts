@@ -1,6 +1,6 @@
-export async function equbRequest<T>(url: string, body?: unknown): Promise<T> {
+export async function equbRequest<T>(url: string, body?: unknown, method?: "GET" | "POST" | "PUT" | "DELETE"): Promise<T> {
   const response = await fetch(url, {
-    method: body === undefined ? "GET" : "POST", credentials: "same-origin", cache: "no-store",
+    method: method ?? (body === undefined ? "GET" : "POST"), credentials: "same-origin", cache: "no-store",
     headers: body === undefined ? {} : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

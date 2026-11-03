@@ -20,6 +20,33 @@ import {
 } from "../../platform/identity-access/authenticated-request.js";
 import type { AuthenticatedTenantContext } from "@biquedir/auth/tenant-context";
 
+type ParticipantPositionRow = {
+  cycleParticipationId: string;
+  personId: string;
+  participationNo: number;
+  currentStatus: string;
+  personName: string | null;
+  phone: string | null;
+  expectedContributions: string;
+  recordedContributions: string;
+  outstandingAmount: string;
+  payoutStatus: string;
+  currency: string;
+  totalCount: number;
+};
+
+type ContributionHistoryRow = {
+  obligationId: string;
+  dueDate: string | null;
+  dueSessionNo: number | null;
+  expectedAmount: string;
+  recordedAmount: string;
+  outstandingAmount: string;
+  currency: string;
+  status: string;
+  paymentsJson: string;
+};
+
 export class EqubWorkspaceService {
   private async operation<T>(
     headers: Headers,
@@ -385,7 +412,7 @@ export class EqubWorkspaceService {
         currency: rules.currency,
         frequencyCode: rules.frequencyCode,
         expectedTurnCount: rules.expectedTurnCount,
-        selectionMethod: rules.selectionMethod,
+        selectionMethod: rules.selectionMethod ?? "DRAW",
         penaltyRules: rules.penalties ? { description: rules.penalties } : {},
         rulePayload: { ...rules },
       },
@@ -423,7 +450,7 @@ export class EqubWorkspaceService {
       ) ||
       snapshot.currency !== rules.currency ||
       snapshot.frequencyCode !== rules.frequencyCode ||
-      snapshot.selectionMethod !== rules.selectionMethod ||
+      snapshot.selectionMethod !== (rules.selectionMethod ?? "DRAW") ||
       (snapshot.expectedTurnCount ?? undefined) !== rules.expectedTurnCount
     )
       throw new ConflictException("Saved cycle configuration is inconsistent.");
@@ -434,7 +461,7 @@ export class EqubWorkspaceService {
       equbTemplateId: row.equbTemplateId ?? undefined,
       startsOn: row.startsOn?.toISOString().slice(0, 10),
       endsOn: row.endsOn?.toISOString().slice(0, 10),
-      snapshot: { versionNo: snapshot.versionNo, rules },
+      snapshot: { versionNo: snapshot.versionNo, rules: { ...rules, selectionMethod: rules.selectionMethod ?? snapshot.selectionMethod } },
     };
   }
   cycles(
@@ -487,6 +514,89 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_READ",
       workspaceId,
       (tx, tenant) => this.cycle(tx, tenant, workspaceId, cycleId),
+    );
+  }
+  cycleOverview(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const [counts, contributions, payouts, expenses, reconciliation, events] = await Promise.all([
+          tx.$queryRaw<Array<{ people: number; positions: number }>>`
+            SELECT count(DISTINCT person_id)::int AS people, count(*)::int AS positions
+            FROM equb.cycle_participation
+            WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+              AND current_status = 'ACTIVE'`,
+          tx.$queryRaw<Array<{ expected: string; collected: string; outstanding: string; missed: number }>>`
+            WITH obligations AS (
+              SELECT s.equb_obligation_id, s.amount, s.due_date, s.status,
+                COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
+              FROM equb.contribution_schedule_item s
+              JOIN finance.obligation_identity i ON i.obligation_identity_id = s.obligation_identity_id AND i.tenant_id = s.tenant_id
+              LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = i.obligation_identity_id AND a.tenant_id = s.tenant_id
+              LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = s.tenant_id
+              WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
+                AND s.status NOT IN ('CANCELLED','VOID')
+              GROUP BY s.equb_obligation_id, s.amount, s.due_date, s.status
+            )
+            SELECT COALESCE(sum(amount),0)::text AS expected,
+              COALESCE(sum(LEAST(collected, amount)),0)::text AS collected,
+              COALESCE(sum(GREATEST(amount - collected, 0)),0)::text AS outstanding,
+              count(*) FILTER (WHERE due_date < CURRENT_DATE AND collected < amount)::int AS missed
+            FROM obligations`,
+          tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
+            WITH payout_totals AS (
+              SELECT a.payout_authorization_id, a.authorized_amount,
+                COALESCE(sum(f.fulfilled_amount) FILTER (WHERE f.status NOT IN ('REVERSED','CANCELLED')),0) AS fulfilled
+              FROM equb.payout_authorization a
+              LEFT JOIN equb.payout_fulfillment f ON f.payout_authorization_id = a.payout_authorization_id AND f.tenant_id = a.tenant_id
+              WHERE a.tenant_id = ${tenant}::uuid AND a.equb_cycle_id = ${cycleId}::uuid
+                AND a.status NOT IN ('REVERSED','CANCELLED','VOID')
+              GROUP BY a.payout_authorization_id, a.authorized_amount
+            )
+            SELECT count(*)::int AS "authorizedCount", count(*) FILTER (WHERE fulfilled > 0)::int AS "fulfilledCount",
+              COALESCE(sum(authorized_amount),0)::text AS "authorizedAmount", COALESCE(sum(fulfilled),0)::text AS "fulfilledAmount"
+            FROM payout_totals`,
+          tx.$queryRaw<Array<{ count: number; amount: string }>>`
+            SELECT count(*)::int AS count, COALESCE(sum(amount),0)::text AS amount
+            FROM equb.cycle_expense
+            WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND status = 'RECORDED'`,
+          tx.equbCycleReconciliation.findFirst({
+            where: { tenantId: tenant, equbCycleId: cycleId },
+            orderBy: { createdAt: "desc" },
+            select: { status: true, discrepancyAmount: true },
+          }),
+          tx.auditAuditEvent.findMany({
+            where: { tenantId: tenant, domain: { in: ["EQUB", "FINANCE"] }, OR: [
+              { resourceId: cycleId },
+              { contextJson: { path: ["cycleId"], equals: cycleId } },
+            ] },
+            orderBy: { occurredAt: "desc" }, take: 8,
+            select: { action: true, occurredAt: true, resourceType: true },
+          }),
+        ]);
+        const contribution = contributions[0];
+        const payout = payouts[0];
+        const expense = expenses[0];
+        const currency = cycle.snapshot.rules.currency;
+        return {
+          cycle,
+          participants: counts[0] ?? { people: 0, positions: 0 },
+          contributions: { expectedAmount: contribution?.expected ?? "0", collectedAmount: contribution?.collected ?? "0", outstandingAmount: contribution?.outstanding ?? "0", missedCount: contribution?.missed ?? 0, currency },
+          payouts: { authorizedCount: payout?.authorizedCount ?? 0, fulfilledCount: payout?.fulfilledCount ?? 0, authorizedAmount: payout?.authorizedAmount ?? "0", fulfilledAmount: payout?.fulfilledAmount ?? "0", currency },
+          expenses: { count: expense?.count ?? 0, amount: expense?.amount ?? "0", currency },
+          reconciliation: reconciliation ? { latestStatus: reconciliation.status, discrepancyAmount: reconciliation.discrepancyAmount?.toString() } : {},
+          recentActivities: events.map(event => ({ action: event.action, occurredAt: event.occurredAt.toISOString(), resourceType: event.resourceType ?? undefined })),
+        };
+      },
     );
   }
   createCycle(
@@ -605,54 +715,183 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_PARTICIPATION_READ",
       workspaceId,
-      async (tx, tenant) => {
-        await this.cycle(tx, tenant, workspaceId, cycleId);
+      async (tx, tenant, _actor, context) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
         if (participationId) {
           if (!SharedValidation.UuidSchema.safeParse(participationId).success)
             throw new BadRequestException();
-          const row = await tx.equbCycleParticipation.findFirst({
-            where: {
-              tenantId: tenant,
-              equbCycleId: cycleId,
-              cycleParticipationId: participationId,
-            },
-            select: {
-              cycleParticipationId: true,
-              personId: true,
-              participationNo: true,
-              currentStatus: true,
-            },
-          });
-          if (!row) throw new NotFoundException();
-          return row;
+          const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, participationId);
+          if (!rows[0]) throw new NotFoundException();
+          return rows[0];
         }
-        const page = this.parse(EqubValidation.PageSchema, input);
-        const rows = await tx.equbCycleParticipation.findMany({
-          where: {
-            tenantId: tenant,
-            equbCycleId: cycleId,
-            ...(page.cursor
-              ? { cycleParticipationId: { gt: page.cursor } }
-              : {}),
-          },
-          orderBy: { cycleParticipationId: "asc" },
-          take: page.limit + 1,
-          select: {
-            cycleParticipationId: true,
-            personId: true,
-            participationNo: true,
-            currentStatus: true,
-          },
-        });
+        const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
+        const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined, page.search, page.status, page.payoutStatus, page.pageSize, (page.page - 1) * page.pageSize);
         return {
-          items: rows.slice(0, page.limit),
-          nextCursor:
-            rows.length > page.limit
-              ? rows[page.limit - 1].cycleParticipationId
-              : undefined,
+          items: rows,
+          totalItems: rows[0]?.totalCount ?? 0,
+          page: page.page,
+          pageSize: page.pageSize,
         };
       },
     );
+  }
+  private participantPositionRows(
+    tx: TenantTransaction,
+    tenant: string,
+    cycleId: string,
+    currency: string,
+    canReadPerson: boolean,
+    participationId?: string,
+    search = "",
+    status = "ALL",
+    payoutStatus = "ALL",
+    limit = 1,
+    offset = 0,
+  ) {
+    return tx.$queryRaw<ParticipantPositionRow[]>`
+      WITH directory AS (SELECT cp.cycle_participation_id AS "cycleParticipationId",
+        cp.person_id AS "personId", cp.participation_no AS "participationNo",
+        cp.current_status AS "currentStatus",
+        CASE WHEN ${canReadPerson}::boolean THEN COALESCE(NULLIF(p.display_name, ''), concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)) END AS "personName",
+        CASE WHEN ${canReadPerson}::boolean THEN p.phone END AS phone,
+        COALESCE(contributions.expected, 0)::text AS "expectedContributions",
+        COALESCE(contributions.recorded, 0)::text AS "recordedContributions",
+        COALESCE(contributions.outstanding, 0)::text AS "outstandingAmount",
+        COALESCE(payout.status, 'NOT_SCHEDULED') AS "payoutStatus",
+        ${currency}::text AS currency
+      FROM equb.cycle_participation cp
+      JOIN platform.person p ON p.person_id = cp.person_id AND p.tenant_id = cp.tenant_id
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(sum(obligation.amount), 0) AS expected,
+          COALESCE(sum(LEAST(obligation.recorded, obligation.amount)), 0) AS recorded,
+          COALESCE(sum(GREATEST(obligation.amount - obligation.recorded, 0)), 0) AS outstanding
+        FROM (
+          SELECT s.equb_obligation_id, s.amount,
+            COALESCE(sum(a.allocated_amount) FILTER (WHERE pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS recorded
+          FROM equb.contribution_schedule_item s
+          JOIN finance.obligation_identity oi ON oi.obligation_identity_id = s.obligation_identity_id AND oi.tenant_id = s.tenant_id
+          LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = oi.obligation_identity_id AND a.tenant_id = s.tenant_id
+          LEFT JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = s.tenant_id
+          WHERE s.tenant_id = cp.tenant_id AND s.equb_cycle_id = cp.equb_cycle_id
+            AND s.cycle_participation_id = cp.cycle_participation_id AND s.status NOT IN ('CANCELLED','VOID')
+          GROUP BY s.equb_obligation_id, s.amount
+        ) obligation
+      ) contributions ON true
+      LEFT JOIN LATERAL (
+        SELECT CASE
+          WHEN count(pa.payout_authorization_id) = 0 THEN CASE WHEN EXISTS (
+            SELECT 1 FROM equb.turn_assignment ta WHERE ta.tenant_id = cp.tenant_id
+              AND ta.equb_cycle_id = cp.equb_cycle_id AND ta.cycle_participation_id = cp.cycle_participation_id
+              AND ta.status = 'ACTIVE'
+          ) THEN 'ORDER_ASSIGNED' ELSE 'NOT_SCHEDULED' END
+          WHEN sum(COALESCE(fulfillment.amount, 0)) >= sum(pa.authorized_amount) THEN 'PAID'
+          WHEN sum(COALESCE(fulfillment.amount, 0)) > 0 THEN 'PARTIALLY_PAID'
+          ELSE 'AUTHORIZED'
+        END AS status
+        FROM equb.payout_authorization pa
+        LEFT JOIN LATERAL (
+          SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (WHERE pf.status NOT IN ('REVERSED','CANCELLED')), 0) AS amount
+          FROM equb.payout_fulfillment pf WHERE pf.tenant_id = pa.tenant_id AND pf.payout_authorization_id = pa.payout_authorization_id
+        ) fulfillment ON true
+        WHERE pa.tenant_id = cp.tenant_id AND pa.equb_cycle_id = cp.equb_cycle_id
+          AND pa.cycle_participation_id = cp.cycle_participation_id AND pa.status NOT IN ('REVERSED','CANCELLED','VOID')
+      ) payout ON true
+      WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
+        AND (${participationId ?? null}::uuid IS NULL OR cp.cycle_participation_id = ${participationId ?? null}::uuid)
+      )
+      SELECT directory.*, count(*) OVER()::int AS "totalCount" FROM directory
+      WHERE (${status} = 'ALL' OR directory."currentStatus" = ${status})
+        AND (${payoutStatus} = 'ALL' OR directory."payoutStatus" = ${payoutStatus})
+        AND (${search} = '' OR directory."cycleParticipationId"::text ILIKE '%' || ${search} || '%'
+          OR directory."participationNo"::text ILIKE '%' || ${search} || '%'
+          OR (${canReadPerson}::boolean AND (COALESCE(directory."personName", '') ILIKE '%' || ${search} || '%'
+            OR COALESCE(directory.phone, '') ILIKE '%' || ${search} || '%')))
+      ORDER BY directory."cycleParticipationId" ASC LIMIT ${limit} OFFSET ${offset}`;
+  }
+  participantContributionHistory(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    participationId: string,
+  ) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_READ", workspaceId, async (tx, tenant) => {
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
+      const history = await tx.$queryRaw<ContributionHistoryRow[]>`
+        SELECT s.equb_obligation_id AS "obligationId",
+          to_char(s.due_date, 'YYYY-MM-DD') AS "dueDate", s.due_session_no AS "dueSessionNo",
+          s.amount::text AS "expectedAmount", s.currency AS currency, s.status AS status,
+          LEAST(s.amount, COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')),0))::text AS "recordedAmount",
+          GREATEST(s.amount - COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')),0),0)::text AS "outstandingAmount",
+          COALESCE(json_agg(json_build_object(
+            'amount', a.allocated_amount::text,
+            'paidAt', p.paid_at,
+            'status', p.status,
+            'method', p.payment_method
+          )) FILTER (WHERE a.payment_allocation_id IS NOT NULL AND p.payment_id IS NOT NULL AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), '[]'::json)::text AS "paymentsJson"
+        FROM equb.contribution_schedule_item s
+        JOIN finance.obligation_identity oi ON oi.obligation_identity_id = s.obligation_identity_id AND oi.tenant_id = s.tenant_id
+        LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = oi.obligation_identity_id AND a.tenant_id = s.tenant_id
+        LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = s.tenant_id
+        WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
+          AND s.cycle_participation_id = ${participationId}::uuid
+        GROUP BY s.equb_obligation_id, s.due_date, s.due_session_no, s.amount, s.currency, s.status
+        ORDER BY s.due_date NULLS LAST, s.due_session_no NULLS LAST`;
+      const rows = await tx.equbCycleParticipation.findFirst({
+        where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId },
+        select: { cycleParticipationId: true },
+      });
+      if (!rows) throw new NotFoundException();
+      return history.map(({ paymentsJson, ...row }) => ({ ...row, payments: JSON.parse(paymentsJson) as { amount: string; paidAt: string; status: string; method: string }[] }));
+    });
+  }
+  updateParticipantPosition(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    participationId: string,
+    input: unknown,
+  ) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
+      const value = this.parse(EqubValidation.AssignParticipationPositionSchema, input);
+      if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      if (cycle.lifecycleStatus !== "READY") throw new ConflictException("Positions can only be changed before the cycle is activated.");
+      const participant = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
+      if (!participant) throw new NotFoundException();
+      const hasFinancialRecords = await tx.equbContributionScheduleItem.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0
+        || await tx.equbPayoutAuthorization.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0
+        || await tx.equbTurnAssignment.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0;
+      if (hasFinancialRecords) throw new ConflictException("A position with financial records cannot be reassigned.");
+      const updated = await tx.equbCycleParticipation.update({ where: { cycleParticipationId: participationId }, data: { participationNo: value.participationNo } });
+      await tx.equbParticipationHistory.create({ data: { tenantId: tenant, cycleParticipationId: participationId, status: updated.currentStatus, positionNo: updated.participationNo, effectiveAt: new Date(), changedByUserId: actor, reason: "Participation position updated before activation" } });
+      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_POSITION_UPDATED", { cycleId, participationNo: updated.participationNo });
+      return { cycleParticipationId: updated.cycleParticipationId, participationNo: updated.participationNo, currentStatus: updated.currentStatus };
+    });
+  }
+  deactivateParticipant(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
+      if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      if (cycle.lifecycleStatus !== "READY") throw new ConflictException("Participants can only be deactivated before the cycle is activated.");
+      const participant = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
+      if (!participant) throw new NotFoundException();
+      const hasFinancialRecords = await tx.equbContributionScheduleItem.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0
+        || await tx.equbPayoutAuthorization.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0
+        || await tx.equbTurnAssignment.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0;
+      if (hasFinancialRecords) throw new ConflictException("A position with financial records cannot be deactivated.");
+      const updated = await tx.equbCycleParticipation.update({ where: { cycleParticipationId: participationId }, data: { currentStatus: "WITHDRAWN" } });
+      await tx.equbParticipationHistory.create({ data: { tenantId: tenant, cycleParticipationId: participationId, status: "WITHDRAWN", positionNo: participant.participationNo, effectiveAt: new Date(), changedByUserId: actor, reason: "Withdrawn before cycle activation" } });
+      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_DEACTIVATED", { cycleId, participationNo: participant.participationNo });
+      return { cycleParticipationId: updated.cycleParticipationId, participationNo: updated.participationNo, currentStatus: updated.currentStatus };
+    });
   }
   enroll(
     headers: Headers,
@@ -789,10 +1028,8 @@ export class EqubWorkspaceService {
     if (
       rows.some(
         (row) =>
-          row.currentStatus !== "ACTIVE" ||
-          row.participationNo <= 0 ||
-          row.personRef.tenantId !== tenant ||
-          row.personRef.status !== "ACTIVE",
+          !["ACTIVE", "WITHDRAWN"].includes(row.currentStatus) ||
+          row.currentStatus === "ACTIVE" && (row.participationNo <= 0 || row.personRef.tenantId !== tenant || row.personRef.status !== "ACTIVE"),
       )
     )
       reasons.push(
