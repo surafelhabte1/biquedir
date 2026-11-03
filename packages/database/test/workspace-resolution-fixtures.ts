@@ -12,9 +12,9 @@ export async function createWorkspaceFixtures() {
     await admin.query("INSERT INTO platform.user_account(user_id,auth_user_id,login_identifier) VALUES($1,$2,$3)",[id,authUserId,`p02b1-${id}`]);
     return id;
   }
-  async function tenant() {
+  async function tenant(product: "EDIR" | "EQUB" = "EDIR") {
     const id = randomUUID(); tenants.push(id);
-    await admin.query("INSERT INTO platform.tenant(tenant_id,tenant_code,name,lifecycle_status) VALUES($1,$2,$3,'ACTIVE')",[id,`p02b1-${id}`,`Private tenant ${id}`]);
+    await admin.query("INSERT INTO platform.tenant(tenant_id,tenant_code,tenant_type,edir_workspace_capacity,name,lifecycle_status) VALUES($1,$2,$3,$4,$5,'ACTIVE')",[id,`p02b1-${id}`,product,product === "EDIR" ? 1 : null,`Private tenant ${id}`]);
     return id;
   }
   async function scope(id: string, work: ()=>Promise<void>) {
@@ -28,7 +28,8 @@ export async function createWorkspaceFixtures() {
     return id;
   }
   async function entitlement(tenantId: string, product: string) {
-    await scope(tenantId,async()=>{await admin.query("INSERT INTO platform.tenant_product_access(tenant_id,product_code,effective_from) VALUES($1,$2,now()-interval '1 hour')",[tenantId,product]);});
+    const tenantType = (await admin.query("SELECT tenant_type FROM platform.tenant WHERE tenant_id=$1",[tenantId])).rows[0]?.tenant_type;
+    assert.equal(tenantType, product, "Fixture product must match its tenant type.");
   }
   async function grant(userId: string, permission: string, tenantId: string|null=null, accessId: string|null=null) {
     const role=randomUUID(), assignment=randomUUID(); roles.push(role);
@@ -51,7 +52,6 @@ export async function createWorkspaceFixtures() {
         await admin.query("DELETE FROM platform.role_permission WHERE role_id IN (SELECT role_id FROM platform.role WHERE tenant_id=$1)",[id]);
         await admin.query("DELETE FROM platform.role WHERE tenant_id=$1",[id]);
         await admin.query("DELETE FROM platform.tenant_access WHERE tenant_id=$1",[id]);
-        await admin.query("DELETE FROM platform.tenant_product_access WHERE tenant_id=$1",[id]);
       }
       await admin.query("SELECT set_config('app.tenant_id','',true)");
       await admin.query("DELETE FROM platform.role_assignment WHERE user_id=ANY($1::uuid[])",[users]);

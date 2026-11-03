@@ -29,13 +29,12 @@ async function main() {
 
     await admin.query("BEGIN");
     try {
-      await admin.query("INSERT INTO platform.tenant(tenant_id,tenant_code,name) VALUES($1::uuid,$1::text,'P02-A A'),($2::uuid,$2::text,'P02-A B')", [tenantA, tenantB]);
+      await admin.query("INSERT INTO platform.tenant(tenant_id,tenant_code,tenant_type,edir_workspace_capacity,name) VALUES($1::uuid,$1::text,'EDIR',1,'P02-A A'),($2::uuid,$2::text,'EDIR',1,'P02-A B')", [tenantA, tenantB]);
       await admin.query("INSERT INTO platform.user_account(user_id,login_identifier) VALUES($1::uuid,$1::text),($2::uuid,$2::text)", [a,b]);
       for (const [tenant,user,access] of [[tenantA,a,accessA],[tenantB,b,accessB]]) {
         await admin.query("SELECT set_config('app.tenant_id',$1,true)", [tenant]);
         await admin.query("INSERT INTO platform.tenant_access(tenant_access_id,user_id,tenant_id) VALUES($1,$2,$3)", [access,user,tenant]);
         await admin.query("INSERT INTO platform.person(tenant_id,given_name) VALUES($1,'P02-A proof')", [tenant]);
-        await admin.query("INSERT INTO platform.tenant_product_access(tenant_id,product_code) VALUES($1,'EDIR')", [tenant]);
       }
       await admin.query("SELECT set_config('app.tenant_id',$1,true)", [tenantA]);
       await admin.query("INSERT INTO platform.tenant_access(tenant_access_id,user_id,tenant_id,access_status,effective_from,effective_to) VALUES($1,$2,$3,'REVOKED',now()-interval '2 days',now()-interval '1 day')", [inactiveAccess,a,tenantA]);
@@ -47,7 +46,6 @@ async function main() {
         const rows = await tx.platformTenantAccess.findMany({select:{tenantAccessId:true}});
         assert.deepEqual(rows.map(row=>row.tenantAccessId).sort(), [...expected].sort());
         assert.equal(await tx.platformPerson.count(),0);
-        assert.equal(await tx.platformTenantProductAccess.count(),0);
         await assert.rejects(tx.$executeRaw`INSERT INTO platform.tenant(tenant_code,name) VALUES ('p02a-readonly','denied')`);
       });
     }
@@ -67,7 +65,6 @@ async function main() {
       await runtime.query("SELECT set_config('app.platform_user_id',$1,true)",[context]);
       assert.equal(await count("platform.tenant_access"), context===a?2:context===b?1:0);
       assert.equal(await count("platform.person"),0);
-      assert.equal(await count("platform.tenant_product_access"),0);
       if(context===a) {
         await denied("INSERT INTO platform.tenant_access(user_id,tenant_id) VALUES($1,$2)",[a,tenantB],"42501");
         assert.equal((await runtime.query("UPDATE platform.tenant_access SET access_status='REVOKED' WHERE tenant_access_id=$1",[accessA])).rowCount,0);
@@ -97,7 +94,6 @@ async function main() {
         await admin.query("SELECT set_config('app.tenant_id',$1,true)",[tenant]);
         await admin.query("DELETE FROM platform.tenant_access WHERE tenant_id=$1",[tenant]);
         await admin.query("DELETE FROM platform.person WHERE tenant_id=$1",[tenant]);
-        await admin.query("DELETE FROM platform.tenant_product_access WHERE tenant_id=$1",[tenant]);
       }
       await admin.query("DELETE FROM platform.user_account WHERE user_id IN ($1,$2)",[a,b]);
       await admin.query("DELETE FROM platform.tenant WHERE tenant_id IN ($1,$2)",[tenantA,tenantB]);

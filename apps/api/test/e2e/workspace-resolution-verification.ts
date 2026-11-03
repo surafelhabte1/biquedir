@@ -86,13 +86,13 @@ async function main() {
       "UPDATE platform.user_account SET account_status='ACTIVE' WHERE user_id=$1",
       [userA],
     );
-    const tenantA = await fixture.tenant(),
-      tenantB = await fixture.tenant();
+    const tenantA = await fixture.tenant("EDIR"),
+      tenantB = await fixture.tenant("EQUB");
     const accessA = await fixture.access(userA, tenantA),
       accessB = await fixture.access(userB, tenantB);
     await fixture.entitlement(tenantA, "EDIR");
     await fixture.entitlement(tenantB, "EQUB");
-    assert.equal((await get()).state, "NO_ACCESS"); // entitlement alone
+    assert.equal((await get()).state, "NO_ACCESS"); // tenant type alone
     const edir = await fixture.grant(
       userA,
       "EDIR_WORKSPACE_ACCESS",
@@ -115,9 +115,7 @@ async function main() {
     assert(!JSON.stringify(result).includes(tenantB));
     assert.deepEqual((await get(b.cookie)).tenants[0].products, ["EQUB"]);
     await fixture.grant(userA, "EQUB_WORKSPACE_ACCESS", tenantA, accessA);
-    assert.deepEqual((await get()).tenants[0].products, ["EDIR"]); // permission without entitlement
-    await fixture.entitlement(tenantA, "EQUB");
-    assert.equal((await get()).state, "SINGLE_TENANT_MULTIPLE_PRODUCTS");
+    assert.deepEqual((await get()).tenants[0].products, ["EDIR"]); // tenant type overrides cross-product permission
     for (const status of [
       "PROVISIONING",
       "SUSPENDED",
@@ -151,20 +149,6 @@ async function main() {
         [accessA],
       );
     }
-    await change(
-      "UPDATE platform.tenant_product_access SET enabled=false WHERE tenant_id=$1",
-      [tenantA],
-    );
-    assert.equal((await get()).state, "NO_ACCESS");
-    await change(
-      "UPDATE platform.tenant_product_access SET enabled=true,effective_from=now()-interval '2 days',effective_to=now()-interval '1 day' WHERE tenant_id=$1",
-      [tenantA],
-    );
-    assert.equal((await get()).state, "NO_ACCESS");
-    await change(
-      "UPDATE platform.tenant_product_access SET effective_from=now()-interval '1 hour',effective_to=NULL WHERE tenant_id=$1",
-      [tenantA],
-    );
     const accessAB = await fixture.access(userA, tenantB);
     await fixture.grant(userA, "EQUB_WORKSPACE_ACCESS", tenantB, accessAB);
     assert.equal((await get()).state, "MULTIPLE_TENANTS");
@@ -216,7 +200,7 @@ async function main() {
         ),
       );
       assert.equal(await tx.platformTenantAccess.count(), 0);
-      assert.equal(await tx.platformTenantProductAccess.count(), 0);
+      assert.equal(await tx.platformTenant.count({ where: { tenantType: "EDIR" } }), 1);
       assert.equal(await tx.platformPerson.count(), 0);
       const visibleRoles = await tx.platformRole.findMany();
       assert.deepEqual(

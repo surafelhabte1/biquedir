@@ -53,24 +53,15 @@ export class PlatformWorkspaceManagementController {
     const product = this.product(value);
     const now = new Date();
     const tenantRows = await prisma.platformTenant.findMany({
-      select: { tenantId: true, name: true, tenantCode: true, lifecycleStatus: true },
+      select: { tenantId: true, tenantType: true, edirWorkspaceCapacity: true, name: true, tenantCode: true, lifecycleStatus: true },
       orderBy: { name: "asc" },
     });
     const tenants: { tenantId: string; name: string; tenantCode: string; canCreate: boolean; capacity: number | null; workspaceCount: number }[] = [];
     const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; status: string; createdAt: string }[] = [];
 
     for (const tenant of tenantRows) {
+      if (tenant.tenantType !== product) continue;
       const result = await withTenantTransaction(tenant.tenantId, async (tx) => {
-        const access = await tx.platformTenantProductAccess.findFirst({
-          where: {
-            tenantId: tenant.tenantId,
-            productCode: product,
-            enabled: true,
-            effectiveFrom: { lte: now },
-            OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-          },
-          select: { tenantProductAccessId: true, edirWorkspaceCapacity: true },
-        });
         if (product === "EDIR") {
           const rows = await tx.edirWorkspace.findMany({
             where: { tenantId: tenant.tenantId },
@@ -78,9 +69,9 @@ export class PlatformWorkspaceManagementController {
             orderBy: { createdAt: "desc" },
           });
           return {
-            entitled: !!access && tenant.lifecycleStatus === "ACTIVE",
-            canCreate: !!access && tenant.lifecycleStatus === "ACTIVE" && await hasWorkspaceCapacity(tx, tenant.tenantId, now),
-            capacity: access?.edirWorkspaceCapacity ?? null,
+            entitled: tenant.lifecycleStatus === "ACTIVE",
+            canCreate: tenant.lifecycleStatus === "ACTIVE" && await hasWorkspaceCapacity(tx, tenant.tenantId, now),
+            capacity: tenant.edirWorkspaceCapacity,
             workspaceCount: rows.length,
             rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, status: row.status, createdAt: row.createdAt.toISOString() })),
           };
@@ -91,8 +82,8 @@ export class PlatformWorkspaceManagementController {
           orderBy: { createdAt: "desc" },
         });
         return {
-          entitled: !!access && tenant.lifecycleStatus === "ACTIVE",
-          canCreate: !!access && tenant.lifecycleStatus === "ACTIVE",
+          entitled: tenant.lifecycleStatus === "ACTIVE",
+          canCreate: tenant.lifecycleStatus === "ACTIVE",
           capacity: null,
           workspaceCount: rows.length,
           rows: rows.map((row) => ({ id: row.equbWorkspaceId, name: row.name, status: row.status, createdAt: row.createdAt.toISOString() })),
@@ -124,37 +115,28 @@ export class PlatformWorkspaceManagementController {
     return withTenantTransaction(tenantId, async (tx) => {
       const now = new Date();
       const tenant = await tx.platformTenant.findFirst({
-        where: { tenantId, lifecycleStatus: "ACTIVE" },
-        select: { tenantId: true, tenantCode: true },
+        where: { tenantId, tenantType: "EDIR", lifecycleStatus: "ACTIVE" },
+        select: { tenantId: true, tenantCode: true, edirWorkspaceCapacity: true },
       });
-      if (!tenant) throw new BadRequestException("The selected organization is not active.");
-      const accessWhere = {
-        tenantId,
-        productCode: "EDIR",
-        enabled: true,
-        effectiveFrom: { lte: now },
-        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-      };
-      const entitlements = await tx.platformTenantProductAccess.findMany({
-        where: accessWhere,
-        select: { tenantProductAccessId: true },
-      });
-      if (!entitlements.length) throw new ForbiddenException("EDIR is not enabled for this organization.");
+      if (!tenant) throw new BadRequestException("The selected organization is not an active EDIR tenant.");
 
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"EDIR_WORKSPACE:" + tenantId}, 0))::text`;
       const workspaceCount = await tx.edirWorkspace.count({ where: { tenantId } });
       if (capacity < workspaceCount) {
         throw new ConflictException(`Capacity cannot be lower than the ${workspaceCount} existing EDIR workspace(s).`);
       }
-      await tx.platformTenantProductAccess.updateMany({ where: accessWhere, data: { edirWorkspaceCapacity: capacity } });
+      await tx.platformTenant.update({
+        where: { tenantId },
+        data: { edirWorkspaceCapacity: capacity },
+      });
       await tx.auditAuditEvent.create({
         data: {
           tenantId,
           actorUserId,
           effectiveActorUserId: actorUserId,
           domain: "PLATFORM",
-          resourceType: "TENANT_PRODUCT_ACCESS",
-          resourceId: entitlements[0]!.tenantProductAccessId,
+          resourceType: "TENANT",
+          resourceId: tenantId,
           action: "EDIR_WORKSPACE_CAPACITY_CHANGED",
           correlationId: randomUUID(),
           contextJson: { tenantCode: tenant.tenantCode, capacity, workspaceCount },
@@ -189,21 +171,10 @@ export class PlatformWorkspaceManagementController {
     return withTenantTransaction(tenantId, async (tx) => {
       const now = new Date();
       const tenant = await tx.platformTenant.findFirst({
-        where: { tenantId, lifecycleStatus: "ACTIVE" },
-        select: { tenantId: true, name: true, tenantCode: true },
+        where: { tenantId, tenantType: product, lifecycleStatus: "ACTIVE" },
+        select: { tenantId: true, tenantType: true, name: true, tenantCode: true },
       });
-      if (!tenant) throw new BadRequestException("The selected organization is not active.");
-      const access = await tx.platformTenantProductAccess.findFirst({
-        where: {
-          tenantId,
-          productCode: product,
-          enabled: true,
-          effectiveFrom: { lte: now },
-          OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-        },
-        select: { tenantProductAccessId: true },
-      });
-      if (!access) throw new ForbiddenException("This product is not enabled for the selected organization.");
+      if (!tenant) throw new BadRequestException(`The selected organization is not an active ${product} tenant.`);
 
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${product + "_WORKSPACE:" + tenantId}, 0))::text`;
       if (product === "EDIR" && !(await hasWorkspaceCapacity(tx, tenantId, now))) {

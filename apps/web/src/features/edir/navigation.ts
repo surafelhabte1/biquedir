@@ -9,11 +9,13 @@ export function edirNavigation(
     query = workspaceId ? `?edir=${encodeURIComponent(workspaceId)}` : "";
   return [
     { label: "Overview", href: `${path}${query}`, icon: "dashboard" },
-    { label: "Members", href: `${path}/members${query}`, icon: "people" },
+    { label: "Tenant settings", href: `/workspace/${encodeURIComponent(tenantId)}/edir/settings`, icon: "settings", group: "Administration" },
+    { label: "Members", href: `${path}/members${query}`, icon: "people", group: "Operations" },
     {
       label: "Rules & Bylaws",
       href: `${path}/rules-and-bylaws${query}`,
       icon: "book",
+      group: "Governance",
     },
   ];
 }

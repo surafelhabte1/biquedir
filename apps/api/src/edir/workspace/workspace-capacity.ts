@@ -7,25 +7,12 @@ export async function hasWorkspaceCapacity(
   tenantId: string,
   now: Date,
 ) {
-  const entitlements = await tx.platformTenantProductAccess.findMany({
-    where: {
-      tenantId,
-      productCode: "EDIR",
-      enabled: true,
-      effectiveFrom: { lte: now },
-      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-    },
+  void now;
+  const tenant = await tx.platformTenant.findFirst({
+    where: { tenantId, tenantType: "EDIR" },
     select: { edirWorkspaceCapacity: true },
   });
-  // Fail closed for missing/invalid quantities. Overlapping effective records
-  // do not stack: the most restrictive quantity wins until provisioning resolves them.
-  if (
-    !entitlements.length ||
-    entitlements.some((row) => row.edirWorkspaceCapacity === null)
-  )
-    return false;
-  const capacity = Math.min(
-    ...entitlements.map((row) => row.edirWorkspaceCapacity!),
-  );
+  if (!tenant || tenant.edirWorkspaceCapacity === null || tenant.edirWorkspaceCapacity < 0) return false;
+  const capacity = tenant.edirWorkspaceCapacity;
   return (await tx.edirWorkspace.count({ where: { tenantId } })) < capacity;
 }
