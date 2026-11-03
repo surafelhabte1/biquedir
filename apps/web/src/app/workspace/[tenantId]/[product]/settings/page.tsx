@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { hasContextChoice, destinationSwitchLabel, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin.ts";
-import { AccessDenied, ContextLanding } from "../../../../../features/workspace/context-view";
+import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
 import { TenantSettingsWorkflow } from "../../../../../features/platform/tenant-settings-workflow";
 import type { TenantSettings } from "../../../../../../../../packages/contracts/src/platform/tenant-settings";
 
@@ -13,13 +13,21 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
   const context = await readTenantContext(cookie, tenantId, product === "edir" ? "EDIR" : "EQUB");
   if (context.kind === "unauthenticated") redirect("/login");
   if (context.kind === "denied") return <AccessDenied />;
+  if (context.kind === "unavailable") return <ServiceUnavailable />;
   const discovery = await readWorkspaceResolution(cookie);
   if (discovery.kind === "unauthenticated") redirect("/login");
-  const response = await fetch(`${getApiOrigin()}/api/platform/tenants/${encodeURIComponent(context.value.tenantId)}/settings`, { headers: { cookie }, cache: "no-store" });
-  if (response.status === 401) redirect("/login");
-  if (response.status === 403) return <AccessDenied />;
-  if (!response.ok) throw new Error("Tenant settings are unavailable.");
-  const settings = await response.json() as TenantSettings;
+  if (discovery.kind === "denied") return <AccessDenied />;
+  if (discovery.kind === "unavailable") return <ServiceUnavailable />;
+  let settings: TenantSettings;
+  try {
+    const response = await fetch(`${getApiOrigin()}/api/platform/tenants/${encodeURIComponent(context.value.tenantId)}/settings`, { headers: { cookie }, cache: "no-store" });
+    if (response.status === 401) redirect("/login");
+    if (response.status === 403) return <AccessDenied />;
+    if (!response.ok) return <ServiceUnavailable message="Tenant settings are currently unavailable." />;
+    settings = await response.json() as TenantSettings;
+  } catch {
+    return <ServiceUnavailable message="Tenant settings service is currently unreachable." />;
+  }
   return <ContextLanding title={context.value.product} tenantName={context.value.tenantName} tenantId={context.value.tenantId} canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)} switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}>
     <TenantSettingsWorkflow initial={settings} />
   </ContextLanding>;

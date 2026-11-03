@@ -49,13 +49,11 @@ try {
     assert.equal(request.options.cache, "no-store");
     assert.deepEqual(request.options.headers, { cookie: "session-cookie" });
   }
-  for (const [status, kind] of [[401, "unauthenticated"], [403, "denied"], [400, "denied"]]) {
+  for (const [status, kind] of [[401, "unauthenticated"], [403, "denied"], [400, "denied"], [500, "unavailable"]]) {
     globalThis.fetch = async () => new Response(null, { status });
-    assert.deepEqual(await readPlatformContext("cookie"), { kind });
+    assert.equal((await readPlatformContext("cookie")).kind, kind);
   }
-  globalThis.fetch = async () => new Response(null, { status: 500 });
-  await assert.rejects(readWorkspaceResolution("cookie"));
   globalThis.fetch = async () => { throw new Error("Network unavailable"); };
-  await assert.rejects(readTenantContext("cookie", "tenant", "EDIR"));
+  assert.equal((await readTenantContext("cookie", "tenant", "EDIR")).kind, "unavailable");
   console.log("[PASS] Navigation states, session forwarding, fresh selected-context calls, no-store and failure distinctions.");
 } finally { globalThis.fetch = originalFetch; }

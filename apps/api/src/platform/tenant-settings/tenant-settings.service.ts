@@ -94,7 +94,7 @@ export class TenantSettingsService {
         const updated = await tx.platformTenantSettings.upsert({
           where: { tenantId: authorizedTenantId },
           create: { tenantId: authorizedTenantId, settings: { [key]: normalizedValue }, updatedAt: now },
-          update: { settings: { ...Object.fromEntries(Object.entries(currentValues).filter(([, currentValue]) => typeof currentValue === "string")), [key]: normalizedValue } as Prisma.InputJsonValue, updatedAt: now },
+          update: { settings: { ...currentValues, [key]: normalizedValue } as Prisma.InputJsonValue, updatedAt: now },
           select: { updatedAt: true },
         });
         await tx.auditAuditEvent.create({ data: { tenantId: authorizedTenantId, actorUserId: actorId, effectiveActorUserId: actorId, domain: "PLATFORM", resourceType: "TENANT_SETTING", resourceId: authorizedTenantId, action: "TENANT_SETTING_UPDATED", correlationId: randomUUID(), contextJson: { product, settingKey: key, previousValue, newValue: normalizedValue } } });

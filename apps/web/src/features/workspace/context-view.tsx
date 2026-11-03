@@ -14,9 +14,27 @@ export function AccessDenied() {
   return <PublicFrame><section className="card"><h1>Access unavailable</h1><p className="intro">You don't have access to this organization or product.</p><a className="ui-button ui-button--primary" href="/welcome">Return to your available destinations</a><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
 }
 
-export function ContextLanding({ title, tenantName, tenantId, canSwitch, switchLabel, children, workspaceId, cycleId, equbView }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; canSwitch: boolean; switchLabel?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; equbView?: EqubView }) {
-  const navigation = title === "Platform Administration" ? platformNavigation : title === "EDIR" ? edirNavigation(tenantId!, workspaceId) : equbNavigation(tenantId!, workspaceId, cycleId);
-  return <ApplicationShell context={title} organization={title === "Platform Administration" ? tenantName : undefined} canSwitch={canSwitch} switchLabel={switchLabel} navigation={navigation} pageTitle={title === "EQUB" || title === "EDIR" && children ? "" : "Overview"}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbView}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} view={equbView} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
+export function ServiceUnavailable({ message }: { message?: string } = {}) {
+  return (
+    <PublicFrame>
+      <section className="card">
+        <h1>Service unavailable</h1>
+        <p className="intro" role="alert">
+          {message ?? "The backend API service is currently unreachable. Please ensure the API server is running on port 3002 (pnpm dev:api)."}
+        </p>
+        <div style={{ marginTop: "1.5rem" }}>
+          <a className="ui-button ui-button--primary" href="" style={{ textDecoration: "none" }}>
+            Retry connection
+          </a>
+        </div>
+      </section>
+    </PublicFrame>
+  );
+}
+
+export function ContextLanding({ title, tenantName, tenantId, canSwitch, switchLabel, children, workspaceId, cycleId, cycleStatus, equbView }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; canSwitch: boolean; switchLabel?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView }) {
+  const navigation = title === "Platform Administration" ? platformNavigation : title === "EDIR" ? edirNavigation(tenantId!, workspaceId) : equbNavigation(tenantId!, workspaceId);
+  return <ApplicationShell context={title} organization={title === "Platform Administration" ? tenantName : undefined} canSwitch={canSwitch} switchLabel={switchLabel} navigation={navigation} pageTitle={title === "EQUB" || title === "EDIR" && children ? "" : "Overview"}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbView} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
 export function ContextSelector({ resolution }: { resolution: WorkspaceResolution }) {

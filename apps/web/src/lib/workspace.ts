@@ -2,15 +2,30 @@ import type { WorkspaceResolution } from "../../../../packages/contracts/src/pla
 import type { SelectedTenantContext, SelectedPlatformContext } from "../../../../packages/contracts/src/platform/selected-context.ts";
 import { getApiOrigin } from "./api-origin.ts";
 
-export type ContextResult<T> = { kind: "ok"; value: T } | { kind: "unauthenticated" } | { kind: "denied" };
+export type ContextResult<T> =
+  | { kind: "ok"; value: T }
+  | { kind: "unauthenticated" }
+  | { kind: "denied" }
+  | { kind: "unavailable"; reason?: string };
 
 // Server-page requests only. Identity is established by the API, never by UI state.
-async function request<T>(path: string, cookie: string): Promise<ContextResult<T>> {
-  const response = await fetch(`${getApiOrigin()}${path}`, { headers: { cookie }, cache: "no-store" });
-  if (response.status === 401) return { kind: "unauthenticated" };
-  if (response.status === 403 || response.status === 400) return { kind: "denied" };
-  if (!response.ok) throw new Error("Context service unavailable.");
-  return { kind: "ok", value: await response.json() as T };
+async function request<T>(path: string, cookie: string, retries = 1): Promise<ContextResult<T>> {
+  try {
+    const response = await fetch(`${getApiOrigin()}${path}`, { headers: { cookie }, cache: "no-store" });
+    if (response.status === 401) return { kind: "unauthenticated" };
+    if (response.status === 403 || response.status === 400) return { kind: "denied" };
+    if (!response.ok) return { kind: "unavailable", reason: `HTTP_${response.status}` };
+    return { kind: "ok", value: (await response.json()) as T };
+  } catch (error) {
+    if (retries > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return request<T>(path, cookie, retries - 1);
+    }
+    return {
+      kind: "unavailable",
+      reason: error instanceof Error ? error.message : "Service unavailable",
+    };
+  }
 }
 
 export function readWorkspaceResolution(cookie: string) {
