@@ -1,6 +1,106 @@
-import { Brand } from "./public-frame";
-import { SignOutButton } from "../auth/sign-out-button";
+"use client";
 
-export function ApplicationHeader({ context, organization, canSwitch, switchLabel = "Switch organization or product" }: { context: string; organization?: string; canSwitch: boolean; switchLabel?: string }) {
-  return <header className="application-header"><Brand /><div className="context-identity">{organization && <><span className="identity-label">Organization</span><strong title={organization}>{organization}</strong></>}<span className="current-context">{context}</span></div><div className="header-actions">{canSwitch && <a className="context-link" href="/contexts">{switchLabel}</a>}<div className="account-control" role="group" aria-label="Account"><SignOutButton /></div></div></header>;
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { SignOutButton } from "../auth/sign-out-button";
+import type { NavigationItem } from "./navigation";
+
+const ETHIOPIAN_WEEKDAYS = [
+  "Ehud",
+  "Segno",
+  "Maksegno",
+  "Rebue",
+  "Hamus",
+  "Arb",
+  "Kidame",
+] as const;
+
+export function ApplicationHeader({ title, navigation, organization, canSwitch, switchLabel = "Switch organization or product", onMenuClick }: { title: string; navigation: NavigationItem[]; organization?: string; canSwitch: boolean; switchLabel?: string; onMenuClick: () => void }) {
+  const pathname = usePathname();
+  const activeTitle = navigation.find((item) => pathname === item.href.split("?")[0])?.label ?? title;
+  const [dateLabel, setDateLabel] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const profileButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !profileMenuRef.current?.contains(event.target)) setProfileOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setProfileOpen(false);
+        profileButtonRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [profileOpen]);
+
+  useEffect(() => {
+    const formatter = new Intl.DateTimeFormat("en-ET-u-ca-ethiopic", {
+      calendar: "ethiopic",
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+    const now = new Date();
+    setDateLabel(
+      formatter
+        .formatToParts(now)
+        .filter((part) => part.type !== "era")
+        .map((part) =>
+          part.type === "weekday"
+            ? ETHIOPIAN_WEEKDAYS[now.getDay()]
+            : part.value,
+        )
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
+  }, []);
+
+  return (
+    <header className="application-header">
+      <div className="header-title-group">
+        <button className="mobile-navigation-toggle" type="button" aria-label="Open sidebar" onClick={onMenuClick}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <div className="header-title-copy">
+          <h1>{activeTitle}</h1>
+          {dateLabel && <time className="header-date">{dateLabel}</time>}
+          {organization && <p title={organization}>{organization}</p>}
+        </div>
+      </div>
+      <div className="header-actions">
+        <div className="profile-menu" ref={profileMenuRef}>
+          <button
+            ref={profileButtonRef}
+            className="profile-menu-trigger"
+            type="button"
+            aria-label="Profile options"
+            aria-expanded={profileOpen}
+            aria-controls="profile-menu-panel"
+            title="Profile options"
+            onClick={() => setProfileOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="8" r="3.5" />
+              <path d="M5 20c.8-3.4 3.2-5.2 7-5.2s6.2 1.8 7 5.2" />
+            </svg>
+          </button>
+          {profileOpen && <div id="profile-menu-panel" className="profile-menu-panel" role="group" aria-label="Profile actions">
+            {canSwitch && <a href="/contexts" onClick={() => setProfileOpen(false)}>{switchLabel}</a>}
+            <div className="profile-menu-signout"><SignOutButton /></div>
+          </div>}
+        </div>
+      </div>
+    </header>
+  );
 }

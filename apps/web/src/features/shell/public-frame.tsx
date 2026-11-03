@@ -1,5 +1,5 @@
 export function Brand() {
-  return <div className="brand" aria-label="BIQUEDIR"><span className="brand-mark" aria-hidden="true">B</span>BIQUEDIR</div>;
+  return <div className="brand" aria-label="BIQUEDIR"><span className="brand-mark" aria-hidden="true">B</span><span className="brand-name">BIQUEDIR</span></div>;
 }
 
 export function PublicFrame({ children }: { children: React.ReactNode }) {

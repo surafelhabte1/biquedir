@@ -9,6 +9,7 @@ import {
   AccessDenied,
   ContextLanding,
 } from "../../features/workspace/context-view";
+import { PlatformOverview } from "../../features/platform/overview";
 
 export default async function PlatformLanding() {
   const cookie = (await headers()).get("cookie") ?? "";
@@ -17,11 +18,14 @@ export default async function PlatformLanding() {
   if (result.kind === "denied") return <AccessDenied />;
   const discovery = await readWorkspaceResolution(cookie);
   if (discovery.kind === "unauthenticated") redirect("/login");
+  if (discovery.kind === "denied") return <AccessDenied />;
   return (
     <ContextLanding
       title="Platform Administration"
       canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
       switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
-    />
+    >
+      <PlatformOverview />
+    </ContextLanding>
   );
 }

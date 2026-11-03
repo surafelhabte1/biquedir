@@ -1,25 +1,17 @@
 import {
   cloneElement,
+  forwardRef,
   type ReactElement,
   type ReactNode,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type SelectHTMLAttributes,
 } from "react";
-export function Button({
-  variant = "primary",
-  className = "",
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
-}) {
-  return (
-    <button
-      className={`ui-button ui-button--${variant} ${className}`}
-      {...props}
-    />
-  );
-}
+}>(function Button({ variant = "primary", className = "", ...props }, ref) {
+  return <button ref={ref} className={`ui-button ui-button--${variant} ${className}`} {...props} />;
+});
 export function Input({
   className = "",
   ...props
@@ -226,6 +218,11 @@ export function DataTable({
     </div>
   );
 }
+
+export { DirectoryFilterOptions, DirectorySearchBar, DirectoryTable, DirectoryToolbar } from "./directory";
+export type { DirectoryFilterOption, DirectoryPaginationProps, DirectorySelectFilter } from "./directory";
+export { Pagination } from "./pagination";
+export type { PaginationProps } from "./pagination";
 export function Tabs({
   items,
 }: {

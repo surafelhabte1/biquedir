@@ -10,6 +10,7 @@ import { PersonJsonMiddleware } from "./platform/person/person-json.middleware.j
 import { EdirController } from "./edir/workspace/edir.controller.js";
 import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.js";
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
+import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
 
 @Module({
@@ -19,6 +20,7 @@ import { TenantSettingsController } from "./platform/tenant-settings/tenant-sett
     PersonController,
     EdirController,
     EqubWorkspaceController,
+    PlatformWorkspaceManagementController,
     TenantSettingsController,
   ],
 })
