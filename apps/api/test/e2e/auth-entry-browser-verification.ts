@@ -11,7 +11,8 @@ import { createWebContextFixtures } from "./web-context-fixtures.ts";
 
 let checkpoint = "startup";
 async function main() {
-  const origin = process.env.BIQUEDIR_AUTH_UI_ORIGIN ?? "http://localhost:3001";
+  const origin = process.env.BIQUEDIR_AUTH_UI_ORIGIN ?? process.env.WEB_ORIGIN;
+  if (!origin) throw new Error("Set WEB_ORIGIN or BIQUEDIR_AUTH_UI_ORIGIN before running browser verification.");
   for (const value of [origin, process.env.DATABASE_URL, process.env.DIRECT_URL]) if (!value || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(value).hostname)) throw Error("Local browser verification only.");
   assert((await fetch(`${origin}/login`)).ok, "A local web/API development server is required.");
   const password = `Local-${randomUUID()}!`;

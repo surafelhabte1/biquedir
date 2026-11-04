@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 export class BoundedJsonMiddleware implements NestMiddleware {
   use(request: IncomingMessage & { body?: unknown }, response: ServerResponse, next: (error?: Error) => void) {
     response.setHeader("Cache-Control", "no-store");
-    if (request.method !== "POST" && request.method !== "PATCH") return next();
+    if (request.method !== "POST" && request.method !== "PATCH" && request.method !== "PUT") return next();
     if (request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") return next(new BadRequestException());
     // Nest's JSON body parser runs before controller middleware. In that case
     // the request stream has already ended, so validate the parsed body and

@@ -3,4 +3,5 @@ export interface NavigationItem {
   href: string;
   icon: "dashboard" | "people" | "book" | "calendar" | "users" | "settings";
   group?: string;
+  profileOnly?: boolean;
 }

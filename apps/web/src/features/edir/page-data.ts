@@ -1,4 +1,5 @@
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
+import { getApiOrigin } from "../../lib/api-origin.ts";
 export interface EdirPageData {
   workspaces: EdirContracts.Workspace[];
   workspace: EdirContracts.Workspace | null;
@@ -34,7 +35,7 @@ export async function loadEdirPage(
     actions: noActions,
     members: null,
   };
-  const prefix = `${process.env.BIQUEDIR_API_ORIGIN ?? "http://localhost:3000"}/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces`;
+  const prefix = `${getApiOrigin()}/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces`;
   async function read<T>(path: string): Promise<T | null> {
     const response = await fetch(`${prefix}${path}`, {
       headers: { cookie },

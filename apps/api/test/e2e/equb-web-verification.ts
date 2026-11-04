@@ -109,7 +109,7 @@ async function main() {
         stdio: "pipe",
         env: {
           ...process.env,
-          BIQUEDIR_API_ORIGIN: "http://127.0.0.1:3102",
+          API_ORIGIN: "http://127.0.0.1:3102",
           BIQUEDIR_EQUB_BROWSER_CHECK: "1",
         },
       },

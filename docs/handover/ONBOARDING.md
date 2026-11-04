@@ -14,13 +14,13 @@ Requirements are supplied separately in the SRS. Application startup does not cr
 pnpm install --frozen-lockfile
 ```
 
-Copy `.env.example` to `.env` and `apps/web/.env.example` to `apps/web/.env.local` using your editor or file manager. Replace password placeholders and generate your own Better Auth secret:
+Copy `.env.example` to `.env` using your editor or file manager. This root file configures both API and web; there is no separate web env file. Replace password placeholders and generate your own Better Auth secret:
 
 ```text
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-`DATABASE_URL` must use restricted role `biquedir_app`; `DIRECT_URL` is only for migration/schema administration. Configure API origin, trusted web origin and ports consistently. Default API: `http://localhost:3000`; web: `http://localhost:3001`. Set frontend `BIQUEDIR_API_ORIGIN` before building because Next.js rewrites are evaluated during build. Never commit local environment files, credentials, dependencies or generated output.
+`DATABASE_URL` must use restricted role `biquedir_app`; `DIRECT_URL` is only for migration/schema administration. Configure `API_PORT`, `WEB_PORT`, `API_ORIGIN`, and `WEB_ORIGIN` consistently in the repository-root `.env` (see `.env.example`). Next.js rewrites use `API_ORIGIN` during build as well as runtime. Never commit local environment files, credentials, dependencies or generated output.
 
 ## Initialize a dedicated development database
 
@@ -49,7 +49,7 @@ Supply host/port and credentials through your database client's prompt or creden
 
 ## Seed the local demo
 
-After migrations and runtime-role provisioning are complete, add `BIQUEDIR_SEED_DEFAULT_USER_PASSWORD` to the repository-root `.env` with a password chosen for this local environment. The seed also uses `BIQUEDIR_SEED_TENANT_ADMIN_PASSWORD` when it needs to create the tenant admin login; choose a different password for that account. The platform admin email defaults to `platformAdmin@gmail.com`; optionally override it with `BIQUEDIR_SEED_DEFAULT_USER_EMAIL`. The tenant admin email is `tenantAdmin@gmail.com`. Existing Better Auth passwords are never changed by the seed. Do not put real passwords in tracked files or command history.
+After migrations and runtime-role provisioning are complete, add `BIQUEDIR_SEED_DEFAULT_USER_PASSWORD` to the repository-root `.env` with a password chosen for this local environment. The seed also uses `BIQUEDIR_SEED_CHAIRPERSON_PASSWORD` when it needs to create the Chairperson login; choose a different password for that account. The platform admin email defaults to `platformAdmin@gmail.com`; optionally override it with `BIQUEDIR_SEED_DEFAULT_USER_EMAIL`. Set `BIQUEDIR_SEED_CHAIRPERSON_EMAIL` to choose the Chairperson account. The former `BIQUEDIR_SEED_TENANT_ADMIN_EMAIL` and `_PASSWORD` names remain accepted for compatibility. Existing Better Auth passwords are never changed by the seed. Do not put real passwords in tracked files or command history.
 
 Run from the repository root:
 
@@ -68,7 +68,7 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-Open `http://localhost:3001/login`. The local demo seed grants platform entry authority and read-only access to its demo tenant; authentication alone does not grant business access. Production administrator, business identity, tenant access, product access and permissions remain explicit team setup tasks. For a production frontend preview, run `pnpm build` followed by `pnpm --filter @biquedir/web start`.
+Open the URL configured by `WEB_ORIGIN` (the example uses port 4002) and append `/login`. The local demo seed grants platform entry authority and read-only access to its demo tenant; authentication alone does not grant business access. Production administrator, business identity, tenant access, product access and permissions remain explicit team setup tasks. For a production frontend preview, run `pnpm build` followed by `pnpm start:web`.
 
 The existing API launcher runs TypeScript through `tsx`, currently a development dependency. API `start` expects environment variables already loaded; the root `dev:api` command loads `.env`. Production packaging that prunes development dependencies requires a separate deployment arrangement.
 

@@ -9,13 +9,17 @@ const normalizePhoneUsername = (value: string) => {
   return digits.startsWith("0") ? `251${digits.slice(1)}` : digits;
 };
 
-const webOrigin = process.env.BETTER_AUTH_TRUSTED_WEB_ORIGIN;
-if (webOrigin) {
-  const parsed = new URL(webOrigin);
-  if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== webOrigin || parsed.username || parsed.password || webOrigin.includes("*")) {
-    throw new Error("BETTER_AUTH_TRUSTED_WEB_ORIGIN must be an explicit HTTP(S) origin.");
+const apiOrigin = process.env.API_ORIGIN;
+const webOrigin = process.env.WEB_ORIGIN;
+function validateOrigin(name: string, value: string | undefined): asserts value is string {
+  if (!value) throw new Error(`${name} must be configured.`);
+  const parsed = new URL(value);
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== value || parsed.username || parsed.password) {
+    throw new Error(`${name} must be an HTTP(S) origin without credentials or a path.`);
   }
 }
+validateOrigin("API_ORIGIN", apiOrigin);
+validateOrigin("WEB_ORIGIN", webOrigin);
 
 /**
  * BIQUEDIR authentication foundation.
@@ -39,9 +43,9 @@ if (webOrigin) {
  * infrastructure follows BIQUEDIR's PostgreSQL identifier convention.
  */
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL: apiOrigin,
   secret: process.env.BETTER_AUTH_SECRET,
-  trustedOrigins: webOrigin ? [webOrigin] : [],
+  trustedOrigins: [webOrigin],
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),

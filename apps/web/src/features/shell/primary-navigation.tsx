@@ -41,7 +41,7 @@ export function PrimaryNavigation({ context, brandName, items, desktopCollapsed,
           </button>
         </div>
         <nav className="sidebar-navigation" aria-label={`${context} primary navigation`}>
-          <ul>{items.map(item => <li key={item.href}><a href={item.href} title={item.label} aria-label={item.label} aria-current={pathname === item.href.split("?")[0] ? "page" : undefined} onClick={onMobileClose}><NavigationIcon name={item.icon} /><span className="navigation-label">{item.label}</span></a></li>)}</ul>
+          <ul>{items.filter(item => !item.profileOnly).map(item => <li key={item.href}><a href={item.href} title={item.label} aria-label={item.label} aria-current={pathname === item.href.split("?")[0] ? "page" : undefined} onClick={onMobileClose}><NavigationIcon name={item.icon} /><span className="navigation-label">{item.label}</span></a></li>)}</ul>
         </nav>
       </aside>
     </>

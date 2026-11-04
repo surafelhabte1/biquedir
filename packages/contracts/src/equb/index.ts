@@ -10,8 +10,9 @@ export interface EqubRules {
   allowMultiplePositions?: boolean;
   sessionSchedule?: string;
   venue?: string;
-  selectionMethod: string;
-  paymentMethods: string[];
+  /** Draw method is chosen when the payout is conducted, not during cycle setup. */
+  selectionMethod?: string;
+  paymentMethods?: string[];
   eligibilityRules?: string;
   missedContributionRules?: string;
   penalties?: string;
@@ -34,7 +35,41 @@ export interface EqubWorkspace {
   allowedActions?: string[];
 }
 export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }
-export interface EqubParticipation { cycleParticipationId: string; personId: string; participationNo: number; currentStatus: string }
+export interface EqubParticipation {
+  cycleParticipationId: string;
+  personId: string;
+  participationNo: number;
+  currentStatus: string;
+  personName?: string;
+  phone?: string;
+  role?: string;
+  positions?: string;
+  email?: string;
+  joinedAt?: string;
+  turnNo?: number | null;
+  expectedContributions?: string;
+  recordedContributions?: string;
+  outstandingAmount?: string;
+  currency?: string;
+  payoutStatus?: string;
+}
+export interface EqubParticipantPage {
+  items: EqubParticipation[];
+  totalItems: number;
+  page: number;
+  pageSize: number;
+}
+export interface EqubContributionHistoryItem {
+  obligationId: string;
+  dueDate?: string | null;
+  dueSessionNo?: number | null;
+  expectedAmount: string;
+  recordedAmount: string;
+  outstandingAmount: string;
+  currency: string;
+  status: string;
+  payments: { amount: string; paidAt: string; status: string; method: string }[];
+}
 export interface EqubActivationReadiness { positionCount: number; maximumPositions?: number; ready: boolean; reasons: string[] }
 export interface EqubCycle {
   equbCycleId: string;
@@ -44,4 +79,118 @@ export interface EqubCycle {
   startsOn?: string;
   endsOn?: string;
   snapshot: { versionNo: number; rules: EqubRules };
+}
+
+export interface EqubCycleOverview {
+  cycle: Pick<EqubCycle, "equbCycleId" | "name" | "lifecycleStatus" | "startsOn" | "endsOn" | "equbTemplateId" | "snapshot">;
+  participants: { people: number; positions: number };
+  contributions: { expectedAmount: string; collectedAmount: string; outstandingAmount: string; missedCount: number; currency: string };
+  payouts: { authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string; currency: string };
+  expenses: { count: number; amount: string; currency: string };
+  reconciliation: { latestStatus?: string; discrepancyAmount?: string };
+  recentActivities: { action: string; occurredAt: string; resourceType?: string }[];
+}
+
+// Payout and Spinner Types
+export type PayoutStatus = "NO_WINNER" | "SELECTED" | "AUTHORIZED" | "FULFILLED" | "REJECTED";
+export type SelectionMethod = "RANDOM_DRAW" | "AGREED_ORDER" | "ROTATION";
+export type PaymentMethod = "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY";
+
+export interface EligiblePosition {
+  positionNumber: number;
+  memberId: string;
+  memberName: string;
+  isEligible: boolean;
+  reason?: string;
+}
+
+export interface PayoutWinner {
+  positionNumber: number;
+  memberId: string;
+  memberName: string;
+  selectionMethod: SelectionMethod;
+  selectedAt: string;
+  selectedBy: string;
+}
+
+export interface PayoutAuthorization {
+  authorized: boolean;
+  authorizedBy: string;
+  authorizedAt: string;
+  notes?: string;
+}
+
+export interface PayoutFulfillment {
+  fulfilled: boolean;
+  fulfilledBy: string;
+  fulfilledAt: string;
+  paymentMethod: PaymentMethod;
+  reference?: string;
+  evidence?: string;
+  notes?: string;
+}
+
+export interface CurrentPayout {
+  cycleId: string;
+  period: number;
+  status: PayoutStatus;
+  amount: string;
+  currency: string;
+  winner?: PayoutWinner;
+  authorization?: PayoutAuthorization;
+  fulfillment?: PayoutFulfillment;
+}
+
+export interface PayoutRecord {
+  payoutId: string;
+  cycleId: string;
+  period: number;
+  positionNumber: number;
+  memberId: string;
+  memberName: string;
+  amount: string;
+  currency: string;
+  status: PayoutStatus;
+  winner: PayoutWinner;
+  authorization?: PayoutAuthorization;
+  fulfillment?: PayoutFulfillment;
+}
+
+export interface PayoutConfiguration {
+  selectionMethod: SelectionMethod;
+  payoutLocation?: string;
+  totalPeriods: number;
+  currentPeriod: number;
+  contributionAmount: string;
+  currency: string;
+}
+
+export interface EqubContributionPeriodItem {
+  sessionNo: number;
+  dueDate?: string | null;
+  expectedAmount: string;
+  collectedAmount: string;
+  outstandingAmount: string;
+  missedCount: number;
+  participantsCount: number;
+  status: "UPCOMING" | "DUE" | "OVERDUE" | "COLLECTED" | "PARTIALLY_COLLECTED";
+}
+
+export interface EqubContributionActivity {
+  contributionAmount: string;
+  currency: string;
+  frequencyCode: string;
+  frequencyIntervalDays?: number;
+  totalParticipants: number;
+  turnsTaken: number;
+  remainingParticipants: number;
+  expectedEndPeriod: number;
+  expectedEndDate?: string | null;
+  overallExpectedAmount: string;
+  overallCollectedAmount: string;
+  overallOutstandingAmount: string;
+  overallMissedCount: number;
+  penaltyRules?: string;
+  missedContributionRules?: string;
+  periods: EqubContributionPeriodItem[];
 }

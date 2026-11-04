@@ -1,23 +1,35 @@
 import type { WorkspaceResolution } from "../../../../packages/contracts/src/platform/workspace-resolution.ts";
 import type { SelectedTenantContext, SelectedPlatformContext } from "../../../../packages/contracts/src/platform/selected-context.ts";
+import { getApiOrigin } from "./api-origin.ts";
 
-export type ContextResult<T> = { kind: "ok"; value: T } | { kind: "unauthenticated" } | { kind: "denied" };
+export type ContextResult<T> =
+  | { kind: "ok"; value: T }
+  | { kind: "unauthenticated" }
+  | { kind: "denied" }
+  | { kind: "unavailable"; reason?: string };
 
 // Server-page requests only. Identity is established by the API, never by UI state.
-async function request<T>(path: string, cookie: string, timeoutMs = 30_000): Promise<ContextResult<T>> {
-  const origin = process.env.BIQUEDIR_API_ORIGIN ?? "http://localhost:3000";
-  const response = await fetch(`${origin}${path}`, {
-    headers: { cookie },
-    cache: "no-store",
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (response.status === 401) return { kind: "unauthenticated" };
-  if (response.status === 403 || response.status === 400) return { kind: "denied" };
-  if (!response.ok) {
-    console.error(`Context API request failed with status ${response.status}: ${path}`);
-    throw new Error(`Context service unavailable (${response.status}).`);
+async function request<T>(path: string, cookie: string, timeoutMs = 30_000, retries = 1): Promise<ContextResult<T>> {
+  try {
+    const response = await fetch(`${getApiOrigin()}${path}`, {
+      headers: { cookie },
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.status === 401) return { kind: "unauthenticated" };
+    if (response.status === 403 || response.status === 400) return { kind: "denied" };
+    if (!response.ok) return { kind: "unavailable", reason: `HTTP_${response.status}` };
+    return { kind: "ok", value: (await response.json()) as T };
+  } catch (error) {
+    if (retries > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return request<T>(path, cookie, timeoutMs, retries - 1);
+    }
+    return {
+      kind: "unavailable",
+      reason: error instanceof Error ? error.message : "Service unavailable",
+    };
   }
-  return { kind: "ok", value: await response.json() as T };
 }
 
 export function readWorkspaceResolution(cookie: string) {

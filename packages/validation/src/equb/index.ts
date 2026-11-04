@@ -14,13 +14,23 @@ export const RulesSchema = z.strictObject({
   contributionAmount: amount, currency: z.string().regex(/^[A-Z]{3}$/).default("ETB"),
   frequencyCode: text(80), frequencyIntervalDays: count.optional(),
   expectedTurnCount: count.optional(), durationPeriods: count.optional(), memberCapacity: count.optional(),
-  allowMultiplePositions: z.boolean().optional(),
-  sessionSchedule: text(500).optional(), venue: text(300).optional(), selectionMethod: text(80),
-  paymentMethods: z.array(text(80)).min(1).max(10).refine(values => new Set(values).size === values.length),
+  allowMultiplePositions: z.boolean().default(true),
+  sessionSchedule: text(500).optional(), venue: text(300).optional(), selectionMethod: text(80).optional(),
+  paymentMethods: z.array(text(80)).min(1).max(10).refine(values => new Set(values).size === values.length).optional(),
   eligibilityRules: text(1000).optional(), missedContributionRules: text(1000).optional(), penalties: text(1000).optional(),
   drawOrderRules: text(1000).optional(), payoutConditions: text(1000).optional(), hospitalityContribution: amount.optional(),
   cycleCompletionRules: text(1000).optional(),
-}).refine(value => value.expectedTurnCount !== undefined || value.durationPeriods !== undefined, { message: "Duration or expected turns is required." });
+}).superRefine((value, context) => {
+  if (value.expectedTurnCount === undefined && value.durationPeriods === undefined) {
+    context.addIssue({ code: "custom", path: ["durationPeriods"], message: "Duration or expected turns is required." });
+  }
+  if (value.frequencyCode === "CUSTOM" && value.frequencyIntervalDays === undefined) {
+    context.addIssue({ code: "custom", path: ["frequencyIntervalDays"], message: "A custom frequency requires an interval in days." });
+  }
+  if (value.frequencyCode !== "CUSTOM" && value.frequencyIntervalDays !== undefined) {
+    context.addIssue({ code: "custom", path: ["frequencyIntervalDays"], message: "An interval is only used with a custom frequency." });
+  }
+});
 export const CreateWorkspaceSchema = z.strictObject({
   name: workspaceName,
   profile: ProfileSchema.extend({ administrator: WorkspaceAdministratorSchema }),
@@ -33,5 +43,26 @@ export const CreateCycleSchema = z.strictObject({
 export const ConfigureCycleSchema = z.strictObject({ rules: RulesSchema });
 export const ReadyCycleSchema = z.strictObject({});
 export const EnrollParticipationSchema = z.strictObject({ personId: z.uuid(), participationNo: count });
+export const AssignParticipationPositionSchema = z.strictObject({ participationNo: count });
 export const ActivateCycleSchema = z.strictObject({});
 export const PageSchema = z.strictObject({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.uuid().optional() });
+export const ParticipantDirectorySchema = z.strictObject({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  search: z.string().trim().max(120).default(""),
+  status: z.enum(["ALL", "ACTIVE", "WITHDRAWN"]).default("ALL"),
+  payoutStatus: z.enum(["ALL", "NOT_SCHEDULED", "ORDER_ASSIGNED", "AUTHORIZED", "PARTIALLY_PAID", "PAID"]).default("ALL"),
+});
+
+export const UpdateParticipantProfileSchema = z.strictObject({
+  name: text(200),
+  phone: z.string().trim().max(40).nullable().optional(),
+  email: z.string().trim().email().max(120).or(z.literal("")).nullable().optional(),
+  role: z.string().trim().max(50).nullable().optional(),
+});
+
+export const UpdateContributionSettingsSchema = z.strictObject({
+  contributionAmount: amount,
+  frequencyCode: text(80),
+  frequencyIntervalDays: count.optional(),
+});

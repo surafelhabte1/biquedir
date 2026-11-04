@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import type { TenantSetting, TenantSettingKey, TenantSettings } from "../../../../../packages/contracts/src/platform/tenant-settings";
-import { Button, Field, Input, Notice, SectionCard } from "../../components/ui";
+import { Button, Field, Input, Notice, SectionCard, Select } from "../../components/ui";
 
-const labels: Record<TenantSettingKey, string> = { name: "Tenant name", description: "Description", contactInformation: "Contact information", locale: "Default locale", timezone: "Default time zone" };
-const hints: Record<TenantSettingKey, string> = {
-  name: "The name shown to users in this tenant.",
-  description: "A short description of the organization.",
-  contactInformation: "Contact details for this organization. Enter the details you want users to see.",
-  locale: "A language tag such as en-ET.",
-  timezone: "An IANA time zone such as Africa/Addis_Ababa.",
+type SettingGroup = { title: string; keys: TenantSettingKey[] };
+const labels: Record<TenantSettingKey, string> = {
+  name: "Tenant name", description: "Description", membershipRules: "Membership rules",
+  contributionRules: "Contribution rules", penaltyRules: "Penalty rules", meetingRequirements: "Meeting requirements",
+  benefitRules: "Benefit rules", contributionDefaults: "Default contribution amount", roundDefaults: "Round defaults",
+  payoutRules: "Payout order", expenseRules: "Expense rules", missedContributionRules: "Missed-contribution rules",
 };
+const profileGroup: SettingGroup = { title: "Tenant information", keys: ["name", "description"] };
 
 export function TenantSettingsWorkflow({ initial }: { initial: TenantSettings }) {
   const [settings, setSettings] = useState(initial.settings);
@@ -22,28 +22,45 @@ export function TenantSettingsWorkflow({ initial }: { initial: TenantSettings })
   async function save(setting: TenantSetting) {
     setBusy(setting.key); setMessage(null);
     try {
-      const response = await fetch(`/api/platform/tenants/${encodeURIComponent(initial.tenantId)}/settings`, { method: "PATCH", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: setting.key, value: values[setting.key] }) });
-      if (!response.ok) {
-        const text = response.status === 401 ? "Your session has ended. Sign in again." : response.status === 403 ? "You don't have permission to manage tenant settings." : "We couldn't save this setting. Check its value and try again.";
-        throw new Error(text);
-      }
+      const response = await fetch(`/api/platform/tenants/${encodeURIComponent(initial.tenantId)}/settings`, {
+        method: "PATCH", credentials: "same-origin", cache: "no-store",
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ key: setting.key, value: values[setting.key] }),
+      });
+      if (!response.ok) throw new Error(response.status === 401 ? "Your session has ended. Sign in again." : response.status === 403 ? "You don't have permission to manage this tenant's settings." : "We couldn't save this setting.");
       const saved = await response.json() as TenantSetting & { changed: boolean };
       setSettings(current => current.map(item => item.key === saved.key ? saved : item));
-      setValues(current => ({ ...current, [saved.key]: saved.value }));
-      setMessage({ tone: "success", text: `${labels[saved.key]} saved.` });
-    } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : "We couldn't save this setting." });
-    } finally { setBusy(null); }
+      setValues(current => ({ ...current, [saved.key]: String(saved.value) }));
+      setMessage({ tone: "success", text: "Saved." });
+    } catch (error) { setMessage({ tone: "error", text: error instanceof Error ? error.message : "We couldn't save this setting." }); }
+    finally { setBusy(null); }
   }
 
-  return <div className="ui-stack"><h1>Tenant settings</h1><SectionCard title="Tenant settings" description="Manage the settings that identify and localize this tenant. Changes take effect after they are saved.">
+  function renderGroup(group: SettingGroup) {
+    return <SectionCard key={group.title} title={group.title}>
+      <div className="ui-stack">{group.keys.map(key => {
+        const setting = settings.find(item => item.key === key);
+        if (!setting) return null;
+        const isProfile = (profileGroup.keys as TenantSettingKey[]).includes(key);
+        const value = values[key] ?? "";
+        return <section className="tenant-setting" key={key}>
+          <Field id={`tenant-setting-${key}`} label={labels[key]} optional={key !== "name"}>
+            {key === "contributionDefaults" || key === "contributionRules"
+              ? <Input type="number" min="0.01" step="0.01" inputMode="decimal" value={value} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} disabled={busy !== null} />
+              : key === "payoutRules"
+                ? <Select value={value || "AGREED_ORDER"} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} disabled={busy !== null}><option value="AGREED_ORDER">Agreed order</option><option value="RANDOM_DRAW">Random draw</option></Select>
+                : isProfile
+                  ? <Input value={value} maxLength={key === "name" ? 200 : 2000} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} disabled={busy !== null} />
+                  : <textarea className="ui-control tenant-setting-textarea" rows={3} maxLength={4000} value={value} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} disabled={busy !== null} />}
+          </Field>
+          <div className="ui-actions"><Button type="button" disabled={busy !== null || value === String(setting.value)} onClick={() => void save(setting)}>{busy === key ? "Saving…" : "Save"}</Button></div>
+        </section>;
+      })}</div>
+    </SectionCard>;
+  }
+
+  return <div className="ui-stack">
+    <h1>{initial.product} tenant settings</h1>
     {message && <Notice tone={message.tone}>{message.text}</Notice>}
-    <div className="ui-stack">{settings.map(setting => <section className="tenant-setting" key={setting.key}>
-      <Field id={`tenant-setting-${setting.key}`} label={labels[setting.key]} hint={hints[setting.key]} optional={setting.key === "description" || setting.key === "contactInformation"}>
-        <Input value={values[setting.key]} maxLength={setting.key === "name" ? 200 : setting.key === "description" ? 2000 : setting.key === "contactInformation" ? 500 : setting.key === "locale" ? 35 : 100} onChange={event => setValues(current => ({ ...current, [setting.key]: event.target.value }))} disabled={busy !== null} />
-      </Field>
-      <div className="ui-actions"><Button type="button" disabled={busy !== null || values[setting.key].trim() === setting.value} onClick={() => void save(setting)}>{busy === setting.key ? "Saving…" : "Save"}</Button></div>
-      <p className="ui-help">{setting.updatedBy ? `Last updated by ${setting.updatedBy} at ${setting.updatedAt} (UTC).` : "No change history yet."}</p>
-    </section>)}</div>
-  </SectionCard></div>;
+    {renderGroup(profileGroup)}
+  </div>;
 }

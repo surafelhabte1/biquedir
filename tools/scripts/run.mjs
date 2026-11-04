@@ -1,3 +1,23 @@
+async function runDev(target) {
+  if (target === 'all' || target === 'both') {
+    const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+    const api = spawn(pnpmCmd, ['--filter', '@biquedir/api', 'dev'], { cwd: root, stdio: 'inherit', shell: true });
+    const web = spawn(pnpmCmd, ['--filter', '@biquedir/web', 'dev'], { cwd: root, stdio: 'inherit', shell: true });
+    const kill = () => {
+      try { api.kill(); } catch {}
+      try { web.kill(); } catch {}
+    };
+    process.on('SIGINT', () => { kill(); process.exit(0); });
+    process.on('SIGTERM', () => { kill(); process.exit(0); });
+    process.on('exit', kill);
+    await new Promise(() => {});
+    return;
+  }
+  const packages = { api: '@biquedir/api', web: '@biquedir/web', mobile: 'mobile' };
+  if (!packages[target]) throw Error('Expected api, web, or mobile');
+  if (target === 'web') runWeb('dev');
+  else pnpm(['--filter', packages[target], 'dev']);
+}
 import { spawnSync, spawn } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -28,6 +48,16 @@ function assertDisposable() {
 function sql(text, vars = []) {
   assertDisposable();
   return run('docker', ['exec', '-i', process.env.BIQUEDIR_TEST_CONTAINER, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', 'biquedir', '-d', 'biquedir_handover', ...vars], {input: text, stdio: ['pipe','inherit','inherit']});
+}
+function runWeb(mode) {
+  const args=[resolve(root,'apps/web/node_modules/next/dist/bin/next'),mode];
+  if(mode==='dev') args.push('--webpack');
+  const env={...process.env};
+  env.NODE_ENV=mode==='dev' ? 'development' : 'production';
+  if(mode==='dev' || mode==='start') env.PORT=readPort('WEB_PORT');
+  const result=spawnSync(process.execPath,args,{cwd:resolve(root,'apps/web'),env,stdio:'inherit',windowsHide:true});
+  if(result.error) throw result.error;
+  if(result.status!==0) throw Error(`Next.js ${mode} failed (${result.status}).`);
 }
 const sqlFile = (path, vars) => sql(readFileSync(resolve(root, path), 'utf8'), vars);
 async function suite() {
@@ -76,11 +106,11 @@ async function startup() {
     throw Error(`Startup timeout: ${url}`);
   };
   try {
-    const api=start('apps/api',['--import','tsx','src/main.ts'],{PORT:'3210',BETTER_AUTH_URL:'http://localhost:3210'});
+    const api=start('apps/api',['--import','tsx','src/main.ts'],{API_PORT:'3210',API_ORIGIN:'http://localhost:3210',WEB_ORIGIN:'http://localhost:3211'});
     await wait('http://localhost:3210/api/auth/get-session',api);
     const { createRequire } = await import('node:module');
     const req=createRequire(resolve(root,'apps/web/package.json'));
-    const web=start('apps/web',[req.resolve('next/dist/bin/next'),'start','--port','3211'],{BIQUEDIR_API_ORIGIN:'http://localhost:3210',NODE_ENV:'production'});
+    const web=start('apps/web',[req.resolve('next/dist/bin/next'),'start','--port','3211'],{API_ORIGIN:'http://localhost:3210',WEB_ORIGIN:'http://localhost:3211',NODE_ENV:'production'});
     await wait('http://localhost:3211/login',web);
     console.log('[PASS] API auth endpoint and production frontend login startup');
   } finally {
@@ -105,8 +135,9 @@ async function disposable() {
     process.env.DIRECT_URL=`postgresql://biquedir:${password}@127.0.0.1:${port}/biquedir_handover`;
     process.env.DATABASE_URL=`postgresql://biquedir_app:${password}@127.0.0.1:${port}/biquedir_handover`;
     process.env.BETTER_AUTH_SECRET=randomBytes(32).toString('hex');
-    process.env.BETTER_AUTH_URL='http://localhost:3000';
-    process.env.BETTER_AUTH_TRUSTED_WEB_ORIGIN='http://localhost:3001';
+    process.env.API_ORIGIN='http://localhost:3000';
+    process.env.WEB_ORIGIN='http://localhost:3001';
+    process.env.API_PORT='3000';
     process.env.NODE_ENV='development';
     sql(`CREATE ROLE biquedir_app LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;`);
     await suite();
@@ -122,10 +153,21 @@ try {
   else if(mode==='unit') {
     pnpm(['--filter','@biquedir/web','test']);
     run(process.execPath,['--experimental-strip-types','packages/validation/test/shared-validation-verification.mjs']);
+    run(process.execPath,['--experimental-strip-types','packages/validation/test/tenant-settings-verification.mjs']);
   } else if(mode==='dev') {
+    await runDev(process.argv[3] ?? 'all');
+  } else if(mode==='start' || mode==='build') {
     const target=process.argv[3];
-    const packages={api:'@biquedir/api',web:'@biquedir/web',mobile:'mobile'};
-    if(!packages[target]) throw Error('Expected api, web, or mobile');
-    pnpm(['--filter',packages[target],'dev']);
+    if(target!=='web') throw Error(`Expected web target for ${mode}.`);
+    runWeb(mode);
   } else throw Error(`Unknown command: ${mode}`);
 } catch(error) { console.error(error); process.exitCode=1; }
+
+function readPort(name) {
+  const value=process.env[name];
+  const port=Number(value);
+  if(!value || !Number.isInteger(port) || port<1 || port>65535) {
+    throw Error(`${name} must be an integer between 1 and 65535.`);
+  }
+  return String(port);
+}

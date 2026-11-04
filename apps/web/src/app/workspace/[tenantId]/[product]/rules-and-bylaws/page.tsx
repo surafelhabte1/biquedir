@@ -8,6 +8,7 @@ import {
 import {
   AccessDenied,
   ContextLanding,
+  ServiceUnavailable,
 } from "../../../../../features/workspace/context-view";
 import { loadEdirPage } from "../../../../../features/edir/page-data";
 import { BylawWorkflow } from "../../../../../features/edir/bylaw-workflow";
@@ -26,8 +27,11 @@ export default async function BylawsPage({
   const context = await readTenantContext(cookie, tenantId, "EDIR");
   if (context.kind === "unauthenticated") redirect("/login");
   if (context.kind === "denied") return <AccessDenied />;
+  if (context.kind === "unavailable") return <ServiceUnavailable />;
   const discovery = await readWorkspaceResolution(cookie);
   if (discovery.kind === "unauthenticated") redirect("/login");
+  if (discovery.kind === "denied") return <AccessDenied />;
+  if (discovery.kind === "unavailable") return <ServiceUnavailable />;
   const data = await loadEdirPage(cookie, context.value.tenantId, requested);
   return (
     <ContextLanding

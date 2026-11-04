@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Param,
   Post,
+  Put,
   Query,
   Req,
 } from "@nestjs/common";
@@ -84,6 +86,16 @@ export class EqubWorkspaceController {
   ) {
     return this.service.readCycle(fromNodeHeaders(r.headers), t, w, c);
   }
+  @Get(":workspaceId/cycles/:cycleId/overview")
+  @Header("Cache-Control", "no-store")
+  cycleOverview(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.cycleOverview(fromNodeHeaders(r.headers), t, w, c);
+  }
   @Post(":workspaceId/cycles/:cycleId/configuration")
   @Header("Cache-Control", "no-store")
   configure(
@@ -135,6 +147,73 @@ export class EqubWorkspaceController {
       p,
     );
   }
+  @Get(":workspaceId/cycles/:cycleId/contributions/activity")
+  @Header("Cache-Control", "no-store")
+  cycleContributionActivity(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.getCycleContributionActivity(fromNodeHeaders(r.headers), t, w, c);
+  }
+  @Put(":workspaceId/cycles/:cycleId/contributions/settings")
+  @Header("Cache-Control", "no-store")
+  updateContributionSettings(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.updateContributionSettings(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+  @Get(":workspaceId/cycles/:cycleId/participants/:participationId/contributions")
+  @Header("Cache-Control", "no-store")
+  participantContributions(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+  ) {
+    return this.service.participantContributionHistory(fromNodeHeaders(r.headers), t, w, c, p);
+  }
+  @Put(":workspaceId/cycles/:cycleId/participants/:participationId/position")
+  @Header("Cache-Control", "no-store")
+  updateParticipantPosition(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.updateParticipantPosition(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
+  @Put(":workspaceId/cycles/:cycleId/participants/:participationId/profile")
+  @Header("Cache-Control", "no-store")
+  updateParticipantProfile(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.updateParticipantProfile(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
+  @Delete(":workspaceId/cycles/:cycleId/participants/:participationId")
+  @Header("Cache-Control", "no-store")
+  deactivateParticipant(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+  ) {
+    return this.service.deactivateParticipant(fromNodeHeaders(r.headers), t, w, c, p);
+  }
   @Post(":workspaceId/cycles/:cycleId/participants")
   @Header("Cache-Control", "no-store")
   enroll(
@@ -171,5 +250,76 @@ export class EqubWorkspaceController {
     @Body() b: unknown,
   ) {
     return this.service.activate(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+  
+  // Payout endpoints
+  @Get(":workspaceId/cycles/:cycleId/payouts/current")
+  @Header("Cache-Control", "no-store")
+  currentPayout(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.currentPayout(fromNodeHeaders(r.headers), t, w, c);
+  }
+  
+  @Get(":workspaceId/cycles/:cycleId/payouts/history")
+  @Header("Cache-Control", "no-store")
+  payoutHistory(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Query() q: unknown,
+  ) {
+    return this.service.payoutHistory(fromNodeHeaders(r.headers), t, w, c, q);
+  }
+  
+  @Get(":workspaceId/cycles/:cycleId/payouts/eligible-positions")
+  @Header("Cache-Control", "no-store")
+  eligiblePositions(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.eligiblePositions(fromNodeHeaders(r.headers), t, w, c);
+  }
+  
+  @Post(":workspaceId/cycles/:cycleId/payouts/select-winner")
+  @Header("Cache-Control", "no-store")
+  selectWinner(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.selectWinner(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+  
+  @Post(":workspaceId/cycles/:cycleId/payouts/authorize")
+  @Header("Cache-Control", "no-store")
+  authorizePayout(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.authorizePayout(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+  
+  @Post(":workspaceId/cycles/:cycleId/payouts/fulfill")
+  @Header("Cache-Control", "no-store")
+  fulfillPayout(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.fulfillPayout(fromNodeHeaders(r.headers), t, w, c, b);
   }
 }
