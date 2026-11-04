@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { EdirValidation } from "@biquedir/validation";
+import { Prisma } from "@biquedir/database";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "./edir-operation.js";
 import {
@@ -8,6 +9,7 @@ import {
 } from "../rules/registration-rules.js";
 import { Authorization, Permissions } from "@biquedir/auth";
 import { hasWorkspaceCapacity } from "./workspace-capacity.js";
+import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 export class EdirWorkspaceService {
   availableActions(headers: Headers, tenant: string, query: unknown) {
     return edirOperation(
@@ -30,6 +32,7 @@ export class EdirWorkspaceService {
           configure: false,
           readMembers: false,
           register: false,
+          updateMembers: false,
           findPerson: false,
           createPerson: false,
         };
@@ -39,6 +42,7 @@ export class EdirWorkspaceService {
           ["configure", "EDIR_RULES_CONFIGURE", true],
           ["readMembers", "EDIR_MEMBERSHIP_READ", true],
           ["register", "EDIR_MEMBERSHIP_CREATE", true],
+          ["updateMembers", "EDIR_MEMBERSHIP_UPDATE", true],
           ["findPerson", "PERSON_READ", false],
           ["createPerson", "PERSON_CREATE", false],
           ["readFamily", "EDIR_FAMILY_READ", true],
@@ -89,6 +93,7 @@ export class EdirWorkspaceService {
         });
         const workspaces: EdirContracts.Workspace[] = [];
         for (const row of rows.slice(0, 20)) {
+          const parsedProfile = EdirValidation.WorkspaceProfileSchema.safeParse(row.profileJson);
           const rule = await effectiveRules(
             tx,
             tenantId,
@@ -98,7 +103,9 @@ export class EdirWorkspaceService {
           workspaces.push({
             workspaceId: row.edirWorkspaceId,
             name: row.name,
+            organizationCode: row.organizationCode ?? undefined,
             status: row.status,
+            profile: parsedProfile.success ? parsedProfile.data : {},
             rule: rule
               ? {
                   version: rule.versionNo,
@@ -122,19 +129,28 @@ export class EdirWorkspaceService {
       undefined,
       async (tx, actor, tenantId, now) => {
         const parsed = EdirValidation.WorkspaceCreate.safeParse(body);
-        if (!parsed.success) throw new BadRequestException();
+        if (!parsed.success) {
+          throw new BadRequestException("EDIR and admin names must be 2–200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.");
+        }
         // Transaction-local lock serializes all creation requests for this tenant.
         // A hash collision only causes extra serialization, never extra authority.
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"EDIR_WORKSPACE:" + tenantId}, 0))::text`;
         if (!(await hasWorkspaceCapacity(tx, tenantId, now)))
           throw new ConflictException("EDIR workspace capacity exhausted.");
+        const organizationCode = await generateOrganizationCode(tx, "EDIR");
         const row = await tx.edirWorkspace.create({
           data: {
             tenantId,
             name: parsed.data.name,
+            organizationCode,
             status: "SETUP",
-            profileJson: {},
+            profileJson: parsed.data.profile,
           },
+        }).catch((error: unknown) => {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            throw new ConflictException("An EDIR with this name or administrator phone number already exists.");
+          }
+          throw error;
         });
         await audit(
           tx,
@@ -147,7 +163,9 @@ export class EdirWorkspaceService {
         return {
           workspaceId: row.edirWorkspaceId,
           name: row.name,
+          organizationCode: row.organizationCode ?? undefined,
           status: row.status,
+          profile: parsed.data.profile,
           rule: null,
         };
       },

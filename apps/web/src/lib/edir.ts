@@ -6,12 +6,16 @@ export type Operation =
   | "configure"
   | "members"
   | "member"
+  | "memberForUpdate"
   | "lookup"
   | "person"
+  | "memberPerson"
   | "register"
+  | "updateMember"
   | "family"
   | "familyDetail"
   | "familyCreate"
+  | "familyStatus"
   | "familyEnd"
   | "bylaws"
   | "bylawDetail"
@@ -29,8 +33,9 @@ export async function requestEdir(
   workspace: string,
   input: unknown,
 ): Promise<ActionResult> {
+  let phase = "tenant authorization";
   try {
-    const context = await readTenantContext(cookie, tenant, "EDIR");
+    const context = await readTenantContext(cookie, tenant, "EDIR", 10_000);
     if (context.kind !== "ok")
       return {
         ok: false,
@@ -45,6 +50,7 @@ export async function requestEdir(
       after?: string;
       body?: unknown;
     } | null;
+    const memberInput = input as { membershipId?: string; body?: unknown } | null;
     const bylawInput = input as {
       bylawVersionId?: string;
       before?: string;
@@ -83,11 +89,20 @@ export async function requestEdir(
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
         method: "GET",
       },
+      memberForUpdate: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}/edit`,
+        method: "GET",
+      },
       lookup: { path: `${person}/lookup`, method: "POST" },
       person: { path: person, method: "POST" },
+      memberPerson: { path: `${person}/edir-member`, method: "POST" },
       register: {
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships`,
         method: "POST",
+      },
+      updateMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
+        method: "PATCH",
       },
       family: {
         path: `${family}?limit=20${familyInput?.after ? `&after=${encodeURIComponent(familyInput.after)}` : ""}`,
@@ -98,6 +113,10 @@ export async function requestEdir(
         method: "GET",
       },
       familyCreate: { path: family, method: "POST" },
+      familyStatus: {
+        path: `${family}/${encodeURIComponent(familyInput?.relationshipId ?? "")}/status`,
+        method: "PATCH",
+      },
       familyEnd: {
         path: `${family}/${encodeURIComponent(familyInput?.relationshipId ?? "")}/end`,
         method: "POST",
@@ -106,30 +125,42 @@ export async function requestEdir(
     if (!Object.hasOwn(routes, operation))
       return { ok: false, message: "Invalid operation." };
     const route = routes[operation];
+    phase = operation === "memberPerson" ? "member details creation" : `${operation} API request`;
     const response = await fetch(
       `${getApiOrigin()}${route.path}`,
       {
         method: route.method,
         headers: { cookie, "content-type": "application/json" },
         cache: "no-store",
-        ...(route.method === "POST"
+        signal: AbortSignal.timeout(30_000),
+        ...(route.method === "POST" || route.method === "PATCH"
           ? {
               body: JSON.stringify(
                 operation.startsWith("bylaw")
                   ? bylawInput?.body
-                  : operation === "familyCreate" || operation === "familyEnd"
+                  : operation === "familyCreate" || operation === "familyStatus" || operation === "familyEnd"
                     ? familyInput?.body
-                    : input,
+                    : operation === "updateMember"
+                      ? memberInput?.body
+                      : input,
               ),
             }
           : {}),
       },
     );
     if (response.ok) return { ok: true, value: await response.json() };
+    const responseBody = await response.json().catch(() => null) as { message?: unknown } | null;
+    const validationMessage = typeof responseBody?.message === "string" && responseBody.message !== "Bad Request"
+      ? responseBody.message
+      : undefined;
     const conflict = operation.startsWith("family")
       ? "This relationship may overlap an existing period, have already ended, or be unavailable for this member. Refresh and check the family register."
       : operation === "establish"
         ? "Your organization's Edir workspace capacity is full. Refresh to use an existing Edir or contact your administrator."
+        : operation === "updateMember"
+          ? "A person with this identifier is already recorded in your organization. Check the member's identifier and try again."
+        : operation === "memberPerson"
+          ? "This identifier is already attached to a person with different details. Check the identifier or ask your administrator to review the existing record."
         : operation === "person"
           ? "A person with this identifier is already recorded. Search existing people before creating another."
           : operation === "register"
@@ -141,16 +172,38 @@ export async function requestEdir(
         : response.status === 403
           ? "You don't have access to this action. Contact your organization administrator."
           : response.status === 404
-            ? "The requested record is unavailable."
+            ? operation === "memberPerson"
+              ? "The member creation endpoint is not available in the running API. Restart the API server and try again."
+              : operation === "familyStatus"
+                ? "Family status updates are not available in the running API. Restart the API server and try again."
+              : operation === "register"
+                ? "The member details could not be found in this organization. Refresh and try again."
+                : "The requested record is unavailable."
             : response.status === 400
-              ? "Check the required fields and dates."
+              ? operation === "establish" && validationMessage
+                ? validationMessage
+                : operation === "updateMember" && validationMessage
+                  ? validationMessage
+                : "Check the required fields and dates."
               : response.status === 409
                 ? operation.startsWith("bylaw")
                   ? "A draft already exists, this version has changed or is adopted, or the amendment date conflicts. Reload the recorded versions before continuing."
+                  : operation === "register" && validationMessage
+                    ? validationMessage
+                  : operation.startsWith("family") && validationMessage
+                    ? validationMessage
                   : conflict
                 : "The service is unavailable. Please try again.";
     return { ok: false, message };
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      return {
+        ok: false,
+        message: phase === "tenant authorization"
+          ? "EDIR tenant authorization did not respond within 10 seconds. Check the API and PostgreSQL, then try again."
+          : `${phase} did not respond within 30 seconds. Check the API and PostgreSQL, then try again.`,
+      };
+    }
     return {
       ok: false,
       message: "The service is unavailable. Please try again.",

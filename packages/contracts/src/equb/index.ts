@@ -24,8 +24,14 @@ export interface EqubRules {
 export interface EqubWorkspace {
   equbWorkspaceId: string;
   name: string;
+  organizationCode?: string;
   status: string;
-  profile: { venue?: string; sessionSchedule?: string; description?: string };
+  profile: {
+    venue?: string;
+    sessionSchedule?: string;
+    description?: string;
+    administrator?: { name: string; phone: string };
+  };
   allowedActions?: string[];
 }
 export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }

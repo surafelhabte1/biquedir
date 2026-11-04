@@ -1,14 +1,26 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, DirectoryTable, DirectoryToolbar, EmptyState, Field, Input, LoadingState, Notice, Select, StatusBadge } from "../../components/ui";
+import { Button, DirectoryTable, DirectoryToolbar, EmptyState, LoadingState, Notice, StatusBadge, WorkspaceSetupFields } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
+import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
 
 type Product = "EDIR" | "EQUB";
-type Tenant = { tenantId: string; name: string; tenantCode: string; canCreate: boolean; capacity: number | null; workspaceCount: number };
-type Workspace = { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; status: string; createdAt: string };
-type Directory = { tenants: Tenant[]; workspaces: Workspace[] };
+type Tenant = { tenantId: string; name: string; tenantCode: string; canCreate: boolean };
+type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorName?: string; administratorPhone?: string; registrationRequest?: boolean };
+type RegistrationRequest = { id: string; name: string; description?: string; administratorName: string; administratorPhone: string; status: "PENDING"; submittedAt: string };
+type Directory = { tenants: Tenant[]; workspaces: Workspace[]; registrationRequests: RegistrationRequest[] };
+
+function parseDirectory(value: unknown): Directory {
+  if (!value || typeof value !== "object") throw new Error("The platform directory response is invalid.");
+  const directory = value as Partial<Directory>;
+  return {
+    tenants: Array.isArray(directory.tenants) ? directory.tenants : [],
+    workspaces: Array.isArray(directory.workspaces) ? directory.workspaces : [],
+    registrationRequests: Array.isArray(directory.registrationRequests) ? directory.registrationRequests : [],
+  };
+}
 
 async function readError(response: Response) {
   const payload = await response.json().catch(() => null) as { message?: string } | null;
@@ -18,20 +30,14 @@ async function readError(response: Response) {
 }
 
 export function PlatformWorkspaceManager({ product }: { product: Product }) {
-  const [directory, setDirectory] = useState<Directory>({ tenants: [], workspaces: [] });
+  const [directory, setDirectory] = useState<Directory>({ tenants: [], workspaces: [], registrationRequests: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace | null>(null);
   const [tenantId, setTenantId] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [venue, setVenue] = useState("");
-  const [sessionSchedule, setSessionSchedule] = useState("");
-  const [capacityOpen, setCapacityOpen] = useState(false);
-  const [capacityBusy, setCapacityBusy] = useState(false);
-  const [capacityTenantId, setCapacityTenantId] = useState("");
-  const [capacityValue, setCapacityValue] = useState("");
+  const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [tenantFilter, setTenantFilter] = useState("ALL");
@@ -44,7 +50,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     try {
       const response = await fetch(`/api/platform/workspaces/${product}`, { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error(await readError(response));
-      setDirectory(await response.json() as Directory);
+      setDirectory(parseDirectory(await response.json()));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load the workspace directory.");
     } finally {
@@ -55,54 +61,36 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   useEffect(() => { void load(); }, [product]);
 
   function openCreate() {
-    const firstAvailable = directory.tenants.find((tenant) => tenant.canCreate);
-    setTenantId(firstAvailable?.tenantId ?? "");
-    setName(""); setDescription(""); setVenue(""); setSessionSchedule("");
+    const filteredTenant = tenantFilter !== "ALL"
+      ? directory.tenants.find((tenant) => tenant.tenantId === tenantFilter)
+      : undefined;
+    setTenantId(filteredTenant?.tenantId ?? directory.tenants[0]?.tenantId ?? "");
+    setCreateErrors({});
     setError(""); setDialogOpen(true);
-  }
-
-  function openCapacity() {
-    const tenant = directory.tenants[0];
-    setCapacityTenantId(tenant?.tenantId ?? "");
-    setCapacityValue(String(tenant?.capacity ?? tenant?.workspaceCount ?? 0));
-    setError(""); setCapacityOpen(true);
-  }
-
-  async function saveCapacity(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const capacity = Number(capacityValue);
-    if (!capacityTenantId || !capacityValue.trim() || !Number.isSafeInteger(capacity)) return;
-    setCapacityBusy(true); setError("");
-    try {
-      const response = await fetch(`/api/platform/workspaces/EDIR/entitlements/${encodeURIComponent(capacityTenantId)}`, {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ capacity }),
-      });
-      if (!response.ok) throw new Error(await readError(response));
-      setCapacityOpen(false);
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to update EDIR workspace capacity.");
-    } finally {
-      setCapacityBusy(false);
-    }
   }
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!tenantId || !name.trim()) return;
+    const form = event.currentTarget;
+    const invalid = workspaceFormErrors(product, workspaceFormValues(new FormData(form)));
+    setCreateErrors(invalid);
+    if (Object.keys(invalid).length) {
+      form.querySelector<HTMLElement>(`[name="${Object.keys(invalid)[0]}"]`)?.focus();
+      return;
+    }
+    const setup = workspaceFormPayload(new FormData(form));
+    if (!tenantId) return;
     setBusy(true); setError("");
     try {
       const response = await fetch(`/api/platform/workspaces/${product}`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tenantId, name: name.trim(), description, venue, sessionSchedule }),
+        body: JSON.stringify({ tenantId, ...setup }),
       });
       if (!response.ok) throw new Error(await readError(response));
       setDialogOpen(false);
+      setPage(1);
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Unable to create the ${product} workspace.`);
@@ -111,101 +99,187 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     }
   }
 
-  const canCreate = directory.tenants.some((tenant) => tenant.canCreate);
-  const matchingWorkspaces = directory.workspaces.filter((workspace) => {
+  async function approveRegistrationRequest(request: Workspace) {
+    if (!request.registrationRequest) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/platform/workspaces/${product}/registrations/${request.id}/approve`, {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      setSelectedWorkspace(null);
+      setPage(1);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Unable to approve the ${product} registration.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeRegistrationStatus(request: Workspace, status: "REJECTED") {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/platform/workspaces/${product}/registrations/${request.id}/status`, {
+        method: "PATCH", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      setSelectedWorkspace(null); setPage(1); await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Unable to reject the ${product} registration.`);
+    } finally { setBusy(false); }
+  }
+
+  async function changeWorkspaceStatus(workspace: Workspace, status: "ACTIVE" | "SUSPENDED") {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/platform/workspaces/${product}/workspaces/${encodeURIComponent(workspace.tenantId)}/${encodeURIComponent(workspace.id)}/status`, {
+        method: "PATCH", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      setSelectedWorkspace(null); await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Unable to change the ${product} status.`);
+    } finally { setBusy(false); }
+  }
+
+  async function deleteSelected(workspace: Workspace) {
+    const approved = !workspace.registrationRequest;
+    const message = approved
+      ? `Delete ${workspace.name}? This decommissions the ${product} and blocks its access. Its records are retained for audit.`
+      : `Delete the pending ${product} registration for ${workspace.name}? This cannot be undone.`;
+    if (!window.confirm(message)) return;
+    setBusy(true); setError("");
+    try {
+      const path = workspace.registrationRequest
+        ? `/api/platform/workspaces/${product}/registrations/${encodeURIComponent(workspace.id)}`
+        : `/api/platform/workspaces/${product}/workspaces/${encodeURIComponent(workspace.tenantId)}/${encodeURIComponent(workspace.id)}`;
+      const response = await fetch(path, { method: "DELETE", credentials: "same-origin" });
+      if (!response.ok) throw new Error(await readError(response));
+      setSelectedWorkspace(null); setPage(1); await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Unable to delete the ${product}.`);
+    } finally { setBusy(false); }
+  }
+
+  const canCreate = directory.tenants.length > 0;
+  const tableRows: Workspace[] = [
+    ...directory.workspaces,
+    ...directory.registrationRequests.map((request) => ({
+      id: request.id, tenantId: "", tenantName: "", name: request.name, status: request.status,
+      createdAt: request.submittedAt, description: request.description,
+      administratorName: request.administratorName, administratorPhone: request.administratorPhone,
+      registrationRequest: true,
+    })),
+  ];
+  const matchingWorkspaces = tableRows.filter((workspace) => {
     const query = search.trim().toLocaleLowerCase();
-    const matchesSearch = !query || [workspace.name, workspace.tenantName, workspace.tenantCode].some((value) => value.toLocaleLowerCase().includes(query));
+    const matchesSearch = !query || workspace.name.toLocaleLowerCase().includes(query) || workspace.administratorName?.toLocaleLowerCase().includes(query) || workspace.administratorPhone?.includes(query);
     return matchesSearch && (statusFilter === "ALL" || workspace.status === statusFilter) && (tenantFilter === "ALL" || workspace.tenantId === tenantFilter);
-  });
+  }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const pageCount = Math.max(1, Math.ceil(matchingWorkspaces.length / pageSize));
   const visibleWorkspaces = matchingWorkspaces.slice((page - 1) * pageSize, page * pageSize);
-  const organizationOptions = [...new Map(directory.workspaces.map((workspace) => [workspace.tenantId, workspace.tenantName])).entries()]
+  const tenantOptions = [...new Map(directory.workspaces.map((workspace) => [workspace.tenantId, workspace.tenantName])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }));
-  const statusOptions = [...new Set(directory.workspaces.map((workspace) => workspace.status))]
+  const statusOptions = [...new Set(tableRows.map((workspace) => workspace.status))]
     .sort().map((status) => ({ value: status, label: status.replaceAll("_", " ") }));
   const hasFilters = !!search.trim() || statusFilter !== "ALL" || tenantFilter !== "ALL";
   return (
     <div className="ui-workflow platform-workspace-manager">
       <div className="platform-management-toolbar">
-        {directory.workspaces.length > 0 && <DirectoryToolbar
+        {tableRows.length > 0 && <DirectoryToolbar
           search={search}
           onSearchChange={(value) => { setSearch(value); setPage(1); }}
-          searchPlaceholder={`Search ${product} workspaces`}
+          searchPlaceholder={`Search ${product} names`}
           filters={[
-            { id: "organization", label: "Organization", value: tenantFilter, onChange: (value) => { setTenantFilter(value); setPage(1); }, options: organizationOptions, allLabel: "All organizations" },
+            { id: "tenant", label: "Tenant", value: tenantFilter, onChange: (value) => { setTenantFilter(value); setPage(1); }, options: tenantOptions, allLabel: "All tenants" },
             { id: "status", label: "Status", value: statusFilter, onChange: (value) => { setStatusFilter(value); setPage(1); }, options: statusOptions, allLabel: "All statuses" },
           ]}
           onClearFilters={() => { setStatusFilter("ALL"); setTenantFilter("ALL"); setPage(1); }}
           idPrefix={`platform-${product.toLowerCase()}-directory`}
         />}
-        {product === "EDIR" && directory.tenants.length > 0 && <Button type="button" variant="secondary" disabled={loading} onClick={openCapacity}>Manage capacity</Button>}
         <Button type="button" disabled={!canCreate || loading} onClick={openCreate}>Create {product}</Button>
       </div>
       {error && !dialogOpen && <Notice tone="error">{error}<Button type="button" variant="ghost" onClick={() => void load()}>Retry</Button></Notice>}
-      {loading ? <LoadingState label={`Loading ${product} workspaces...`} /> : error && !dialogOpen ? null : (
+      {loading ? <LoadingState label={`Loading ${product} names...`} /> : error && !dialogOpen ? null : (
         <div className="platform-workspace-list">
-          {directory.workspaces.length ? (
+          {tableRows.length ? (
             matchingWorkspaces.length ? <>
-              <DirectoryTable caption={`${product} workspaces`} pagination={{ currentPage: page, totalPages: pageCount, totalItems: matchingWorkspaces.length, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}>
-                <thead><tr><th scope="col">Workspace</th><th scope="col">Organization</th><th scope="col">Organization code</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead>
-                <tbody>{visibleWorkspaces.map((workspace) => <tr key={`${workspace.tenantId}:${workspace.id}`}>
+              <DirectoryTable caption={`${product} names`} pagination={{ currentPage: page, totalPages: pageCount, totalItems: matchingWorkspaces.length, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}>
+                <thead><tr><th scope="col">{product} name</th><th scope="col">Admin name</th><th scope="col">Admin phone</th><th scope="col">Code</th><th scope="col">Status</th><th scope="col">Submitted / created</th></tr></thead>
+                <tbody>{visibleWorkspaces.map((workspace) => <tr
+                  key={`${workspace.registrationRequest ? "request" : workspace.tenantId}:${workspace.id}`}
+                  className="platform-workspace-row"
+                  tabIndex={0}
+                  aria-label={`View ${workspace.name} details`}
+                  aria-expanded={selectedWorkspace?.id === workspace.id}
+                  onClick={() => setSelectedWorkspace(workspace)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedWorkspace(workspace);
+                    }
+                  }}
+                >
                   <td><strong>{workspace.name}</strong></td>
-                  <td>{workspace.tenantName}</td>
-                  <td>{workspace.tenantCode}</td>
+                  <td>{workspace.administratorName ?? "Not provided"}</td>
+                  <td>{workspace.administratorPhone ?? "Not provided"}</td>
+                  <td>{workspace.organizationCode ?? (workspace.registrationRequest ? "Awaiting approval" : "—")}</td>
                   <td><StatusBadge status={workspace.status} /></td>
                   <td>{formatDate(workspace.createdAt)}</td>
                 </tr>)}</tbody>
               </DirectoryTable>
-            </> : <EmptyState title="No matching workspaces" action={hasFilters && <Button type="button" variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setTenantFilter("ALL"); setPage(1); }}>Clear filters</Button>}>Try changing the search or filter criteria.</EmptyState>
+            </> : <EmptyState title={`No matching ${product} names`} action={hasFilters && <Button type="button" variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setTenantFilter("ALL"); setPage(1); }}>Clear filters</Button>}>Try changing the search or filter criteria.</EmptyState>
           ) : (
-            <EmptyState title={`No ${product} workspaces yet`} action={canCreate && <Button type="button" onClick={openCreate}>Create {product}</Button>}>
-              Create a workspace for an organization with an active {product} entitlement.
+            <EmptyState title={`No ${product} names yet`} action={canCreate && <Button type="button" onClick={openCreate}>Create {product}</Button>}>
+              Create a {product} to get started.
             </EmptyState>
           )}
-          {!directory.tenants.length && <p className="ui-help">No active organization has an enabled {product} entitlement.</p>}
+          {!directory.tenants.length && !tableRows.length && <p className="ui-help">No active {product} entitlement is available.</p>}
         </div>
       )}
-      {dialogOpen && <Dialog title={`Create ${product} workspace`} description="Select an entitled organization and provide the workspace name." busy={busy} onClose={() => setDialogOpen(false)}>
+      {dialogOpen && <Dialog title={`Create ${product}`} description={`A code will be generated automatically. Enter the ${product} name and administrator details.`} busy={busy} onClose={() => setDialogOpen(false)}>
         {error && <Notice tone="error">{error}</Notice>}
         <form noValidate onSubmit={(event) => void create(event)}>
           <fieldset disabled={busy} className="platform-create-form">
-            <Field id="platform-workspace-tenant" label="Organization">
-              <Select required value={tenantId} onChange={(event) => setTenantId(event.target.value)}>
-                <option value="">Choose an organization</option>
-                {directory.tenants.filter((tenant) => tenant.canCreate).map((tenant) => <option key={tenant.tenantId} value={tenant.tenantId}>{tenant.name} ({tenant.tenantCode})</option>)}
-              </Select>
-            </Field>
-            <Field id="platform-workspace-name" label={`${product} name`}>
-              <Input required minLength={2} maxLength={200} value={name} onChange={(event) => setName(event.target.value)} autoFocus />
-            </Field>
-            {product === "EQUB" && <>
-              <Field id="platform-workspace-description" label="Description" optional><Input maxLength={1000} value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
-              <Field id="platform-workspace-venue" label="Venue" optional><Input maxLength={300} value={venue} onChange={(event) => setVenue(event.target.value)} /></Field>
-              <Field id="platform-workspace-session" label="Session schedule" optional><Input maxLength={500} value={sessionSchedule} onChange={(event) => setSessionSchedule(event.target.value)} /></Field>
-            </>}
-            <div className="ui-dialog-footer"><Button type="submit" disabled={busy || !tenantId || name.trim().length < 2}>{busy ? "Creating..." : `Create ${product}`}</Button></div>
+            <WorkspaceSetupFields product={product} idPrefix="platform-workspace" errors={createErrors} disabled={busy} />
+            <div className="ui-dialog-footer"><Button type="submit" disabled={busy || !tenantId}>{busy ? "Creating..." : `Create ${product}`}</Button></div>
           </fieldset>
         </form>
       </Dialog>}
-      {capacityOpen && <Dialog title="Manage EDIR workspace capacity" description="Set the maximum number of EDIR workspaces for an entitled organization." busy={capacityBusy} onClose={() => setCapacityOpen(false)}>
+      {selectedWorkspace && <Dialog
+        title={selectedWorkspace.name}
+        description={selectedWorkspace.registrationRequest ? `${product} registration request` : `${product} details`}
+        busy={busy}
+        placement="right"
+        onClose={() => setSelectedWorkspace(null)}
+      >
         {error && <Notice tone="error">{error}</Notice>}
-        <form noValidate onSubmit={(event) => void saveCapacity(event)}>
-          <fieldset disabled={capacityBusy} className="platform-create-form">
-            <Field id="edir-capacity-tenant" label="Organization">
-              <Select required value={capacityTenantId} onChange={(event) => {
-                const tenant = directory.tenants.find((item) => item.tenantId === event.target.value);
-                setCapacityTenantId(event.target.value);
-                setCapacityValue(String(tenant?.capacity ?? tenant?.workspaceCount ?? 0));
-              }}>
-                {directory.tenants.map((tenant) => <option key={tenant.tenantId} value={tenant.tenantId}>{tenant.name} ({tenant.tenantCode})</option>)}
-              </Select>
-            </Field>
-            <Field id="edir-capacity-value" label="Maximum EDIR workspaces" hint={`Currently ${directory.tenants.find((tenant) => tenant.tenantId === capacityTenantId)?.workspaceCount ?? 0} workspace(s) exist. Capacity cannot be set below this number.`}>
-              <Input type="number" required min={directory.tenants.find((tenant) => tenant.tenantId === capacityTenantId)?.workspaceCount ?? 0} max={100000} step={1} value={capacityValue} onChange={(event) => setCapacityValue(event.target.value)} />
-            </Field>
-            <div className="ui-dialog-footer"><Button type="submit" disabled={capacityBusy || !capacityTenantId || !capacityValue.trim() || !Number.isSafeInteger(Number(capacityValue))}>{capacityBusy ? "Saving..." : "Save capacity"}</Button></div>
-          </fieldset>
-        </form>
+        <dl className="ui-config-grid platform-workspace-details">
+          <div><dt>{product} name</dt><dd>{selectedWorkspace.name}</dd></div>
+          <div><dt>Code</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? "Assigned on approval" : "—")}</dd></div>
+          <div><dt>Admin name</dt><dd>{selectedWorkspace.administratorName ?? "Not provided"}</dd></div>
+          <div><dt>Admin phone</dt><dd>{selectedWorkspace.administratorPhone ?? "Not provided"}</dd></div>
+          <div><dt>Status</dt><dd><StatusBadge status={selectedWorkspace.status} /></dd></div>
+          <div><dt>{selectedWorkspace.registrationRequest ? "Submitted" : "Created"}</dt><dd>{formatDate(selectedWorkspace.createdAt)}</dd></div>
+          <div className="platform-workspace-detail-description"><dt>Description</dt><dd>{selectedWorkspace.description || "No description provided."}</dd></div>
+        </dl>
+        <div className="ui-dialog-footer platform-workspace-actions">
+          {selectedWorkspace.registrationRequest ? <>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => void deleteSelected(selectedWorkspace)}>Delete request</Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => void changeRegistrationStatus(selectedWorkspace, "REJECTED")}>Reject</Button>
+            <Button type="button" disabled={busy} onClick={() => void approveRegistrationRequest(selectedWorkspace)}>{busy ? "Approving..." : `Approve ${product}`}</Button>
+          </> : <>
+            <Button type="button" variant="ghost" disabled={busy || selectedWorkspace.status === "DECOMMISSIONED"} onClick={() => void deleteSelected(selectedWorkspace)}>Delete</Button>
+            {selectedWorkspace.status !== "DECOMMISSIONED" && <Button type="button" variant="secondary" disabled={busy || selectedWorkspace.status === "SETUP"} onClick={() => void changeWorkspaceStatus(selectedWorkspace, selectedWorkspace.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED")}>
+              {selectedWorkspace.status === "SUSPENDED" ? `Activate ${product}` : `Suspend ${product}`}
+            </Button>}
+            {selectedWorkspace.status === "SETUP" && <Button type="button" disabled={busy} onClick={() => void changeWorkspaceStatus(selectedWorkspace, "ACTIVE")}>Activate {product}</Button>}
+          </>}
+        </div>
       </Dialog>}
     </div>
   );

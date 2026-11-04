@@ -15,7 +15,7 @@ const ETHIOPIAN_WEEKDAYS = [
   "Kidame",
 ] as const;
 
-export function ApplicationHeader({ title, navigation, organization, canSwitch, switchLabel = "Switch organization or product", onMenuClick }: { title: string; navigation: NavigationItem[]; organization?: string; canSwitch: boolean; switchLabel?: string; onMenuClick: () => void }) {
+export function ApplicationHeader({ title, navigation, canSwitch, switchLabel = "Switch organization or product", onMenuClick }: { title: string; navigation: NavigationItem[]; canSwitch: boolean; switchLabel?: string; onMenuClick: () => void }) {
   const pathname = usePathname();
   const activeTitle = navigation.find((item) => pathname === item.href.split("?")[0])?.label ?? title;
   const profileSettings = navigation.find((item) => item.profileOnly);
@@ -76,7 +76,6 @@ export function ApplicationHeader({ title, navigation, organization, canSwitch, 
         <div className="header-title-copy">
           <h1>{activeTitle}</h1>
           {dateLabel && <time className="header-date">{dateLabel}</time>}
-          {organization && <p title={organization}>{organization}</p>}
         </div>
       </div>
       <div className="header-actions">

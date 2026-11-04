@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { EqubWorkspace, EqubCycle, EqubTemplate, EqubCycleOverview, CurrentPayout, PayoutRecord, EligiblePosition } from "../../../../../packages/contracts/src/equb/index";
-import { Button, PageHeader, SectionCard, StatusBadge, Field, Input, Select, Notice, EmptyState, LoadingState, SummaryMetric } from "../../components/ui";
+import { Button, PageHeader, SectionCard, StatusBadge, Field, Input, Select, Tabs, Notice, EmptyState, LoadingState, DataTable, WorkspaceSetupFields, SummaryMetric } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
-import { formErrors } from "../../components/ui/forms";
+import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
 import { formatDate } from "../../components/ui/format";
 import { CycleParticipants } from "./cycle-participants";
 import { CycleContributions } from "./cycle-contributions";
@@ -99,13 +99,12 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   }, [tenantId, workspaceId, cycleId, view]);
   if (view === "overview") return <div className="ui-workflow equb-workspace"><EqubDemoDashboard /></div>;
   async function establish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = event.currentTarget, invalid = formErrors(form); setErrors(invalid);
-    if (Object.keys(invalid).length) { form.querySelector<HTMLElement>(`#${Object.keys(invalid)[0]}`)?.focus(); return; }
+    event.preventDefault(); const form = event.currentTarget, invalid = workspaceFormErrors("EQUB", workspaceFormValues(new FormData(form))); setErrors(invalid);
+    if (Object.keys(invalid).length) { form.querySelector<HTMLElement>(`[name="${Object.keys(invalid)[0]}"]`)?.focus(); return; }
     if (lock.current) return;
     lock.current = true; setPending(true); setDialogError(""); const data = new FormData(form);
     try {
-      const profile = Object.fromEntries(["description", "venue", "sessionSchedule"].filter(key => String(data.get(key) ?? "").trim()).map(key => [key, String(data.get(key)).trim()]));
-      const workspace = await equbRequest<EqubWorkspace>(base, { name: String(data.get("name")).trim(), profile });
+      const workspace = await equbRequest<EqubWorkspace>(base, workspaceFormPayload(data));
       setEstablishing(false); router.push(equbPath(tenantId, "overview", workspace.equbWorkspaceId));
     } catch (e) { setDialogError(e instanceof Error ? e.message : "We couldn't establish this EQUB."); }
     finally { lock.current = false; setPending(false); }
@@ -229,6 +228,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           <SectionCard title="Reconciliation" description="Most recent cycle reconciliation record.">{cycleOverview.reconciliation.latestStatus ? <dl className="ui-config-grid"><div><dt>Status</dt><dd><StatusBadge status={cycleOverview.reconciliation.latestStatus} /></dd></div><div><dt>Discrepancy</dt><dd>{money(cycleOverview.reconciliation.discrepancyAmount ?? "0", cycleOverview.contributions.currency)}</dd></div></dl> : <EmptyState title="Not reconciled yet">A reconciliation summary will appear after a reconciliation is recorded.</EmptyState>}</SectionCard>
         </>}
       </> : !error && <Notice>You don't have access to this cycle.</Notice> : <SectionCard title="Cycle records" actions={can("EQUB_CYCLE_CREATE") && <a className="ui-button ui-button--primary" href={href("configuration")}>Create cycle</a>}>{!can("EQUB_CYCLE_READ") ? <Notice>You don't have access to cycle records. Contact your administrator.</Notice> : cyclesFailed ? <Notice>Cycle records couldn't be loaded. Use Try again above to refresh this view.</Notice> : <CycleList cycles={cycles.items} selectedTab={cycleStatus} tabHref={tab => equbPath(tenantId, "cycles", selected.equbWorkspaceId, undefined, tab)} cycleHref={item => href("cycles", item.equbCycleId)} canReadParticipants={can("EQUB_PARTICIPATION_READ")} hasMore={!!cycles.nextCursor} pending={pending} onLoadMore={() => void run(async () => { const page = await equbRequest<Page<EqubCycle>>(`${base}/${selected!.equbWorkspaceId}/cycles?cursor=${encodeURIComponent(cycles.nextCursor!)}`); setCycles({ ...page, items: [...cycles.items, ...page.items] }); })} />}</SectionCard>)}
+
       {view === "participants" && (cycle && can("EQUB_PARTICIPATION_READ") ? <CycleParticipants key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} refresh={load} /> : <EmptyState title={cycle ? "Participant access unavailable" : "Choose a cycle"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View cycles</a>}>{cycle ? "Contact your administrator for access to this cycle's participants." : "Participants belong to a cycle. Open a cycle from the cycle list to view its roster."}</EmptyState>)}
       {view === "payouts" && cycle && <div className="ui-stack">
         <PayoutStatus
@@ -294,6 +294,6 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         </EmptyState>
       ))}
     </>}
-    {establishing && <Dialog title="Establish EQUB" description="Create the operating workspace. Cycle rules are configured separately." busy={pending} onClose={() => setEstablishing(false)}>{dialogError && <Notice tone="error">{dialogError}</Notice>}<form noValidate data-equb-establish onSubmit={establish}><fieldset disabled={pending}><div className="ui-form-grid">{[["name", "EQUB name", 200], ["description", "Description", 1000], ["venue", "Venue", 300], ["sessionSchedule", "Session schedule", 500]].map(([name, label, length]) => <Field key={name} id={`workspace-${name}`} label={String(label)} optional={name !== "name"} error={errors[`workspace-${name}`]}><Input name={String(name)} required={name === "name"} maxLength={Number(length)} autoFocus={name === "name"} /></Field>)}</div><div className="ui-dialog-footer"><Button disabled={pending}>{pending ? "Establishing..." : "Establish EQUB"}</Button></div></fieldset></form></Dialog>}
+    {establishing && <Dialog title="Establish EQUB" description="Create the workspace and record its administrator contact. Cycle rules are configured separately." busy={pending} onClose={() => setEstablishing(false)}>{dialogError && <Notice tone="error">{dialogError}</Notice>}<form noValidate data-equb-establish onSubmit={establish}><fieldset disabled={pending}><WorkspaceSetupFields product="EQUB" idPrefix="workspace" errors={errors} disabled={pending} /><div className="ui-dialog-footer"><Button disabled={pending}>{pending ? "Establishing..." : "Establish EQUB"}</Button></div></fieldset></form></Dialog>}
   </div>;
 }

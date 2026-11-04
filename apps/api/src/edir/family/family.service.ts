@@ -3,6 +3,8 @@ import {
   ConflictException,
   NotFoundException,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { Authorization, TenantContext } from "@biquedir/auth";
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { EdirValidation, SharedValidation } from "@biquedir/validation";
 import type { EdirContracts } from "@biquedir/contracts";
@@ -72,6 +74,74 @@ function inputDate(value: string, now: Date) {
     throw new BadRequestException("Future effective dates are not supported.");
   return result;
 }
+async function personForFamilyName(
+  tx: TenantTransaction,
+  tenantId: string,
+  actor: string,
+  name: string,
+  now: Date,
+  context: TenantContext.AuthenticatedTenantContext,
+) {
+  const normalized = name.trim().replace(/\s+/g, " ");
+  await Authorization.authorizeTenantOperation(
+    context,
+    { permissionCode: "PERSON_CREATE", domainScope: "SHARED" },
+    now,
+    tx,
+  );
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_FAMILY_PERSON:${tenantId}:${normalized.toLocaleLowerCase()}`}, 0))::text`;
+  const matches = await tx.$queryRaw<{ person_id: string; status: string }[]>`
+    SELECT person_id, status
+    FROM platform.person
+    WHERE tenant_id = ${tenantId}::uuid
+      AND lower(regexp_replace(btrim(coalesce(nullif(display_name, ''), concat_ws(' ', given_name, father_name, grandfather_name))), '[[:space:]]+', ' ', 'g')) = lower(${normalized})
+    ORDER BY created_at, person_id
+    LIMIT 2
+    FOR UPDATE
+  `;
+  if (matches.length > 1)
+    throw new ConflictException("More than one person has this name. Ask your administrator to resolve the matching records.");
+  if (matches.length === 1) {
+    if (matches[0]!.status !== "ACTIVE")
+      throw new ConflictException("The person with this name is inactive. Ask your administrator to review the person record.");
+    const existing = await tx.platformPerson.findFirst({
+      where: { tenantId, personId: matches[0]!.person_id },
+    });
+    if (!existing) throw new NotFoundException();
+    return existing;
+  }
+
+  const parts = normalized.split(" ");
+  const givenName = parts[0] ?? "";
+  const fatherName = parts[1] || null;
+  const grandfatherName = parts.slice(2).join(" ") || null;
+  if (givenName.length > 200 || (fatherName?.length ?? 0) > 200 || (grandfatherName?.length ?? 0) > 200)
+    throw new BadRequestException("Keep each part of the person's name within 200 characters.");
+  const person = await tx.platformPerson.create({
+    data: {
+      tenantId,
+      givenName,
+      fatherName,
+      grandfatherName,
+      displayName: normalized,
+      status: "ACTIVE",
+    },
+  });
+  await tx.auditAuditEvent.create({
+    data: {
+      tenantId,
+      actorUserId: actor,
+      effectiveActorUserId: actor,
+      domain: "SHARED",
+      resourceType: "PERSON",
+      resourceId: person.personId,
+      action: "PERSON_CREATED",
+      correlationId: randomUUID(),
+      contextJson: { source: "EDIR_FAMILY_RELATIONSHIP" },
+    },
+  });
+  return person;
+}
 async function transition(
   tx: TenantTransaction,
   tenantId: string,
@@ -130,9 +200,20 @@ export class EdirFamilyService {
           take: parsed.data.limit + 1,
           select: fields,
         });
+        const activeFamily = await tx.edirRelationship.findMany({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+            status: { in: ["ACTIVE", "SUSPENDED"] },
+          },
+          distinct: ["relatedPersonId"],
+          select: { relatedPersonId: true },
+        });
         const relationships = rows.slice(0, parsed.data.limit).map(dto);
         return {
           relationships,
+          totalFamilyMembers: activeFamily.length + 1,
           hasMore: rows.length > parsed.data.limit,
           nextCursor:
             rows.length > parsed.data.limit
@@ -201,7 +282,7 @@ export class EdirFamilyService {
       tenant,
       "EDIR_FAMILY_MANAGE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
         const parsed = EdirValidation.FamilyCreate.safeParse(body);
         if (!parsed.success) throw new BadRequestException();
         const { ws, row: owner } = await member(
@@ -216,9 +297,9 @@ export class EdirFamilyService {
             "Membership is not open for family registration.",
           );
         const effectiveFrom = inputDate(parsed.data.effectiveFrom, now);
-        const person = await tx.platformPerson.findFirst({
-          where: { tenantId, personId: parsed.data.relatedPersonId },
-        });
+        const person = "relatedPersonId" in parsed.data
+          ? await tx.platformPerson.findFirst({ where: { tenantId, personId: parsed.data.relatedPersonId } })
+          : await personForFamilyName(tx, tenantId, actor, parsed.data.relatedPersonName, now, context);
         if (!person) throw new NotFoundException();
         if (person.personId === owner.personId)
           throw new BadRequestException(
@@ -268,6 +349,46 @@ export class EdirFamilyService {
       },
     );
   }
+  changeStatus(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    relationship: string,
+    body: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_FAMILY_MANAGE",
+      workspace,
+      async (tx, actor, tenantId) => {
+        const parsed = EdirValidation.FamilyStatus.safeParse(body);
+        if (!parsed.success || !SharedValidation.UuidSchema.safeParse(relationship).success)
+          throw new BadRequestException();
+        await member(tx, tenantId, workspace, membership, true);
+        const row = await tx.edirRelationship.findFirst({
+          where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership, edirRelationshipId: relationship },
+          select: fields,
+        });
+        if (!row) throw new NotFoundException();
+        if (row.status === "ENDED" || row.effectiveTo)
+          throw new ConflictException("An ended relationship cannot change status. Extend it to create a new period.");
+        if (row.status === parsed.data.status)
+          throw new ConflictException(`Relationship is already ${parsed.data.status.toLowerCase()}.`);
+        await transition(
+          tx, tenantId, workspace, actor, row,
+          parsed.data.status === "SUSPENDED" ? "EDIR_FAMILY_SUSPENDED" : "EDIR_FAMILY_REACTIVATED",
+        );
+        const updated = await tx.edirRelationship.update({
+          where: { edirRelationshipId: relationship },
+          data: { status: parsed.data.status },
+          select: fields,
+        });
+        return dto(updated);
+      },
+    );
+  }
   end(
     headers: Headers,
     tenant: string,
@@ -299,24 +420,17 @@ export class EdirFamilyService {
           select: fields,
         });
         if (!row) throw new NotFoundException();
-        if (row.status !== "ACTIVE" || row.effectiveTo)
+        if (!(["ACTIVE", "SUSPENDED"] as string[]).includes(row.status) || row.effectiveTo)
           throw new ConflictException("Relationship has already ended.");
         const effectiveTo = inputDate(parsed.data.effectiveTo, now);
         if (effectiveTo < row.effectiveFrom)
           throw new BadRequestException("End date precedes the start date.");
+        await transition(tx, tenantId, workspace, actor, row, "EDIR_FAMILY_ENDED");
         const ended = await tx.edirRelationship.update({
           where: { edirRelationshipId: relationship },
           data: { status: "ENDED", effectiveTo },
           select: fields,
         });
-        await transition(
-          tx,
-          tenantId,
-          workspace,
-          actor,
-          ended,
-          "EDIR_FAMILY_ENDED",
-        );
         return dto(ended);
       },
     );

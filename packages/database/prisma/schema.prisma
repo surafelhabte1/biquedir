@@ -105,6 +105,25 @@ model PlatformTenant {
   @@schema("platform")
 }
 
+model PlatformRegistrationRequest {
+  registrationRequestId String    @id @default(dbgenerated("gen_random_uuid()")) @map("registration_request_id") @db.Uuid
+  productCode           String    @map("product_code")
+  workspaceName         String    @map("workspace_name")
+  description           String?
+  administratorName     String    @map("administrator_name")
+  administratorPhone    String    @map("administrator_phone")
+  contactEmail          String?   @map("contact_email")
+  passwordHash          String?   @map("password_hash")
+  status                String    @default("PENDING")
+  submittedAt           DateTime  @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt            DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNotes           String?   @map("review_notes")
+
+  @@index([status, submittedAt(sort: Desc)], map: "ix_platform_registration_request_queue")
+  @@map("registration_request")
+  @@schema("platform")
+}
+
 model PlatformTenantSettings {
   tenantId   String         @id @map("tenant_id") @db.Uuid
   settings   Json           @default("{}") @db.JsonB
@@ -393,6 +412,7 @@ model EdirWorkspace {
   edirWorkspaceId                              String                        @id @default(dbgenerated("gen_random_uuid()")) @map("edir_workspace_id") @db.Uuid
   tenantId                                     String                        @map("tenant_id") @db.Uuid
   name                                         String
+  organizationCode                             String                        @default(dbgenerated("('ED_'::text || to_char(nextval('platform.edir_workspace_organization_code_seq'::regclass), 'FM0000'::text))")) @unique(map: "uq_edir_workspace_organization_code") @map("organization_code")
   status                                       String                        @default("ACTIVE")
   profileJson                                  Json                          @default("{}") @map("profile_json") @db.JsonB
   createdAt                                    DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -894,6 +914,7 @@ model EqubWorkspace {
   equbWorkspaceId               String         @id @default(dbgenerated("gen_random_uuid()")) @map("equb_workspace_id") @db.Uuid
   tenantId                      String         @map("tenant_id") @db.Uuid
   name                          String
+  organizationCode              String         @default(dbgenerated("('EQ-'::text || to_char(nextval('platform.equb_workspace_organization_code_seq'::regclass), 'FM0000'::text))")) @unique(map: "uq_equb_workspace_organization_code") @map("organization_code")
   status                        String         @default("ACTIVE")
   profileJson                   Json           @default("{}") @map("profile_json") @db.JsonB
   createdAt                     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -1794,6 +1815,8 @@ model AuthUser {
   id                  String               @id @default(dbgenerated("pg_catalog.gen_random_uuid()")) @db.Uuid
   name                String
   email               String               @unique
+  username            String?              @unique
+  displayUsername     String?              @map("display_username")
   emailVerified       Boolean              @default(false) @map("email_verified")
   image               String?
   createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)

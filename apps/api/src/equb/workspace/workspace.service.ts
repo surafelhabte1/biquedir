@@ -19,6 +19,7 @@ import {
   resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
 import type { AuthenticatedTenantContext } from "@biquedir/auth/tenant-context";
+import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 
 type ParticipantPositionRow = {
   cycleParticipationId: string;
@@ -117,6 +118,7 @@ export class EqubWorkspaceService {
               },
             });
             if (!workspace) throw new NotFoundException();
+            if (workspace.status === "DECOMMISSIONED") throw new NotFoundException();
             if (
               permissionCode !== "EQUB_WORKSPACE_READ" &&
               !permissionCode.endsWith("_READ") &&
@@ -192,6 +194,7 @@ export class EqubWorkspaceService {
     return {
       equbWorkspaceId: row.equbWorkspaceId,
       name: row.name,
+      organizationCode: row.organizationCode ?? undefined,
       status: row.status,
       profile: this.parse(EqubValidation.ProfileSchema, row.profileJson),
     };
@@ -296,15 +299,29 @@ export class EqubWorkspaceService {
       "EQUB_WORKSPACE_CREATE",
       undefined,
       async (tx, tenant, actor) => {
-        const value = this.parse(EqubValidation.CreateWorkspaceSchema, input);
-        const row = await tx.equbWorkspace.create({
-          data: {
-            tenantId: tenant,
-            name: value.name,
-            profileJson: value.profile,
-            status: "ACTIVE",
-          },
-        });
+        const parsed = EqubValidation.CreateWorkspaceSchema.safeParse(input);
+        if (!parsed.success) {
+          throw new BadRequestException("EQUB and admin names must be 2–200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.");
+        }
+        const value = parsed.data;
+        const organizationCode = await generateOrganizationCode(tx, "EQUB");
+        let row;
+        try {
+          row = await tx.equbWorkspace.create({
+            data: {
+              tenantId: tenant,
+              name: value.name,
+              organizationCode,
+              profileJson: value.profile,
+              status: "ACTIVE",
+            },
+          });
+        } catch (error) {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            throw new ConflictException("An EQUB with this name or administrator phone number already exists.");
+          }
+          throw error;
+        }
         await this.audit(
           tx,
           tenant,

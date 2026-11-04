@@ -5,6 +5,7 @@ export interface MemberWorkflowState {
   candidates: PersonCandidate[];
   searched: boolean;
   hasMore: boolean;
+  joinDate: string;
 }
 export const initialMemberWorkflow: MemberWorkflowState = {
   step: "search",
@@ -12,11 +13,12 @@ export const initialMemberWorkflow: MemberWorkflowState = {
   candidates: [],
   searched: false,
   hasMore: false,
+  joinDate: "",
 };
 export type MemberWorkflowEvent =
   | { type: "searchResults"; candidates: PersonCandidate[]; hasMore: boolean }
   | { type: "create" }
-  | { type: "select"; person: PersonCandidate }
+  | { type: "select"; person: PersonCandidate; joinDate?: string }
   | { type: "back" };
 export function memberWorkflow(
   state: MemberWorkflowState,
@@ -33,7 +35,7 @@ export function memberWorkflow(
     case "create":
       return { ...state, step: "create", person: null };
     case "select":
-      return { ...state, step: "registration", person: event.person };
+      return { ...state, step: "registration", person: event.person, joinDate: event.joinDate ?? state.joinDate };
     case "back":
       return { ...state, step: "search", person: null };
   }

@@ -10,11 +10,16 @@ export interface RegistrationRules {
 }
 export interface Workspace {
   workspaceId: string; name: string; status: string;
+  organizationCode?: string;
+  profile?: { description?: string; administrator?: { name: string; phone: string } };
   rule: { version: number; effectiveFrom: string; status: string; payload: RegistrationRules } | null;
 }
 export interface Membership {
   membershipId: string; workspaceId: string; personId: string; memberNumber: string; status: string; joinDate: string;
-  person: { givenName: string; fatherName: string | null; grandfatherName: string | null; displayName: string | null };
+  person: {
+    givenName: string; fatherName: string | null; grandfatherName: string | null; displayName: string | null;
+    phone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
+  };
 }
 export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
 /** Presentation hints only: never substitute for fresh operation authorization. */
@@ -22,7 +27,7 @@ export interface AvailableActions {
   readBylaws: boolean; manageBylaws: boolean;
   readFamily: boolean; manageFamily: boolean;
   readWorkspaces: boolean; establish: boolean; configure: boolean; readMembers: boolean;
-  register: boolean; findPerson: boolean; createPerson: boolean;
+  register: boolean; updateMembers: boolean; findPerson: boolean; createPerson: boolean;
 }
 export type FamilyType = "SPOUSE" | "CHILD" | "FATHER" | "MOTHER";
 export interface FamilyRelationship {
@@ -30,7 +35,7 @@ export interface FamilyRelationship {
   effectiveFrom: string; effectiveTo: string | null; status: string;
   person: Membership["person"];
 }
-export interface FamilyPage { relationships: FamilyRelationship[]; hasMore: boolean; nextCursor: string | null }
+export interface FamilyPage { relationships: FamilyRelationship[]; hasMore: boolean; nextCursor: string | null; totalFamilyMembers: number }
 export interface FamilyDetail extends FamilyRelationship {
   history: { status: string; effectiveFrom: string; effectiveTo: string | null; recordedAt: string }[];
 }

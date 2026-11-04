@@ -12,7 +12,7 @@ import {
   Prisma,
   type TenantTransaction,
 } from "@biquedir/database";
-import { PlatformValidation, SharedValidation } from "@biquedir/validation";
+import { EdirValidation, PlatformValidation, SharedValidation } from "@biquedir/validation";
 import type { PersonIdentity, PersonLookupResult } from "@biquedir/contracts";
 import {
   AuthenticationRequiredError,
@@ -35,6 +35,43 @@ const personFields = {
 } as const;
 
 export class PersonService {
+  createEdirMember(headers: Headers, tenantId: string, input: unknown) {
+    const parsed = EdirValidation.MemberPersonCreate.safeParse(input);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues[0]?.message ?? "Complete all required member details.");
+    }
+    return (async () => {
+      let matches: PersonLookupResult;
+      try {
+        matches = await this.lookup(headers, tenantId, {
+          identityType: parsed.data.identityType,
+          identityValue: parsed.data.identityValue,
+          limit: 1,
+        });
+      } catch (error) {
+        // Person creation remains available to callers who do not have read
+        // authority. The unique database index still rejects a duplicate.
+        if (error instanceof ForbiddenException) return this.create(headers, tenantId, parsed.data);
+        throw error;
+      }
+      const match = matches.candidates[0];
+      if (!match) return this.create(headers, tenantId, parsed.data);
+
+      const existing = await this.retrieve(headers, tenantId, match.personId);
+      const sameDetails = existing.status === "ACTIVE"
+        && existing.givenName === parsed.data.givenName
+        && existing.fatherName === parsed.data.fatherName
+        && existing.grandfatherName === parsed.data.grandfatherName
+        && existing.phone === parsed.data.phone
+        && existing.identityType === parsed.data.identityType
+        && existing.identityValue === parsed.data.identityValue;
+      if (!sameDetails) {
+        throw new ConflictException("This identifier is already attached to a person with different details. Check the identifier or ask your administrator to review the existing record.");
+      }
+      return existing;
+    })();
+  }
+
   private async operation<T>(
     headers: Headers,
     tenantId: string,

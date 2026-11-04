@@ -11,15 +11,22 @@ import {
   Select,
   Tabs,
   Notice,
+  Toast,
   EmptyState,
   LoadingState,
+  WorkspaceSetupFields,
+  DirectoryToolbar,
+  DirectoryTable,
+  Pagination,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formErrors } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
+import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
 import { EdirDemoDashboard } from "./demo-dashboard";
 import { edirAction } from "./actions";
 import { MemberDialog } from "./member-dialog";
+import { MemberEditDialog } from "./member-edit-dialog";
 import { FamilyPanel } from "./family-panel";
 import { MembersTable } from "./members-table";
 import { canStartRegistration, personName } from "./workflow-state";
@@ -39,10 +46,11 @@ export function EdirWorkflow({
 }) {
   const router = useRouter(),
     [refreshing, startRefresh] = useTransition();
-  const [modal, setModal] = useState<"establish" | "member" | "detail" | null>(
+  const [modal, setModal] = useState<"establish" | "member" | "detail" | "edit" | null>(
     null,
   );
   const [detail, setDetail] = useState<EdirContracts.Membership | null>(null);
+  const [familyCount, setFamilyCount] = useState<number | null>(null);
   const [detailError, setDetailError] = useState("");
   const [busy, setBusy] = useState(false);
   const [familyBusy, setFamilyBusy] = useState(false);
@@ -51,8 +59,13 @@ export function EdirWorkflow({
     tone: "success" | "error";
     text: string;
   } | null>(null);
+  const [toast, setToast] = useState("");
   const [dialogError, setDialogError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [memberSearch, setMemberSearch] = useState("");
+  const [memberStatusFilter, setMemberStatusFilter] = useState("ALL");
+  const [memberTablePage, setMemberTablePage] = useState(1);
+  const [memberPageSize, setMemberPageSize] = useState(10);
   const { workspace, actions, members } = data;
   const base = `/workspace/${encodeURIComponent(tenantId)}/edir`;
   const query = workspace
@@ -73,14 +86,16 @@ export function EdirWorkflow({
     setErrors({});
     setModal("establish");
   }
-  function validated(event: FormEvent<HTMLFormElement>) {
+  function validated(event: FormEvent<HTMLFormElement>, operation: "establish" | "configure") {
     event.preventDefault();
-    const invalid = formErrors(event.currentTarget);
+    const invalid = operation === "establish"
+      ? workspaceFormErrors("EDIR", workspaceFormValues(new FormData(event.currentTarget)))
+      : formErrors(event.currentTarget);
     setErrors(invalid);
     if (Object.keys(invalid).length) {
-      event.currentTarget
-        .querySelector<HTMLElement>(`#${Object.keys(invalid)[0]}`)
-        ?.focus();
+      const firstInvalid = event.currentTarget.querySelector<HTMLElement>(`[name="${Object.keys(invalid)[0]}"]`)
+        ?? event.currentTarget.querySelector<HTMLElement>(`#${Object.keys(invalid)[0]}`);
+      firstInvalid?.focus();
       return null;
     }
     return new FormData(event.currentTarget);
@@ -125,13 +140,14 @@ export function EdirWorkflow({
   }
   async function viewMember(member: EdirContracts.Membership) {
     setDetail(null);
+    setFamilyCount(null);
     setDetailError("");
     setModal("detail");
     setBusy(true);
     try {
       const result = await edirAction(
         tenantId,
-        "member",
+        actions.updateMembers ? "memberForUpdate" : "member",
         workspace!.workspaceId,
         { membershipId: member.membershipId },
       );
@@ -139,6 +155,29 @@ export function EdirWorkflow({
       else setDetailError(result.message);
     } catch {
       setDetailError("We couldn't load this membership. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function editMember(member: EdirContracts.Membership) {
+    setDetail(null);
+    setDetailError("");
+    setBusy(true);
+    try {
+      const result = await edirAction(
+        tenantId,
+        "memberForUpdate",
+        workspace!.workspaceId,
+        { membershipId: member.membershipId },
+      );
+      if (result.ok) {
+        setDetail(result.value as EdirContracts.Membership);
+        setModal("edit");
+      } else {
+        setNotification({ tone: "error", text: result.message });
+      }
+    } catch {
+      setNotification({ tone: "error", text: "We couldn't load this member for editing. Please try again." });
     } finally {
       setBusy(false);
     }
@@ -191,32 +230,53 @@ export function EdirWorkflow({
           </Button>
         </Notice>
       );
-    if (!members.memberships.length)
-      return (
-        <EmptyState
-          title={after ? "No members on this page" : "No members yet"}
-        >
-          {after
-            ? "Return to the first page to see current members."
-            : "Add your first member to begin your Edir register."}
-        </EmptyState>
-      );
-    const rows = preview
-      ? members.memberships.slice(0, 5)
-      : members.memberships;
+    const newestFirst = [...members.memberships].sort(
+      (left, right) => Number(right.memberNumber) - Number(left.memberNumber),
+    );
+    const rows = preview ? newestFirst.slice(0, 5) : newestFirst;
+    const filteredRows = rows.filter((member) => {
+      const name = personName(member.person).toLocaleLowerCase();
+      const query = memberSearch.trim().toLocaleLowerCase();
+      return (!query || name.includes(query) || member.memberNumber.toLocaleLowerCase().includes(query))
+        && (memberStatusFilter === "ALL" || member.status === memberStatusFilter);
+    });
     return (
       <>
-        <MembersTable
-          members={rows}
+        {!preview && <div className="platform-management-toolbar">
+          <DirectoryToolbar
+            search={memberSearch}
+            onSearchChange={(value) => { setMemberSearch(value); setMemberTablePage(1); }}
+            searchPlaceholder="Search members"
+            filters={[{
+              id: "member-status",
+              label: "Status",
+              value: memberStatusFilter,
+              onChange: (value) => { setMemberStatusFilter(value); setMemberTablePage(1); },
+              options: [...new Set(rows.map((member) => member.status))].map((status) => ({ value: status, label: status.replaceAll("_", " ") })),
+              allLabel: "All statuses",
+            }]}
+            onClearFilters={() => setMemberStatusFilter("ALL")}
+            idPrefix="edir-member-directory"
+          />
+          {canAdd && <Button onClick={() => setModal("member")} disabled={refreshing || busy}>Add member</Button>}
+        </div>}
+        {filteredRows.length ? <MembersTable
+          members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}
           onView={(member) => void viewMember(member)}
-        />
+          onEdit={actions.updateMembers ? (member) => void editMember(member) : undefined}
+        /> : <EmptyState title={rows.length ? "No matching members" : "No members yet"}>
+          {rows.length ? "Try changing the search or status filter." : "Add your first member to begin the Edir register."}
+        </EmptyState>}
+        {!preview && filteredRows.length > 0 && <Pagination
+          currentPage={memberTablePage}
+          totalPages={Math.max(1, Math.ceil(filteredRows.length / memberPageSize))}
+          totalItems={filteredRows.length}
+          pageSize={memberPageSize}
+          pageSizeOptions={[5, 10, 20]}
+          onPageChange={setMemberTablePage}
+          onPageSizeChange={(size) => { setMemberPageSize(size); setMemberTablePage(1); }}
+        />}
         <div className="ui-table-footer">
-          <span className="ui-help">
-            {preview
-              ? `Showing ${rows.length} current member${rows.length === 1 ? "" : "s"}`
-              : `${rows.length} member${rows.length === 1 ? "" : "s"} on this page`}
-            {members.hasMore && !preview ? " - more available" : ""}
-          </span>
           {preview ? (
             <a className="ui-button ui-button--ghost" href={membersUrl}>
               View all members
@@ -244,31 +304,11 @@ export function EdirWorkflow({
   }
   return (
     <div aria-busy={refreshing}>
-      <PageHeader
-        eyebrow={
-          workspace
-            ? `EDIR / ${view === "members" ? "Members" : "Overview"}`
-            : "EDIR"
-        }
-        title={
-          view === "overview"
-            ? "EDIR dashboard"
-            : view === "members" && workspace
-            ? "Members"
-            : (workspace?.name ?? "Your Edir")
-        }
-        description={
-          view === "overview"
-            ? "Membership, contributions, governance, and benefits at a glance."
-            : view === "members" && workspace
-            ? workspace.name
-            : workspace?.status === "SETUP"
-              ? "Complete registration settings to get started."
-              : workspace
-                ? "Your organization's operating overview."
-                : "Establish your Edir and start your membership register."
-        }
-        badge={view !== "overview" && workspace && <StatusBadge status={workspace.status} />}
+      {view === "overview" && <PageHeader
+        eyebrow={workspace ? "EDIR / Overview" : "EDIR"}
+        title="EDIR dashboard"
+        description={`${workspace?.organizationCode ? `EDIR code: ${workspace.organizationCode}. ` : ""}Membership, contributions, governance, and benefits at a glance.`}
+        badge={workspace && <StatusBadge status={workspace.status} />}
         actions={
           <>
             {workspace?.status === "ACTIVE" && addButton}
@@ -283,7 +323,7 @@ export function EdirWorkflow({
             )}
           </>
         }
-      />
+      />}
       {data.workspaces.length > 1 && (
         <div className="ui-workspace-control">
           <label htmlFor="edir-workspace">Current Edir</label>
@@ -314,6 +354,7 @@ export function EdirWorkflow({
           {notification.text}
         </Notice>
       )}
+      {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
       {data.message && (
         <Notice tone="error">
           {data.message}{" "}
@@ -353,7 +394,7 @@ export function EdirWorkflow({
               <form
                 noValidate
                 onSubmit={(e) => {
-                  const f = validated(e);
+                  const f = validated(e, "configure");
                   if (f)
                     void mutate("configure", {
                       effectiveDate: f.get("effectiveDate"),
@@ -392,7 +433,7 @@ export function EdirWorkflow({
       )}
       {workspace?.status === "ACTIVE" && (
         <>
-          <Tabs
+          {view === "overview" && <Tabs
             items={[
               {
                 label: "Overview",
@@ -402,21 +443,14 @@ export function EdirWorkflow({
               {
                 label: "Members",
                 href: membersUrl,
-                current: view === "members",
+                current: false,
               },
             ]}
-          />
+          />}
           {view === "overview" && (
             <EdirDemoDashboard membersHref={membersUrl} />
           )}
-          {view === "members" && (
-            <SectionCard
-              title="Membership register"
-              description="People registered in this Edir."
-            >
-              {memberCollection()}
-            </SectionCard>
-          )}
+          {view === "members" && memberCollection()}
         </>
       )}
       {workspace &&
@@ -430,7 +464,7 @@ export function EdirWorkflow({
       {modal === "establish" && (
         <Dialog
           title="Establish an Edir"
-          description="Start with your organization's name."
+          description="Enter your EDIR details and administrator contact."
           busy={busy}
           onClose={close}
         >
@@ -438,22 +472,14 @@ export function EdirWorkflow({
           <form
             noValidate
             onSubmit={(e) => {
-              const f = validated(e);
+              const f = validated(e, "establish");
               if (f)
                 void mutate("establish", {
-                  name: String(f.get("name")).trim(),
+                  ...workspaceFormPayload(f),
                 });
             }}
           >
-            <Field id="edir-name" label="Edir name" error={errors["edir-name"]}>
-              <Input
-                name="name"
-                required
-                maxLength={200}
-                disabled={busy}
-                autoFocus
-              />
-            </Field>
+            <WorkspaceSetupFields product="EDIR" idPrefix="edir" errors={errors} disabled={busy} />
             <div className="ui-dialog-footer">
               <Button variant="ghost" disabled={busy} onClick={close}>
                 Cancel
@@ -473,18 +499,36 @@ export function EdirWorkflow({
           onClose={close}
           onAdded={(membership) => {
             close();
-            setNotification({
-              tone: "success",
-              text: `Member added to your Edir. Assigned member number: ${membership.memberNumber}.`,
-            });
+            setToast(`Member added to your Edir. Index ${membership.memberNumber} assigned.`);
+            refresh();
+          }}
+          onAlreadyRegistered={() => {
+            close();
+            setNotification({ tone: "success", text: "This person is already in the membership register. The list has been refreshed." });
+            refresh();
+          }}
+        />
+      )}
+      {modal === "edit" && workspace && detail && (
+        <MemberEditDialog
+          tenantId={tenantId}
+          workspace={workspace}
+          membership={detail}
+          onClose={() => setModal("detail")}
+          onUpdated={(membership) => {
+            setDetail(membership);
+            setModal("detail");
+            setNotification({ tone: "success", text: "Member details updated." });
             refresh();
           }}
         />
       )}
       {modal === "detail" && (
         <Dialog
-          title="Membership"
+          title={detail ? personName(detail.person) : "Membership"}
           description={workspace?.name}
+          placement="right"
+          size="wide"
           busy={busy || familyBusy}
           onClose={close}
         >
@@ -497,11 +541,11 @@ export function EdirWorkflow({
               <>
                 <dl className="ui-config-grid">
                   <div>
-                    <dt>Member</dt>
+                    <dt>Head of the household</dt>
                     <dd>{personName(detail.person)}</dd>
                   </div>
                   <div>
-                    <dt>Member number</dt>
+                    <dt>Index</dt>
                     <dd>{detail.memberNumber}</dd>
                   </div>
                   <div>
@@ -514,6 +558,11 @@ export function EdirWorkflow({
                       <StatusBadge status={detail.status} />
                     </dd>
                   </div>
+                  {actions.updateMembers && <>
+                    <div><dt>Phone</dt><dd>{detail.person.phone || "Not provided"}</dd></div>
+                    {actions.readFamily && <div><dt>Total family members</dt><dd>{familyCount ?? "Loading…"}</dd></div>}
+                    <div><dt>Identifier</dt><dd>{detail.person.identityType && detail.person.identityValue ? `${detail.person.identityType}: ${detail.person.identityValue}` : "Not provided"}</dd></div>
+                  </>}
                 </dl>
                 {workspace && (
                   <FamilyPanel
@@ -523,6 +572,7 @@ export function EdirWorkflow({
                     membership={detail}
                     actions={actions}
                     onBusyChange={setFamilyBusy}
+                    onFamilyCountChange={setFamilyCount}
                   />
                 )}
               </>

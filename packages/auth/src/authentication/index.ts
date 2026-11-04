@@ -1,6 +1,13 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { username } from "better-auth/plugins";
 import { prisma } from "@biquedir/database";
+
+const ethiopianPhone = /^(?:09|07)[0-9]{8}$|^\+251[79][0-9]{8}$/;
+const normalizePhoneUsername = (value: string) => {
+  const digits = value.replace(/\D/g, "");
+  return digits.startsWith("0") ? `251${digits.slice(1)}` : digits;
+};
 
 const apiOrigin = process.env.API_ORIGIN;
 const webOrigin = process.env.WEB_ORIGIN;
@@ -62,6 +69,14 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+
+  plugins: [username({
+    minUsernameLength: 10,
+    maxUsernameLength: 13,
+    immutableUsername: true,
+    usernameValidator: value => ethiopianPhone.test(value),
+    usernameNormalization: normalizePhoneUsername,
+  })],
 
   advanced: {
     database: {

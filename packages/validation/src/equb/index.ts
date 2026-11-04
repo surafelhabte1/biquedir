@@ -1,8 +1,15 @@
 import { z } from "zod";
+import { WorkspaceAdministratorSchema } from "../shared/workspace.js";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
+const workspaceName = z.string().trim().min(2).max(200).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const count = z.number().int().min(1).max(100000);
 const amount = z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(value => Number(value) > 0);
-export const ProfileSchema = z.strictObject({ venue: text(300).optional(), sessionSchedule: text(500).optional(), description: text(1000).optional() });
+export const ProfileSchema = z.strictObject({
+  venue: text(300).optional(),
+  sessionSchedule: text(500).optional(),
+  description: text(1000).optional(),
+  administrator: WorkspaceAdministratorSchema.optional(),
+});
 export const RulesSchema = z.strictObject({
   contributionAmount: amount, currency: z.string().regex(/^[A-Z]{3}$/).default("ETB"),
   frequencyCode: text(80), frequencyIntervalDays: count.optional(),
@@ -24,7 +31,10 @@ export const RulesSchema = z.strictObject({
     context.addIssue({ code: "custom", path: ["frequencyIntervalDays"], message: "An interval is only used with a custom frequency." });
   }
 });
-export const CreateWorkspaceSchema = z.strictObject({ name: text(200), profile: ProfileSchema.default({}) });
+export const CreateWorkspaceSchema = z.strictObject({
+  name: workspaceName,
+  profile: ProfileSchema.extend({ administrator: WorkspaceAdministratorSchema }),
+});
 export const CreateTemplateSchema = z.strictObject({ name: text(200), rules: RulesSchema });
 export const CreateCycleSchema = z.strictObject({
   name: text(200), templateId: z.uuid().optional(), rules: RulesSchema.optional(), startsOn: z.iso.date().optional(), endsOn: z.iso.date().optional(),

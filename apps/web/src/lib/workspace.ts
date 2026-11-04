@@ -9,9 +9,13 @@ export type ContextResult<T> =
   | { kind: "unavailable"; reason?: string };
 
 // Server-page requests only. Identity is established by the API, never by UI state.
-async function request<T>(path: string, cookie: string, retries = 1): Promise<ContextResult<T>> {
+async function request<T>(path: string, cookie: string, timeoutMs = 30_000, retries = 1): Promise<ContextResult<T>> {
   try {
-    const response = await fetch(`${getApiOrigin()}${path}`, { headers: { cookie }, cache: "no-store" });
+    const response = await fetch(`${getApiOrigin()}${path}`, {
+      headers: { cookie },
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (response.status === 401) return { kind: "unauthenticated" };
     if (response.status === 403 || response.status === 400) return { kind: "denied" };
     if (!response.ok) return { kind: "unavailable", reason: `HTTP_${response.status}` };
@@ -19,7 +23,7 @@ async function request<T>(path: string, cookie: string, retries = 1): Promise<Co
   } catch (error) {
     if (retries > 0) {
       await new Promise((resolve) => setTimeout(resolve, 350));
-      return request<T>(path, cookie, retries - 1);
+      return request<T>(path, cookie, timeoutMs, retries - 1);
     }
     return {
       kind: "unavailable",
@@ -32,8 +36,9 @@ export function readWorkspaceResolution(cookie: string) {
   return request<WorkspaceResolution>("/api/platform/workspace-resolution", cookie);
 }
 
-export function readTenantContext(cookie: string, tenantId: string, product: "EDIR" | "EQUB") {
-  return request<SelectedTenantContext>(`/api/platform/context/tenant/${encodeURIComponent(tenantId)}/${product}`, cookie);
+export function readTenantContext(cookie: string, tenantId: string, product: "EDIR" | "EQUB", timeoutMs = 30_000) {
+  const path = `/api/platform/context/tenant/${encodeURIComponent(tenantId)}/${product}`;
+  return request<SelectedTenantContext>(path, cookie, timeoutMs);
 }
 
 export function readPlatformContext(cookie: string) {

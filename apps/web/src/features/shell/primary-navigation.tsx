@@ -17,7 +17,7 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
   return <svg className="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 
-export function PrimaryNavigation({ context, items, desktopCollapsed, mobileOpen, onDesktopToggle, onMobileClose }: { context: string; items: NavigationItem[]; desktopCollapsed: boolean; mobileOpen: boolean; onDesktopToggle: () => void; onMobileClose: () => void }) {
+export function PrimaryNavigation({ context, brandName, items, desktopCollapsed, mobileOpen, onDesktopToggle, onMobileClose }: { context: string; brandName: string; items: NavigationItem[]; desktopCollapsed: boolean; mobileOpen: boolean; onDesktopToggle: () => void; onMobileClose: () => void }) {
   const pathname = usePathname();
 
   return (
@@ -25,10 +25,10 @@ export function PrimaryNavigation({ context, items, desktopCollapsed, mobileOpen
       {mobileOpen && <button className="sidebar-backdrop" type="button" aria-label="Close sidebar" onClick={onMobileClose} />}
       <aside className="primary-navigation" data-mobile-open={mobileOpen} data-desktop-collapsed={desktopCollapsed}>
         <div className="sidebar-brand">
-          <Link href="/" title="BIQUEDIR" className="sidebar-brand-copy">
+          <Link href="/" title={brandName} className="sidebar-brand-copy">
             <span className="brand-mark" aria-hidden="true">B</span>
             <span className="sidebar-brand-text">
-              <span className="sidebar-platform-name">BIQUEDIR</span>
+              <span className="sidebar-platform-name">{brandName}</span>
               <span className="sidebar-context">{context}</span>
             </span>
           </Link>
