@@ -20,7 +20,7 @@ export const authClient = createAuthClient({
   },
   plugins: [
     expoClient({
-      scheme: "BOS",
+      scheme: "biquedir",
       storagePrefix: "BOS",
       storage: SecureStore,
     }),

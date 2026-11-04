@@ -15,12 +15,9 @@ import { requestPasswordReset } from "@/lib/auth/auth-client";
 import Toast from "@/src/utils/toast";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
 
-// Deep link back into this app (registered as scheme "BOS" in app.json and
-// whitelisted server-side in apps/api/lib/auth.ts's trustedOrigins) - the
-// emailed reset link is exactly this URL with a "?token=..." appended by
-// better-auth, and expo-router's own linking resolves it straight to
-// app/(auth)/reset-password.tsx.
-const RESET_PASSWORD_DEEP_LINK = "BOS://reset-password";
+// Expo Router resolves the emailed reset link directly to the reset-password
+// route using the scheme registered in app.json.
+const RESET_PASSWORD_DEEP_LINK = "biquedir://reset-password";
 
 export default function Index() {
   const { colors } = useTheme();
