@@ -194,3 +194,63 @@ export interface EqubContributionActivity {
   missedContributionRules?: string;
   periods: EqubContributionPeriodItem[];
 }
+
+export type ExpenseApprovalStatus = "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "VOID";
+
+export interface EqubExpenseItem {
+  cycleExpenseId: string;
+  cycleId: string;
+  roundNo: number;
+  expenseName: string;
+  category: string;
+  description: string;
+  amount: string;
+  currency: string;
+  date: string;
+  recordedByUserId: string;
+  recordedByName: string;
+  approvalStatus: ExpenseApprovalStatus;
+  evidence?: string | null;
+  reviewedByUserId?: string | null;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  reviewNotes?: string | null;
+  createdAt: string;
+}
+
+export interface EqubExpenseSummary {
+  roundNo: number;
+  totalCount: number;
+  totalAmount: string;
+  approvedCount: number;
+  approvedAmount: string;
+  pendingCount: number;
+  pendingAmount: string;
+  rejectedCount: number;
+  rejectedAmount: string;
+  currency: string;
+}
+
+export interface EqubExpensesResponse {
+  currentRound: number;
+  availableRounds: number[];
+  summary: EqubExpenseSummary;
+  expenses: EqubExpenseItem[];
+}
+
+export interface RecordExpenseInput {
+  roundNo?: number;
+  expenseName: string;
+  category: string;
+  description: string;
+  amount: string | number;
+  currency?: string;
+  date: string;
+  evidence?: string | null;
+  submitForApproval?: boolean;
+}
+
+export interface ReviewExpenseInput {
+  approved: boolean;
+  notes?: string | null;
+}

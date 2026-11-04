@@ -576,13 +576,15 @@ export class EqubWorkspaceService {
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
             WITH payout_totals AS (
-              SELECT a.payout_authorization_id, a.authorized_amount,
-                COALESCE(sum(f.fulfilled_amount) FILTER (WHERE f.status NOT IN ('REVERSED','CANCELLED')),0) AS fulfilled
+              SELECT 
+                a.authorization_id, 
+                p.amount as authorized_amount,
+                CASE WHEN f.fulfilled THEN p.amount ELSE 0 END as fulfilled
               FROM equb.payout_authorization a
-              LEFT JOIN equb.payout_fulfillment f ON f.payout_authorization_id = a.payout_authorization_id AND f.tenant_id = a.tenant_id
-              WHERE a.tenant_id = ${tenant}::uuid AND a.equb_cycle_id = ${cycleId}::uuid
-                AND a.status NOT IN ('REVERSED','CANCELLED','VOID')
-              GROUP BY a.payout_authorization_id, a.authorized_amount
+              JOIN equb.payout p ON p.payout_id = a.payout_id AND p.tenant_id = a.tenant_id
+              LEFT JOIN equb.payout_fulfillment f ON f.payout_id = a.payout_id AND f.tenant_id = a.tenant_id
+              WHERE a.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
+                AND p.status NOT IN ('REVERSED','CANCELLED','VOID')
             )
             SELECT count(*)::int AS "authorizedCount", count(*) FILTER (WHERE fulfilled > 0)::int AS "fulfilledCount",
               COALESCE(sum(authorized_amount),0)::text AS "authorizedAmount", COALESCE(sum(fulfilled),0)::text AS "fulfilledAmount"
@@ -832,22 +834,26 @@ export class EqubWorkspaceService {
       ) contributions ON true
       LEFT JOIN LATERAL (
         SELECT CASE
-          WHEN count(pa.payout_authorization_id) = 0 THEN CASE WHEN EXISTS (
+          WHEN count(pa.authorization_id) = 0 THEN CASE WHEN EXISTS (
             SELECT 1 FROM equb.turn_assignment ta WHERE ta.tenant_id = cp.tenant_id
               AND ta.equb_cycle_id = cp.equb_cycle_id AND ta.cycle_participation_id = cp.cycle_participation_id
               AND ta.status = 'ACTIVE'
           ) THEN 'ORDER_ASSIGNED' ELSE 'NOT_SCHEDULED' END
-          WHEN sum(COALESCE(fulfillment.amount, 0)) >= sum(pa.authorized_amount) THEN 'PAID'
+          WHEN sum(COALESCE(fulfillment.amount, 0)) >= sum(p.amount) THEN 'PAID'
           WHEN sum(COALESCE(fulfillment.amount, 0)) > 0 THEN 'PARTIALLY_PAID'
           ELSE 'AUTHORIZED'
         END AS status
-        FROM equb.payout_authorization pa
+        FROM equb.turn_assignment ta
+        JOIN equb.payout p ON p.equb_cycle_id = ta.equb_cycle_id AND p.period = ta.turn_no AND p.tenant_id = ta.tenant_id
+        LEFT JOIN equb.payout_authorization pa ON pa.payout_id = p.payout_id AND pa.tenant_id = p.tenant_id
         LEFT JOIN LATERAL (
-          SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (WHERE pf.status NOT IN ('REVERSED','CANCELLED')), 0) AS amount
-          FROM equb.payout_fulfillment pf WHERE pf.tenant_id = pa.tenant_id AND pf.payout_authorization_id = pa.payout_authorization_id
+          SELECT CASE WHEN pf.fulfilled THEN p.amount ELSE 0 END AS amount
+          FROM equb.payout_fulfillment pf WHERE pf.tenant_id = p.tenant_id AND pf.payout_id = p.payout_id
         ) fulfillment ON true
-        WHERE pa.tenant_id = cp.tenant_id AND pa.equb_cycle_id = cp.equb_cycle_id
-          AND pa.cycle_participation_id = cp.cycle_participation_id AND pa.status NOT IN ('REVERSED','CANCELLED','VOID')
+        WHERE ta.tenant_id = cp.tenant_id AND ta.equb_cycle_id = cp.equb_cycle_id
+          AND ta.cycle_participation_id = cp.cycle_participation_id
+          AND ta.status = 'ACTIVE'
+          AND p.status NOT IN ('REVERSED','CANCELLED','VOID')
       ) payout ON true
       WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
         AND (${participationId ?? null}::uuid IS NULL OR cp.cycle_participation_id = ${participationId ?? null}::uuid)
@@ -1521,8 +1527,27 @@ export class EqubWorkspaceService {
       async (tx, tenant) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         
-        // Get current period (mock for now - should be calculated from cycle start date and frequency)
-        const currentPeriod = 3;
+        // Find latest payout for this cycle to determine current period
+        const latestPayouts = await tx.$queryRaw<Array<{
+          period: number;
+          status: string;
+        }>>`
+          SELECT period, status
+          FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+          ORDER BY period DESC
+          LIMIT 1
+        `;
+
+        let currentPeriod = 1;
+        if (latestPayouts.length > 0) {
+          const latest = latestPayouts[0];
+          if (latest.status === 'FULFILLED') {
+            currentPeriod = latest.period + 1;
+          } else {
+            currentPeriod = latest.period;
+          }
+        }
         
         // Check if there's an existing payout for current period
         const existingPayout = await tx.$queryRaw<Array<{
@@ -1555,15 +1580,30 @@ export class EqubWorkspaceService {
             p.status,
             p.winner_position AS "winnerPosition",
             p.winner_member_id AS "winnerMemberId",
-            per.display_name AS "winnerName",
+            COALESCE(NULLIF(per.display_name, ''), NULLIF(CONCAT_WS(' ', per.given_name, per.father_name), ''), 'Member #' || p.winner_position) AS "winnerName",
             p.selected_at AS "selectedAt",
-            p.selected_by AS "selectedBy",
+            COALESCE(
+              NULLIF(selector_person.display_name, ''),
+              NULLIF(CONCAT_WS(' ', selector_person.given_name, selector_person.father_name), ''),
+              selector_user.login_identifier,
+              p.selected_by
+            ) AS "selectedBy",
             p.selection_method AS "selectionMethod",
-            a.authorized_by AS "authorizedBy",
+            COALESCE(
+              NULLIF(authorizer_person.display_name, ''),
+              NULLIF(CONCAT_WS(' ', authorizer_person.given_name, authorizer_person.father_name), ''),
+              authorizer_user.login_identifier,
+              a.authorized_by
+            ) AS "authorizedBy",
             a.authorized_at AS "authorizedAt",
             a.notes AS "authNotes",
             a.authorized,
-            f.fulfilled_by AS "fulfilledBy",
+            COALESCE(
+              NULLIF(fulfiller_person.display_name, ''),
+              NULLIF(CONCAT_WS(' ', fulfiller_person.given_name, fulfiller_person.father_name), ''),
+              fulfiller_user.login_identifier,
+              f.fulfilled_by
+            ) AS "fulfilledBy",
             f.fulfilled_at AS "fulfilledAt",
             f.fulfilled,
             f.payment_method AS "paymentMethod",
@@ -1572,8 +1612,17 @@ export class EqubWorkspaceService {
             f.notes AS "fulfillNotes"
           FROM equb.payout p
           LEFT JOIN platform.person per ON per.person_id = p.winner_member_id AND per.tenant_id = p.tenant_id
+          LEFT JOIN platform.user_account selector_user ON selector_user.user_id = CASE WHEN p.selected_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p.selected_by::uuid ELSE NULL END
+          LEFT JOIN platform.tenant_access selector_access ON selector_access.user_id = selector_user.user_id AND selector_access.tenant_id = p.tenant_id
+          LEFT JOIN platform.person selector_person ON selector_person.person_id = selector_access.person_id AND selector_person.tenant_id = p.tenant_id
           LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN platform.user_account authorizer_user ON authorizer_user.user_id = CASE WHEN a.authorized_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN a.authorized_by::uuid ELSE NULL END
+          LEFT JOIN platform.tenant_access authorizer_access ON authorizer_access.user_id = authorizer_user.user_id AND authorizer_access.tenant_id = p.tenant_id
+          LEFT JOIN platform.person authorizer_person ON authorizer_person.person_id = authorizer_access.person_id AND authorizer_person.tenant_id = p.tenant_id
           LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          LEFT JOIN platform.user_account fulfiller_user ON fulfiller_user.user_id = CASE WHEN f.fulfilled_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN f.fulfilled_by::uuid ELSE NULL END
+          LEFT JOIN platform.tenant_access fulfiller_access ON fulfiller_access.user_id = fulfiller_user.user_id AND fulfiller_access.tenant_id = p.tenant_id
+          LEFT JOIN platform.person fulfiller_person ON fulfiller_person.person_id = fulfiller_access.person_id AND fulfiller_person.tenant_id = p.tenant_id
           WHERE p.tenant_id = ${tenant}::uuid 
             AND p.equb_cycle_id = ${cycleId}::uuid
             AND p.period = ${currentPeriod}
@@ -1649,13 +1698,21 @@ export class EqubWorkspaceService {
             cp.participation_no AS "positionNumber",
             cp.person_id AS "memberId",
             COALESCE(p.display_name, CONCAT_WS(' ', p.given_name, p.father_name)) AS "memberName",
-            EXISTS(
-              SELECT 1 FROM equb.payout pay
-              WHERE pay.tenant_id = cp.tenant_id
-                AND pay.equb_cycle_id = cp.equb_cycle_id
-                AND pay.winner_member_id = cp.person_id
-                AND pay.winner_position = cp.participation_no
-                AND pay.status IN ('FULFILLED', 'AUTHORIZED')
+            (
+              EXISTS(
+                SELECT 1 FROM equb.payout pay
+                WHERE pay.tenant_id = cp.tenant_id
+                  AND pay.equb_cycle_id = cp.equb_cycle_id
+                  AND (pay.winner_member_id = cp.person_id OR pay.winner_position = cp.participation_no)
+                  AND pay.status IN ('SELECTED', 'AUTHORIZED', 'FULFILLED')
+              )
+              OR EXISTS(
+                SELECT 1 FROM equb.turn_transfer tt
+                WHERE tt.tenant_id = cp.tenant_id
+                  AND tt.equb_cycle_id = cp.equb_cycle_id
+                  AND tt.buyer_participation_id = cp.cycle_participation_id
+                  AND tt.status = 'APPROVED'
+              )
             ) AS "hasReceived"
           FROM equb.cycle_participation cp
           JOIN platform.person p ON p.person_id = cp.person_id AND p.tenant_id = cp.tenant_id
@@ -1719,17 +1776,32 @@ export class EqubWorkspaceService {
             p.period,
             p.winner_position AS "positionNumber",
             p.winner_member_id AS "memberId",
-            per.display_name AS "memberName",
+            COALESCE(NULLIF(per.display_name, ''), NULLIF(CONCAT_WS(' ', per.given_name, per.father_name), ''), 'Member #' || p.winner_position) AS "memberName",
             p.amount::text,
             p.status,
             p.selected_at AS "selectedAt",
-            p.selected_by AS "selectedBy",
+            COALESCE(
+              NULLIF(selector_person.display_name, ''),
+              NULLIF(CONCAT_WS(' ', selector_person.given_name, selector_person.father_name), ''),
+              selector_user.login_identifier,
+              p.selected_by
+            ) AS "selectedBy",
             p.selection_method AS "selectionMethod",
-            a.authorized_by AS "authorizedBy",
+            COALESCE(
+              NULLIF(authorizer_person.display_name, ''),
+              NULLIF(CONCAT_WS(' ', authorizer_person.given_name, authorizer_person.father_name), ''),
+              authorizer_user.login_identifier,
+              a.authorized_by
+            ) AS "authorizedBy",
             a.authorized_at AS "authorizedAt",
             a.authorized,
             a.notes AS "authNotes",
-            f.fulfilled_by AS "fulfilledBy",
+            COALESCE(
+              NULLIF(fulfiller_person.display_name, ''),
+              NULLIF(CONCAT_WS(' ', fulfiller_person.given_name, fulfiller_person.father_name), ''),
+              fulfiller_user.login_identifier,
+              f.fulfilled_by
+            ) AS "fulfilledBy",
             f.fulfilled_at AS "fulfilledAt",
             f.fulfilled,
             f.payment_method AS "paymentMethod",
@@ -1737,9 +1809,18 @@ export class EqubWorkspaceService {
             f.payment_evidence AS "paymentEvidence",
             f.notes AS "fulfillNotes"
           FROM equb.payout p
-          JOIN platform.person per ON per.person_id = p.winner_member_id AND per.tenant_id = p.tenant_id
+          LEFT JOIN platform.person per ON per.person_id = p.winner_member_id AND per.tenant_id = p.tenant_id
+          LEFT JOIN platform.user_account selector_user ON selector_user.user_id = CASE WHEN p.selected_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p.selected_by::uuid ELSE NULL END
+          LEFT JOIN platform.tenant_access selector_access ON selector_access.user_id = selector_user.user_id AND selector_access.tenant_id = p.tenant_id
+          LEFT JOIN platform.person selector_person ON selector_person.person_id = selector_access.person_id AND selector_person.tenant_id = p.tenant_id
           LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN platform.user_account authorizer_user ON authorizer_user.user_id = CASE WHEN a.authorized_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN a.authorized_by::uuid ELSE NULL END
+          LEFT JOIN platform.tenant_access authorizer_access ON authorizer_access.user_id = authorizer_user.user_id AND authorizer_access.tenant_id = p.tenant_id
+          LEFT JOIN platform.person authorizer_person ON authorizer_person.person_id = authorizer_access.person_id AND authorizer_person.tenant_id = p.tenant_id
           LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          LEFT JOIN platform.user_account fulfiller_user ON fulfiller_user.user_id = CASE WHEN f.fulfilled_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN f.fulfilled_by::uuid ELSE NULL END
+          LEFT JOIN platform.tenant_access fulfiller_access ON fulfiller_access.user_id = fulfiller_user.user_id AND fulfiller_access.tenant_id = p.tenant_id
+          LEFT JOIN platform.person fulfiller_person ON fulfiller_person.person_id = fulfiller_access.person_id AND fulfiller_person.tenant_id = p.tenant_id
           WHERE p.tenant_id = ${tenant}::uuid 
             AND p.equb_cycle_id = ${cycleId}::uuid
             AND p.status != 'NO_WINNER'
@@ -1800,7 +1881,27 @@ export class EqubWorkspaceService {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const data = input as { positionNumber: number; memberId: string };
         
-        const currentPeriod = 3; // TODO: Calculate from cycle
+        // Find latest payout to determine current period
+        const latestPayouts = await tx.$queryRaw<Array<{
+          period: number;
+          status: string;
+        }>>`
+          SELECT period, status
+          FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+          ORDER BY period DESC
+          LIMIT 1
+        `;
+
+        let currentPeriod = 1;
+        if (latestPayouts.length > 0) {
+          const latest = latestPayouts[0];
+          if (latest.status === 'FULFILLED') {
+            currentPeriod = latest.period + 1;
+          } else {
+            currentPeriod = latest.period;
+          }
+        }
         
         // Check if payout already exists for this period
         const existing = await tx.$queryRaw<Array<{ payoutId: string }>>`
@@ -1902,17 +2003,15 @@ export class EqubWorkspaceService {
         
         // Insert authorization record
         await tx.$executeRaw`
+          DELETE FROM equb.payout_authorization 
+          WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
+        `;
+        await tx.$executeRaw`
           INSERT INTO equb.payout_authorization (
             tenant_id, payout_id, authorized, authorized_by, authorized_at, notes
           ) VALUES (
             ${tenant}::uuid, ${payoutId}::uuid, ${data.approved}, ${actor}, NOW(), ${data.notes || null}
           )
-          ON CONFLICT (tenant_id, payout_id) 
-          DO UPDATE SET 
-            authorized = ${data.approved},
-            authorized_by = ${actor},
-            authorized_at = NOW(),
-            notes = ${data.notes || null}
         `;
         
         await this.audit(tx, tenant, actor, "EQUB_PAYOUT", cycleId, data.approved ? "PAYOUT_AUTHORIZED" : "PAYOUT_REJECTED", {
@@ -1972,6 +2071,10 @@ export class EqubWorkspaceService {
         
         // Insert fulfillment record
         await tx.$executeRaw`
+          DELETE FROM equb.payout_fulfillment 
+          WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
+        `;
+        await tx.$executeRaw`
           INSERT INTO equb.payout_fulfillment (
             tenant_id, payout_id, fulfilled, fulfilled_by, fulfilled_at, 
             payment_method, payment_reference, payment_evidence, notes
@@ -1979,15 +2082,6 @@ export class EqubWorkspaceService {
             ${tenant}::uuid, ${payoutId}::uuid, true, ${actor}, NOW(),
             ${data.paymentMethod}::text, ${data.reference || null}, ${data.evidence || null}, ${data.notes || null}
           )
-          ON CONFLICT (tenant_id, payout_id)
-          DO UPDATE SET
-            fulfilled = true,
-            fulfilled_by = ${actor},
-            fulfilled_at = NOW(),
-            payment_method = ${data.paymentMethod}::text,
-            payment_reference = ${data.reference || null},
-            payment_evidence = ${data.evidence || null},
-            notes = ${data.notes || null}
         `;
         
         await this.audit(tx, tenant, actor, "EQUB_PAYOUT", cycleId, "PAYOUT_FULFILLED", {
@@ -1999,5 +2093,678 @@ export class EqubWorkspaceService {
         return this.currentPayout(headers, tenantId, workspaceId, cycleId);
       },
     );
+  }
+
+  // ============================================================================
+  // SIMPLE TURN SALE
+  // ============================================================================
+
+  async sellTurn(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ): Promise<unknown> {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_CONFIGURE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        const data = input as {
+          targetPosition: number;
+          buyAmount: number;
+        };
+
+        if (!data.targetPosition || typeof data.targetPosition !== "number") {
+          throw new BadRequestException("Target position number is required.");
+        }
+        if (!data.buyAmount || isNaN(Number(data.buyAmount)) || Number(data.buyAmount) <= 0) {
+          throw new BadRequestException("Buy amount must be greater than zero.");
+        }
+
+        // Get current payout winner
+        const currentPayout = await tx.$queryRaw<Array<{
+          payout_id: string;
+          winner_position: number;
+          period: number;
+          amount: string;
+        }>>`
+          SELECT payout_id, winner_position, period, amount::text
+          FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid 
+            AND equb_cycle_id = ${cycleId}::uuid
+            AND status = 'SELECTED'
+          ORDER BY period DESC
+          LIMIT 1
+        `;
+
+        if (!currentPayout.length) {
+          throw new BadRequestException("No winner has been selected for the current payout.");
+        }
+
+        const payoutId = currentPayout[0].payout_id;
+        const winnerPosition = currentPayout[0].winner_position;
+        const period = currentPayout[0].period;
+        const payoutAmount = Number(currentPayout[0].amount) || Number(data.buyAmount);
+        const originalAmount = Math.max(payoutAmount, Number(data.buyAmount));
+
+        // Validate target position isn't the current winner
+        if (data.targetPosition === winnerPosition) {
+          throw new BadRequestException("Cannot sell turn to the current winner position.");
+        }
+
+        // Get seller's info (winner)
+        const sellerInfo = await tx.$queryRaw<Array<{
+          cycle_participation_id: string;
+          person_id: string;
+          person_name: string;
+        }>>`
+          SELECT 
+            cp.cycle_participation_id, 
+            cp.person_id,
+            COALESCE(p.display_name, CONCAT_WS(' ', p.given_name, p.father_name)) AS person_name
+          FROM equb.cycle_participation cp
+          JOIN platform.person p ON p.person_id = cp.person_id AND p.tenant_id = cp.tenant_id
+          WHERE cp.tenant_id = ${tenant}::uuid 
+            AND cp.equb_cycle_id = ${cycleId}::uuid
+            AND cp.participation_no = ${winnerPosition}
+            AND cp.current_status = 'ACTIVE'
+          LIMIT 1
+        `;
+
+        if (!sellerInfo.length) {
+          throw new NotFoundException("Winner participation not found.");
+        }
+
+        // Get buyer's info (target position)
+        const buyerInfo = await tx.$queryRaw<Array<{
+          cycle_participation_id: string;
+          person_id: string;
+          person_name: string;
+        }>>`
+          SELECT 
+            cp.cycle_participation_id, 
+            cp.person_id,
+            COALESCE(p.display_name, CONCAT_WS(' ', p.given_name, p.father_name)) AS person_name
+          FROM equb.cycle_participation cp
+          JOIN platform.person p ON p.person_id = cp.person_id AND p.tenant_id = cp.tenant_id
+          WHERE cp.tenant_id = ${tenant}::uuid 
+            AND cp.equb_cycle_id = ${cycleId}::uuid
+            AND cp.participation_no = ${data.targetPosition}
+            AND cp.current_status = 'ACTIVE'
+          LIMIT 1
+        `;
+
+        if (!buyerInfo.length) {
+          throw new NotFoundException(`Position #${data.targetPosition} not found or is not active.`);
+        }
+
+        const sellerParticipationId = sellerInfo[0].cycle_participation_id;
+        const buyerParticipationId = buyerInfo[0].cycle_participation_id;
+        const buyerPersonId = buyerInfo[0].person_id;
+
+        // 1. Swap positions between seller and buyer in equb.cycle_participation
+        // Temporary safe position to avoid unique constraint collision
+        const maxPosResult = await tx.$queryRaw<Array<{ maxPos: number }>>`
+          SELECT COALESCE(MAX(participation_no), 1000)::int AS "maxPos"
+          FROM equb.cycle_participation
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+        `;
+        const tempPos = (maxPosResult[0]?.maxPos ?? 1000) + 1000;
+
+        // Step A: move seller to temporary position
+        await tx.$executeRaw`
+          UPDATE equb.cycle_participation
+          SET participation_no = ${tempPos}
+          WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id = ${sellerParticipationId}::uuid
+        `;
+
+        // Step B: move buyer to seller's old position (winnerPosition)
+        await tx.$executeRaw`
+          UPDATE equb.cycle_participation
+          SET participation_no = ${winnerPosition}
+          WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id = ${buyerParticipationId}::uuid
+        `;
+
+        // Step C: move seller to buyer's old position (targetPosition)
+        await tx.$executeRaw`
+          UPDATE equb.cycle_participation
+          SET participation_no = ${data.targetPosition}
+          WHERE tenant_id = ${tenant}::uuid AND cycle_participation_id = ${sellerParticipationId}::uuid
+        `;
+
+        // Record position swap in participation_history
+        await tx.$executeRaw`
+          INSERT INTO equb.participation_history (
+            participation_history_id, tenant_id, cycle_participation_id, status, position_no, effective_at, reason, changed_by_user_id
+          ) VALUES
+            (gen_random_uuid(), ${tenant}::uuid, ${sellerParticipationId}::uuid, 'ACTIVE', ${data.targetPosition}, NOW(), 'Turn sold: swapped position with buyer', ${actor}::uuid),
+            (gen_random_uuid(), ${tenant}::uuid, ${buyerParticipationId}::uuid, 'ACTIVE', ${winnerPosition}, NOW(), 'Turn bought: swapped position with seller', ${actor}::uuid)
+        `;
+
+        // 2. Update current payout: Winner is now the BUYER
+        await tx.$executeRaw`
+          UPDATE equb.payout
+          SET 
+            winner_member_id = ${buyerPersonId}::uuid,
+            winner_position = ${winnerPosition},
+            selection_method = 'AGREED_ORDER',
+            updated_at = NOW()
+          WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
+        `;
+
+        // 3. Record in equb.turn_transfer as history
+        await tx.$executeRaw`
+          INSERT INTO equb.turn_transfer (
+            turn_transfer_id, tenant_id, equb_cycle_id, payout_id,
+            turn_no,
+            seller_participation_id, seller_person_id, seller_position,
+            buyer_participation_id, buyer_person_id, buyer_position,
+            original_payout_amount, sale_price, 
+            currency,
+            status, 
+            requested_at, requested_by_user_id,
+            reviewed_by_user_id, reviewed_at, review_notes
+          ) VALUES (
+            gen_random_uuid(), ${tenant}::uuid, ${cycleId}::uuid, ${payoutId}::uuid,
+            ${period},
+            ${sellerParticipationId}::uuid, ${sellerInfo[0].person_id}::uuid, ${winnerPosition},
+            ${buyerParticipationId}::uuid, ${buyerPersonId}::uuid, ${data.targetPosition},
+            ${originalAmount}::numeric, ${Number(data.buyAmount)}::numeric,
+            'ETB',
+            'APPROVED',
+            NOW(), ${actor}::uuid,
+            ${actor}::uuid, NOW(), 'Approved and swapped turn positions'
+          )
+        `;
+
+        // Audit log
+        await this.audit(tx, tenant, actor, "EQUB_PAYOUT", cycleId, "PAYOUT_TURN_SOLD", {
+          period,
+          payoutId,
+          sellerPosition: winnerPosition,
+          sellerName: sellerInfo[0].person_name,
+          buyerPosition: data.targetPosition,
+          buyerName: buyerInfo[0].person_name,
+          salePrice: data.buyAmount,
+        });
+
+        return this.currentPayout(headers, tenantId, workspaceId, cycleId);
+      },
+    );
+  }
+
+  async getAvailablePositions(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+  ): Promise<unknown> {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        // Get current winner position
+        const currentPayout = await tx.$queryRaw<Array<{
+          payout_id: string;
+          winner_position: number;
+        }>>`
+          SELECT payout_id, winner_position
+          FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid 
+            AND equb_cycle_id = ${cycleId}::uuid
+            AND status = 'SELECTED'
+          ORDER BY period DESC
+          LIMIT 1
+        `;
+
+        if (!currentPayout.length || currentPayout[0].winner_position === null) {
+          return { positions: [] };
+        }
+
+        const winnerPosition = currentPayout[0].winner_position;
+
+        // Get all active positions except the current winner and those who already won/bought
+        const positions = await tx.$queryRaw<Array<{
+          participation_no: number;
+          person_name: string;
+        }>>`
+          SELECT 
+            cp.participation_no,
+            COALESCE(p.display_name, CONCAT_WS(' ', p.given_name, p.father_name)) as person_name
+          FROM equb.cycle_participation cp
+          JOIN platform.person p ON p.person_id = cp.person_id AND p.tenant_id = cp.tenant_id
+          WHERE cp.tenant_id = ${tenant}::uuid 
+            AND cp.equb_cycle_id = ${cycleId}::uuid
+            AND cp.current_status = 'ACTIVE'
+            AND cp.participation_no != ${winnerPosition}
+            AND NOT EXISTS (
+              SELECT 1 FROM equb.payout pay
+              WHERE pay.tenant_id = cp.tenant_id
+                AND pay.equb_cycle_id = cp.equb_cycle_id
+                AND (pay.winner_member_id = cp.person_id OR pay.winner_position = cp.participation_no)
+                AND pay.status IN ('AUTHORIZED', 'FULFILLED')
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM equb.turn_transfer tt
+              WHERE tt.tenant_id = cp.tenant_id
+                AND tt.equb_cycle_id = cp.equb_cycle_id
+                AND tt.buyer_participation_id = cp.cycle_participation_id
+                AND tt.status = 'APPROVED'
+            )
+          ORDER BY cp.participation_no
+        `;
+
+        return {
+          positions: positions.map(p => ({
+            positionNumber: p.participation_no,
+            personName: p.person_name,
+          })),
+        };
+      },
+    );
+  }
+
+  async getTurnTransfers(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+  ): Promise<unknown> {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const rows = await tx.$queryRaw<Array<any>>`
+          SELECT 
+            tt.turn_transfer_id AS "transferId",
+            tt.turn_no AS "turnNo",
+            tt.seller_position AS "sellerPosition",
+            COALESCE(sp.display_name, CONCAT_WS(' ', sp.given_name, sp.father_name)) AS "seller",
+            tt.buyer_position AS "buyerPosition",
+            COALESCE(bp.display_name, CONCAT_WS(' ', bp.given_name, bp.father_name)) AS "buyer",
+            tt.original_payout_amount::text AS "originalAmount",
+            tt.sale_price::text AS "salePrice",
+            tt.discount_amount::text AS "discountAmount",
+            tt.currency,
+            tt.status,
+            tt.requested_at AS "requestedAt",
+            tt.reviewed_at AS "reviewedAt",
+            tt.review_notes AS "notes"
+          FROM equb.turn_transfer tt
+          JOIN platform.person sp ON sp.person_id = tt.seller_person_id AND sp.tenant_id = tt.tenant_id
+          JOIN platform.person bp ON bp.person_id = tt.buyer_person_id AND bp.tenant_id = tt.tenant_id
+          WHERE tt.tenant_id = ${tenant}::uuid 
+            AND tt.equb_cycle_id = ${cycleId}::uuid
+          ORDER BY tt.requested_at DESC
+        `;
+
+        return {
+          transfers: rows.map(r => ({
+            transferId: r.transferId,
+            turnNo: r.turnNo,
+            sellerPosition: r.sellerPosition,
+            seller: r.seller,
+            buyerPosition: r.buyerPosition,
+            buyer: r.buyer,
+            originalAmount: r.originalAmount,
+            salePrice: r.salePrice,
+            discountAmount: r.discountAmount,
+            currency: r.currency || "ETB",
+            status: r.status,
+            requestedAt: r.requestedAt ? new Date(r.requestedAt).toISOString() : null,
+            reviewedAt: r.reviewedAt ? new Date(r.reviewedAt).toISOString() : null,
+            notes: r.notes,
+          })),
+        };
+      },
+    );
+  }
+
+  
+
+  // ============================================================================
+  // EXPENSES OPERATIONS
+  // ============================================================================
+
+  async getCycleExpenses(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    query?: unknown,
+  ): Promise<EqubContracts.EqubExpensesResponse> {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant) => {
+      const q = query as { roundNo?: string | number } | undefined;
+
+      const currentPeriodResult = await tx.$queryRaw<Array<{ currentRound: number }>>`
+        SELECT COALESCE(max(s.due_session_no), 1)::int AS "currentRound"
+        FROM equb.contribution_schedule_item s
+        WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
+          AND s.due_date <= CURRENT_DATE
+      `;
+      const currentRound = currentPeriodResult[0]?.currentRound ?? 1;
+
+      const isAll = q?.roundNo === "all";
+      const selectedRound = !isAll && q?.roundNo !== undefined && q.roundNo !== ""
+        ? Number(q.roundNo)
+        : currentRound;
+
+      const roundsResult = await tx.$queryRaw<Array<{ roundNo: number }>>`
+        SELECT DISTINCT COALESCE(round_no, 1)::int AS "roundNo"
+        FROM equb.cycle_expense
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+        UNION
+        SELECT DISTINCT due_session_no::int AS "roundNo"
+        FROM equb.contribution_schedule_item
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+        ORDER BY "roundNo" ASC
+      `;
+      let availableRounds = roundsResult.map(r => r.roundNo).filter(r => r > 0);
+      if (availableRounds.length === 0) availableRounds = [1];
+      if (!availableRounds.includes(currentRound)) availableRounds.push(currentRound);
+      availableRounds.sort((a, b) => a - b);
+
+      const rows = isAll
+        ? await tx.$queryRaw<Array<any>>`
+            SELECT
+              e.cycle_expense_id AS "cycleExpenseId",
+              e.equb_cycle_id AS "cycleId",
+              COALESCE(e.round_no, 1)::int AS "roundNo",
+              COALESCE(e.expense_name, e.category) AS "expenseName",
+              e.category,
+              e.description,
+              e.amount::text AS amount,
+              e.currency,
+              e.incurred_at AS "incurredAt",
+              COALESCE(e.approval_status, 'PENDING_APPROVAL') AS "approvalStatus",
+              e.evidence,
+              e.recorded_by_user_id AS "recordedByUserId",
+              COALESCE(u.login_identifier, 'System User') AS "recordedByName",
+              e.reviewed_by_user_id AS "reviewedByUserId",
+              ru.login_identifier AS "reviewedByName",
+              e.reviewed_at AS "reviewedAt",
+              e.review_notes AS "reviewNotes",
+              e.created_at AS "createdAt"
+            FROM equb.cycle_expense e
+            LEFT JOIN platform.user_account u ON u.user_id = e.recorded_by_user_id
+            LEFT JOIN platform.user_account ru ON ru.user_id = e.reviewed_by_user_id
+            WHERE e.tenant_id = ${tenant}::uuid AND e.equb_cycle_id = ${cycleId}::uuid
+            ORDER BY e.incurred_at DESC, e.created_at DESC
+          `
+        : await tx.$queryRaw<Array<any>>`
+            SELECT
+              e.cycle_expense_id AS "cycleExpenseId",
+              e.equb_cycle_id AS "cycleId",
+              COALESCE(e.round_no, 1)::int AS "roundNo",
+              COALESCE(e.expense_name, e.category) AS "expenseName",
+              e.category,
+              e.description,
+              e.amount::text AS amount,
+              e.currency,
+              e.incurred_at AS "incurredAt",
+              COALESCE(e.approval_status, 'PENDING_APPROVAL') AS "approvalStatus",
+              e.evidence,
+              e.recorded_by_user_id AS "recordedByUserId",
+              COALESCE(u.login_identifier, 'System User') AS "recordedByName",
+              e.reviewed_by_user_id AS "reviewedByUserId",
+              ru.login_identifier AS "reviewedByName",
+              e.reviewed_at AS "reviewedAt",
+              e.review_notes AS "reviewNotes",
+              e.created_at AS "createdAt"
+            FROM equb.cycle_expense e
+            LEFT JOIN platform.user_account u ON u.user_id = e.recorded_by_user_id
+            LEFT JOIN platform.user_account ru ON ru.user_id = e.reviewed_by_user_id
+            WHERE e.tenant_id = ${tenant}::uuid AND e.equb_cycle_id = ${cycleId}::uuid
+              AND COALESCE(e.round_no, 1) = ${selectedRound}
+            ORDER BY e.incurred_at DESC, e.created_at DESC
+          `;
+
+      let totalAmount = 0;
+      let approvedAmount = 0;
+      let pendingAmount = 0;
+      let rejectedAmount = 0;
+      let approvedCount = 0;
+      let pendingCount = 0;
+      let rejectedCount = 0;
+
+      const expenses: EqubContracts.EqubExpenseItem[] = rows.map(r => {
+        const amt = Number(r.amount) || 0;
+        const status = (r.approvalStatus || "PENDING_APPROVAL") as EqubContracts.ExpenseApprovalStatus;
+        totalAmount += amt;
+        if (status === "APPROVED") {
+          approvedAmount += amt;
+          approvedCount++;
+        } else if (status === "REJECTED") {
+          rejectedAmount += amt;
+          rejectedCount++;
+        } else {
+          pendingAmount += amt;
+          pendingCount++;
+        }
+
+        return {
+          cycleExpenseId: r.cycleExpenseId,
+          cycleId: r.cycleId,
+          roundNo: r.roundNo,
+          expenseName: r.expenseName || r.category,
+          category: r.category,
+          description: r.description,
+          amount: r.amount,
+          currency: r.currency || "ETB",
+          date: r.incurredAt ? new Date(r.incurredAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+          recordedByUserId: r.recordedByUserId,
+          recordedByName: r.recordedByName || "Authorized User",
+          approvalStatus: status,
+          evidence: r.evidence,
+          reviewedByUserId: r.reviewedByUserId,
+          reviewedByName: r.reviewedByName,
+          reviewedAt: r.reviewedAt ? new Date(r.reviewedAt).toISOString() : null,
+          reviewNotes: r.reviewNotes,
+          createdAt: new Date(r.createdAt).toISOString(),
+        };
+      });
+
+      return {
+        currentRound: selectedRound,
+        availableRounds,
+        summary: {
+          roundNo: selectedRound,
+          totalCount: expenses.length,
+          totalAmount: totalAmount.toFixed(2),
+          approvedCount,
+          approvedAmount: approvedAmount.toFixed(2),
+          pendingCount,
+          pendingAmount: pendingAmount.toFixed(2),
+          rejectedCount,
+          rejectedAmount: rejectedAmount.toFixed(2),
+          currency: expenses[0]?.currency || "ETB",
+        },
+        expenses,
+      };
+    });
+  }
+
+  async recordCycleExpense(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ): Promise<EqubContracts.EqubExpensesResponse> {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      const value = this.parse(EqubValidation.RecordExpenseSchema, input);
+      const roundNo = value.roundNo ?? 1;
+      const approvalStatus = "APPROVED";
+      const incurredAt = new Date(value.date);
+
+      await tx.$executeRaw`
+        INSERT INTO equb.cycle_expense (
+          tenant_id, equb_cycle_id, round_no, expense_name, category, description,
+          amount, currency, incurred_at, status, approval_status, evidence, recorded_by_user_id
+        ) VALUES (
+          ${tenant}::uuid, ${cycleId}::uuid, ${roundNo}, ${value.expenseName}, ${value.category}, ${value.description},
+          ${Number(value.amount)}::numeric, ${value.currency}, ${incurredAt.toISOString()}::timestamptz, 'RECORDED', ${approvalStatus}, ${value.evidence || null}, ${actor}::uuid
+        )
+      `;
+
+      await this.audit(tx, tenant, actor, "EQUB_EXPENSE", cycleId, "EXPENSE_RECORDED", {
+        roundNo,
+        expenseName: value.expenseName,
+        category: value.category,
+        amount: value.amount,
+        approvalStatus,
+      });
+
+      return this.getCycleExpenses(headers, tenantId, workspaceId, cycleId, { roundNo });
+    });
+  }
+
+  async submitCycleExpense(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    expenseId: string,
+  ): Promise<EqubContracts.EqubExpensesResponse> {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      const expense = await tx.$queryRaw<Array<{ cycleExpenseId: string; roundNo: number }>>`
+        SELECT cycle_expense_id AS "cycleExpenseId", COALESCE(round_no, 1)::int AS "roundNo"
+        FROM equb.cycle_expense
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND cycle_expense_id = ${expenseId}::uuid
+      `;
+      if (expense.length === 0) throw new NotFoundException("Expense record not found");
+
+      await tx.$executeRaw`
+        UPDATE equb.cycle_expense
+        SET approval_status = 'PENDING_APPROVAL'
+        WHERE tenant_id = ${tenant}::uuid AND cycle_expense_id = ${expenseId}::uuid
+      `;
+
+      await this.audit(tx, tenant, actor, "EQUB_EXPENSE", cycleId, "EXPENSE_SUBMITTED", {
+        expenseId,
+      });
+
+      return this.getCycleExpenses(headers, tenantId, workspaceId, cycleId, { roundNo: expense[0].roundNo });
+    });
+  }
+
+  async reviewCycleExpense(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    expenseId: string,
+    input: unknown,
+  ): Promise<EqubContracts.EqubExpensesResponse> {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor, context) => {
+      const canConfigure = (await this.allowed(tx, context, "EQUB_CYCLE_CONFIGURE", workspaceId)) || (await this.allowed(tx, context, "EQUB_CYCLE_CREATE"));
+      const actorRoles = await tx.$queryRaw<{ role_code: string }[]>`
+        SELECT r.role_code FROM platform.role_assignment ra
+        JOIN platform.role r ON r.role_id = ra.role_id
+        WHERE ra.tenant_id = ${tenant}::uuid AND ra.user_id = ${actor}::uuid
+          AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+      `;
+      const roleCodes = actorRoles.map(r => r.role_code.toUpperCase());
+      const isAuthorizedRole = roleCodes.some(c => ["CHAIRPERSON", "SECRETARY", "COLLECTOR", "TREASURER"].includes(c));
+      if (!canConfigure && !isAuthorizedRole) {
+        throw new ForbiddenException("Only Chairperson, Secretary, or Treasurer can approve or reject expenses.");
+      }
+
+      const value = this.parse(EqubValidation.ReviewExpenseSchema, input);
+      const newApprovalStatus = value.approved ? "APPROVED" : "REJECTED";
+      const operationalStatus = value.approved ? "RECORDED" : "VOID";
+
+      const expense = await tx.$queryRaw<Array<{ cycleExpenseId: string; roundNo: number }>>`
+        SELECT cycle_expense_id AS "cycleExpenseId", COALESCE(round_no, 1)::int AS "roundNo"
+        FROM equb.cycle_expense
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND cycle_expense_id = ${expenseId}::uuid
+      `;
+      if (expense.length === 0) throw new NotFoundException("Expense record not found");
+
+      await tx.$executeRaw`
+        UPDATE equb.cycle_expense
+        SET approval_status = ${newApprovalStatus},
+            status = ${operationalStatus},
+            reviewed_by_user_id = ${actor}::uuid,
+            reviewed_at = NOW(),
+            review_notes = ${value.notes || null}
+        WHERE tenant_id = ${tenant}::uuid AND cycle_expense_id = ${expenseId}::uuid
+      `;
+
+      await this.audit(tx, tenant, actor, "EQUB_EXPENSE", cycleId, value.approved ? "EXPENSE_APPROVED" : "EXPENSE_REJECTED", {
+        expenseId,
+        approved: value.approved,
+        notes: value.notes,
+      });
+
+      return this.getCycleExpenses(headers, tenantId, workspaceId, cycleId, { roundNo: expense[0].roundNo });
+    });
+  }
+
+  async getCycleExpenseHistory(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    expenseId: string,
+  ): Promise<unknown> {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant) => {
+      const rows = await tx.$queryRaw<Array<any>>`
+        SELECT
+          e.cycle_expense_id AS "cycleExpenseId",
+          COALESCE(e.round_no, 1)::int AS "roundNo",
+          COALESCE(e.expense_name, e.category) AS "expenseName",
+          e.category,
+          e.description,
+          e.amount::text AS amount,
+          e.currency,
+          e.incurred_at AS "incurredAt",
+          COALESCE(e.approval_status, 'PENDING_APPROVAL') AS "approvalStatus",
+          e.evidence,
+          u.login_identifier AS "recordedBy",
+          ru.login_identifier AS "reviewedBy",
+          e.reviewed_at AS "reviewedAt",
+          e.review_notes AS "reviewNotes",
+          e.created_at AS "createdAt"
+        FROM equb.cycle_expense e
+        LEFT JOIN platform.user_account u ON u.user_id = e.recorded_by_user_id
+        LEFT JOIN platform.user_account ru ON ru.user_id = e.reviewed_by_user_id
+        WHERE e.tenant_id = ${tenant}::uuid AND e.equb_cycle_id = ${cycleId}::uuid AND e.cycle_expense_id = ${expenseId}::uuid
+      `;
+      if (rows.length === 0) throw new NotFoundException("Expense record not found");
+      const e = rows[0];
+
+      const audits = await tx.auditAuditEvent.findMany({
+        where: {
+          tenantId: tenant,
+          domain: "EQUB_EXPENSE",
+          resourceId: cycleId,
+        },
+        orderBy: { occurredAt: "desc" },
+        take: 20,
+      });
+
+      return {
+        expense: {
+          ...e,
+          incurredAt: e.incurredAt ? new Date(e.incurredAt).toISOString() : null,
+          createdAt: new Date(e.createdAt).toISOString(),
+          reviewedAt: e.reviewedAt ? new Date(e.reviewedAt).toISOString() : null,
+        },
+        timeline: audits.map((a: any) => ({
+          action: a.action,
+          occurredAt: a.occurredAt.toISOString(),
+          actorUserId: a.actorUserId,
+          details: a.contextJson,
+        })),
+      };
+    });
   }
 }
