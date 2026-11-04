@@ -1,20 +1,26 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
-import { Button } from "./index";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Button } from "./button";
 export function Dialog({
   title,
   description,
+  placement = "center",
+  size = "default",
   busy,
   onClose,
   children,
 }: {
   title: string;
   description?: string;
+  placement?: "center" | "right";
+  size?: "default" | "wide";
   busy?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const dialog = ref.current!;
@@ -27,20 +33,21 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="ui-dialog"
-      aria-labelledby="workflow-title"
-      aria-describedby={description ? "workflow-description" : undefined}
+      data-slot="dialog"
+      className={`ui-dialog ${placement === "right" ? "ui-dialog--right" : ""} ${size === "wide" ? "ui-dialog--wide" : ""}`.trim()}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
       aria-busy={busy}
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onClose();
       }}
     >
-      <div className="ui-dialog-header">
+      <div className="ui-dialog-header" data-slot="dialog-header">
         <div>
-          <h2 id="workflow-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           {description && (
-            <p id="workflow-description" className="ui-muted">
+            <p id={descriptionId} className="ui-muted">
               {description}
             </p>
           )}
@@ -54,7 +61,7 @@ export function Dialog({
           Close
         </Button>
       </div>
-      <div className="ui-dialog-body">{children}</div>
+      <div className="ui-dialog-body" data-slot="dialog-content">{children}</div>
     </dialog>
   );
 }

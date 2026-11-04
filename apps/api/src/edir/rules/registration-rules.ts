@@ -9,6 +9,16 @@ export const registrationRules: EdirContracts.RegistrationRules = {
     joiningDateRequired: true,
   },
 };
+
+// Registration dates are calendar dates. Rules created during approval or
+// activation must therefore start at the beginning of that UTC day so a
+// member joining on the same date can use them.
+export function utcDayStart(date: Date) {
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
+}
+
 export async function effectiveRules(
   tx: TenantTransaction,
   tenantId: string,

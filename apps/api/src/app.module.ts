@@ -12,6 +12,7 @@ import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.j
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
 import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
+import { RegistrationController } from "./platform/registration/registration.controller.js";
 
 @Module({
   controllers: [
@@ -22,6 +23,7 @@ import { TenantSettingsController } from "./platform/tenant-settings/tenant-sett
     EqubWorkspaceController,
     PlatformWorkspaceManagementController,
     TenantSettingsController,
+    RegistrationController,
   ],
 })
 export class AppModule implements NestModule {

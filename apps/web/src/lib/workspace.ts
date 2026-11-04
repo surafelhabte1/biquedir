@@ -4,12 +4,19 @@ import type { SelectedTenantContext, SelectedPlatformContext } from "../../../..
 export type ContextResult<T> = { kind: "ok"; value: T } | { kind: "unauthenticated" } | { kind: "denied" };
 
 // Server-page requests only. Identity is established by the API, never by UI state.
-async function request<T>(path: string, cookie: string): Promise<ContextResult<T>> {
+async function request<T>(path: string, cookie: string, timeoutMs = 30_000): Promise<ContextResult<T>> {
   const origin = process.env.BIQUEDIR_API_ORIGIN ?? "http://localhost:3000";
-  const response = await fetch(`${origin}${path}`, { headers: { cookie }, cache: "no-store" });
+  const response = await fetch(`${origin}${path}`, {
+    headers: { cookie },
+    cache: "no-store",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   if (response.status === 401) return { kind: "unauthenticated" };
   if (response.status === 403 || response.status === 400) return { kind: "denied" };
-  if (!response.ok) throw new Error("Context service unavailable.");
+  if (!response.ok) {
+    console.error(`Context API request failed with status ${response.status}: ${path}`);
+    throw new Error(`Context service unavailable (${response.status}).`);
+  }
   return { kind: "ok", value: await response.json() as T };
 }
 
@@ -17,8 +24,9 @@ export function readWorkspaceResolution(cookie: string) {
   return request<WorkspaceResolution>("/api/platform/workspace-resolution", cookie);
 }
 
-export function readTenantContext(cookie: string, tenantId: string, product: "EDIR" | "EQUB") {
-  return request<SelectedTenantContext>(`/api/platform/context/tenant/${encodeURIComponent(tenantId)}/${product}`, cookie);
+export function readTenantContext(cookie: string, tenantId: string, product: "EDIR" | "EQUB", timeoutMs = 30_000) {
+  const path = `/api/platform/context/tenant/${encodeURIComponent(tenantId)}/${product}`;
+  return request<SelectedTenantContext>(path, cookie, timeoutMs);
 }
 
 export function readPlatformContext(cookie: string) {

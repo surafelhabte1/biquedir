@@ -17,6 +17,7 @@ const noActions: EdirContracts.AvailableActions = {
   configure: false,
   readMembers: false,
   register: false,
+  updateMembers: false,
   findPerson: false,
   createPerson: false,
 };

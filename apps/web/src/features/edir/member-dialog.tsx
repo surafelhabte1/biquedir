@@ -1,9 +1,11 @@
 "use client";
 import { useReducer, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../../components/ui/dialog";
-import { Button, Field, Input, Notice, EmptyState } from "../../components/ui";
+import { Button, Field, Input, Notice, EmptyState, Select } from "../../components/ui";
 import { formErrors } from "../../components/ui/forms";
+import { formatDate } from "../../components/ui/format";
 import { edirAction } from "./actions";
+import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import {
   initialMemberWorkflow,
   memberWorkflow,
@@ -23,18 +25,25 @@ export function MemberDialog({
   actions,
   onClose,
   onAdded,
+  onAlreadyRegistered,
   onPersonSelected,
   onBusyChange,
+  createOnly = false,
 }: {
   tenantId: string;
   workspace: EdirContracts.Workspace;
   actions: EdirContracts.AvailableActions;
   onClose: () => void;
   onAdded?: (membership: EdirContracts.Membership) => void;
+  onAlreadyRegistered?: () => void;
   onPersonSelected?: (person: PersonCandidate) => void;
   onBusyChange?: (busy: boolean) => void;
+  createOnly?: boolean;
 }) {
-  const [state, dispatch] = useReducer(memberWorkflow, initialMemberWorkflow);
+  const initialState = onPersonSelected && !createOnly
+    ? initialMemberWorkflow
+    : { ...initialMemberWorkflow, step: "create" as const };
+  const [state, dispatch] = useReducer(memberWorkflow, initialState);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const lock = useRef(false);
@@ -43,7 +52,7 @@ export function MemberDialog({
   async function run(
     operation: Operation,
     body: unknown,
-    complete: (value: unknown) => void,
+    complete: (value: unknown) => void | Promise<void>,
   ) {
     if (lock.current) return;
     lock.current = true;
@@ -57,7 +66,7 @@ export function MemberDialog({
         workspace.workspaceId,
         body,
       );
-      if (result.ok) complete(result.value);
+      if (result.ok) await complete(result.value);
       else setError(result.message);
     } catch {
       setError("We couldn't complete this action. Please try again.");
@@ -90,7 +99,7 @@ export function MemberDialog({
   }
   const title =
     state.step === "create"
-      ? "Create a person"
+      ? onPersonSelected ? "Create a person" : "Add member"
       : state.step === "registration"
         ? "Register membership"
         : "Add member";
@@ -198,6 +207,47 @@ export function MemberDialog({
           onSubmit={(e) => {
             const f = validated(e);
             if (!f) return;
+            if (!onPersonSelected) {
+              const parsed = EdirValidation.MemberRegistrationCreate.safeParse({
+                givenName: f.get("givenName"),
+                fatherName: f.get("fatherName"),
+                grandfatherName: f.get("grandfatherName"),
+                phone: f.get("phone"),
+                identityType: f.get("identityType"),
+                identityValue: f.get("identityValue"),
+                joinDate: f.get("joinDate"),
+              });
+              if (!parsed.success) {
+                const nextErrors: Record<string, string> = {};
+                for (const issue of parsed.error.issues) {
+                  const key = issue.path[0];
+                  if (typeof key === "string") {
+                    const fieldId = key === "joinDate" ? "joining-date" : `person-${key}`;
+                    nextErrors[fieldId] ??= issue.message;
+                  }
+                }
+                setErrors(nextErrors);
+                return;
+              }
+              setErrors({});
+              const { joinDate, ...personInput } = parsed.data;
+              void run("memberPerson", personInput, async (value) => {
+                const person = value as PersonIdentity;
+                const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
+                  personId: person.personId,
+                  joinDate,
+                });
+                if (registration.ok) {
+                  onAdded?.(registration.value as EdirContracts.Membership);
+                } else if (/already has a membership/i.test(registration.message)) {
+                  onAlreadyRegistered?.();
+                } else {
+                  dispatch({ type: "select", person, joinDate });
+                  setError(registration.message);
+                }
+              });
+              return;
+            }
             const input: Record<string, string> = {};
             for (const key of [
               "givenName",
@@ -225,11 +275,9 @@ export function MemberDialog({
             );
           }}
         >
-          <p className="ui-help">
-            {onPersonSelected
-              ? "Record their details, then establish the relationship."
-              : "Record their details, then complete membership registration."}
-          </p>
+          {onPersonSelected && <p className="ui-help">
+            Record their details, then establish the relationship.
+          </p>}
           <h3>Name</h3>
           <div className="ui-form-grid">
             {[
@@ -241,13 +289,15 @@ export function MemberDialog({
                 key={key}
                 id={`person-${key}`}
                 label={label}
-                optional={key !== "givenName"}
+              required={!onPersonSelected || key === "givenName"}
+              optional={onPersonSelected && key !== "givenName"}
                 error={errors[`person-${key}`]}
               >
                 <Input
                   name={key}
-                  required={key === "givenName"}
+                  required={!onPersonSelected || key === "givenName"}
                   maxLength={200}
+                  minLength={2}
                   disabled={busy}
                   autoFocus={key === "givenName"}
                   autoComplete="off"
@@ -260,12 +310,13 @@ export function MemberDialog({
             <Field
               id="person-phone"
               label="Phone"
-              optional
+              required={!onPersonSelected}
+              optional={!!onPersonSelected}
               error={errors["person-phone"]}
             >
-              <Input name="phone" type="tel" maxLength={64} disabled={busy} />
+              <Input name="phone" type="tel" required={!onPersonSelected} maxLength={64} disabled={busy} />
             </Field>
-            <Field
+            {onPersonSelected && <Field
               id="person-email"
               label="Email"
               optional
@@ -277,72 +328,38 @@ export function MemberDialog({
                 maxLength={254}
                 disabled={busy}
               />
-            </Field>
+            </Field>}
           </div>
-          <h3>
-            Identifier <span className="ui-optional">Optional</span>
-          </h3>
+          <h3>{onPersonSelected ? <>Identifier <span className="ui-optional">Optional</span></> : "Identifier"}</h3>
           <div className="ui-form-grid">
             <Field
               id="person-identityType"
               label="Identifier type"
-              optional
+              required={!onPersonSelected}
+              optional={!!onPersonSelected}
               error={errors["person-identityType"]}
             >
-              <Input name="identityType" maxLength={100} disabled={busy} />
+              {onPersonSelected ? <Input name="identityType" maxLength={100} disabled={busy} /> : <Select name="identityType" required defaultValue="" disabled={busy}>
+                <option value="" disabled>Select identifier type</option>
+                {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
+              </Select>}
             </Field>
             <Field
               id="person-identityValue"
               label="Identifier value"
-              optional
+              required={!onPersonSelected}
+              optional={!!onPersonSelected}
               error={errors["person-identityValue"]}
             >
-              <Input name="identityValue" maxLength={200} disabled={busy} />
+              <Input name="identityValue" required={!onPersonSelected} minLength={1} maxLength={200} disabled={busy} />
             </Field>
           </div>
-          <div className="ui-dialog-footer">
-            <Button variant="ghost" disabled={busy} onClick={back}>
-              Back to search
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? "Creating…" : "Create & continue"}
-            </Button>
-          </div>
-        </form>
-      )}
-      {state.step === "registration" && state.person && (
-        <form
-          noValidate
-          onSubmit={(e) => {
-            const f = validated(e);
-            if (f)
-              void run(
-                "register",
-                {
-                  personId: state.person!.personId,
-                  joinDate: f.get("joinDate"),
-                },
-                (value) => onAdded?.(value as EdirContracts.Membership),
-              );
-          }}
-        >
-          <div className="ui-selected-person">
-            <div>
-              <p className="ui-eyebrow">Selected person</p>
-              <strong>{personName(state.person)}</strong>
-            </div>
-            <Button variant="ghost" disabled={busy} onClick={back}>
-              Change
-            </Button>
-          </div>
-          <p className="ui-help">
-            BIQUEDIR assigns the next member number in this Edir when
-            registration succeeds.
-          </p>
-          <Field
+          {!onPersonSelected && <Field
             id="joining-date"
             label="Joining date"
+            required
             error={errors["joining-date"]}
+            hint="Choose today or an earlier date on or after the active EDIR registration date."
           >
             <Input
               name="joinDate"
@@ -352,12 +369,42 @@ export function MemberDialog({
               min={workspace.rule?.effectiveFrom.slice(0, 10)}
               defaultValue={today}
               disabled={busy}
-              autoFocus
             />
-          </Field>
+          </Field>}
+          <div className="ui-dialog-footer">
+            {onPersonSelected && <Button variant="ghost" disabled={busy} onClick={createOnly ? onClose : back}>
+              {createOnly ? "Cancel" : "Back to search"}
+            </Button>}
+            <Button type="submit" disabled={busy}>
+              {busy ? "Creating member..." : "Create & add member"}
+            </Button>
+          </div>
+        </form>
+      )}
+      {state.step === "registration" && state.person && (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run("register", {
+              personId: state.person!.personId,
+              joinDate: state.joinDate,
+            }, (value) => onAdded?.(value as EdirContracts.Membership));
+          }}
+        >
+          <div className="ui-selected-person">
+            <div>
+              <p className="ui-eyebrow">Selected person</p>
+              <strong>{personName(state.person)}</strong>
+            </div>
+          </div>
+          <dl className="ui-config-grid">
+            <div><dt>Joining date</dt><dd>{formatDate(state.joinDate)}</dd></div>
+            <div><dt>Member number</dt><dd>Assigned automatically on registration</dd></div>
+          </dl>
           <div className="ui-dialog-footer">
             <Button type="submit" disabled={busy}>
-              {busy ? "Adding…" : "Add member"}
+              {busy ? "Adding..." : "Retry registration"}
             </Button>
           </div>
         </form>

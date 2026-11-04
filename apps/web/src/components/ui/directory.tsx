@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Button, DataTable, Field, Input, Select } from "./index";
+import { Button } from "./button";
+import { DataTable } from "./table";
+import { Field } from "./field";
+import { Input } from "./input";
+import { Select } from "./select";
 import { Pagination } from "./pagination";
 
 export type DirectoryFilterOption = { value: string; label: string };
@@ -99,7 +103,7 @@ export function DirectoryToolbar({
   onClearFilters?: () => void;
   idPrefix?: string;
 }) {
-  return <div className="ui-directory-toolbar">
+  return <div className="ui-directory-toolbar" data-slot="toolbar">
     <DirectorySearchBar value={search} onChange={onSearchChange} placeholder={searchPlaceholder ?? "Search"} />
     <DirectoryFilterOptions filters={filters} onClear={onClearFilters} idPrefix={idPrefix} />
   </div>;

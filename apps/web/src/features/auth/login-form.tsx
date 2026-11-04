@@ -2,26 +2,57 @@
 
 import { useState, type FormEvent } from "react";
 import { authClient } from "../../lib/auth/client";
-import { Button, Field, Input, Notice } from "../../components/ui";
+import { Button, Field, Input, Notice, PasswordInput } from "../../components/ui";
+import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace.js";
 
 export function LoginForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [identifierTouched, setIdentifierTouched] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const showPhoneFormatError = (identifierTouched || submitAttempted)
+    && !!identifier.trim()
+    && !identifier.includes("@")
+    && !EthiopianPhoneSchema.safeParse(identifier.trim()).success;
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const fields = new FormData(event.currentTarget);
+    const loginIdentifier = String(fields.get("identifier")).trim();
+    setIdentifier(loginIdentifier);
+    setSubmitAttempted(true);
+    if (!loginIdentifier.includes("@") && !EthiopianPhoneSchema.safeParse(loginIdentifier).success) {
+      setError("");
+      return;
+    }
     setPending(true);
     setError("");
     try {
-      const result = await authClient.signIn.email({
-        email: String(fields.get("email")).trim(),
-        password: String(fields.get("password")),
-      });
+      const password = String(fields.get("password"));
+      const result = loginIdentifier.includes("@")
+        ? await authClient.signIn.email({ email: loginIdentifier, password })
+        : await authClient.signIn.username({ username: loginIdentifier, password });
       if (result.error) {
-        setError(
-          "Unable to sign in. Check your email and password and try again.",
-        );
+        let message = "Unable to sign in. Check your email or phone number and password, then try again.";
+        if (!loginIdentifier.includes("@")) {
+          try {
+            const statusResponse = await fetch("/api/registration-requests/login-status", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ phone: loginIdentifier }),
+              cache: "no-store",
+            });
+            const status = await statusResponse.json().catch(() => null) as { pending?: boolean } | null;
+            if (statusResponse.ok && status?.pending) {
+              message = "Your registration is awaiting platform approval. You can sign in after it has been approved.";
+            }
+          } catch {
+            // Preserve the regular sign-in error when the status check is unavailable.
+          }
+        }
+        setError(message);
       } else {
         window.location.replace("/welcome");
         return;
@@ -33,18 +64,20 @@ export function LoginForm() {
   }
   return (
     <form onSubmit={submit} aria-busy={pending}>
-      <Field id="email" label="Email address"><Input
-        id="email"
-        name="email"
-        type="email"
+      <Field id="identifier" label="Email or phone number" error={showPhoneFormatError ? "Enter 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." : undefined}><Input
+        id="identifier"
+        name="identifier"
+        type="text"
         autoComplete="username"
         required
         disabled={pending}
+        value={identifier}
+        onChange={(event) => { setIdentifier(event.target.value); setError(""); }}
+        onBlur={() => setIdentifierTouched(true)}
       /></Field>
-      <Field id="password" label="Password"><Input
+      <Field id="password" label="Password"><PasswordInput
         id="password"
         name="password"
-        type="password"
         autoComplete="current-password"
         required
         disabled={pending}

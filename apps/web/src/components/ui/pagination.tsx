@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, Select } from "./index";
+import { Button } from "./button";
+import { Select } from "./select";
 
 export type PaginationProps = {
   currentPage: number;
@@ -37,7 +38,7 @@ export function Pagination({ currentPage, totalPages, totalItems, pageSize, onPa
   }
 
   return (
-    <nav className="ui-pagination" aria-label="Table pagination">
+    <nav className="ui-pagination" data-slot="pagination" aria-label="Table pagination">
       <span className="ui-pagination-total">Showing {startItem}–{endItem} of {totalItems} results</span>
       <div className="ui-pagination-controls">
         <label className="ui-pagination-size"><span>Rows:</span><Select aria-label="Rows per page" value={String(pageSize)} onChange={(event) => onPageSizeChange(Number(event.target.value))}>{pageSizeOptions.map((size) => <option key={size} value={size}>{size}</option>)}</Select></label>

@@ -31,8 +31,12 @@ const fields = {
     },
   },
 } as const;
+const editableFields = {
+  ...fields,
+  personRef: { select: { ...fields.personRef.select, phone: true, email: true, identityType: true, identityValue: true } },
+} as const;
 function dto(
-  row: Prisma.EdirMembershipGetPayload<{ select: typeof fields }>,
+  row: Prisma.EdirMembershipGetPayload<{ select: typeof fields }> | Prisma.EdirMembershipGetPayload<{ select: typeof editableFields }>,
 ): EdirContracts.Membership {
   return {
     membershipId: row.edirMembershipId,
@@ -55,15 +59,31 @@ export class EdirMembershipService {
         await ownedWorkspace(tx, tenantId, workspace);
         const parsed = EdirValidation.MembershipList.safeParse(query);
         if (!parsed.success) throw new BadRequestException();
+        const where: Prisma.EdirMembershipWhereInput = {
+          tenantId,
+          edirWorkspaceId: workspace,
+        };
+        if (parsed.data.after) {
+          const cursor = await tx.edirMembership.findFirst({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              edirMembershipId: parsed.data.after,
+            },
+            select: { createdAt: true },
+          });
+          if (!cursor) throw new BadRequestException();
+          where.OR = [
+            { createdAt: { lt: cursor.createdAt } },
+            {
+              createdAt: cursor.createdAt,
+              edirMembershipId: { lt: parsed.data.after },
+            },
+          ];
+        }
         const rows = await tx.edirMembership.findMany({
-          where: {
-            tenantId,
-            edirWorkspaceId: workspace,
-            ...(parsed.data.after
-              ? { edirMembershipId: { gt: parsed.data.after } }
-              : {}),
-          },
-          orderBy: { edirMembershipId: "asc" },
+          where,
+          orderBy: [{ createdAt: "desc" }, { edirMembershipId: "desc" }],
           take: parsed.data.limit + 1,
           select: fields,
         });
@@ -78,6 +98,19 @@ export class EdirMembershipService {
         };
       },
     );
+  }
+
+  retrieveForUpdate(headers: Headers, tenant: string, workspace: string, membership: string) {
+    return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_UPDATE", workspace, async (tx, _actor, tenantId) => {
+      await ownedWorkspace(tx, tenantId, workspace);
+      if (!SharedValidation.UuidSchema.safeParse(membership).success) throw new BadRequestException();
+      const row = await tx.edirMembership.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
+        select: editableFields,
+      });
+      if (!row) throw new NotFoundException();
+      return dto(row);
+    });
   }
   retrieve(
     headers: Headers,
@@ -100,13 +133,75 @@ export class EdirMembershipService {
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
           },
-          select: fields,
+          select: editableFields,
         });
         if (!row) throw new NotFoundException();
         return dto(row);
       },
     );
   }
+
+  update(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    body: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, actor, tenantId) => {
+        const parsed = EdirValidation.MembershipUpdate.safeParse(body);
+        if (!parsed.success) {
+          throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the member details and try again.");
+        }
+        if (!SharedValidation.UuidSchema.safeParse(membership).success)
+          throw new BadRequestException();
+        const ws = await ownedWorkspace(tx, tenantId, workspace);
+        if (ws.status !== "ACTIVE")
+          throw new ConflictException("Workspace is not operational.");
+        await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
+        const existing = await tx.edirMembership.findFirst({
+          where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
+          select: { edirMembershipId: true, personId: true },
+        });
+        if (!existing) throw new NotFoundException();
+        await tx.$queryRaw`SELECT person_id FROM platform.person WHERE tenant_id=${tenantId}::uuid AND person_id=${existing.personId}::uuid FOR UPDATE`;
+
+        const data: Prisma.PlatformPersonUpdateInput = {};
+        for (const field of [
+          "givenName", "fatherName", "grandfatherName", "phone", "identityType", "identityValue",
+        ] as const) {
+          if (Object.hasOwn(parsed.data, field)) {
+            Object.assign(data, { [field]: parsed.data[field] });
+          }
+        }
+        try {
+          const result = await tx.platformPerson.updateMany({
+            where: { tenantId, personId: existing.personId },
+            data,
+          });
+          if (result.count !== 1) throw new NotFoundException();
+        } catch (error) {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            throw new ConflictException("A person with this identifier is already recorded in your organization.");
+          }
+          throw error;
+        }
+        const updated = await tx.edirMembership.findFirst({
+          where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: existing.edirMembershipId },
+          select: fields,
+        });
+        if (!updated) throw new NotFoundException();
+        await audit(tx, tenantId, actor, "EDIR_MEMBERSHIP", existing.edirMembershipId, "EDIR_MEMBER_INFORMATION_UPDATED");
+        return dto(updated);
+      },
+    );
+  }
+
   create(headers: Headers, tenant: string, workspace: string, body: unknown) {
     return edirOperation(
       headers,

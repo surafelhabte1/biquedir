@@ -45,6 +45,18 @@ export class PersonController {
     );
   }
 
+  @Post("edir-member")
+  @Header("Cache-Control", "no-store")
+  createEdirMember(
+    @Req() request: { headers: IncomingHttpHeaders },
+    @Param("tenantId") tenantId: string,
+    @Body() body: unknown,
+  ) {
+    return this.service.createEdirMember(
+      fromNodeHeaders(request.headers), tenantId, body,
+    );
+  }
+
   @Post()
   @Header("Cache-Control", "no-store")
   create(

@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Header,
+  Patch,
   Param,
   Post,
   Query,
@@ -172,6 +173,18 @@ export class EdirController {
       membership,
     );
   }
+  @Get(":workspaceId/memberships/:membershipId/edit")
+  @Header("Cache-Control", "no-store")
+  membershipForUpdate(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+  ) {
+    return this.members.retrieveForUpdate(
+      fromNodeHeaders(req.headers), tenant, workspace, membership,
+    );
+  }
   @Post(":workspaceId/memberships")
   @Header("Cache-Control", "no-store")
   register(
@@ -184,6 +197,23 @@ export class EdirController {
       fromNodeHeaders(req.headers),
       tenant,
       workspace,
+      body,
+    );
+  }
+  @Patch(":workspaceId/memberships/:membershipId")
+  @Header("Cache-Control", "no-store")
+  updateMember(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Body() body: unknown,
+  ) {
+    return this.members.update(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
       body,
     );
   }
@@ -236,6 +266,20 @@ export class EdirController {
       workspace,
       membership,
       body,
+    );
+  }
+  @Patch(":workspaceId/memberships/:membershipId/family/:relationshipId/status")
+  @Header("Cache-Control", "no-store")
+  familyStatus(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Param("relationshipId") relationship: string,
+    @Body() body: unknown,
+  ) {
+    return this.family.changeStatus(
+      fromNodeHeaders(req.headers), tenant, workspace, membership, relationship, body,
     );
   }
   @Post(":workspaceId/memberships/:membershipId/family/:relationshipId/end")

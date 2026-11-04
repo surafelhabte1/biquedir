@@ -7,6 +7,16 @@ export class BoundedJsonMiddleware implements NestMiddleware {
     response.setHeader("Cache-Control", "no-store");
     if (request.method !== "POST" && request.method !== "PATCH") return next();
     if (request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") return next(new BadRequestException());
+    // Nest's JSON body parser runs before controller middleware. In that case
+    // the request stream has already ended, so validate the parsed body and
+    // continue instead of attaching listeners that can never fire.
+    if (request.body !== undefined) {
+      const serialized = JSON.stringify(request.body);
+      if (serialized === undefined || Buffer.byteLength(serialized) > 16384) {
+        return next(new BadRequestException());
+      }
+      return next();
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     let finished = false;

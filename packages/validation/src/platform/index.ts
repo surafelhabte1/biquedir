@@ -7,3 +7,5 @@
 
 export { CreatePersonSchema, PersonLookupSchema } from "./person.js";
 export { TenantSettingKeySchema, TenantSettingUpdateSchema } from "./tenant-settings.js";
+export { RegistrationRequestSchema } from "./registration-request.js";
+export type { RegistrationRequest } from "./registration-request.js";

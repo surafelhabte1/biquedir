@@ -77,6 +77,10 @@ const tenantAdminPermissions = [
     "Register a tenant Person in an operational EDIR workspace under effective rules.",
   ],
   [
+    "EDIR_MEMBERSHIP_UPDATE",
+    "Update member identity and contact details within an authorized EDIR workspace.",
+  ],
+  [
     "EDIR_FAMILY_MANAGE",
     "Establish and end EDIR family relationships; grants no Person mutation or benefit authority.",
   ],

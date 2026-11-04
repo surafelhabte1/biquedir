@@ -15,6 +15,7 @@ export function ApplicationShell({ context, organization, canSwitch, switchLabel
       <a className="skip-link" href="#main-content">Skip to content</a>
       <PrimaryNavigation
         context={context}
+        brandName={organization ?? "BIQUEDIR"}
         items={navigation}
         desktopCollapsed={sidebarCollapsed}
         mobileOpen={mobileNavigationOpen}
@@ -25,7 +26,6 @@ export function ApplicationShell({ context, organization, canSwitch, switchLabel
         <ApplicationHeader
           title={pageTitle || context}
           navigation={navigation}
-          organization={organization}
           canSwitch={canSwitch}
           switchLabel={switchLabel}
           onMenuClick={() => setMobileNavigationOpen(true)}

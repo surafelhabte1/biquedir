@@ -26,7 +26,7 @@ export async function EdirOverview({
   const data = await loadEdirPage(cookie, tenantId, workspaceId, after);
   return (
     <EdirWorkflow
-      key={`${tenantId}:${data.workspace?.workspaceId}:${view}`}
+      key={`${tenantId}:${data.workspace?.workspaceId}:${view}:${after ?? "first"}`}
       tenantId={tenantId}
       data={data}
       view={view}

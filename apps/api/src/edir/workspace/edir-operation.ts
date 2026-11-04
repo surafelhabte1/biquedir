@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   BadRequestException,
   NotFoundException,
+  ConflictException,
 } from "@nestjs/common";
 import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
 import {
@@ -71,6 +72,16 @@ export async function edirOperation<T>(
         !SharedValidation.UuidSchema.safeParse(workspaceId).success
       )
         throw new BadRequestException();
+      if (workspaceId) {
+        const workspace = await tx.edirWorkspace.findFirst({
+          where: { tenantId: resolved.tenant.tenantId, edirWorkspaceId: workspaceId },
+          select: { status: true },
+        });
+        if (!workspace || workspace.status === "DECOMMISSIONED") throw new NotFoundException();
+        if (workspace.status === "SUSPENDED" && !permissionCode.endsWith("_READ")) {
+          throw new ConflictException("This EDIR is suspended. Contact platform administration to reactivate it.");
+        }
+      }
       return work(
         tx,
         resolved.tenant.userId,
