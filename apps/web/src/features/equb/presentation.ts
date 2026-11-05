@@ -1,6 +1,6 @@
 import type { EqubRules } from "../../../../../packages/contracts/src/equb/index.ts";
 
-export type EqubView = "overview" | "cycles" | "participants" | "contributions" | "configuration" | "payouts";
+export type EqubView = "overview" | "cycles" | "participants" | "contributions" | "configuration" | "payouts" | "expenses";
 export function equbPath(tenantId: string, view: EqubView = "overview", workspaceId?: string, cycleId?: string, cycleStatus?: "active" | "finished") {
   const query = new URLSearchParams();
   if (workspaceId) query.set("equb", workspaceId);

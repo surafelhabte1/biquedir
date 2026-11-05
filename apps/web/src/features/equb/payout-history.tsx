@@ -33,7 +33,7 @@ export function PayoutHistory({ records, currency }: PayoutHistoryProps) {
   return (
     <SectionCard 
       title="Payout History" 
-      description={`${records.length} payout${records.length !== 1 ? 's' : ''} recorded`}
+
     >
       <div className="payout-history-table">
         <table>
@@ -60,7 +60,7 @@ export function PayoutHistory({ records, currency }: PayoutHistoryProps) {
                     <span className="position-number">#{record.positionNumber}</span>
                   </td>
                   <td className="member-cell">
-                    {record.memberName}
+                    {record.memberName || (record.winner?.memberName) || `Position #${record.positionNumber}`}
                   </td>
                   <td className="amount-cell">
                     {money(record.amount, currency)}

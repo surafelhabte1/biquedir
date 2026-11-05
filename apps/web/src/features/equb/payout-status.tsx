@@ -26,6 +26,9 @@ interface PayoutStatusProps {
   onOpenSpinner: () => void;
   onAuthorize: () => void;
   onFulfill: () => void;
+  onSellTurn?: () => void;
+  onOpenTransfers?: () => void;
+  onViewTransferHistory?: () => void;
 }
 
 export function PayoutStatus({ 
@@ -35,7 +38,10 @@ export function PayoutStatus({
   canFulfill,
   onOpenSpinner, 
   onAuthorize, 
-  onFulfill 
+  onFulfill,
+  onSellTurn,
+  onOpenTransfers,
+  onViewTransferHistory
 }: PayoutStatusProps) {
   if (!payout) {
     return (
@@ -56,12 +62,14 @@ export function PayoutStatus({
     REJECTED: { label: "Rejected", tone: "error" as const, icon: "❌" },
   };
 
-  const currentStatus = statusConfig[status] || statusConfig.NO_WINNER;
+  const currentStatus = (status === "FULFILLED" || status === "NO_WINNER")
+    ? { label: "Ready for Draw", tone: "info" as const, icon: "🎯" }
+    : (statusConfig[status] || statusConfig.NO_WINNER);
 
   return (
     <SectionCard 
       title="Current Period Payout" 
-      description={`Period ${period}`}
+
     >
       <div className="ui-stack">
         {/* Status Overview */}
@@ -74,10 +82,14 @@ export function PayoutStatus({
           </div>
         </div>
 
-        {/* No Winner State */}
-        {status === "NO_WINNER" && (
+        {/* Ready for Draw / Open Spinner State */}
+        {(status === "NO_WINNER" || status === "FULFILLED") && (
           <div className="payout-empty-state">
-            <Notice>No winner has been selected for this period yet.</Notice>
+            <Notice tone="info">
+              {status === "FULFILLED"
+                ? `Period ${period} payout has been fulfilled. Ready to draw winner for Period ${period + 1}.`
+                : `No winner has been selected for Period ${period} yet.`}
+            </Notice>
             {canManage && (
               <div className="ui-actions">
                 <Button type="button" onClick={onOpenSpinner}>
@@ -89,11 +101,11 @@ export function PayoutStatus({
         )}
 
         {/* Winner Selected State */}
-        {status !== "NO_WINNER" && winner && (
+        {status !== "NO_WINNER" && status !== "FULFILLED" && winner && (
           <div className="payout-winner-info">
             <div className="winner-card">
               <div className="winner-position">Position #{winner.positionNumber}</div>
-              <div className="winner-name">{winner.memberName}</div>
+              <div className="winner-name">{winner.memberName || `Position #${winner.positionNumber}`}</div>
               <div className="winner-amount">{money(amount, currency)}</div>
             </div>
 
@@ -126,12 +138,18 @@ export function PayoutStatus({
                 <Button type="button" onClick={onAuthorize}>
                   Authorize Payout
                 </Button>
+                {onSellTurn && (
+                  <Button type="button" variant="secondary" onClick={onSellTurn}>
+                    Sell turns
+                  </Button>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {authorization && (status === "AUTHORIZED" || status === "FULFILLED") && (
+        {/* Awaiting Fulfillment Section */}
+        {authorization && status === "AUTHORIZED" && (
           <div className="payout-section">
             <h4>✅ Authorization</h4>
             <div className="payout-details">
@@ -164,47 +182,6 @@ export function PayoutStatus({
                 </Button>
               </div>
             )}
-          </div>
-        )}
-
-        {fulfillment && status === "FULFILLED" && (
-          <div className="payout-section">
-            <h4>✅ Fulfillment</h4>
-            <div className="payout-details">
-              <div className="detail-row">
-                <span className="detail-label">Fulfilled by:</span>
-                <span className="detail-value">{fulfillment.fulfilledBy}</span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Date:</span>
-                <span className="detail-value">{formatDateTime(fulfillment.fulfilledAt)}</span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Payment method:</span>
-                <span className="detail-value">
-                  {fulfillment.paymentMethod === "CASH" ? "Cash" :
-                   fulfillment.paymentMethod === "BANK_TRANSFER" ? "Bank Transfer" : "Mobile Money"}
-                </span>
-              </div>
-              {fulfillment.reference && (
-                <div className="detail-row">
-                  <span className="detail-label">Reference:</span>
-                  <span className="detail-value">{fulfillment.reference}</span>
-                </div>
-              )}
-              {fulfillment.evidence && (
-                <div className="detail-row">
-                  <span className="detail-label">Evidence:</span>
-                  <span className="detail-value">{fulfillment.evidence}</span>
-                </div>
-              )}
-              {fulfillment.notes && (
-                <div className="detail-row">
-                  <span className="detail-label">Notes:</span>
-                  <span className="detail-value">{fulfillment.notes}</span>
-                </div>
-              )}
-            </div>
           </div>
         )}
 

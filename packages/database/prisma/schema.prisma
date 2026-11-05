@@ -1238,19 +1238,27 @@ model EqubCycleExpense {
   cycleExpenseId String         @id @default(dbgenerated("gen_random_uuid()")) @map("cycle_expense_id") @db.Uuid
   tenantId       String         @map("tenant_id") @db.Uuid
   equbCycleId    String         @map("equb_cycle_id") @db.Uuid
+  roundNo        Int?           @default(1) @map("round_no")
+  expenseName    String?        @map("expense_name")
   category       String
   description    String
   amount         Decimal        @db.Decimal(19, 4)
   currency       String         @default("ETB") @db.Char(3)
   incurredAt     DateTime       @map("incurred_at") @db.Timestamptz(6)
   status         String         @default("RECORDED")
+  approvalStatus String         @default("PENDING_APPROVAL") @map("approval_status")
+  evidence       String?
   recordedByUserId String       @map("recorded_by_user_id") @db.Uuid
+  reviewedByUserId String?      @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt     DateTime?      @map("reviewed_at") @db.Timestamptz(6)
+  reviewNotes    String?        @map("review_notes")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   tenantRef      PlatformTenant @relation("EqubCycleExpense_tenantId", fields: [tenantId], references: [tenantId])
   equbCycleRef   EqubCycle      @relation("EqubCycleExpense_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
   recordedByUserRef PlatformUserAccount @relation("EqubCycleExpense_recordedByUserId", fields: [recordedByUserId], references: [userId])
 
   @@index([tenantId, equbCycleId, incurredAt(sort: Desc)], map: "ix_equb_cycle_expense_time")
+  @@index([tenantId, equbCycleId, roundNo], map: "ix_equb_cycle_expense_round")
   @@map("cycle_expense")
   @@schema("equb")
 }
