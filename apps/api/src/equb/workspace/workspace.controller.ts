@@ -322,4 +322,119 @@ export class EqubWorkspaceController {
   ) {
     return this.service.fulfillPayout(fromNodeHeaders(r.headers), t, w, c, b);
   }
+
+  @Post(":workspaceId/cycles/:cycleId/payouts/sell-turn")
+  @Header("Cache-Control", "no-store")
+  sellTurn(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.sellTurn(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+
+  @Get(":workspaceId/cycles/:cycleId/payouts/available-positions")
+  @Header("Cache-Control", "no-store")
+  getAvailablePositions(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.getAvailablePositions(fromNodeHeaders(r.headers), t, w, c);
+  }
+
+  @Get(":workspaceId/cycles/:cycleId/turn-transfers")
+  @Header("Cache-Control", "no-store")
+  getTurnTransfers(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.getTurnTransfers(fromNodeHeaders(r.headers), t, w, c);
+  }
+
+  // ============================================================================
+  // EXPENSE ENDPOINTS
+  // ============================================================================
+
+  @Get(":workspaceId/cycles/:cycleId/expenses")
+  @Header("Cache-Control", "no-store")
+  async getCycleExpenses(
+    @Param("tenantId") tenantId: string,
+    @Param("workspaceId") workspaceId: string,
+    @Param("cycleId") cycleId: string,
+    @Query() query: unknown,
+    @Req() request: Request,
+  ) {
+    return this.service.getCycleExpenses(
+      fromNodeHeaders(request.headers), tenantId, workspaceId, cycleId,
+      query,
+    );
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/expenses")
+  @Header("Cache-Control", "no-store")
+  async recordCycleExpense(
+    @Param("tenantId") tenantId: string,
+    @Param("workspaceId") workspaceId: string,
+    @Param("cycleId") cycleId: string,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    return this.service.recordCycleExpense(
+      fromNodeHeaders(request.headers), tenantId, workspaceId, cycleId,
+      body,
+    );
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/expenses/:expenseId/submit")
+  @Header("Cache-Control", "no-store")
+  async submitCycleExpense(
+    @Param("tenantId") tenantId: string,
+    @Param("workspaceId") workspaceId: string,
+    @Param("cycleId") cycleId: string,
+    @Param("expenseId") expenseId: string,
+    @Req() request: Request,
+  ) {
+    return this.service.submitCycleExpense(
+      fromNodeHeaders(request.headers), tenantId, workspaceId, cycleId,
+      expenseId,
+    );
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/expenses/:expenseId/review")
+  @Header("Cache-Control", "no-store")
+  async reviewCycleExpense(
+    @Param("tenantId") tenantId: string,
+    @Param("workspaceId") workspaceId: string,
+    @Param("cycleId") cycleId: string,
+    @Param("expenseId") expenseId: string,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    return this.service.reviewCycleExpense(
+      fromNodeHeaders(request.headers), tenantId, workspaceId, cycleId,
+      expenseId,
+      body,
+    );
+  }
+
+  @Get(":workspaceId/cycles/:cycleId/expenses/:expenseId/history")
+  @Header("Cache-Control", "no-store")
+  async getCycleExpenseHistory(
+    @Param("tenantId") tenantId: string,
+    @Param("workspaceId") workspaceId: string,
+    @Param("cycleId") cycleId: string,
+    @Param("expenseId") expenseId: string,
+    @Req() request: Request,
+  ) {
+    return this.service.getCycleExpenseHistory(
+      fromNodeHeaders(request.headers), tenantId, workspaceId, cycleId,
+      expenseId,
+    );
+  }
 }

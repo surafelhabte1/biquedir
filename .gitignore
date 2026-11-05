@@ -25,6 +25,10 @@ packages/database/generated/
 *.dump
 *.bak
 
+# local memory and document
+/memory
+BIQUEDIR SRS version 2.0.md
+
 # Local configuration, credentials and disposable verification output
 .pnpm-debug.log
 *.local

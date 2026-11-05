@@ -15,7 +15,7 @@ const ETHIOPIAN_WEEKDAYS = [
   "Kidame",
 ] as const;
 
-export function ApplicationHeader({ title, profileRole, profilePhone, profileAvailable, navigation, canSwitch, switchLabel = "Switch organization or product", onMenuClick }: { title: string; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; canSwitch: boolean; switchLabel?: string; onMenuClick: () => void }) {
+export function ApplicationHeader({ title, profileRole, profilePhone, profileAvailable, navigation, canSwitch, switchLabel = "Switch organization or product", switchTo, showMenuButton = true, onMenuClick }: { title: string; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; canSwitch: boolean; switchLabel?: string; switchTo?: { label: string; href: string }; showMenuButton?: boolean; onMenuClick: () => void }) {
   const pathname = usePathname();
   const activeTitle = navigation.find((item) => pathname === item.href.split("?")[0])?.label ?? title;
   const profileSettings = navigation.find((item) => item.profileOnly);
@@ -70,15 +70,16 @@ export function ApplicationHeader({ title, profileRole, profilePhone, profileAva
   return (
     <header className="application-header">
       <div className="header-title-group">
-        <button className="mobile-navigation-toggle" type="button" aria-label="Open sidebar" onClick={onMenuClick}>
+        {showMenuButton && <button className="mobile-navigation-toggle" type="button" aria-label="Open sidebar" onClick={onMenuClick}>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-        </button>
+        </button>}
         <div className="header-title-copy">
           <h1>{activeTitle}</h1>
           {dateLabel && <time className="header-date">{dateLabel}</time>}
         </div>
       </div>
       <div className="header-actions">
+        {switchTo && <a className="ui-button ui-button--secondary header-switch" href={switchTo.href}>{switchTo.label}</a>}
         <div className="profile-menu" ref={profileMenuRef}>
           <button
             ref={profileButtonRef}

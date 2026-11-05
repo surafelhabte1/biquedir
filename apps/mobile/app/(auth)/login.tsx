@@ -40,8 +40,8 @@ export default function Index() {
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      emailOrUsername: "",
-      password: "",
+      emailOrUsername: "tenantadmin@gmail.com",
+      password: "Abcd@1234",
       rememberMe: false,
     },
   });

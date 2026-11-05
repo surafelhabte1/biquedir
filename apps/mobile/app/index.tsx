@@ -15,7 +15,7 @@ export default function Index() {
     return null;
   }
 
-  if (skipOnBoarding === false) {
+  if (skipOnBoarding === false && !userData) {
     return <Redirect href="/(onBoarding)" />;
   }
 

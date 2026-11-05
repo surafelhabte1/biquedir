@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { NavigationItem } from "./navigation";
 
@@ -13,6 +13,9 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
     payments: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></>,
     users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 8v6M23 11h-6" /></>,
     settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z" transform="translate(-1 -1)" /></>,
+    contribution: <><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 10a2.5 2 0 0 1 2.5-1.5c1.4 0 2.2.7 2.2 1.6 0 2-4.4 1-4.4 3 0 .9.9 1.6 2.2 1.6a2.5 2 0 0 0 2.5-1.5" /></>,
+    payout: <><path d="M3 7h13a2 2 0 0 1 2 2v1" /><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H8" /><circle cx="16" cy="14" r="1.5" /></>,
+    expense: <><path d="M6 2h9l3 3v17l-2.5-1.5L13 22l-2.5-1.5L8 22l-2-1.5V2Z" /><path d="M9 7h6M9 11h6M9 15h4" /></>,
   };
 
   return <svg className="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
@@ -20,6 +23,28 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
 
 export function PrimaryNavigation({ context, brandName, items, desktopCollapsed, mobileOpen, onDesktopToggle, onMobileClose }: { context: string; brandName: string; items: NavigationItem[]; desktopCollapsed: boolean; mobileOpen: boolean; onDesktopToggle: () => void; onMobileClose: () => void }) {
   const pathname = usePathname();
+  const search = useSearchParams();
+  const currentCycle = search.get("cycle");
+
+  // Match on path plus the cycle query, so "All cycles" and the per-cycle items don't both light up.
+  function isActive(href: string) {
+    const [path, queryString] = href.split("?");
+    if (pathname !== path) return false;
+    const itemCycle = queryString ? new URLSearchParams(queryString).get("cycle") : null;
+    return itemCycle === currentCycle;
+  }
+
+  const visible = items.filter(item => !item.profileOnly);
+  const ungrouped = visible.filter(item => !item.group);
+  const groups = [...new Set(visible.filter(item => item.group).map(item => item.group as string))];
+
+  const renderItem = (item: NavigationItem) => (
+    <li key={item.href}>
+      <a href={item.href} title={item.label} aria-label={item.label} aria-current={isActive(item.href) ? "page" : undefined} onClick={onMobileClose}>
+        <NavigationIcon name={item.icon} /><span className="navigation-label">{item.label}</span>
+      </a>
+    </li>
+  );
 
   return (
     <>
@@ -42,7 +67,13 @@ export function PrimaryNavigation({ context, brandName, items, desktopCollapsed,
           </button>
         </div>
         <nav className="sidebar-navigation" aria-label={`${context} primary navigation`}>
-          <ul>{items.filter(item => !item.profileOnly).map(item => <li key={item.href}><a href={item.href} title={item.label} aria-label={item.label} aria-current={pathname === item.href.split("?")[0] ? "page" : undefined} onClick={onMobileClose}><NavigationIcon name={item.icon} /><span className="navigation-label">{item.label}</span></a></li>)}</ul>
+          {ungrouped.length > 0 && <ul>{ungrouped.map(renderItem)}</ul>}
+          {groups.map(group => (
+            <div className="sidebar-group" key={group}>
+              <p className="sidebar-group-label">{group}</p>
+              <ul>{visible.filter(item => item.group === group).map(renderItem)}</ul>
+            </div>
+          ))}
         </nav>
       </aside>
     </>

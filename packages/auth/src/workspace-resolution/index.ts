@@ -3,18 +3,35 @@ import type { WorkspaceResolution } from "@biquedir/contracts/platform";
 import { hasPlatformEntryAuthority } from "../authorization/index.ts";
 import { authorizedProductWorkspaces } from "../selected-context/authorized-workspaces.ts";
 
+/** Tenant roles that grant administrative (non-member) access within a tenant. */
+const ADMIN_ROLE_CODES = new Set(["TENANT_ADMIN", "CHAIRPERSON", "SECRETARY", "COLLECTOR"]);
+
 /** Internal input is a verified session's AuthUser ID, never a browser identity. */
 export async function resolveWorkspaceContexts(authUserId: string, now = new Date()): Promise<WorkspaceResolution> {
   const none: WorkspaceResolution = { state: "NO_ACCESS", platformAvailable: false, tenants: [] };
   const user = await prisma.platformUserAccount.findUnique({ where: { authUserId },
     select: { userId: true, accountStatus: true } });
   if (!user || user.accountStatus !== "ACTIVE") return none;
-  const accesses = await withPlatformUserDiscoveryTransaction(user.userId, tx => tx.platformTenantAccess.findMany({
-    where: { userId: user.userId, accessStatus: "ACTIVE", effectiveFrom: { lte: now },
-      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }], tenantRef: { lifecycleStatus: "ACTIVE" } },
-    select: { tenantAccessId: true, tenantId: true, personId: true, tenantRef: { select: { name: true } } },
-    orderBy: [{ tenantId: "asc" }, { tenantAccessId: "asc" }],
-  }));
+  const [accesses, roleRows] = await withPlatformUserDiscoveryTransaction(user.userId, async tx => [
+    await tx.platformTenantAccess.findMany({
+      where: { userId: user.userId, accessStatus: "ACTIVE", effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }], tenantRef: { lifecycleStatus: "ACTIVE" } },
+      select: { tenantAccessId: true, tenantId: true, personId: true, tenantRef: { select: { name: true } } },
+      orderBy: [{ tenantId: "asc" }, { tenantAccessId: "asc" }],
+    }),
+    await tx.platformRoleAssignment.findMany({
+      where: { userId: user.userId, tenantId: { not: null }, effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] },
+      select: { tenantId: true, roleRef: { select: { roleCode: true } } },
+    }),
+  ] as const);
+  const rolesByTenant = new Map<string, string[]>();
+  for (const row of roleRows) {
+    if (!row.tenantId) continue;
+    const codes = rolesByTenant.get(row.tenantId) ?? [];
+    codes.push(row.roleRef.roleCode.toUpperCase());
+    rolesByTenant.set(row.tenantId, codes);
+  }
   const tenants: WorkspaceResolution["tenants"] = [];
   for (const access of accesses) {
     const context = { authUserId, userId: user.userId, tenantAccessId: access.tenantAccessId,
@@ -31,7 +48,12 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
       if (active) {
         const existing = tenants.find(tenant => tenant.tenantId === access.tenantId);
         if (existing) existing.products = [...new Set([...existing.products, ...products])];
-        else tenants.push({ tenantId: access.tenantId, name: access.tenantRef.name, products });
+        else {
+          const codes = rolesByTenant.get(access.tenantId) ?? [];
+          const adminCode = codes.find(code => ADMIN_ROLE_CODES.has(code));
+          tenants.push({ tenantId: access.tenantId, name: access.tenantRef.name, products,
+            role: adminCode ?? codes[0] ?? null, isAdmin: Boolean(adminCode) });
+        }
       }
     }
   }

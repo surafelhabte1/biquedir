@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WorkspaceAdministratorSchema } from "../shared/workspace.js";
+import { WorkspaceAdministratorSchema } from "../shared/workspace.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const workspaceName = z.string().trim().min(2).max(200).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const count = z.number().int().min(1).max(100000);
@@ -65,4 +65,21 @@ export const UpdateContributionSettingsSchema = z.strictObject({
   contributionAmount: amount,
   frequencyCode: text(80),
   frequencyIntervalDays: count.optional(),
+});
+
+export const RecordExpenseSchema = z.strictObject({
+  roundNo: z.coerce.number().int().min(1).max(1000).optional(),
+  expenseName: text(200),
+  category: text(100),
+  description: text(1000),
+  amount: z.coerce.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(value => Number(value) > 0),
+  currency: z.string().regex(/^[A-Z]{3}$/).default("ETB"),
+  date: z.string().trim().min(4).max(40),
+  evidence: z.string().trim().max(1000).optional().nullable(),
+  submitForApproval: z.boolean().optional(),
+});
+
+export const ReviewExpenseSchema = z.strictObject({
+  approved: z.boolean(),
+  notes: z.string().trim().max(1000).optional().nullable(),
 });
