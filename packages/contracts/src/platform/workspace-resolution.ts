@@ -7,5 +7,5 @@ export type WorkspaceResolutionState =
 export interface WorkspaceResolution {
   state: WorkspaceResolutionState;
   platformAvailable: boolean;
-  tenants: { tenantId: string; name: string; products: ProductCode[] }[];
+  tenants: { tenantId: string; name: string; products: ProductCode[]; role: string | null; isAdmin: boolean }[];
 }

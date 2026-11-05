@@ -4,6 +4,7 @@ import {
   hasContextChoice, destinationSwitchLabel,
   readTenantContext,
   readWorkspaceResolution,
+  workspaceSwitchTarget,
 } from "../../../../lib/workspace";
 import {
   AccessDenied,
@@ -44,6 +45,7 @@ export default async function ProductLanding({
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
       canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
       switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
+      switchTo={discovery.kind === "ok" ? workspaceSwitchTarget(discovery.value, product === "edir" ? "EDIR" : "EQUB") : undefined}
     >
       {product === "edir" ? (
         <EdirOverview

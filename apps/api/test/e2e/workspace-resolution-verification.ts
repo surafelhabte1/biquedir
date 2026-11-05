@@ -105,13 +105,11 @@ async function main() {
       `?userId=${b.id}&tenantId=${tenantB}&product=EQUB`,
     );
     assert.equal(result.state, "SINGLE_TENANT_SINGLE_PRODUCT");
-    assert.deepEqual(result.tenants, [
-      {
-        tenantId: tenantA,
-        name: `Private tenant ${tenantA}`,
-        products: ["EDIR"],
-      },
-    ]);
+    assert.equal(result.tenants.length, 1);
+    assert.equal(result.tenants[0].tenantId, tenantA);
+    assert.equal(result.tenants[0].name, `Private tenant ${tenantA}`);
+    assert.deepEqual(result.tenants[0].products, ["EDIR"]);
+    assert.equal(result.tenants[0].isAdmin, false);
     assert(!JSON.stringify(result).includes(tenantB));
     assert.deepEqual((await get(b.cookie)).tenants[0].products, ["EQUB"]);
     await fixture.grant(userA, "EQUB_WORKSPACE_ACCESS", tenantA, accessA);

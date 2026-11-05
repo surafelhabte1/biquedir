@@ -1,4 +1,6 @@
 import type { WorkspaceResolution } from "../../../../packages/contracts/src/platform/workspace-resolution.ts";
+import type { WorkspaceAnalytics } from "../../../../packages/contracts/src/platform/workspace-analytics.ts";
+import type { ProductCode } from "../../../../packages/contracts/src/platform/product.ts";
 import type { SelectedTenantContext, SelectedPlatformContext } from "../../../../packages/contracts/src/platform/selected-context.ts";
 import { getApiOrigin } from "./api-origin.ts";
 
@@ -45,8 +47,51 @@ export function readPlatformContext(cookie: string) {
   return request<SelectedPlatformContext>("/api/platform/context/platform", cookie);
 }
 
+export function readWorkspaceAnalytics(cookie: string, product: ProductCode) {
+  return request<WorkspaceAnalytics>(`/api/platform/workspace-analytics/${product.toLowerCase()}`, cookie);
+}
+
+// Cosmetic: the cycle's name for the sidebar context. Returns null on any failure.
+export async function readEqubCycleName(cookie: string, tenantId: string, workspaceId: string, cycleId: string): Promise<string | null> {
+  const result = await request<{ name: string }>(
+    `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`,
+    cookie,
+  );
+  return result.kind === "ok" ? result.value.name : null;
+}
+
 export function productPath(tenantId: string, product: "EDIR" | "EQUB") {
   return `/workspace/${encodeURIComponent(tenantId)}/${product.toLowerCase()}`;
+}
+
+// Product-first workspace landing (tenant list), shown before a tenant is selected.
+export function workspaceLandingPath(product: ProductCode) {
+  return `/workspaces/${product.toLowerCase()}`;
+}
+
+// EQUB is the higher-operation workspace, so it leads when both are available.
+const PRODUCT_ORDER: ProductCode[] = ["EQUB", "EDIR"];
+
+export function availableProductTypes(resolution: WorkspaceResolution): ProductCode[] {
+  const set = new Set<ProductCode>();
+  for (const tenant of resolution.tenants) for (const product of tenant.products) set.add(product);
+  return PRODUCT_ORDER.filter(product => set.has(product));
+}
+
+export function tenantsForProduct(resolution: WorkspaceResolution, product: ProductCode) {
+  return resolution.tenants.filter(tenant => tenant.products.includes(product));
+}
+
+export function otherProduct(product: ProductCode): ProductCode {
+  return product === "EQUB" ? "EDIR" : "EQUB";
+}
+
+// A direct switch to the other workspace, shown only when the user has both types.
+export function workspaceSwitchTarget(resolution: WorkspaceResolution, currentProduct: ProductCode): { label: string; href: string } | undefined {
+  const products = availableProductTypes(resolution);
+  const other = otherProduct(currentProduct);
+  if (!products.includes(other)) return undefined;
+  return { label: `Switch to ${other}`, href: workspaceLandingPath(other) };
 }
 
 export function hasContextChoice(resolution: WorkspaceResolution): boolean {
@@ -64,12 +109,11 @@ export function destinationSwitchLabel(resolution: WorkspaceResolution): string 
 }
 
 // Navigation only; landing pages independently reauthorize the selected context.
+// One workspace type -> enter it directly; multiple types (or platform too) -> chooser.
 export function automaticDestination(resolution: WorkspaceResolution): string | null {
   if (resolution.state === "PLATFORM_ONLY") return "/platform";
-  if (resolution.state === "SINGLE_TENANT_SINGLE_PRODUCT") {
-    const tenant = resolution.tenants[0];
-    if (!tenant || tenant.products.length !== 1) throw new Error("Invalid context response.");
-    return productPath(tenant.tenantId, tenant.products[0]);
-  }
+  if (resolution.platformAvailable) return null;
+  const products = availableProductTypes(resolution);
+  if (products.length === 1) return workspaceLandingPath(products[0]);
   return null;
 }
