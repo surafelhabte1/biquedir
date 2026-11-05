@@ -58,42 +58,51 @@ export function TurnTransferHistory({
   }, [cycleId, tenantId, workspaceId, refreshTrigger]);
 
   return (
-    <SectionCard title="Turn Transfers">
+    <SectionCard title="Sells">
       {error && <Notice tone="error">{error}</Notice>}
 
       {loading ? (
-        <LoadingState label="Loading turn transfer records..." />
+        <LoadingState label="Loading sell records..." />
       ) : transfers.length === 0 ? (
         <p className="ui-muted" style={{ margin: 0, fontSize: "0.875rem" }}>
-          No turn transfers recorded yet.
+          No sells recorded yet.
         </p>
       ) : (
-        <DataTable caption="Turn Transfers">
+        <DataTable caption="Sells">
           <thead>
             <tr>
-              <th>Period</th>
-              <th>Seller</th>
-              <th>Buyer</th>
+              <th>Round</th>
+              <th>From</th>
+              <th>To</th>
               <th>Sale Price</th>
               <th>Date</th>
-              <th>Status</th>
+              <th>Type</th>
             </tr>
           </thead>
           <tbody>
             {transfers.map((t: any) => (
               <tr key={t.transferId}>
                 <td>
-                  <strong>Period {t.turnNo}</strong>
+                  <strong>Round {t.turnNo}</strong>
                 </td>
                 <td>
-                  <div>
-                    <span>{t.seller}</span>
-                    {t.sellerPosition != null && (
+                  {t.kind === "INCOME" ? (
+                    <div>
+                      <span>Equb income</span>
                       <span className="ui-muted" style={{ fontSize: "0.75rem", display: "block" }}>
-                        Position #{t.sellerPosition}
+                        Sold for the group
                       </span>
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <span>{t.seller}</span>
+                      {t.sellerPosition != null && (
+                        <span className="ui-muted" style={{ fontSize: "0.75rem", display: "block" }}>
+                          Position #{t.sellerPosition}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </td>
                 <td>
                   <div>
@@ -112,7 +121,7 @@ export function TurnTransferHistory({
                   {formatDate(t.reviewedAt || t.requestedAt)}
                 </td>
                 <td>
-                  <StatusBadge status={t.status} />
+                  <StatusBadge status={t.kind === "INCOME" ? "Income sale" : "Turn sell"} />
                 </td>
               </tr>
             ))}

@@ -16,11 +16,11 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
       ({ label, href: equbPath(tenantId, view, workspaceId, cycleId), icon, group });
     return [
       link("cycles", "Overview", "dashboard", "Operations"),
-      link("contributions", "Contribution", "contribution", "Operations"),
       link("payouts", "Payouts", "payout", "Operations"),
+      link("income", "Income", "income", "Operations"),
       link("expenses", "Expenses", "expense", "Operations"),
-      link("configuration", "Configuration", "settings", "Setup"),
-      link("participants", "Participants", "people", "Setup"),
+      link("configuration", "Setup", "settings", "Manage"),
+      link("participants", "Members", "people", "Manage"),
       settings,
     ];
   }

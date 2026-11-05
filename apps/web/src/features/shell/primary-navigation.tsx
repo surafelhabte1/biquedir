@@ -15,6 +15,7 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
     contribution: <><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 10a2.5 2 0 0 1 2.5-1.5c1.4 0 2.2.7 2.2 1.6 0 2-4.4 1-4.4 3 0 .9.9 1.6 2.2 1.6a2.5 2 0 0 0 2.5-1.5" /></>,
     payout: <><path d="M3 7h13a2 2 0 0 1 2 2v1" /><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H8" /><circle cx="16" cy="14" r="1.5" /></>,
     expense: <><path d="M6 2h9l3 3v17l-2.5-1.5L13 22l-2.5-1.5L8 22l-2-1.5V2Z" /><path d="M9 7h6M9 11h6M9 15h4" /></>,
+    income: <><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" /></>,
   };
 
   return <svg className="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;

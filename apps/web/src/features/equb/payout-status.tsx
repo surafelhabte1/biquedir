@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import type { ReactNode } from "react";
 import type { CurrentPayout } from "../../../../../packages/contracts/src/equb/index";
 import { Button, SectionCard, Notice } from "../../components/ui";
 
@@ -20,38 +20,37 @@ function money(amount: string, currency: string) {
 
 interface PayoutStatusProps {
   payout: CurrentPayout | null;
+  totalRounds?: number;
   canManage: boolean;
   canAuthorize: boolean;
   canFulfill: boolean;
-  onOpenSpinner: () => void;
+  drawSlot?: ReactNode;
   onAuthorize: () => void;
   onFulfill: () => void;
   onSellTurn?: () => void;
-  onOpenTransfers?: () => void;
-  onViewTransferHistory?: () => void;
 }
 
-export function PayoutStatus({ 
-  payout, 
+export function PayoutStatus({
+  payout,
+  totalRounds,
   canManage,
   canAuthorize,
   canFulfill,
-  onOpenSpinner, 
-  onAuthorize, 
+  drawSlot,
+  onAuthorize,
   onFulfill,
   onSellTurn,
-  onOpenTransfers,
-  onViewTransferHistory
 }: PayoutStatusProps) {
   if (!payout) {
     return (
-      <SectionCard title="Current Period Payout">
-        <Notice>No active payout period. This cycle may not have started yet.</Notice>
+      <SectionCard title="Current round payout">
+        <Notice>No active payout round. This cycle may not have started yet.</Notice>
       </SectionCard>
     );
   }
 
-  const { status, period, amount, currency, winner, authorization, fulfillment } = payout;
+  const { status, period, amount, currency, winner, authorization } = payout;
+  const activeRound = status === "FULFILLED" ? period + 1 : period;
 
   // Status badge configuration
   const statusConfig = {
@@ -67,10 +66,7 @@ export function PayoutStatus({
     : (statusConfig[status] || statusConfig.NO_WINNER);
 
   return (
-    <SectionCard 
-      title="Current Period Payout" 
-
-    >
+    <SectionCard title={`Round ${activeRound}${totalRounds ? ` of ${totalRounds}` : ""} payout`}>
       <div className="ui-stack">
         {/* Status Overview */}
         <div className="payout-status-header">
@@ -82,21 +78,15 @@ export function PayoutStatus({
           </div>
         </div>
 
-        {/* Ready for Draw / Open Spinner State */}
+        {/* Ready for Draw — inline spinner */}
         {(status === "NO_WINNER" || status === "FULFILLED") && (
           <div className="payout-empty-state">
             <Notice tone="info">
               {status === "FULFILLED"
-                ? `Period ${period} payout has been fulfilled. Ready to draw winner for Period ${period + 1}.`
-                : `No winner has been selected for Period ${period} yet.`}
+                ? `Round ${period} has been paid out. Draw or sell round ${period + 1} below.`
+                : `No winner yet for round ${period}.`}
             </Notice>
-            {canManage && (
-              <div className="ui-actions">
-                <Button type="button" onClick={onOpenSpinner}>
-                  Open Spinner
-                </Button>
-              </div>
-            )}
+            {drawSlot}
           </div>
         )}
 

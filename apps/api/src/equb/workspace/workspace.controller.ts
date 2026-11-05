@@ -335,6 +335,41 @@ export class EqubWorkspaceController {
     return this.service.sellTurn(fromNodeHeaders(r.headers), t, w, c, b);
   }
 
+  @Post(":workspaceId/cycles/:cycleId/payouts/sell-for-income")
+  @Header("Cache-Control", "no-store")
+  sellRoundForIncome(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.sellRoundForIncome(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+
+  @Get(":workspaceId/cycles/:cycleId/income")
+  @Header("Cache-Control", "no-store")
+  getCycleIncome(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.getCycleIncome(fromNodeHeaders(r.headers), t, w, c);
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/income")
+  @Header("Cache-Control", "no-store")
+  recordCycleIncome(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.recordCycleIncome(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+
   @Get(":workspaceId/cycles/:cycleId/payouts/available-positions")
   @Header("Cache-Control", "no-store")
   getAvailablePositions(
