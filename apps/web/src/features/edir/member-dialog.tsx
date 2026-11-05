@@ -279,7 +279,7 @@ export function MemberDialog({
             Record their details, then establish the relationship.
           </p>}
           <h3>Name</h3>
-          <div className="ui-form-grid">
+          <div className="ui-form-grid ui-form-grid--three">
             {[
               ["givenName", "Given name"],
               ["fatherName", "Father name"],
@@ -313,6 +313,7 @@ export function MemberDialog({
               required={!onPersonSelected}
               optional={!!onPersonSelected}
               error={errors["person-phone"]}
+              className={onPersonSelected ? undefined : "ui-form-grid__full"}
             >
               <Input name="phone" type="tel" required={!onPersonSelected} maxLength={64} disabled={busy} />
             </Field>
@@ -354,23 +355,31 @@ export function MemberDialog({
               <Input name="identityValue" required={!onPersonSelected} minLength={1} maxLength={200} disabled={busy} />
             </Field>
           </div>
-          {!onPersonSelected && <Field
-            id="joining-date"
-            label="Joining date"
-            required
-            error={errors["joining-date"]}
-            hint="Choose today or an earlier date on or after the active EDIR registration date."
-          >
-            <Input
-              name="joinDate"
-              type="date"
-              required
-              max={today}
-              min={workspace.rule?.effectiveFrom.slice(0, 10)}
-              defaultValue={today}
-              disabled={busy}
-            />
-          </Field>}
+          {!onPersonSelected && (
+            <>
+              <h3>Membership</h3>
+              <div className="ui-form-grid">
+                <Field
+                  id="joining-date"
+                  label="Joining date"
+                  required
+                  error={errors["joining-date"]}
+                  hint="Choose today or an earlier date on or after the active EDIR registration date."
+                  className="ui-form-grid__full"
+                >
+                  <Input
+                    name="joinDate"
+                    type="date"
+                    required
+                    max={today}
+                    min={workspace.rule?.effectiveFrom.slice(0, 10)}
+                    defaultValue={today}
+                    disabled={busy}
+                  />
+                </Field>
+              </div>
+            </>
+          )}
           <div className="ui-dialog-footer">
             {onPersonSelected && <Button variant="ghost" disabled={busy} onClick={createOnly ? onClose : back}>
               {createOnly ? "Cancel" : "Back to search"}

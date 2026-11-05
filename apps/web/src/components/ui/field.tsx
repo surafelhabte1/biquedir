@@ -1,4 +1,5 @@
 import { cloneElement, type ReactElement } from "react";
+import { cn } from "./utils";
 
 export function Field({
   id,
@@ -7,6 +8,7 @@ export function Field({
   optional,
   hint,
   error,
+  className,
   children,
 }: {
   id: string;
@@ -15,11 +17,12 @@ export function Field({
   optional?: boolean;
   hint?: string;
   error?: string;
+  className?: string;
   children: ReactElement;
 }) {
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
-    <div className="ui-field" data-slot="field">
+    <div className={cn("ui-field", className)} data-slot="field">
       <label htmlFor={id}>
         {label}
         {required && <span className="ui-required" aria-hidden="true"> *</span>}

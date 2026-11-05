@@ -1,5 +1,4 @@
 import { BadRequestException, Body, ConflictException, Controller, Header, Post } from "@nestjs/common";
-import { hashPassword } from "better-auth/crypto";
 import { PlatformValidation, SharedValidation } from "@biquedir/validation";
 import { Prisma, prisma } from "@biquedir/database";
 
@@ -40,7 +39,6 @@ export class RegistrationController {
     }
 
     const request = parsed.data;
-    const passwordHash = await hashPassword(request.password);
     let created;
     try {
       created = await prisma.platformRegistrationRequest.create({
@@ -50,7 +48,6 @@ export class RegistrationController {
           description: request.description || null,
           administratorName: request.administrator.name,
           administratorPhone: request.administrator.phone,
-          passwordHash,
         },
         select: { registrationRequestId: true },
       });

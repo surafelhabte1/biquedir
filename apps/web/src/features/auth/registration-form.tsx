@@ -2,19 +2,18 @@
 
 import { useState, type FormEvent } from "react";
 import { RegistrationRequestSchema } from "../../../../../packages/validation/src/platform/index.js";
-import { Button, Field, Input, Notice, PasswordInput } from "../../components/ui";
+import { Button, Field, Input, Notice } from "../../components/ui";
 
 type Product = "EDIR" | "EQUB";
-type Values = { name: string; description: string; administratorName: string; administratorPhone: string; password: string };
+type Values = { name: string; description: string; administratorName: string; administratorPhone: string };
 type FieldName = keyof Values;
 
-const emptyValues: Values = { name: "", description: "", administratorName: "", administratorPhone: "", password: "" };
+const emptyValues: Values = { name: "", description: "", administratorName: "", administratorPhone: "" };
 const fieldForIssue: Record<string, FieldName> = {
   name: "name",
   description: "description",
   "administrator.name": "administratorName",
   "administrator.phone": "administratorPhone",
-  password: "password",
 };
 
 export function RegistrationForm() {
@@ -30,7 +29,6 @@ export function RegistrationForm() {
     name: current.name,
     ...(current.description.trim() ? { description: current.description } : {}),
     administrator: { name: current.administratorName, phone: current.administratorPhone },
-    password: current.password,
   });
   function fieldError(field: FieldName) {
     if (!touched[field]) return undefined;
@@ -50,7 +48,7 @@ export function RegistrationForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const result = parse(values);
-    setTouched({ name: true, description: true, administratorName: true, administratorPhone: true, password: true });
+    setTouched({ name: true, description: true, administratorName: true, administratorPhone: true });
     if (!result.success || pending) return;
 
     setPending(true);
@@ -93,7 +91,7 @@ export function RegistrationForm() {
       </div>
       <div id="registration-panel" role="tabpanel" aria-labelledby={`register-tab-${product.toLowerCase()}`}>
         <p className="intro registration-intro">Request a {product} account. The BIQUEDIR team will review your request and contact you before access is enabled.</p>
-        {submitted && <Notice tone="success">Your {product} registration request was submitted for review. If approved, the administrator can sign in with the phone number and password submitted here.</Notice>}
+        {submitted && <Notice tone="success">Your {product} registration request was submitted for review. If approved, the administrator can verify this phone number with the OTP and set a password.</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
         <form onSubmit={(event) => void submit(event)} aria-busy={pending} noValidate>
           <Field id="registration-name" label={`${product} name`} required error={fieldError("name")}>
@@ -107,9 +105,6 @@ export function RegistrationForm() {
           </Field>
           <Field id="registration-administrator-phone" label="Admin phone number" required hint="Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." error={fieldError("administratorPhone")}>
             <Input name="administratorPhone" type="tel" inputMode="tel" required maxLength={13} value={values.administratorPhone} disabled={pending} onChange={(event) => update("administratorPhone", event.target.value)} onBlur={() => touch("administratorPhone")} />
-          </Field>
-          <Field id="registration-password" label="Password" required error={fieldError("password")}>
-            <PasswordInput name="password" autoComplete="new-password" required minLength={8} maxLength={128} value={values.password} disabled={pending} onChange={(event) => update("password", event.target.value)} onBlur={() => touch("password")} />
           </Field>
           <Button type="submit" disabled={pending}>{pending ? "Submitting…" : `Submit ${product} request`}</Button>
         </form>

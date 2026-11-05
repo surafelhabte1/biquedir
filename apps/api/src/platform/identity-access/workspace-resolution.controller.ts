@@ -6,11 +6,37 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { auth, resolveWorkspaceContexts } from "@biquedir/auth";
+import { prisma } from "@biquedir/database";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 
 @Controller("api/platform")
 export class WorkspaceResolutionController {
+  @Get("profile")
+  @Header("Cache-Control", "no-store")
+  async profile(@Req() request: { headers: IncomingHttpHeaders }) {
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(request.headers),
+    });
+    if (!session?.user?.id) throw new UnauthorizedException();
+    const account = await prisma.platformUserAccount.findUnique({
+      where: { authUserId: session.user.id },
+      select: {
+        loginIdentifier: true,
+        accountStatus: true,
+        authUser: { select: { username: true, displayUsername: true } },
+      },
+    });
+    if (!account || account.accountStatus !== "ACTIVE")
+      throw new UnauthorizedException();
+    const phone = [account.authUser?.displayUsername, account.loginIdentifier, account.authUser?.username]
+      .map((value) => value?.trim())
+      .find((value): value is string => !!value && /^\+?[\d\s().-]{7,22}$/.test(value)
+        && value.replace(/\D/g, "").length >= 7 && value.replace(/\D/g, "").length <= 15)
+      ?? null;
+    return { phone };
+  }
+
   @Get("workspace-resolution")
   @Header("Cache-Control", "no-store")
   async resolve(@Req() request: { headers: IncomingHttpHeaders }) {

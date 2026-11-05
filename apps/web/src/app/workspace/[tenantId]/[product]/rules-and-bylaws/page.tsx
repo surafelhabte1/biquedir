@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import {
   hasContextChoice, destinationSwitchLabel,
   readTenantContext,
+  productPath,
   readWorkspaceResolution,
 } from "../../../../../lib/workspace";
 import {
@@ -24,10 +25,12 @@ export default async function BylawsPage({
   const query = await searchParams,
     requested = typeof query.edir === "string" ? query.edir : undefined;
   const cookie = (await headers()).get("cookie") ?? "";
-  const context = await readTenantContext(cookie, tenantId, "EDIR");
+  const context = await readTenantContext(cookie, tenantId, "EDIR", requested);
   if (context.kind === "unauthenticated") redirect("/login");
   if (context.kind === "denied") return <AccessDenied />;
   if (context.kind === "unavailable") return <ServiceUnavailable />;
+  if (!requested && context.value.workspaceId) redirect(`${productPath(context.value.tenantId, "EDIR")}/rules-and-bylaws?edir=${encodeURIComponent(context.value.workspaceId)}`);
+  if (context.value.audience === "MEMBER") redirect(productPath(context.value.tenantId, "EDIR"));
   const discovery = await readWorkspaceResolution(cookie);
   if (discovery.kind === "unauthenticated") redirect("/login");
   if (discovery.kind === "denied") return <AccessDenied />;
@@ -36,9 +39,9 @@ export default async function BylawsPage({
   return (
     <ContextLanding
       title="EDIR"
-      tenantName={context.value.tenantName}
+      tenantName={context.value.workspaceName ?? context.value.tenantName}
       tenantId={context.value.tenantId}
-      workspaceId={data.workspace?.workspaceId}
+      workspaceId={data.workspace?.workspaceId ?? context.value.workspaceId}
       canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
       switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
     >

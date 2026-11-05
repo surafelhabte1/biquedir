@@ -11,11 +11,9 @@ export function edirNavigation(
     { label: "Overview", href: `${path}${query}`, icon: "dashboard" },
     { label: "Tenant settings", href: `/workspace/${encodeURIComponent(tenantId)}/edir/settings`, icon: "settings", group: "Administration", profileOnly: true },
     { label: "Members", href: `${path}/members${query}`, icon: "people", group: "Operations" },
-    {
-      label: "Rules & Bylaws",
-      href: `${path}/rules-and-bylaws${query}`,
-      icon: "book",
-      group: "Governance",
-    },
+    { label: "Contributions", href: `${path}/contributions${query}`, icon: "calendar", group: "Operations" },
+    { label: "Obligations", href: `${path}/obligations${query}`, icon: "payments", group: "Operations" },
+    { label: "Rules & Settings", href: `${path}/rules-settings${query}`, icon: "settings", group: "Governance" },
+    { label: "Meetings & governance", href: `/workspace/${encodeURIComponent(tenantId)}/edir/governance${query}`, icon: "calendar", group: "Governance" },
   ];
 }

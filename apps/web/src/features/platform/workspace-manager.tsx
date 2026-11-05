@@ -17,7 +17,9 @@ function parseDirectory(value: unknown): Directory {
   const directory = value as Partial<Directory>;
   return {
     tenants: Array.isArray(directory.tenants) ? directory.tenants : [],
-    workspaces: Array.isArray(directory.workspaces) ? directory.workspaces : [],
+    workspaces: Array.isArray(directory.workspaces)
+      ? directory.workspaces.filter((workspace) => workspace.status !== "DECOMMISSIONED")
+      : [],
     registrationRequests: Array.isArray(directory.registrationRequests) ? directory.registrationRequests : [],
   };
 }
@@ -34,9 +36,9 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace | null>(null);
-  const [tenantId, setTenantId] = useState("");
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -61,10 +63,6 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   useEffect(() => { void load(); }, [product]);
 
   function openCreate() {
-    const filteredTenant = tenantFilter !== "ALL"
-      ? directory.tenants.find((tenant) => tenant.tenantId === tenantFilter)
-      : undefined;
-    setTenantId(filteredTenant?.tenantId ?? directory.tenants[0]?.tenantId ?? "");
     setCreateErrors({});
     setError(""); setDialogOpen(true);
   }
@@ -79,17 +77,18 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       return;
     }
     const setup = workspaceFormPayload(new FormData(form));
-    if (!tenantId) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setSuccess("");
     try {
       const response = await fetch(`/api/platform/workspaces/${product}`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tenantId, ...setup }),
+        body: JSON.stringify(setup),
       });
       if (!response.ok) throw new Error(await readError(response));
+      const created = await response.json() as { administratorName?: string; administratorPhone?: string; name?: string };
       setDialogOpen(false);
+      setSuccess(`${created.name ?? product} created. ${created.administratorName ?? "The administrator"} can open Sign in → Set up your password with OTP and use ${created.administratorPhone ?? "their registered phone number"}.`);
       setPage(1);
       await load();
     } catch (cause) {
@@ -149,7 +148,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   async function deleteSelected(workspace: Workspace) {
     const approved = !workspace.registrationRequest;
     const message = approved
-      ? `Delete ${workspace.name}? This decommissions the ${product} and blocks its access. Its records are retained for audit.`
+      ? `Remove ${workspace.name} permanently from the ${product} directory? It will disappear from this list and access will be blocked. Records remain archived for audit.`
       : `Delete the pending ${product} registration for ${workspace.name}? This cannot be undone.`;
     if (!window.confirm(message)) return;
     setBusy(true); setError("");
@@ -159,13 +158,17 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         : `/api/platform/workspaces/${product}/workspaces/${encodeURIComponent(workspace.tenantId)}/${encodeURIComponent(workspace.id)}`;
       const response = await fetch(path, { method: "DELETE", credentials: "same-origin" });
       if (!response.ok) throw new Error(await readError(response));
+      setDirectory((current) => ({
+        ...current,
+        workspaces: current.workspaces.filter((item) => item.id !== workspace.id || item.tenantId !== workspace.tenantId),
+      }));
       setSelectedWorkspace(null); setPage(1); await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Unable to delete the ${product}.`);
     } finally { setBusy(false); }
   }
 
-  const canCreate = directory.tenants.length > 0;
+  const canCreate = true;
   const tableRows: Workspace[] = [
     ...directory.workspaces,
     ...directory.registrationRequests.map((request) => ({
@@ -182,15 +185,16 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const pageCount = Math.max(1, Math.ceil(matchingWorkspaces.length / pageSize));
   const visibleWorkspaces = matchingWorkspaces.slice((page - 1) * pageSize, page * pageSize);
-  const tenantOptions = [...new Map(directory.workspaces.map((workspace) => [workspace.tenantId, workspace.tenantName])).entries()]
-    .sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }));
-  const statusOptions = [...new Set(tableRows.map((workspace) => workspace.status))]
-    .sort().map((status) => ({ value: status, label: status.replaceAll("_", " ") }));
+  const tenantOptions = directory.tenants
+    .map((tenant) => ({ value: tenant.tenantId, label: tenant.name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const statusOptions = ["PENDING", "SETUP", "ACTIVE", "SUSPENDED"]
+    .map((status) => ({ value: status, label: status.replaceAll("_", " ") }));
   const hasFilters = !!search.trim() || statusFilter !== "ALL" || tenantFilter !== "ALL";
   return (
     <div className="ui-workflow platform-workspace-manager">
       <div className="platform-management-toolbar">
-        {tableRows.length > 0 && <DirectoryToolbar
+        <DirectoryToolbar
           search={search}
           onSearchChange={(value) => { setSearch(value); setPage(1); }}
           searchPlaceholder={`Search ${product} names`}
@@ -200,10 +204,11 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           ]}
           onClearFilters={() => { setStatusFilter("ALL"); setTenantFilter("ALL"); setPage(1); }}
           idPrefix={`platform-${product.toLowerCase()}-directory`}
-        />}
-        <Button type="button" disabled={!canCreate || loading} onClick={openCreate}>Create {product}</Button>
+        />
+        <Button type="button" onClick={openCreate}>Create {product}</Button>
       </div>
       {error && !dialogOpen && <Notice tone="error">{error}<Button type="button" variant="ghost" onClick={() => void load()}>Retry</Button></Notice>}
+      {success && !dialogOpen && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
       {loading ? <LoadingState label={`Loading ${product} names...`} /> : error && !dialogOpen ? null : (
         <div className="platform-workspace-list">
           {tableRows.length ? (
@@ -241,12 +246,12 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           {!directory.tenants.length && !tableRows.length && <p className="ui-help">No active {product} entitlement is available.</p>}
         </div>
       )}
-      {dialogOpen && <Dialog title={`Create ${product}`} description={`A code will be generated automatically. Enter the ${product} name and administrator details.`} busy={busy} onClose={() => setDialogOpen(false)}>
+      {dialogOpen && <Dialog title={`Create ${product}`} description={`A code will be generated automatically. This ${product} will have its own organization. Enter the ${product} name and administrator details.`} busy={busy} onClose={() => setDialogOpen(false)}>
         {error && <Notice tone="error">{error}</Notice>}
         <form noValidate onSubmit={(event) => void create(event)}>
           <fieldset disabled={busy} className="platform-create-form">
             <WorkspaceSetupFields product={product} idPrefix="platform-workspace" errors={createErrors} disabled={busy} />
-            <div className="ui-dialog-footer"><Button type="submit" disabled={busy || !tenantId}>{busy ? "Creating..." : `Create ${product}`}</Button></div>
+            <div className="ui-dialog-footer"><Button type="submit" disabled={busy}>{busy ? "Creating..." : `Create ${product}`}</Button></div>
           </fieldset>
         </form>
       </Dialog>}

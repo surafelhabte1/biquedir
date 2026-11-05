@@ -42,6 +42,9 @@ const permissions = [
     "EDIR_BYLAW_READ",
     "Read recorded EDIR human governance bylaws and historical versions within an authorized workspace.",
   ],
+  ["EDIR_CONTRIBUTION_READ", "Read EDIR contribution obligations and recorded contributions within an authorized workspace."],
+  ["EDIR_MEETING_READ", "Read scheduled EDIR meetings and attendance within an authorized workspace."],
+  ["EDIR_GOVERNANCE_READ", "Read EDIR decisions, committees, and office holders within an authorized workspace."],
   [
     "EQUB_WORKSPACE_ACCESS",
     "Enter an entitled EQUB tenant context; grants no operational permissions.",
@@ -88,6 +91,10 @@ const tenantAdminPermissions = [
     "EDIR_BYLAW_MANAGE",
     "Prepare and adopt EDIR human governance bylaw versions; grants no executable configuration authority.",
   ],
+  ["EDIR_CONTRIBUTION_CONFIGURE", "Configure recurring EDIR contribution amounts and collection intervals."],
+  ["EDIR_CONTRIBUTION_RECORD", "Record EDIR member obligations and collected contributions within an authorized workspace."],
+  ["EDIR_MEETING_MANAGE", "Schedule EDIR meetings, record attendance, and queue member notifications."],
+  ["EDIR_GOVERNANCE_MANAGE", "Record EDIR decisions, committees, and office holder assignments within an authorized workspace."],
   [
     "EQUB_WORKSPACE_CREATE",
     "Establish an EQUB workspace; grants no other operational authority.",

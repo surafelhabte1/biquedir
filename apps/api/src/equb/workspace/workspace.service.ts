@@ -6,7 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
-import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
+import { Authorization, Permissions, TenantContext, authorizedProductWorkspaces } from "@biquedir/auth";
 import {
   withTenantTransaction,
   Prisma,
@@ -17,6 +17,7 @@ import type { EqubContracts } from "@biquedir/contracts";
 import {
   AuthenticationRequiredError,
   resolveAuthorizedRequest,
+  resolveAuthenticatedTenantRequest,
 } from "../../platform/identity-access/authenticated-request.js";
 import type { AuthenticatedTenantContext } from "@biquedir/auth/tenant-context";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
@@ -228,17 +229,21 @@ export class EqubWorkspaceService {
     }
   }
   list(headers: Headers, tenantId: string, input: unknown) {
-    return this.operation(
-      headers,
-      tenantId,
-      "EQUB_WORKSPACE_READ",
-      undefined,
-      async (tx, tenant, _actor, context) => {
+    const now = new Date();
+    return resolveAuthenticatedTenantRequest(headers, tenantId, now).then(({ authUserId, tenant: context }) =>
+      withTenantTransaction(context.tenantId, async (tx) => {
+        const tenant = context.tenantId;
+        const user = await tx.platformUserAccount.findUnique({ where: { userId: context.userId }, select: { accountStatus: true, authUserId: true } });
+        const activeTenant = await tx.platformTenant.findFirst({ where: { tenantId: tenant, lifecycleStatus: "ACTIVE" }, select: { tenantId: true } });
+        if (!activeTenant || user?.accountStatus !== "ACTIVE" || user.authUserId !== authUserId) throw new Permissions.AuthorizationDeniedError();
         const page = this.parse(EqubValidation.PageSchema, input);
+        const accessible = await authorizedProductWorkspaces(context, "EQUB", "EQUB_WORKSPACE_READ", now, tx);
+        const workspaceIds = accessible.map(({ workspaceId }) => workspaceId);
+        if (!workspaceIds.length) return { items: [], canCreateWorkspace: false, nextCursor: undefined };
         const rows = await tx.equbWorkspace.findMany({
           where: {
             tenantId: tenant,
-            ...(page.cursor ? { equbWorkspaceId: { gt: page.cursor } } : {}),
+            equbWorkspaceId: { in: workspaceIds, ...(page.cursor ? { gt: page.cursor } : {}) },
           },
           orderBy: { equbWorkspaceId: "asc" },
           take: page.limit + 1,
@@ -255,8 +260,12 @@ export class EqubWorkspaceService {
               ? rows[page.limit - 1].equbWorkspaceId
               : undefined,
         };
-      },
-    );
+      }),
+    ).catch((error: unknown) => {
+      if (error instanceof AuthenticationRequiredError) throw new UnauthorizedException();
+      if (error instanceof Permissions.AuthorizationDeniedError || error instanceof TenantContext.TenantContextResolutionError) throw new ForbiddenException();
+      throw error;
+    });
   }
   read(headers: Headers, tenantId: string, workspaceId: string) {
     return this.operation(
@@ -1073,9 +1082,10 @@ export class EqubWorkspaceService {
             personId: value.personId,
             status: "ACTIVE",
           },
-          select: { personId: true },
+          select: { personId: true, phone: true },
         });
         if (!person) throw new NotFoundException();
+        if (!person.phone) throw new BadRequestException("Add a valid phone number to this person's record before enrolling them.");
         const positionCount = await tx.equbCycleParticipation.count({
           where: {
             tenantId: tenant,

@@ -34,6 +34,7 @@ const types = {
   MOTHER: "Mother",
 };
 const label = (type: string) => types[type as keyof typeof types] ?? type;
+const statusLabel = (status: string) => status === "SUSPENDED" ? "Inactive" : undefined;
 export function FamilyPanel({
   tenantId,
   workspace,
@@ -52,6 +53,7 @@ export function FamilyPanel({
   const [mode, setMode] = useState<"list" | "batch" | "create" | "detail" | "end">("list");
   const [page, setPage] = useState<EdirContracts.FamilyPage | null>(null),
     [detail, setDetail] = useState<EdirContracts.FamilyDetail | null>(null);
+  const [requests, setRequests] = useState<EdirContracts.FamilyRelationshipRequestPage | null>(null);
   const [person, setPerson] = useState<PersonCandidate | null>(null),
     [cursor, setCursor] = useState<string | undefined>();
   const [drafts, setDrafts] = useState<FamilyDraft[]>([]);
@@ -74,11 +76,14 @@ export function FamilyPanel({
     if (!actions.readFamily) return;
     setLoading(true);
     setPage(null);
-    void edirAction(tenantId, "family", workspace.workspaceId, {
-      membershipId: membership.membershipId,
-      after: cursor,
-    })
-      .then((result) => {
+    void Promise.all([
+      edirAction(tenantId, "family", workspace.workspaceId, {
+        membershipId: membership.membershipId,
+        after: cursor,
+      }),
+      edirAction(tenantId, "familyRequests", workspace.workspaceId, { membershipId: membership.membershipId }),
+    ])
+      .then(([result, requestResult]) => {
         if (!current) return;
         if (result.ok) {
           const familyPage = result.value as EdirContracts.FamilyPage;
@@ -93,6 +98,8 @@ export function FamilyPanel({
           onFamilyCountChange(count);
         }
         else setError(result.message);
+        if (requestResult.ok) setRequests(requestResult.value as EdirContracts.FamilyRelationshipRequestPage);
+        else setError(requestResult.message);
       })
       .catch(() => {
         if (current) setError("Family records are unavailable. Please retry.");
@@ -124,7 +131,7 @@ export function FamilyPanel({
     return Object.keys(invalid).length ? null : new FormData(e.currentTarget);
   }
   async function run(
-    operation: "familyDetail" | "familyCreate" | "familyStatus" | "familyEnd",
+    operation: "familyDetail" | "familyCreate" | "familyStatus" | "familyEnd" | "familyRequestDecision",
     relationshipId?: string,
     body?: unknown,
     detailMode: "detail" | "end" = "detail",
@@ -139,7 +146,7 @@ export function FamilyPanel({
         tenantId,
         operation,
         workspace.workspaceId,
-        { membershipId: membership.membershipId, relationshipId, body },
+        { membershipId: membership.membershipId, ...(operation === "familyRequestDecision" ? { requestId: relationshipId } : { relationshipId }), body },
       );
       if (!result.ok) {
         setError(result.message);
@@ -150,7 +157,11 @@ export function FamilyPanel({
         setMode(detailMode);
       } else if (operation === "familyStatus") {
         const status = (body as { status: string }).status;
-        setSuccess(`Family relationship ${status.toLowerCase()}.`);
+        setSuccess(`Family relationship ${(statusLabel(status) ?? status).toLowerCase()}.`);
+        setRevision((value) => value + 1);
+      } else if (operation === "familyRequestDecision") {
+        const decision = (body as { decision: "APPROVED" | "REJECTED" }).decision;
+        setSuccess(decision === "APPROVED" ? "Family request approved and added to the member's register." : "Family request rejected.");
         setRevision((value) => value + 1);
       } else {
         setSuccess(
@@ -261,6 +272,26 @@ export function FamilyPanel({
       )}
       {(mode === "list" || mode === "batch") && (
         <>
+          {requests?.requests.some((request) => request.status === "PENDING") && (
+            <section className="ui-family-requests" aria-label="Member family requests">
+              <h4>Member-submitted requests</h4>
+              <DataTable caption="Pending family relationship requests">
+                <thead><tr><th>Name</th><th>Relationship</th><th>Effective from</th><th>Submitted</th><th>Review</th></tr></thead>
+                <tbody>{requests.requests.filter((request) => request.status === "PENDING").map((request) => (
+                  <tr key={request.requestId}>
+                    <td>{request.relatedPersonName}</td>
+                    <td>{label(request.relationshipType)}</td>
+                    <td>{formatDate(request.effectiveFrom)}</td>
+                    <td>{formatDate(request.submittedAt)}</td>
+                    <td><div className="ui-actions">
+                      {actions.manageFamily && actions.createPerson && <Button type="button" disabled={busy} onClick={() => void run("familyRequestDecision", request.requestId, { decision: "APPROVED" })}>Approve</Button>}
+                      {actions.manageFamily && <Button type="button" variant="ghost" disabled={busy} onClick={() => void run("familyRequestDecision", request.requestId, { decision: "REJECTED" })}>Reject</Button>}
+                    </div></td>
+                  </tr>
+                ))}</tbody>
+              </DataTable>
+            </section>
+          )}
           {mode === "list" && actions.manageFamily && actions.createPerson &&
             membership.status === "ACTIVE" &&
             workspace.status === "ACTIVE" &&
@@ -370,7 +401,7 @@ export function FamilyPanel({
                         <td data-label="Recorded period">{formatDate(row.effectiveFrom)}<span className="ui-family-date-end">{row.effectiveTo ? ` to ${formatDate(row.effectiveTo)}` : " to present"}</span></td>
                         <td data-label="Status" onClick={(event) => event.stopPropagation()}>
                           {row.status === "ENDED" ? (
-                            <StatusBadge status={row.status} />
+                            <StatusBadge status={row.status} label={statusLabel(row.status)} />
                           ) : actions.manageFamily ? (
                             <Select
                               aria-label={`Status for ${personName(row.person)}`}
@@ -381,10 +412,10 @@ export function FamilyPanel({
                               onChange={(event) => void run("familyStatus", row.relationshipId, { status: event.target.value })}
                             >
                               <option value="ACTIVE">Active</option>
-                              <option value="SUSPENDED">Suspended</option>
+                              <option value="SUSPENDED">Inactive</option>
                             </Select>
                           ) : (
-                            <StatusBadge status={row.status} />
+                            <StatusBadge status={row.status} label={statusLabel(row.status)} />
                           )}
                         </td>
                       </tr>
@@ -517,7 +548,7 @@ export function FamilyPanel({
             <div>
               <dt>Status</dt>
               <dd>
-                <StatusBadge status={detail.status} />
+                <StatusBadge status={detail.status} label={statusLabel(detail.status)} />
               </dd>
             </div>
           </dl>

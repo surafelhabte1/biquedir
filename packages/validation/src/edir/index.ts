@@ -18,6 +18,94 @@ export const WorkspaceCreate = z.strictObject({
   profile: WorkspaceProfileSchema.extend({ administrator: WorkspaceAdministratorSchema }),
 });
 export const InitialRules = z.strictObject({ effectiveDate: z.iso.date() });
+const positiveMoney = z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(value => Number(value) > 0, "Amount must be greater than zero.");
+export const ContributionSchedule = z.strictObject({
+  amount: positiveMoney,
+  currency: z.literal("ETB").default("ETB"),
+  interval: z.enum(["WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY"]),
+  effectiveFrom: z.iso.date(),
+  firstDueDate: z.iso.date(),
+}).superRefine((value, context) => {
+  if (value.firstDueDate < value.effectiveFrom) {
+    context.addIssue({ code: "custom", path: ["firstDueDate"], message: "The first payment date cannot be before the schedule effective date." });
+  }
+});
+export const OneOffObligationCreate = z.strictObject({
+  membershipIds: z.array(z.uuid()).min(1).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
+  type: z.enum(["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"]),
+  reason: z.string().trim().min(3).max(1000).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
+  amount: positiveMoney,
+  currency: z.literal("ETB").default("ETB"),
+  dueDate: z.iso.date(),
+});
+export const ContributionPaymentCreate = z.strictObject({
+  membershipId: z.uuid(),
+  obligationId: z.uuid(),
+  amount: positiveMoney,
+  currency: z.literal("ETB").default("ETB"),
+  paymentMethod: z.enum(["CASH", "BANK_TRANSFER", "MOBILE_MONEY"]),
+  paidAt: z.iso.datetime({ offset: true }),
+  externalReference: z.string().trim().max(200).optional().default(""),
+}).superRefine((value, context) => {
+  if (value.paymentMethod !== "CASH" && !value.externalReference) {
+    context.addIssue({ code: "custom", path: ["externalReference"], message: "A payment reference is required for bank transfer and mobile money." });
+  }
+});
+export const MemberPaymentRequestCreate = z.strictObject({
+  obligationId: z.uuid(),
+  amount: positiveMoney,
+  paymentMethod: z.enum(["CASH", "BANK_TRANSFER", "MOBILE_MONEY"]),
+  paidAt: z.iso.datetime({ offset: true }),
+  externalReference: z.string().trim().max(200).optional().default(""),
+  memberNote: z.string().trim().max(1000).optional().default(""),
+}).superRefine((value, context) => {
+  if (value.paymentMethod !== "CASH" && !value.externalReference) {
+    context.addIssue({ code: "custom", path: ["externalReference"], message: "A payment reference is required for bank transfer and mobile money." });
+  }
+});
+const optionalText = (max: number) => z.string().trim().max(max).optional().default("");
+export const MeetingSchedule = z.strictObject({
+  title: z.string().trim().min(2).max(200),
+  meetingType: z.enum(["GENERAL_ASSEMBLY", "COMMITTEE", "SPECIAL", "OTHER"]),
+  scheduledAt: z.iso.datetime({ offset: true }),
+  location: optionalText(300),
+  agenda: optionalText(5000),
+  notifyMembers: z.boolean().default(true),
+});
+export const MeetingAttendance = z.strictObject({
+  heldAt: z.iso.datetime({ offset: true }).optional(),
+  attendance: z.array(z.strictObject({
+    membershipId: z.uuid(),
+    status: z.enum(["PRESENT", "ABSENT", "EXCUSED"]),
+  })).min(1).max(20000).refine(rows => new Set(rows.map(row => row.membershipId)).size === rows.length, "Each member can be recorded only once."),
+});
+export const GovernanceDecisionCreate = z.strictObject({
+  meetingId: z.uuid().optional(),
+  decisionType: z.string().trim().min(2).max(120),
+  decisionText: z.string().trim().min(3).max(10000),
+  effectiveDate: z.iso.date().optional(),
+});
+export const CommitteeCreate = z.strictObject({
+  name: z.string().trim().min(2).max(200),
+  effectiveFrom: z.iso.date(),
+});
+export const OfficeHolderAssign = z.strictObject({
+  committeeId: z.uuid().optional(),
+  membershipId: z.uuid(),
+  officeCode: z.string().trim().min(2).max(120),
+  effectiveFrom: z.iso.date(),
+});
+export const OfficeHolderEnd = z.strictObject({ effectiveTo: z.iso.date() });
+export const PaymentRequestReview = z.strictObject({
+  decision: z.enum(["APPROVED", "REJECTED"]),
+  reviewNote: z.string().trim().max(1000).optional().default(""),
+});
+export const CustomSetting = z.strictObject({
+  name: z.string().trim().min(2).max(160).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
+  description: z.string().trim().max(1000).refine(v => !/[\u0000-\u001f\u007f]/.test(v)).optional().default(""),
+  value: z.string().trim().min(1).max(5000).refine(v => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)),
+});
+export const CustomSettingUpdate = CustomSetting.extend({ revision: z.number().int().positive() });
 export const MembershipCreate = z.strictObject({ personId: z.uuid(), joinDate: z.iso.date() });
 export const MemberIdentifierTypeSchema = z.enum(["National ID", "Driver licence", "Passport"]);
 const identifierValue = z.string().trim().min(1).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
@@ -53,6 +141,18 @@ export const FamilyCreate = z.union([
 export const FamilyEnd = z.strictObject({ effectiveTo: z.iso.date() });
 export const FamilyStatus = z.strictObject({ status: z.enum(["ACTIVE", "SUSPENDED"]) });
 export const FamilyList = MembershipList;
+export const FamilyRelationshipRequestCreate = z.strictObject({
+  membershipId: z.uuid(),
+  requests: z.array(z.strictObject({
+    relatedPersonName: text(300),
+    relationshipType: z.enum(["SPOUSE", "CHILD", "FATHER", "MOTHER"]),
+    effectiveFrom: z.iso.date(),
+  })).min(1).max(25),
+});
+export const FamilyRelationshipRequestDecision = z.strictObject({
+  decision: z.enum(["APPROVED", "REJECTED"]),
+  reviewNote: z.string().trim().max(1000).optional(),
+});
 export const BylawContent = z.strictObject({ title: text(200), body: z.string().trim().min(1).max(50000).refine(v => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)) });
 export const BylawDraftUpdate = BylawContent.extend({ revision: z.number().int().min(1).max(2147483646) });
 export const BylawAdopt = z.strictObject({ revision: z.number().int().min(1).max(2147483646), adoptionDate: z.iso.date(), effectiveFrom: z.iso.date() });

@@ -20,6 +20,17 @@ export class AuthenticationRequiredError extends Error {
   }
 }
 
+export async function resolveAuthenticatedTenantRequest(
+  headers: Headers,
+  requestedTenantId: string,
+  now: Date = new Date(),
+) {
+  const session = await auth.api.getSession({ headers });
+  if (!session?.user?.id) throw new AuthenticationRequiredError();
+  const tenant = await TenantContext.resolveAuthenticatedTenantContext(session.user.id, requestedTenantId, now);
+  return { authUserId: session.user.id, tenant };
+}
+
 /**
  * Resolves and authorizes one authenticated tenant operation.
  *
@@ -45,19 +56,7 @@ export async function resolveAuthorizedRequest(
   authorizationRequest: AuthorizationRequest,
   now: Date = new Date(),
 ): Promise<AuthenticatedAuthorizedRequest> {
-  const session = await auth.api.getSession({
-    headers,
-  });
-
-  if (!session?.user?.id) {
-    throw new AuthenticationRequiredError();
-  }
-
-  const tenant = await TenantContext.resolveAuthenticatedTenantContext(
-    session.user.id,
-    requestedTenantId,
-    now,
-  );
+  const { authUserId, tenant } = await resolveAuthenticatedTenantRequest(headers, requestedTenantId, now);
 
   const authorization = await Authorization.authorizeTenantOperation(
     tenant,
@@ -66,7 +65,7 @@ export async function resolveAuthorizedRequest(
   );
 
   return {
-    authUserId: session.user.id,
+    authUserId,
     tenant,
     authorization,
   };

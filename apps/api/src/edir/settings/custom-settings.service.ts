@@ -1,0 +1,91 @@
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { EdirValidation, SharedValidation } from "@biquedir/validation";
+import { Prisma } from "@biquedir/database";
+import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
+
+function result(row: {
+  settingId: string; edirWorkspaceId: string; sequenceNo: number; name: string; description: string | null; value: string;
+  revision: number; createdAt: Date; updatedAt: Date;
+}) {
+  const { edirWorkspaceId, ...fields } = row;
+  return { ...fields, workspaceId: edirWorkspaceId, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
+}
+
+export class EdirCustomSettingsService {
+  list(headers: Headers, tenant: string, workspace: string) {
+    return edirOperation(headers, tenant, "EDIR_BYLAW_READ", workspace, async (tx, _actor, tenantId) => {
+      await ownedWorkspace(tx, tenantId, workspace);
+      const rows = await tx.edirCustomSetting.findMany({
+        where: { tenantId, edirWorkspaceId: workspace },
+        orderBy: { sequenceNo: "asc" },
+      });
+      return rows.map(result);
+    });
+  }
+
+  create(headers: Headers, tenant: string, workspace: string, body: unknown) {
+    return edirOperation(headers, tenant, "EDIR_RULES_CONFIGURE", workspace, async (tx, actor, tenantId, now) => {
+      const parsed = EdirValidation.CustomSetting.safeParse(body);
+      if (!parsed.success) throw new BadRequestException("Enter a name (2–160 characters) and a value (up to 5,000 characters). Description is optional.");
+      await ownedWorkspace(tx, tenantId, workspace);
+      try {
+        await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+        const latest = await tx.edirCustomSetting.aggregate({ where: { tenantId, edirWorkspaceId: workspace }, _max: { sequenceNo: true } });
+        const sequenceNo = (latest._max.sequenceNo ?? 0) + 1;
+        const row = await tx.edirCustomSetting.create({ data: {
+          tenantId, edirWorkspaceId: workspace, sequenceNo, ...parsed.data,
+          description: parsed.data.description || null,
+          createdByUserId: actor, updatedByUserId: actor, createdAt: now, updatedAt: now,
+        } });
+        await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", row.settingId, "EDIR_SETTING_CREATED");
+        return result(row);
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("A rule or setting with this name already exists in this EDIR.");
+        throw error;
+      }
+    });
+  }
+
+  update(headers: Headers, tenant: string, workspace: string, settingId: string, body: unknown) {
+    return edirOperation(headers, tenant, "EDIR_RULES_CONFIGURE", workspace, async (tx, actor, tenantId, now) => {
+      if (!SharedValidation.UuidSchema.safeParse(settingId).success) throw new BadRequestException();
+      const parsed = EdirValidation.CustomSettingUpdate.safeParse(body);
+      if (!parsed.success) throw new BadRequestException("The setting fields or revision are invalid. Refresh and try again.");
+      await ownedWorkspace(tx, tenantId, workspace);
+      const { revision, ...data } = parsed.data;
+      try {
+        const changed = await tx.edirCustomSetting.updateMany({
+          where: { tenantId, edirWorkspaceId: workspace, settingId, revision },
+          data: { ...data, description: data.description || null, revision: { increment: 1 }, updatedByUserId: actor, updatedAt: now },
+        });
+        if (!changed.count) {
+          const exists = await tx.edirCustomSetting.count({ where: { tenantId, edirWorkspaceId: workspace, settingId } });
+          if (!exists) throw new NotFoundException();
+          throw new ConflictException("This rule or setting was changed elsewhere. Refresh before saving.");
+        }
+        const row = await tx.edirCustomSetting.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, settingId } });
+        await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", row.settingId, "EDIR_SETTING_UPDATED");
+        return result(row);
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("A rule or setting with this name already exists in this EDIR.");
+        throw error;
+      }
+    });
+  }
+
+  delete(headers: Headers, tenant: string, workspace: string, settingId: string, body: unknown) {
+    return edirOperation(headers, tenant, "EDIR_RULES_CONFIGURE", workspace, async (tx, actor, tenantId) => {
+      if (!SharedValidation.UuidSchema.safeParse(settingId).success) throw new BadRequestException();
+      const revision = typeof body === "object" && body !== null && "revision" in body ? (body as { revision: unknown }).revision : undefined;
+      if (!Number.isSafeInteger(revision) || Number(revision) < 1) throw new BadRequestException("A current setting revision is required.");
+      const deleted = await tx.edirCustomSetting.deleteMany({ where: { tenantId, edirWorkspaceId: workspace, settingId, revision: Number(revision) } });
+      if (!deleted.count) {
+        const exists = await tx.edirCustomSetting.count({ where: { tenantId, edirWorkspaceId: workspace, settingId } });
+        if (!exists) throw new NotFoundException();
+        throw new ConflictException("This rule or setting changed elsewhere. Refresh before deleting.");
+      }
+      await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", settingId, "EDIR_SETTING_DELETED");
+      return { settingId, deleted: true };
+    });
+  }
+}

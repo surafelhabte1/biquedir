@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { hasContextChoice, destinationSwitchLabel, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
+import { hasContextChoice, destinationSwitchLabel, productPath, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin.ts";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
 import { TenantSettingsWorkflow } from "../../../../../features/platform/tenant-settings-workflow";
@@ -14,6 +14,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
   if (context.kind === "unauthenticated") redirect("/login");
   if (context.kind === "denied") return <AccessDenied />;
   if (context.kind === "unavailable") return <ServiceUnavailable />;
+  if (context.value.audience === "MEMBER") redirect(productPath(context.value.tenantId, context.value.product));
   const discovery = await readWorkspaceResolution(cookie);
   if (discovery.kind === "unauthenticated") redirect("/login");
   if (discovery.kind === "denied") return <AccessDenied />;

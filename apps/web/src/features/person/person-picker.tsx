@@ -34,12 +34,12 @@ export function PersonPicker({ tenantId, canRead, canCreate, busy, request, onSe
     const input = Object.fromEntries(["givenName", "fatherName", "grandfatherName", "phone", "email", "identityType", "identityValue"].filter(key => String(data.get(key) ?? "").trim()).map(key => [key, String(data.get(key)).trim()]));
     if (!!input.identityType !== !!input.identityValue) { setErrors({ "person-identityType": "Enter both identifier type and value, or leave both blank.", "person-identityValue": "Enter both identifier type and value, or leave both blank." }); return; }
     void request<PersonIdentity>(persons, input).then(onSelected).catch(() => {});
-  }}><p className="ui-help">Record the person's details, then continue with the selected person. This does not create a login account.</p>
+  }}><p className="ui-help">Record the person's details. After they are enrolled, they can set up sign-in with their phone and OTP.</p>
     {[
       { title: "Name", fields: [["givenName", "Given name", 200], ["fatherName", "Father name", 200], ["grandfatherName", "Grandfather name", 200]] },
-      { title: "Contact", fields: [["phone", "Phone", 64], ["email", "Email", 254]] },
+      { title: "Contact", fields: [["phone", "Phone", 13], ["email", "Email", 254]] },
       { title: "Identifier", fields: [["identityType", "Identifier type", 100], ["identityValue", "Identifier value", 200]] },
-    ].map(group => <section key={group.title}><h3>{group.title}</h3><div className="ui-form-grid">{group.fields.map(([name, label, length]) => <Field key={name} id={`person-${name}`} label={String(label)} optional={name !== "givenName"} error={errors[`person-${name}`]}><Input name={String(name)} required={name === "givenName"} maxLength={Number(length)} type={name === "email" ? "email" : name === "phone" ? "tel" : "text"} disabled={busy} autoFocus={name === "givenName"} /></Field>)}</div></section>)}
+    ].map(group => <section key={group.title}><h3>{group.title}</h3><div className="ui-form-grid">{group.fields.map(([name, label, length]) => <Field key={name} id={`person-${name}`} label={String(label)} required={name === "givenName" || name === "phone"} optional={name !== "givenName" && name !== "phone"} hint={name === "phone" ? "Use 09XXXXXXXX, 07XXXXXXXX, +2517XXXXXXXX, or +2519XXXXXXXX." : undefined} error={errors[`person-${name}`]}><Input name={String(name)} required={name === "givenName" || name === "phone"} maxLength={Number(length)} type={name === "email" ? "email" : name === "phone" ? "tel" : "text"} inputMode={name === "phone" ? "tel" : undefined} disabled={busy} autoFocus={name === "givenName"} /></Field>)}</div></section>)}
     <div className="ui-dialog-footer"><Button variant="ghost" disabled={busy} onClick={() => { setStep("search"); setErrors({}); }}>Back to search</Button><Button disabled={busy}>{busy ? "Creating..." : "Create & continue"}</Button></div>
   </form>;
 }

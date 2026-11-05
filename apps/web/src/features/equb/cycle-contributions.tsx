@@ -190,7 +190,6 @@ export function CycleContributions({
                     <th scope="col">Due date</th>
                     <th scope="col">Expected</th>
                     <th scope="col">Recorded</th>
-                    <th scope="col">Outstanding</th>
                     <th scope="col">Missed</th>
                     <th scope="col">Status</th>
                     <th scope="col">Actions</th>
@@ -209,7 +208,6 @@ export function CycleContributions({
                       <td>{period.dueDate ? formatDate(period.dueDate) : `Session ${period.sessionNo}`}</td>
                       <td>{amount(period.expectedAmount, activity.currency)}</td>
                       <td>{amount(period.collectedAmount, activity.currency)}</td>
-                      <td>{amount(period.outstandingAmount, activity.currency)}</td>
                       <td>{period.missedCount > 0 ? <span style={{ color: "var(--ui-error, #dc2626)", fontWeight: 600 }}>{period.missedCount}</span> : "0"}</td>
                       <td>
                         <StatusBadge status={period.status} />

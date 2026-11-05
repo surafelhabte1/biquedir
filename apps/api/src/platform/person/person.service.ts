@@ -35,7 +35,7 @@ const personFields = {
 } as const;
 
 export class PersonService {
-  createEdirMember(headers: Headers, tenantId: string, input: unknown) {
+  createEdirMember(headers: Headers, tenantId: string, input: unknown, workspaceId?: string) {
     const parsed = EdirValidation.MemberPersonCreate.safeParse(input);
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.issues[0]?.message ?? "Complete all required member details.");
@@ -47,17 +47,17 @@ export class PersonService {
           identityType: parsed.data.identityType,
           identityValue: parsed.data.identityValue,
           limit: 1,
-        });
+        }, workspaceId);
       } catch (error) {
         // Person creation remains available to callers who do not have read
         // authority. The unique database index still rejects a duplicate.
-        if (error instanceof ForbiddenException) return this.create(headers, tenantId, parsed.data);
+        if (error instanceof ForbiddenException) return this.create(headers, tenantId, parsed.data, workspaceId);
         throw error;
       }
       const match = matches.candidates[0];
-      if (!match) return this.create(headers, tenantId, parsed.data);
+      if (!match) return this.create(headers, tenantId, parsed.data, workspaceId);
 
-      const existing = await this.retrieve(headers, tenantId, match.personId);
+      const existing = await this.retrieve(headers, tenantId, match.personId, workspaceId);
       const sameDetails = existing.status === "ACTIVE"
         && existing.givenName === parsed.data.givenName
         && existing.fatherName === parsed.data.fatherName
@@ -81,9 +81,12 @@ export class PersonService {
       actorId: string,
       authorizedTenantId: string,
     ) => Promise<T>,
+    workspaceId?: string,
   ): Promise<T> {
     const now = new Date();
-    const request = { permissionCode, domainScope: "SHARED" as const };
+    const request = workspaceId
+      ? { permissionCode, domainScope: "EDIR" as const, productCode: "EDIR" as const, resourceType: "EDIR_WORKSPACE", resourceId: workspaceId }
+      : { permissionCode, domainScope: "SHARED" as const };
     try {
       const resolved = await resolveAuthorizedRequest(
         headers,
@@ -117,6 +120,10 @@ export class PersonService {
             now,
             tx,
           );
+        if (workspaceId) {
+          const workspace = await tx.edirWorkspace.findFirst({ where: { tenantId: resolved.tenant.tenantId, edirWorkspaceId: workspaceId, status: { not: "DECOMMISSIONED" } }, select: { edirWorkspaceId: true } });
+          if (!workspace) throw new NotFoundException();
+        }
           return work(tx, resolved.tenant.userId, resolved.tenant.tenantId);
         },
       );
@@ -136,6 +143,7 @@ export class PersonService {
     headers: Headers,
     tenantId: string,
     personId: string,
+    workspaceId?: string,
   ): Promise<PersonIdentity> {
     return this.operation(
       headers,
@@ -145,12 +153,12 @@ export class PersonService {
         if (!SharedValidation.UuidSchema.safeParse(personId).success)
           throw new BadRequestException();
         const person = await tx.platformPerson.findFirst({
-          where: { tenantId: authorizedTenantId, personId },
+          where: { tenantId: authorizedTenantId, personId, ...(workspaceId ? { edirmembershipByPersonId: { some: { edirWorkspaceId: workspaceId } } } : {}) },
           select: personFields,
         });
         if (!person) throw new NotFoundException();
         return this.identity(person);
-      },
+      }, workspaceId,
     );
   }
 
@@ -158,6 +166,7 @@ export class PersonService {
     headers: Headers,
     tenantId: string,
     input: unknown,
+    workspaceId?: string,
   ): Promise<PersonLookupResult> {
     return this.operation(
       headers,
@@ -196,7 +205,7 @@ export class PersonService {
           });
         }
         const rows = await tx.platformPerson.findMany({
-          where: { tenantId: authorizedTenantId, AND: conditions },
+          where: { tenantId: authorizedTenantId, ...(workspaceId ? { edirmembershipByPersonId: { some: { edirWorkspaceId: workspaceId } } } : {}), AND: conditions },
           orderBy: { personId: "asc" },
           take: value.limit + 1,
           select: {
@@ -219,7 +228,7 @@ export class PersonService {
             })),
           hasMore: rows.length > value.limit,
         };
-      },
+      }, workspaceId,
     );
   }
 
@@ -227,6 +236,7 @@ export class PersonService {
     headers: Headers,
     tenantId: string,
     input: unknown,
+    workspaceId?: string,
   ): Promise<PersonIdentity> {
     return this.operation(
       headers,
@@ -266,7 +276,7 @@ export class PersonService {
           },
         });
         return this.identity(person);
-      },
+      }, workspaceId,
     );
   }
 

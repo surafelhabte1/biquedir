@@ -11,21 +11,7 @@ type RequestDetails = {
   description: string | null;
   administratorName: string;
   administratorPhone: string;
-  passwordHash: string | null;
   status: string;
-};
-
-const productAdminPermissions: Record<Product, string[]> = {
-  EDIR: [
-    "EDIR_WORKSPACE_ACCESS", "EDIR_WORKSPACE_READ", "EDIR_MEMBERSHIP_READ", "EDIR_FAMILY_READ", "EDIR_BYLAW_READ",
-    "EDIR_WORKSPACE_CREATE", "EDIR_RULES_CONFIGURE", "EDIR_MEMBERSHIP_CREATE", "EDIR_MEMBERSHIP_UPDATE", "EDIR_FAMILY_MANAGE", "EDIR_BYLAW_MANAGE",
-    "PERSON_READ", "PERSON_CREATE",
-  ],
-  EQUB: [
-    "EQUB_WORKSPACE_ACCESS", "EQUB_WORKSPACE_READ", "EQUB_TEMPLATE_READ", "EQUB_CYCLE_READ", "EQUB_PARTICIPATION_READ",
-    "EQUB_WORKSPACE_CREATE", "EQUB_TEMPLATE_CREATE", "EQUB_CYCLE_CREATE", "EQUB_CYCLE_CONFIGURE", "EQUB_PARTICIPATION_CREATE",
-    "EQUB_CYCLE_ACTIVATE", "PERSON_READ", "PERSON_CREATE",
-  ],
 };
 
 function normalizedPhone(phone: string) {
@@ -56,8 +42,6 @@ export async function approveRegistration(
     where: { registrationRequestId },
   }) as RequestDetails | null;
   if (!request || request.status !== "PENDING") throw new ConflictException("This registration request has already been reviewed.");
-  if (!request.passwordHash) throw new ConflictException("This request has no password credential. Ask the registrant to submit a new request.");
-
   const username = phoneUsername(request.administratorPhone);
   const loginPhone = normalizedPhone(request.administratorPhone);
   const duplicate = await tx.authUser.findFirst({ where: { username }, select: { id: true } });
@@ -77,53 +61,6 @@ export async function approveRegistration(
       contactInformation: loginPhone,
       lifecycleStatus: "ACTIVE",
     },
-  });
-
-  const authUser = await tx.authUser.create({
-    data: {
-      name: request.administratorName,
-      email: `phone-${username}@phone.biquedir.invalid`,
-      username,
-      displayUsername: request.administratorPhone,
-      emailVerified: false,
-    },
-    select: { id: true },
-  });
-  await tx.authAccount.create({
-    data: {
-      accountId: authUser.id,
-      providerId: "credential",
-      userId: authUser.id,
-      password: request.passwordHash,
-    },
-  });
-  const platformUser = await tx.platformUserAccount.create({
-    data: { authUserId: authUser.id, loginIdentifier: loginPhone, accountStatus: "ACTIVE" },
-    select: { userId: true },
-  });
-
-  await tx.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
-
-  const access = await tx.platformTenantAccess.create({
-    data: { userId: platformUser.userId, tenantId, accessStatus: "ACTIVE" },
-    select: { tenantAccessId: true },
-  });
-  const role = await tx.platformRole.create({
-    data: { ownerScope: "TENANT", tenantId, roleCode: "TENANT_ADMIN", name: "Tenant Admin", status: "ACTIVE" },
-    select: { roleId: true },
-  });
-  const permissions = await tx.platformPermission.findMany({
-    where: { permissionCode: { in: productAdminPermissions[product] } },
-    select: { permissionId: true, permissionCode: true },
-  });
-  if (permissions.length !== productAdminPermissions[product].length) {
-    throw new ConflictException("Required product permissions are not installed. Contact the system administrator.");
-  }
-  await tx.platformRolePermission.createMany({
-    data: permissions.map(({ permissionId }) => ({ roleId: role.roleId, permissionId })),
-  });
-  await tx.platformRoleAssignment.create({
-    data: { userId: platformUser.userId, roleId: role.roleId, tenantAccessId: access.tenantAccessId, tenantId },
   });
 
   const profile = {
@@ -167,7 +104,7 @@ export async function approveRegistration(
         effectiveFrom: utcDayStart(new Date()),
         status: "ACTIVE",
         rulePayload: registrationRules as unknown as Prisma.InputJsonValue,
-        createdByUserId: platformUser.userId,
+        createdByUserId: actorUserId,
       },
     });
   } else {

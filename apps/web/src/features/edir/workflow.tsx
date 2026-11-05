@@ -234,6 +234,9 @@ export function EdirWorkflow({
       (left, right) => Number(right.memberNumber) - Number(left.memberNumber),
     );
     const rows = preview ? newestFirst.slice(0, 5) : newestFirst;
+    const memberStatusOptions = [...new Set([...rows.map((member) => member.status), "ACTIVE", "SUSPENDED", "EXITED"])]
+      .sort()
+      .map((status) => ({ value: status, label: status.replaceAll("_", " ") }));
     const filteredRows = rows.filter((member) => {
       const name = personName(member.person).toLocaleLowerCase();
       const query = memberSearch.trim().toLocaleLowerCase();
@@ -252,7 +255,7 @@ export function EdirWorkflow({
               label: "Status",
               value: memberStatusFilter,
               onChange: (value) => { setMemberStatusFilter(value); setMemberTablePage(1); },
-              options: [...new Set(rows.map((member) => member.status))].map((status) => ({ value: status, label: status.replaceAll("_", " ") })),
+              options: memberStatusOptions,
               allLabel: "All statuses",
             }]}
             onClearFilters={() => setMemberStatusFilter("ALL")}
@@ -499,7 +502,7 @@ export function EdirWorkflow({
           onClose={close}
           onAdded={(membership) => {
             close();
-            setToast(`Member added to your Edir. Index ${membership.memberNumber} assigned.`);
+            setToast(`Member added (index ${membership.memberNumber}). They can set a password at Sign in → Set up your password with OTP.`);
             refresh();
           }}
           onAlreadyRegistered={() => {

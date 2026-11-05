@@ -1,30 +1,35 @@
-import { BadRequestException, ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { EdirValidation } from "@biquedir/validation";
-import { Prisma } from "@biquedir/database";
+import { Prisma, withTenantTransaction } from "@biquedir/database";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "./edir-operation.js";
 import {
   effectiveRules,
   registrationRules,
+  utcDayStart,
 } from "../rules/registration-rules.js";
-import { Authorization, Permissions } from "@biquedir/auth";
+import { Authorization, Permissions, TenantContext, authorizedProductWorkspaces } from "@biquedir/auth";
+import { AuthenticationRequiredError, resolveAuthenticatedTenantRequest } from "../../platform/identity-access/authenticated-request.js";
 import { hasWorkspaceCapacity } from "./workspace-capacity.js";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 export class EdirWorkspaceService {
   availableActions(headers: Headers, tenant: string, query: unknown) {
+    const parsed = EdirValidation.AvailableActionsQuery.safeParse(query);
+    if (!parsed.success) throw new BadRequestException();
+    const workspaceId = parsed.data.workspaceId;
     return edirOperation(
       headers,
       tenant,
       "EDIR_WORKSPACE_ACCESS",
-      undefined,
+      workspaceId,
       async (tx, _actor, tenantId, now, context) => {
-        const parsed = EdirValidation.AvailableActionsQuery.safeParse(query);
-        if (!parsed.success) throw new BadRequestException();
-        const workspaceId = parsed.data.workspaceId;
         if (workspaceId) await ownedWorkspace(tx, tenantId, workspaceId);
         const actions: EdirContracts.AvailableActions = {
           readBylaws: false,
           manageBylaws: false,
+          readContributions: false,
+          configureContributionSchedule: false,
+          recordContributions: false,
           readFamily: false,
           manageFamily: false,
           readWorkspaces: false,
@@ -35,6 +40,10 @@ export class EdirWorkspaceService {
           updateMembers: false,
           findPerson: false,
           createPerson: false,
+          readMeetings: false,
+          manageMeetings: false,
+          readGovernance: false,
+          manageGovernance: false,
         };
         const checks = [
           ["readWorkspaces", "EDIR_WORKSPACE_READ", false],
@@ -49,18 +58,26 @@ export class EdirWorkspaceService {
           ["manageFamily", "EDIR_FAMILY_MANAGE", true],
           ["readBylaws", "EDIR_BYLAW_READ", true],
           ["manageBylaws", "EDIR_BYLAW_MANAGE", true],
+          ["readContributions", "EDIR_CONTRIBUTION_READ", true],
+          ["configureContributionSchedule", "EDIR_CONTRIBUTION_CONFIGURE", true],
+          ["recordContributions", "EDIR_CONTRIBUTION_RECORD", true],
+          ["readMeetings", "EDIR_MEETING_READ", true],
+          ["manageMeetings", "EDIR_MEETING_MANAGE", true],
+          ["readGovernance", "EDIR_GOVERNANCE_READ", true],
+          ["manageGovernance", "EDIR_GOVERNANCE_MANAGE", true],
         ] as const;
         for (const [key, permissionCode, scoped] of checks) {
-          if (scoped && !workspaceId) continue;
+          if ((scoped || key === "readWorkspaces") && !workspaceId) continue;
           const person = permissionCode.startsWith("PERSON_");
+          const scopedToWorkspace = scoped || key === "readWorkspaces" || (person && !!workspaceId);
           try {
             await Authorization.authorizeTenantOperation(
               context,
               {
                 permissionCode,
-                domainScope: person ? "SHARED" : "EDIR",
-                ...(person ? {} : { productCode: "EDIR" as const }),
-                ...(scoped
+                domainScope: person && !workspaceId ? "SHARED" : "EDIR",
+                ...(person && !workspaceId ? {} : { productCode: "EDIR" as const }),
+                ...(scopedToWorkspace
                   ? { resourceType: "EDIR_WORKSPACE", resourceId: workspaceId }
                   : {}),
               },
@@ -80,15 +97,19 @@ export class EdirWorkspaceService {
     );
   }
   list(headers: Headers, tenant: string) {
-    return edirOperation(
-      headers,
-      tenant,
-      "EDIR_WORKSPACE_READ",
-      undefined,
-      async (tx, _actor, tenantId, now) => {
+    const now = new Date();
+    return resolveAuthenticatedTenantRequest(headers, tenant, now).then(({ authUserId, tenant: context }) =>
+      withTenantTransaction(context.tenantId, async (tx) => {
+        const tenantId = context.tenantId;
+        const account = await tx.platformUserAccount.findUnique({ where: { userId: context.userId }, select: { authUserId: true, accountStatus: true } });
+        const activeTenant = await tx.platformTenant.findFirst({ where: { tenantId, lifecycleStatus: "ACTIVE" }, select: { tenantId: true } });
+        if (!activeTenant || account?.accountStatus !== "ACTIVE" || account.authUserId !== authUserId) throw new Permissions.AuthorizationDeniedError();
+        const authorized = await authorizedProductWorkspaces(context, "EDIR", "EDIR_WORKSPACE_READ", now, tx);
+        const ids = authorized.map(({ workspaceId }) => workspaceId);
+        if (!ids.length) return { workspaces: [], hasMore: false };
         const rows = await tx.edirWorkspace.findMany({
-          where: { tenantId },
-          orderBy: { edirWorkspaceId: "asc" },
+          where: { tenantId, edirWorkspaceId: { in: ids } },
+          orderBy: [{ createdAt: "desc" }, { edirWorkspaceId: "asc" }],
           take: 21,
         });
         const workspaces: EdirContracts.Workspace[] = [];
@@ -118,8 +139,12 @@ export class EdirWorkspaceService {
           });
         }
         return { workspaces, hasMore: rows.length > 20 };
-      },
-    );
+      }),
+    ).catch((error: unknown) => {
+      if (error instanceof AuthenticationRequiredError) throw new UnauthorizedException();
+      if (error instanceof Permissions.AuthorizationDeniedError || error instanceof TenantContext.TenantContextResolutionError) throw new ForbiddenException();
+      throw error;
+    });
   }
   create(headers: Headers, tenant: string, body: unknown) {
     return edirOperation(
@@ -143,7 +168,7 @@ export class EdirWorkspaceService {
             tenantId,
             name: parsed.data.name,
             organizationCode,
-            status: "SETUP",
+            status: "ACTIVE",
             profileJson: parsed.data.profile,
           },
         }).catch((error: unknown) => {
@@ -151,6 +176,17 @@ export class EdirWorkspaceService {
             throw new ConflictException("An EDIR with this name or administrator phone number already exists.");
           }
           throw error;
+        });
+        await tx.edirRuleVersion.create({
+          data: {
+            tenantId,
+            edirWorkspaceId: row.edirWorkspaceId,
+            versionNo: 1,
+            effectiveFrom: utcDayStart(now),
+            status: "ACTIVE",
+            rulePayload: registrationRules as unknown as Prisma.InputJsonValue,
+            createdByUserId: actor,
+          },
         });
         await audit(
           tx,

@@ -67,6 +67,68 @@ export class PlatformWorkspaceManagementController {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
 
+  private async createWorkspaceInTenant(
+    tx: Prisma.TransactionClient,
+    actorUserId: string,
+    product: Product,
+    tenant: { tenantId: string; name: string; tenantCode: string },
+    name: string,
+    profile: Prisma.InputJsonValue,
+  ) {
+    const { tenantId } = tenant;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${product + "_WORKSPACE:" + tenantId}, 0))::text`;
+    const organizationCode = await generateOrganizationCode(tx, product);
+    let row;
+    try {
+      row = product === "EDIR"
+        ? await tx.edirWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } })
+        : await tx.equbWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException(`An ${product} with this name or administrator phone number already exists.`);
+      }
+      throw error;
+    }
+    const id = product === "EDIR" ? (row as { edirWorkspaceId: string }).edirWorkspaceId : (row as { equbWorkspaceId: string }).equbWorkspaceId;
+    if (product === "EDIR") {
+      await tx.edirRuleVersion.create({
+        data: {
+          tenantId,
+          edirWorkspaceId: id,
+          versionNo: 1,
+          effectiveFrom: utcDayStart(new Date()),
+          status: "ACTIVE",
+          rulePayload: registrationRules as unknown as Prisma.InputJsonValue,
+          createdByUserId: actorUserId,
+        },
+      });
+    }
+    await tx.auditAuditEvent.create({
+      data: {
+        tenantId,
+        actorUserId,
+        effectiveActorUserId: actorUserId,
+        domain: product,
+        resourceType: `${product}_WORKSPACE`,
+        resourceId: id,
+        action: `${product}_WORKSPACE_CREATED_BY_PLATFORM`,
+        correlationId: randomUUID(),
+        contextJson: { source: "platform-admin", tenantCode: tenant.tenantCode },
+      },
+    });
+    return {
+      id,
+      tenantId,
+      tenantName: tenant.name,
+      tenantCode: tenant.tenantCode,
+      name: row.name,
+      organizationCode: row.organizationCode ?? undefined,
+      status: row.status,
+      createdAt: row.createdAt.toISOString(),
+      ...workspaceContact(product, profile),
+    };
+  }
+
   @Get(":product")
   @Header("Cache-Control", "no-store")
   async list(@Req() request: Request, @Param("product") value: string) {
@@ -80,11 +142,11 @@ export class PlatformWorkspaceManagementController {
     const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorName?: string; administratorPhone?: string }[] = [];
 
     for (const tenant of tenantRows) {
-      if (tenant.tenantType !== product) continue;
+      if (tenant.tenantType !== product || tenant.lifecycleStatus === "DECOMMISSIONED") continue;
       const result = await withTenantTransaction(tenant.tenantId, async (tx) => {
         if (product === "EDIR") {
           const rows = await tx.edirWorkspace.findMany({
-            where: { tenantId: tenant.tenantId },
+            where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
             select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
             orderBy: { createdAt: "desc" },
           });
@@ -97,7 +159,7 @@ export class PlatformWorkspaceManagementController {
           };
         }
         const rows = await tx.equbWorkspace.findMany({
-          where: { tenantId: tenant.tenantId },
+          where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
           select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
           orderBy: { createdAt: "desc" },
         });
@@ -276,7 +338,7 @@ export class PlatformWorkspaceManagementController {
 
   @Delete(":product/workspaces/:tenantId/:workspaceId")
   @Header("Cache-Control", "no-store")
-  async decommissionWorkspace(
+  async deleteWorkspace(
     @Req() request: Request,
     @Param("product") value: string,
     @Param("tenantId") tenantId: string,
@@ -286,7 +348,8 @@ export class PlatformWorkspaceManagementController {
     const product = this.product(value);
     if (!this.validUuid(tenantId) || !this.validUuid(workspaceId)) throw new BadRequestException("Invalid organization.");
     return withTenantTransaction(tenantId, async (tx) => {
-      const tenant = await tx.platformTenant.findFirst({ where: { tenantId, tenantType: product }, select: { tenantCode: true, lifecycleStatus: true } });
+      await tx.$queryRaw`SELECT tenant_id FROM platform.tenant WHERE tenant_id=${tenantId}::uuid FOR UPDATE`;
+      const tenant = await tx.platformTenant.findFirst({ where: { tenantId, tenantType: product }, select: { lifecycleStatus: true } });
       if (!tenant) throw new NotFoundException("Organization not found.");
       let currentStatus: string | undefined;
       if (product === "EDIR") {
@@ -300,8 +363,11 @@ export class PlatformWorkspaceManagementController {
       }
       if (!currentStatus) throw new NotFoundException("Organization not found.");
       if (currentStatus === "DECOMMISSIONED") throw new ConflictException("Organization is already deleted.");
-      const registrationTenant = tenant.tenantCode.startsWith(`${product}-REG-`);
-      if (registrationTenant) {
+      const remainingWorkspaces = product === "EDIR"
+        ? await tx.edirWorkspace.count({ where: { tenantId, status: { not: "DECOMMISSIONED" } } })
+        : await tx.equbWorkspace.count({ where: { tenantId, status: { not: "DECOMMISSIONED" } } });
+      const tenantDecommissioned = remainingWorkspaces === 0;
+      if (tenantDecommissioned) {
         await tx.platformTenant.update({ where: { tenantId }, data: { lifecycleStatus: "DECOMMISSIONED", updatedAt: new Date() } });
       }
       await tx.auditAuditEvent.create({
@@ -309,10 +375,10 @@ export class PlatformWorkspaceManagementController {
           tenantId, actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
           resourceType: `${product}_WORKSPACE`, resourceId: workspaceId,
           action: `${product}_WORKSPACE_DECOMMISSIONED`, correlationId: randomUUID(),
-          contextJson: { priorStatus: currentStatus, registrationTenant },
+          contextJson: { priorStatus: currentStatus, tenantDecommissioned, remainingWorkspaces },
         },
       });
-      return { tenantId, workspaceId, status: "DECOMMISSIONED", deleted: true };
+      return { tenantId, workspaceId, deleted: true, removedFromDirectory: true };
     });
   }
 
@@ -380,7 +446,7 @@ export class PlatformWorkspaceManagementController {
     const input = body as Record<string, unknown>;
     const tenantId = typeof input.tenantId === "string" ? input.tenantId : "";
     const name = typeof input.name === "string" ? input.name.trim() : "";
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
+    if (tenantId && !this.validUuid(tenantId)) {
       throw new BadRequestException("Choose an organization and enter a name between 2 and 200 characters.");
     }
     const parsed = product === "EDIR"
@@ -389,51 +455,36 @@ export class PlatformWorkspaceManagementController {
     if (!parsed.success) throw new BadRequestException(`${product} and admin names must be 2–200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.`);
     const profile = parsed.data.profile;
 
-    return withTenantTransaction(tenantId, async (tx) => {
-      const tenant = await tx.platformTenant.findFirst({
-        where: { tenantId, tenantType: product, lifecycleStatus: "ACTIVE" },
-        select: { tenantId: true, tenantType: true, name: true, tenantCode: true },
+    if (tenantId) {
+      return withTenantTransaction(tenantId, async (tx) => {
+        const tenant = await tx.platformTenant.findFirst({
+          where: { tenantId, tenantType: product, lifecycleStatus: "ACTIVE" },
+          select: { tenantId: true, tenantType: true, name: true, tenantCode: true },
+        });
+        if (!tenant) throw new BadRequestException(`The selected organization is not an active ${product} tenant.`);
+        return this.createWorkspaceInTenant(tx, actorUserId, product, tenant, name, profile);
       });
-      if (!tenant) throw new BadRequestException(`The selected organization is not an active ${product} tenant.`);
+    }
 
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${product + "_WORKSPACE:" + tenantId}, 0))::text`;
-      const organizationCode = await generateOrganizationCode(tx, product);
-      let row;
-      try {
-        row = product === "EDIR"
-          ? await tx.edirWorkspace.create({ data: { tenantId, name: parsed.data.name, organizationCode, status: "SETUP", profileJson: profile }, select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } })
-          : await tx.equbWorkspace.create({ data: { tenantId, name: parsed.data.name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } });
-      } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-          throw new ConflictException(`An ${product} with this name or administrator phone number already exists.`);
-        }
-        throw error;
-      }
-      const id = product === "EDIR" ? (row as { edirWorkspaceId: string }).edirWorkspaceId : (row as { equbWorkspaceId: string }).equbWorkspaceId;
-      await tx.auditAuditEvent.create({
+    const newTenantId = randomUUID();
+    const profileDetails = profile as { description?: string; administrator?: { phone?: string } };
+    const tenantCode = `${product}-PLATFORM-${newTenantId.toUpperCase()}`;
+    return prisma.$transaction(async (tx) => {
+      const tenant = await tx.platformTenant.create({
         data: {
-          tenantId,
-          actorUserId,
-          effectiveActorUserId: actorUserId,
-          domain: product,
-          resourceType: `${product}_WORKSPACE`,
-          resourceId: id,
-          action: `${product}_WORKSPACE_CREATED_BY_PLATFORM`,
-          correlationId: randomUUID(),
-          contextJson: { source: "platform-admin", tenantCode: tenant.tenantCode },
+          tenantId: newTenantId,
+          tenantCode,
+          tenantType: product,
+          edirWorkspaceCapacity: product === "EDIR" ? 1 : null,
+          name,
+          description: profileDetails.description ?? null,
+          contactInformation: profileDetails.administrator?.phone ?? null,
+          lifecycleStatus: "ACTIVE",
         },
+        select: { tenantId: true, name: true, tenantCode: true },
       });
-      return {
-        id,
-        tenantId,
-        tenantName: tenant.name,
-        tenantCode: tenant.tenantCode,
-        name: row.name,
-        organizationCode: row.organizationCode ?? undefined,
-        status: row.status,
-        createdAt: row.createdAt.toISOString(),
-        ...workspaceContact(product, profile),
-      };
+      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)`;
+      return this.createWorkspaceInTenant(tx, actorUserId, product, tenant, name, profile);
     });
   }
 }

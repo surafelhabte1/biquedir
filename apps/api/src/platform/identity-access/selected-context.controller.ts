@@ -5,6 +5,7 @@ import {
   Get,
   Header,
   Param,
+  Query,
   Req,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -44,6 +45,7 @@ export class SelectedContextController {
     @Req() request: { headers: IncomingHttpHeaders },
     @Param("tenantId") tenantId: string,
     @Param("product") product: string,
+    @Query("workspaceId") workspaceId?: string,
   ) {
     const authUserId = await this.identity(request);
     if (product !== "EDIR" && product !== "EQUB")
@@ -54,6 +56,7 @@ export class SelectedContextController {
         authUserId,
         tenantId,
         product,
+        workspaceId,
         now,
       );
     } catch (error) {

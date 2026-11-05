@@ -15,7 +15,7 @@ const ETHIOPIAN_WEEKDAYS = [
   "Kidame",
 ] as const;
 
-export function ApplicationHeader({ title, navigation, canSwitch, switchLabel = "Switch organization or product", onMenuClick }: { title: string; navigation: NavigationItem[]; canSwitch: boolean; switchLabel?: string; onMenuClick: () => void }) {
+export function ApplicationHeader({ title, profileRole, profilePhone, profileAvailable, navigation, canSwitch, switchLabel = "Switch organization or product", onMenuClick }: { title: string; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; canSwitch: boolean; switchLabel?: string; onMenuClick: () => void }) {
   const pathname = usePathname();
   const activeTitle = navigation.find((item) => pathname === item.href.split("?")[0])?.label ?? title;
   const profileSettings = navigation.find((item) => item.profileOnly);
@@ -96,6 +96,10 @@ export function ApplicationHeader({ title, navigation, canSwitch, switchLabel = 
             </svg>
           </button>
           {profileOpen && <div id="profile-menu-panel" className="profile-menu-panel" role="group" aria-label="Profile actions">
+            <div className="profile-menu-identity">
+              <span className="profile-menu-role">{profileRole}</span>
+              <span className="profile-menu-phone">{profileAvailable ? profilePhone ?? "Not set" : "Unavailable"}</span>
+            </div>
             {profileSettings && <a href={profileSettings.href} onClick={() => setProfileOpen(false)}>Tenant settings</a>}
             {canSwitch && <a href="/contexts" onClick={() => setProfileOpen(false)}>{switchLabel}</a>}
             <div className="profile-menu-signout"><SignOutButton /></div>

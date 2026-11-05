@@ -11,6 +11,7 @@ import {
   ServiceUnavailable,
 } from "../../../../../features/workspace/context-view";
 import { EdirOverview } from "../../../../../features/edir/overview";
+import { productPath } from "../../../../../lib/workspace";
 export default async function MembersPage({
   params,
   searchParams,
@@ -23,10 +24,14 @@ export default async function MembersPage({
   const query = await searchParams;
   const workspaceId = typeof query.edir === "string" ? query.edir : undefined;
   const cookie = (await headers()).get("cookie") ?? "";
-  const result = await readTenantContext(cookie, tenantId, "EDIR");
+  const result = await readTenantContext(cookie, tenantId, "EDIR", workspaceId);
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "denied") return <AccessDenied />;
   if (result.kind === "unavailable") return <ServiceUnavailable />;
+  if (!workspaceId && result.value.workspaceId) {
+    redirect(`${productPath(result.value.tenantId, "EDIR")}/members?edir=${encodeURIComponent(result.value.workspaceId)}`);
+  }
+  if (result.value.audience === "MEMBER") redirect(productPath(result.value.tenantId, "EDIR"));
   const discovery = await readWorkspaceResolution(cookie);
   if (discovery.kind === "unauthenticated") redirect("/login");
   if (discovery.kind === "denied") return <AccessDenied />;
@@ -34,16 +39,16 @@ export default async function MembersPage({
   return (
     <ContextLanding
       title="EDIR"
-      tenantName={result.value.tenantName}
+      tenantName={result.value.workspaceName ?? result.value.tenantName}
       tenantId={result.value.tenantId}
-      workspaceId={workspaceId}
+      workspaceId={result.value.workspaceId ?? workspaceId}
       canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
       switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
     >
       <EdirOverview
         tenantId={result.value.tenantId}
         cookie={cookie}
-        workspaceId={workspaceId}
+        workspaceId={result.value.workspaceId ?? workspaceId}
         view="members"
         after={typeof query.after === "string" ? query.after : undefined}
       />

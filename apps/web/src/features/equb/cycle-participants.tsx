@@ -80,7 +80,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     if (Object.keys(invalid).length) { form.querySelector<HTMLElement>(`#${Object.keys(invalid)[0]}`)?.focus(); return; }
     if (!selected) return;
     const data = new FormData(form);
-    await run(async () => { await equbRequest(`${path}/participants`, { personId: selected.personId, participationNo: Number(data.get("participationNo")) }); close(); setSuccess("Participant enrolled in this cycle."); await load(); }, true);
+    await run(async () => { await equbRequest(`${path}/participants`, { personId: selected.personId, participationNo: Number(data.get("participationNo")) }); close(); setSuccess("Participant enrolled. They can set a password at Sign in → Set up your password with OTP."); await load(); }, true);
   }
 
   async function changePosition(event: FormEvent<HTMLFormElement>) {
@@ -215,7 +215,6 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 <th scope="col">Due</th>
                 <th scope="col">Expected</th>
                 <th scope="col">Recorded</th>
-                <th scope="col">Outstanding</th>
                 <th scope="col">Status</th>
                 <th scope="col">Payments</th>
               </tr>
@@ -226,7 +225,6 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                   <td>{item.dueDate ?? (item.dueSessionNo ? `Session ${item.dueSessionNo}` : "Not scheduled")}</td>
                   <td>{amount(item.expectedAmount, item.currency)}</td>
                   <td>{amount(item.recordedAmount, item.currency)}</td>
-                  <td>{amount(item.outstandingAmount, item.currency)}</td>
                   <td><StatusBadge status={item.status} /></td>
                   <td>
                     {item.payments.length ? item.payments.map((p, i) => (

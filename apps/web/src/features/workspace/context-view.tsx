@@ -1,6 +1,7 @@
+import { headers } from "next/headers";
 import { SignOutButton } from "../auth/sign-out-button";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
-import { productPath } from "../../lib/workspace";
+import { productPath, readCurrentProfile } from "../../lib/workspace";
 import { PublicFrame } from "../shell/public-frame";
 import { ApplicationShell } from "../shell/application-shell";
 import { edirNavigation } from "../edir/navigation";
@@ -9,6 +10,7 @@ import { platformNavigation } from "../platform/navigation";
 import { EqubWorkspaceView } from "../equb/equb-workspace";
 import type { EqubView } from "../equb/presentation";
 import { SectionCard } from "../../components/ui";
+import { memberNavigation } from "./member-navigation";
 
 export function AccessDenied() {
   return <PublicFrame><section className="card"><h1>Access unavailable</h1><p className="intro">You don't have access to this organization or product.</p><a className="ui-button ui-button--primary" href="/welcome">Return to your available destinations</a><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
@@ -32,9 +34,12 @@ export function ServiceUnavailable({ message }: { message?: string } = {}) {
   );
 }
 
-export function ContextLanding({ title, tenantName, tenantId, canSwitch, switchLabel, children, workspaceId, cycleId, cycleStatus, equbView }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; canSwitch: boolean; switchLabel?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView }) {
-  const navigation = title === "Platform Administration" ? platformNavigation : title === "EDIR" ? edirNavigation(tenantId!, workspaceId) : equbNavigation(tenantId!, workspaceId);
-  return <ApplicationShell context={title} organization={title === "Platform Administration" ? "BIQUEDIR" : tenantName} canSwitch={canSwitch} switchLabel={switchLabel} navigation={navigation} pageTitle={title === "EQUB" || title === "EDIR" && children ? "" : "Overview"}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbView} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
+export async function ContextLanding({ title, tenantName, tenantId, canSwitch, switchLabel, children, workspaceId, cycleId, cycleStatus, equbView, audience, pageTitle }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; canSwitch: boolean; switchLabel?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; pageTitle?: string }) {
+  const navigation = title === "Platform Administration" ? platformNavigation : audience === "MEMBER" ? memberNavigation(tenantId!, title) : title === "EDIR" ? edirNavigation(tenantId!, workspaceId) : equbNavigation(tenantId!, workspaceId);
+  const profileRole = title === "Platform Administration" ? "Platform Administrator" : `${title} ${audience === "MEMBER" ? "Member" : "Administrator"}`;
+  const cookie = (await headers()).get("cookie") ?? "";
+  const profile = await readCurrentProfile(cookie);
+  return <ApplicationShell context={title} organization={title === "Platform Administration" ? "BIQUEDIR" : tenantName} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} canSwitch={canSwitch} switchLabel={switchLabel} navigation={navigation} pageTitle={pageTitle ?? (audience === "MEMBER" ? "My Overview" : title === "EQUB" || title === "EDIR" && children ? "" : "Overview")}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbView} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
 export function ContextSelector({ resolution }: { resolution: WorkspaceResolution }) {

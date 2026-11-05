@@ -74,12 +74,14 @@ async function main() {
       tenantId: ta,
       tenantName: `Private tenant ${ta}`,
       product: "EDIR",
+      audience: "ADMIN",
     };
     assert.deepEqual(await request(edirPath, a.cookie, 200), expected);
     assert.deepEqual(await request(`/tenant/${tb}/EQUB`, b.cookie, 200), {
       tenantId: tb,
       tenantName: `Private tenant ${tb}`,
       product: "EQUB",
+      audience: "ADMIN",
     });
     const denial = await request(
       `/tenant/${tb}/EQUB?authUserId=${b.id}&platformUserId=${ub}&tenantAccessId=${ab}&permissionCode=EQUB_WORKSPACE_ACCESS&role=admin&domainScope=EQUB`,

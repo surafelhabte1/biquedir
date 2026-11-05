@@ -77,6 +77,7 @@ function inputDate(value: string, now: Date) {
 async function personForFamilyName(
   tx: TenantTransaction,
   tenantId: string,
+  workspace: string,
   actor: string,
   name: string,
   now: Date,
@@ -85,7 +86,13 @@ async function personForFamilyName(
   const normalized = name.trim().replace(/\s+/g, " ");
   await Authorization.authorizeTenantOperation(
     context,
-    { permissionCode: "PERSON_CREATE", domainScope: "SHARED" },
+    {
+      permissionCode: "PERSON_CREATE",
+      domainScope: "EDIR",
+      productCode: "EDIR",
+      resourceType: "EDIR_WORKSPACE",
+      resourceId: workspace,
+    },
     now,
     tx,
   );
@@ -299,7 +306,7 @@ export class EdirFamilyService {
         const effectiveFrom = inputDate(parsed.data.effectiveFrom, now);
         const person = "relatedPersonId" in parsed.data
           ? await tx.platformPerson.findFirst({ where: { tenantId, personId: parsed.data.relatedPersonId } })
-          : await personForFamilyName(tx, tenantId, actor, parsed.data.relatedPersonName, now, context);
+          : await personForFamilyName(tx, tenantId, workspace, actor, parsed.data.relatedPersonName, now, context);
         if (!person) throw new NotFoundException();
         if (person.personId === owner.personId)
           throw new BadRequestException(
@@ -348,6 +355,114 @@ export class EdirFamilyService {
         return dto(row);
       },
     );
+  }
+  listRequests(headers: Headers, tenant: string, workspace: string, membership: string) {
+    return edirOperation(headers, tenant, "EDIR_FAMILY_READ", workspace, async (tx, _actor, tenantId) => {
+      await member(tx, tenantId, workspace, membership);
+      const requests = await tx.edirFamilyRelationshipRequest.findMany({
+        where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
+        orderBy: [{ status: "asc" }, { submittedAt: "desc" }],
+        select: {
+          requestId: true,
+          edirMembershipId: true,
+          requesterPersonId: true,
+          relatedPersonName: true,
+          relationshipType: true,
+          effectiveFrom: true,
+          status: true,
+          submittedAt: true,
+          reviewedAt: true,
+          reviewNote: true,
+        },
+      });
+      return {
+        requests: requests.map((request) => ({
+          requestId: request.requestId,
+          membershipId: request.edirMembershipId,
+          requesterPersonId: request.requesterPersonId,
+          relatedPersonName: request.relatedPersonName,
+          relationshipType: request.relationshipType,
+          effectiveFrom: date(request.effectiveFrom),
+          status: request.status,
+          submittedAt: request.submittedAt.toISOString(),
+          reviewedAt: request.reviewedAt?.toISOString() ?? null,
+          reviewNote: request.reviewNote,
+        })),
+        totalPending: requests.filter((request) => request.status === "PENDING").length,
+      };
+    });
+  }
+
+  decideRequest(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    requestId: string,
+    body: unknown,
+  ) {
+    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
+      const parsed = EdirValidation.FamilyRelationshipRequestDecision.safeParse(body);
+      if (!parsed.success || !SharedValidation.UuidSchema.safeParse(requestId).success) throw new BadRequestException();
+      const { ws, row: owner } = await member(tx, tenantId, workspace, membership, true);
+      const request = await tx.edirFamilyRelationshipRequest.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership, requestId, status: "PENDING" },
+      });
+      if (!request) throw new NotFoundException("This family request is no longer awaiting review.");
+
+      if (parsed.data.decision === "APPROVED") {
+        if (ws.status !== "ACTIVE" || owner.currentStatus !== "ACTIVE") throw new ConflictException("This EDIR membership is not active.");
+        const person = await personForFamilyName(tx, tenantId, workspace, actor, request.relatedPersonName, now, context);
+        if (person.personId === owner.personId) throw new BadRequestException("A member cannot be related to themselves.");
+        if (person.status !== "ACTIVE") throw new ConflictException("The proposed family member is not active.");
+        if (await tx.edirRelationship.findFirst({
+          where: {
+            tenantId,
+            edirMembershipId: membership,
+            relatedPersonId: person.personId,
+            relationshipType: request.relationshipType,
+            OR: [{ effectiveTo: null }, { effectiveTo: { gte: request.effectiveFrom } }],
+          },
+          select: { edirRelationshipId: true },
+        })) throw new ConflictException("An overlapping family relationship already exists.");
+
+        const relationship = await tx.edirRelationship.create({
+          data: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+            relatedPersonId: person.personId,
+            relationshipType: request.relationshipType,
+            effectiveFrom: request.effectiveFrom,
+            status: "ACTIVE",
+            verifiedByUserId: actor,
+            verifiedAt: now,
+          },
+          select: fields,
+        });
+        await transition(tx, tenantId, workspace, actor, relationship, "EDIR_FAMILY_ESTABLISHED");
+      }
+
+      const updated = await tx.edirFamilyRelationshipRequest.update({
+        where: { requestId },
+        data: {
+          status: parsed.data.decision,
+          reviewedAt: now,
+          reviewedByUserId: actor,
+          reviewNote: parsed.data.reviewNote || null,
+        },
+        select: { requestId: true, status: true, reviewedAt: true, reviewNote: true },
+      });
+      await audit(
+        tx,
+        tenantId,
+        actor,
+        "EDIR_FAMILY_RELATIONSHIP_REQUEST",
+        requestId,
+        parsed.data.decision === "APPROVED" ? "EDIR_FAMILY_REQUEST_APPROVED" : "EDIR_FAMILY_REQUEST_REJECTED",
+      );
+      return { requestId: updated.requestId, status: updated.status, reviewedAt: updated.reviewedAt?.toISOString() ?? null, reviewNote: updated.reviewNote };
+    });
   }
   changeStatus(
     headers: Headers,
