@@ -9,6 +9,10 @@ export interface EqubRules {
   memberCapacity?: number;
   allowMultiplePositions?: boolean;
   sessionSchedule?: string;
+  /** Day of week the cycle meets (MONDAY..SUNDAY); used to schedule rounds. */
+  meetingDay?: string;
+  /** Time of day the cycle meets, as 24h "HH:MM". */
+  meetingTime?: string;
   venue?: string;
   /** Draw method is chosen when the payout is conducted, not during cycle setup. */
   selectionMethod?: string;
@@ -87,6 +91,7 @@ export interface EqubCycleOverview {
   contributions: { expectedAmount: string; collectedAmount: string; outstandingAmount: string; missedCount: number; currency: string };
   payouts: { authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string; currency: string };
   expenses: { count: number; amount: string; currency: string };
+  income: { count: number; amount: string; currency: string };
   reconciliation: { latestStatus?: string; discrepancyAmount?: string };
   recentActivities: { action: string; occurredAt: string; resourceType?: string }[];
 }
@@ -253,4 +258,48 @@ export interface RecordExpenseInput {
 export interface ReviewExpenseInput {
   approved: boolean;
   notes?: string | null;
+}
+
+/** Selling the current round to a member for equb income: the buyer wins the round's pot, and the price they pay is booked as equb income. */
+export interface SellRoundForIncomeInput {
+  buyerPositionNumber: number;
+  buyerMemberId: string;
+  amount: string | number;
+  notes?: string;
+}
+
+export interface EqubCycleIncomeItem {
+  cycleIncomeId: string;
+  roundNo?: number | null;
+  source: string;
+  incomeName?: string | null;
+  category?: string | null;
+  description?: string | null;
+  buyerPosition?: number | null;
+  amount: string;
+  currency: string;
+  receivedAt?: string | null;
+  recordedByName?: string;
+  createdAt: string;
+}
+
+export interface EqubIncomeSummary {
+  totalCount: number;
+  totalAmount: string;
+  currency: string;
+}
+
+export interface EqubIncomeResponse {
+  summary: EqubIncomeSummary;
+  income: EqubCycleIncomeItem[];
+}
+
+export interface RecordIncomeInput {
+  incomeName: string;
+  category: string;
+  description?: string;
+  amount: string | number;
+  currency?: string;
+  date: string;
+  roundNo?: number;
 }

@@ -20,7 +20,7 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
   if (result.kind === "denied") return <AccessDenied />;
   if (result.kind === "unavailable") return <ServiceUnavailable message="The backend API is unreachable. Please ensure the API is running on port 3002 (pnpm dev:api)." />;
   if (!requestedWorkspaceId && result.value.workspaceId) {
-    const route = view === "overview" ? productPath(result.value.tenantId, "EQUB") : `${productPath(result.value.tenantId, "EQUB")}/${view === "contributions" ? "contributions" : view}`;
+    const route = view === "overview" ? productPath(result.value.tenantId, "EQUB") : `${productPath(result.value.tenantId, "EQUB")}/${view}`;
     redirect(`${route}?equb=${encodeURIComponent(result.value.workspaceId)}${typeof cycle === "string" ? `&cycle=${encodeURIComponent(cycle)}` : ""}`);
   }
   const discovery = await readWorkspaceResolution(cookie);

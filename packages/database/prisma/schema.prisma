@@ -72,6 +72,7 @@ model PlatformTenant {
   equbpayoutfulfillmentByTenantId           EqubPayoutFulfillment[]           @relation("EqubPayoutFulfillment_tenantId")
   equbcyclereconciliationByTenantId         EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_tenantId")
   equbcycleexpenseByTenantId                EqubCycleExpense[]                @relation("EqubCycleExpense_tenantId")
+  equbcycleincomeByTenantId                 EqubCycleIncome[]                 @relation("EqubCycleIncome_tenantId")
   financepaymentByTenantId                  FinancePayment[]                  @relation("FinancePayment_tenantId")
   financepaymentallocationByTenantId        FinancePaymentAllocation[]        @relation("FinancePaymentAllocation_tenantId")
   financepaymentevidenceByTenantId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_tenantId")
@@ -206,6 +207,7 @@ model PlatformUserAccount {
   equbpayoutauthorizationByApproverUserId           EqubPayoutAuthorization[]         @relation("EqubPayoutAuthorization_approverUserId")
   equbcyclereconciliationByClosedByUserId           EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_closedByUserId")
   equbcycleexpenseByRecordedByUserId                EqubCycleExpense[]                @relation("EqubCycleExpense_recordedByUserId")
+  equbcycleincomeByRecordedByUserId                 EqubCycleIncome[]                 @relation("EqubCycleIncome_recordedByUserId")
   financepaymentByRecordedByUserId                  FinancePayment[]                  @relation("FinancePayment_recordedByUserId")
   financepaymentevidenceByCapturedByUserId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_capturedByUserId")
   financecollectionreconciliationByResolvedByUserId FinanceCollectionReconciliation[] @relation("FinanceCollectionReconciliation_resolvedByUserId")
@@ -1089,6 +1091,7 @@ model EqubCycle {
   equbpayoutauthorizationByEqubCycleId      EqubPayoutAuthorization[]      @relation("EqubPayoutAuthorization_equbCycleId")
   equbcyclereconciliationByEqubCycleId      EqubCycleReconciliation[]      @relation("EqubCycleReconciliation_equbCycleId")
   equbcycleexpenseByEqubCycleId             EqubCycleExpense[]             @relation("EqubCycleExpense_equbCycleId")
+  equbcycleincomeByEqubCycleId              EqubCycleIncome[]             @relation("EqubCycleIncome_equbCycleId")
 
   @@unique([tenantId, equbCycleId], map: "uq_equb_cycle_tenant")
   @@index([equbWorkspaceId, lifecycleStatus], map: "ix_equb_cycle_workspace_status")
@@ -1376,6 +1379,32 @@ model EqubCycleExpense {
   @@index([tenantId, equbCycleId, incurredAt(sort: Desc)], map: "ix_equb_cycle_expense_time")
   @@index([tenantId, equbCycleId, roundNo, incurredAt(sort: Desc)], map: "ix_equb_cycle_expense_round")
   @@map("cycle_expense")
+  @@schema("equb")
+}
+
+model EqubCycleIncome {
+  cycleIncomeId    String         @id @default(dbgenerated("gen_random_uuid()")) @map("cycle_income_id") @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  equbCycleId      String         @map("equb_cycle_id") @db.Uuid
+  roundNo          Int?           @map("round_no")
+  source           String         @default("ROUND_SALE")
+  incomeName       String?        @map("income_name")
+  category         String?
+  description      String?
+  receivedAt       DateTime?      @map("received_at") @db.Timestamptz(6)
+  buyerPosition    Int?           @map("buyer_position")
+  payoutId         String?        @map("payout_id") @db.Uuid
+  amount           Decimal        @db.Decimal(19, 4)
+  currency         String         @default("ETB") @db.Char(3)
+  recordedByUserId String         @map("recorded_by_user_id") @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef        PlatformTenant @relation("EqubCycleIncome_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef     EqubCycle      @relation("EqubCycleIncome_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  recordedByUserRef PlatformUserAccount @relation("EqubCycleIncome_recordedByUserId", fields: [recordedByUserId], references: [userId])
+
+  @@index([tenantId, equbCycleId, createdAt(sort: Desc)], map: "ix_equb_cycle_income_time")
+  @@index([tenantId, equbCycleId, roundNo], map: "ix_equb_cycle_income_round")
+  @@map("cycle_income")
   @@schema("equb")
 }
 

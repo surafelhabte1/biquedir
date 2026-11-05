@@ -368,6 +368,55 @@ footer {
   width: 100%;
   max-width: none;
 }
+/* Stack the cycle creation inputs in a single column, one field per row. */
+.equb-configuration .equb-create-grid {
+  grid-template-columns: 1fr;
+}
+.equb-configuration .equb-more-toggle {
+  justify-self: start;
+  padding-inline: 0;
+}
+.equb-payout-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-4);
+  align-items: start;
+}
+.equb-payout-tables > * {
+  min-width: 0;
+}
+@media (max-width: 860px) {
+  .equb-payout-tables {
+    grid-template-columns: 1fr;
+  }
+}
+.ui-activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ui-activity-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3) 0;
+  border-top: 1px solid var(--ui-border);
+}
+.ui-activity-list li:first-child {
+  border-top: 0;
+}
+.ui-activity-list li span {
+  color: var(--ui-ink);
+  text-transform: capitalize;
+}
+.ui-activity-list li time {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  white-space: nowrap;
+}
 .equb-workspace h3 {
   margin: var(--ui-space-5) 0 var(--ui-space-3);
   font-size: var(--ui-text);

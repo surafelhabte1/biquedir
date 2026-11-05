@@ -148,11 +148,13 @@ const equbRules = {
   contributionAmount: "500",
   currency: "ETB",
   frequencyCode: "MONTHLY",
-  expectedTurnCount: people.length,
   allowMultiplePositions: false,
   selectionMethod: "ROTATION",
   paymentMethods: ["CASH"],
+  meetingDay: "SATURDAY",
+  meetingTime: "15:00",
   venue: "Local Demo Hall",
+  memberCapacity: people.length,
 } satisfies Prisma.InputJsonValue;
 
 if (!email || !password || !directUrl) {
@@ -567,7 +569,6 @@ try {
           contributionAmount: "500",
           currency: "ETB",
           frequencyCode: "MONTHLY",
-          expectedTurnCount: people.length,
           selectionMethod: "ROTATION",
           rulePayload: equbRules,
         },
