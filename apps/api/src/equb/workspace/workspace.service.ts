@@ -551,7 +551,7 @@ export class EqubWorkspaceService {
       workspaceId,
       async (tx, tenant) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-        const [counts, contributions, payouts, expenses, reconciliation, events] = await Promise.all([
+        const [counts, contributions, payouts, expenses, income, reconciliation, events] = await Promise.all([
           tx.$queryRaw<Array<{ people: number; positions: number }>>`
             SELECT count(DISTINCT person_id)::int AS people, count(*)::int AS positions
             FROM equb.cycle_participation
@@ -593,6 +593,10 @@ export class EqubWorkspaceService {
             SELECT count(*)::int AS count, COALESCE(sum(amount),0)::text AS amount
             FROM equb.cycle_expense
             WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND status = 'RECORDED'`,
+          tx.$queryRaw<Array<{ count: number; amount: string }>>`
+            SELECT count(*)::int AS count, COALESCE(sum(amount),0)::text AS amount
+            FROM equb.cycle_income
+            WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid`,
           tx.equbCycleReconciliation.findFirst({
             where: { tenantId: tenant, equbCycleId: cycleId },
             orderBy: { createdAt: "desc" },
@@ -610,6 +614,7 @@ export class EqubWorkspaceService {
         const contribution = contributions[0];
         const payout = payouts[0];
         const expense = expenses[0];
+        const incomeRow = income[0];
         const currency = cycle.snapshot.rules.currency;
         return {
           cycle,
@@ -617,6 +622,7 @@ export class EqubWorkspaceService {
           contributions: { expectedAmount: contribution?.expected ?? "0", collectedAmount: contribution?.collected ?? "0", outstandingAmount: contribution?.outstanding ?? "0", missedCount: contribution?.missed ?? 0, currency },
           payouts: { authorizedCount: payout?.authorizedCount ?? 0, fulfilledCount: payout?.fulfilledCount ?? 0, authorizedAmount: payout?.authorizedAmount ?? "0", fulfilledAmount: payout?.fulfilledAmount ?? "0", currency },
           expenses: { count: expense?.count ?? 0, amount: expense?.amount ?? "0", currency },
+          income: { count: incomeRow?.count ?? 0, amount: incomeRow?.amount ?? "0", currency },
           reconciliation: reconciliation ? { latestStatus: reconciliation.status, discrepancyAmount: reconciliation.discrepancyAmount?.toString() } : {},
           recentActivities: events.map(event => ({ action: event.action, occurredAt: event.occurredAt.toISOString(), resourceType: event.resourceType ?? undefined })),
         };
@@ -1110,12 +1116,21 @@ export class EqubWorkspaceService {
           throw new ConflictException(
             "This cycle does not permit multiple positions for one person.",
           );
+        // Auto-assign the next position number when the caller does not specify one.
+        let participationNo = value.participationNo;
+        if (participationNo === undefined) {
+          const highest = await tx.equbCycleParticipation.aggregate({
+            where: { tenantId: tenant, equbCycleId: cycleId },
+            _max: { participationNo: true },
+          });
+          participationNo = (highest._max.participationNo ?? 0) + 1;
+        }
         const row = await tx.equbCycleParticipation.create({
           data: {
             tenantId: tenant,
             equbCycleId: cycleId,
             personId: value.personId,
-            participationNo: value.participationNo,
+            participationNo,
             currentStatus: "ACTIVE",
           },
           select: {
@@ -1327,7 +1342,7 @@ export class EqubWorkspaceService {
       const currency = rules.currency || "ETB";
       const contributionAmount = rules.contributionAmount || "0";
       const frequencyCode = rules.frequencyCode || "MONTHLY";
-      const frequencyIntervalDays = rules.frequencyIntervalDays || (frequencyCode === "WEEKLY" ? 7 : frequencyCode === "DAILY" ? 1 : 30);
+      const frequencyIntervalDays = rules.frequencyIntervalDays || EqubValidation.FrequencyIntervalDays[frequencyCode] || 30;
 
       const participantCountResult = await tx.$queryRaw<{ count: number }[]>`
         SELECT count(*)::int AS count
@@ -1954,10 +1969,174 @@ export class EqubWorkspaceService {
           position: data.positionNumber,
           memberId: data.memberId,
         });
-        
+
         return this.currentPayout(headers, tenantId, workspaceId, cycleId);
       },
     );
+  }
+
+  // Sell the current round to a member for equb income: the buyer becomes the round's winner
+  // (removed from future draws) and receives the pot, while the price they pay is booked as equb income.
+  sellRoundForIncome(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_CONFIGURE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const data = this.parse(EqubValidation.SellRoundForIncomeSchema, input);
+
+        const latestPayouts = await tx.$queryRaw<Array<{ period: number; status: string }>>`
+          SELECT period, status FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+          ORDER BY period DESC LIMIT 1
+        `;
+        let currentPeriod = 1;
+        if (latestPayouts.length > 0) {
+          currentPeriod = latestPayouts[0].status === "FULFILLED" ? latestPayouts[0].period + 1 : latestPayouts[0].period;
+        }
+
+        const existing = await tx.$queryRaw<Array<{ payoutId: string }>>`
+          SELECT payout_id AS "payoutId" FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND period = ${currentPeriod}
+          FOR UPDATE
+        `;
+        const person = await tx.platformPerson.findFirst({
+          where: { tenantId: tenant, personId: data.buyerMemberId },
+          select: { displayName: true },
+        });
+        if (!person) throw new NotFoundException("Member not found");
+
+        let payoutId: string;
+        if (existing.length > 0) {
+          payoutId = existing[0].payoutId;
+          await tx.$executeRaw`
+            UPDATE equb.payout
+            SET winner_position = ${data.buyerPositionNumber}, winner_member_id = ${data.buyerMemberId}::uuid,
+                selected_at = NOW(), selected_by = ${actor}, selection_method = 'AGREED_ORDER',
+                status = 'SELECTED', updated_at = NOW()
+            WHERE payout_id = ${payoutId}::uuid AND tenant_id = ${tenant}::uuid
+          `;
+        } else {
+          const inserted = await tx.$queryRaw<Array<{ payoutId: string }>>`
+            INSERT INTO equb.payout (
+              tenant_id, equb_cycle_id, period, amount, status,
+              winner_position, winner_member_id, selected_at, selected_by, selection_method
+            ) VALUES (
+              ${tenant}::uuid, ${cycleId}::uuid, ${currentPeriod}, ${cycle.snapshot.rules.contributionAmount}::decimal, 'SELECTED',
+              ${data.buyerPositionNumber}, ${data.buyerMemberId}::uuid, NOW(), ${actor}, 'AGREED_ORDER'
+            )
+            RETURNING payout_id AS "payoutId"
+          `;
+          payoutId = inserted[0].payoutId;
+        }
+
+        const currency = cycle.snapshot.rules.currency || "ETB";
+        await tx.$executeRaw`
+          INSERT INTO equb.cycle_income (
+            tenant_id, equb_cycle_id, round_no, source, income_name, category, description, received_at, buyer_position, payout_id, amount, currency, recorded_by_user_id
+          ) VALUES (
+            ${tenant}::uuid, ${cycleId}::uuid, ${currentPeriod}, 'ROUND_SALE', 'Round sale', 'Round sale', ${data.notes ?? null}, NOW(), ${data.buyerPositionNumber}, ${payoutId}::uuid, ${Number(data.amount)}::numeric, ${currency}, ${actor}::uuid
+          )
+        `;
+
+        await this.audit(tx, tenant, actor, "EQUB_PAYOUT", cycleId, "PAYOUT_ROUND_SOLD_FOR_INCOME", {
+          period: currentPeriod,
+          position: data.buyerPositionNumber,
+          memberId: data.buyerMemberId,
+          amount: data.amount,
+        });
+
+        return this.currentPayout(headers, tenantId, workspaceId, cycleId);
+      },
+    );
+  }
+
+  async getCycleIncome(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+  ): Promise<EqubContracts.EqubIncomeResponse> {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant) => {
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      const currency = cycle.snapshot.rules.currency || "ETB";
+      const rows = await tx.$queryRaw<Array<any>>`
+        SELECT
+          ci.cycle_income_id AS "cycleIncomeId",
+          ci.round_no AS "roundNo",
+          ci.source,
+          ci.income_name AS "incomeName",
+          ci.category,
+          ci.description,
+          ci.buyer_position AS "buyerPosition",
+          ci.amount::text AS amount,
+          ci.currency,
+          ci.received_at AS "receivedAt",
+          ci.created_at AS "createdAt",
+          COALESCE(u.login_identifier, 'System User') AS "recordedByName"
+        FROM equb.cycle_income ci
+        LEFT JOIN platform.user_account u ON u.user_id = ci.recorded_by_user_id
+        WHERE ci.tenant_id = ${tenant}::uuid AND ci.equb_cycle_id = ${cycleId}::uuid
+        ORDER BY COALESCE(ci.received_at, ci.created_at) DESC
+      `;
+      const totals = await tx.$queryRaw<Array<{ count: number; amount: string }>>`
+        SELECT count(*)::int AS count, COALESCE(sum(amount),0)::text AS amount
+        FROM equb.cycle_income
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+      `;
+      return {
+        summary: { totalCount: totals[0]?.count ?? 0, totalAmount: totals[0]?.amount ?? "0", currency },
+        income: rows.map(r => ({
+          cycleIncomeId: r.cycleIncomeId,
+          roundNo: r.roundNo,
+          source: r.source,
+          incomeName: r.incomeName,
+          category: r.category,
+          description: r.description,
+          buyerPosition: r.buyerPosition,
+          amount: r.amount,
+          currency: r.currency || currency,
+          receivedAt: r.receivedAt ? new Date(r.receivedAt).toISOString() : null,
+          recordedByName: r.recordedByName,
+          createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
+        })),
+      };
+    });
+  }
+
+  async recordCycleIncome(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ): Promise<EqubContracts.EqubIncomeResponse> {
+    // Commit the insert in its own transaction first, then read back so the fresh list includes it.
+    await this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      const value = this.parse(EqubValidation.RecordIncomeSchema, input);
+      const receivedAt = new Date(value.date);
+      await tx.$executeRaw`
+        INSERT INTO equb.cycle_income (
+          tenant_id, equb_cycle_id, round_no, source, income_name, category, description, received_at, amount, currency, recorded_by_user_id
+        ) VALUES (
+          ${tenant}::uuid, ${cycleId}::uuid, ${value.roundNo ?? null}, 'OTHER', ${value.incomeName}, ${value.category}, ${value.description ?? null}, ${receivedAt.toISOString()}::timestamptz, ${Number(value.amount)}::numeric, ${value.currency}, ${actor}::uuid
+        )
+      `;
+      await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_INCOME_RECORDED", {
+        incomeName: value.incomeName,
+        category: value.category,
+        amount: value.amount,
+      });
+    });
+    return this.getCycleIncome(headers, tenantId, workspaceId, cycleId);
   }
 
   authorizePayout(
@@ -2382,7 +2561,7 @@ export class EqubWorkspaceService {
       workspaceId,
       async (tx, tenant) => {
         const rows = await tx.$queryRaw<Array<any>>`
-          SELECT 
+          SELECT
             tt.turn_transfer_id AS "transferId",
             tt.turn_no AS "turnNo",
             tt.seller_position AS "sellerPosition",
@@ -2400,13 +2579,32 @@ export class EqubWorkspaceService {
           FROM equb.turn_transfer tt
           JOIN platform.person sp ON sp.person_id = tt.seller_person_id AND sp.tenant_id = tt.tenant_id
           JOIN platform.person bp ON bp.person_id = tt.buyer_person_id AND bp.tenant_id = tt.tenant_id
-          WHERE tt.tenant_id = ${tenant}::uuid 
+          WHERE tt.tenant_id = ${tenant}::uuid
             AND tt.equb_cycle_id = ${cycleId}::uuid
           ORDER BY tt.requested_at DESC
         `;
 
-        return {
-          transfers: rows.map(r => ({
+        const incomeRows = await tx.$queryRaw<Array<any>>`
+          SELECT
+            ci.cycle_income_id AS "transferId",
+            ci.round_no AS "turnNo",
+            ci.buyer_position AS "buyerPosition",
+            COALESCE(bp.display_name, CONCAT_WS(' ', bp.given_name, bp.father_name)) AS "buyer",
+            ci.amount::text AS "salePrice",
+            ci.currency,
+            ci.description AS "notes",
+            ci.created_at AS "requestedAt"
+          FROM equb.cycle_income ci
+          LEFT JOIN equb.payout p ON p.payout_id = ci.payout_id AND p.tenant_id = ci.tenant_id
+          LEFT JOIN platform.person bp ON bp.person_id = p.winner_member_id AND bp.tenant_id = ci.tenant_id
+          WHERE ci.tenant_id = ${tenant}::uuid
+            AND ci.equb_cycle_id = ${cycleId}::uuid
+          ORDER BY ci.created_at DESC
+        `;
+
+        const transfers = [
+          ...rows.map(r => ({
+            kind: "SELL" as const,
             transferId: r.transferId,
             turnNo: r.turnNo,
             sellerPosition: r.sellerPosition,
@@ -2422,7 +2620,26 @@ export class EqubWorkspaceService {
             reviewedAt: r.reviewedAt ? new Date(r.reviewedAt).toISOString() : null,
             notes: r.notes,
           })),
-        };
+          ...incomeRows.map(r => ({
+            kind: "INCOME" as const,
+            transferId: r.transferId,
+            turnNo: r.turnNo,
+            sellerPosition: null,
+            seller: null,
+            buyerPosition: r.buyerPosition,
+            buyer: r.buyer,
+            originalAmount: null,
+            salePrice: r.salePrice,
+            discountAmount: null,
+            currency: r.currency || "ETB",
+            status: "INCOME",
+            requestedAt: r.requestedAt ? new Date(r.requestedAt).toISOString() : null,
+            reviewedAt: null,
+            notes: r.notes,
+          })),
+        ].sort((a, b) => (b.requestedAt ?? "").localeCompare(a.requestedAt ?? ""));
+
+        return { transfers };
       },
     );
   }
@@ -2598,9 +2815,10 @@ export class EqubWorkspaceService {
     cycleId: string,
     input: unknown,
   ): Promise<EqubContracts.EqubExpensesResponse> {
-    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+    // Commit the insert in its own transaction first, then read back so the fresh list includes it.
+    const roundNo = await this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
       const value = this.parse(EqubValidation.RecordExpenseSchema, input);
-      const roundNo = value.roundNo ?? 1;
+      const round = value.roundNo ?? 1;
       const approvalStatus = "APPROVED";
       const incurredAt = new Date(value.date);
 
@@ -2609,21 +2827,22 @@ export class EqubWorkspaceService {
           tenant_id, equb_cycle_id, round_no, expense_name, category, description,
           amount, currency, incurred_at, status, approval_status, evidence, recorded_by_user_id
         ) VALUES (
-          ${tenant}::uuid, ${cycleId}::uuid, ${roundNo}, ${value.expenseName}, ${value.category}, ${value.description},
+          ${tenant}::uuid, ${cycleId}::uuid, ${round}, ${value.expenseName}, ${value.category}, ${value.description},
           ${Number(value.amount)}::numeric, ${value.currency}, ${incurredAt.toISOString()}::timestamptz, 'RECORDED', ${approvalStatus}, ${value.evidence || null}, ${actor}::uuid
         )
       `;
 
       await this.audit(tx, tenant, actor, "EQUB_EXPENSE", cycleId, "EXPENSE_RECORDED", {
-        roundNo,
+        roundNo: round,
         expenseName: value.expenseName,
         category: value.category,
         amount: value.amount,
         approvalStatus,
       });
 
-      return this.getCycleExpenses(headers, tenantId, workspaceId, cycleId, { roundNo });
+      return round;
     });
+    return this.getCycleExpenses(headers, tenantId, workspaceId, cycleId, { roundNo });
   }
 
   async submitCycleExpense(

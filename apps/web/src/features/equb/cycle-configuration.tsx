@@ -1,68 +1,125 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
-import type { EqubCycle, EqubRules, EqubTemplate } from "../../../../../packages/contracts/src/equb/index";
+import type { EqubCycle, EqubRules } from "../../../../../packages/contracts/src/equb/index";
 import { Button, Field, Input, Select, Notice, SectionCard } from "../../components/ui";
 import { formErrors } from "../../components/ui/forms";
-import { readRules, ruleLabels, ruleSections, ruleValue } from "./presentation";
+import { ruleLabels, ruleValue, ruleSections } from "./presentation";
 import { equbRequest } from "./request";
 
-export function CycleConfiguration({ path, cycle, templates, actions, moreTemplates, onSaved, onDirtyChange }: {
-  path: string; cycle?: EqubCycle; templates: EqubTemplate[]; actions: string[];
-  moreTemplates?: () => Promise<void>; onSaved: (cycle: EqubCycle) => void;
-  onDirtyChange?: (dirty: boolean) => void;
+const FREQUENCIES = [
+  { code: "WEEKLY", label: "Weekly" },
+  { code: "BIWEEKLY", label: "Every 2 weeks" },
+  { code: "TRIWEEKLY", label: "Every 3 weeks" },
+  { code: "MONTHLY", label: "Monthly" },
+  { code: "BIMONTHLY", label: "Every 2 months" },
+  { code: "QUARTERLY", label: "Every 3 months" },
+  { code: "CUSTOM", label: "Custom interval" },
+];
+const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false, onSaved, onDirtyChange }: {
+  path: string; cycle?: EqubCycle; cycles?: EqubCycle[]; canSubmit?: boolean;
+  onSaved: (cycle: EqubCycle) => void; onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [templateId, setTemplateId] = useState("");
-  const [frequencyCode, setFrequencyCode] = useState(cycle?.snapshot.rules.frequencyCode ?? "");
-  const [saveTemplate, setSaveTemplate] = useState(false);
+  const priorCycles = cycles.filter(c => c.equbCycleId !== cycle?.equbCycleId);
+  const lastCycle = priorCycles[priorCycles.length - 1];
+  const [continueFromId, setContinueFromId] = useState(cycle ? "" : (lastCycle?.equbCycleId ?? ""));
+  const source = priorCycles.find(c => c.equbCycleId === continueFromId);
+  const baseRules = cycle?.snapshot.rules ?? source?.snapshot.rules;
+  const [frequencyCode, setFrequencyCode] = useState(baseRules?.frequencyCode ?? "");
+  const [amount, setAmount] = useState(baseRules?.contributionAmount ?? "");
+  const [intervalDays, setIntervalDays] = useState(baseRules?.frequencyIntervalDays ? String(baseRules.frequencyIntervalDays) : "");
+  const [venue, setVenue] = useState(baseRules?.venue ?? "");
+  const [meetingDay, setMeetingDay] = useState(baseRules?.meetingDay ?? "");
+  const [meetingTime, setMeetingTime] = useState(baseRules?.meetingTime ?? "");
+  const [memberCapacity, setMemberCapacity] = useState(baseRules?.memberCapacity ? String(baseRules.memberCapacity) : "");
+  const [showMore, setShowMore] = useState(!!(baseRules?.venue || baseRules?.meetingDay || baseRules?.meetingTime || baseRules?.memberCapacity));
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const lock = useRef(false);
+  const finalize = useRef(false);
+  function applySource(id: string) {
+    setContinueFromId(id);
+    onDirtyChange?.(true);
+    const r = priorCycles.find(c => c.equbCycleId === id)?.snapshot.rules;
+    setFrequencyCode(r?.frequencyCode ?? "");
+    setAmount(r?.contributionAmount ?? "");
+    setIntervalDays(r?.frequencyIntervalDays ? String(r.frequencyIntervalDays) : "");
+    setVenue(r?.venue ?? "");
+    setMeetingDay(r?.meetingDay ?? "");
+    setMeetingTime(r?.meetingTime ?? "");
+    setMemberCapacity(r?.memberCapacity ? String(r.memberCapacity) : "");
+  }
+  // Start from the existing/continued round's full rule set so untouched settings are preserved, then apply the edits from this form.
+  function buildRules(base?: EqubRules): EqubRules {
+    const r = { ...(base ?? ({} as EqubRules)), currency: "ETB", allowMultiplePositions: base?.allowMultiplePositions ?? true, contributionAmount: amount.trim(), frequencyCode };
+    if (frequencyCode === "CUSTOM") r.frequencyIntervalDays = Number(intervalDays); else delete r.frequencyIntervalDays;
+    if (venue.trim()) r.venue = venue.trim(); else delete r.venue;
+    if (meetingDay) r.meetingDay = meetingDay; else delete r.meetingDay;
+    if (meetingTime) r.meetingTime = meetingTime; else delete r.meetingTime;
+    if (memberCapacity.trim()) r.memberCapacity = Number(memberCapacity); else delete r.memberCapacity;
+    return r;
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget, invalid = formErrors(form), data = new FormData(form);
-    if (!templateId && !data.get("expectedTurnCount") && !data.get("durationPeriods")) invalid["rule-expectedTurnCount"] = "Specify expected turns or cycle duration.";
     if (!cycle && !data.get("startsOn")) invalid["cycle-startsOn"] = "Start date is required.";
-    if (!cycle && data.get("startsOn") && data.get("endsOn") && String(data.get("endsOn")) < String(data.get("startsOn"))) invalid["cycle-endsOn"] = "End date must be on or after the start date.";
     setErrors(invalid);
     if (Object.keys(invalid).length) { form.querySelector<HTMLElement>(`#${Object.keys(invalid)[0]}`)?.focus(); return; }
     if (lock.current) return;
     lock.current = true; setBusy(true); setError(""); onDirtyChange?.(true);
     try {
-      const rules = readRules(data);
-      if (!cycle && !templateId && saveTemplate) await equbRequest(`${path}/templates`, { name: String(data.get("templateName")).trim(), rules });
-      const dates = Object.fromEntries(["startsOn", "endsOn"].filter(key => data.get(key)).map(key => [key, String(data.get(key))]));
-      const saved = await equbRequest<EqubCycle>(cycle ? `${path}/cycles/${cycle.equbCycleId}/configuration` : `${path}/cycles`, cycle ? { rules } : { name: String(data.get("name")).trim(), ...dates, ...(templateId ? { templateId } : { rules }) });
-      onSaved(saved);
-    } catch (e) { setError(e instanceof Error ? e.message : "We couldn't save this configuration."); }
+      const rules = buildRules(cycle ? cycle.snapshot.rules : source?.snapshot.rules);
+      const saved = await equbRequest<EqubCycle>(
+        cycle ? `${path}/cycles/${cycle.equbCycleId}/configuration` : `${path}/cycles`,
+        cycle ? { rules } : { name: String(data.get("name")).trim(), startsOn: String(data.get("startsOn")), rules },
+      );
+      // "Submit" saves the draft, then advances it to READY so participants can be enrolled.
+      const result = finalize.current ? await equbRequest<EqubCycle>(`${path}/cycles/${saved.equbCycleId}/ready`, {}) : saved;
+      onSaved(result);
+    } catch (e) { setError(e instanceof Error ? e.message : "We couldn't save these settings."); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <SectionCard title={cycle ? "Draft configuration" : "Cycle details"}>
+  return <SectionCard title={cycle ? "Cycle setup" : "New cycle"}>
     {error && <Notice tone="error">{error}</Notice>}
     <form className="equb-configuration" noValidate onSubmit={submit} onChange={() => onDirtyChange?.(true)} aria-busy={busy} data-cycle-configuration>
       <fieldset disabled={busy}>
-        <input type="hidden" name="allowMultiplePositions" value={cycle ? String(cycle.snapshot.rules.allowMultiplePositions ?? true) : "true"} />
-        {!cycle && <><div className="ui-form-grid">
-          <Field id="cycle-name" label="Cycle name" error={errors["cycle-name"]}><Input name="name" required maxLength={200} /></Field>
-          <Field id="cycle-template" label="Reusable template" optional><Select value={templateId} onChange={e => setTemplateId(e.target.value)}><option value="">Configure without a template</option>{templates.map(t => <option key={t.equbTemplateId} value={t.equbTemplateId}>{t.name} (v{t.versionNo})</option>)}</Select></Field>
-          <Field id="cycle-startsOn" label="Start date" error={errors["cycle-startsOn"]}><Input name="startsOn" type="date" required /></Field>
-          <Field id="cycle-endsOn" label="End date" optional error={errors["cycle-endsOn"]}><Input name="endsOn" type="date" /></Field>
-        </div>{moreTemplates && <Button variant="ghost" type="button" onClick={() => void moreTemplates()}>More templates</Button>}
-        {templateId && <Notice>The selected template's saved rules will be copied into a new cycle rule version.</Notice>}</>}
-        {!templateId && ruleSections.map(section => <section key={section.title}><h3>{section.title}</h3><div className="ui-form-grid">{section.fields.map(key => {
-          const value = cycle?.snapshot.rules[key];
-          const numeric = ["frequencyIntervalDays", "expectedTurnCount", "durationPeriods"].includes(key);
-          const required = ["contributionAmount", "frequencyCode"].includes(key);
-          const defaultValue = value ?? "";
-          if (key === "frequencyCode") return <Field key={key} id="rule-frequencyCode" label="Contribution frequency" error={errors["rule-frequencyCode"]}>
-            <Select name="frequencyCode" required value={frequencyCode} onChange={event => setFrequencyCode(event.target.value)}><option value="">Select frequency</option>{!(["WEEKLY", "MONTHLY", "CUSTOM"].includes(frequencyCode)) && frequencyCode && <option value={frequencyCode}>{frequencyCode}</option>}<option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option><option value="CUSTOM">Custom interval</option></Select>
-          </Field>;
-          if (key === "frequencyIntervalDays" && frequencyCode !== "CUSTOM") return null;
-          return <Field key={key} id={`rule-${key}`} label={key === "contributionAmount" ? "Contribution per period (ETB)" : ruleLabels[key]} optional={!required} error={errors[`rule-${key}`]} hint={key === "expectedTurnCount" ? "Enter expected turns or cycle duration." : undefined}>
-            <Input name={key} required={required} type={numeric || key === "contributionAmount" ? "number" : "text"} min={numeric ? 1 : key === "contributionAmount" ? 0.01 : undefined} max={numeric ? 100000 : undefined} step={key === "contributionAmount" ? 0.01 : numeric ? 1 : undefined} inputMode={key === "contributionAmount" ? "decimal" : undefined} defaultValue={defaultValue} />
-          </Field>;
-        })}</div></section>)}
-        {!cycle && !templateId && actions.includes("EQUB_TEMPLATE_CREATE") && <section><h3>Reusable template</h3><label className="ui-checkbox"><input name="saveTemplate" type="checkbox" checked={saveTemplate} onChange={e => setSaveTemplate(e.target.checked)} /> Also save these rules as a reusable template</label>{saveTemplate && <Field id="template-name" label="Template name" error={errors["template-name"]}><Input name="templateName" required maxLength={200} /></Field>}<p className="ui-help">A saved template is retained independently if subsequent cycle creation fails.</p></section>}
-        <div className="ui-dialog-footer"><Button type="submit" disabled={busy}>{busy ? "Saving..." : cycle ? "Save draft configuration" : "Create draft cycle"}</Button></div>
+        <div className="ui-form-grid equb-create-grid">
+          {!cycle && <>
+            <Field id="cycle-name" label="Cycle name" error={errors["cycle-name"]}><Input name="name" required maxLength={200} defaultValue={`Cycle ${cycles.length + 1}`} /></Field>
+            {priorCycles.length > 0 && <Field id="cycle-continueFrom" label="Continue from round" optional hint="Reuses that round's settings."><Select value={continueFromId} onChange={e => applySource(e.target.value)}><option value="">Start fresh (set everything manually)</option>{priorCycles.map(c => <option key={c.equbCycleId} value={c.equbCycleId}>{c.name}</option>)}</Select></Field>}
+            <Field id="cycle-startsOn" label="Start date" error={errors["cycle-startsOn"]}><Input name="startsOn" type="date" required defaultValue={today()} /></Field>
+          </>}
+          <Field id="rule-contributionAmount" label="Saving per round (ETB)" error={errors["rule-contributionAmount"]}>
+            <Input name="contributionAmount" required type="number" min={0.01} max={100000} step={0.01} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+          </Field>
+          <Field id="rule-frequencyCode" label="Saving frequency" error={errors["rule-frequencyCode"]}>
+            <Select name="frequencyCode" required value={frequencyCode} onChange={e => setFrequencyCode(e.target.value)}><option value="">Select frequency</option>{!FREQUENCIES.some(f => f.code === frequencyCode) && frequencyCode && <option value={frequencyCode}>{frequencyCode}</option>}{FREQUENCIES.map(f => <option key={f.code} value={f.code}>{f.label}</option>)}</Select>
+          </Field>
+          {frequencyCode === "CUSTOM" && <Field id="rule-frequencyIntervalDays" label={ruleLabels.frequencyIntervalDays} error={errors["rule-frequencyIntervalDays"]}>
+            <Input name="frequencyIntervalDays" required type="number" min={1} max={100000} step={1} value={intervalDays} onChange={e => setIntervalDays(e.target.value)} />
+          </Field>}
+          <Button variant="ghost" type="button" className="equb-more-toggle" onClick={() => setShowMore(v => !v)}>{showMore ? "Hide more settings" : "More settings (optional)"}</Button>
+          {showMore && <>
+            <Field id="rule-meetingDay" label={ruleLabels.meetingDay} optional hint="Day of the week the cycle meets." error={errors["rule-meetingDay"]}>
+              <Select name="meetingDay" value={meetingDay} onChange={e => setMeetingDay(e.target.value)}><option value="">Select a day</option>{DAYS.map(d => <option key={d} value={d}>{d.charAt(0) + d.slice(1).toLowerCase()}</option>)}</Select>
+            </Field>
+            <Field id="rule-meetingTime" label={ruleLabels.meetingTime} optional hint="Time of day the cycle meets." error={errors["rule-meetingTime"]}>
+              <Input name="meetingTime" type="time" value={meetingTime} onChange={e => setMeetingTime(e.target.value)} />
+            </Field>
+            <Field id="rule-venue" label={ruleLabels.venue} optional hint="Where this cycle meets." error={errors["rule-venue"]}>
+              <Input name="venue" maxLength={300} value={venue} onChange={e => setVenue(e.target.value)} />
+            </Field>
+            <Field id="rule-memberCapacity" label={ruleLabels.memberCapacity} optional hint="Maximum participation positions." error={errors["rule-memberCapacity"]}>
+              <Input name="memberCapacity" type="number" min={1} max={100000} step={1} value={memberCapacity} onChange={e => setMemberCapacity(e.target.value)} />
+            </Field>
+          </>}
+        </div>
+        <div className="ui-dialog-footer">
+          <Button type="submit" variant="secondary" disabled={busy} onClick={() => { finalize.current = false; }}>{busy && !finalize.current ? "Saving..." : cycle ? "Save as draft" : "Save draft"}</Button>
+          {canSubmit && <Button type="submit" disabled={busy} onClick={() => { finalize.current = true; }}>{busy && finalize.current ? "Submitting..." : "Submit"}</Button>}
+        </div>
       </fieldset>
     </form>
   </SectionCard>;
