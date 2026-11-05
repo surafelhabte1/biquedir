@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { hasContextChoice, destinationSwitchLabel, readTenantContext, readWorkspaceResolution } from "../../lib/workspace";
+import { hasContextChoice, destinationSwitchLabel, readTenantContext, readWorkspaceResolution, workspaceSwitchTarget, readEqubCycleName } from "../../lib/workspace";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../workspace/context-view";
 import type { EqubView } from "./presentation";
 
@@ -21,9 +21,14 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
   if (discovery.kind === "unauthenticated") redirect("/login");
   if (discovery.kind === "denied") return <AccessDenied />;
   if (discovery.kind === "unavailable") return <ServiceUnavailable message="The backend API is unreachable. Please ensure the API is running on port 3002 (pnpm dev:api)." />;
+  const cycleName = typeof equb === "string" && typeof cycle === "string"
+    ? await readEqubCycleName(cookie, result.value.tenantId, equb, cycle)
+    : null;
   return <ContextLanding title="EQUB" tenantName={result.value.tenantName} tenantId={result.value.tenantId}
     workspaceId={typeof equb === "string" ? equb : undefined} cycleId={typeof cycle === "string" ? cycle : undefined}
+    cycleName={cycleName ?? undefined}
     cycleStatus={cycleStatus === "finished" ? "finished" : "active"}
     equbView={view} canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
-      switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined} />;
+      switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
+      switchTo={discovery.kind === "ok" ? workspaceSwitchTarget(discovery.value, "EQUB") : undefined} />;
 }

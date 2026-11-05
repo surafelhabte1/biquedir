@@ -21,6 +21,7 @@ export function CycleConfiguration({ path, cycle, templates, actions, moreTempla
     event.preventDefault();
     const form = event.currentTarget, invalid = formErrors(form), data = new FormData(form);
     if (!templateId && !data.get("expectedTurnCount") && !data.get("durationPeriods")) invalid["rule-expectedTurnCount"] = "Specify expected turns or cycle duration.";
+    if (!cycle && !data.get("startsOn")) invalid["cycle-startsOn"] = "Start date is required.";
     if (!cycle && data.get("startsOn") && data.get("endsOn") && String(data.get("endsOn")) < String(data.get("startsOn"))) invalid["cycle-endsOn"] = "End date must be on or after the start date.";
     setErrors(invalid);
     if (Object.keys(invalid).length) { form.querySelector<HTMLElement>(`#${Object.keys(invalid)[0]}`)?.focus(); return; }
@@ -35,15 +36,15 @@ export function CycleConfiguration({ path, cycle, templates, actions, moreTempla
     } catch (e) { setError(e instanceof Error ? e.message : "We couldn't save this configuration."); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <SectionCard title={cycle ? "Draft configuration" : "Create a draft cycle"}>
+  return <SectionCard title={cycle ? "Draft configuration" : "Cycle details"}>
     {error && <Notice tone="error">{error}</Notice>}
     <form className="equb-configuration" noValidate onSubmit={submit} onChange={() => onDirtyChange?.(true)} aria-busy={busy} data-cycle-configuration>
       <fieldset disabled={busy}>
         <input type="hidden" name="allowMultiplePositions" value={cycle ? String(cycle.snapshot.rules.allowMultiplePositions ?? true) : "true"} />
-        {!cycle && <><h3>Cycle identity & template</h3><div className="ui-form-grid">
+        {!cycle && <><div className="ui-form-grid">
           <Field id="cycle-name" label="Cycle name" error={errors["cycle-name"]}><Input name="name" required maxLength={200} /></Field>
           <Field id="cycle-template" label="Reusable template" optional><Select value={templateId} onChange={e => setTemplateId(e.target.value)}><option value="">Configure without a template</option>{templates.map(t => <option key={t.equbTemplateId} value={t.equbTemplateId}>{t.name} (v{t.versionNo})</option>)}</Select></Field>
-          <Field id="cycle-startsOn" label="Start date" optional><Input name="startsOn" type="date" /></Field>
+          <Field id="cycle-startsOn" label="Start date" error={errors["cycle-startsOn"]}><Input name="startsOn" type="date" required /></Field>
           <Field id="cycle-endsOn" label="End date" optional error={errors["cycle-endsOn"]}><Input name="endsOn" type="date" /></Field>
         </div>{moreTemplates && <Button variant="ghost" type="button" onClick={() => void moreTemplates()}>More templates</Button>}
         {templateId && <Notice>The selected template's saved rules will be copied into a new cycle rule version.</Notice>}</>}

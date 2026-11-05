@@ -10,6 +10,8 @@ export { StatusBadge } from "./badge";
 export { Notice } from "./alert";
 export { Toast } from "./toast";
 export { EmptyState } from "./empty-state";
+export { BackLink } from "./back-link";
+export { SearchField } from "./search-field";
 export { DataTable } from "./table";
 export { Tabs } from "./tabs";
 export { LoadingState } from "./loading-state";
