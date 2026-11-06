@@ -47,8 +47,17 @@ export const CreateCycleSchema = z.strictObject({
   .refine(value => !value.endsOn || !value.startsOn || value.endsOn >= value.startsOn, { message: "Invalid date range." });
 export const ConfigureCycleSchema = z.strictObject({ rules: RulesSchema });
 export const ReadyCycleSchema = z.strictObject({});
-export const EnrollParticipationSchema = z.strictObject({ personId: z.uuid(), participationNo: count.optional() });
+const fraction = z.number().gt(0).max(100);
+const CoParticipantInputSchema = z.strictObject({ personId: z.uuid(), contributionFraction: fraction });
+export const EnrollParticipationSchema = z.strictObject({
+  personId: z.uuid(),
+  participationNo: count.optional(),
+  contributionFraction: fraction.default(1),
+  coParticipants: z.array(CoParticipantInputSchema).max(99).optional(),
+});
 export const AssignParticipationPositionSchema = z.strictObject({ participationNo: count });
+export const AddCoParticipantSchema = z.strictObject({ personId: z.uuid(), contributionFraction: fraction });
+export const UpdateCoParticipantFractionSchema = z.strictObject({ contributionFraction: fraction });
 export const ActivateCycleSchema = z.strictObject({});
 export const PageSchema = z.strictObject({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.uuid().optional() });
 export const ParticipantDirectorySchema = z.strictObject({

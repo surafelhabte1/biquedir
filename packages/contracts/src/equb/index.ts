@@ -39,10 +39,19 @@ export interface EqubWorkspace {
   allowedActions?: string[];
 }
 export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }
+export interface EqubCoParticipant {
+  coParticipationId: string;
+  personId: string;
+  contributionFraction: number;
+  currentStatus: string;
+  personName?: string;
+  phone?: string;
+}
 export interface EqubParticipation {
   cycleParticipationId: string;
   personId: string;
   participationNo: number;
+  contributionFraction?: number;
   currentStatus: string;
   personName?: string;
   phone?: string;
@@ -56,6 +65,7 @@ export interface EqubParticipation {
   outstandingAmount?: string;
   currency?: string;
   payoutStatus?: string;
+  coParticipants?: EqubCoParticipant[];
 }
 export interface EqubParticipantPage {
   items: EqubParticipation[];

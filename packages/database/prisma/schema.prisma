@@ -61,6 +61,7 @@ model PlatformTenant {
   equbcycleByTenantId                       EqubCycle[]                       @relation("EqubCycle_tenantId")
   equbcyclerulesnapshotByTenantId           EqubCycleRuleSnapshot[]           @relation("EqubCycleRuleSnapshot_tenantId")
   equbcycleparticipationByTenantId          EqubCycleParticipation[]          @relation("EqubCycleParticipation_tenantId")
+  equbcyclecoparticipationByTenantId        EqubCycleCoParticipation[]        @relation("EqubCycleCoParticipation_tenantId")
   equbparticipationhistoryByTenantId        EqubParticipationHistory[]        @relation("EqubParticipationHistory_tenantId")
   equbcontributionscheduleitemByTenantId    EqubContributionScheduleItem[]    @relation("EqubContributionScheduleItem_tenantId")
   equbsessionByTenantId                     EqubSession[]                     @relation("EqubSession_tenantId")
@@ -155,6 +156,7 @@ model PlatformPerson {
   edirofficeholderassignmentByPersonId  EdirOfficeHolderAssignment[]  @relation("EdirOfficeHolderAssignment_personId")
   edirdeatheventBySubjectPersonId       EdirDeathEvent[]              @relation("EdirDeathEvent_subjectPersonId")
   equbcycleparticipationByPersonId      EqubCycleParticipation[]      @relation("EqubCycleParticipation_personId")
+  equbcyclecoparticipationByPersonId    EqubCycleCoParticipation[]    @relation("EqubCycleCoParticipation_personId")
   financepaymentByPayerPersonId         FinancePayment[]              @relation("FinancePayment_payerPersonId")
   commsrecipientsnapshotByPersonId      CommsRecipientSnapshot[]      @relation("CommsRecipientSnapshot_personId")
   commsnotificationpreferenceByPersonId CommsNotificationPreference[] @relation("CommsNotificationPreference_personId")
@@ -1084,6 +1086,7 @@ model EqubCycle {
   equbcycleByPredecessorCycleId             EqubCycle[]                    @relation("EqubCycle_predecessorCycleId")
   equbcyclerulesnapshotByEqubCycleId        EqubCycleRuleSnapshot[]        @relation("EqubCycleRuleSnapshot_equbCycleId")
   equbcycleparticipationByEqubCycleId       EqubCycleParticipation[]       @relation("EqubCycleParticipation_equbCycleId")
+  equbcyclecoparticipationByEqubCycleId     EqubCycleCoParticipation[]     @relation("EqubCycleCoParticipation_equbCycleId")
   equbcontributionscheduleitemByEqubCycleId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_equbCycleId")
   equbsessionByEqubCycleId                  EqubSession[]                  @relation("EqubSession_equbCycleId")
   equbselectionresultByEqubCycleId          EqubSelectionResult[]          @relation("EqubSelectionResult_equbCycleId")
@@ -1126,6 +1129,7 @@ model EqubCycleParticipation {
   equbCycleId                                        String                         @map("equb_cycle_id") @db.Uuid
   personId                                           String                         @map("person_id") @db.Uuid
   participationNo                                    Int                            @map("participation_no")
+  contributionFraction                               Decimal                        @default(1) @map("contribution_fraction") @db.Decimal(8, 4)
   currentStatus                                      String                         @map("current_status")
   joinedAt                                           DateTime                       @default(now()) @map("joined_at") @db.Timestamptz(6)
   createdAt                                          DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -1139,10 +1143,32 @@ model EqubCycleParticipation {
   equbselectionresultBySelectedParticipationId       EqubSelectionResult[]          @relation("EqubSelectionResult_selectedParticipationId")
   equbturnassignmentByCycleParticipationId           EqubTurnAssignment[]           @relation("EqubTurnAssignment_cycleParticipationId")
   equbpayoutauthorizationByCycleParticipationId      EqubPayoutAuthorization[]      @relation("EqubPayoutAuthorization_cycleParticipationId")
+  equbcyclecoparticipationByPrimaryParticipationId   EqubCycleCoParticipation[]     @relation("EqubCycleCoParticipation_primaryParticipationId")
 
   @@unique([equbCycleId, participationNo])
   @@index([equbCycleId, personId], map: "ix_equb_participation_person")
   @@map("cycle_participation")
+  @@schema("equb")
+}
+
+model EqubCycleCoParticipation {
+  coParticipationId      String                 @id @default(dbgenerated("gen_random_uuid()")) @map("co_participation_id") @db.Uuid
+  tenantId               String                 @map("tenant_id") @db.Uuid
+  equbCycleId            String                 @map("equb_cycle_id") @db.Uuid
+  primaryParticipationId String                 @map("primary_participation_id") @db.Uuid
+  personId               String                 @map("person_id") @db.Uuid
+  contributionFraction   Decimal                @map("contribution_fraction") @db.Decimal(8, 4)
+  currentStatus          String                 @default("ACTIVE") @map("current_status")
+  joinedAt               DateTime               @default(now()) @map("joined_at") @db.Timestamptz(6)
+  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef              PlatformTenant         @relation("EqubCycleCoParticipation_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef           EqubCycle              @relation("EqubCycleCoParticipation_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  primaryRef             EqubCycleParticipation @relation("EqubCycleCoParticipation_primaryParticipationId", fields: [primaryParticipationId], references: [cycleParticipationId])
+  personRef              PlatformPerson         @relation("EqubCycleCoParticipation_personId", fields: [personId], references: [personId])
+
+  @@index([primaryParticipationId], map: "ix_equb_co_participation_primary")
+  @@index([equbCycleId, personId], map: "ix_equb_co_participation_cycle_person")
+  @@map("cycle_co_participation")
   @@schema("equb")
 }
 

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubContributionHistoryItem } from "../../../../../packages/contracts/src/equb/index";
+import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubContributionHistoryItem, EqubCoParticipant } from "../../../../../packages/contracts/src/equb/index";
 import type { PersonCandidate, PersonIdentity } from "../../../../../packages/contracts/src/platform/person";
 import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState, Field, Input, Select, DirectoryTable, DirectoryToolbar } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
@@ -29,6 +29,8 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const [modal, setModal] = useState(false);
   const [pending, setPending] = useState(false), [error, setError] = useState(""), [dialogError, setDialogError] = useState(""), [success, setSuccess] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [coPickerOpen, setCoPickerOpen] = useState(false);
+  const [coParticipants, setCoParticipants] = useState<{ personId: string; personName: string; fraction: number }[]>([]);
   const lock = useRef(false);
 
   async function run(work: () => Promise<void>, inDialog = false) {
@@ -59,7 +61,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     finally { lock.current = false; setPending(false); }
   }
 
-  function close() { setModal(false); setSelected(undefined); setAddMode("register"); setErrors({}); setDialogError(""); }
+  function close() { setModal(false); setSelected(undefined); setAddMode("register"); setErrors({}); setDialogError(""); setCoParticipants([]); setCoPickerOpen(false); }
 
   // Register a brand-new member (create the Person) and enroll them in one step, auto-assigning the next position.
   async function registerMember(event: FormEvent<HTMLFormElement>) {
@@ -78,8 +80,13 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         givenName, ...(fatherName ? { fatherName } : {}), ...(grandfatherName ? { grandfatherName } : {}),
         ...(phone ? { phone } : {}), ...(email ? { email } : {}),
       });
+      const fractionRaw = String(data.get("contributionFraction") ?? "1").trim();
+      const fraction = fractionRaw ? Number(fractionRaw) : 1;
       const enrolled = await equbRequest<EqubParticipation>(`${path}/participants`, {
-        personId: person.personId, ...(positionRaw ? { participationNo: Number(positionRaw) } : {}),
+        personId: person.personId,
+        ...(positionRaw ? { participationNo: Number(positionRaw) } : {}),
+        contributionFraction: fraction,
+        ...(coParticipants.length ? { coParticipants: coParticipants.map(c => ({ personId: c.personId, contributionFraction: c.fraction })) } : {}),
       });
       if (role && role !== "Member") {
         await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, { name: fullName, phone, email, role }, "PUT");
@@ -108,7 +115,17 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     if (Object.keys(invalid).length) { form.querySelector<HTMLElement>(`#${Object.keys(invalid)[0]}`)?.focus(); return; }
     if (!selected) return;
     const data = new FormData(form);
-    await run(async () => { await equbRequest(`${path}/participants`, { personId: selected.personId, participationNo: Number(data.get("participationNo")) }); close(); setSuccess("Member enrolled in this cycle. They can set a password later from Sign in > Set up your password with OTP."); await load(); }, true);
+    const fractionRaw = String(data.get("contributionFraction") ?? "1").trim();
+    const fraction = fractionRaw ? Number(fractionRaw) : 1;
+    await run(async () => {
+      await equbRequest(`${path}/participants`, {
+        personId: selected.personId,
+        participationNo: Number(data.get("participationNo")),
+        contributionFraction: fraction,
+        ...(coParticipants.length ? { coParticipants: coParticipants.map(c => ({ personId: c.personId, contributionFraction: c.fraction })) } : {}),
+      });
+      close(); setSuccess("Member enrolled in this cycle. They can set a password later from Sign in > Set up your password with OTP."); await load();
+    }, true);
   }
 
   async function changePosition(event: FormEvent<HTMLFormElement>) {
@@ -146,6 +163,40 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     await run(async () => {
       await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}`, undefined, "DELETE");
       closePositionDialog(); setSuccess("Member position deactivated."); await load();
+    }, true);
+  }
+
+  async function saveFraction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget, invalid = formErrors(form); setErrors(invalid);
+    if (Object.keys(invalid).length || !activePosition) return;
+    const data = new FormData(form);
+    const contributionFraction = Number(data.get("contributionFraction"));
+    await run(async () => {
+      await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/fraction`, { contributionFraction }, "PUT");
+      closePositionDialog(); setSuccess("Contribution fraction updated."); await load();
+    }, true);
+  }
+
+  async function addCoParticipant(coPersonId: string, coPersonName: string, fraction: number) {
+    if (!activePosition) return;
+    await run(async () => {
+      await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/co-participants`, { personId: coPersonId, contributionFraction: fraction });
+      setActivePosition(prev => prev ? {
+        ...prev,
+        coParticipants: [...(prev.coParticipants ?? []), { coParticipationId: "", personId: coPersonId, contributionFraction: fraction, currentStatus: "ACTIVE", personName: coPersonName }],
+      } : prev);
+      setCoPickerOpen(false);
+      setSuccess("Co-participant added."); await load();
+    }, true);
+  }
+
+  async function removeCoParticipant(coParticipationId: string) {
+    if (!activePosition) return;
+    await run(async () => {
+      await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/co-participants/${encodeURIComponent(coParticipationId)}`, undefined, "DELETE");
+      setActivePosition(prev => prev ? { ...prev, coParticipants: prev.coParticipants?.filter(c => c.coParticipationId !== coParticipationId) } : prev);
+      setSuccess("Co-participant removed."); await load();
     }, true);
   }
 
@@ -187,7 +238,15 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 <td>{row.personName ?? (actions.includes("PERSON_READ") ? "Name unavailable" : "Restricted")}</td>
                 <td>{row.phone ?? (actions.includes("PERSON_READ") ? "Not provided" : "Restricted")}</td>
                 <td>{row.role ?? "Member"}</td>
-                <td>{row.positions ?? row.participationNo}</td>
+                <td>
+                  {row.positions ?? row.participationNo}
+                  {row.contributionFraction !== undefined && row.contributionFraction !== 1 && (
+                    <span style={{ marginLeft: "0.4em", fontSize: "0.8em", color: "var(--ui-muted, #6b7280)" }}>×{row.contributionFraction}</span>
+                  )}
+                  {row.coParticipants && row.coParticipants.length > 0 && (
+                    <span style={{ marginLeft: "0.4em", fontSize: "0.8em", color: "var(--ui-muted, #6b7280)" }}>+{row.coParticipants.length} co</span>
+                  )}
+                </td>
                 <td>{amount(row.expectedContributions, row.currency)}</td>
                 <td><StatusBadge status={row.currentStatus} /></td>
                 <td>
@@ -213,6 +272,17 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
       {selected ? <form noValidate data-participation-enroll onSubmit={enroll}>
         <div className="ui-selected-person"><div><p className="ui-eyebrow">Selected person</p><strong>{personName(selected)}</strong></div><Button variant="ghost" disabled={pending} onClick={() => { setSelected(undefined); setErrors({}); setDialogError(""); }}>Change</Button></div>
         <Field id="participation-number" label="Position number" hint="Leave blank to auto-assign the next position, or enter a unique one." optional error={errors["participation-number"]}><Input name="participationNo" type="number" min={1} max={100000} disabled={pending} autoFocus /></Field>
+        <Field id="enroll-fraction" label="Contribution fraction" hint="1 = full share, 0.5 = half share, 2 = double share, etc." optional error={errors["enroll-fraction"]}><Input name="contributionFraction" type="number" min={0.01} max={100} step={0.01} defaultValue={1} disabled={pending} /></Field>
+        {coParticipants.length > 0 && <div style={{ margin: "0.5rem 0" }}>
+          <p className="ui-eyebrow" style={{ marginBottom: "0.25rem" }}>Co-participants</p>
+          {coParticipants.map((co, i) => <div key={co.personId} style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.25rem" }}>
+            <span style={{ flex: 1 }}>{co.personName}</span>
+            <Input type="number" min={0.01} max={100} step={0.01} defaultValue={co.fraction} style={{ width: "5rem" }} onChange={e => setCoParticipants(prev => prev.map((c, j) => j === i ? { ...c, fraction: Number(e.target.value) } : c))} />
+            <Button type="button" variant="ghost" onClick={() => setCoParticipants(prev => prev.filter((_, j) => j !== i))}>Remove</Button>
+          </div>)}
+        </div>}
+        <Button type="button" variant="ghost" disabled={pending} onClick={() => setCoPickerOpen(v => !v)}>+ Add co-participant</Button>
+        {coPickerOpen && <PersonPicker tenantId={tenantId} canRead={actions.includes("PERSON_READ")} canCreate={false} busy={pending} request={personRequest} onSelected={p => { setCoParticipants(prev => [...prev, { personId: p.personId, personName: personName(p), fraction: 1 }]); setCoPickerOpen(false); }} />}
         <div className="ui-dialog-footer"><Button disabled={pending}>{pending ? "Enrolling..." : "Enroll member"}</Button></div>
       </form> : addMode === "register" ? <form noValidate data-member-register onSubmit={registerMember}>
         <p className="ui-help">Register a new member with their details and enroll them in this cycle. This does not create a login account.</p>
@@ -221,6 +291,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         <Field id="register-email" label="Email address" optional error={errors["register-email"]}><Input name="email" type="email" maxLength={254} disabled={pending} /></Field>
         <Field id="register-role" label="Role"><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">Member</option><option value="Collector">Collector</option><option value="Secretary">Secretary</option><option value="Chairperson">Chairperson</option></Select></Field>
         <Field id="register-position" label="Position number" hint="Leave blank to auto-assign the next position." optional error={errors["register-position"]}><Input name="participationNo" type="number" min={1} max={100000} disabled={pending} /></Field>
+        <Field id="register-fraction" label="Contribution fraction" hint="1 = full share, 0.5 = half share, 2 = double share, etc." optional error={errors["register-fraction"]}><Input name="contributionFraction" type="number" min={0.01} max={100} step={0.01} defaultValue={1} disabled={pending} /></Field>
         <div className="ui-dialog-footer">{actions.includes("PERSON_READ") && <Button variant="ghost" type="button" disabled={pending} onClick={() => { setAddMode("existing"); setErrors({}); setDialogError(""); }}>Find an existing member</Button>}<Button disabled={pending}>{pending ? "Registering..." : "Register member"}</Button></div>
       </form> : <>
         <PersonPicker tenantId={tenantId} canRead={actions.includes("PERSON_READ")} canCreate={actions.includes("PERSON_CREATE")} busy={pending} request={personRequest} onSelected={person => { setSelected(person); setDialogError(""); }} />
@@ -234,6 +305,14 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         <div><dt>Email</dt><dd>{activePosition.email ?? (actions.includes("PERSON_READ") ? "Not provided" : "Restricted")}</dd></div>
         <div><dt>Role</dt><dd>{activePosition.role ?? "Member"}</dd></div>
         <div><dt>Assigned positions</dt><dd>{activePosition.positions ?? activePosition.participationNo}</dd></div>
+        <div><dt>Contribution fraction</dt><dd>{activePosition.contributionFraction ?? 1}× ({activePosition.contributionFraction === 1 || activePosition.contributionFraction === undefined ? "Full share" : activePosition.contributionFraction > 1 ? `${activePosition.contributionFraction}× share` : `${activePosition.contributionFraction}× share`})</dd></div>
+        {activePosition.coParticipants && activePosition.coParticipants.length > 0 && (
+          <div style={{ gridColumn: "1 / -1" }}><dt>Co-participants</dt><dd>
+            {activePosition.coParticipants.map(co => (
+              <div key={co.coParticipationId}>{co.personName ?? co.personId} · ×{co.contributionFraction}</div>
+            ))}
+          </dd></div>
+        )}
         <div><dt>Enrollment date</dt><dd>{activePosition.joinedAt ? formatDate(activePosition.joinedAt) : "Unavailable"}</dd></div>
         <div><dt>Position status</dt><dd><StatusBadge status={activePosition.currentStatus} /></dd></div>
         <div><dt>Turn / Winning round</dt><dd>{activePosition.turnNo ? `Round ${activePosition.turnNo}` : "Not assigned"}</dd></div>
@@ -321,6 +400,40 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           <Button disabled={pending}>{pending ? "Saving..." : "Save changes"}</Button>
         </div>
       </form>
+      {canEnroll && activePosition.currentStatus === "ACTIVE" && <>
+        <hr style={{ margin: "1.5rem 0", border: "none", borderTop: "1px solid var(--ui-border, #e5e7eb)" }} />
+        <h4 style={{ margin: "0 0 0.75rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Contribution fraction</h4>
+        <p style={{ fontSize: "0.875rem", color: "var(--ui-muted, #6b7280)", marginBottom: "0.75rem" }}>
+          Current: ×{activePosition.contributionFraction ?? 1} — 1 = full share, 0.5 = half share, 2 = double, etc.
+        </p>
+        <form noValidate onSubmit={saveFraction} style={{ display: "flex", gap: "0.5rem", alignItems: "flex-end" }}>
+          <div style={{ flex: 1 }}>
+            <Field id="edit-fraction" label="New fraction">
+              <Input name="contributionFraction" type="number" required min={0.01} max={100} step={0.01} defaultValue={activePosition.contributionFraction ?? 1} disabled={pending} />
+            </Field>
+          </div>
+          <Button disabled={pending}>{pending ? "Saving..." : "Update fraction"}</Button>
+        </form>
+        <hr style={{ margin: "1.5rem 0", border: "none", borderTop: "1px solid var(--ui-border, #e5e7eb)" }} />
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Co-participants for position {activePosition.participationNo}</h4>
+        <p style={{ fontSize: "0.875rem", color: "var(--ui-muted, #6b7280)", marginBottom: "0.75rem" }}>
+          People who share this position and each contribute a fraction of the saving amount.
+        </p>
+        {(activePosition.coParticipants ?? []).length > 0 ? (
+          <div style={{ marginBottom: "0.75rem" }}>
+            {(activePosition.coParticipants ?? []).map((co: EqubCoParticipant) => (
+              <div key={co.coParticipationId} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.4rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
+                <span style={{ flex: 1 }}>{co.personName ?? co.personId} · ×{co.contributionFraction}</span>
+                <Button type="button" variant="ghost" disabled={pending} onClick={() => void removeCoParticipant(co.coParticipationId)}>Remove</Button>
+              </div>
+            ))}
+          </div>
+        ) : <p style={{ fontSize: "0.875rem", color: "var(--ui-muted, #6b7280)", marginBottom: "0.75rem" }}>No co-participants yet.</p>}
+        {coPickerOpen ? <>
+          <PersonPicker tenantId={tenantId} canRead={actions.includes("PERSON_READ")} canCreate={false} busy={pending} request={personRequest} onSelected={p => { void addCoParticipant(p.personId, personName(p), 1); }} />
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => setCoPickerOpen(false)}>Cancel</Button>
+        </> : <Button type="button" variant="ghost" disabled={pending} onClick={() => setCoPickerOpen(true)}>+ Add co-participant</Button>}
+      </>}
     </Dialog>}
     {dialogMode === "position" && activePosition && <Dialog title="Update assigned position" description={activePosition.personName ?? "Member"} busy={pending} onClose={closePositionDialog}>
       {dialogError && <Notice tone="error">{dialogError}</Notice>}
