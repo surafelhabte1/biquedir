@@ -37,7 +37,13 @@ function run(cmd, args, options = {}) {
   return result.stdout?.toString().trim();
 }
 function pnpm(args, options) {
-  if (process.env.npm_execpath) return run(process.execPath, [process.env.npm_execpath, ...args], options);
+  if (process.env.npm_execpath) {
+    const executable = process.env.npm_execpath;
+    if (executable.endsWith('/pnpm-native') || executable.endsWith('\\pnpm-native.exe')) {
+      return run(executable, args, options);
+    }
+    return run(process.execPath, [executable, ...args], options);
+  }
   return run(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', args, {...options, shell: process.platform === 'win32'});
 }
 const ts = (dir, file) => pnpm(['--dir', dir, 'exec', 'tsx', file]);
