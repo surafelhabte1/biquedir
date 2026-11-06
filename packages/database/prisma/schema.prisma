@@ -62,6 +62,8 @@ model PlatformTenant {
   equbcyclerulesnapshotByTenantId           EqubCycleRuleSnapshot[]           @relation("EqubCycleRuleSnapshot_tenantId")
   equbcycleparticipationByTenantId          EqubCycleParticipation[]          @relation("EqubCycleParticipation_tenantId")
   equbcyclecoparticipationByTenantId        EqubCycleCoParticipation[]        @relation("EqubCycleCoParticipation_tenantId")
+  equbsavingpaymentrequestByTenantId        EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_tenantId")
+  equbsavingpenaltyByTenantId               EqubSavingPenalty[]               @relation("EqubSavingPenalty_tenantId")
   equbparticipationhistoryByTenantId        EqubParticipationHistory[]        @relation("EqubParticipationHistory_tenantId")
   equbcontributionscheduleitemByTenantId    EqubContributionScheduleItem[]    @relation("EqubContributionScheduleItem_tenantId")
   equbsessionByTenantId                     EqubSession[]                     @relation("EqubSession_tenantId")
@@ -157,6 +159,7 @@ model PlatformPerson {
   edirdeatheventBySubjectPersonId       EdirDeathEvent[]              @relation("EdirDeathEvent_subjectPersonId")
   equbcycleparticipationByPersonId      EqubCycleParticipation[]      @relation("EqubCycleParticipation_personId")
   equbcyclecoparticipationByPersonId    EqubCycleCoParticipation[]    @relation("EqubCycleCoParticipation_personId")
+  equbsavingrequestBySubmittedByPersonId EqubSavingPaymentRequest[]   @relation("EqubSavingPaymentRequest_submittedByPersonId")
   financepaymentByPayerPersonId         FinancePayment[]              @relation("FinancePayment_payerPersonId")
   commsrecipientsnapshotByPersonId      CommsRecipientSnapshot[]      @relation("CommsRecipientSnapshot_personId")
   commsnotificationpreferenceByPersonId CommsNotificationPreference[] @relation("CommsNotificationPreference_personId")
@@ -210,6 +213,9 @@ model PlatformUserAccount {
   equbcyclereconciliationByClosedByUserId           EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_closedByUserId")
   equbcycleexpenseByRecordedByUserId                EqubCycleExpense[]                @relation("EqubCycleExpense_recordedByUserId")
   equbcycleincomeByRecordedByUserId                 EqubCycleIncome[]                 @relation("EqubCycleIncome_recordedByUserId")
+  equbsavingrequestByReviewedByUserId               EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_reviewedByUserId")
+  equbsavingpenaltyByCreatedByUserId                EqubSavingPenalty[]               @relation("EqubSavingPenalty_createdByUserId")
+  equbsavingpenaltyByWaivedByUserId                 EqubSavingPenalty[]               @relation("EqubSavingPenalty_waivedByUserId")
   financepaymentByRecordedByUserId                  FinancePayment[]                  @relation("FinancePayment_recordedByUserId")
   financepaymentevidenceByCapturedByUserId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_capturedByUserId")
   financecollectionreconciliationByResolvedByUserId FinanceCollectionReconciliation[] @relation("FinanceCollectionReconciliation_resolvedByUserId")
@@ -388,6 +394,7 @@ model FinanceObligationIdentity {
   edircontributionobligationByObligationIdentityId   EdirContributionObligation[]   @relation("EdirContributionObligation_obligationIdentityId")
   equbcontributionscheduleitemByObligationIdentityId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_obligationIdentityId")
   financepaymentallocationByObligationIdentityId     FinancePaymentAllocation[]     @relation("FinancePaymentAllocation_obligationIdentityId")
+  equbsavingpenaltyByObligationIdentityId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_obligationIdentityId")
 
   @@map("obligation_identity")
   @@schema("finance")
@@ -1087,6 +1094,8 @@ model EqubCycle {
   equbcyclerulesnapshotByEqubCycleId        EqubCycleRuleSnapshot[]        @relation("EqubCycleRuleSnapshot_equbCycleId")
   equbcycleparticipationByEqubCycleId       EqubCycleParticipation[]       @relation("EqubCycleParticipation_equbCycleId")
   equbcyclecoparticipationByEqubCycleId     EqubCycleCoParticipation[]     @relation("EqubCycleCoParticipation_equbCycleId")
+  equbsavingpaymentrequestByEqubCycleId     EqubSavingPaymentRequest[]     @relation("EqubSavingPaymentRequest_equbCycleId")
+  equbsavingpenaltyByEqubCycleId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_equbCycleId")
   equbcontributionscheduleitemByEqubCycleId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_equbCycleId")
   equbsessionByEqubCycleId                  EqubSession[]                  @relation("EqubSession_equbCycleId")
   equbselectionresultByEqubCycleId          EqubSelectionResult[]          @relation("EqubSelectionResult_equbCycleId")
@@ -1144,10 +1153,76 @@ model EqubCycleParticipation {
   equbturnassignmentByCycleParticipationId           EqubTurnAssignment[]           @relation("EqubTurnAssignment_cycleParticipationId")
   equbpayoutauthorizationByCycleParticipationId      EqubPayoutAuthorization[]      @relation("EqubPayoutAuthorization_cycleParticipationId")
   equbcyclecoparticipationByPrimaryParticipationId   EqubCycleCoParticipation[]     @relation("EqubCycleCoParticipation_primaryParticipationId")
+  equbsavingpaymentrequestByCycleParticipationId     EqubSavingPaymentRequest[]     @relation("EqubSavingPaymentRequest_cycleParticipationId")
+  equbsavingpenaltyByCycleParticipationId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_cycleParticipationId")
 
   @@unique([equbCycleId, participationNo])
   @@index([equbCycleId, personId], map: "ix_equb_participation_person")
   @@map("cycle_participation")
+  @@schema("equb")
+}
+
+model EqubSavingPenalty {
+  savingPenaltyId       String                        @id @default(dbgenerated("gen_random_uuid()")) @map("saving_penalty_id") @db.Uuid
+  obligationIdentityId  String                        @unique @map("obligation_identity_id") @db.Uuid
+  tenantId              String                        @map("tenant_id") @db.Uuid
+  equbCycleId           String                        @map("equb_cycle_id") @db.Uuid
+  cycleParticipationId  String                        @map("cycle_participation_id") @db.Uuid
+  equbObligationId      String?                       @map("equb_obligation_id") @db.Uuid
+  amount                Decimal                       @db.Decimal(19, 4)
+  currency              String                        @default("ETB") @db.Char(3)
+  reason                String                        @db.VarChar(500)
+  status                String                        @default("OUTSTANDING")
+  createdByUserId       String?                       @map("created_by_user_id") @db.Uuid
+  createdAt             DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  waivedByUserId        String?                       @map("waived_by_user_id") @db.Uuid
+  waivedAt              DateTime?                     @map("waived_at") @db.Timestamptz(6)
+  waiveReason           String?                       @map("waive_reason") @db.VarChar(500)
+  obligationIdentityRef FinanceObligationIdentity     @relation("EqubSavingPenalty_obligationIdentityId", fields: [obligationIdentityId], references: [obligationIdentityId])
+  tenantRef             PlatformTenant                @relation("EqubSavingPenalty_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef          EqubCycle                     @relation("EqubSavingPenalty_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  participationRef      EqubCycleParticipation        @relation("EqubSavingPenalty_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+  roundRef              EqubContributionScheduleItem? @relation("EqubSavingPenalty_equbObligationId", fields: [equbObligationId], references: [equbObligationId])
+  createdByUserRef      PlatformUserAccount?          @relation("EqubSavingPenalty_createdByUserId", fields: [createdByUserId], references: [userId])
+  waivedByUserRef       PlatformUserAccount?          @relation("EqubSavingPenalty_waivedByUserId", fields: [waivedByUserId], references: [userId])
+
+  @@index([equbObligationId], map: "ix_equb_saving_penalty_round")
+  @@index([cycleParticipationId, status], map: "ix_equb_saving_penalty_participation")
+  @@index([tenantId, equbCycleId, status], map: "ix_equb_saving_penalty_cycle")
+  @@map("saving_penalty")
+  @@schema("equb")
+}
+
+model EqubSavingPaymentRequest {
+  requestId            String                 @id @default(dbgenerated("gen_random_uuid()")) @map("request_id") @db.Uuid
+  tenantId             String                 @map("tenant_id") @db.Uuid
+  equbCycleId          String                 @map("equb_cycle_id") @db.Uuid
+  cycleParticipationId String                 @map("cycle_participation_id") @db.Uuid
+  submittedByPersonId  String                 @map("submitted_by_person_id") @db.Uuid
+  amount               Decimal                @db.Decimal(19, 4)
+  currency             String                 @default("ETB") @db.Char(3)
+  paymentMethod        String                 @map("payment_method")
+  paidAt               DateTime               @map("paid_at") @db.Timestamptz(6)
+  externalReference    String?                @map("external_reference") @db.VarChar(200)
+  evidenceUrl          String?                @map("evidence_url") @db.VarChar(1000)
+  memberNote           String?                @map("member_note") @db.VarChar(1000)
+  allocationsJson      Json                   @default("[]") @map("allocations_json") @db.JsonB
+  status               String                 @default("PENDING")
+  submittedAt          DateTime               @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt           DateTime?              @map("reviewed_at") @db.Timestamptz(6)
+  reviewedByUserId     String?                @map("reviewed_by_user_id") @db.Uuid
+  reviewNote           String?                @map("review_note") @db.VarChar(1000)
+  approvedPaymentId    String?                @map("approved_payment_id") @db.Uuid
+  tenantRef            PlatformTenant         @relation("EqubSavingPaymentRequest_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef         EqubCycle              @relation("EqubSavingPaymentRequest_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  participationRef     EqubCycleParticipation @relation("EqubSavingPaymentRequest_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+  submittedByPersonRef PlatformPerson         @relation("EqubSavingPaymentRequest_submittedByPersonId", fields: [submittedByPersonId], references: [personId])
+  reviewedByUserRef    PlatformUserAccount?   @relation("EqubSavingPaymentRequest_reviewedByUserId", fields: [reviewedByUserId], references: [userId])
+  approvedPaymentRef   FinancePayment?        @relation("EqubSavingPaymentRequest_approvedPaymentId", fields: [approvedPaymentId], references: [paymentId])
+
+  @@index([tenantId, equbCycleId, status, submittedAt(sort: Desc)], map: "ix_equb_saving_request_cycle_status")
+  @@index([cycleParticipationId, submittedAt(sort: Desc)], map: "ix_equb_saving_request_participation")
+  @@map("saving_payment_request")
   @@schema("equb")
 }
 
@@ -1202,6 +1277,7 @@ model EqubContributionScheduleItem {
   currency              String                    @default("ETB") @db.Char(3)
   status                String
   createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  equbsavingpenaltyByEqubObligationId EqubSavingPenalty[]     @relation("EqubSavingPenalty_equbObligationId")
   obligationIdentityRef FinanceObligationIdentity @relation("EqubContributionScheduleItem_obligationIdentityId", fields: [obligationIdentityId], references: [obligationIdentityId])
   tenantRef             PlatformTenant            @relation("EqubContributionScheduleItem_tenantId", fields: [tenantId], references: [tenantId])
   cycleParticipationRef EqubCycleParticipation    @relation("EqubContributionScheduleItem_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
@@ -1452,6 +1528,7 @@ model FinancePayment {
   financepaymentallocationByPaymentId FinancePaymentAllocation[] @relation("FinancePaymentAllocation_paymentId")
   financepaymentevidenceByPaymentId   FinancePaymentEvidence[]   @relation("FinancePaymentEvidence_paymentId")
   financereceiptByPaymentId           FinanceReceipt[]           @relation("FinanceReceipt_paymentId")
+  equbsavingrequestByApprovedPaymentId EqubSavingPaymentRequest[] @relation("EqubSavingPaymentRequest_approvedPaymentId")
 
   @@index([tenantId, paidAt(sort: Desc)], map: "ix_payment_tenant_paid_at")
   @@map("payment")

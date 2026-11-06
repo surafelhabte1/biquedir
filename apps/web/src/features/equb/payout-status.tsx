@@ -43,8 +43,8 @@ export function PayoutStatus({
 }: PayoutStatusProps) {
   if (!payout) {
     return (
-      <SectionCard title="Current round payout">
-        <Notice>No active payout round. This cycle may not have started yet.</Notice>
+      <SectionCard title="This round's draw">
+        <Notice>No round is open for a draw yet.</Notice>
       </SectionCard>
     );
   }
@@ -178,7 +178,7 @@ export function PayoutStatus({
         {/* Rejected State */}
         {status === "REJECTED" && authorization && (
           <div className="payout-section">
-            <Notice tone="error">❌ Payout authorization was rejected</Notice>
+            <Notice tone="error">Payout authorization was rejected.</Notice>
             {authorization.notes && (
               <div className="payout-details">
                 <div className="detail-row">

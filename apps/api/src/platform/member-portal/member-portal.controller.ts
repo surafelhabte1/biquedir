@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Param, Post, Req, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Param, Post, Put, Req, UnauthorizedException } from "@nestjs/common";
 import { auth, Permissions, TenantContext } from "@biquedir/auth";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
@@ -80,6 +80,45 @@ export class MemberPortalController {
     if (!session?.user?.id) throw new UnauthorizedException();
     try {
       return await this.service.submitEdirFamilyRequest(session.user.id, tenantId, body);
+    } catch (error) {
+      if (error instanceof TenantContext.TenantContextResolutionError || error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
+      throw error;
+    }
+  }
+
+  @Get(":tenantId/EQUB/savings")
+  @Header("Cache-Control", "no-store")
+  async equbSavings(@Req() request: { headers: IncomingHttpHeaders }, @Param("tenantId") tenantId: string) {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    if (!session?.user?.id) throw new UnauthorizedException();
+    try {
+      return await this.service.readEqubSavings(session.user.id, tenantId);
+    } catch (error) {
+      if (error instanceof TenantContext.TenantContextResolutionError || error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
+      throw error;
+    }
+  }
+
+  @Post(":tenantId/EQUB/payment-requests")
+  @Header("Cache-Control", "no-store")
+  async submitEqubPaymentRequest(@Req() request: { headers: IncomingHttpHeaders }, @Param("tenantId") tenantId: string, @Body() body: unknown) {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    if (!session?.user?.id) throw new UnauthorizedException();
+    try {
+      return await this.service.submitEqubPaymentRequest(session.user.id, tenantId, body);
+    } catch (error) {
+      if (error instanceof TenantContext.TenantContextResolutionError || error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
+      throw error;
+    }
+  }
+
+  @Put(":tenantId/EQUB/payment-requests/:requestId/withdraw")
+  @Header("Cache-Control", "no-store")
+  async withdrawEqubPaymentRequest(@Req() request: { headers: IncomingHttpHeaders }, @Param("tenantId") tenantId: string, @Param("requestId") requestId: string) {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    if (!session?.user?.id) throw new UnauthorizedException();
+    try {
+      return await this.service.withdrawEqubPaymentRequest(session.user.id, tenantId, requestId);
     } catch (error) {
       if (error instanceof TenantContext.TenantContextResolutionError || error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
       throw error;

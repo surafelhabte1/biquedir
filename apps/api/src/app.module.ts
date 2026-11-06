@@ -10,6 +10,7 @@ import { PersonController } from "./platform/person/person.controller.js";
 import { PersonJsonMiddleware } from "./platform/person/person-json.middleware.js";
 import { EdirController } from "./edir/workspace/edir.controller.js";
 import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.js";
+import { EqubSavingsController } from "./equb/savings/savings.controller.js";
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
 import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
@@ -26,6 +27,7 @@ import { EdirContributionScheduler } from "./edir/contributions/contribution-sch
     PersonController,
     EdirController,
     EqubWorkspaceController,
+    EqubSavingsController,
     PlatformWorkspaceManagementController,
     TenantSettingsController,
     RegistrationController,
@@ -39,6 +41,6 @@ export class AppModule implements NestModule {
     consumer
       .apply(PersonJsonMiddleware)
       .forRoutes(PersonController, EdirController, TenantSettingsController);
-    consumer.apply(EqubJsonMiddleware).forRoutes(EqubWorkspaceController);
+    consumer.apply(EqubJsonMiddleware).forRoutes(EqubWorkspaceController, EqubSavingsController);
   }
 }

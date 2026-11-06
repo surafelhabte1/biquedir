@@ -36,3 +36,5 @@ CREATE INDEX "ix_equb_co_participation_primary"
 
 CREATE INDEX "ix_equb_co_participation_cycle_person"
   ON "equb"."cycle_co_participation" ("equb_cycle_id", "person_id");
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "equb"."cycle_co_participation" TO biquedir_app;

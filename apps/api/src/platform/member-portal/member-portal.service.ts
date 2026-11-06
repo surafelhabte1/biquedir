@@ -5,7 +5,7 @@ import {
   TenantContext,
 } from "@biquedir/auth";
 import type { MemberPortalProduct } from "@biquedir/contracts/platform";
-import { EdirValidation } from "@biquedir/validation";
+import { EdirValidation, EqubValidation } from "@biquedir/validation";
 import { EdirContributionService } from "../../edir/contributions/contribution.service.js";
 
 const edirContributions = new EdirContributionService();
@@ -186,6 +186,253 @@ export class MemberPortalService {
           cycleName: cycleNames.get(row.cycleParticipationId) ?? "EQUB cycle",
         })),
       };
+    });
+  }
+
+  /** A member's own savings space: their rounds, what they paid, and their submissions. */
+  async readEqubSavings(authUserId: string, tenantId: string) {
+    const context = await this.authorizeMember(authUserId, tenantId, "EQUB");
+    return withTenantTransaction(tenantId, async (tx) => {
+      const positionSelect = {
+        cycleParticipationId: true,
+        participationNo: true,
+        contributionFraction: true,
+        equbCycleId: true,
+        equbCycleRef: { select: { name: true, lifecycleStatus: true } },
+      } as const;
+      // A member either holds a position outright or holds a share of one with others,
+      // so both routes have to resolve or a co-member would see nothing here.
+      const [held, shares] = await Promise.all([
+        tx.equbCycleParticipation.findMany({
+          where: { tenantId, personId: context.personId!, currentStatus: "ACTIVE" },
+          orderBy: [{ joinedAt: "desc" }, { participationNo: "asc" }],
+          select: positionSelect,
+        }),
+        tx.equbCycleCoParticipation.findMany({
+          where: { tenantId, personId: context.personId!, currentStatus: "ACTIVE" },
+          orderBy: { joinedAt: "desc" },
+          select: { contributionFraction: true, primaryRef: { select: positionSelect } },
+        }),
+      ]);
+      const participations = [
+        ...held.map((row) => ({ ...row, myShare: Number(row.contributionFraction), isCoMember: false })),
+        ...shares.map((row) => ({ ...row.primaryRef, myShare: Number(row.contributionFraction), isCoMember: true })),
+      ];
+      const live = participations.filter((row) => ["READY", "ACTIVE"].includes(row.equbCycleRef.lifecycleStatus));
+      if (!live.length) return { cycles: [] as unknown[] };
+
+      const cycles = [];
+      for (const participation of live) {
+        const snapshot = await tx.equbCycleRuleSnapshot.findFirst({
+          where: { tenantId, equbCycleId: participation.equbCycleId },
+          orderBy: { versionNo: "desc" },
+          select: { rulePayload: true },
+        });
+        const rules = snapshot ? EqubValidation.RulesSchema.safeParse(snapshot.rulePayload) : undefined;
+        const currency = rules?.success ? rules.data.currency : "ETB";
+        const savingPerRound = rules?.success ? rules.data.contributionAmount : "0";
+        const methods = rules?.success && rules.data.paymentMethods?.length
+          ? rules.data.paymentMethods
+          : ["CASH", "BANK_TRANSFER", "MOBILE_MONEY", "CHEQUE", "OTHER"];
+
+        const rounds = await tx.$queryRaw<Array<{
+          obligationId: string; roundNo: number | null; dueDate: string | null;
+          expectedAmount: string; paidAmount: string; outstandingAmount: string;
+          currency: string; status: string;
+        }>>`
+          SELECT si.equb_obligation_id AS "obligationId",
+            si.due_session_no AS "roundNo",
+            si.due_date::text AS "dueDate",
+            si.amount::text AS "expectedAmount",
+            COALESCE(paid.total, 0)::text AS "paidAmount",
+            GREATEST(si.amount - COALESCE(paid.total, 0), 0)::text AS "outstandingAmount",
+            si.currency AS currency,
+            CASE
+              WHEN COALESCE(paid.total, 0) >= si.amount THEN 'PAID'
+              WHEN COALESCE(paid.total, 0) > 0 THEN 'PARTIALLY_PAID'
+              ELSE si.status
+            END AS status
+          FROM equb.contribution_schedule_item si
+          LEFT JOIN LATERAL (
+            SELECT sum(a.allocated_amount) AS total
+            FROM finance.payment_allocation a
+            JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+            WHERE a.obligation_identity_id = si.obligation_identity_id AND a.tenant_id = si.tenant_id
+              AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+          ) paid ON true
+          WHERE si.tenant_id = ${tenantId}::uuid
+            AND si.cycle_participation_id = ${participation.cycleParticipationId}::uuid
+            AND si.status NOT IN ('CANCELLED','VOID')
+          ORDER BY si.due_session_no ASC NULLS LAST, si.due_date ASC`;
+
+        const requests = await tx.equbSavingPaymentRequest.findMany({
+          where: { tenantId, cycleParticipationId: participation.cycleParticipationId },
+          orderBy: { submittedAt: "desc" },
+          take: 50,
+          select: {
+            requestId: true, amount: true, currency: true, paymentMethod: true, paidAt: true,
+            externalReference: true, evidenceUrl: true, memberNote: true, allocationsJson: true,
+            status: true, submittedAt: true, reviewedAt: true, reviewNote: true,
+          },
+        });
+
+        const expected = rounds.reduce((total, row) => total.plus(row.expectedAmount), new Prisma.Decimal(0));
+        const paid = rounds.reduce((total, row) => total.plus(row.paidAmount), new Prisma.Decimal(0));
+        cycles.push({
+          cycleId: participation.equbCycleId,
+          cycleName: participation.equbCycleRef.name,
+          cycleStatus: participation.equbCycleRef.lifecycleStatus,
+          cycleParticipationId: participation.cycleParticipationId,
+          participationNo: participation.participationNo,
+          contributionFraction: Number(participation.contributionFraction),
+          myShare: participation.myShare,
+          isCoMember: participation.isCoMember,
+          savingPerRound,
+          currency,
+          paymentMethods: methods,
+          expectedAmount: expected.toString(),
+          paidAmount: paid.toString(),
+          outstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), expected.minus(paid)).toString(),
+          rounds,
+          requests: requests.map((row) => ({
+            requestId: row.requestId,
+            amount: row.amount.toString(),
+            currency: row.currency.trim(),
+            paymentMethod: row.paymentMethod,
+            paidAt: row.paidAt.toISOString(),
+            externalReference: row.externalReference,
+            evidenceUrl: row.evidenceUrl,
+            memberNote: row.memberNote,
+            allocations: Array.isArray(row.allocationsJson) ? row.allocationsJson : [],
+            status: row.status,
+            submittedAt: row.submittedAt.toISOString(),
+            reviewedAt: row.reviewedAt?.toISOString() ?? null,
+            reviewNote: row.reviewNote,
+          })),
+        });
+      }
+      return { cycles };
+    });
+  }
+
+  /** Members submit what they paid; an officer approves before it becomes money on record. */
+  async submitEqubPaymentRequest(authUserId: string, tenantId: string, input: unknown) {
+    const context = await this.authorizeMember(authUserId, tenantId, "EQUB");
+    const parsed = EqubValidation.SubmitSavingPaymentSchema.safeParse(input);
+    if (!parsed.success)
+      throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the payment details.");
+    const value = parsed.data;
+    return withTenantTransaction(tenantId, async (tx) => {
+      // Reachable either as the position holder or as someone holding a share of it.
+      const participation = await tx.equbCycleParticipation.findFirst({
+        where: {
+          tenantId,
+          equbCycleId: value.cycleId,
+          currentStatus: "ACTIVE",
+          OR: [
+            { personId: context.personId! },
+            {
+              equbcyclecoparticipationByPrimaryParticipationId: {
+                some: { personId: context.personId!, currentStatus: "ACTIVE" },
+              },
+            },
+          ],
+        },
+        select: { cycleParticipationId: true, equbCycleRef: { select: { lifecycleStatus: true } } },
+      });
+      if (!participation) throw new ForbiddenException();
+      if (!["READY", "ACTIVE"].includes(participation.equbCycleRef.lifecycleStatus))
+        throw new ConflictException("This cycle is not accepting savings right now.");
+
+      const obligationIds = value.allocations.map((entry) => entry.obligationId);
+      const obligations = await tx.equbContributionScheduleItem.findMany({
+        where: {
+          tenantId, equbCycleId: value.cycleId,
+          cycleParticipationId: participation.cycleParticipationId,
+          equbObligationId: { in: obligationIds },
+          status: { notIn: ["CANCELLED", "VOID"] },
+        },
+        select: { equbObligationId: true, obligationIdentityId: true, amount: true, dueSessionNo: true },
+      });
+      if (obligations.length !== obligationIds.length)
+        throw new BadRequestException("One or more selected rounds are not yours.");
+
+      // Count money already recorded and already pending, so a member cannot double-submit.
+      const pending = await tx.equbSavingPaymentRequest.findMany({
+        where: { tenantId, cycleParticipationId: participation.cycleParticipationId, status: "PENDING" },
+        select: { allocationsJson: true },
+      });
+      const pendingByObligation = new Map<string, Prisma.Decimal>();
+      for (const row of pending) {
+        if (!Array.isArray(row.allocationsJson)) continue;
+        for (const entry of row.allocationsJson as Array<{ obligationId?: unknown; amount?: unknown }>) {
+          if (typeof entry?.obligationId !== "string") continue;
+          pendingByObligation.set(
+            entry.obligationId,
+            (pendingByObligation.get(entry.obligationId) ?? new Prisma.Decimal(0)).plus(String(entry.amount ?? 0)),
+          );
+        }
+      }
+      const recorded = await tx.$queryRaw<Array<{ obligationIdentityId: string; total: string }>>`
+        SELECT a.obligation_identity_id AS "obligationIdentityId", sum(a.allocated_amount)::text AS total
+        FROM finance.payment_allocation a
+        JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+        WHERE a.tenant_id = ${tenantId}::uuid
+          AND a.obligation_identity_id IN (${Prisma.join(obligations.map((row) => row.obligationIdentityId))}::uuid[])
+          AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+        GROUP BY a.obligation_identity_id`;
+      const recordedByIdentity = new Map(recorded.map((row) => [row.obligationIdentityId, new Prisma.Decimal(row.total)]));
+
+      let total = new Prisma.Decimal(0);
+      const allocations = value.allocations.map((allocation) => {
+        const obligation = obligations.find((row) => row.equbObligationId === allocation.obligationId)!;
+        const amount = new Prisma.Decimal(allocation.amount);
+        const remaining = new Prisma.Decimal(obligation.amount)
+          .minus(recordedByIdentity.get(obligation.obligationIdentityId) ?? 0)
+          .minus(pendingByObligation.get(obligation.equbObligationId) ?? 0);
+        if (remaining.lessThanOrEqualTo(0))
+          throw new ConflictException(`Round ${obligation.dueSessionNo ?? "?"} is already covered.`);
+        if (amount.greaterThan(remaining))
+          throw new ConflictException(
+            `Round ${obligation.dueSessionNo ?? "?"} only has ${remaining.toString()} left to pay.`,
+          );
+        total = total.plus(amount);
+        return { obligationId: allocation.obligationId, amount: allocation.amount, roundNo: obligation.dueSessionNo };
+      });
+
+      const request = await tx.equbSavingPaymentRequest.create({
+        data: {
+          tenantId,
+          equbCycleId: value.cycleId,
+          cycleParticipationId: participation.cycleParticipationId,
+          submittedByPersonId: context.personId!,
+          amount: total,
+          currency: "ETB",
+          paymentMethod: value.paymentMethod,
+          paidAt: new Date(`${value.paidAt}T00:00:00.000Z`),
+          externalReference: value.externalReference ?? null,
+          evidenceUrl: value.evidenceUrl ?? null,
+          memberNote: value.memberNote ?? null,
+          allocationsJson: allocations as unknown as Prisma.InputJsonValue,
+          status: "PENDING",
+        },
+        select: { requestId: true, amount: true, status: true },
+      });
+      return { requestId: request.requestId, amount: request.amount.toString(), status: request.status };
+    });
+  }
+
+  /** A member can take back a submission while nobody has reviewed it. */
+  async withdrawEqubPaymentRequest(authUserId: string, tenantId: string, requestId: string) {
+    const context = await this.authorizeMember(authUserId, tenantId, "EQUB");
+    return withTenantTransaction(tenantId, async (tx) => {
+      const request = await tx.equbSavingPaymentRequest.findFirst({
+        where: { requestId, tenantId, submittedByPersonId: context.personId!, status: "PENDING" },
+        select: { requestId: true },
+      });
+      if (!request) throw new ForbiddenException();
+      await tx.equbSavingPaymentRequest.update({ where: { requestId }, data: { status: "WITHDRAWN" } });
+      return { requestId, status: "WITHDRAWN" as const };
     });
   }
 

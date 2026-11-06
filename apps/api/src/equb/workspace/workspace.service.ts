@@ -283,6 +283,7 @@ export class EqubWorkspaceService {
           "EQUB_TEMPLATE_READ",
           "EQUB_CYCLE_READ",
           "EQUB_PARTICIPATION_READ",
+          "EQUB_SAVING_READ",
           "PERSON_READ",
           ...(row.status === "ACTIVE"
             ? [
@@ -291,6 +292,7 @@ export class EqubWorkspaceService {
                 "EQUB_CYCLE_CONFIGURE",
                 "EQUB_PARTICIPATION_CREATE",
                 "EQUB_CYCLE_ACTIVATE",
+                "EQUB_SAVING_RECORD",
                 "PERSON_CREATE",
               ]
             : []),
@@ -1011,6 +1013,24 @@ export class EqubWorkspaceService {
       return { cycleParticipationId: updated.cycleParticipationId, participationNo: updated.participationNo, currentStatus: updated.currentStatus };
     });
   }
+  /** Holder share plus every active co-member share for one position. */
+  private async positionShares(tx: TenantTransaction, participationId: string, excludeCoId?: string) {
+    const holder = await tx.equbCycleParticipation.findUnique({
+      where: { cycleParticipationId: participationId },
+      select: { contributionFraction: true },
+    });
+    const coMembers = await tx.equbCycleCoParticipation.findMany({
+      where: {
+        primaryParticipationId: participationId,
+        currentStatus: "ACTIVE",
+        ...(excludeCoId ? { coParticipationId: { not: excludeCoId } } : {}),
+      },
+      select: { coParticipationId: true, contributionFraction: true },
+    });
+    const holderShare = Number(holder?.contributionFraction ?? 0);
+    const coTotal = coMembers.reduce((total, row) => total + Number(row.contributionFraction), 0);
+    return { holderShare, coTotal, total: holderShare + coTotal, coMembers };
+  }
   addCoParticipant(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string, input: unknown) {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
@@ -1019,13 +1039,19 @@ export class EqubWorkspaceService {
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       const primary = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
       if (!primary) throw new NotFoundException();
-      if (cycle.lifecycleStatus !== "READY") throw new ConflictException("Co-participants can only be added before the cycle is activated.");
+      if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus)) throw new ConflictException("Co-participants can only be edited while the cycle is active.");
       if (value.personId === primary.personId) throw new BadRequestException("Co-participant cannot be the same person as the primary.");
       const person = await tx.platformPerson.findFirst({ where: { tenantId: tenant, personId: value.personId, status: "ACTIVE" }, select: { personId: true, phone: true } });
       if (!person) throw new NotFoundException("Co-participant person not found.");
       if (!person.phone) throw new BadRequestException("Co-participant must have a phone number.");
       const existing = await tx.equbCycleCoParticipation.findFirst({ where: { primaryParticipationId: participationId, personId: value.personId, currentStatus: "ACTIVE" } });
-      if (existing) throw new ConflictException("This person is already a co-participant on this position.");
+      if (existing) throw new ConflictException("This person already holds a share of this position.");
+      // A position is worth exactly one full saving, so its shares cannot overflow.
+      const shares = await this.positionShares(tx, participationId);
+      if (shares.total + value.contributionFraction > 1 + EqubValidation.PositionShareTolerance)
+        throw new ConflictException(
+          `Only ${(1 - shares.total).toFixed(4).replace(/0+$/, "").replace(/\.$/, "")} of this position is unassigned, so this share does not fit.`,
+        );
       const row = await tx.equbCycleCoParticipation.create({
         data: { tenantId: tenant, equbCycleId: cycleId, primaryParticipationId: participationId, personId: value.personId, contributionFraction: value.contributionFraction, currentStatus: "ACTIVE" },
         select: { coParticipationId: true, personId: true, contributionFraction: true, currentStatus: true },
@@ -1038,12 +1064,24 @@ export class EqubWorkspaceService {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success || !SharedValidation.UuidSchema.safeParse(coParticipationId).success) throw new BadRequestException();
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-      if (cycle.lifecycleStatus !== "READY") throw new ConflictException("Co-participants can only be removed before the cycle is activated.");
-      const co = await tx.equbCycleCoParticipation.findFirst({ where: { coParticipationId, primaryParticipationId: participationId, tenantId: tenant, currentStatus: "ACTIVE" } });
+      if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus)) throw new ConflictException("Co-participants can only be edited while the cycle is active.");
+      const co = await tx.equbCycleCoParticipation.findFirst({
+        where: { coParticipationId, primaryParticipationId: participationId, tenantId: tenant, currentStatus: "ACTIVE" },
+        select: { coParticipationId: true, contributionFraction: true },
+      });
       if (!co) throw new NotFoundException();
       await tx.equbCycleCoParticipation.update({ where: { coParticipationId }, data: { currentStatus: "WITHDRAWN" } });
-      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_CO_PARTICIPANT_REMOVED", { cycleId, coParticipationId });
-      return { coParticipationId, currentStatus: "WITHDRAWN" };
+      // The position still owes one full saving, so the freed share returns to the holder.
+      const shares = await this.positionShares(tx, participationId);
+      const holderShare = Math.min(1, Number((1 - shares.coTotal).toFixed(4)));
+      await tx.equbCycleParticipation.update({
+        where: { cycleParticipationId: participationId },
+        data: { contributionFraction: holderShare },
+      });
+      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_CO_PARTICIPANT_REMOVED", {
+        cycleId, coParticipationId, releasedShare: Number(co.contributionFraction), holderShare,
+      });
+      return { coParticipationId, currentStatus: "WITHDRAWN", holderShare };
     });
   }
   updateParticipantFraction(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string, input: unknown) {
@@ -1051,9 +1089,17 @@ export class EqubWorkspaceService {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
       const value = this.parse(EqubValidation.UpdateCoParticipantFractionSchema, input);
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-      if (cycle.lifecycleStatus !== "READY") throw new ConflictException("Contribution fraction can only be changed before the cycle is activated.");
+      if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus)) throw new ConflictException("Contribution fraction can only be changed while the cycle is active.");
       const participant = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
       if (!participant) throw new NotFoundException();
+      // Holder share plus co-member shares must still make exactly one full saving.
+      const shares = await this.positionShares(tx, participationId);
+      if (!EqubValidation.positionSharesComplete(value.contributionFraction + shares.coTotal))
+        throw new ConflictException(
+          shares.coTotal > 0
+            ? `Co-members already hold ${shares.coTotal} of this position, so the holder's share must be ${Number((1 - shares.coTotal).toFixed(4))}.`
+            : "A position with no co-members is held in full, so its share must be 1.",
+        );
       const updated = await tx.equbCycleParticipation.update({ where: { cycleParticipationId: participationId }, data: { contributionFraction: value.contributionFraction } });
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_FRACTION_UPDATED", { cycleId, contributionFraction: value.contributionFraction });
       return { cycleParticipationId: updated.cycleParticipationId, contributionFraction: Number(updated.contributionFraction) };
@@ -1174,9 +1220,9 @@ export class EqubWorkspaceService {
         await this.cycle(tx, tenant, workspaceId, cycleId);
         await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-        if (cycle.lifecycleStatus !== "READY")
+        if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
           throw new ConflictException(
-            "Only configured cycles accept participant setup.",
+            "Members can only be added while the cycle is active or being set up.",
           );
         const person = await tx.platformPerson.findFirst({
           where: {
@@ -1188,108 +1234,127 @@ export class EqubWorkspaceService {
         });
         if (!person) throw new NotFoundException();
         if (!person.phone) throw new BadRequestException("Add a valid phone number to this person's record before enrolling them.");
-        const positionCount = await tx.equbCycleParticipation.count({
+        const existingPositions = await tx.equbCycleParticipation.count({
           where: {
             tenantId: tenant,
             equbCycleId: cycleId,
             currentStatus: "ACTIVE",
           },
         });
+        // One full saving earns one position, so N full savings means N positions.
+        const newPositions = value.positionCount;
         if (
           cycle.snapshot.rules.memberCapacity !== undefined &&
-          positionCount >= cycle.snapshot.rules.memberCapacity
+          existingPositions + newPositions > cycle.snapshot.rules.memberCapacity
         )
           throw new ConflictException(
             "The maximum participation-position capacity has been reached.",
           );
-        if (
-          !cycle.snapshot.rules.allowMultiplePositions &&
-          (await tx.equbCycleParticipation.count({
-            where: {
-              tenantId: tenant,
-              equbCycleId: cycleId,
-              personId: value.personId,
-              currentStatus: "ACTIVE",
-            },
-          }))
-        )
-          throw new ConflictException(
-            "This cycle does not permit multiple positions for one person.",
-          );
-        // Auto-assign the next position number when the caller does not specify one.
-        let participationNo = value.participationNo;
-        if (participationNo === undefined) {
-          const highest = await tx.equbCycleParticipation.aggregate({
-            where: { tenantId: tenant, equbCycleId: cycleId },
-            _max: { participationNo: true },
-          });
-          participationNo = (highest._max.participationNo ?? 0) + 1;
-        }
-        // Validate co-participants: each must be an active person with a phone, not already enrolled
-        const coInputs = value.coParticipants ?? [];
-        for (const co of coInputs) {
-          if (co.personId === value.personId) throw new BadRequestException("A co-participant cannot be the same person as the primary.");
-          const coPerson = await tx.platformPerson.findFirst({ where: { tenantId: tenant, personId: co.personId, status: "ACTIVE" }, select: { personId: true, phone: true } });
-          if (!coPerson) throw new BadRequestException(`Co-participant ${co.personId} not found.`);
-          if (!coPerson.phone) throw new BadRequestException("All co-participants must have a phone number.");
-        }
-        const row = await tx.equbCycleParticipation.create({
-          data: {
+        const heldAlready = await tx.equbCycleParticipation.count({
+          where: {
             tenantId: tenant,
             equbCycleId: cycleId,
             personId: value.personId,
-            participationNo,
-            contributionFraction: value.contributionFraction,
             currentStatus: "ACTIVE",
           },
-          select: {
-            cycleParticipationId: true,
-            personId: true,
-            participationNo: true,
-            contributionFraction: true,
-            currentStatus: true,
-          },
         });
-        if (coInputs.length > 0) {
-          await tx.equbCycleCoParticipation.createMany({
-            data: coInputs.map(co => ({
+        if (!cycle.snapshot.rules.allowMultiplePositions && (heldAlready > 0 || newPositions > 1))
+          throw new ConflictException(
+            "This cycle does not permit multiple positions for one person.",
+          );
+
+        // Validate co-holders: each must be a different, active person with a phone.
+        const coInputs = value.coParticipants ?? [];
+        const seen = new Set<string>();
+        for (const co of coInputs) {
+          if (co.personId === value.personId)
+            throw new BadRequestException("A co-member cannot be the same person as the position holder.");
+          if (seen.has(co.personId))
+            throw new BadRequestException("The same person cannot take two shares of one position.");
+          seen.add(co.personId);
+          const coPerson = await tx.platformPerson.findFirst({
+            where: { tenantId: tenant, personId: co.personId, status: "ACTIVE" },
+            select: { personId: true, phone: true },
+          });
+          if (!coPerson) throw new BadRequestException("A selected co-member is not an active person in this tenant.");
+          if (!coPerson.phone) throw new BadRequestException("Every co-member needs a phone number on their record.");
+        }
+
+        const highest = await tx.equbCycleParticipation.aggregate({
+          where: { tenantId: tenant, equbCycleId: cycleId },
+          _max: { participationNo: true },
+        });
+        let nextNo = (highest._max.participationNo ?? 0) + 1;
+
+        const created: Array<{
+          cycleParticipationId: string; personId: string; participationNo: number;
+          contributionFraction: number; currentStatus: string;
+        }> = [];
+        for (let index = 0; index < newPositions; index += 1) {
+          const participationNo = newPositions === 1 && value.participationNo !== undefined
+            ? value.participationNo
+            : nextNo++;
+          const row = await tx.equbCycleParticipation.create({
+            data: {
               tenantId: tenant,
               equbCycleId: cycleId,
-              primaryParticipationId: row.cycleParticipationId,
-              personId: co.personId,
-              contributionFraction: co.contributionFraction,
+              personId: value.personId,
+              participationNo,
+              contributionFraction: value.contributionFraction,
               currentStatus: "ACTIVE",
-            })),
+            },
+            select: {
+              cycleParticipationId: true,
+              personId: true,
+              participationNo: true,
+              contributionFraction: true,
+              currentStatus: true,
+            },
           });
+          // Shares only apply when a single position is split between people.
+          if (index === 0 && coInputs.length > 0) {
+            await tx.equbCycleCoParticipation.createMany({
+              data: coInputs.map(co => ({
+                tenantId: tenant,
+                equbCycleId: cycleId,
+                primaryParticipationId: row.cycleParticipationId,
+                personId: co.personId,
+                contributionFraction: co.contributionFraction,
+                currentStatus: "ACTIVE",
+              })),
+            });
+          }
+          await tx.equbParticipationHistory.create({
+            data: {
+              tenantId: tenant,
+              cycleParticipationId: row.cycleParticipationId,
+              status: "ACTIVE",
+              positionNo: row.participationNo,
+              effectiveAt: new Date(),
+              changedByUserId: actor,
+              reason: "Pre-activation enrollment",
+            },
+          });
+          await this.audit(
+            tx,
+            tenant,
+            actor,
+            "EQUB_PARTICIPATION",
+            row.cycleParticipationId,
+            "EQUB_PARTICIPATION_ENROLLED",
+            {
+              workspaceId,
+              cycleId,
+              personId: row.personId,
+              participationNo: row.participationNo,
+              contributionFraction: Number(row.contributionFraction),
+              coMemberCount: index === 0 ? coInputs.length : 0,
+              positionsEnrolled: newPositions,
+            },
+          );
+          created.push({ ...row, contributionFraction: Number(row.contributionFraction) });
         }
-        await tx.equbParticipationHistory.create({
-          data: {
-            tenantId: tenant,
-            cycleParticipationId: row.cycleParticipationId,
-            status: "ACTIVE",
-            positionNo: row.participationNo,
-            effectiveAt: new Date(),
-            changedByUserId: actor,
-            reason: "Pre-activation enrollment",
-          },
-        });
-        await this.audit(
-          tx,
-          tenant,
-          actor,
-          "EQUB_PARTICIPATION",
-          row.cycleParticipationId,
-          "EQUB_PARTICIPATION_ENROLLED",
-          {
-            workspaceId,
-            cycleId,
-            personId: row.personId,
-            participationNo: row.participationNo,
-            contributionFraction: Number(row.contributionFraction),
-            coParticipantCount: coInputs.length,
-          },
-        );
-        return { ...row, contributionFraction: Number(row.contributionFraction) };
+        return newPositions === 1 ? created[0] : { positions: created };
       },
     );
   }

@@ -34,7 +34,10 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
   const [meetingDay, setMeetingDay] = useState(baseRules?.meetingDay ?? "");
   const [meetingTime, setMeetingTime] = useState(baseRules?.meetingTime ?? "");
   const [memberCapacity, setMemberCapacity] = useState(baseRules?.memberCapacity ? String(baseRules.memberCapacity) : "");
-  const [showMore, setShowMore] = useState(!!(baseRules?.venue || baseRules?.meetingDay || baseRules?.meetingTime || baseRules?.memberCapacity));
+  const [penaltyType, setPenaltyType] = useState<string>(baseRules?.penaltyType ?? "NONE");
+  const [penaltyValue, setPenaltyValue] = useState(baseRules?.penaltyValue ?? "");
+  const [penaltyGraceDays, setPenaltyGraceDays] = useState(baseRules?.penaltyGraceDays !== undefined ? String(baseRules.penaltyGraceDays) : "");
+  const [showMore, setShowMore] = useState(!!(baseRules?.venue || baseRules?.meetingDay || baseRules?.meetingTime || baseRules?.memberCapacity || (baseRules?.penaltyType && baseRules.penaltyType !== "NONE")));
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const lock = useRef(false);
@@ -50,6 +53,9 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
     setMeetingDay(r?.meetingDay ?? "");
     setMeetingTime(r?.meetingTime ?? "");
     setMemberCapacity(r?.memberCapacity ? String(r.memberCapacity) : "");
+    setPenaltyType(r?.penaltyType ?? "NONE");
+    setPenaltyValue(r?.penaltyValue ?? "");
+    setPenaltyGraceDays(r?.penaltyGraceDays !== undefined ? String(r.penaltyGraceDays) : "");
   }
   // Start from the existing/continued round's full rule set so untouched settings are preserved, then apply the edits from this form.
   function buildRules(base?: EqubRules): EqubRules {
@@ -59,6 +65,10 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
     if (meetingDay) r.meetingDay = meetingDay; else delete r.meetingDay;
     if (meetingTime) r.meetingTime = meetingTime; else delete r.meetingTime;
     if (memberCapacity.trim()) r.memberCapacity = Number(memberCapacity); else delete r.memberCapacity;
+    // A cycle carries its own penalty rule; NONE means no automatic suggestion at collection time.
+    r.penaltyType = (penaltyType || "NONE") as NonNullable<EqubRules["penaltyType"]>;
+    if (r.penaltyType !== "NONE" && penaltyValue.trim()) r.penaltyValue = penaltyValue.trim(); else delete r.penaltyValue;
+    if (r.penaltyType !== "NONE" && penaltyGraceDays.trim()) r.penaltyGraceDays = Number(penaltyGraceDays); else delete r.penaltyGraceDays;
     return r;
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -114,6 +124,29 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
             <Field id="rule-memberCapacity" label={ruleLabels.memberCapacity} optional hint="Maximum participation positions." error={errors["rule-memberCapacity"]}>
               <Input name="memberCapacity" type="number" min={1} max={100000} step={1} value={memberCapacity} onChange={e => setMemberCapacity(e.target.value)} />
             </Field>
+            <Field id="rule-penaltyType" label={ruleLabels.penaltyType} optional hint="Used to suggest a penalty when a round is paid late.">
+              <Select name="penaltyType" value={penaltyType} onChange={e => setPenaltyType(e.target.value)}>
+                <option value="NONE">No penalty rule</option>
+                <option value="FIXED">Fixed amount per round</option>
+                <option value="PERCENT">Percentage of the round saving</option>
+              </Select>
+            </Field>
+            {penaltyType !== "NONE" && <>
+              <Field
+                id="rule-penaltyValue"
+                label={penaltyType === "PERCENT" ? "Penalty percentage (%)" : "Penalty amount (ETB)"}
+                error={errors["rule-penaltyValue"]}
+              >
+                <Input
+                  name="penaltyValue" required type="number" min={0.01}
+                  max={penaltyType === "PERCENT" ? 100 : 100000} step={0.01}
+                  inputMode="decimal" value={penaltyValue} onChange={e => setPenaltyValue(e.target.value)}
+                />
+              </Field>
+              <Field id="rule-penaltyGraceDays" label={ruleLabels.penaltyGraceDays} optional hint="Days after the due date before a round counts as late.">
+                <Input name="penaltyGraceDays" type="number" min={0} max={365} step={1} value={penaltyGraceDays} onChange={e => setPenaltyGraceDays(e.target.value)} />
+              </Field>
+            </>}
           </>}
         </div>
         <div className="ui-dialog-footer">
