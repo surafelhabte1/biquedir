@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   Req,
 } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
@@ -22,11 +23,13 @@ export class PersonController {
     @Req() request: { headers: IncomingHttpHeaders },
     @Param("tenantId") tenantId: string,
     @Param("personId") personId: string,
+    @Query("workspaceId") workspaceId?: string,
   ) {
     return this.service.retrieve(
       fromNodeHeaders(request.headers),
       tenantId,
       personId,
+      workspaceId,
     );
   }
 
@@ -36,12 +39,14 @@ export class PersonController {
   lookup(
     @Req() request: { headers: IncomingHttpHeaders },
     @Param("tenantId") tenantId: string,
+    @Query("workspaceId") workspaceId: string | undefined,
     @Body() body: unknown,
   ) {
     return this.service.lookup(
       fromNodeHeaders(request.headers),
       tenantId,
       body,
+      workspaceId,
     );
   }
 
@@ -50,10 +55,11 @@ export class PersonController {
   createEdirMember(
     @Req() request: { headers: IncomingHttpHeaders },
     @Param("tenantId") tenantId: string,
+    @Query("workspaceId") workspaceId: string | undefined,
     @Body() body: unknown,
   ) {
     return this.service.createEdirMember(
-      fromNodeHeaders(request.headers), tenantId, body,
+      fromNodeHeaders(request.headers), tenantId, body, workspaceId,
     );
   }
 
@@ -62,12 +68,14 @@ export class PersonController {
   create(
     @Req() request: { headers: IncomingHttpHeaders },
     @Param("tenantId") tenantId: string,
+    @Query("workspaceId") workspaceId: string | undefined,
     @Body() body: unknown,
   ) {
     return this.service.create(
       fromNodeHeaders(request.headers),
       tenantId,
       body,
+      workspaceId,
     );
   }
 }

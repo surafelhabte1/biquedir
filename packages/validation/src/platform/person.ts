@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EthiopianPhoneSchema } from "../shared/workspace.js";
 
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 // Exactly matches PostgreSQL btrim(value, ' '): no case folding/document rules.
@@ -9,7 +10,7 @@ const pair = (value: { identityType?: string; identityValue?: string }) => (valu
 
 export const CreatePersonSchema = z.strictObject({
   givenName: text(200), fatherName: text(200).optional(), grandfatherName: text(200).optional(),
-  displayName: text(300).optional(), phone: text(64).optional(), email: text(254).pipe(z.email()).optional(),
+  displayName: text(300).optional(), phone: EthiopianPhoneSchema, email: text(254).pipe(z.email()).optional(),
   identityType: identifier(100).optional(), identityValue: identifier(200).optional(),
 }).refine(pair, { message: "Identifier type and value must be supplied together." });
 

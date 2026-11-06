@@ -5,8 +5,8 @@ import { ApplicationHeader } from "./application-header";
 import { PrimaryNavigation } from "./primary-navigation";
 import type { NavigationItem } from "./navigation";
 
-export function ApplicationShell({ context, organization, canSwitch, switchLabel, switchTo, navigation, children, pageTitle = "Overview", showSidebar = true }: {
-  context: string; organization?: string; canSwitch: boolean; switchLabel?: string; switchTo?: { label: string; href: string }; navigation: NavigationItem[]; children: React.ReactNode; pageTitle?: string; showSidebar?: boolean;
+export function ApplicationShell({ context, organization, profileRole = "", profilePhone = null, profileAvailable = false, canSwitch, switchLabel, switchTo, navigation, children, pageTitle = "Overview", showSidebar = true }: {
+  context: string; organization?: string; profileRole?: string; profilePhone?: string | null; profileAvailable?: boolean; canSwitch: boolean; switchLabel?: string; switchTo?: { label: string; href: string }; navigation: NavigationItem[]; children: React.ReactNode; pageTitle?: string; showSidebar?: boolean;
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -25,6 +25,9 @@ export function ApplicationShell({ context, organization, canSwitch, switchLabel
       <div className="application-main">
         <ApplicationHeader
           title={pageTitle || context}
+          profileRole={profileRole}
+          profilePhone={profilePhone}
+          profileAvailable={profileAvailable}
           navigation={navigation}
           canSwitch={canSwitch}
           switchLabel={switchLabel}

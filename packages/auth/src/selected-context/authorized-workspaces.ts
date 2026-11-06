@@ -1,0 +1,80 @@
+import { withTenantTransaction, type TenantTransaction } from "@biquedir/database";
+import type { ProductCode } from "@biquedir/contracts";
+import { authorizeTenantOperation } from "../authorization/index.ts";
+import type { AuthenticatedTenantContext } from "../tenant-context/index.ts";
+import { AuthorizationDeniedError } from "../permissions/index.ts";
+
+export interface AuthorizedProductWorkspace {
+  workspaceId: string;
+  name: string;
+  status: string;
+  audience: "ADMIN" | "MEMBER";
+}
+
+function assignmentMatchesWorkspace(
+  assignment: {
+    domainScope: string | null;
+    resourceType: string | null;
+    resourceId: string | null;
+    roleRef: { domainScope: string | null; roleCode: string };
+  },
+  product: ProductCode,
+  workspaceId: string,
+) {
+  const scopeMatches = (scope: string | null) => scope === null || scope === product;
+  const resourceMatches = assignment.resourceType === null
+    ? assignment.resourceId === null
+    : assignment.resourceType === `${product}_WORKSPACE`
+      && (assignment.resourceId === null || assignment.resourceId === workspaceId);
+  return scopeMatches(assignment.domainScope) && scopeMatches(assignment.roleRef.domainScope) && resourceMatches;
+}
+
+/** Lists only workspaces the authenticated tenant context can access at the requested permission. */
+export async function authorizedProductWorkspaces(
+  context: AuthenticatedTenantContext,
+  product: ProductCode,
+  permissionCode: `${ProductCode}_WORKSPACE_ACCESS` | `${ProductCode}_WORKSPACE_READ`,
+  now: Date = new Date(),
+  transaction?: TenantTransaction,
+): Promise<AuthorizedProductWorkspace[]> {
+  const evaluate = async (tx: TenantTransaction) => {
+    const rows = product === "EDIR"
+      ? await tx.edirWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { edirWorkspaceId: true, name: true, status: true }, orderBy: [{ createdAt: "desc" }, { edirWorkspaceId: "asc" }] })
+      : await tx.equbWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { equbWorkspaceId: true, name: true, status: true }, orderBy: [{ createdAt: "desc" }, { equbWorkspaceId: "asc" }] });
+    const assignments = await tx.platformRoleAssignment.findMany({
+      where: {
+        userId: context.userId,
+        tenantId: context.tenantId,
+        tenantAccessId: context.tenantAccessId,
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+        roleRef: { status: "ACTIVE" },
+      },
+      select: { domainScope: true, resourceType: true, resourceId: true, roleRef: { select: { roleCode: true, domainScope: true } } },
+    });
+
+    const available: AuthorizedProductWorkspace[] = [];
+    for (const row of rows) {
+      const workspaceId = "edirWorkspaceId" in row ? row.edirWorkspaceId : row.equbWorkspaceId;
+      try {
+        await authorizeTenantOperation(context, {
+          permissionCode,
+          domainScope: product,
+          productCode: product,
+          resourceType: `${product}_WORKSPACE`,
+          resourceId: workspaceId,
+        }, now, tx);
+      } catch (error) {
+        if (error instanceof AuthorizationDeniedError) continue;
+        throw error;
+      }
+      const matchingAssignments = assignments.filter((assignment) => assignmentMatchesWorkspace(assignment, product, workspaceId));
+      const audience = matchingAssignments.length > 0 && matchingAssignments.every(({ roleRef }) => roleRef.roleCode === `${product}_MEMBER`)
+        ? "MEMBER"
+        : "ADMIN";
+      available.push({ workspaceId, name: row.name, status: row.status, audience });
+    }
+    return available;
+  };
+  return transaction ? evaluate(transaction) : withTenantTransaction(context.tenantId, evaluate);
+}

@@ -1,7 +1,7 @@
 import { prisma, withPlatformUserDiscoveryTransaction, withTenantTransaction } from "@biquedir/database";
 import type { WorkspaceResolution } from "@biquedir/contracts/platform";
-import { authorizeTenantOperation, hasPlatformEntryAuthority } from "../authorization/index.ts";
-import { AuthorizationDeniedError } from "../permissions/index.ts";
+import { hasPlatformEntryAuthority } from "../authorization/index.ts";
+import { authorizedProductWorkspaces } from "../selected-context/authorized-workspaces.ts";
 
 /** Tenant roles that grant administrative (non-member) access within a tenant. */
 const ADMIN_ROLE_CODES = new Set(["TENANT_ADMIN", "CHAIRPERSON", "SECRETARY", "COLLECTOR"]);
@@ -38,14 +38,8 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
       tenantId: access.tenantId, personId: access.personId };
     const products: ("EDIR" | "EQUB")[] = [];
     for (const product of ["EDIR", "EQUB"] as const) {
-      try {
-        await authorizeTenantOperation(context, {
-          permissionCode: `${product}_WORKSPACE_ACCESS`, productCode: product, domainScope: product,
-        }, now);
-        products.push(product);
-      } catch (error) {
-        if (!(error instanceof AuthorizationDeniedError)) throw error;
-      }
+      const available = await authorizedProductWorkspaces(context, product, `${product}_WORKSPACE_ACCESS`, now);
+      if (available.length) products.push(product);
     }
     if (products.length) {
       // Recheck lifecycle before returning; discovery never grants durable authority.

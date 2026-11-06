@@ -13,6 +13,8 @@ export type Operation =
   | "register"
   | "updateMember"
   | "family"
+  | "familyRequests"
+  | "familyRequestDecision"
   | "familyDetail"
   | "familyCreate"
   | "familyStatus"
@@ -21,7 +23,24 @@ export type Operation =
   | "bylawDetail"
   | "bylawCreate"
   | "bylawDraft"
-  | "bylawAdopt";
+  | "bylawAdopt"
+  | "customSettings"
+  | "customSettingCreate"
+  | "customSettingUpdate"
+  | "customSettingDelete"
+  | "contributions"
+  | "configureContributionSchedule"
+  | "createObligation"
+  | "recordContribution"
+  | "reviewPaymentRequest"
+  | "meetings"
+  | "scheduleMeeting"
+  | "meetingAttendance"
+  | "governance"
+  | "governanceDecision"
+  | "governanceCommittee"
+  | "governanceOfficeHolder"
+  | "governanceEndOfficeHolder";
 export type ActionResult<T = unknown> =
   | { ok: true; value: T }
   | { ok: false; message: string };
@@ -35,7 +54,7 @@ export async function requestEdir(
 ): Promise<ActionResult> {
   let phase = "tenant authorization";
   try {
-    const context = await readTenantContext(cookie, tenant, "EDIR", 10_000);
+    const context = await readTenantContext(cookie, tenant, "EDIR", undefined, 10_000);
     if (context.kind !== "ok")
       return {
         ok: false,
@@ -44,9 +63,11 @@ export async function requestEdir(
       };
     const prefix = `/api/edir/tenants/${encodeURIComponent(tenant)}/workspaces`;
     const person = `/api/platform/tenants/${encodeURIComponent(tenant)}/persons`;
+    const personScope = `?workspaceId=${encodeURIComponent(workspace)}`;
     const familyInput = input as {
       membershipId?: string;
       relationshipId?: string;
+      requestId?: string;
       after?: string;
       body?: unknown;
     } | null;
@@ -56,9 +77,32 @@ export async function requestEdir(
       before?: string;
       body?: unknown;
     } | null;
+    const settingInput = input as { settingId?: string; body?: unknown } | null;
+    const paymentRequestInput = input as { requestId?: string; body?: unknown } | null;
+    const governanceInput = input as { meetingId?: string; assignmentId?: string; body?: unknown } | null;
     const bylaws = `${prefix}/${encodeURIComponent(workspace)}/bylaws`;
+    const settings = `${prefix}/${encodeURIComponent(workspace)}/custom-settings`;
+    const meetings = `${prefix}/${encodeURIComponent(workspace)}/meetings`;
+    const governance = `${prefix}/${encodeURIComponent(workspace)}/governance`;
     const family = `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(familyInput?.membershipId ?? "")}/family`;
     const routes: Record<Operation, { path: string; method: string }> = {
+      contributions: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions`, method: "GET" },
+      configureContributionSchedule: { path: `${prefix}/${encodeURIComponent(workspace)}/contribution-schedule`, method: "POST" },
+      createObligation: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations`, method: "POST" },
+      recordContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/payments`, method: "POST" },
+      reviewPaymentRequest: { path: `${prefix}/${encodeURIComponent(workspace)}/payment-requests/${encodeURIComponent(paymentRequestInput?.requestId ?? "")}`, method: "PATCH" },
+      meetings: { path: meetings, method: "GET" },
+      scheduleMeeting: { path: meetings, method: "POST" },
+      meetingAttendance: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/attendance`, method: "POST" },
+      governance: { path: governance, method: "GET" },
+      governanceDecision: { path: `${governance}/decisions`, method: "POST" },
+      governanceCommittee: { path: `${governance}/committees`, method: "POST" },
+      governanceOfficeHolder: { path: `${governance}/office-holders`, method: "POST" },
+      governanceEndOfficeHolder: { path: `${governance}/office-holders/${encodeURIComponent(governanceInput?.assignmentId ?? "")}/end`, method: "PATCH" },
+      customSettings: { path: settings, method: "GET" },
+      customSettingCreate: { path: settings, method: "POST" },
+      customSettingUpdate: { path: `${settings}/${encodeURIComponent(settingInput?.settingId ?? "")}`, method: "PATCH" },
+      customSettingDelete: { path: `${settings}/${encodeURIComponent(settingInput?.settingId ?? "")}`, method: "DELETE" },
       bylaws: {
         path: `${bylaws}?limit=20${bylawInput?.before ? `&before=${encodeURIComponent(bylawInput.before)}` : ""}`,
         method: "GET",
@@ -93,9 +137,9 @@ export async function requestEdir(
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}/edit`,
         method: "GET",
       },
-      lookup: { path: `${person}/lookup`, method: "POST" },
-      person: { path: person, method: "POST" },
-      memberPerson: { path: `${person}/edir-member`, method: "POST" },
+      lookup: { path: `${person}/lookup${personScope}`, method: "POST" },
+      person: { path: `${person}${personScope}`, method: "POST" },
+      memberPerson: { path: `${person}/edir-member${personScope}`, method: "POST" },
       register: {
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships`,
         method: "POST",
@@ -107,6 +151,14 @@ export async function requestEdir(
       family: {
         path: `${family}?limit=20${familyInput?.after ? `&after=${encodeURIComponent(familyInput.after)}` : ""}`,
         method: "GET",
+      },
+      familyRequests: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(familyInput?.membershipId ?? "")}/family-requests`,
+        method: "GET",
+      },
+      familyRequestDecision: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(familyInput?.membershipId ?? "")}/family-requests/${encodeURIComponent(familyInput?.requestId ?? "")}`,
+        method: "PATCH",
       },
       familyDetail: {
         path: `${family}/${encodeURIComponent(familyInput?.relationshipId ?? "")}`,
@@ -133,12 +185,20 @@ export async function requestEdir(
         headers: { cookie, "content-type": "application/json" },
         cache: "no-store",
         signal: AbortSignal.timeout(30_000),
-        ...(route.method === "POST" || route.method === "PATCH"
+        ...(route.method === "POST" || route.method === "PATCH" || route.method === "DELETE"
           ? {
               body: JSON.stringify(
                 operation.startsWith("bylaw")
                   ? bylawInput?.body
-                  : operation === "familyCreate" || operation === "familyStatus" || operation === "familyEnd"
+                  : operation.startsWith("customSetting")
+                    ? operation === "customSettingCreate" ? input : settingInput?.body
+                  : operation === "reviewPaymentRequest"
+                    ? paymentRequestInput?.body
+                  : operation === "scheduleMeeting"
+                    ? input
+                  : ["meetingAttendance", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
+                    ? governanceInput?.body
+                  : operation === "familyCreate" || operation === "familyStatus" || operation === "familyEnd" || operation === "familyRequestDecision"
                     ? familyInput?.body
                     : operation === "updateMember"
                       ? memberInput?.body
@@ -153,7 +213,11 @@ export async function requestEdir(
     const validationMessage = typeof responseBody?.message === "string" && responseBody.message !== "Bad Request"
       ? responseBody.message
       : undefined;
-    const conflict = operation.startsWith("family")
+    const conflict = ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest"].includes(operation) && validationMessage
+      ? validationMessage
+      : operation.startsWith("customSetting") && validationMessage
+      ? validationMessage
+      : operation.startsWith("family")
       ? "This relationship may overlap an existing period, have already ended, or be unavailable for this member. Refresh and check the family register."
       : operation === "establish"
         ? "Your organization's Edir workspace capacity is full. Refresh to use an existing Edir or contact your administrator."
@@ -180,7 +244,11 @@ export async function requestEdir(
                 ? "The member details could not be found in this organization. Refresh and try again."
                 : "The requested record is unavailable."
             : response.status === 400
-              ? operation === "establish" && validationMessage
+              ? operation.startsWith("customSetting") && validationMessage
+                ? validationMessage
+                : ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest"].includes(operation) && validationMessage
+                  ? validationMessage
+                : operation === "establish" && validationMessage
                 ? validationMessage
                 : operation === "updateMember" && validationMessage
                   ? validationMessage

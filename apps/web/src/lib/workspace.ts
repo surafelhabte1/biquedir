@@ -2,6 +2,7 @@ import type { WorkspaceResolution } from "../../../../packages/contracts/src/pla
 import type { WorkspaceAnalytics } from "../../../../packages/contracts/src/platform/workspace-analytics.ts";
 import type { ProductCode } from "../../../../packages/contracts/src/platform/product.ts";
 import type { SelectedTenantContext, SelectedPlatformContext } from "../../../../packages/contracts/src/platform/selected-context.ts";
+import type { EdirMemberFamilyPage, MemberPortalDashboard, MemberPortalProduct } from "../../../../packages/contracts/src/platform/member-portal.ts";
 import { getApiOrigin } from "./api-origin.ts";
 
 export type ContextResult<T> =
@@ -38,13 +39,37 @@ export function readWorkspaceResolution(cookie: string) {
   return request<WorkspaceResolution>("/api/platform/workspace-resolution", cookie);
 }
 
-export function readTenantContext(cookie: string, tenantId: string, product: "EDIR" | "EQUB", timeoutMs = 30_000) {
-  const path = `/api/platform/context/tenant/${encodeURIComponent(tenantId)}/${product}`;
+export async function readCurrentProfile(cookie: string): Promise<{ phone: string | null; available: boolean }> {
+  try {
+    const response = await fetch(`${getApiOrigin()}/api/platform/profile`, {
+      headers: { cookie },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) return { phone: null, available: false };
+    const value = await response.json() as { phone?: unknown };
+    return { phone: typeof value.phone === "string" ? value.phone : null, available: true };
+  } catch {
+    return { phone: null, available: false };
+  }
+}
+
+export function readTenantContext(cookie: string, tenantId: string, product: "EDIR" | "EQUB", workspaceId?: string, timeoutMs = 30_000) {
+  const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+  const path = `/api/platform/context/tenant/${encodeURIComponent(tenantId)}/${product}${query}`;
   return request<SelectedTenantContext>(path, cookie, timeoutMs);
 }
 
 export function readPlatformContext(cookie: string) {
   return request<SelectedPlatformContext>("/api/platform/context/platform", cookie);
+}
+
+export function readMemberPortalDashboard(cookie: string, tenantId: string, product: MemberPortalProduct) {
+  return request<MemberPortalDashboard>(`/api/member-portal/${encodeURIComponent(tenantId)}/${product}`, cookie);
+}
+
+export function readMemberPortalFamily(cookie: string, tenantId: string) {
+  return request<EdirMemberFamilyPage>(`/api/member-portal/${encodeURIComponent(tenantId)}/EDIR/family`, cookie);
 }
 
 export function readWorkspaceAnalytics(cookie: string, product: ProductCode) {
@@ -95,6 +120,7 @@ export function workspaceSwitchTarget(resolution: WorkspaceResolution, currentPr
 }
 
 export function hasContextChoice(resolution: WorkspaceResolution): boolean {
+  if (resolution.platformAvailable) return false;
   return Number(resolution.platformAvailable) + resolution.tenants.reduce((count, tenant) => count + tenant.products.length, 0) > 1;
 }
 
@@ -111,8 +137,8 @@ export function destinationSwitchLabel(resolution: WorkspaceResolution): string 
 // Navigation only; landing pages independently reauthorize the selected context.
 // One workspace type -> enter it directly; multiple types (or platform too) -> chooser.
 export function automaticDestination(resolution: WorkspaceResolution): string | null {
+  if (resolution.platformAvailable) return "/platform";
   if (resolution.state === "PLATFORM_ONLY") return "/platform";
-  if (resolution.platformAvailable) return null;
   const products = availableProductTypes(resolution);
   if (products.length === 1) return workspaceLandingPath(products[0]);
   return null;

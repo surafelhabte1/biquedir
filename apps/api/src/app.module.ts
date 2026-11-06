@@ -14,6 +14,9 @@ import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
 import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
 import { RegistrationController } from "./platform/registration/registration.controller.js";
+import { CredentialSetupController } from "./platform/credential-setup/credential-setup.controller.js";
+import { MemberPortalController } from "./platform/member-portal/member-portal.controller.js";
+import { EdirContributionScheduler } from "./edir/contributions/contribution-scheduler.service.js";
 
 @Module({
   controllers: [
@@ -26,7 +29,10 @@ import { RegistrationController } from "./platform/registration/registration.con
     PlatformWorkspaceManagementController,
     TenantSettingsController,
     RegistrationController,
+    CredentialSetupController,
+    MemberPortalController,
   ],
+  providers: [EdirContributionScheduler],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file=../../.env --import tsx --watch src/main.ts",
-    "start": "node --env-file=../../.env --import tsx src/main.ts",
-    "seed:local-demo": "node --env-file=../../.env --import tsx src/seed-default-user.ts",
+    "dev": "node --env-file=../../.env --import tsx --import ../../tools/scripts/local-origins.mjs --watch src/main.ts",
+    "start": "node --env-file=../../.env --import tsx --import ../../tools/scripts/local-origins.mjs src/main.ts",
+    "seed:local-demo": "node --env-file=../../.env --import tsx --import ../../tools/scripts/local-origins.mjs src/seed-default-user.ts",
     "seed:default-user": "pnpm run seed:local-demo",
     "typecheck": "tsc --project tsconfig.json --noEmit"
   },

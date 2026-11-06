@@ -4,6 +4,7 @@ export type {
 export type { WorkspaceResolution, WorkspaceResolutionState } from "./workspace-resolution.ts";
 export type { WorkspaceAnalytics, WorkspaceTenantAnalytics } from "./workspace-analytics.ts";
 export type { SelectedTenantContext, SelectedPlatformContext } from "./selected-context.ts";
+export type { EdirMemberDashboard, EdirMemberFamilyPage, EqubMemberDashboard, MemberPortalDashboard, MemberPortalProduct } from "./member-portal.ts";
 export type { CreatePersonInput, PersonIdentity, PersonLookupInput, PersonCandidate, PersonLookupResult } from "./person.ts";
 export type { TenantProductCode, TenantSetting, TenantSettingKey, TenantSettingValue, TenantSettings } from "./tenant-settings.ts";
 export {

@@ -25,6 +25,8 @@ export interface MembershipPage { memberships: Membership[]; hasMore: boolean; n
 /** Presentation hints only: never substitute for fresh operation authorization. */
 export interface AvailableActions {
   readBylaws: boolean; manageBylaws: boolean;
+  readContributions: boolean; configureContributionSchedule: boolean; recordContributions: boolean;
+  readMeetings: boolean; manageMeetings: boolean; readGovernance: boolean; manageGovernance: boolean;
   readFamily: boolean; manageFamily: boolean;
   readWorkspaces: boolean; establish: boolean; configure: boolean; readMembers: boolean;
   register: boolean; updateMembers: boolean; findPerson: boolean; createPerson: boolean;
@@ -39,6 +41,22 @@ export interface FamilyPage { relationships: FamilyRelationship[]; hasMore: bool
 export interface FamilyDetail extends FamilyRelationship {
   history: { status: string; effectiveFrom: string; effectiveTo: string | null; recordedAt: string }[];
 }
+export interface FamilyRelationshipRequest {
+  requestId: string;
+  membershipId: string;
+  requesterPersonId: string;
+  relatedPersonName: string;
+  relationshipType: FamilyType;
+  effectiveFrom: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  submittedAt: string;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+}
+export interface FamilyRelationshipRequestPage {
+  requests: FamilyRelationshipRequest[];
+  totalPending: number;
+}
 export interface BylawSummary {
   bylawVersionId: string; workspaceId: string; version: number; revision: number; title: string;
   status: "DRAFT" | "EFFECTIVE" | "SUPERSEDED";
@@ -50,4 +68,29 @@ export interface BylawDetail extends BylawSummary {
   body: string;
   history: { action: string; revision: number; actorUserId: string; recordedAt: string }[];
   historyHasMore: boolean;
+}
+export type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
+export interface ContributionSchedule {
+  version: number;
+  amount: string;
+  currency: string;
+  interval: ContributionInterval;
+  effectiveFrom: string;
+  firstDueDate?: string;
+}
+export interface FinancialEntry {
+  obligationId: string;
+  membershipId: string;
+  memberNumber: string;
+  memberName: string;
+  type: string;
+  reason: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  dueDate: string;
+  amount: string;
+  allocatedAmount: string;
+  outstandingAmount: string;
+  currency: string;
+  status: string;
 }

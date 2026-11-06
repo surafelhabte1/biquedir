@@ -11,6 +11,9 @@ export interface EdirPageData {
 const noActions: EdirContracts.AvailableActions = {
   readBylaws: false,
   manageBylaws: false,
+  readContributions: false,
+  configureContributionSchedule: false,
+  recordContributions: false,
   readFamily: false,
   manageFamily: false,
   readWorkspaces: false,
@@ -21,6 +24,10 @@ const noActions: EdirContracts.AvailableActions = {
   updateMembers: false,
   findPerson: false,
   createPerson: false,
+  readMeetings: false,
+  manageMeetings: false,
+  readGovernance: false,
+  manageGovernance: false,
 };
 export async function loadEdirPage(
   cookie: string,
@@ -46,8 +53,9 @@ export async function loadEdirPage(
     return response.json() as Promise<T>;
   }
   try {
-    const actions =
-      await read<EdirContracts.AvailableActions>("/available-actions");
+    const actions = await read<EdirContracts.AvailableActions>(
+      requestedWorkspace ? `/available-actions?workspaceId=${encodeURIComponent(requestedWorkspace)}` : "/available-actions",
+    );
     if (!actions) {
       data.message =
         "Your session or access has changed. Sign in again or choose another context.";

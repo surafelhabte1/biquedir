@@ -8,6 +8,6 @@ export default async function Contexts() {
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "denied") return <AccessDenied />;
   if (result.kind === "unavailable") return <ServiceUnavailable />;
-  // Explicit selection never performs the login-entry automatic redirect.
+  if (result.value.platformAvailable) redirect("/platform");
   return <ContextSelector resolution={result.value} />;
 }

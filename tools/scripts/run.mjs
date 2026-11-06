@@ -26,6 +26,10 @@ import { resolve } from 'node:path';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const mode = process.argv[2];
 if (existsSync(resolve(root, '.env'))) process.loadEnvFile(resolve(root, '.env'));
+process.env.API_PORT ||= '3002';
+process.env.WEB_PORT ||= '4002';
+process.env.API_ORIGIN ||= `http://localhost:${process.env.API_PORT}`;
+process.env.WEB_ORIGIN ||= `http://localhost:${process.env.WEB_PORT}`;
 function run(cmd, args, options = {}) {
   const result = spawnSync(cmd, args, {cwd: root, env: process.env, stdio: 'inherit', windowsHide: true, ...options});
   if (result.error) throw result.error;
@@ -51,7 +55,7 @@ function sql(text, vars = []) {
 }
 function runWeb(mode) {
   const args=[resolve(root,'apps/web/node_modules/next/dist/bin/next'),mode];
-  if(mode==='dev') args.push('--webpack');
+  if(mode==='dev' || mode==='build') args.push('--webpack');
   const env={...process.env};
   env.NODE_ENV=mode==='dev' ? 'development' : 'production';
   if(mode==='dev' || mode==='start') env.PORT=readPort('WEB_PORT');
@@ -164,7 +168,8 @@ try {
 } catch(error) { console.error(error); process.exitCode=1; }
 
 function readPort(name) {
-  const value=process.env[name];
+  const defaults={WEB_PORT:'4002'};
+  const value=process.env[name]?.trim() || defaults[name];
   const port=Number(value);
   if(!value || !Number.isInteger(port) || port<1 || port>65535) {
     throw Error(`${name} must be an integer between 1 and 65535.`);
