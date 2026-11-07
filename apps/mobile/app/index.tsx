@@ -12,12 +12,12 @@ export default function Index() {
     return null;
   }
 
-  if (!userData?.token) {
-    return <Redirect href="/(auth)/login" />;
+  if (!userData?.token && !skipOnBoarding) {
+    return <Redirect href="/(onBoarding)" />;
   }
 
-  if (skipOnBoarding === false && !userData) {
-    return <Redirect href="/(onBoarding)" />;
+  if (!userData?.token) {
+    return <Redirect href="/(auth)/login" />;
   }
 
   return <Redirect href="/contexts" />;
