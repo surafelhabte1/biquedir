@@ -8,15 +8,10 @@
     "scheme": "biquedir",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png"
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
+      "icon": "./assets/images/icon.png",
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -28,9 +23,18 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 360,
+          "ios": {
+            "enableFullScreenImage_legacy": true,
+            "resizeMode": "contain"
+          },
+          "android": {
+            "backgroundColor": "#F4F9FC",
+            "image": "./assets/images/icon.png",
+            "imageWidth": 120
+          }
         }
       ],
       "expo-localization",
