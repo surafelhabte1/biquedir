@@ -1,18 +1,28 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { prisma, withTenantTransaction } from "@biquedir/database";
 import { EdirContributionService } from "./contribution.service.js";
 
 const GENERATION_INTERVAL_MS = 60_000;
 
 @Injectable()
-export class EdirContributionScheduler implements OnModuleInit, OnModuleDestroy {
+export class EdirContributionScheduler
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(EdirContributionScheduler.name);
   private readonly contributions = new EdirContributionService();
   private timer: NodeJS.Timeout | undefined;
   private running = false;
 
   onModuleInit() {
-    this.timer = setInterval(() => void this.generateDueContributions(), GENERATION_INTERVAL_MS);
+    this.timer = setInterval(
+      () => void this.generateDueContributions(),
+      GENERATION_INTERVAL_MS,
+    );
     this.timer.unref();
     void this.generateDueContributions();
   }
@@ -60,18 +70,29 @@ export class EdirContributionScheduler implements OnModuleInit, OnModuleDestroy 
                 ),
               );
               if (createdCount > 0) {
-                this.logger.log(`Generated ${createdCount} scheduled contribution obligation(s) for EDIR ${workspace.edirWorkspaceId}.`);
+                this.logger.log(
+                  `Generated ${createdCount} scheduled contribution obligation(s) for EDIR ${workspace.edirWorkspaceId}.`,
+                );
               }
             } catch (error) {
-              this.logger.error(`Could not generate scheduled contributions for EDIR ${workspace.edirWorkspaceId}.`, error instanceof Error ? error.stack : String(error));
+              this.logger.error(
+                `Could not generate scheduled contributions for EDIR ${workspace.edirWorkspaceId}.`,
+                error instanceof Error ? error.stack : String(error),
+              );
             }
           }
         } catch (error) {
-          this.logger.error(`Could not inspect scheduled contributions for tenant ${tenantId}.`, error instanceof Error ? error.stack : String(error));
+          this.logger.error(
+            `Could not inspect scheduled contributions for tenant ${tenantId}.`,
+            error instanceof Error ? error.stack : String(error),
+          );
         }
       }
     } catch (error) {
-      this.logger.error("Scheduled EDIR contribution generation failed.", error instanceof Error ? error.stack : String(error));
+      this.logger.error(
+        "Scheduled EDIR contribution generation failed.",
+        error instanceof Error ? error.stack : String(error),
+      );
     } finally {
       this.running = false;
     }
