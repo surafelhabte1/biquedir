@@ -22,7 +22,20 @@ import relativeTime from "dayjs/plugin/relativeTime";
 import dayjs from "dayjs";
 import FlashMessage, { type MessageType } from "react-native-flash-message";
 import Toast from "react-native-toast-message";
-import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react-native";
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CircleCheck,
+  CircleX,
+  Info,
+  Pencil,
+  TriangleAlert,
+  X,
+} from "lucide-react-native";
 import { scale } from "react-native-size-matters";
 import { useUtilStore } from "@/src/store/util.store";
 
@@ -35,6 +48,45 @@ dayjs.extend(relativeTime);
 // the status bar - that's already handled by the SafeAreaView around the
 // Stack, hence insets.top below).
 const APPBAR_HEIGHT = 64;
+
+const renderPaperIcon = ({
+  name,
+  color,
+  size,
+  direction,
+}: {
+  name: string;
+  color?: string;
+  size: number;
+  direction: "ltr" | "rtl";
+}) => {
+  const iconProps = {
+    size,
+    color: color ?? "#000000",
+    style: { transform: [{ scaleX: direction === "rtl" ? -1 : 1 }] },
+  };
+
+  switch (name) {
+    case "menu-down":
+      return <ChevronDown {...iconProps} />;
+    case "menu-up":
+      return <ChevronUp {...iconProps} />;
+    case "chevron-left":
+      return <ChevronLeft {...iconProps} />;
+    case "chevron-right":
+      return <ChevronRight {...iconProps} />;
+    case "close":
+      return <X {...iconProps} />;
+    case "calendar-blank":
+      return <CalendarDays {...iconProps} />;
+    case "pencil-outline":
+      return <Pencil {...iconProps} />;
+    case "check":
+      return <Check {...iconProps} />;
+    default:
+      return null;
+  }
+};
 
 // Swaps FlashMessage's built-in base64 icons for this app's own
 // lucide-react-native set - wired up via <FlashMessage icon="auto" .../>
@@ -95,7 +147,7 @@ const PositionedFlashMessage = () => {
   const insets = useSafeAreaInsets();
   return (
     <FlashMessage
-      position={{ top: insets.bottom + APPBAR_HEIGHT }}
+      position={{ top: insets.top + APPBAR_HEIGHT }}
       floating
       duration={2000}
       icon="auto"
@@ -135,7 +187,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <PaperProvider theme={theme}>
+        <PaperProvider theme={theme} settings={{ icon: renderPaperIcon }}>
           <QueryClientProvider client={queryClient}>
             <SafeAreaView
               className="flex-1 flex-col justify-between"
