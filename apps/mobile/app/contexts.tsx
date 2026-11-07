@@ -1,17 +1,14 @@
 import { signOut } from "@/lib/auth/auth-client";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
 import Toast from "@/src/utils/toast";
 import type { ProductCode } from "../../../packages/contracts/src/platform/product";
-import type { WorkspaceResolution } from "../../../packages/contracts/src/platform/workspace-resolution";
-import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { ChevronRight, LogOut } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme, type MD3Theme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 
@@ -45,37 +42,11 @@ function DestinationRow({ label, onPress, colors }: DestinationRowProps) {
 
 export default function Contexts() {
   const { colors } = useTheme();
-  const userId = useUserStore((state) => state.userData.id);
   const clearPersistedUserData = useUserStore(
     (state) => state.clearPersistedUserData,
   );
-  const { setTenant, clearSelection } = useTenantStore((state) => state);
+  const clearSelection = useTenantStore((state) => state.clearSelection);
   const [signingOut, setSigningOut] = useState(false);
-  const {
-    data: resolution,
-    error,
-    isLoading,
-    refetch,
-    isFetching,
-  } = useQuery({
-    queryKey: ["workspace-resolution", userId],
-    queryFn: () =>
-      apiRequest<WorkspaceResolution>("/api/platform/workspace-resolution"),
-    retry: false,
-  });
-
-  const chooseProduct = (
-    tenant: WorkspaceResolution["tenants"][number],
-    product: ProductCode,
-  ) => {
-    setTenant({ id: tenant.tenantId, name: tenant.name, product });
-    router.replace("/home");
-  };
-
-  const choosePlatform = () => {
-    clearSelection();
-    router.replace("/platform");
-  };
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -122,6 +93,8 @@ export default function Contexts() {
     },
   ];
 
+  const products: ProductCode[] = ["EDIR", "EQUB"];
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
@@ -147,132 +120,50 @@ export default function Contexts() {
         </View>
 
         <View style={cardStyle}>
-          {isLoading ? (
-            <View style={styles.status}>
-              <ActivityIndicator color={colors.primary} />
-              <Text
-                disableTranslation
-                style={[styles.description, { color: colors.onSurfaceVariant }]}
-              >
-                Loading available destinations...
-              </Text>
-            </View>
-          ) : error ? (
-            <>
-              <Text
-                disableTranslation
-                style={[styles.title, { color: colors.onSurface }]}
-              >
-                Destinations unavailable
-              </Text>
-              <Text
-                disableTranslation
-                style={[styles.description, { color: colors.onSurfaceVariant }]}
-              >
-                We could not load your available destinations. Check your
-                connection and try again.
-              </Text>
-              <Button
-                title="Try again"
-                disabled={isFetching}
-                onPress={() => void refetch()}
-                loading={isFetching}
-                style={{
-                  ...styles.retryButton,
-                  backgroundColor: colors.surface,
-                }}
-                contentStyle={styles.retryContent}
-                textColor={colors.onPrimary}
-                labelStyle={styles.retryLabel}
+          <Text
+            disableTranslation
+            style={[styles.eyebrow, { color: colors.primary }]}
+          >
+            PRODUCTS
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.title, { color: colors.onSurface }]}
+          >
+            Choose a product
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.description, { color: colors.onSurfaceVariant }]}
+          >
+            Select EDIR or EQUB to see the organizations available to you.
+          </Text>
+          <View
+            style={[
+              styles.group,
+              {
+                borderTopColor: colors.outline,
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              },
+            ]}
+          >
+            {products.map((product) => (
+              <DestinationRow
+                key={product}
+                label={product}
+                onPress={() =>
+                  router.push({
+                    pathname: "/workspaces/[product]",
+                    params: { product },
+                  })
+                }
+                colors={colors}
               />
-            </>
-          ) : resolution?.state === "NO_ACCESS" ? (
-            <>
-              <Text
-                disableTranslation
-                style={[styles.title, { color: colors.onSurface }]}
-              >
-                No workspace access
-              </Text>
-              <Text
-                disableTranslation
-                style={[styles.description, { color: colors.onSurfaceVariant }]}
-              >
-                You are signed in, but no organization, product or
-                administrative area is available to you. Contact your
-                administrator for access.
-              </Text>
-              {renderSignOut()}
-            </>
-          ) : resolution ? (
-            <>
-              <Text
-                disableTranslation
-                style={[styles.eyebrow, { color: colors.primary }]}
-              >
-                YOUR AVAILABLE DESTINATIONS
-              </Text>
-              <Text
-                disableTranslation
-                style={[styles.title, { color: colors.onSurface }]}
-              >
-                Choose where to continue
-              </Text>
-              <Text
-                disableTranslation
-                style={[styles.description, { color: colors.onSurfaceVariant }]}
-              >
-                {resolution.tenants.length
-                  ? `Open a product for your organization${resolution.platformAvailable ? " or continue to Platform Administration" : ""}.`
-                  : "Continue to Platform Administration."}
-              </Text>
-
-              {resolution.platformAvailable && (
-                <View
-                  style={[styles.group, { borderTopColor: colors.outline }]}
-                >
-                  <Text
-                    disableTranslation
-                    style={[styles.groupTitle, { color: colors.onSurface }]}
-                  >
-                    Administration
-                  </Text>
-                  <DestinationRow
-                    label="Platform Administration"
-                    onPress={choosePlatform}
-                    colors={colors}
-                  />
-                </View>
-              )}
-
-              {resolution.tenants.map((tenant) => (
-                <View
-                  key={tenant.tenantId}
-                  style={[styles.group, { borderTopColor: colors.outline }]}
-                >
-                  <Text
-                    disableTranslation
-                    style={[styles.groupTitle, { color: colors.onSurface }]}
-                  >
-                    {tenant.name}
-                  </Text>
-                  <View style={styles.products}>
-                    {tenant.products.map((product) => (
-                      <View key={product} style={styles.productButton}>
-                        <DestinationRow
-                          label={product}
-                          onPress={() => chooseProduct(tenant, product)}
-                          colors={colors}
-                        />
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              ))}
-
-              {renderSignOut()}
-            </>
-          ) : null}
+            ))}
+          </View>
+          {renderSignOut()}
         </View>
 
         <Text
@@ -352,22 +243,6 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     marginBottom: 20,
   },
-  groupTitle: {
-    fontSize: scale(12),
-    lineHeight: scale(24),
-    fontFamily: "PlusJakartaSansSemiBold",
-    marginBottom: 10,
-  },
-  products: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  productButton: {
-    flexGrow: 1,
-    flexBasis: "45%",
-    minWidth: 112,
-  },
   destination: {
     borderWidth: 1,
     borderRadius: 8,
@@ -393,21 +268,6 @@ const styles = StyleSheet.create({
   },
   signOutLabel: {
     fontSize: scale(13),
-  },
-  status: {
-    alignItems: "center",
-    paddingVertical: 16,
-  },
-  retryButton: {
-    borderRadius: 7,
-    marginBottom: 0,
-  },
-  retryContent: {
-    height: 46,
-  },
-  retryLabel: {
-    fontSize: scale(14),
-    fontFamily: "PlusJakartaSansSemiBold",
   },
   footer: {
     fontSize: scale(12),

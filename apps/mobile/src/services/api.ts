@@ -102,6 +102,11 @@ export const apiRequest = async <T>(
 ): Promise<T> => {
   const userData = useUserStore.getState().userData;
   const normalizedUrl = url.replace(/^\/+/, "");
+  if (!normalizedUrl || normalizedUrl.startsWith("?")) {
+    throw new Error(
+      "API request path is missing; refusing to call the API root.",
+    );
+  }
 
   const isFormData =
     typeof FormData !== "undefined" && options?.data instanceof FormData;

@@ -121,13 +121,22 @@ export const MemberRegistrationCreate = MemberPersonCreate.extend({
   joinDate: z.iso.date(),
 });
 export const MembershipUpdate = z.strictObject({
-  givenName: text(200),
-  fatherName: text(200),
-  grandfatherName: text(200),
-  phone: EthiopianPhoneSchema,
-  identityType: MemberIdentifierTypeSchema,
-  identityValue: identifierValue,
-});
+  givenName: text(200).optional(),
+  fatherName: text(200).nullable().optional(),
+  grandfatherName: text(200).nullable().optional(),
+  phone: EthiopianPhoneSchema.nullable().optional(),
+  email: z.email().nullable().optional(),
+  identityType: MemberIdentifierTypeSchema.nullable().optional(),
+  identityValue: identifierValue.nullable().optional(),
+})
+  .refine(value => Object.keys(value).length > 0, "Provide at least one member field to update.")
+  .refine(
+    value =>
+      Object.hasOwn(value, "identityType") === Object.hasOwn(value, "identityValue") &&
+      (!Object.hasOwn(value, "identityType") ||
+        (value.identityType === null) === (value.identityValue === null)),
+    "Identifier type and value must be updated together.",
+  );
 export const MembershipList = z.strictObject({ limit: z.coerce.number().int().min(1).max(20).default(20), after: z.uuid().optional() });
 export const AvailableActionsQuery = z.strictObject({ workspaceId: z.uuid().optional() });
 const FamilyRelationshipFields = {
