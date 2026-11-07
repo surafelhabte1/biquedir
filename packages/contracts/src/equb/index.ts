@@ -20,6 +20,10 @@ export interface EqubRules {
   eligibilityRules?: string;
   missedContributionRules?: string;
   penalties?: string;
+  /** Per-cycle penalty rules; a cycle's own values always win over any default. */
+  penaltyType?: "NONE" | "FIXED" | "PERCENT";
+  penaltyValue?: string;
+  penaltyGraceDays?: number;
   drawOrderRules?: string;
   payoutConditions?: string;
   hospitalityContribution?: string;
@@ -39,10 +43,19 @@ export interface EqubWorkspace {
   allowedActions?: string[];
 }
 export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }
+export interface EqubCoParticipant {
+  coParticipationId: string;
+  personId: string;
+  contributionFraction: number;
+  currentStatus: string;
+  personName?: string;
+  phone?: string;
+}
 export interface EqubParticipation {
   cycleParticipationId: string;
   personId: string;
   participationNo: number;
+  contributionFraction?: number;
   currentStatus: string;
   personName?: string;
   phone?: string;
@@ -56,6 +69,185 @@ export interface EqubParticipation {
   outstandingAmount?: string;
   currency?: string;
   payoutStatus?: string;
+  coParticipants?: EqubCoParticipant[];
+}
+/** One round's saving obligation for a single position. */
+export interface EqubSavingRound {
+  obligationId: string;
+  roundNo?: number | null;
+  dueDate?: string | null;
+  expectedAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  currency: string;
+  status: string;
+}
+export interface EqubSavingPenalty {
+  savingPenaltyId: string;
+  equbObligationId?: string | null;
+  roundNo?: number | null;
+  amount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  currency: string;
+  reason: string;
+  status: string;
+  createdAt: string;
+  createdByName?: string | null;
+  waivedAt?: string | null;
+  waiveReason?: string | null;
+}
+/** One cell of the collections matrix: a position's obligation for one round. */
+export interface EqubCollectionCell {
+  obligationId: string;
+  roundNo?: number | null;
+  dueDate?: string | null;
+  expectedAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  penaltyAmount: string;
+  penaltyOutstanding: string;
+  currency: string;
+  status: string;
+}
+export interface EqubCollectionRow {
+  cycleParticipationId: string;
+  personId: string;
+  personName?: string;
+  phone?: string;
+  participationNo: number;
+  contributionFraction: number;
+  /** More than one when the position is shared, so the grid can mark it. */
+  holderCount: number;
+  cells: EqubCollectionCell[];
+  expectedAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  penaltyOutstanding: string;
+}
+export interface EqubCollectionMatrix {
+  rounds: Array<{ roundNo: number; dueDate?: string | null }>;
+  rows: EqubCollectionRow[];
+  savingPerRound: string;
+  currency: string;
+  roundsGenerated: boolean;
+  paymentMethods: string[];
+  penaltyType: string;
+  penaltyValue?: string;
+  penaltyGraceDays?: number;
+  suggestedPenalty?: string;
+}
+/** Everything the cell modal needs, per FR-405 process flow step 2 and FR-502. */
+export interface EqubCollectionCellDetail {
+  obligationId: string;
+  cycleParticipationId: string;
+  personName?: string | null;
+  participationNo: number;
+  positions?: string | null;
+  /** Everyone holding a share of this position, the holder first. */
+  holders: Array<{ personName?: string | null; share: number; isHolder: boolean }>;
+  roundNo?: number | null;
+  dueDate?: string | null;
+  expectedAmount: string;
+  receivedAmount: string;
+  outstandingAmount: string;
+  penaltyAmount: string;
+  penaltyOutstanding: string;
+  totalOutstanding: string;
+  currency: string;
+  status: string;
+  payments: EqubSavingPayment[];
+  penalties: EqubSavingPenalty[];
+  paymentMethods: string[];
+  suggestedPenalty?: string;
+  graceDays?: number;
+  isOverdue: boolean;
+}
+export interface EqubSavingPaymentAllocation {
+  obligationId: string;
+  roundNo?: number | null;
+  amount: string;
+}
+export interface EqubSavingPayment {
+  paymentId: string;
+  amount: string;
+  currency: string;
+  paymentMethod: string;
+  paidAt: string;
+  externalReference?: string | null;
+  status: string;
+  payerPersonId?: string | null;
+  payerName?: string | null;
+  recordedByName?: string | null;
+  allocations: EqubSavingPaymentAllocation[];
+  evidenceUrl?: string | null;
+}
+/** A position's savings standing, used for the admin member list. */
+export interface EqubSavingMemberRow {
+  cycleParticipationId: string;
+  personId: string;
+  personName?: string;
+  phone?: string;
+  participationNo: number;
+  positions?: string;
+  contributionFraction: number;
+  expectedAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  currency: string;
+  roundsTotal: number;
+  roundsPaid: number;
+  roundsMissed: number;
+  pendingRequests: number;
+  standing: string;
+}
+export interface EqubSavingMemberPage {
+  items: EqubSavingMemberRow[];
+  totalItems: number;
+  page: number;
+  pageSize: number;
+  savingPerRound: string;
+  currency: string;
+  roundsGenerated: boolean;
+  roundCount: number;
+}
+export interface EqubSavingRequest {
+  requestId: string;
+  cycleParticipationId: string;
+  participationNo: number;
+  submittedByPersonId: string;
+  submittedByName?: string | null;
+  amount: string;
+  currency: string;
+  paymentMethod: string;
+  paidAt: string;
+  externalReference?: string | null;
+  evidenceUrl?: string | null;
+  memberNote?: string | null;
+  allocations: EqubSavingPaymentAllocation[];
+  status: string;
+  submittedAt: string;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+}
+/** Everything one member needs in their own savings space. */
+export interface EqubMemberSavings {
+  cycleId: string;
+  cycleName: string;
+  cycleParticipationId: string;
+  participationNo: number;
+  positions: string;
+  savingPerRound: string;
+  contributionFraction: number;
+  currency: string;
+  expectedAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  rounds: EqubSavingRound[];
+  payments: EqubSavingPayment[];
+  requests: EqubSavingRequest[];
+  coMembers: EqubCoParticipant[];
+  paymentMethods: string[];
 }
 export interface EqubParticipantPage {
   items: EqubParticipation[];
