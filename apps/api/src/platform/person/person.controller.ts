@@ -40,6 +40,7 @@ export class PersonController {
     @Req() request: { headers: IncomingHttpHeaders },
     @Param("tenantId") tenantId: string,
     @Query("workspaceId") workspaceId: string | undefined,
+    @Query("excludeWorkspaceId") excludeWorkspaceId: string | undefined,
     @Body() body: unknown,
   ) {
     return this.service.lookup(
@@ -47,6 +48,7 @@ export class PersonController {
       tenantId,
       body,
       workspaceId,
+      excludeWorkspaceId,
     );
   }
 
