@@ -6,6 +6,7 @@ export function Dialog({
   description,
   placement = "center",
   size = "default",
+  className,
   busy,
   onClose,
   children,
@@ -14,6 +15,7 @@ export function Dialog({
   description?: string;
   placement?: "center" | "right";
   size?: "default" | "wide";
+  className?: string;
   busy?: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -34,7 +36,7 @@ export function Dialog({
     <dialog
       ref={ref}
       data-slot="dialog"
-      className={`ui-dialog ${placement === "right" ? "ui-dialog--right" : ""} ${size === "wide" ? "ui-dialog--wide" : ""}`.trim()}
+      className={`ui-dialog ${placement === "right" ? "ui-dialog--right" : ""} ${size === "wide" ? "ui-dialog--wide" : ""} ${className ?? ""}`.trim()}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       aria-busy={busy}

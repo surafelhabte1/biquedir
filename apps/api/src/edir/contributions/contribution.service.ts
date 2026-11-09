@@ -7,13 +7,14 @@ import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operatio
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
 
 const excludedPaymentStatuses = ["VOID", "REVERSED", "CANCELLED", "FAILED"];
-type Schedule = { amount: string; currency: string; interval: EdirContracts.ContributionInterval; firstDueDate: string };
-function scheduleValue(row: { amount: Prisma.Decimal; currency: string; interval: string; firstDueDate: Date }): Schedule {
-  return { amount: row.amount.toString(), currency: "ETB", interval: row.interval as Schedule["interval"], firstDueDate: dateText(row.firstDueDate)! };
+type Schedule = { amount: string; currency: string; interval: EdirContracts.ContributionInterval; customIntervalDays: number | null; firstDueDate: string; collectionTime: string };
+function scheduleValue(row: { amount: Prisma.Decimal; currency: string; interval: string; customIntervalDays: number | null; firstDueDate: Date; collectionTime: string }): Schedule {
+  return { amount: row.amount.toString(), currency: "ETB", interval: row.interval as Schedule["interval"], customIntervalDays: row.customIntervalDays, firstDueDate: dateText(row.firstDueDate)!, collectionTime: row.collectionTime };
 }
-function addInterval(anchor: Date, count: number, interval: Schedule["interval"]) {
+function addInterval(anchor: Date, count: number, interval: Schedule["interval"], customIntervalDays: number | null = null) {
   const date = new Date(anchor);
   if (interval === "WEEKLY") return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 7 * count));
+  if (interval === "CUSTOM") return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + (customIntervalDays ?? 1) * count));
   const monthStep = interval === "MONTHLY" ? 1 : interval === "QUARTERLY" ? 3 : 12;
   const absoluteMonth = date.getUTCFullYear() * 12 + date.getUTCMonth() + monthStep * count;
   const year = Math.floor(absoluteMonth / 12), month = absoluteMonth % 12;
@@ -41,7 +42,7 @@ export class EdirContributionService {
         orderBy: [{ dueDate: "desc" }, { createdAt: "desc" }],
         include: {
           edirMembershipRef: { select: { edirMembershipId: true, memberNumber: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true } } } },
-          contributionScheduleRef: { select: { interval: true } },
+          contributionScheduleRef: { select: { interval: true, customIntervalDays: true } },
           obligationIdentityRef: {
             include: {
               financepaymentallocationByObligationIdentityId: {
@@ -64,6 +65,7 @@ export class EdirContributionService {
           batchId: row.edirObligationBatchId,
           scheduleId: row.edirContributionScheduleId,
           scheduleInterval: row.contributionScheduleRef?.interval ?? null,
+          scheduleCustomIntervalDays: row.contributionScheduleRef?.customIntervalDays ?? null,
           membershipId: row.edirMembershipId,
           memberNumber: row.edirMembershipRef.memberNumber,
           memberName,
@@ -186,11 +188,11 @@ export class EdirContributionService {
       }
       const row = await tx.edirContributionSchedule.create({ data: {
         tenantId, edirWorkspaceId: workspace, versionNo: (latest?.versionNo ?? 0) + 1,
-        amount: new Prisma.Decimal(parsed.data.amount), currency: parsed.data.currency, interval: parsed.data.interval,
+        amount: new Prisma.Decimal(parsed.data.amount), currency: parsed.data.currency, interval: parsed.data.interval, customIntervalDays: parsed.data.customIntervalDays, collectionTime: parsed.data.collectionTime,
         effectiveFrom, firstDueDate, status: "ACTIVE", createdByUserId: actor,
       } });
       await audit(tx, tenantId, actor, "EDIR_CONTRIBUTION_SCHEDULE", row.scheduleId, "EDIR_CONTRIBUTION_SCHEDULE_CONFIGURED");
-      return { version: row.versionNo, amount: row.amount.toString(), currency: "ETB", interval: row.interval, effectiveFrom: dateText(row.effectiveFrom)!, firstDueDate: dateText(row.firstDueDate)! };
+      return { version: row.versionNo, amount: row.amount.toString(), currency: "ETB", interval: row.interval, customIntervalDays: row.customIntervalDays, effectiveFrom: dateText(row.effectiveFrom)!, firstDueDate: dateText(row.firstDueDate)!, collectionTime: row.collectionTime };
     });
   }
 
@@ -266,7 +268,15 @@ export class EdirContributionService {
   }
 
   async materialize(tx: Prisma.TransactionClient, tenantId: string, workspace: string, actor: string, now: Date) {
-    await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+    const lockedWorkspace = await tx.$queryRaw<{ edir_workspace_id: string }[]>`
+      SELECT edir_workspace_id
+      FROM edir.workspace
+      WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid
+      FOR UPDATE
+    `;
+    // The scheduler may have discovered this workspace just before it was
+    // deleted. In that case there is nothing left to materialize.
+    if (lockedWorkspace.length === 0) return 0;
     const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
     if (workspaceRow.status !== "ACTIVE") return 0;
     const today = utcDayStart(now);
@@ -280,9 +290,9 @@ export class EdirContributionService {
       const endExclusive = version.effectiveTo ? utcDayStart(version.effectiveTo) : null;
       const periods: { start: Date; end: Date }[] = [];
       for (let ordinal = 0; ordinal < 2400; ordinal++) {
-        const periodStart = addInterval(anchor, ordinal, schedule.interval);
+        const periodStart = addInterval(anchor, ordinal, schedule.interval, schedule.customIntervalDays);
         if (periodStart > today || (endExclusive && periodStart >= endExclusive)) break;
-        const nextStart = addInterval(anchor, ordinal + 1, schedule.interval);
+        const nextStart = addInterval(anchor, ordinal + 1, schedule.interval, schedule.customIntervalDays);
         periods.push({ start: periodStart, end: new Date(nextStart.getTime() - 86_400_000) });
       }
       if (!periods.length || !memberships.length) continue;
@@ -301,7 +311,8 @@ export class EdirContributionService {
           if (!rule) continue;
           const identityId = randomUUID();
           identities.push({ obligationIdentityId: identityId, tenantId, domain: "EDIR", obligationType: "REGULAR_CONTRIBUTION", status: "ACTIVE", createdAt: now });
-          obligations.push({ edirObligationId: randomUUID(), obligationIdentityId: identityId, tenantId, edirWorkspaceId: workspace, edirMembershipId: member.edirMembershipId, edirRuleVersionId: rule.edirRuleVersionId, edirContributionScheduleId: version.scheduleId, obligationType: "REGULAR_CONTRIBUTION", reason: `Scheduled ${schedule.interval.toLowerCase()} contribution`, periodStart: period.start, periodEnd: period.end, dueDate: period.start, amount: new Prisma.Decimal(schedule.amount), currency: schedule.currency, status: "OPEN", createdAt: now });
+          const intervalDescription = schedule.interval === "CUSTOM" ? `every ${schedule.customIntervalDays} days` : schedule.interval.toLowerCase();
+          obligations.push({ edirObligationId: randomUUID(), obligationIdentityId: identityId, tenantId, edirWorkspaceId: workspace, edirMembershipId: member.edirMembershipId, edirRuleVersionId: rule.edirRuleVersionId, edirContributionScheduleId: version.scheduleId, obligationType: "REGULAR_CONTRIBUTION", reason: `Scheduled ${intervalDescription} contribution`, periodStart: period.start, periodEnd: period.end, dueDate: period.start, amount: new Prisma.Decimal(schedule.amount), currency: schedule.currency, status: "OPEN", createdAt: now });
         }
       }
       for (let offset = 0; offset < identities.length; offset += 500) {
@@ -312,5 +323,55 @@ export class EdirContributionService {
     }
     if (created) await audit(tx, tenantId, actor, "EDIR_WORKSPACE", workspace, "EDIR_RECURRING_CONTRIBUTIONS_GENERATED");
     return created;
+  }
+
+  async queueDueReminders(tx: Prisma.TransactionClient, tenantId: string, workspace: string, actor: string, now: Date) {
+    const workspaceRow = await tx.edirWorkspace.findFirst({ where: { tenantId, edirWorkspaceId: workspace }, select: { name: true, status: true } });
+    if (!workspaceRow || workspaceRow.status !== "ACTIVE") return 0;
+    // Collection dates and times follow Ethiopia's UTC+03:00 calendar.
+    const today = utcDayStart(new Date(now.getTime() + 3 * 60 * 60 * 1000));
+    const schedules = await tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today } }, orderBy: { effectiveFrom: "asc" } });
+    const recipients = await tx.edirMembership.findMany({
+      where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", personRef: { is: { status: "ACTIVE", phone: { not: null } } } },
+      select: { personId: true, personRef: { select: { phone: true } } },
+    });
+    let queued = 0;
+    for (const version of schedules) {
+      const schedule = scheduleValue(version);
+      const anchor = utcDayStart(new Date(`${schedule.firstDueDate}T00:00:00.000Z`));
+      const endExclusive = version.effectiveTo ? utcDayStart(version.effectiveTo) : null;
+      for (let ordinal = 0; ordinal < 2400; ordinal++) {
+        const periodStart = addInterval(anchor, ordinal, schedule.interval, schedule.customIntervalDays);
+        if (periodStart > today || (endExclusive && periodStart >= endExclusive)) break;
+        if (periodStart < today) continue;
+        const scheduledAt = new Date(`${dateText(periodStart)}T${schedule.collectionTime}:00+03:00`);
+        if (scheduledAt > now) break;
+        const marker = await tx.edirContributionReminder.createMany({
+          data: [{ tenantId, edirWorkspaceId: workspace, scheduleId: version.scheduleId, periodStart }],
+          skipDuplicates: true,
+        });
+        if (marker.count === 0) continue;
+        const intervalDescription = schedule.interval === "CUSTOM" ? `every ${schedule.customIntervalDays} days` : schedule.interval.toLowerCase();
+        const message = `Reminder: your ${intervalDescription} EDIR contribution of ETB ${schedule.amount} is due today (${dateText(periodStart)}).`;
+        const communication = await tx.commsCommunicationEvent.create({ data: {
+          tenantId,
+          sourceDomain: "EDIR",
+          sourceEntityType: "EDIR_CONTRIBUTION_SCHEDULE",
+          sourceEntityId: version.scheduleId,
+          eventType: "EDIR_CONTRIBUTION_DUE_REMINDER",
+          subject: `EDIR contribution due: ${workspaceRow.name}`,
+          contentPayload: { message, workspaceName: workspaceRow.name, interval: schedule.interval, amount: schedule.amount, currency: "ETB", dueDate: dateText(periodStart), collectionTime: schedule.collectionTime, timezone: "Africa/Addis_Ababa", scheduledAt: scheduledAt.toISOString() } as Prisma.InputJsonValue,
+          status: recipients.length ? "QUEUED" : "NO_RECIPIENTS",
+          createdByUserId: actor,
+        } });
+        const snapshots = recipients.length ? await tx.commsRecipientSnapshot.createManyAndReturn({
+          data: recipients.filter((recipient) => recipient.personRef.phone).map((recipient) => ({ tenantId, communicationEventId: communication.communicationEventId, personId: recipient.personId, addressValue: recipient.personRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
+          select: { recipientSnapshotId: true },
+        }) : [];
+        if (snapshots.length) await tx.commsDeliveryAttempt.createMany({ data: snapshots.map(({ recipientSnapshotId }) => ({ tenantId, recipientSnapshotId, channel: "SMS", status: "QUEUED" })) });
+        queued++;
+      }
+    }
+    return queued;
   }
 }

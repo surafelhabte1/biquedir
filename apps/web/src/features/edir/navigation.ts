@@ -13,7 +13,8 @@ export function edirNavigation(
     { label: "Members", href: `${path}/members${query}`, icon: "people", group: "Operations" },
     { label: "Contributions", href: `${path}/contributions${query}`, icon: "calendar", group: "Operations" },
     { label: "Obligations", href: `${path}/obligations${query}`, icon: "payments", group: "Operations" },
-    { label: "Rules & Settings", href: `${path}/rules-settings${query}`, icon: "settings", group: "Governance" },
-    { label: "Meetings & governance", href: `/workspace/${encodeURIComponent(tenantId)}/edir/governance${query}`, icon: "calendar", group: "Governance" },
+    { label: "Events & support", href: `/workspace/${encodeURIComponent(tenantId)}/edir/benefits${query}`, icon: "people", group: "Operations" },
+    { label: "Rules & Regulations", href: `${path}/rules-settings${query}`, icon: "settings", group: "Governance" },
+    { label: "Meetings & decisions", href: `/workspace/${encodeURIComponent(tenantId)}/edir/governance${query}`, icon: "calendar", group: "Governance" },
   ];
 }

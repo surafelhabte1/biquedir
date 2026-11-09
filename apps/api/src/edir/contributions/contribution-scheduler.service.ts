@@ -50,17 +50,16 @@ export class EdirContributionScheduler implements OnModuleInit, OnModuleDestroy 
             const actorId = workspace.contributionSchedules[0]?.createdByUserId;
             if (!actorId) continue;
             try {
-              const createdCount = await withTenantTransaction(tenantId, (tx) =>
-                this.contributions.materialize(
-                  tx,
-                  tenantId,
-                  workspace.edirWorkspaceId,
-                  actorId,
-                  new Date(),
-                ),
-              );
+              const runAt = new Date();
+              const { createdCount, remindersQueued } = await withTenantTransaction(tenantId, async (tx) => ({
+                createdCount: await this.contributions.materialize(tx, tenantId, workspace.edirWorkspaceId, actorId, runAt),
+                remindersQueued: await this.contributions.queueDueReminders(tx, tenantId, workspace.edirWorkspaceId, actorId, runAt),
+              }));
               if (createdCount > 0) {
                 this.logger.log(`Generated ${createdCount} scheduled contribution obligation(s) for EDIR ${workspace.edirWorkspaceId}.`);
+              }
+              if (remindersQueued > 0) {
+                this.logger.log(`Queued ${remindersQueued} contribution reminder SMS event(s) for EDIR ${workspace.edirWorkspaceId}.`);
               }
             } catch (error) {
               this.logger.error(`Could not generate scheduled contributions for EDIR ${workspace.edirWorkspaceId}.`, error instanceof Error ? error.stack : String(error));

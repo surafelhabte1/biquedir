@@ -74,7 +74,7 @@ export function TurnTransferRequest({
         <Field id="sale-price" label="Agreed Transfer Price (ETB)">
           <Input id="sale-price" type="number" step="0.01" min="1" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} required />
         </Field>
-        <Field id="transfer-notes" label="Notes (Optional)">
+        <Field id="transfer-notes" label="Notes">
           <Input id="transfer-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Reason for transfer or payment arrangement" />
         </Field>
         <div className="ui-dialog-footer" style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>

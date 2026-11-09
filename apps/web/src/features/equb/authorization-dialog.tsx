@@ -127,7 +127,7 @@ export function AuthorizationDialog({
         <div className="authorization-form">
           <div className="form-section">
             <label htmlFor="auth-notes" className="form-label">
-              Notes (Optional for Approval, Required for Rejection)
+              Notes
             </label>
             <textarea
               id="auth-notes"

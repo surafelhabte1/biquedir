@@ -69,14 +69,16 @@ export interface BylawDetail extends BylawSummary {
   history: { action: string; revision: number; actorUserId: string; recordedAt: string }[];
   historyHasMore: boolean;
 }
-export type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
+export type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM";
 export interface ContributionSchedule {
   version: number;
   amount: string;
   currency: string;
   interval: ContributionInterval;
+  customIntervalDays: number | null;
   effectiveFrom: string;
   firstDueDate?: string;
+  collectionTime: string;
 }
 export interface FinancialEntry {
   obligationId: string;

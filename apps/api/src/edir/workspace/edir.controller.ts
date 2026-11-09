@@ -19,6 +19,7 @@ import { EdirBylawService } from "../bylaws/bylaw.service.js";
 import { EdirCustomSettingsService } from "../settings/custom-settings.service.js";
 import { EdirContributionService } from "../contributions/contribution.service.js";
 import { EdirGovernanceService } from "../governance/governance.service.js";
+import { EdirBenefitService } from "../benefits/benefit.service.js";
 type Request = { headers: IncomingHttpHeaders };
 @Controller("api/edir/tenants/:tenantId/workspaces")
 export class EdirController {
@@ -29,6 +30,42 @@ export class EdirController {
   private readonly settings = new EdirCustomSettingsService();
   private readonly contributions = new EdirContributionService();
   private readonly governance = new EdirGovernanceService();
+  private readonly benefits = new EdirBenefitService();
+  @Get(":workspaceId/benefit-members")
+  @Header("Cache-Control", "no-store")
+  benefitMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Query() query: unknown) {
+    return this.benefits.searchMembers(fromNodeHeaders(req.headers), tenant, workspace, query);
+  }
+  @Get(":workspaceId/benefits")
+  @Header("Cache-Control", "no-store")
+  benefitsList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.benefits.list(fromNodeHeaders(req.headers), tenant, workspace);
+  }
+  @Post(":workspaceId/death-events")
+  @Header("Cache-Control", "no-store")
+  reportDeathEvent(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.benefits.report(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Post(":workspaceId/death-events/:eventId/support")
+  @Header("Cache-Control", "no-store")
+  deathEventSupport(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
+    return this.benefits.support(fromNodeHeaders(req.headers), tenant, workspace, eventId, body);
+  }
+  @Post(":workspaceId/death-events/:eventId/assistance")
+  @Header("Cache-Control", "no-store")
+  deathEventAssistance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
+    return this.benefits.assignAssistance(fromNodeHeaders(req.headers), tenant, workspace, eventId, body);
+  }
+  @Patch(":workspaceId/benefit-cases/:caseId/decision")
+  @Header("Cache-Control", "no-store")
+  benefitDecision(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("caseId") caseId: string, @Body() body: unknown) {
+    return this.benefits.decide(fromNodeHeaders(req.headers), tenant, workspace, caseId, body);
+  }
+  @Post(":workspaceId/benefit-cases/:caseId/fulfillments")
+  @Header("Cache-Control", "no-store")
+  benefitFulfillment(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("caseId") caseId: string, @Body() body: unknown) {
+    return this.benefits.fulfill(fromNodeHeaders(req.headers), tenant, workspace, caseId, body);
+  }
   @Get(":workspaceId/meetings")
   @Header("Cache-Control", "no-store")
   meetings(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
@@ -43,6 +80,11 @@ export class EdirController {
   @Header("Cache-Control", "no-store")
   meetingAttendance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {
     return this.governance.recordAttendance(fromNodeHeaders(req.headers), tenant, workspace, meetingId, body);
+  }
+  @Patch(":workspaceId/meetings/:meetingId/close")
+  @Header("Cache-Control", "no-store")
+  closeMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string) {
+    return this.governance.closeMeeting(fromNodeHeaders(req.headers), tenant, workspace, meetingId);
   }
   @Get(":workspaceId/governance")
   @Header("Cache-Control", "no-store")
@@ -99,10 +141,20 @@ export class EdirController {
   customSettingsList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
     return this.settings.list(fromNodeHeaders(req.headers), tenant, workspace);
   }
+  @Get(":workspaceId/custom-settings/:settingId/versions")
+  @Header("Cache-Control", "no-store")
+  customSettingVersions(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("settingId") settingId: string) {
+    return this.settings.history(fromNodeHeaders(req.headers), tenant, workspace, settingId);
+  }
   @Post(":workspaceId/custom-settings")
   @Header("Cache-Control", "no-store")
   customSettingsCreate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.settings.create(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Post(":workspaceId/custom-settings/import")
+  @Header("Cache-Control", "no-store")
+  customSettingsImport(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.settings.import(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
   @Patch(":workspaceId/custom-settings/:settingId")
   @Header("Cache-Control", "no-store")

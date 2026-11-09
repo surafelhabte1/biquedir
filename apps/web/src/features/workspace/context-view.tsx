@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { SignOutButton } from "../auth/sign-out-button";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
-import { availableProductTypes, productPath, readCurrentProfile, workspaceLandingPath } from "../../lib/workspace";
+import { availableProductTypes, productPath, readCurrentProfile, readMemberPortalDashboard, workspaceLandingPath } from "../../lib/workspace";
 import { PublicFrame } from "../shell/public-frame";
 import { ApplicationShell } from "../shell/application-shell";
 import { edirNavigation } from "../edir/navigation";
@@ -47,9 +47,19 @@ export async function ContextLanding({ title, tenantName, tenantId, canSwitch, s
   const sidebarContext = title === "EQUB" && cycleName ? cycleName : title;
   const profileRole = title === "Platform Administration" ? "Platform Administrator" : `${title} ${audience === "MEMBER" ? "Member" : "Administrator"}`;
   const cookie = (await headers()).get("cookie") ?? "";
-  const profile = await readCurrentProfile(cookie);
+  const [profile, memberDashboard] = await Promise.all([
+    readCurrentProfile(cookie),
+    audience === "MEMBER" && tenantId && title !== "Platform Administration"
+      ? readMemberPortalDashboard(cookie, tenantId, title)
+      : Promise.resolve(null),
+  ]);
+  const sidebarOrganization = title === "Platform Administration"
+    ? "BIQUEDIR"
+    : audience === "MEMBER" && memberDashboard?.kind === "ok"
+      ? memberDashboard.value.memberName || memberDashboard.value.personName
+      : tenantName;
   const resolvedPageTitle = pageTitle ?? (audience === "MEMBER" ? "My Overview" : title === "EQUB" || title === "EDIR" && children ? "" : "Overview");
-  return <ApplicationShell context={sidebarContext} organization={title === "Platform Administration" ? "BIQUEDIR" : tenantName} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} canSwitch={canSwitch} switchLabel={switchLabel} switchTo={switchTo} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
+  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} canSwitch={canSwitch} switchLabel={switchLabel} switchTo={switchTo} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
 const WORKSPACE_LABEL: Record<"EDIR" | "EQUB", string> = { EDIR: "EDIR", EQUB: "EQUB" };

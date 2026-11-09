@@ -22,10 +22,18 @@ const positiveMoney = z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).re
 export const ContributionSchedule = z.strictObject({
   amount: positiveMoney,
   currency: z.literal("ETB").default("ETB"),
-  interval: z.enum(["WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY"]),
+  interval: z.enum(["WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM"]),
+  customIntervalDays: z.number().int().min(1).max(3650).nullable(),
   effectiveFrom: z.iso.date(),
   firstDueDate: z.iso.date(),
+  collectionTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a valid collection time."),
 }).superRefine((value, context) => {
+  if (value.interval === "CUSTOM" && value.customIntervalDays === null) {
+    context.addIssue({ code: "custom", path: ["customIntervalDays"], message: "Enter how many days are in the custom interval." });
+  }
+  if (value.interval !== "CUSTOM" && value.customIntervalDays !== null) {
+    context.addIssue({ code: "custom", path: ["customIntervalDays"], message: "Custom interval days apply only to a custom collection interval." });
+  }
   if (value.firstDueDate < value.effectiveFrom) {
     context.addIssue({ code: "custom", path: ["firstDueDate"], message: "The first payment date cannot be before the schedule effective date." });
   }
@@ -71,6 +79,7 @@ export const MeetingSchedule = z.strictObject({
   location: optionalText(300),
   agenda: optionalText(5000),
   notifyMembers: z.boolean().default(true),
+  membershipIds: z.array(z.uuid()).min(1).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
 });
 export const MeetingAttendance = z.strictObject({
   heldAt: z.iso.datetime({ offset: true }).optional(),
@@ -101,11 +110,16 @@ export const PaymentRequestReview = z.strictObject({
   reviewNote: z.string().trim().max(1000).optional().default(""),
 });
 export const CustomSetting = z.strictObject({
+  sequenceNo: z.string().trim().min(1).max(32).regex(/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u).transform(value => value.toUpperCase()),
   name: z.string().trim().min(2).max(160).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
   description: z.string().trim().max(1000).refine(v => !/[\u0000-\u001f\u007f]/.test(v)).optional().default(""),
   value: z.string().trim().min(1).max(5000).refine(v => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)),
 });
-export const CustomSettingUpdate = CustomSetting.extend({ revision: z.number().int().positive() });
+export const CustomSettingCreate = CustomSetting;
+export const CustomSettingUpdate = CustomSettingCreate.extend({ revision: z.number().int().positive() });
+export const CustomSettingImport = z.strictObject({
+  rules: z.array(CustomSetting).min(1).max(500),
+});
 export const MembershipCreate = z.strictObject({ personId: z.uuid(), joinDate: z.iso.date() });
 export const MemberIdentifierTypeSchema = z.enum(["National ID", "Driver licence", "Passport"]);
 const identifierValue = z.string().trim().min(1).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
