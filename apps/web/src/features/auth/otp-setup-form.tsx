@@ -11,7 +11,6 @@ export function OtpSetupForm() {
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
-  const [demoCode, setDemoCode] = useState("");
   const [error, setError] = useState("");
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -23,7 +22,6 @@ export function OtpSetupForm() {
     setPending(false);
     if (!result.ok) { setError(result.message); return; }
     setPhone(parsedPhone.data);
-    setDemoCode(result.demoCode ?? "");
     setSent(true);
   }
 
@@ -44,14 +42,13 @@ export function OtpSetupForm() {
         <Input id="setup-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} disabled={pending || sent} onChange={(event) => setPhone(event.target.value)} />
       </Field>
       {sent && <>
-        {/* <Notice tone="info">Demo OTP for local testing: <strong>{demoCode}</strong></Notice> */}
         <Field id="setup-otp" label="One-time password" required>
           <Input id="setup-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} disabled={pending} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
         </Field>
       </>}
       {error && <Notice tone="error">{error}</Notice>}
       <Button type="submit" disabled={pending}>{pending ? "Please wait…" : sent ? "Verify phone" : "Send OTP"}</Button>
-      {sent && <Button type="button" variant="ghost" disabled={pending} onClick={() => { setSent(false); setCode(""); setDemoCode(""); setError(""); }}>Change phone number</Button>}
+      {sent && <Button type="button" variant="ghost" disabled={pending} onClick={() => { setSent(false); setCode(""); setError(""); }}>Change phone number</Button>}
     </form>
   );
 }
