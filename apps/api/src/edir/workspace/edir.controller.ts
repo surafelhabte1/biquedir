@@ -361,6 +361,36 @@ export class EdirController {
       body,
     );
   }
+  @Delete(":workspaceId/memberships/:membershipId")
+  @Header("Cache-Control", "no-store")
+  deactivateMember(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+  ) {
+    return this.members.deactivate(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+    );
+  }
+  @Post(":workspaceId/memberships/:membershipId/activate")
+  @Header("Cache-Control", "no-store")
+  activateMember(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+  ) {
+    return this.members.activate(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+    );
+  }
   @Get(":workspaceId/memberships/:membershipId/family")
   @Header("Cache-Control", "no-store")
   familyList(

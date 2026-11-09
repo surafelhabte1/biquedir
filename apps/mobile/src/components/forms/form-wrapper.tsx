@@ -1,4 +1,4 @@
-import Button from "@/src/components/ui/button";
+import Button, { buttonMode } from "@/src/components/ui/button";
 import { TextInput } from "@/src/components/ui/text-inputs";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -49,6 +49,9 @@ export type FormWrapperProps<T extends FieldValues> = {
   onError: (error: any) => void;
   fields: FieldConfig<T>[];
   buttonTitle: string;
+  cancelButtonTitle?: string;
+  onCancel?: () => void;
+  buttonTitleStyle?: Record<string, any>;
   topElement?: ReactElement;
   bottomElement?: ReactElement;
   columns?: number;
@@ -59,6 +62,8 @@ export type FormWrapperProps<T extends FieldValues> = {
   loading?: boolean;
   disabled?: boolean;
   headerTitle: string | ReactElement;
+  headerShown?: boolean;
+  submitButtonPosition?: "header" | "footer";
 };
 
 export type FormWrapperRef<T extends FieldValues> = {
@@ -76,6 +81,9 @@ export const FormWrapper = forwardRef(function FormWrapper<
     onError,
     fields,
     buttonTitle = "Save",
+    cancelButtonTitle,
+    onCancel,
+    buttonTitleStyle,
     topElement,
     bottomElement,
     columns = 1,
@@ -86,6 +94,8 @@ export const FormWrapper = forwardRef(function FormWrapper<
     loading = false,
     disabled = false,
     headerTitle,
+    headerShown = true,
+    submitButtonPosition = "header",
   }: FormWrapperProps<T>,
   ref: React.ForwardedRef<FormWrapperRef<T>>,
 ) {
@@ -213,39 +223,50 @@ export const FormWrapper = forwardRef(function FormWrapper<
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
-      <AppHeader
-        title={headerTitle}
-        showBackIcon={true}
-        actions={[
-          {
-            icon: loading ? (
-              <ActivityIndicator size={"small"} color={colors.onPrimary} />
-            ) : (
-              <TouchableOpacity
-                onPress={handleSubmit(async (values) => {
-                  submit(values);
-                })}
-                disabled={disabled}
-              >
-                <Text
-                  style={{
-                    fontSize: scale(14),
-                    fontFamily: "PlusJakartaSans",
-                    color: colors.onPrimary,
-                  }}
-                >
-                  SAVE
-                </Text>
-              </TouchableOpacity>
-            ),
-            onPress: () => {},
-            animated: false,
-          },
-        ]}
-        containerStyle={{
-          paddingRight: 10,
-        }}
-      />
+      {headerShown && (
+        <AppHeader
+          title={headerTitle}
+          showBackIcon={true}
+          actions={
+            submitButtonPosition === "header"
+              ? [
+                  {
+                    icon: loading ? (
+                      <ActivityIndicator
+                        size={"small"}
+                        color={colors.onPrimary}
+                      />
+                    ) : (
+                      <TouchableOpacity
+                        onPress={() => {
+                          void handleSubmit(async (values) => {
+                            await submit(values);
+                          })();
+                        }}
+                        disabled={disabled}
+                      >
+                        <Text
+                          style={{
+                            fontSize: scale(14),
+                            fontFamily: "PlusJakartaSans",
+                            color: colors.onPrimary,
+                          }}
+                        >
+                          SAVE
+                        </Text>
+                      </TouchableOpacity>
+                    ),
+                    onPress: () => {},
+                    animated: false,
+                  },
+                ]
+              : []
+          }
+          containerStyle={{
+            paddingRight: 10,
+          }}
+        />
+      )}
       <ScrollView
         className="flex-1"
         contentContainerStyle={{
@@ -297,7 +318,37 @@ export const FormWrapper = forwardRef(function FormWrapper<
           })}
         </View>
         {bottomElement ?? null}
+        {submitButtonPosition === "footer" && (
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            {onCancel && (
+              <Button
+                title={cancelButtonTitle ?? "Cancel"}
+                onPress={onCancel}
+                mode={buttonMode.OUTLINE}
+                disabled={disabled || loading || isloading}
+                style={{ flex: 1 }}
+                labelStyle={{ color: colors.primary, fontSize: scale(15) }}
+              />
+            )}
+            <Button
+              title={buttonTitle}
+              labelStyle={buttonTitleStyle}
+              onPress={() => {
+                void handleSubmit(async (values) => {
+                  await submit(values);
+                })();
+              }}
+              loading={loading || isloading}
+              disabled={disabled || loading || isloading}
+              style={{ flex: 1 }}
+            />
+          </View>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
-});
+}) as <T extends FieldValues>(
+  props: FormWrapperProps<T> & {
+    ref?: React.ForwardedRef<FormWrapperRef<T>>;
+  },
+) => ReactElement;

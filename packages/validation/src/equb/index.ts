@@ -27,7 +27,20 @@ export const RulesSchema = z.strictObject({
   eligibilityRules: text(1000).optional(), missedContributionRules: text(1000).optional(), penalties: text(1000).optional(),
   drawOrderRules: text(1000).optional(), payoutConditions: text(1000).optional(), hospitalityContribution: amount.optional(),
   cycleCompletionRules: text(1000).optional(),
+  /** Per-cycle penalty rules. A cycle's own values always win over any default (AC-405-08). */
+  penaltyType: z.enum(["NONE", "FIXED", "PERCENT"]).default("NONE"),
+  penaltyValue: amount.optional(),
+  penaltyGraceDays: z.number().int().min(0).max(365).optional(),
 }).superRefine((value, context) => {
+  if (value.penaltyType !== "NONE" && value.penaltyValue === undefined) {
+    context.addIssue({ code: "custom", path: ["penaltyValue"], message: "Set the penalty amount or percentage." });
+  }
+  if (value.penaltyType === "NONE" && value.penaltyValue !== undefined) {
+    context.addIssue({ code: "custom", path: ["penaltyValue"], message: "Choose a penalty type before setting a value." });
+  }
+  if (value.penaltyType === "PERCENT" && value.penaltyValue !== undefined && Number(value.penaltyValue) > 100) {
+    context.addIssue({ code: "custom", path: ["penaltyValue"], message: "A percentage penalty cannot exceed 100." });
+  }
   // Round count is derived from participant positions at runtime, so neither expectedTurnCount nor durationPeriods is required.
   if (value.frequencyCode === "CUSTOM" && value.frequencyIntervalDays === undefined) {
     context.addIssue({ code: "custom", path: ["frequencyIntervalDays"], message: "A custom frequency requires an interval in days." });
@@ -47,8 +60,50 @@ export const CreateCycleSchema = z.strictObject({
   .refine(value => !value.endsOn || !value.startsOn || value.endsOn >= value.startsOn, { message: "Invalid date range." });
 export const ConfigureCycleSchema = z.strictObject({ rules: RulesSchema });
 export const ReadyCycleSchema = z.strictObject({});
-export const EnrollParticipationSchema = z.strictObject({ personId: z.uuid(), participationNo: count.optional() });
+/**
+ * One full saving earns one position, so a share is a portion of a single position
+ * and every share on a position must add up to exactly one full saving.
+ * The tolerance only absorbs decimal rounding (a third is stored as 0.3333);
+ * the position still owes the full saving amount regardless of how it is split.
+ */
+const share = z.number().gt(0).max(1);
+export const PositionShareTolerance = 0.01;
+export function positionSharesComplete(total: number) {
+  return Math.abs(total - 1) <= PositionShareTolerance;
+}
+const CoParticipantInputSchema = z.strictObject({ personId: z.uuid(), contributionFraction: share });
+export const EnrollParticipationSchema = z.strictObject({
+  personId: z.uuid(),
+  participationNo: count.optional(),
+  /** A member saving N full savings is enrolled into N positions. */
+  positionCount: z.number().int().min(1).max(20).default(1),
+  contributionFraction: share.default(1),
+  coParticipants: z.array(CoParticipantInputSchema).max(19).optional(),
+}).superRefine((value, context) => {
+  const coTotal = (value.coParticipants ?? []).reduce((total, co) => total + co.contributionFraction, 0);
+  if (value.positionCount > 1 && (value.contributionFraction !== 1 || coTotal > 0)) {
+    context.addIssue({
+      code: "custom", path: ["positionCount"],
+      message: "A member taking several positions holds each one in full, so those positions cannot be shared.",
+    });
+    return;
+  }
+  if (value.positionCount > 1 && value.participationNo !== undefined) {
+    context.addIssue({
+      code: "custom", path: ["participationNo"],
+      message: "Position numbers are assigned automatically when enrolling more than one position.",
+    });
+  }
+  if (!positionSharesComplete(value.contributionFraction + coTotal)) {
+    context.addIssue({
+      code: "custom", path: ["coParticipants"],
+      message: "The shares on a position must add up to exactly one full saving.",
+    });
+  }
+});
 export const AssignParticipationPositionSchema = z.strictObject({ participationNo: count });
+export const AddCoParticipantSchema = z.strictObject({ personId: z.uuid(), contributionFraction: share });
+export const UpdateCoParticipantFractionSchema = z.strictObject({ contributionFraction: share });
 export const ActivateCycleSchema = z.strictObject({});
 export const PageSchema = z.strictObject({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.uuid().optional() });
 export const ParticipantDirectorySchema = z.strictObject({
@@ -97,6 +152,91 @@ export const RecordIncomeSchema = z.strictObject({
   currency: z.string().regex(/^[A-Z]{3}$/).default("ETB"),
   date: z.string().trim().min(4).max(40),
   roundNo: z.coerce.number().int().min(1).max(1000).optional(),
+});
+
+/* ---------------------------------------------------------------- Savings */
+/** Cash is handed over in person; the two transfers cover every remote channel. */
+export const SavingPaymentMethods = ["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"] as const;
+const savingMethod = z.enum(SavingPaymentMethods);
+/** A transfer always carries a transaction id, and cash never does. */
+export function paymentMethodNeedsReference(method: string) {
+  return method !== "CASH";
+}
+const savingAllocation = z.strictObject({ obligationId: z.uuid(), amount: amount });
+const savingAllocations = z.array(savingAllocation).min(1).max(60)
+  .refine(values => new Set(values.map(v => v.obligationId)).size === values.length, {
+    message: "Each round can only be allocated once per payment.",
+  });
+
+/** Admin records money already collected; allocations spread it across rounds. */
+export const RecordSavingPaymentSchema = z.strictObject({
+  cycleParticipationId: z.uuid(),
+  payerPersonId: z.uuid().optional(),
+  paymentMethod: savingMethod,
+  paidAt: z.iso.date(),
+  externalReference: z.string().trim().max(200).optional(),
+  evidenceFileId: z.uuid().optional(),
+  note: z.string().trim().max(1000).optional(),
+  allocations: savingAllocations,
+}).superRefine((value, context) => {
+  if (paymentMethodNeedsReference(value.paymentMethod) && !value.externalReference) {
+    context.addIssue({
+      code: "custom", path: ["externalReference"],
+      message: "Enter the transaction id for a transfer.",
+    });
+  }
+});
+
+/** Member submits their own payment for approval, so evidence is their proof. */
+export const SubmitSavingPaymentSchema = z.strictObject({
+  cycleId: z.uuid(),
+  paymentMethod: savingMethod,
+  paidAt: z.iso.date(),
+  externalReference: z.string().trim().max(200).optional(),
+  evidenceFileId: z.uuid().optional(),
+  memberNote: z.string().trim().max(1000).optional(),
+  allocations: savingAllocations,
+}).superRefine((value, context) => {
+  if (!paymentMethodNeedsReference(value.paymentMethod)) return;
+  if (!value.externalReference) {
+    context.addIssue({
+      code: "custom", path: ["externalReference"],
+      message: "Enter the transaction id for a transfer.",
+    });
+  }
+  if (!value.evidenceFileId) {
+    context.addIssue({
+      code: "custom", path: ["evidenceFileId"],
+      message: "Attach your screenshot or confirmation paper.",
+    });
+  }
+});
+
+export const ReviewSavingRequestSchema = z.strictObject({
+  approved: z.boolean(),
+  reviewNote: z.string().trim().max(1000).optional(),
+});
+
+export const MarkRoundsMissedSchema = z.strictObject({
+  obligationIds: z.array(z.uuid()).min(1).max(60),
+  reason: z.string().trim().max(500).optional(),
+});
+
+/** Charge a penalty against one saving round. */
+export const AddSavingPenaltySchema = z.strictObject({
+  amount: amount.optional(),
+  reason: z.string().trim().min(1).max(500),
+});
+
+export const WaiveSavingPenaltySchema = z.strictObject({
+  reason: z.string().trim().min(1).max(500),
+});
+
+export const SavingDirectorySchema = z.strictObject({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  search: z.string().trim().max(120).default(""),
+  standing: z.enum(["ALL", "SETTLED", "OUTSTANDING", "MISSED"]).default("ALL"),
 });
 
 export const SellRoundForIncomeSchema = z.strictObject({

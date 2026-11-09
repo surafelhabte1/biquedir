@@ -72,7 +72,7 @@ const SheetBody = ({
             </TouchableOpacity>
           )
         }
-        containerStyle={StyleSheet.flatten([containerStyle?.header])}
+        containerStyle={StyleSheet.flatten([containerStyle?.header]) ?? undefined}
       />
 
       <View style={styles.contentWrap}>
@@ -113,7 +113,7 @@ export const Index = () => {
         : props.fitToContents
           ? ["75%"]
           : ["40%"],
-    [props.fitToContents],
+    [props.fitToContents, props.snapPoints],
   );
 
   const handleClose = useCallback(() => {
@@ -155,6 +155,7 @@ export const Index = () => {
         // on that very first open, leaving it mounted but still closed.
         index={props.show ? 0 : -1}
         snapPoints={snapPoints}
+        keyboardBehavior="interactive"
         // @gorhom/bottom-sheet v5 defaults enableDynamicSizing to true, so
         // passing `undefined` here (whenever a caller only sets snapPoints)
         // silently leaves dynamic sizing on and fights the fixed snap point,

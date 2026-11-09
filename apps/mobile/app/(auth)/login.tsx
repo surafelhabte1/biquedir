@@ -78,7 +78,7 @@ export default function Index() {
             ...defaultModalProps,
             show: false,
           }));
-          router.push("/home");
+          router.replace("/contexts");
         }, 100);
       },
     };
@@ -172,7 +172,7 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            Forgot password?
+            Set up your password with OTP
           </Text>
         </TouchableOpacity>
       </View>

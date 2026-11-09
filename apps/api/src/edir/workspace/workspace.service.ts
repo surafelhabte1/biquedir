@@ -67,7 +67,7 @@ export class EdirWorkspaceService {
           ["manageGovernance", "EDIR_GOVERNANCE_MANAGE", true],
         ] as const;
         for (const [key, permissionCode, scoped] of checks) {
-          if ((scoped || key === "readWorkspaces") && !workspaceId) continue;
+          if (scoped && !workspaceId) continue;
           const person = permissionCode.startsWith("PERSON_");
           const scopedToWorkspace = scoped || key === "readWorkspaces" || (person && !!workspaceId);
           try {
@@ -106,7 +106,8 @@ export class EdirWorkspaceService {
         if (!activeTenant || account?.accountStatus !== "ACTIVE" || account.authUserId !== authUserId) throw new Permissions.AuthorizationDeniedError();
         const authorized = await authorizedProductWorkspaces(context, "EDIR", "EDIR_WORKSPACE_READ", now, tx);
         const ids = authorized.map(({ workspaceId }) => workspaceId);
-        if (!ids.length) return { workspaces: [], hasMore: false };
+        const serverDate = now.toISOString().slice(0, 10);
+        if (!ids.length) return { workspaces: [], hasMore: false, serverDate };
         const rows = await tx.edirWorkspace.findMany({
           where: { tenantId, edirWorkspaceId: { in: ids } },
           orderBy: [{ createdAt: "desc" }, { edirWorkspaceId: "asc" }],
@@ -138,7 +139,7 @@ export class EdirWorkspaceService {
               : null,
           });
         }
-        return { workspaces, hasMore: rows.length > 20 };
+        return { workspaces, hasMore: rows.length > 20, serverDate };
       }),
     ).catch((error: unknown) => {
       if (error instanceof AuthenticationRequiredError) throw new UnauthorizedException();

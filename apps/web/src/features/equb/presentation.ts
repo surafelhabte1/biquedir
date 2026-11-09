@@ -1,6 +1,6 @@
 import type { EqubRules } from "../../../../../packages/contracts/src/equb/index.ts";
 
-export type EqubView = "overview" | "cycles" | "participants" | "configuration" | "payouts" | "expenses" | "income";
+export type EqubView = "overview" | "cycles" | "participants" | "savings" | "configuration" | "payouts" | "expenses" | "income";
 export function equbPath(tenantId: string, view: EqubView = "overview", workspaceId?: string, cycleId?: string, cycleStatus?: "active" | "finished") {
   const query = new URLSearchParams();
   if (workspaceId) query.set("equb", workspaceId);
@@ -23,6 +23,7 @@ export const ruleLabels: Record<keyof EqubRules, string> = {
   allowMultiplePositions: "Multiple positions per person", sessionSchedule: "Session schedule", meetingDay: "Meeting day", meetingTime: "Meeting time", venue: "Meeting place", eligibilityRules: "Eligibility rules",
   selectionMethod: "Draw / rotation method", missedContributionRules: "Missed contribution rules", penalties: "Penalties",
   drawOrderRules: "Draw order rules", payoutConditions: "Payout conditions", cycleCompletionRules: "Cycle completion rules",
+  penaltyType: "Penalty type", penaltyValue: "Penalty amount or percentage", penaltyGraceDays: "Penalty grace period (days)",
 };
 export function ruleValue(key: keyof EqubRules, value: EqubRules[keyof EqubRules]) {
   if (value === undefined) return "Not specified";

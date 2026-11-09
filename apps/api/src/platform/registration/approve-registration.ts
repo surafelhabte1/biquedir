@@ -55,6 +55,8 @@ export async function approveRegistration(
     },
   });
 
+  await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+
   const profile = {
     ...(request.description ? { description: request.description } : {}),
     administrator: { name: request.administratorName, phone: loginPhone },

@@ -225,6 +225,42 @@ export class EqubWorkspaceController {
   ) {
     return this.service.enroll(fromNodeHeaders(r.headers), t, w, c, b);
   }
+  @Put(":workspaceId/cycles/:cycleId/participants/:participationId/fraction")
+  @Header("Cache-Control", "no-store")
+  updateParticipantFraction(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.updateParticipantFraction(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
+  @Post(":workspaceId/cycles/:cycleId/participants/:participationId/co-participants")
+  @Header("Cache-Control", "no-store")
+  addCoParticipant(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.addCoParticipant(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
+  @Delete(":workspaceId/cycles/:cycleId/participants/:participationId/co-participants/:coParticipationId")
+  @Header("Cache-Control", "no-store")
+  removeCoParticipant(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Param("coParticipationId") cp: string,
+  ) {
+    return this.service.removeCoParticipant(fromNodeHeaders(r.headers), t, w, c, p, cp);
+  }
   @Get(":workspaceId/cycles/:cycleId/activation-readiness")
   @Header("Cache-Control", "no-store")
   readiness(

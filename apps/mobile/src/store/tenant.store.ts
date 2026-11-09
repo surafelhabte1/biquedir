@@ -1,12 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+import type { ProductCode } from "../../../../packages/contracts/src/platform/product";
 
 const TENANT_STORAGE_KEY = "tenant_storage_key";
 
 export type Tenant = {
   id: string;
   name: string;
+  product?: ProductCode;
 };
 type TenantState = {
   tenant: Partial<Tenant> | undefined;

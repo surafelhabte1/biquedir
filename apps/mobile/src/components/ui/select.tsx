@@ -1,9 +1,12 @@
 import { View, ViewStyle } from "react-native";
 import { Index as Menu, MenuItemtype, MenuSearchConfig } from "../common/menu";
-import { Text } from "./text";
-import { ErrorMessage } from "./text-inputs";
+import { ErrorMessage, textInputMode } from "./text-inputs";
 import { ChevronDown } from "lucide-react-native";
-import { List, useTheme } from "react-native-paper";
+import {
+  List,
+  TextInput as PaperTextInput,
+  useTheme,
+} from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { StyleSheet } from "react-native";
 import { ReactElement } from "react";
@@ -17,13 +20,13 @@ type SelectProps = {
   errorMessage?: string;
   disabled?: boolean;
   showLabel?: boolean;
+  mode?: textInputMode;
   menuSearch?: MenuSearchConfig;
   menuShowCloseIcon?: boolean;
   loading?: {
     value?: boolean;
     placeholder?: string;
   };
-  labelStyle?: string;
   style?: ViewStyle;
   containerStyle?: ViewStyle;
   icon?: {
@@ -42,87 +45,110 @@ export const Select = ({
   errorMessage,
   disabled,
   showLabel = true,
+  mode = textInputMode.OUTLINE,
   menuSearch,
   menuShowCloseIcon = true,
   loading = {
     value: false,
     placeholder: undefined,
   },
-  labelStyle,
   style,
   containerStyle,
   icon,
 }: SelectProps) => {
   const { colors } = useTheme();
+  const isElementValue =
+    typeof value !== "undefined" && typeof value !== "string";
+
   return (
-    <View className="mb-3">
-      {showLabel && (
-        <Text
-          className={`font-semibold capitalize ${labelStyle}`}
-          style={{
-            color: colors.inverseSurface,
-            fontSize: scale(12),
-            fontFamily: "PlusJakartaSans",
-          }}
-        >
-          {label}
-        </Text>
-      )}
+    <View className="mb-3" style={StyleSheet.flatten(containerStyle)}>
       <View
-        className="flex-row items-center justify-center"
+        className="w-full"
         style={{
-          width: "100%" as unknown as number,
-          borderBottomColor: useTheme().colors.outline,
           ...(StyleSheet.flatten(style) || {}),
         }}
       >
-        <View
-          className="flex-1"
-          style={{
-            borderColor: colors.inverseSurface,
-            borderBottomWidth: 0.5,
-            ...(StyleSheet.flatten(containerStyle) || {}),
-          }}
-        >
-          <Menu
-            items={data}
-            headerTitle={headerTitle ?? ""}
-            disabled={disabled}
-            search={menuSearch}
-            showCloseIcon={menuShowCloseIcon}
-            style={{ width: "100%" }}
-            icon={
-              <View pointerEvents="none">
+        <Menu
+          items={data}
+          headerTitle={headerTitle ?? ""}
+          disabled={disabled}
+          search={menuSearch}
+          showCloseIcon={menuShowCloseIcon}
+          style={{ width: "100%" }}
+          icon={
+            <View pointerEvents="none">
+              {isElementValue ? (
                 <List.Item
-                  title={
-                    loading?.value ? loading?.placeholder : value || placeholder
+                  title={value}
+                  right={() =>
+                    icon?.elt ?? (
+                      <ChevronDown
+                        size={scale(icon?.size ?? 20)}
+                        color={icon?.color ?? colors.onSurfaceVariant}
+                        strokeWidth={1}
+                      />
+                    )
                   }
-                  right={() => (
-                    <View className="justify-center">
-                      {icon?.elt ?? (
-                        <ChevronDown
-                          size={icon?.size ?? 20}
-                          color={icon?.color ?? colors.inverseSurface}
-                          strokeWidth={1}
-                        />
-                      )}
-                    </View>
-                  )}
+                />
+              ) : (
+                <PaperTextInput
+                  mode={mode}
+                  label={showLabel ? label : undefined}
+                  placeholder={
+                    loading?.value ? loading.placeholder : placeholder
+                  }
+                  value={loading?.value ? "" : value ?? ""}
+                  editable={false}
+                  disabled={disabled}
+                  error={Boolean(errorMessage)}
+                  dense
+                  underlineColor={colors.onSurfaceVariant}
+                  theme={{
+                    colors: { onSurfaceVariant: colors.inverseSurface },
+                  }}
                   style={{
-                    paddingVertical: 8,
-                    paddingHorizontal: 4,
+                    fontSize: scale(13),
+                    width: "100%",
+                    backgroundColor: "transparent",
+                    marginTop: 10,
+                    paddingHorizontal: 0,
                   }}
                   contentStyle={{
-                    paddingLeft: 0,
+                    height: 45,
+                    paddingVertical: 0,
+                    fontSize: scale(14),
                   }}
+                  outlineStyle={
+                    mode === textInputMode.OUTLINE
+                      ? {
+                          borderRadius: 16,
+                          borderWidth: 1,
+                          height: 50,
+                        }
+                      : undefined
+                  }
+                  textColor={colors.onSurface}
+                  right={
+                    <PaperTextInput.Icon
+                      icon={() =>
+                        icon?.elt ?? (
+                          <ChevronDown
+                            size={scale(icon?.size ?? 20)}
+                            color={icon?.color ?? colors.onSurfaceVariant}
+                            strokeWidth={1}
+                          />
+                        )
+                      }
+                    />
+                  }
                 />
-              </View>
-            }
-          />
-        </View>
+              )}
+            </View>
+          }
+        />
       </View>
       {errorMessage ? (
-        <View className="mt-3">
+        <View>
           <ErrorMessage message={errorMessage} show={true} />
         </View>
       ) : null}

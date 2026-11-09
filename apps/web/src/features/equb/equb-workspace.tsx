@@ -7,6 +7,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
 import { formatDate } from "../../components/ui/format";
 import { CycleParticipants } from "./cycle-participants";
+import { CycleSavings } from "./cycle-savings";
 import { CycleExpenses } from "./cycle-expenses";
 import { CycleIncome } from "./cycle-income";
 import { CycleConfiguration, CycleRules } from "./cycle-configuration";
@@ -207,7 +208,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   };
   
   const handleFulfillmentConfirm = async (data: {
-    paymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY";
+    paymentMethod: "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
     reference?: string;
     evidence?: string;
     notes?: string;
@@ -233,7 +234,8 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   const viewTitle = isCreate ? "Create cycle"
     : view === "configuration" ? "Setup"
     : view === "participants" ? "Members"
-    : view === "payouts" ? "Payouts"
+    : view === "savings" ? "Collections"
+    : view === "payouts" ? "Draw"
     : view === "expenses" ? "Expenses"
     : view === "income" ? "Income"
     : "Overview";
@@ -291,6 +293,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       </> : !error && <Notice>You don't have access to this cycle.</Notice> : (!can("EQUB_CYCLE_READ") ? <Notice>You don't have access to cycle records. Contact your administrator.</Notice> : cyclesFailed ? <Notice>Cycle records couldn't be loaded. Use Try again above to refresh this view.</Notice> : <CycleList cycles={cycles.items} selectedTab={cycleStatus} tabHref={tab => equbPath(tenantId, "cycles", selected.equbWorkspaceId, undefined, tab)} cycleHref={item => href("cycles", item.equbCycleId)} />))}
 
       {view === "participants" && (cycle && can("EQUB_PARTICIPATION_READ") ? <CycleParticipants key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} refresh={load} /> : <EmptyState title={cycle ? "Member access unavailable" : "Choose a cycle"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View cycles</a>}>{cycle ? "Contact your administrator for access to this cycle's members." : "Members belong to a cycle. Open a cycle from the cycle list to view its roster."}</EmptyState>)}
+      {view === "savings" && (cycle && can("EQUB_SAVING_READ") ? <CycleSavings key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} /> : <EmptyState title={cycle ? "Savings access unavailable" : "Choose a cycle"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View cycles</a>}>{cycle ? "Ask your administrator for access to this cycle's savings." : "Savings belong to a cycle. Open a cycle from the cycle list to track its savings."}</EmptyState>)}
       {view === "payouts" && cycle && (() => {
         const totalRounds = cycleOverview?.participants.positions;
         const payoutRound = currentPayout ? (currentPayout.status === "FULFILLED" ? currentPayout.period + 1 : currentPayout.period) : 1;

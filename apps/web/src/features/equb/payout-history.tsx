@@ -24,17 +24,14 @@ interface PayoutHistoryProps {
 export function PayoutHistory({ records, currency }: PayoutHistoryProps) {
   if (!records || records.length === 0) {
     return (
-      <SectionCard title="Payout History">
+      <SectionCard title="Past draws">
         <Notice>No previous payouts recorded yet.</Notice>
       </SectionCard>
     );
   }
 
   return (
-    <SectionCard 
-      title="Payout History" 
-
-    >
+    <SectionCard title="Past draws">
       <div className="payout-history-table">
         <table>
           <thead>

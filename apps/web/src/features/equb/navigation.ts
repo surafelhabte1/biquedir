@@ -16,7 +16,8 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
       ({ label, href: equbPath(tenantId, view, workspaceId, cycleId), icon, group });
     return [
       link("cycles", "Overview", "dashboard", "Operations"),
-      link("payouts", "Payouts", "payout", "Operations"),
+      link("savings", "Collections", "payments", "Operations"),
+      link("payouts", "Draw", "payout", "Operations"),
       link("income", "Income", "income", "Operations"),
       link("expenses", "Expenses", "expense", "Operations"),
       link("configuration", "Setup", "settings", "Manage"),

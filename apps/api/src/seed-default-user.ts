@@ -60,6 +60,10 @@ const permissions = [
     "Read cycle-scoped EQUB participation positions.",
   ],
   [
+    "EQUB_SAVING_READ",
+    "Read EQUB cycle saving schedules, recorded savings, and member payment requests.",
+  ],
+  [
     "PERSON_READ",
     "Read and look up tenant-scoped Person identities through SHARED authority.",
   ],
@@ -120,6 +124,10 @@ const tenantAdminPermissions = [
     "Activate a configured EQUB cycle after authoritative readiness checks.",
   ],
   [
+    "EQUB_SAVING_RECORD",
+    "Record EQUB member savings, mark missed rounds, and review member payment requests.",
+  ],
+  [
     "PERSON_CREATE",
     "Create tenant-scoped Person identities through SHARED authority; grants no product or account authority.",
   ],
@@ -150,11 +158,15 @@ const equbRules = {
   frequencyCode: "MONTHLY",
   allowMultiplePositions: false,
   selectionMethod: "ROTATION",
-  paymentMethods: ["CASH"],
+  paymentMethods: ["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"],
   meetingDay: "SATURDAY",
   meetingTime: "15:00",
   venue: "Local Demo Hall",
   memberCapacity: people.length,
+  // Gives the Collections page a penalty rule to suggest from.
+  penaltyType: "PERCENT",
+  penaltyValue: "10",
+  penaltyGraceDays: 5,
 } satisfies Prisma.InputJsonValue;
 
 if (!email || !password || !directUrl) {
@@ -553,8 +565,37 @@ try {
 
     const snapshot = await tx.equbCycleRuleSnapshot.findFirst({
       where: { equbCycleId: equbCycle.equbCycleId, versionNo: 1 },
-      select: { cycleRuleSnapshotId: true },
+      select: { cycleRuleSnapshotId: true, rulePayload: true },
     });
+    if (snapshot) {
+      // Rule versions are immutable, so when the seeded rule set gains new settings we
+      // append a version instead. Only a draft cycle accepts one, which is the demo's state
+      // before the collections block below marks it ready.
+      const latest = await tx.equbCycleRuleSnapshot.findFirst({
+        where: { equbCycleId: equbCycle.equbCycleId },
+        orderBy: { versionNo: "desc" },
+        select: { versionNo: true, rulePayload: true },
+      });
+      const saved = latest?.rulePayload as Record<string, unknown> | null;
+      if (
+        latest
+        && equbCycle.lifecycleStatus === "DRAFT"
+        && (!saved || saved.penaltyType === undefined)
+      ) {
+        await tx.equbCycleRuleSnapshot.create({
+          data: {
+            tenantId: tenant.tenantId,
+            equbCycleId: equbCycle.equbCycleId,
+            versionNo: latest.versionNo + 1,
+            contributionAmount: "500",
+            currency: "ETB",
+            frequencyCode: "MONTHLY",
+            selectionMethod: "ROTATION",
+            rulePayload: equbRules,
+          },
+        });
+      }
+    }
     if (!snapshot) {
       if (equbCycle.lifecycleStatus !== "DRAFT") {
         throw new Error(
@@ -602,6 +643,178 @@ try {
         throw new Error(
           `EQUB participation number ${participationNo} is not active.`,
         );
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // Collections demo data: a ready cycle with saving rounds and a spread of
+    // states so the matrix shows Paid, Partial, Missed and Pending cells, plus
+    // a penalty and a member payment request waiting for approval.
+    // ---------------------------------------------------------------------
+    if (equbCycle.lifecycleStatus === "DRAFT") {
+      await tx.equbCycle.update({
+        where: { equbCycleId: equbCycle.equbCycleId },
+        data: { lifecycleStatus: "READY" },
+      });
+      equbCycle = { ...equbCycle, lifecycleStatus: "READY" };
+    }
+
+    const seededRounds = await tx.equbContributionScheduleItem.count({
+      where: { tenantId: tenant.tenantId, equbCycleId: equbCycle.equbCycleId },
+    });
+    if (seededRounds === 0) {
+      const positions = await tx.equbCycleParticipation.findMany({
+        where: {
+          tenantId: tenant.tenantId,
+          equbCycleId: equbCycle.equbCycleId,
+          currentStatus: "ACTIVE",
+        },
+        orderBy: { participationNo: "asc" },
+        select: { cycleParticipationId: true, participationNo: true, personId: true },
+      });
+      const savingPerRound = "500";
+      const cycleStart = new Date("2024-01-01T00:00:00.000Z");
+      // One round per position, a month apart, matching the cycle's MONTHLY rule.
+      const rounds: Array<{ participationNo: number; roundNo: number; obligationId: string; identityId: string }> = [];
+      for (const position of positions) {
+        for (let roundNo = 1; roundNo <= positions.length; roundNo += 1) {
+          const dueDate = new Date(cycleStart);
+          dueDate.setUTCDate(dueDate.getUTCDate() + (roundNo - 1) * 30);
+          const identity = await tx.financeObligationIdentity.create({
+            data: { tenantId: tenant.tenantId, domain: "EQUB", obligationType: "EQUB_SAVING", status: "ACTIVE" },
+            select: { obligationIdentityId: true },
+          });
+          const item = await tx.equbContributionScheduleItem.create({
+            data: {
+              obligationIdentityId: identity.obligationIdentityId,
+              tenantId: tenant.tenantId,
+              cycleParticipationId: position.cycleParticipationId,
+              equbCycleId: equbCycle.equbCycleId,
+              dueSessionNo: roundNo,
+              dueDate,
+              amount: savingPerRound,
+              currency: "ETB",
+              status: "PENDING",
+            },
+            select: { equbObligationId: true },
+          });
+          rounds.push({
+            participationNo: position.participationNo,
+            roundNo,
+            obligationId: item.equbObligationId,
+            identityId: identity.obligationIdentityId,
+          });
+        }
+      }
+
+      const positionByNo = new Map(positions.map((row) => [row.participationNo, row]));
+      const findRound = (participationNo: number, roundNo: number) =>
+        rounds.find((row) => row.participationNo === participationNo && row.roundNo === roundNo);
+
+      /** Record a settled or partial saving the same way the Collections page would. */
+      const recordSaving = async (participationNo: number, roundNo: number, amount: string) => {
+        const round = findRound(participationNo, roundNo);
+        const position = positionByNo.get(participationNo);
+        if (!round || !position) return;
+        const payment = await tx.financePayment.create({
+          data: {
+            tenantId: tenant.tenantId,
+            payerPersonId: position.personId,
+            amount,
+            currency: "ETB",
+            paymentMethod: "CASH",
+            paidAt: new Date("2024-01-05T09:00:00.000Z"),
+            externalReference: `DEMO-R${roundNo}-P${participationNo}`,
+            status: "RECORDED",
+            recordedByUserId: platformUser.userId,
+          },
+          select: { paymentId: true },
+        });
+        await tx.financePaymentAllocation.create({
+          data: {
+            tenantId: tenant.tenantId,
+            paymentId: payment.paymentId,
+            obligationIdentityId: round.identityId,
+            allocatedAmount: amount,
+          },
+        });
+        await tx.equbContributionScheduleItem.update({
+          where: { equbObligationId: round.obligationId },
+          data: { status: amount === savingPerRound ? "PAID" : "PARTIALLY_PAID" },
+        });
+      };
+
+      const markMissed = async (participationNo: number, roundNo: number) => {
+        const round = findRound(participationNo, roundNo);
+        if (!round) return;
+        await tx.equbContributionScheduleItem.update({
+          where: { equbObligationId: round.obligationId },
+          data: { status: "MISSED" },
+        });
+      };
+
+      // Round 1 is fully collected and round 2 carries a miss, while the final round is
+      // left open on purpose: it is the round being collected now, so two positions show
+      // Add and the third shows In review because that member reported their payment.
+      for (const position of positions) await recordSaving(position.participationNo, 1, savingPerRound);
+      if (positions.length >= 2) {
+        await recordSaving(1, 2, savingPerRound);
+        await markMissed(2, 2);
+      }
+      if (positions.length >= 3) {
+        await recordSaving(3, 2, savingPerRound);
+      }
+
+      // A penalty on the missed round, priced by the cycle's own 10% rule.
+      const missedRound = findRound(2, 2);
+      if (missedRound) {
+        const penaltyIdentity = await tx.financeObligationIdentity.create({
+          data: { tenantId: tenant.tenantId, domain: "EQUB", obligationType: "EQUB_SAVING_PENALTY", status: "ACTIVE" },
+          select: { obligationIdentityId: true },
+        });
+        const alreadyPenalised = await tx.equbSavingPenalty.count({
+          where: { tenantId: tenant.tenantId, equbObligationId: missedRound.obligationId },
+        });
+        if (alreadyPenalised === 0) {
+          await tx.equbSavingPenalty.create({
+            data: {
+              obligationIdentityId: penaltyIdentity.obligationIdentityId,
+              tenantId: tenant.tenantId,
+              equbCycleId: equbCycle.equbCycleId,
+              cycleParticipationId: positionByNo.get(2)!.cycleParticipationId,
+              equbObligationId: missedRound.obligationId,
+              amount: "50",
+              currency: "ETB",
+              reason: "Missed the round without notice",
+              status: "OUTSTANDING",
+              createdByUserId: platformUser.userId,
+            },
+          });
+        }
+      }
+
+      // A member-reported payment sitting in the Approvals tab.
+      const pendingRound = findRound(2, 3);
+      const pendingPosition = positionByNo.get(2);
+      if (pendingRound && pendingPosition) {
+        await tx.equbSavingPaymentRequest.create({
+          data: {
+            tenantId: tenant.tenantId,
+            equbCycleId: equbCycle.equbCycleId,
+            cycleParticipationId: pendingPosition.cycleParticipationId,
+            submittedByPersonId: pendingPosition.personId,
+            amount: savingPerRound,
+            currency: "ETB",
+            paymentMethod: "MOBILE_TRANSFER",
+            paidAt: new Date("2024-03-02T10:30:00.000Z"),
+            externalReference: "TELEBIRR-DEMO-0001",
+            memberNote: "Sent from my mobile money account.",
+            allocationsJson: [
+              { obligationId: pendingRound.obligationId, amount: savingPerRound, roundNo: 3 },
+            ] as unknown as Prisma.InputJsonValue,
+            status: "PENDING",
+          },
+        });
       }
     }
 
@@ -1017,7 +1230,8 @@ try {
         permissions: [
           ...permissions.filter(([code]) => code.startsWith(`${productCode}_`) || code === "PERSON_READ"),
           ...productTenantAdminPermissions.filter(([code]) =>
-            code === "PERSON_CREATE" || code === "EDIR_MEMBERSHIP_CREATE" || code === "EQUB_PARTICIPATION_CREATE",
+            code === "PERSON_CREATE" || code === "EDIR_MEMBERSHIP_CREATE"
+            || code === "EQUB_PARTICIPATION_CREATE" || code === "EQUB_SAVING_RECORD",
           ),
           ...chairpersonPermissions.filter(([code]) => code === "TENANT_SETTINGS_READ"),
         ],
@@ -1025,9 +1239,14 @@ try {
       {
         code: "COLLECTOR",
         name: "Collector",
-        permissions: permissions.filter(([code]) =>
-          code === "PERSON_READ" || code === "EQUB_WORKSPACE_READ" || code === "EQUB_CYCLE_READ" || code === "EQUB_PARTICIPATION_READ",
-        ),
+        permissions: [
+          ...permissions.filter(([code]) =>
+            code === "PERSON_READ" || code === "EQUB_WORKSPACE_READ" || code === "EQUB_CYCLE_READ"
+            || code === "EQUB_PARTICIPATION_READ" || code === "EQUB_SAVING_READ",
+          ),
+          // Collecting savings is the Collector's core duty.
+          ...productTenantAdminPermissions.filter(([code]) => code === "EQUB_SAVING_RECORD"),
+        ],
       },
     ] as const;
     for (const definition of operationalRoleDefinitions) {
