@@ -1,153 +1,322 @@
-import { useState } from "react";
-import { View } from "react-native";
-import { useTheme } from "react-native-paper";
-import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { fetch } from "expo/fetch";
 import { router } from "expo-router";
-import { ArrowLeft, CheckCircle2 } from "lucide-react-native";
+import { ArrowLeft } from "lucide-react-native";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import Button from "@/src/components/ui/button";
-import { Text } from "@/src/components/ui/text";
-import { textInputMode, TextInput } from "@/src/components/ui/text-inputs";
-import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
-import { forgetPasswordForm, forgetPasswordSchema } from "@/schema";
-import { requestPasswordReset } from "@/lib/auth/auth-client";
-import Toast from "@/src/utils/toast";
+import { API_ENDPOINT } from "@/constants/constants";
+import Button, { buttonMode } from "@/src/components/ui/button";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
+import {
+  credentialOtpRequestSchema,
+  credentialOtpVerifySchema,
+  credentialSetupCompleteSchema,
+} from "@/schema";
+import { Text } from "@/src/components/ui/text";
+import {
+  PasswordInput,
+  textInputMode,
+  TextInput,
+  PhoneNumberInput,
+} from "@/src/components/ui/text-inputs";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import Toast from "@/src/utils/toast";
 
-// Expo Router resolves the emailed reset link directly to the reset-password
-// route using the scheme registered in app.json.
-const RESET_PASSWORD_DEEP_LINK = "biquedir://reset-password";
+type CredentialSetupResponse = {
+  message?: string | string[];
+  token?: string;
+};
 
-export default function Index() {
-  const { colors } = useTheme();
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  const {
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<forgetPasswordForm>({
-    resolver: zodResolver(forgetPasswordSchema),
-    defaultValues: { email: "" },
+async function postCredentialSetup(
+  path: string,
+  body: Record<string, string>,
+): Promise<CredentialSetupResponse> {
+  const response = await fetch(`${API_ENDPOINT}/api/credential-setup/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
+  const result = (await response.json()) as CredentialSetupResponse;
 
-  const handleForgetPassword = async (values: forgetPasswordForm) => {
-    setLoading(true);
-    try {
-      const { error } = await requestPasswordReset({
-        email: values.email.trim(),
-        redirectTo: RESET_PASSWORD_DEEP_LINK,
-      });
+  if (!response.ok) {
+    const message = Array.isArray(result.message)
+      ? result.message[0]
+      : result.message;
+    throw new Error(message ?? `Request failed (${response.status}).`);
+  }
 
-      if (error) {
-        Toast.show({
-          type: "error",
-          text1: "Error",
-          text2: error.message ?? "Something went wrong.",
-        });
-        return;
-      }
+  return result;
+}
 
-      // Always show the same success state whether or not the email
-      // matches an account - avoids leaking which emails are registered.
-      setSent(true);
-    } catch (e: any) {
-      Toast.show({
-        type: "error",
-        text1: "Error",
-        text2: e?.message ?? "Something went wrong.",
-      });
-    } finally {
-      setLoading(false);
+type SetupStep = "phone" | "otp" | "password";
+
+export default function ForgetPassword() {
+  const { colors } = useTheme();
+  const [step, setStep] = useState<SetupStep>("phone");
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [token, setToken] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [pending, setPending] = useState(false);
+  const [phoneError, setPhoneError] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [confirmationError, setConfirmationError] = useState("");
+
+  const showError = (error: unknown, fallback: string) => {
+    Toast.show({
+      type: "error",
+      text1: "Couldn't set up your password",
+      text2: error instanceof Error ? error.message : fallback,
+    });
+  };
+
+  const sendOtp = async () => {
+    const parsed = credentialOtpRequestSchema.safeParse({ phone });
+    if (!parsed.success) {
+      setPhoneError(
+        parsed.error.issues[0]?.message ??
+          "Enter a valid registered phone number.",
+      );
+      return;
     }
+
+    setPhoneError("");
+    setPending(true);
+    try {
+      await postCredentialSetup("otp/request", { phone: parsed.data.phone });
+      setPhone(parsed.data.phone);
+      setStep("otp");
+    } catch (error) {
+      showError(error, "Please try requesting a new OTP.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const verifyOtp = async () => {
+    const parsed = credentialOtpVerifySchema.safeParse({ phone, code });
+    if (!parsed.success) {
+      setCodeError(
+        parsed.error.issues[0]?.message ?? "Enter the six-digit OTP.",
+      );
+      return;
+    }
+
+    setCodeError("");
+    setPending(true);
+    try {
+      const result = await postCredentialSetup("otp/verify", parsed.data);
+      if (!result.token) {
+        throw new Error(
+          "Phone verification did not complete. Request a new OTP.",
+        );
+      }
+      setToken(result.token);
+      setStep("password");
+    } catch (error) {
+      showError(error, "Check the OTP and try again.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const savePassword = async () => {
+    setPasswordError("");
+    setConfirmationError("");
+    if (password !== confirmation) {
+      setConfirmationError("Passwords do not match.");
+      return;
+    }
+
+    const parsed = credentialSetupCompleteSchema.safeParse({
+      phone,
+      token,
+      password,
+    });
+    if (!parsed.success) {
+      setPasswordError(
+        parsed.error.issues[0]?.message ??
+          "Review your password and try again.",
+      );
+      return;
+    }
+
+    setPending(true);
+    try {
+      await postCredentialSetup("password", parsed.data);
+      Toast.show({
+        type: "success",
+        text1: "Password saved",
+        text2: "You can now sign in with your phone number.",
+      });
+      router.replace("/(auth)/login");
+    } catch (error) {
+      showError(error, "Please try saving your password again.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const changePhone = () => {
+    setStep("phone");
+    setCode("");
+    setToken("");
+    setCodeError("");
+    setPhoneError("");
   };
 
   return (
     <AuthScreen
-      eyebrow={sent ? "RESET LINK SENT" : "ACCOUNT RECOVERY"}
-      title={sent ? "Check your email" : "Forgot your password?"}
+      eyebrow={
+        step === "phone"
+          ? "PHONE VERIFICATION"
+          : step === "otp"
+            ? "VERIFY YOUR PHONE"
+            : "CREATE YOUR PASSWORD"
+      }
+      title="Set up your password"
       description={
-        sent
-          ? "If an account exists for that email, we’ve sent a link to reset your password."
-          : "Enter your email address and we’ll send you a link to reset your password."
+        step === "phone"
+          ? "Enter the phone number registered by your organization administrator."
+          : step === "otp"
+            ? `Enter the six-digit code sent to ${phone}.`
+            : "Choose a password with at least 8 characters, including an uppercase letter, a number, and a special character."
       }
     >
-      {sent ? (
-        <View
-          style={{
-            alignSelf: "flex-start",
-            backgroundColor: colors.primaryContainer,
-            borderRadius: 999,
-            padding: 12,
-            marginBottom: 18,
-          }}
-        >
-          <CheckCircle2
-            size={scale(24)}
-            color={colors.onPrimaryContainer}
-          />
-        </View>
-      ) : (
+      {step === "phone" && (
         <>
-          <Controller
-            control={control}
-            name="email"
-            render={({ field }) => (
-              <TextInput
-                keyboardType="email-address"
-                style={{ marginTop: 0, marginBottom: 0 }}
-                value={field.value}
-                onChangeText={field.onChange}
-                error={!!errors.email}
-                errorMessage={errors?.email?.message}
-                label="Email address"
-                mode={textInputMode.OUTLINE}
-                outlineStyle={{
-                  borderRadius: 7,
-                  borderColor: colors.onSurfaceVariant,
-                }}
-              />
-            )}
+          <PhoneNumberInput
+            keyboardType="phone-pad"
+            value={phone}
+            onChangeText={(value) => {
+              setPhone(value);
+              setPhoneError("");
+            }}
+            error={!!phoneError}
+            errorMessage={phoneError}
+            label="Registered phone number"
+            placeholder="09XXXXXXXX or +2519XXXXXXXX"
+            mode={textInputMode.OUTLINE}
+            style={{ marginTop: 0, marginBottom: 0 }}
+            outlineStyle={{
+              borderRadius: 7,
+              borderColor: colors.onSurfaceVariant,
+            }}
+            autoFocus
           />
           <Button
-            title={loading ? "Sending..." : "Send reset link"}
-            onPress={handleSubmit(handleForgetPassword)}
-            loading={loading}
-            style={{
-              marginTop: 20,
-              marginBottom: 0,
-              borderRadius: 7,
-              backgroundColor: colors.primary,
-            }}
-            contentStyle={{ height: 48 }}
-            labelStyle={{
-              lineHeight: scale(21),
-              fontSize: scale(15),
-              fontFamily: "PlusJakartaSansSemiBold",
-            }}
+            title={pending ? "Sending OTP..." : "Send OTP"}
+            onPress={() => void sendOtp()}
+            loading={pending}
+            disabled={pending}
+            style={styles.primaryButton}
+            contentStyle={styles.buttonContent}
+            labelStyle={styles.buttonLabel}
           />
         </>
       )}
 
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: 6,
-          marginTop: 20,
-        }}
-      >
-        <ArrowLeft size={scale(14)} color={colors.onSurfaceVariant} />
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text
-            style={{
-              color: colors.onSurfaceVariant,
-              fontFamily: "PlusJakartaSansSemiBold",
-              fontSize: scale(13),
+      {step === "otp" && (
+        <>
+          <TextInput
+            keyboardType="number-pad"
+            value={code}
+            onChangeText={(value) => {
+              setCode(value.replace(/\D/g, "").slice(0, 6));
+              setCodeError("");
             }}
+            error={!!codeError}
+            errorMessage={codeError}
+            label="One-time password"
+            placeholder="Enter 6-digit code"
+            maxLength={6}
+            mode={textInputMode.OUTLINE}
+            style={{ marginTop: 0, marginBottom: 0 }}
+            outlineStyle={{
+              borderRadius: 7,
+              borderColor: colors.onSurfaceVariant,
+            }}
+          />
+          <Button
+            title={pending ? "Verifying..." : "Verify phone"}
+            onPress={() => void verifyOtp()}
+            loading={pending}
+            disabled={pending}
+            style={styles.primaryButton}
+            contentStyle={styles.buttonContent}
+            labelStyle={styles.buttonLabel}
+          />
+          <Button
+            title="Change phone number"
+            onPress={changePhone}
+            disabled={pending}
+            mode={buttonMode.TEXT}
+            tranparent
+            style={styles.secondaryButton}
+            contentStyle={styles.secondaryButtonContent}
+            textColor={colors.primary}
+            labelStyle={styles.secondaryButtonLabel}
+          />
+        </>
+      )}
+
+      {step === "password" && (
+        <>
+          <PasswordInput
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value);
+              setPasswordError("");
+            }}
+            error={!!passwordError}
+            errorMessage={passwordError}
+            label="Create password"
+            placeholder="Create password"
+            maxLength={128}
+            mode={textInputMode.OUTLINE}
+            style={{ marginTop: 0, marginBottom: 16 }}
+            outlineStyle={{
+              borderRadius: 7,
+              borderColor: colors.onSurfaceVariant,
+            }}
+          />
+          <PasswordInput
+            value={confirmation}
+            onChangeText={(value) => {
+              setConfirmation(value);
+              setConfirmationError("");
+            }}
+            error={!!confirmationError}
+            errorMessage={confirmationError}
+            label="Confirm password"
+            maxLength={128}
+            mode={textInputMode.OUTLINE}
+            style={{ marginTop: 0, marginBottom: 0 }}
+            outlineStyle={{
+              borderRadius: 7,
+              borderColor: colors.onSurfaceVariant,
+            }}
+          />
+          <Button
+            title={pending ? "Saving password..." : "Save password"}
+            onPress={() => void savePassword()}
+            loading={pending}
+            disabled={pending}
+            style={styles.primaryButton}
+            contentStyle={styles.buttonContent}
+            labelStyle={styles.buttonLabel}
+          />
+        </>
+      )}
+
+      <View style={styles.backLink}>
+        <ArrowLeft size={scale(14)} color={colors.onSurfaceVariant} />
+        <TouchableOpacity onPress={() => router.replace("/(auth)/login")}>
+          <Text
+            style={[styles.backLinkText, { color: colors.onSurfaceVariant }]}
           >
             Back to sign in
           </Text>
@@ -156,3 +325,41 @@ export default function Index() {
     </AuthScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  primaryButton: {
+    marginTop: 20,
+    marginBottom: 0,
+    borderRadius: 7,
+  },
+  buttonContent: {
+    height: 48,
+  },
+  buttonLabel: {
+    lineHeight: scale(21),
+    fontSize: scale(15),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  secondaryButton: {
+    marginTop: 8,
+    marginBottom: 0,
+  },
+  secondaryButtonContent: {
+    height: 40,
+  },
+  secondaryButtonLabel: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  backLink: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 20,
+  },
+  backLinkText: {
+    fontFamily: "PlusJakartaSansSemiBold",
+    fontSize: scale(13),
+  },
+});

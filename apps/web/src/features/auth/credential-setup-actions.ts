@@ -10,12 +10,12 @@ async function request(path: string, body: unknown) {
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });
-    const result = await response.json().catch(() => null) as { message?: string | string[]; demoCode?: string; token?: string } | null;
+    const result = await response.json().catch(() => null) as { message?: string | string[]; token?: string } | null;
     if (!response.ok) {
       const message = Array.isArray(result?.message) ? result?.message[0] : result?.message;
       return { ok: false as const, message: message || "We couldn't complete this step. Check your details and try again." };
     }
-    return { ok: true as const, demoCode: result?.demoCode, token: result?.token };
+    return { ok: true as const, token: result?.token };
   } catch {
     return { ok: false as const, message: "The credential setup service is unavailable. Please try again." };
   }
