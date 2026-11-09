@@ -34,6 +34,8 @@ const config: NextConfig = {
       { source: "/api/equb/:path*", destination: `${apiOrigin.origin}/api/equb/:path*` },
       { source: "/api/platform/tenants/:tenantId/settings", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/settings` },
       { source: "/api/platform/tenants/:tenantId/persons/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/persons/:path*` },
+      // Evidence uploads and downloads are made straight from the browser.
+      { source: "/api/platform/tenants/:tenantId/files/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/files/:path*` },
     ];
   },
 };

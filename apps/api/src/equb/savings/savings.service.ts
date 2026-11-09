@@ -196,43 +196,111 @@ export class EqubSavingsService {
         `These positions are not fully shared out yet: ${broken.map((row) => row.participationNo).join(", ")}. Each position's shares must add up to one full saving.`,
       );
 
-    const roundCount = positions.length;
+    // One round is opened at a time, so a collector only ever sees rounds they
+    // have actually started collecting. A cycle cannot hold more rounds than
+    // positions, since each position wins exactly one round.
+    const roundCapacity = positions.length;
+    const highest = await tx.equbContributionScheduleItem.aggregate({
+      where: { tenantId: tenant, equbCycleId: cycleId },
+      _max: { dueSessionNo: true },
+    });
+    const round = (highest._max.dueSessionNo ?? 0) + 1;
+    if (round > roundCapacity)
+      throw new ConflictException(
+        `This cycle runs for ${roundCapacity} round${roundCapacity === 1 ? "" : "s"}, one for each position, and they are all open.`,
+      );
+
     const amount = new Prisma.Decimal(rules.contributionAmount);
     const interval = this.intervalDays(rules);
     const start = startsOn ? new Date(startsOn) : new Date();
-    let created = 0;
+    const due = new Date(start);
+    due.setUTCDate(due.getUTCDate() + (round - 1) * interval);
 
+    let created = 0;
     for (const position of positions) {
-      const existing = await tx.equbContributionScheduleItem.findMany({
-        where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: position.cycleParticipationId },
-        select: { dueSessionNo: true },
+      const identity = await tx.financeObligationIdentity.create({
+        data: { tenantId: tenant, domain: "EQUB", obligationType: "EQUB_SAVING", status: "ACTIVE" },
+        select: { obligationIdentityId: true },
       });
-      const have = new Set(existing.map((row) => row.dueSessionNo));
-      for (let round = 1; round <= roundCount; round += 1) {
-        if (have.has(round)) continue;
-        const due = new Date(start);
-        due.setUTCDate(due.getUTCDate() + (round - 1) * interval);
-        const identity = await tx.financeObligationIdentity.create({
-          data: { tenantId: tenant, domain: "EQUB", obligationType: "EQUB_SAVING", status: "ACTIVE" },
-          select: { obligationIdentityId: true },
-        });
-        await tx.equbContributionScheduleItem.create({
-          data: {
-            obligationIdentityId: identity.obligationIdentityId,
-            tenantId: tenant,
-            cycleParticipationId: position.cycleParticipationId,
-            equbCycleId: cycleId,
-            dueSessionNo: round,
-            dueDate: due,
-            amount,
-            currency: rules.currency,
-            status: "PENDING",
-          },
-        });
-        created += 1;
-      }
+      await tx.equbContributionScheduleItem.create({
+        data: {
+          obligationIdentityId: identity.obligationIdentityId,
+          tenantId: tenant,
+          cycleParticipationId: position.cycleParticipationId,
+          equbCycleId: cycleId,
+          dueSessionNo: round,
+          dueDate: due,
+          amount,
+          currency: rules.currency,
+          status: "PENDING",
+        },
+      });
+      created += 1;
     }
-    return { created, roundCount };
+    return { created, round, roundCapacity };
+  }
+
+  /**
+   * Removes a round opened by mistake. Only money already recorded blocks it, and
+   * only the newest round can go, which keeps round numbers contiguous so nothing
+   * a member has already seen gets renumbered underneath them.
+   */
+  removeRound(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, roundNo: string) {
+    return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
+      const round = Number(roundNo);
+      if (!Number.isInteger(round) || round < 1) throw new BadRequestException("Invalid round.");
+      await this.cycleRules(tx, tenant, workspaceId, cycleId);
+
+      const highest = await tx.equbContributionScheduleItem.aggregate({
+        where: { tenantId: tenant, equbCycleId: cycleId },
+        _max: { dueSessionNo: true },
+      });
+      if (highest._max.dueSessionNo !== round)
+        throw new ConflictException(
+          `Only the newest round can be removed, which is round ${highest._max.dueSessionNo}.`,
+        );
+
+      const items = await tx.equbContributionScheduleItem.findMany({
+        where: { tenantId: tenant, equbCycleId: cycleId, dueSessionNo: round },
+        select: { equbObligationId: true, obligationIdentityId: true },
+      });
+      if (!items.length) throw new NotFoundException();
+
+      const identityIds = items.map((row) => row.obligationIdentityId);
+      const recorded = await tx.$queryRaw<Array<{ total: string }>>`
+        SELECT COALESCE(sum(a.allocated_amount), 0)::text AS total
+        FROM finance.payment_allocation a
+        JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+        WHERE a.tenant_id = ${tenant}::uuid
+          AND a.obligation_identity_id = ANY(${identityIds}::uuid[]) AND ${ACTIVE_PAYMENT}`;
+      if (new Prisma.Decimal(recorded[0]?.total ?? 0).greaterThan(0))
+        throw new ConflictException("Money is already recorded against this round, so it cannot be removed.");
+
+      // A member's reported payment is their record, so removing the round would destroy
+      // it. The round only goes while every member in it is still unpaid.
+      const obligationIds = items.map((row) => row.equbObligationId);
+      const reported = await tx.$queryRaw<Array<{ total: number }>>`
+        SELECT count(DISTINCT r.request_id)::int AS total
+        FROM equb.saving_payment_request r
+        CROSS JOIN LATERAL jsonb_array_elements(r.allocations_json) alloc
+        WHERE r.tenant_id = ${tenant}::uuid AND r.equb_cycle_id = ${cycleId}::uuid
+          AND r.status = 'PENDING' AND alloc->>'obligationId' = ANY(${obligationIds}::text[])`;
+      if ((reported[0]?.total ?? 0) > 0)
+        throw new ConflictException(
+          "A member has reported a payment for this round and it is still awaiting approval, so the round cannot be removed. Decide on that report first.",
+        );
+
+      // Penalties hang off the round, so they go with it.
+      await tx.equbSavingPenalty.deleteMany({
+        where: { tenantId: tenant, equbObligationId: { in: obligationIds } },
+      });
+      await tx.equbContributionScheduleItem.deleteMany({
+        where: { tenantId: tenant, equbCycleId: cycleId, dueSessionNo: round },
+      });
+      await tx.financeObligationIdentity.deleteMany({ where: { obligationIdentityId: { in: identityIds } } });
+      await this.audit(tx, tenant, actor, cycleId, "EQUB_SAVING_ROUND_REMOVED", { round, removed: items.length });
+      return { round, removed: items.length };
+    });
   }
 
   private async syncMissingRounds(
@@ -350,6 +418,184 @@ export class EqubSavingsService {
     if (rules.penaltyType === "FIXED") return rules.penaltyValue;
     const basis = new Prisma.Decimal(roundAmount ?? rules.contributionAmount);
     return basis.mul(new Prisma.Decimal(rules.penaltyValue)).div(100).toDecimalPlaces(4).toString();
+  }
+
+  /** Month name for a monthly cycle, otherwise the due date; bare round when undated. */
+  private roundLabel(roundNo: number, dueDate: string | null, frequencyCode: string) {
+    if (!dueDate) return `Round ${roundNo}`;
+    const date = new Date(`${dueDate}T00:00:00.000Z`);
+    if (["MONTHLY", "BIMONTHLY", "QUARTERLY"].includes(frequencyCode)) {
+      return `${date.toLocaleString("en-US", { month: "long", timeZone: "UTC" })} · Round ${roundNo}`;
+    }
+    return `${date.toLocaleString("en-US", { day: "numeric", month: "short", timeZone: "UTC" })} · Round ${roundNo}`;
+  }
+
+  /**
+   * Rounds grouped with the members who owe them. A member holding several positions
+   * is one entry covering all of them, so the collector takes one payment per person.
+   */
+  rounds(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(headers, tenantId, "EQUB_SAVING_READ", workspaceId, async (tx, tenant) => {
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const rows = await tx.$queryRaw<Array<{
+        roundNo: number | null; dueDate: string | null; personId: string; personName: string | null;
+        cycleParticipationId: string; participationNo: number; obligationId: string;
+        expectedAmount: string; paidAmount: string; penaltyOutstanding: string;
+        paymentMethod: string | null; rawStatus: string; coMemberNames: string | null;
+        hasPendingRequest: boolean;
+      }>>`
+        SELECT si.due_session_no AS "roundNo",
+          si.due_date::text AS "dueDate",
+          cp.person_id AS "personId",
+          COALESCE(NULLIF(p.display_name, ''), concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)) AS "personName",
+          cp.cycle_participation_id AS "cycleParticipationId",
+          cp.participation_no AS "participationNo",
+          si.equb_obligation_id AS "obligationId",
+          si.amount::text AS "expectedAmount",
+          COALESCE(paid.total, 0)::text AS "paidAmount",
+          COALESCE(pen.outstanding, 0)::text AS "penaltyOutstanding",
+          paid.method AS "paymentMethod",
+          si.status AS "rawStatus",
+          co.names AS "coMemberNames",
+          EXISTS (
+            SELECT 1 FROM equb.saving_payment_request r
+            CROSS JOIN LATERAL jsonb_array_elements(r.allocations_json) alloc
+            WHERE r.tenant_id = cp.tenant_id AND r.cycle_participation_id = cp.cycle_participation_id
+              AND r.status = 'PENDING' AND alloc->>'obligationId' = si.equb_obligation_id::text
+          ) AS "hasPendingRequest"
+        FROM equb.contribution_schedule_item si
+        JOIN equb.cycle_participation cp
+          ON cp.cycle_participation_id = si.cycle_participation_id AND cp.tenant_id = si.tenant_id
+        JOIN platform.person p ON p.person_id = cp.person_id AND p.tenant_id = cp.tenant_id
+        LEFT JOIN LATERAL (
+          SELECT sum(a.allocated_amount) AS total,
+            (ARRAY_AGG(pay.payment_method ORDER BY pay.paid_at DESC))[1] AS method
+          FROM finance.payment_allocation a
+          JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+          WHERE a.obligation_identity_id = si.obligation_identity_id AND a.tenant_id = si.tenant_id
+            AND ${ACTIVE_PAYMENT}
+        ) paid ON true
+        LEFT JOIN LATERAL (
+          SELECT sum(sp.amount) - COALESCE(sum((
+            SELECT COALESCE(sum(a2.allocated_amount), 0)
+            FROM finance.payment_allocation a2
+            JOIN finance.payment pay2 ON pay2.payment_id = a2.payment_id AND pay2.tenant_id = a2.tenant_id
+            WHERE a2.obligation_identity_id = sp.obligation_identity_id AND a2.tenant_id = sp.tenant_id
+              AND pay2.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+          )), 0) AS outstanding
+          FROM equb.saving_penalty sp
+          WHERE sp.equb_obligation_id = si.equb_obligation_id AND sp.tenant_id = si.tenant_id
+            AND sp.status <> 'WAIVED'
+        ) pen ON true
+        LEFT JOIN LATERAL (
+          SELECT string_agg(
+            COALESCE(NULLIF(cop.display_name, ''), concat_ws(' ', cop.given_name, cop.father_name)),
+            ', ' ORDER BY ccp.joined_at
+          ) AS names
+          FROM equb.cycle_co_participation ccp
+          JOIN platform.person cop ON cop.person_id = ccp.person_id AND cop.tenant_id = ccp.tenant_id
+          WHERE ccp.primary_participation_id = cp.cycle_participation_id AND ccp.current_status = 'ACTIVE'
+        ) co ON true
+        WHERE si.tenant_id = ${tenant}::uuid AND si.equb_cycle_id = ${cycleId}::uuid
+          AND cp.current_status = 'ACTIVE' AND si.status NOT IN ('CANCELLED','VOID')
+        ORDER BY si.due_session_no ASC NULLS LAST, cp.participation_no ASC`;
+
+      const today = new Date().toISOString().slice(0, 10);
+      const groups = new Map<number, EqubContracts.EqubRoundGroup>();
+      const byMember = new Map<string, EqubContracts.EqubRoundMemberRow>();
+
+      for (const row of rows) {
+        if (row.roundNo === null) continue;
+        let group = groups.get(row.roundNo);
+        if (!group) {
+          group = {
+            roundNo: row.roundNo,
+            dueDate: row.dueDate,
+            label: this.roundLabel(row.roundNo, row.dueDate, rules.frequencyCode),
+            isCurrent: false,
+            canRemove: false,
+            expectedAmount: "0", paidAmount: "0", outstandingAmount: "0",
+            memberCount: 0, settledCount: 0, members: [],
+          };
+          groups.set(row.roundNo, group);
+        }
+        const key = `${row.roundNo}:${row.personId}`;
+        let member = byMember.get(key);
+        if (!member) {
+          member = {
+            personId: row.personId,
+            personName: row.personName,
+            cycleParticipationIds: [],
+            positions: [],
+            coMemberNames: [],
+            obligationIds: [],
+            expectedAmount: "0", paidAmount: "0", outstandingAmount: "0", penaltyOutstanding: "0",
+            currency: rules.currency,
+            paymentMethod: null,
+            status: "PENDING",
+            hasPendingRequest: false,
+          };
+          byMember.set(key, member);
+          group.members.push(member);
+        }
+        // One member can hold several positions, so each position's round folds into their entry.
+        member.cycleParticipationIds.push(row.cycleParticipationId);
+        member.positions.push(row.participationNo);
+        member.obligationIds.push(row.obligationId);
+        for (const name of (row.coMemberNames ?? "").split(", ").filter(Boolean)) {
+          if (!member.coMemberNames.includes(name)) member.coMemberNames.push(name);
+        }
+        const expected = new Prisma.Decimal(row.expectedAmount);
+        const paid = new Prisma.Decimal(row.paidAmount);
+        member.expectedAmount = new Prisma.Decimal(member.expectedAmount).plus(expected).toString();
+        member.paidAmount = new Prisma.Decimal(member.paidAmount).plus(paid).toString();
+        member.penaltyOutstanding = new Prisma.Decimal(member.penaltyOutstanding)
+          .plus(Prisma.Decimal.max(new Prisma.Decimal(0), new Prisma.Decimal(row.penaltyOutstanding))).toString();
+        if (row.paymentMethod && !member.paymentMethod) member.paymentMethod = row.paymentMethod;
+        if (row.hasPendingRequest) member.hasPendingRequest = true;
+        if (row.rawStatus === "MISSED") member.status = "MISSED";
+      }
+
+      for (const group of groups.values()) {
+        for (const member of group.members) {
+          const expected = new Prisma.Decimal(member.expectedAmount);
+          const paid = new Prisma.Decimal(member.paidAmount);
+          member.outstandingAmount = Prisma.Decimal.max(new Prisma.Decimal(0), expected.minus(paid)).toString();
+          member.positions.sort((a, b) => a - b);
+          // A missed round keeps its mark; a penalty is attached to it.
+          if (member.status !== "MISSED") {
+            member.status = paid.greaterThanOrEqualTo(expected) && expected.greaterThan(0) ? "PAID"
+              : paid.greaterThan(0) ? "PARTIALLY_PAID" : "PENDING";
+          }
+          group.expectedAmount = new Prisma.Decimal(group.expectedAmount).plus(expected).toString();
+          group.paidAmount = new Prisma.Decimal(group.paidAmount).plus(paid).toString();
+          group.outstandingAmount = new Prisma.Decimal(group.outstandingAmount).plus(member.outstandingAmount).toString();
+          if (member.status === "PAID") group.settledCount += 1;
+        }
+        group.memberCount = group.members.length;
+      }
+
+      const ordered = [...groups.values()].sort((a, b) => a.roundNo - b.roundNo);
+      const due = ordered.filter((group) => group.dueDate && group.dueDate <= today);
+      const current = due.at(-1)?.roundNo ?? ordered[0]?.roundNo;
+      const newest = ordered.at(-1)?.roundNo;
+      for (const group of ordered) {
+        group.isCurrent = group.roundNo === current;
+        // Mirrors what removeRound enforces, so the button is never offered in vain.
+        group.canRemove = group.roundNo === newest
+          && Number(group.paidAmount) === 0
+          && !group.members.some((member) => member.hasPendingRequest);
+      }
+
+      return {
+        rounds: ordered,
+        savingPerRound: rules.contributionAmount,
+        currency: rules.currency,
+        roundsGenerated: ordered.length > 0,
+        paymentMethods: rules.paymentMethods?.length ? rules.paymentMethods : DEFAULT_METHODS,
+        suggestedPenalty: this.suggestedPenalty(rules),
+      } satisfies EqubContracts.EqubCollectionRounds;
+    });
   }
 
   /** Positions down, rounds across: the collector's whole-cycle ledger. */
@@ -514,6 +760,12 @@ export class EqubSavingsService {
         WHERE ccp.primary_participation_id = ${round.cycleParticipationId}::uuid
           AND ccp.current_status = 'ACTIVE'
         ORDER BY ccp.joined_at ASC`;
+      // Reported-but-unapproved payments ride along so an officer can review them from
+      // the same place they collect, instead of a separate queue.
+      const pendingForPosition = await this.requestRows(tx, tenant, cycleId, round.cycleParticipationId, "PENDING");
+      const pendingRequests = pendingForPosition.filter((request) =>
+        request.allocations.some((allocation) => allocation.obligationId === obligationId),
+      );
       const [paid, penalties, payments, positions] = await Promise.all([
         tx.$queryRaw<Array<{ total: string }>>`
           SELECT COALESCE(sum(a.allocated_amount), 0)::text AS total
@@ -574,6 +826,7 @@ export class EqubSavingsService {
         status: received.greaterThanOrEqualTo(expected) ? "PAID"
           : received.greaterThan(0) ? "PARTIALLY_PAID" : round.status,
         payments,
+        pendingRequests,
         penalties: penalties.map((row) => ({ ...row, amount: row.amount.toString(), paidAmount: row.paidAmount.toString(), outstandingAmount: row.outstandingAmount.toString() })),
         paymentMethods: rules.paymentMethods?.length ? rules.paymentMethods : DEFAULT_METHODS,
         suggestedPenalty: this.suggestedPenalty(rules, round.amount.toString()),
@@ -1158,7 +1411,7 @@ export class EqubSavingsService {
       FROM finance.payment_allocation a
       JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
       WHERE a.tenant_id = ${tenant}::uuid
-        AND a.obligation_identity_id IN (${Prisma.join(obligations.map((row) => row.obligationIdentityId))}::uuid[])
+        AND a.obligation_identity_id = ANY(${obligations.map((row) => row.obligationIdentityId)}::uuid[])
         AND ${ACTIVE_PAYMENT}
       GROUP BY a.obligation_identity_id`;
     const already = new Map(paidSoFar.map((row) => [row.obligationIdentityId, new Prisma.Decimal(row.total)]));
@@ -1177,6 +1430,11 @@ export class EqubSavingsService {
       if (amount.greaterThan(outstanding))
         throw new ConflictException(
           `The amount for ${obligation.label} exceeds its remaining balance of ${outstanding.toString()}.`,
+        );
+      // A penalty is settled in full or not at all; it is never part paid.
+      if (obligation.kind === "PENALTY" && !amount.equals(outstanding))
+        throw new ConflictException(
+          `${obligation.label} must be paid in full, which is ${outstanding.toString()}.`,
         );
       total = total.plus(amount);
       planned.push({
@@ -1217,9 +1475,10 @@ export class EqubSavingsService {
           data: { status: entry.settles ? "PAID" : "PARTIALLY_PAID" },
         });
       } else {
+        // Full payment is enforced above, so a penalty only ever becomes PAID.
         await tx.equbSavingPenalty.update({
           where: { savingPenaltyId: entry.targetId },
-          data: { status: entry.settles ? "PAID" : "PARTIALLY_PAID" },
+          data: { status: "PAID" },
         });
       }
     }

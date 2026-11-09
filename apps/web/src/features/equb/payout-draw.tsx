@@ -11,6 +11,8 @@ interface PayoutDrawProps {
   canManage: boolean;
   onConfirmWinner: (position: EligiblePosition) => Promise<void>;
   onSellForIncome?: () => void;
+  /** Moving the round to another member is also a decision about who gets it. */
+  onTransferTurn?: () => void;
 }
 
 const WHEEL_SIZE = 360;
@@ -26,7 +28,7 @@ function segmentColor(index: number, total: number) {
   return `hsl(${hue} 58% ${index % 2 === 0 ? 38 : 48}%)`;
 }
 
-export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinner, onSellForIncome }: PayoutDrawProps) {
+export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinner, onSellForIncome, onTransferTurn }: PayoutDrawProps) {
   const [isSpinning, setIsSpinning] = useState(false);
   const [winnerIndex, setWinnerIndex] = useState<number | null>(null);
   const [rotation, setRotation] = useState(0);
@@ -194,6 +196,7 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
         <div className="draw-actions">
           <Button type="button" onClick={spin}>Draw the winner</Button>
           {onSellForIncome && <Button type="button" variant="secondary" onClick={onSellForIncome}>Sell this round</Button>}
+          {onTransferTurn && <Button type="button" variant="secondary" onClick={onTransferTurn}>Transfer turn</Button>}
         </div>
       )}
 
