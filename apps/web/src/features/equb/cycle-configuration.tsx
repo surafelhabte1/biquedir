@@ -42,6 +42,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
   const [errors, setErrors] = useState<Record<string, string>>({});
   const lock = useRef(false);
   const finalize = useRef(false);
+  const isDraft = !cycle || cycle.lifecycleStatus === "DRAFT";
   function applySource(id: string) {
     setContinueFromId(id);
     onDirtyChange?.(true);
@@ -150,8 +151,13 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
           </>}
         </div>
         <div className="ui-dialog-footer">
-          <Button type="submit" variant="secondary" disabled={busy} onClick={() => { finalize.current = false; }}>{busy && !finalize.current ? "Saving..." : cycle ? "Save as draft" : "Save draft"}</Button>
-          {canSubmit && <Button type="submit" disabled={busy} onClick={() => { finalize.current = true; }}>{busy && finalize.current ? "Submitting..." : "Submit"}</Button>}
+          {/* Past draft there is no readiness step left, so settings just save. */}
+          {isDraft ? <>
+            <Button type="submit" variant="secondary" disabled={busy} onClick={() => { finalize.current = false; }}>{busy && !finalize.current ? "Saving..." : cycle ? "Save as draft" : "Save draft"}</Button>
+            {canSubmit && <Button type="submit" disabled={busy} onClick={() => { finalize.current = true; }}>{busy && finalize.current ? "Submitting..." : "Submit"}</Button>}
+          </> : (
+            <Button type="submit" disabled={busy} onClick={() => { finalize.current = false; }}>{busy ? "Saving..." : "Save changes"}</Button>
+          )}
         </div>
       </fieldset>
     </form>

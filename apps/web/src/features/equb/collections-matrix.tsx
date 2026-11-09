@@ -5,16 +5,12 @@ import type {
 } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
-  Field, Input, Select, DirectoryToolbar,
+  Field, Input, Select, DirectoryToolbar, EvidenceUpload,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
+import { evidenceHint, isTransfer, paymentMethodLabel, paymentMethodOptions } from "../../lib/payment-methods";
 import { equbRequest } from "./request";
-
-const METHOD_LABELS: Record<string, string> = {
-  CASH: "Cash", BANK_TRANSFER: "Bank transfer", MOBILE_MONEY: "Mobile money",
-  CHEQUE: "Cheque", OTHER: "Other",
-};
 
 /** Shares are stored as decimals but read far better as the fraction people agreed on. */
 export function formatShare(value: number) {
@@ -31,7 +27,22 @@ const CELL_TONE: Record<string, { bg: string; fg: string; label: string }> = {
   PARTIALLY_PAID: { bg: "#fef9c3", fg: "#854d0e", label: "Partial" },
   MISSED: { bg: "#fee2e2", fg: "#991b1b", label: "Missed" },
   PENDING: { bg: "#f1f5f9", fg: "#475569", label: "Pending" },
+  // The member reported this one, so it waits on the Approvals tab rather than collection.
+  IN_REVIEW: { bg: "#ede9fe", fg: "#5b21b6", label: "In review" },
+  // A prompt to collect, shown only on the round being collected now.
+  ADD: { bg: "#e0f2fe", fg: "#075985", label: "+ Add" },
 };
+
+/**
+ * A missed round keeps saying Missed because a penalty attaches to it; it is a
+ * settled fact, not an outstanding task. Add only prompts the current round when
+ * nothing has been paid and nothing is awaiting approval.
+ */
+function cellTone(cell: EqubCollectionCell, isCurrentRound: boolean) {
+  if (cell.hasPendingRequest) return CELL_TONE.IN_REVIEW;
+  if (isCurrentRound && cell.status === "PENDING") return CELL_TONE.ADD;
+  return CELL_TONE[cell.status] ?? CELL_TONE.PENDING;
+}
 
 const HEAD_CELL: React.CSSProperties = {
   padding: "0.55rem 0.75rem", whiteSpace: "nowrap", fontWeight: 600,
@@ -42,8 +53,8 @@ const BODY_CELL: React.CSSProperties = {
   borderBottom: "1px solid var(--ui-border, #e5e7eb)",
 };
 
-export function CollectionsMatrix({ path, canRecord, onChanged }: {
-  path: string; canRecord: boolean; onChanged: () => void;
+export function CollectionsMatrix({ path, tenantId, canRecord, onChanged }: {
+  path: string; tenantId: string; canRecord: boolean; onChanged: () => void;
 }) {
   const [matrix, setMatrix] = useState<EqubCollectionMatrix>();
   const [openCell, setOpenCell] = useState<string>();
@@ -182,15 +193,18 @@ export function CollectionsMatrix({ path, canRecord, onChanged }: {
                     {matrix.rounds.map(round => {
                       const cell = byRound.get(round.roundNo);
                       if (!cell) return <td key={round.roundNo} style={{ ...BODY_CELL, padding: "0.4rem", textAlign: "center", color: "var(--ui-muted, #6b7280)" }}>—</td>;
-                      const look = CELL_TONE[cell.status] ?? CELL_TONE.PENDING;
+                      const look = cellTone(cell, round.roundNo === currentRound);
+                      const isAdd = look === CELL_TONE.ADD;
                       return <td key={round.roundNo} style={{ ...BODY_CELL, padding: "0.3rem", textAlign: "center" }}>
                         <button
                           type="button"
                           onClick={() => setOpenCell(cell.obligationId)}
                           style={{
                             display: "block", width: "100%", minWidth: "5.5rem", padding: "0.4rem 0.5rem",
-                            border: 0, borderRadius: "0.35rem", cursor: "pointer",
-                            background: look.bg, color: look.fg, font: "inherit", fontSize: "0.8rem", fontWeight: 500,
+                            border: isAdd ? "1px solid currentColor" : 0,
+                            borderRadius: "0.35rem", cursor: "pointer",
+                            background: look.bg, color: look.fg, font: "inherit",
+                            fontSize: "0.8rem", fontWeight: isAdd ? 600 : 500,
                           }}
                         >
                           {look.label}{Number(cell.penaltyOutstanding) > 0 && " ⚠"}
@@ -211,19 +225,21 @@ export function CollectionsMatrix({ path, canRecord, onChanged }: {
     </SectionCard>
 
     {openCell && <CellDialog
-      path={path} obligationId={openCell} canRecord={canRecord}
+      path={path} tenantId={tenantId} obligationId={openCell} canRecord={canRecord}
       onClose={() => setOpenCell(undefined)}
       onSaved={message => { setSuccess(message); setOpenCell(undefined); void run(() => load()); onChanged(); }}
     />}
   </div>;
 }
 
-function CellDialog({ path, obligationId, canRecord, onClose, onSaved }: {
-  path: string; obligationId: string; canRecord: boolean;
+function CellDialog({ path, tenantId, obligationId, canRecord, onClose, onSaved }: {
+  path: string; tenantId: string; obligationId: string; canRecord: boolean;
   onClose: () => void; onSaved: (message: string) => void;
 }) {
   const [detail, setDetail] = useState<EqubCollectionCellDetail>();
   const [action, setAction] = useState<"none" | "record" | "penalty" | "missed">("none");
+  const [method, setMethod] = useState<string>("CASH");
+  const [evidenceFileId, setEvidenceFileId] = useState<string>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -260,10 +276,10 @@ function CellDialog({ path, obligationId, canRecord, onClose, onSaved }: {
     await run(async () => {
       await equbRequest(`${path}/payments`, {
         cycleParticipationId: detail.cycleParticipationId,
-        paymentMethod: String(data.get("paymentMethod") ?? "CASH"),
+        paymentMethod: method,
         paidAt: String(data.get("paidAt") ?? ""),
         ...(String(data.get("externalReference") ?? "").trim() ? { externalReference: String(data.get("externalReference")).trim() } : {}),
-        ...(String(data.get("evidenceUrl") ?? "").trim() ? { evidenceUrl: String(data.get("evidenceUrl")).trim() } : {}),
+        ...(evidenceFileId ? { evidenceFileId } : {}),
         allocations: [{ obligationId: String(data.get("target") ?? detail.obligationId), amount }],
       });
       onSaved("Payment recorded.");
@@ -318,7 +334,6 @@ function CellDialog({ path, obligationId, canRecord, onClose, onSaved }: {
   >
     {error && <Notice tone="error">{error}</Notice>}
     {!detail ? <LoadingState label="Loading record..." /> : <>
-      {detail.isOverdue && <Notice tone="error">Past due and unpaid.</Notice>}
 
       <dl className="ui-config-grid">
         <div><dt>Status</dt><dd><StatusBadge status={detail.status} /></dd></div>
@@ -367,19 +382,24 @@ function CellDialog({ path, obligationId, canRecord, onClose, onSaved }: {
           <Input name="amount" type="number" required min={0.01} step={0.01} defaultValue={detail.outstandingAmount} disabled={pending} autoFocus />
         </Field>
         <Field id="cell-method" label="Payment method">
-          <Select name="paymentMethod" defaultValue={detail.paymentMethods[0] ?? "CASH"} disabled={pending}>
-            {detail.paymentMethods.map(m => <option key={m} value={m}>{METHOD_LABELS[m] ?? m}</option>)}
+          <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
+            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
         <Field id="cell-paid-at" label="Payment date">
           <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
         </Field>
-        <Field id="cell-reference" label="Reference" optional>
-          <Input name="externalReference" maxLength={200} disabled={pending} />
-        </Field>
-        <Field id="cell-evidence" label="Evidence link" optional>
-          <Input name="evidenceUrl" type="url" maxLength={1000} disabled={pending} />
-        </Field>
+        {/* Cash is handed over in person, so it carries neither a transaction id nor evidence. */}
+        {isTransfer(method) && <>
+          <Field id="cell-reference" label="Transaction ID">
+            <Input name="externalReference" required maxLength={200} disabled={pending} />
+          </Field>
+          <EvidenceUpload
+            id="cell-evidence" tenantId={tenantId} hint={evidenceHint(method)}
+            value={evidenceFileId} disabled={pending}
+            onChange={fileId => setEvidenceFileId(fileId)}
+          />
+        </>}
         <div className="ui-dialog-footer">
           <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
           <Button disabled={pending}>{pending ? "Recording..." : "Record payment"}</Button>
@@ -447,9 +467,13 @@ function CellDialog({ path, obligationId, canRecord, onClose, onSaved }: {
               <tr key={p.paymentId}>
                 <td>{formatDate(p.paidAt)}</td>
                 <td>{money(p.amount, p.currency)}</td>
-                <td>{METHOD_LABELS[p.paymentMethod] ?? p.paymentMethod}</td>
+                <td>{paymentMethodLabel(p.paymentMethod)}</td>
                 <td>{p.externalReference ?? "—"}</td>
-                <td>{p.evidenceUrl ? <a href={p.evidenceUrl} target="_blank" rel="noreferrer noopener">Open</a> : "—"}</td>
+                <td>{p.evidenceFileId
+                  ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(p.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">Open</a>
+                  : p.evidenceUrl
+                    ? <a href={p.evidenceUrl} target="_blank" rel="noreferrer noopener">Open</a>
+                    : "—"}</td>
               </tr>
             ))}
           </tbody>

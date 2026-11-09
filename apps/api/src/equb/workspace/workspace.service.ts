@@ -728,8 +728,10 @@ export class EqubWorkspaceService {
         // Lock the cycle before selecting the next version; serialize readiness and revisions.
         await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
         const locked = await this.cycle(tx, tenant, workspaceId, cycleId);
-        if (locked.lifecycleStatus !== "DRAFT")
-          throw new ConflictException("Only draft cycles can be configured.");
+        // Settings stay editable for the life of the cycle; each save appends an immutable
+        // version, so what applied during earlier rounds is preserved.
+        if (["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(locked.lifecycleStatus))
+          throw new ConflictException("A finished cycle can no longer be configured.");
         const version = locked.snapshot.versionNo + 1;
         await this.snapshot(tx, tenant, cycleId, version, value.rules);
         await this.audit(
@@ -1859,7 +1861,7 @@ export class EqubWorkspaceService {
               fulfilled: p.fulfilled!,
               fulfilledBy: p.fulfilledBy,
               fulfilledAt: p.fulfilledAt!.toISOString(),
-              paymentMethod: p.paymentMethod as "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY",
+              paymentMethod: p.paymentMethod as "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER",
               reference: p.paymentReference || undefined,
               evidence: p.paymentEvidence || undefined,
               notes: p.fulfillNotes || undefined,
@@ -2059,7 +2061,7 @@ export class EqubWorkspaceService {
             fulfilled: h.fulfilled!,
             fulfilledBy: h.fulfilledBy,
             fulfilledAt: h.fulfilledAt!.toISOString(),
-            paymentMethod: h.paymentMethod as "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY",
+            paymentMethod: h.paymentMethod as "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER",
             reference: h.paymentReference || undefined,
             evidence: h.paymentEvidence || undefined,
             notes: h.fulfillNotes || undefined,
@@ -2342,7 +2344,12 @@ export class EqubWorkspaceService {
       workspaceId,
       async (tx, tenant, actor) => {
         const data = input as { approved: boolean; notes?: string };
-        const currentPeriod = 3;
+        const latestPayouts = await tx.$queryRaw<Array<{ period: number }>>`
+          SELECT period FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+          ORDER BY period DESC LIMIT 1
+        `;
+        const currentPeriod = latestPayouts.length > 0 ? latestPayouts[0].period : 1;
         
         const payout = await tx.$queryRaw<Array<{ payoutId: string; status: string }>>`
           SELECT payout_id AS "payoutId", status
@@ -2406,12 +2413,17 @@ export class EqubWorkspaceService {
       workspaceId,
       async (tx, tenant, actor) => {
         const data = input as { 
-          paymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY";
+          paymentMethod: "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
           reference?: string;
           evidence?: string;
           notes?: string;
         };
-        const currentPeriod = 3;
+        const latestPayouts = await tx.$queryRaw<Array<{ period: number }>>`
+          SELECT period FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+          ORDER BY period DESC LIMIT 1
+        `;
+        const currentPeriod = latestPayouts.length > 0 ? latestPayouts[0].period : 1;
         
         const payout = await tx.$queryRaw<Array<{ payoutId: string; status: string }>>`
           SELECT payout_id AS "payoutId", status

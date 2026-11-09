@@ -155,7 +155,13 @@ export const RecordIncomeSchema = z.strictObject({
 });
 
 /* ---------------------------------------------------------------- Savings */
-const savingMethod = z.enum(["CASH", "BANK_TRANSFER", "MOBILE_MONEY", "CHEQUE", "OTHER"]);
+/** Cash is handed over in person; the two transfers cover every remote channel. */
+export const SavingPaymentMethods = ["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"] as const;
+const savingMethod = z.enum(SavingPaymentMethods);
+/** A transfer always carries a transaction id, and cash never does. */
+export function paymentMethodNeedsReference(method: string) {
+  return method !== "CASH";
+}
 const savingAllocation = z.strictObject({ obligationId: z.uuid(), amount: amount });
 const savingAllocations = z.array(savingAllocation).min(1).max(60)
   .refine(values => new Set(values.map(v => v.obligationId)).size === values.length, {
@@ -169,20 +175,41 @@ export const RecordSavingPaymentSchema = z.strictObject({
   paymentMethod: savingMethod,
   paidAt: z.iso.date(),
   externalReference: z.string().trim().max(200).optional(),
-  evidenceUrl: z.string().trim().max(1000).optional(),
+  evidenceFileId: z.uuid().optional(),
   note: z.string().trim().max(1000).optional(),
   allocations: savingAllocations,
+}).superRefine((value, context) => {
+  if (paymentMethodNeedsReference(value.paymentMethod) && !value.externalReference) {
+    context.addIssue({
+      code: "custom", path: ["externalReference"],
+      message: "Enter the transaction id for a transfer.",
+    });
+  }
 });
 
-/** Member submits their own payment for approval. */
+/** Member submits their own payment for approval, so evidence is their proof. */
 export const SubmitSavingPaymentSchema = z.strictObject({
   cycleId: z.uuid(),
   paymentMethod: savingMethod,
   paidAt: z.iso.date(),
   externalReference: z.string().trim().max(200).optional(),
-  evidenceUrl: z.string().trim().max(1000).optional(),
+  evidenceFileId: z.uuid().optional(),
   memberNote: z.string().trim().max(1000).optional(),
   allocations: savingAllocations,
+}).superRefine((value, context) => {
+  if (!paymentMethodNeedsReference(value.paymentMethod)) return;
+  if (!value.externalReference) {
+    context.addIssue({
+      code: "custom", path: ["externalReference"],
+      message: "Enter the transaction id for a transfer.",
+    });
+  }
+  if (!value.evidenceFileId) {
+    context.addIssue({
+      code: "custom", path: ["evidenceFileId"],
+      message: "Attach your screenshot or confirmation paper.",
+    });
+  }
 });
 
 export const ReviewSavingRequestSchema = z.strictObject({

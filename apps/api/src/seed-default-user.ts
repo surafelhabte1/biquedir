@@ -158,7 +158,7 @@ const equbRules = {
   frequencyCode: "MONTHLY",
   allowMultiplePositions: false,
   selectionMethod: "ROTATION",
-  paymentMethods: ["CASH"],
+  paymentMethods: ["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"],
   meetingDay: "SATURDAY",
   meetingTime: "15:00",
   venue: "Local Demo Hall",
@@ -753,7 +753,9 @@ try {
         });
       };
 
-      // Round 1: everybody paid. Round 2: one missed. Round 3: one partial, one paid.
+      // Round 1 is fully collected and round 2 carries a miss, while the final round is
+      // left open on purpose: it is the round being collected now, so two positions show
+      // Add and the third shows In review because that member reported their payment.
       for (const position of positions) await recordSaving(position.participationNo, 1, savingPerRound);
       if (positions.length >= 2) {
         await recordSaving(1, 2, savingPerRound);
@@ -761,8 +763,6 @@ try {
       }
       if (positions.length >= 3) {
         await recordSaving(3, 2, savingPerRound);
-        await recordSaving(1, 3, "250");
-        await recordSaving(3, 3, savingPerRound);
       }
 
       // A penalty on the missed round, priced by the cycle's own 10% rule.
@@ -805,7 +805,7 @@ try {
             submittedByPersonId: pendingPosition.personId,
             amount: savingPerRound,
             currency: "ETB",
-            paymentMethod: "MOBILE_MONEY",
+            paymentMethod: "MOBILE_TRANSFER",
             paidAt: new Date("2024-03-02T10:30:00.000Z"),
             externalReference: "TELEBIRR-DEMO-0001",
             memberNote: "Sent from my mobile money account.",

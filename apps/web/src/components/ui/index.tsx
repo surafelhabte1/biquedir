@@ -22,4 +22,5 @@ export type { DirectoryFilterOption, DirectoryPaginationProps, DirectorySelectFi
 export { Pagination } from "./pagination";
 export type { PaginationProps } from "./pagination";
 export { WorkspaceSetupFields } from "./workspace-setup-fields";
+export { EvidenceUpload } from "./evidence-upload";
 export type { WorkspaceSetupProduct } from "./workspace-setup-fields";

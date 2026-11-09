@@ -12,7 +12,7 @@ function money(amount: string, currency: string) {
   }).format(Number(amount));
 }
 
-type PaymentMethod = "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY";
+type PaymentMethod = "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
 
 interface FulfillmentDialogProps {
   isOpen: boolean;
@@ -142,8 +142,8 @@ export function FulfillmentDialog({
               disabled={saving}
             >
               <option value="CASH">Cash</option>
-              <option value="BANK_TRANSFER">Bank Transfer</option>
-              <option value="MOBILE_MONEY">Mobile Money</option>
+              <option value="MOBILE_TRANSFER">Mobile transfer</option>
+              <option value="BRANCH_TRANSFER">Branch transfer</option>
             </select>
             <p className="form-hint">
               Select how the payment was made to the recipient.
@@ -161,13 +161,7 @@ export function FulfillmentDialog({
               className="form-input"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
-              placeholder={
-                paymentMethod === "BANK_TRANSFER" 
-                  ? "e.g., TXN123456789" 
-                  : paymentMethod === "MOBILE_MONEY"
-                  ? "e.g., MP123456789"
-                  : "Optional reference number"
-              }
+              placeholder={paymentMethod === "CASH" ? "Optional reference number" : "Transaction ID"}
               disabled={saving}
             />
             <p className="form-hint">
