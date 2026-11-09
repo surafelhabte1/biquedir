@@ -21,7 +21,7 @@ import dayjs from "dayjs";
 import { DatePickerModal } from "react-native-paper-dates";
 import { scale } from "react-native-size-matters";
 import { Text } from "./text";
-import { CalendarDays, Eye, EyeOff, Phone } from "lucide-react-native";
+import { CalendarDays, Eye, EyeOff } from "lucide-react-native";
 
 export enum textInputMode {
   FLAT = "flat",
@@ -176,7 +176,9 @@ export const TextInput = (props: TextInputPropsType) => {
 export const PhoneNumberInput = (
   props: TextInputPropsType & { iconSize?: number },
 ) => {
-  const [inputValue, setInputValue] = useState(props?.value);
+  const [inputValue, setInputValue] = useState(() =>
+    localPhoneNumber(props?.value),
+  );
   const { t } = useTranslation();
 
   const result: TextInputPropsType = TextInputProps({
@@ -184,7 +186,6 @@ export const PhoneNumberInput = (
     placeholder: t("Enter phone number").toString(),
 
     keyboardType: "phone-pad",
-    left: () => <Phone size={props?.iconSize ?? 20} />,
     style: {
       marginBottom: 0,
       ...(StyleSheet.flatten(props.style) || {}),
@@ -196,8 +197,9 @@ export const PhoneNumberInput = (
     <>
       <MainTextInput
         {...result}
+        left={<MainTextInput.Affix text="🇪🇹 +251" />}
         onChangeText={(text: string) => {
-          const rawValue = text.replace(/\D/g, "");
+          const rawValue = localPhoneNumber(text);
           const formattedValue = rawValue.replace(
             /(\d{2})(\d{2})?(\d{2})?(\d{2})?/,
             (_, p1, p2, p3, p4) => [p1, p2, p3, p4].filter(Boolean).join(" "),
@@ -205,7 +207,7 @@ export const PhoneNumberInput = (
           props?.onChangeText && props?.onChangeText(rawValue);
           setInputValue(formattedValue);
         }}
-        maxLength={12}
+        maxLength={13}
       />
 
       <ErrorMessage
@@ -215,6 +217,13 @@ export const PhoneNumberInput = (
     </>
   );
 };
+
+function localPhoneNumber(value?: string) {
+  let digits = value?.replace(/\D/g, "") ?? "";
+  if (digits.startsWith("251")) digits = digits.slice(3);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
+}
 
 export const PasswordInput = (
   props: TextInputPropsType & { iconSize?: number },

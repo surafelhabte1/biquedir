@@ -22,6 +22,7 @@ const Button = ({
   className,
   mode = buttonMode.CONTAINED,
   icon,
+  iconPosition = "trailing",
   tranparent = false,
 }: {
   title: string | React.ReactNode;
@@ -36,6 +37,7 @@ const Button = ({
   mode?: buttonMode;
   icon?: any;
   tranparent?: boolean;
+  iconPosition?: "leading" | "trailing";
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -51,6 +53,7 @@ const Button = ({
       className={`${tranparent ? "!bg-transparent" : `!bg-[${colors.primary}]`} w-full ${className}`}
       contentStyle={{
         height: 50,
+        flexDirection: iconPosition === "trailing" ? "row-reverse" : "row",
         ...contentStyle,
       }}
       textColor={textColor ?? colors.onPrimary}

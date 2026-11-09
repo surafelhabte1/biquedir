@@ -23,5 +23,9 @@
     "verify:disposable": "node tools/scripts/run.mjs disposable",
     "verify:integration": "node tools/scripts/run.mjs integration",
     "verify:foundation": "pnpm typecheck && pnpm test && pnpm build && pnpm verify:disposable"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^15.1.1",
+    "expo": "^58.0.23"
   }
 }

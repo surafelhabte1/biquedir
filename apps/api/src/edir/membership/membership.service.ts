@@ -33,10 +33,20 @@ const fields = {
 } as const;
 const editableFields = {
   ...fields,
-  personRef: { select: { ...fields.personRef.select, phone: true, email: true, identityType: true, identityValue: true } },
+  personRef: {
+    select: {
+      ...fields.personRef.select,
+      phone: true,
+      email: true,
+      identityType: true,
+      identityValue: true,
+    },
+  },
 } as const;
 function dto(
-  row: Prisma.EdirMembershipGetPayload<{ select: typeof fields }> | Prisma.EdirMembershipGetPayload<{ select: typeof editableFields }>,
+  row:
+    | Prisma.EdirMembershipGetPayload<{ select: typeof fields }>
+    | Prisma.EdirMembershipGetPayload<{ select: typeof editableFields }>,
 ): EdirContracts.Membership {
   return {
     membershipId: row.edirMembershipId,
@@ -100,17 +110,33 @@ export class EdirMembershipService {
     );
   }
 
-  retrieveForUpdate(headers: Headers, tenant: string, workspace: string, membership: string) {
-    return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_UPDATE", workspace, async (tx, _actor, tenantId) => {
-      await ownedWorkspace(tx, tenantId, workspace);
-      if (!SharedValidation.UuidSchema.safeParse(membership).success) throw new BadRequestException();
-      const row = await tx.edirMembership.findFirst({
-        where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
-        select: editableFields,
-      });
-      if (!row) throw new NotFoundException();
-      return dto(row);
-    });
+  retrieveForUpdate(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, _actor, tenantId) => {
+        await ownedWorkspace(tx, tenantId, workspace);
+        if (!SharedValidation.UuidSchema.safeParse(membership).success)
+          throw new BadRequestException();
+        const row = await tx.edirMembership.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+          },
+          select: editableFields,
+        });
+        if (!row) throw new NotFoundException();
+        return dto(row);
+      },
+    );
   }
   retrieve(
     headers: Headers,
@@ -156,7 +182,10 @@ export class EdirMembershipService {
       async (tx, actor, tenantId) => {
         const parsed = EdirValidation.MembershipUpdate.safeParse(body);
         if (!parsed.success) {
-          throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the member details and try again.");
+          throw new BadRequestException(
+            parsed.error.issues[0]?.message ??
+              "Review the member details and try again.",
+          );
         }
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
@@ -165,7 +194,11 @@ export class EdirMembershipService {
           throw new ConflictException("Workspace is not operational.");
         await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
         const existing = await tx.edirMembership.findFirst({
-          where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+          },
           select: { edirMembershipId: true, personId: true },
         });
         if (!existing) throw new NotFoundException();
@@ -173,7 +206,13 @@ export class EdirMembershipService {
 
         const data: Prisma.PlatformPersonUpdateInput = {};
         for (const field of [
-          "givenName", "fatherName", "grandfatherName", "phone", "identityType", "identityValue",
+          "givenName",
+          "fatherName",
+          "grandfatherName",
+          "phone",
+          "email",
+          "identityType",
+          "identityValue",
         ] as const) {
           if (Object.hasOwn(parsed.data, field)) {
             Object.assign(data, { [field]: parsed.data[field] });
@@ -186,18 +225,186 @@ export class EdirMembershipService {
           });
           if (result.count !== 1) throw new NotFoundException();
         } catch (error) {
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            throw new ConflictException("A person with this identifier is already recorded in your organization.");
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2002"
+          ) {
+            throw new ConflictException(
+              "A person with this identifier is already recorded in your organization.",
+            );
           }
           throw error;
         }
         const updated = await tx.edirMembership.findFirst({
-          where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: existing.edirMembershipId },
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: existing.edirMembershipId,
+          },
           select: fields,
         });
         if (!updated) throw new NotFoundException();
-        await audit(tx, tenantId, actor, "EDIR_MEMBERSHIP", existing.edirMembershipId, "EDIR_MEMBER_INFORMATION_UPDATED");
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_MEMBERSHIP",
+          existing.edirMembershipId,
+          "EDIR_MEMBER_INFORMATION_UPDATED",
+        );
         return dto(updated);
+      },
+    );
+  }
+
+  deactivate(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, actor, tenantId, now) => {
+        if (!SharedValidation.UuidSchema.safeParse(membership).success)
+          throw new BadRequestException();
+        const ws = await ownedWorkspace(tx, tenantId, workspace);
+        if (ws.status !== "ACTIVE")
+          throw new ConflictException("Workspace is not operational.");
+        await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
+        const existing = await tx.edirMembership.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+          },
+          select: {
+            edirMembershipId: true,
+            currentStatus: true,
+            exitDate: true,
+          },
+        });
+        if (!existing) throw new NotFoundException();
+        if (existing.currentStatus !== "ACTIVE")
+          throw new ConflictException("This membership is already inactive.");
+
+        const today = now.toISOString().slice(0, 10);
+        if (
+          existing.exitDate &&
+          existing.exitDate.toISOString().slice(0, 10) > today
+        ) {
+          const lastActiveDate = new Date(existing.exitDate);
+          lastActiveDate.setUTCDate(lastActiveDate.getUTCDate() - 1);
+          throw new ConflictException(
+            `This member is scheduled to remain active until ${existing.exitDate.toISOString().slice(0, 10)}. To deactivate them sooner, change the end date to ${lastActiveDate.toISOString().slice(0, 10)}.`,
+          );
+        }
+        await tx.edirMembershipHistory.updateMany({
+          where: {
+            tenantId,
+            edirMembershipId: membership,
+            status: "ACTIVE",
+            effectiveFrom: { lte: now },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+          },
+          data: { effectiveTo: now },
+        });
+
+        const exitDate = new Date(
+          `${now.toISOString().slice(0, 10)}T00:00:00.000Z`,
+        );
+        await tx.edirMembership.update({
+          where: { edirMembershipId: membership },
+          data: { currentStatus: "INACTIVE", exitDate },
+        });
+        await tx.edirMembershipHistory.create({
+          data: {
+            tenantId,
+            edirMembershipId: membership,
+            status: "INACTIVE",
+            effectiveFrom: now,
+            reason: "Membership deactivated by an authorized user.",
+            changedByUserId: actor,
+          },
+        });
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_MEMBERSHIP",
+          membership,
+          "EDIR_MEMBERSHIP_DEACTIVATED",
+        );
+        return { membershipId: membership, status: "INACTIVE" };
+      },
+    );
+  }
+
+  activate(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, actor, tenantId, now) => {
+        if (!SharedValidation.UuidSchema.safeParse(membership).success)
+          throw new BadRequestException();
+        const ws = await ownedWorkspace(tx, tenantId, workspace);
+        if (ws.status !== "ACTIVE")
+          throw new ConflictException("Workspace is not operational.");
+        await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
+        const existing = await tx.edirMembership.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+          },
+          select: { edirMembershipId: true, currentStatus: true },
+        });
+        if (!existing) throw new NotFoundException();
+        if (existing.currentStatus !== "INACTIVE")
+          throw new ConflictException("This membership is already active.");
+
+        await tx.edirMembershipHistory.updateMany({
+          where: {
+            tenantId,
+            edirMembershipId: membership,
+            status: "INACTIVE",
+            effectiveTo: null,
+          },
+          data: { effectiveTo: now },
+        });
+        await tx.edirMembership.update({
+          where: { edirMembershipId: membership },
+          data: { currentStatus: "ACTIVE", exitDate: null },
+        });
+        await tx.edirMembershipHistory.create({
+          data: {
+            tenantId,
+            edirMembershipId: membership,
+            status: "ACTIVE",
+            effectiveFrom: now,
+            reason: "Membership activated by an authorized user.",
+            changedByUserId: actor,
+          },
+        });
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_MEMBERSHIP",
+          membership,
+          "EDIR_MEMBERSHIP_ACTIVATED",
+        );
+        return { membershipId: membership, status: "ACTIVE" };
       },
     );
   }

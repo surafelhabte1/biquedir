@@ -167,12 +167,20 @@ export class PersonService {
     tenantId: string,
     input: unknown,
     workspaceId?: string,
+    excludeWorkspaceId?: string,
   ): Promise<PersonLookupResult> {
     return this.operation(
       headers,
       tenantId,
       "PERSON_READ",
       async (tx, _actor, authorizedTenantId) => {
+        if (
+          excludeWorkspaceId &&
+          (!workspaceId ||
+            excludeWorkspaceId !== workspaceId ||
+            !SharedValidation.UuidSchema.safeParse(excludeWorkspaceId).success)
+        )
+          throw new BadRequestException();
         const parsed = PlatformValidation.PersonLookupSchema.safeParse(input);
         if (!parsed.success) throw new BadRequestException();
         const value = parsed.data;
@@ -190,7 +198,26 @@ export class PersonService {
             })),
           });
         }
-        if (value.phone) conditions.push({ phone: value.phone });
+        if (value.phone) {
+          const digits = value.phone.replace(/\D/g, "");
+          const localNumber = digits.startsWith("251")
+            ? digits.slice(3)
+            : digits.startsWith("0")
+              ? digits.slice(1)
+              : digits;
+          if (/^[79]\d{8}$/.test(localNumber)) {
+            conditions.push({
+              OR: [
+                { phone: value.phone },
+                { phone: localNumber },
+                { phone: `0${localNumber}` },
+                { phone: `+251${localNumber}` },
+              ],
+            });
+          } else {
+            conditions.push({ phone: value.phone });
+          }
+        }
         if (value.email)
           conditions.push({
             email: { equals: value.email, mode: "insensitive" },
@@ -205,7 +232,17 @@ export class PersonService {
           });
         }
         const rows = await tx.platformPerson.findMany({
-          where: { tenantId: authorizedTenantId, ...(workspaceId ? { edirmembershipByPersonId: { some: { edirWorkspaceId: workspaceId } } } : {}), AND: conditions },
+          where: {
+            tenantId: authorizedTenantId,
+            ...(workspaceId
+              ? {
+                  edirmembershipByPersonId: excludeWorkspaceId
+                    ? { none: { edirWorkspaceId: workspaceId } }
+                    : { some: { edirWorkspaceId: workspaceId } },
+                }
+              : {}),
+            AND: conditions,
+          },
           orderBy: { personId: "asc" },
           take: value.limit + 1,
           select: {

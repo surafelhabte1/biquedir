@@ -371,6 +371,27 @@ async function main() {
     assert.equal(registered.status, "ACTIVE");
     assert.equal(registered.person.givenName, "First");
     assert(!("phone" in registered));
+    const workspacePeopleLookup =
+      `/api/platform/tenants/${ta}/persons/lookup?workspaceId=${ws.workspaceId}`;
+    const workspaceMemberLookup = await call(
+      workspacePeopleLookup,
+      "POST",
+      { phone: person.phone },
+      a.cookie,
+      200,
+    );
+    assert.equal(
+      workspaceMemberLookup.candidates[0]?.personId,
+      person.personId,
+    );
+    const availablePeopleLookup = await call(
+      `${workspacePeopleLookup}&excludeWorkspaceId=${ws.workspaceId}`,
+      "POST",
+      { phone: person.phone },
+      a.cookie,
+      200,
+    );
+    assert.deepEqual(availablePeopleLookup.candidates, []);
     await call(`${members}/${registered.membershipId}`);
     assert.equal(
       (await call(`${members}/${registered.membershipId}`)).memberNumber,

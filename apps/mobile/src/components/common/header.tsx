@@ -19,6 +19,7 @@ type HeaderProps = {
     onPress: () => void;
     animated: boolean;
     disabled?: boolean;
+    accessibilityLabel?: string;
   }[];
 };
 
@@ -28,6 +29,7 @@ export const Index = ({
   onBackPress,
   showBackIcon = true,
   actions = [],
+  headerRight,
   containerStyle,
 }: HeaderProps) => {
   const { colors } = useTheme();
@@ -63,6 +65,7 @@ export const Index = ({
             onPress: () => void;
             animated: boolean;
             disabled?: boolean;
+            accessibilityLabel?: string;
           },
           index,
         ) => {
@@ -71,6 +74,7 @@ export const Index = ({
               key={index}
               icon={() => item.icon}
               onPress={item.onPress}
+              accessibilityLabel={item.accessibilityLabel}
               style={{
                 borderRadius: 0,
               }}
@@ -80,6 +84,7 @@ export const Index = ({
           );
         },
       )}
+      {headerRight}
     </Appbar.Header>
   );
 };
