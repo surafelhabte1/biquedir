@@ -1,8 +1,9 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, Field, Input, Select } from "../../components/ui";
+import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, Field, Input, Select, EvidenceUpload } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
+import { evidenceHint, isTransfer, paymentMethodOptions } from "../../lib/payment-methods";
 
 export type MemberSavingRound = {
   obligationId: string;
@@ -48,17 +49,14 @@ export type MemberSavingCycle = {
   requests: MemberSavingRequest[];
 };
 
-const METHOD_LABELS: Record<string, string> = {
-  CASH: "Cash", BANK_TRANSFER: "Bank transfer", MOBILE_MONEY: "Mobile money",
-  CHEQUE: "Cheque", OTHER: "Other",
-};
-
 export function MemberSavings({ tenantId, cycles, loadError }: {
   tenantId: string; cycles: MemberSavingCycle[]; loadError: boolean;
 }) {
   const base = `/api/member-portal/${encodeURIComponent(tenantId)}/EQUB`;
   const [active, setActive] = useState<MemberSavingCycle>();
   const [picked, setPicked] = useState<Record<string, string>>({});
+  const [method, setMethod] = useState<string>("CASH");
+  const [evidenceFileId, setEvidenceFileId] = useState<string>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(""), [success, setSuccess] = useState("");
 
@@ -96,10 +94,10 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
     try {
       await send(`${base}/payment-requests`, {
         cycleId: active.cycleId,
-        paymentMethod: String(data.get("paymentMethod") ?? "CASH"),
+        paymentMethod: method,
         paidAt: String(data.get("paidAt") ?? ""),
         ...(String(data.get("externalReference") ?? "").trim() ? { externalReference: String(data.get("externalReference")).trim() } : {}),
-        ...(String(data.get("evidenceUrl") ?? "").trim() ? { evidenceUrl: String(data.get("evidenceUrl")).trim() } : {}),
+        ...(evidenceFileId ? { evidenceFileId } : {}),
         ...(String(data.get("memberNote") ?? "").trim() ? { memberNote: String(data.get("memberNote")).trim() } : {}),
         allocations,
       });
@@ -209,19 +207,24 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
       <form noValidate onSubmit={submit}>
         <p className="ui-help">Your collector confirms this before it appears on your record.</p>
         <Field id="my-method" label="How did you pay?">
-          <Select name="paymentMethod" defaultValue={active.paymentMethods[0] ?? "CASH"} disabled={pending}>
-            {active.paymentMethods.map(m => <option key={m} value={m}>{METHOD_LABELS[m] ?? m}</option>)}
+          <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
+            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
         <Field id="my-paid-at" label="When did you pay?">
           <Input name="paidAt" type="date" required max={new Date().toISOString().slice(0, 10)} defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
         </Field>
-        <Field id="my-reference" label="Reference" optional>
-          <Input name="externalReference" maxLength={200} disabled={pending} />
-        </Field>
-        <Field id="my-evidence" label="Evidence link" optional>
-          <Input name="evidenceUrl" type="url" maxLength={1000} disabled={pending} />
-        </Field>
+        {/* Cash is handed over in person, so it needs neither a transaction id nor proof. */}
+        {isTransfer(method) && <>
+          <Field id="my-reference" label="Transaction ID">
+            <Input name="externalReference" required maxLength={200} disabled={pending} />
+          </Field>
+          <EvidenceUpload
+            id="my-evidence" tenantId={tenantId} hint={evidenceHint(method)} required
+            value={evidenceFileId} disabled={pending}
+            onChange={fileId => setEvidenceFileId(fileId)}
+          />
+        </>}
         <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.5rem" }}>
             <h4 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600 }}>Rounds covered</h4>

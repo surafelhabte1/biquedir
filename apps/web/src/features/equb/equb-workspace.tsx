@@ -208,7 +208,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   };
   
   const handleFulfillmentConfirm = async (data: {
-    paymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY";
+    paymentMethod: "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
     reference?: string;
     evidence?: string;
     notes?: string;

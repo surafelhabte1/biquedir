@@ -109,6 +109,8 @@ export interface EqubCollectionCell {
   penaltyOutstanding: string;
   currency: string;
   status: string;
+  /** The member reported a payment for this round and it is awaiting approval. */
+  hasPendingRequest: boolean;
 }
 export interface EqubCollectionRow {
   cycleParticipationId: string;
@@ -181,6 +183,7 @@ export interface EqubSavingPayment {
   recordedByName?: string | null;
   allocations: EqubSavingPaymentAllocation[];
   evidenceUrl?: string | null;
+  evidenceFileId?: string | null;
 }
 /** A position's savings standing, used for the admin member list. */
 export interface EqubSavingMemberRow {
@@ -223,6 +226,7 @@ export interface EqubSavingRequest {
   paidAt: string;
   externalReference?: string | null;
   evidenceUrl?: string | null;
+  evidenceFileId?: string | null;
   memberNote?: string | null;
   allocations: EqubSavingPaymentAllocation[];
   status: string;
@@ -291,7 +295,7 @@ export interface EqubCycleOverview {
 // Payout and Spinner Types
 export type PayoutStatus = "NO_WINNER" | "SELECTED" | "AUTHORIZED" | "FULFILLED" | "REJECTED";
 export type SelectionMethod = "RANDOM_DRAW" | "AGREED_ORDER" | "ROTATION";
-export type PaymentMethod = "CASH" | "BANK_TRANSFER" | "MOBILE_MONEY";
+export type PaymentMethod = "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
 
 export interface EligiblePosition {
   positionNumber: number;

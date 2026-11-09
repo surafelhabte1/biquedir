@@ -21,22 +21,18 @@ const SPIN_MS = 4200;
  * so the wheel reads as part of the product. Alternating lightness keeps neighbouring
  * slices apart no matter how many positions are in the draw.
  */
-function segmentColor(index: number, total: number, dimmed: boolean) {
+function segmentColor(index: number, total: number) {
   const hue = 188 + ((index * 150) / Math.max(total, 1));
-  const light = index % 2 === 0 ? 38 : 48;
-  const saturation = dimmed ? 12 : 58;
-  return `hsl(${hue} ${saturation}% ${dimmed ? 72 : light}%)`;
+  return `hsl(${hue} 58% ${index % 2 === 0 ? 38 : 48}%)`;
 }
 
 export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinner, onSellForIncome }: PayoutDrawProps) {
   const [isSpinning, setIsSpinning] = useState(false);
   const [winnerIndex, setWinnerIndex] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [saving, setSaving] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number | undefined>(undefined);
-  const revealTimer = useRef<number | undefined>(undefined);
 
   const eligible = useMemo(() => eligiblePositions.filter(p => p.isEligible), [eligiblePositions]);
   const selected = winnerIndex === null ? null : eligible[winnerIndex] ?? null;
@@ -67,15 +63,14 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
 
     eligible.forEach((pos, i) => {
       const isWinner = winnerIndex === i;
-      // Once a winner is known the rest recede so the eye goes straight to it.
-      const dimmed = winnerIndex !== null && !isWinner;
       const start = i * seg - Math.PI / 2;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, isWinner ? radius + 6 : radius, start, start + seg);
+      ctx.arc(0, 0, radius, start, start + seg);
       ctx.closePath();
-      ctx.fillStyle = segmentColor(i, eligible.length, dimmed);
+      ctx.fillStyle = segmentColor(i, eligible.length);
       ctx.fill();
+      // The winner keeps a steady outline; nothing else about the wheel changes.
       ctx.strokeStyle = isWinner ? "#ffffff" : "rgba(255,255,255,0.65)";
       ctx.lineWidth = isWinner ? 4 : 1.5;
       ctx.stroke();
@@ -84,8 +79,8 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
         ctx.save();
         ctx.rotate(start + seg / 2 + Math.PI / 2);
         ctx.textAlign = "center";
-        ctx.fillStyle = dimmed ? "rgba(31,41,55,0.55)" : "#ffffff";
-        ctx.font = `${isWinner ? "700 19px" : "600 15px"} system-ui, -apple-system, "Segoe UI", sans-serif`;
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `${isWinner ? "700 18px" : "600 15px"} system-ui, -apple-system, "Segoe UI", sans-serif`;
         ctx.fillText(String(pos.positionNumber), 0, -radius * 0.66);
         ctx.restore();
       }
@@ -132,20 +127,17 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
 
   useEffect(() => () => {
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
-    if (revealTimer.current) window.clearTimeout(revealTimer.current);
   }, []);
 
+  // The wheel stopping is the reveal, so the result shows straight away.
   const settle = (index: number) => {
     setIsSpinning(false);
     setWinnerIndex(index);
-    // A beat between the wheel stopping and the result card, so the highlight registers.
-    revealTimer.current = window.setTimeout(() => setRevealed(true), 700);
   };
 
   const spin = () => {
     if (isSpinning || eligible.length === 0) return;
     setWinnerIndex(null);
-    setRevealed(false);
     const index = Math.floor(Math.random() * eligible.length);
 
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -174,10 +166,7 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
     animationRef.current = requestAnimationFrame(animate);
   };
 
-  const reset = () => {
-    setWinnerIndex(null);
-    setRevealed(false);
-  };
+  const reset = () => setWinnerIndex(null);
 
   const confirm = async () => {
     if (!selected) return;
@@ -191,9 +180,8 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
 
   return (
     <div className="draw">
-      <div className={`draw-wheel${isSpinning ? " draw-wheel--spinning" : ""}${winnerIndex !== null ? " draw-wheel--settled" : ""}`}>
+      <div className="draw-wheel">
         <canvas ref={canvasRef} style={{ width: WHEEL_SIZE, height: WHEEL_SIZE, maxWidth: "100%" }} />
-        {winnerIndex !== null && <span className="draw-burst" aria-hidden="true" />}
       </div>
 
       <p className="draw-status" role="status">
@@ -209,7 +197,7 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
         </div>
       )}
 
-      {selected && revealed && (
+      {selected && (
         <Dialog title="Winner drawn" busy={saving} onClose={reset}>
           <div className="draw-winner">
             <span className="draw-winner-position">{selected.positionNumber}</span>
@@ -225,30 +213,10 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
 
       <style jsx>{`
         .draw { display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-4, 1rem); }
-        .draw-wheel { position: relative; display: flex; justify-content: center; }
+        .draw-wheel { display: flex; justify-content: center; }
         .draw-wheel canvas {
           display: block;
           filter: drop-shadow(0 6px 18px rgba(8, 126, 164, 0.18));
-          transition: filter 320ms ease;
-        }
-        .draw-wheel--spinning canvas { filter: drop-shadow(0 8px 24px rgba(8, 126, 164, 0.3)); }
-        .draw-wheel--settled canvas { filter: drop-shadow(0 6px 26px rgba(8, 126, 164, 0.42)); }
-
-        /* One expanding ring when the wheel lands, instead of a static emoji. */
-        .draw-burst {
-          position: absolute;
-          inset: 0;
-          margin: auto;
-          width: 92%;
-          aspect-ratio: 1;
-          border-radius: 50%;
-          border: 3px solid var(--ui-primary, #087ea4);
-          animation: draw-burst 900ms ease-out forwards;
-          pointer-events: none;
-        }
-        @keyframes draw-burst {
-          0% { transform: scale(0.82); opacity: 0.85; }
-          100% { transform: scale(1.18); opacity: 0; }
         }
 
         .draw-status {
@@ -287,9 +255,7 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .draw-burst { animation: none; display: none; }
           .draw-winner { animation: none; }
-          .draw-wheel canvas { transition: none; }
         }
       `}</style>
     </div>

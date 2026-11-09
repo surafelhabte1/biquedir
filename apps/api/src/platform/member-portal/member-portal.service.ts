@@ -233,7 +233,7 @@ export class MemberPortalService {
         const savingPerRound = rules?.success ? rules.data.contributionAmount : "0";
         const methods = rules?.success && rules.data.paymentMethods?.length
           ? rules.data.paymentMethods
-          : ["CASH", "BANK_TRANSFER", "MOBILE_MONEY", "CHEQUE", "OTHER"];
+          : [...EqubValidation.SavingPaymentMethods];
 
         const rounds = await tx.$queryRaw<Array<{
           obligationId: string; roundNo: number | null; dueDate: string | null;
@@ -271,7 +271,8 @@ export class MemberPortalService {
           take: 50,
           select: {
             requestId: true, amount: true, currency: true, paymentMethod: true, paidAt: true,
-            externalReference: true, evidenceUrl: true, memberNote: true, allocationsJson: true,
+            externalReference: true, evidenceUrl: true, evidenceFileId: true,
+            memberNote: true, allocationsJson: true,
             status: true, submittedAt: true, reviewedAt: true, reviewNote: true,
           },
         });
@@ -302,6 +303,7 @@ export class MemberPortalService {
             paidAt: row.paidAt.toISOString(),
             externalReference: row.externalReference,
             evidenceUrl: row.evidenceUrl,
+            evidenceFileId: row.evidenceFileId,
             memberNote: row.memberNote,
             allocations: Array.isArray(row.allocationsJson) ? row.allocationsJson : [],
             status: row.status,
@@ -411,7 +413,7 @@ export class MemberPortalService {
           paymentMethod: value.paymentMethod,
           paidAt: new Date(`${value.paidAt}T00:00:00.000Z`),
           externalReference: value.externalReference ?? null,
-          evidenceUrl: value.evidenceUrl ?? null,
+          evidenceFileId: value.evidenceFileId ?? null,
           memberNote: value.memberNote ?? null,
           allocationsJson: allocations as unknown as Prisma.InputJsonValue,
           status: "PENDING",
@@ -671,6 +673,7 @@ export class MemberPortalService {
         edirObligationId: obligation.edirObligationId, amount, currency: "ETB",
         paymentMethod: parsed.data.paymentMethod, paidAt,
         externalReference: parsed.data.externalReference || null, memberNote: parsed.data.memberNote || null,
+        evidenceFileId: parsed.data.evidenceFileId ?? null,
       } });
       await tx.auditAuditEvent.create({ data: {
         tenantId, actorUserId: context.userId, effectiveActorUserId: context.userId, domain: "EDIR",

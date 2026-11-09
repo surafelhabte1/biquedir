@@ -38,29 +38,39 @@ export const OneOffObligationCreate = z.strictObject({
   currency: z.literal("ETB").default("ETB"),
   dueDate: z.iso.date(),
 });
+/** Cash is handed over in person; the two transfers cover every remote channel. */
+export const ContributionPaymentMethods = ["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"] as const;
+const contributionMethod = z.enum(ContributionPaymentMethods);
 export const ContributionPaymentCreate = z.strictObject({
   membershipId: z.uuid(),
   obligationId: z.uuid(),
   amount: positiveMoney,
   currency: z.literal("ETB").default("ETB"),
-  paymentMethod: z.enum(["CASH", "BANK_TRANSFER", "MOBILE_MONEY"]),
+  paymentMethod: contributionMethod,
   paidAt: z.iso.datetime({ offset: true }),
   externalReference: z.string().trim().max(200).optional().default(""),
+  evidenceFileId: z.uuid().optional(),
 }).superRefine((value, context) => {
   if (value.paymentMethod !== "CASH" && !value.externalReference) {
-    context.addIssue({ code: "custom", path: ["externalReference"], message: "A payment reference is required for bank transfer and mobile money." });
+    context.addIssue({ code: "custom", path: ["externalReference"], message: "Enter the transaction id for a transfer." });
   }
 });
 export const MemberPaymentRequestCreate = z.strictObject({
   obligationId: z.uuid(),
   amount: positiveMoney,
-  paymentMethod: z.enum(["CASH", "BANK_TRANSFER", "MOBILE_MONEY"]),
+  paymentMethod: contributionMethod,
   paidAt: z.iso.datetime({ offset: true }),
   externalReference: z.string().trim().max(200).optional().default(""),
   memberNote: z.string().trim().max(1000).optional().default(""),
+  evidenceFileId: z.uuid().optional(),
 }).superRefine((value, context) => {
-  if (value.paymentMethod !== "CASH" && !value.externalReference) {
-    context.addIssue({ code: "custom", path: ["externalReference"], message: "A payment reference is required for bank transfer and mobile money." });
+  if (value.paymentMethod === "CASH") return;
+  if (!value.externalReference) {
+    context.addIssue({ code: "custom", path: ["externalReference"], message: "Enter the transaction id for a transfer." });
+  }
+  // A member's own report needs proof; an officer recording in person does not.
+  if (!value.evidenceFileId) {
+    context.addIssue({ code: "custom", path: ["evidenceFileId"], message: "Attach your screenshot or confirmation paper." });
   }
 });
 const optionalText = (max: number) => z.string().trim().max(max).optional().default("");

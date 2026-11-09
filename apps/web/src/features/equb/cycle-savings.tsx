@@ -4,13 +4,10 @@ import type { EqubCycle, EqubSavingPayment, EqubSavingRequest } from "../../../.
 import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState, Field, Input } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
+import { paymentMethodLabel } from "../../lib/payment-methods";
 import { equbRequest } from "./request";
 import { CollectionsMatrix } from "./collections-matrix";
 
-const METHOD_LABELS: Record<string, string> = {
-  CASH: "Cash", BANK_TRANSFER: "Bank transfer", MOBILE_MONEY: "Mobile money",
-  CHEQUE: "Cheque", OTHER: "Other",
-};
 
 export function CycleSavings({ tenantId, workspaceId, cycle, actions }: {
   tenantId: string; workspaceId: string; cycle: EqubCycle; actions: string[];
@@ -80,7 +77,7 @@ export function CycleSavings({ tenantId, workspaceId, cycle, actions }: {
     </div>
 
     {tab === "records" && <CollectionsMatrix
-      path={path} canRecord={canRecord}
+      path={path} tenantId={tenantId} canRecord={canRecord}
       onChanged={() => { setHistory(undefined); setRequests(undefined); }}
     />}
 
@@ -99,7 +96,7 @@ export function CycleSavings({ tenantId, workspaceId, cycle, actions }: {
                   <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>Position {String(row.participationNo).padStart(2, "0")}</div>
                 </td>
                 <td>{money(row.amount, row.currency)}</td>
-                <td>{METHOD_LABELS[row.paymentMethod] ?? row.paymentMethod}</td>
+                <td>{paymentMethodLabel(row.paymentMethod)}</td>
                 <td>{formatDate(row.paidAt)}</td>
                 <td>{row.allocations.map(a => a.roundNo ?? "?").join(", ")}</td>
                 <td>
@@ -126,7 +123,7 @@ export function CycleSavings({ tenantId, workspaceId, cycle, actions }: {
                 <td>{formatDate(row.paidAt)}</td>
                 <td>{row.payerName ?? "—"}</td>
                 <td>{money(row.amount, row.currency)}</td>
-                <td>{METHOD_LABELS[row.paymentMethod] ?? row.paymentMethod}</td>
+                <td>{paymentMethodLabel(row.paymentMethod)}</td>
                 <td>{row.allocations.map(a => a.roundNo ?? "?").join(", ")}</td>
                 <td>{row.externalReference ?? "—"}</td>
               </tr>
@@ -136,14 +133,14 @@ export function CycleSavings({ tenantId, workspaceId, cycle, actions }: {
     </SectionCard>}
 
     {reviewTarget && <ReviewDialog
-      request={reviewTarget} pending={pending} error={dialogError}
+      request={reviewTarget} tenantId={tenantId} pending={pending} error={dialogError}
       money={money} onClose={() => { setReviewTarget(undefined); setDialogError(""); }} onDecide={review}
     />}
   </div>;
 }
 
-function ReviewDialog({ request, pending, error, money, onClose, onDecide }: {
-  request: EqubSavingRequest; pending: boolean; error: string;
+function ReviewDialog({ request, tenantId, pending, error, money, onClose, onDecide }: {
+  request: EqubSavingRequest; tenantId: string; pending: boolean; error: string;
   money: (value?: string, currency?: string) => string;
   onClose: () => void; onDecide: (approved: boolean, note: string) => void;
 }) {
@@ -156,10 +153,14 @@ function ReviewDialog({ request, pending, error, money, onClose, onDecide }: {
     {error && <Notice tone="error">{error}</Notice>}
     <dl className="ui-config-grid">
       <div><dt>Amount</dt><dd>{money(request.amount, request.currency)}</dd></div>
-      <div><dt>Method</dt><dd>{METHOD_LABELS[request.paymentMethod] ?? request.paymentMethod}</dd></div>
+      <div><dt>Method</dt><dd>{paymentMethodLabel(request.paymentMethod)}</dd></div>
       <div><dt>Paid on</dt><dd>{formatDate(request.paidAt)}</dd></div>
-      <div><dt>Reference</dt><dd>{request.externalReference ?? "—"}</dd></div>
-      <div><dt>Evidence</dt><dd>{request.evidenceUrl ? <a href={request.evidenceUrl} target="_blank" rel="noreferrer noopener">Open</a> : "—"}</dd></div>
+      <div><dt>Transaction ID</dt><dd>{request.externalReference ?? "—"}</dd></div>
+      <div><dt>Evidence</dt><dd>{request.evidenceFileId
+        ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(request.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">Open</a>
+        : request.evidenceUrl
+          ? <a href={request.evidenceUrl} target="_blank" rel="noreferrer noopener">Open</a>
+          : "—"}</dd></div>
       <div style={{ gridColumn: "1 / -1" }}><dt>Rounds claimed</dt><dd>
         {request.allocations.map(a => <div key={a.obligationId}>Round {a.roundNo ?? "?"} · {money(a.amount, request.currency)}</div>)}
       </dd></div>

@@ -148,6 +148,20 @@ export class EdirContributionService {
         throw error;
       });
       await tx.financePaymentAllocation.create({ data: { tenantId, paymentId: payment.paymentId, obligationIdentityId: request.obligation.obligationIdentityId, allocatedAmount: request.amount } });
+      // Evidence the member attached when reporting moves onto the recorded payment.
+      if (request.evidenceFileId) {
+        const file = await tx.recordsFileObject.findFirst({
+          where: { tenantId, fileId: request.evidenceFileId, status: "ACTIVE" },
+          select: { fileId: true, mediaType: true },
+        });
+        if (file) {
+          await tx.financePaymentEvidence.create({ data: {
+            tenantId, paymentId: payment.paymentId, fileId: file.fileId,
+            evidenceType: file.mediaType === "application/pdf" ? "DOCUMENT" : "IMAGE",
+            capturedByUserId: actor,
+          } });
+        }
+      }
       const settled = outstanding.equals(request.amount);
       if (settled) await tx.edirContributionObligation.update({ where: { edirObligationId: request.edirObligationId }, data: { status: "PAID" } });
       if (request.obligation.obligationType === "PENALTY") await tx.edirPenalty.updateMany({ where: { tenantId, edirObligationId: request.edirObligationId }, data: { status: settled ? "PAID" : "PARTIALLY_PAID" } });

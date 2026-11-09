@@ -120,7 +120,6 @@ export function workspaceSwitchTarget(resolution: WorkspaceResolution, currentPr
 }
 
 export function hasContextChoice(resolution: WorkspaceResolution): boolean {
-  if (resolution.platformAvailable) return false;
   return Number(resolution.platformAvailable) + resolution.tenants.reduce((count, tenant) => count + tenant.products.length, 0) > 1;
 }
 
@@ -137,9 +136,11 @@ export function destinationSwitchLabel(resolution: WorkspaceResolution): string 
 // Navigation only; landing pages independently reauthorize the selected context.
 // One workspace type -> enter it directly; multiple types (or platform too) -> chooser.
 export function automaticDestination(resolution: WorkspaceResolution): string | null {
-  if (resolution.platformAvailable) return "/platform";
   if (resolution.state === "PLATFORM_ONLY") return "/platform";
-  const products = availableProductTypes(resolution);
-  if (products.length === 1) return workspaceLandingPath(products[0]);
+  if (resolution.state === "SINGLE_TENANT_SINGLE_PRODUCT") {
+    const tenant = resolution.tenants[0];
+    if (!tenant || tenant.products.length !== 1) throw new Error("Invalid context response.");
+    return productPath(tenant.tenantId, tenant.products[0]);
+  }
   return null;
 }
