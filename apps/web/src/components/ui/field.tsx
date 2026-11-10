@@ -5,7 +5,6 @@ export function Field({
   id,
   label,
   required,
-  optional,
   hint,
   error,
   className,
@@ -26,7 +25,6 @@ export function Field({
       <label htmlFor={id}>
         {label}
         {required && <span className="ui-required" aria-hidden="true"> *</span>}
-        {optional && <span className="ui-optional">Optional</span>}
       </label>
       {cloneElement(children as ReactElement<{ id: string; "aria-describedby"?: string; "aria-invalid"?: boolean }>, {
         id,

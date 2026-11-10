@@ -50,6 +50,8 @@ model PlatformTenant {
   edircommitteeByTenantId                   EdirCommittee[]                   @relation("EdirCommittee_tenantId")
   edirofficeholderassignmentByTenantId      EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_tenantId")
   edirdeatheventByTenantId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_tenantId")
+  edireventassistanceByTenantId              EdirEventAssistanceAssignment[]   @relation("EdirEventAssistanceAssignment_tenantId")
+  edircontributionreminderByTenantId          EdirContributionReminder[]       @relation("EdirContributionReminder_tenantId")
   edirtirumbaeventByTenantId                EdirTirumbaEvent[]                @relation("EdirTirumbaEvent_tenantId")
   edirbenefitruleByTenantId                 EdirBenefitRule[]                 @relation("EdirBenefitRule_tenantId")
   edirbenefitcaseByTenantId                 EdirBenefitCase[]                 @relation("EdirBenefitCase_tenantId")
@@ -209,6 +211,7 @@ model PlatformUserAccount {
   edirofficeholderassignmentByAppointedByUserId     EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_appointedByUserId")
   edirdeatheventByReportedByUserId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_reportedByUserId")
   edirdeatheventByVerifiedByUserId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_verifiedByUserId")
+  edireventassistanceByAssignedByUserId             EdirEventAssistanceAssignment[] @relation("EdirEventAssistanceAssignment_assignedByUserId")
   edirtirumbaeventByCreatedByUserId                 EdirTirumbaEvent[]                @relation("EdirTirumbaEvent_createdByUserId")
   edirbenefitapprovalByApproverUserId               EdirBenefitApproval[]             @relation("EdirBenefitApproval_approverUserId")
   equbparticipationhistoryByChangedByUserId         EqubParticipationHistory[]        @relation("EqubParticipationHistory_changedByUserId")
@@ -450,6 +453,7 @@ model EdirWorkspace {
   edirofficeholderassignmentByEdirWorkspaceId  EdirOfficeHolderAssignment[]     @relation("EdirOfficeHolderAssignment_edirWorkspaceId")
   edirdeatheventByEdirWorkspaceId              EdirDeathEvent[]                 @relation("EdirDeathEvent_edirWorkspaceId")
   edirbenefitcaseByEdirWorkspaceId             EdirBenefitCase[]                @relation("EdirBenefitCase_edirWorkspaceId")
+  edireventassistanceByEdirWorkspaceId         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceAssignment_edirWorkspaceId")
   edirhistoricalregisterentryByEdirWorkspaceId EdirHistoricalRegisterEntry[]    @relation("EdirHistoricalRegisterEntry_edirWorkspaceId")
 
   @@unique([tenantId, edirWorkspaceId])
@@ -463,7 +467,7 @@ model EdirCustomSetting {
   tenantId        String        @map("tenant_id") @db.Uuid
   edirWorkspaceId String        @map("edir_workspace_id") @db.Uuid
   name            String        @db.VarChar(160)
-  sequenceNo      Int           @map("sequence_no")
+  sequenceNo      String        @map("sequence_no") @db.VarChar(32)
   description     String?       @db.VarChar(1000)
   value           String        @db.VarChar(5000)
   revision        Int           @default(1)
@@ -472,12 +476,31 @@ model EdirCustomSetting {
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
   workspace       EdirWorkspace @relation(fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId], onDelete: Cascade)
+  versions        EdirCustomSettingVersion[] @relation("EdirCustomSettingVersion_setting")
 
   @@unique([tenantId, edirWorkspaceId, settingId])
-  @@unique([tenantId, edirWorkspaceId, name])
-  @@unique([tenantId, edirWorkspaceId, sequenceNo])
   @@index([tenantId, edirWorkspaceId, updatedAt(sort: Desc)], map: "ix_edir_custom_setting_workspace")
   @@map("custom_setting")
+  @@schema("edir")
+}
+
+model EdirCustomSettingVersion {
+  versionId       String          @id @default(dbgenerated("gen_random_uuid()")) @map("version_id") @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  edirWorkspaceId String          @map("edir_workspace_id") @db.Uuid
+  settingId       String          @map("setting_id") @db.Uuid
+  versionNo       Int             @map("version_no")
+  sequenceNo      String          @map("sequence_no") @db.VarChar(32)
+  name            String          @db.VarChar(160)
+  description     String?         @db.VarChar(1000)
+  value           String          @db.VarChar(5000)
+  changedByUserId String          @map("changed_by_user_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  setting         EdirCustomSetting @relation("EdirCustomSettingVersion_setting", fields: [tenantId, edirWorkspaceId, settingId], references: [tenantId, edirWorkspaceId, settingId], onDelete: Cascade)
+
+  @@unique([tenantId, edirWorkspaceId, settingId, versionNo])
+  @@index([tenantId, edirWorkspaceId, settingId, createdAt(sort: Desc)], map: "ix_edir_custom_setting_version_history")
+  @@map("custom_setting_version")
   @@schema("edir")
 }
 
@@ -572,6 +595,8 @@ model EdirMembership {
   edirattendanceByEdirMembershipId              EdirAttendance[]                 @relation("EdirAttendance_edirMembershipId")
   edirofficeholderassignmentByEdirMembershipId  EdirOfficeHolderAssignment[]     @relation("EdirOfficeHolderAssignment_edirMembershipId")
   edirdeatheventBySubjectMembershipId           EdirDeathEvent[]                 @relation("EdirDeathEvent_subjectMembershipId")
+  edireventassistanceByEdirMembershipId         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceAssignment_edirMembershipId")
+  coordinatedEventAssistanceAssignments         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceCoordinatorMembership")
   edirbenefitcaseByEdirMembershipId             EdirBenefitCase[]                @relation("EdirBenefitCase_edirMembershipId")
   edirhistoricalregisterentryByEdirMembershipId EdirHistoricalRegisterEntry[]    @relation("EdirHistoricalRegisterEntry_edirMembershipId")
 
@@ -741,20 +766,39 @@ model EdirContributionSchedule {
   amount          Decimal                      @db.Decimal(19, 4)
   currency        String                       @default("ETB") @db.Char(3)
   interval        String
+  customIntervalDays Int?                     @map("custom_interval_days")
   effectiveFrom   DateTime                     @map("effective_from") @db.Date
   effectiveTo     DateTime?                    @map("effective_to") @db.Date
   firstDueDate    DateTime                     @map("first_due_date") @db.Date
+  collectionTime  String                       @default("09:00") @map("collection_time") @db.VarChar(5)
   status          String                       @default("ACTIVE")
   createdByUserId String                       @map("created_by_user_id") @db.Uuid
   createdAt       DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
   workspace       EdirWorkspace                @relation(fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId], onDelete: Cascade)
   creator         PlatformUserAccount          @relation("EdirContributionSchedule_creator", fields: [createdByUserId], references: [userId])
   obligations     EdirContributionObligation[]
+  reminders       EdirContributionReminder[]
 
   @@unique([tenantId, edirWorkspaceId, scheduleId])
   @@unique([tenantId, edirWorkspaceId, versionNo])
   @@index([tenantId, edirWorkspaceId, effectiveFrom, effectiveTo], map: "ix_edir_contribution_schedule_effective")
   @@map("contribution_schedule")
+  @@schema("edir")
+}
+
+model EdirContributionReminder {
+  reminderId      String                   @id @default(dbgenerated("gen_random_uuid()")) @map("reminder_id") @db.Uuid
+  tenantId        String                   @map("tenant_id") @db.Uuid
+  edirWorkspaceId String                   @map("edir_workspace_id") @db.Uuid
+  scheduleId      String                   @map("schedule_id") @db.Uuid
+  periodStart     DateTime                 @map("period_start") @db.Date
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef       PlatformTenant           @relation("EdirContributionReminder_tenantId", fields: [tenantId], references: [tenantId])
+  scheduleRef     EdirContributionSchedule @relation(fields: [tenantId, edirWorkspaceId, scheduleId], references: [tenantId, edirWorkspaceId, scheduleId], onDelete: Cascade)
+
+  @@unique([tenantId, scheduleId, periodStart], map: "uq_edir_contribution_reminder_period")
+  @@index([tenantId, edirWorkspaceId, periodStart], map: "ix_edir_contribution_reminder_workspace")
+  @@map("contribution_reminder")
   @@schema("edir")
 }
 
@@ -904,6 +948,7 @@ model EdirDeathEvent {
   subjectMembershipId            String?              @map("subject_membership_id") @db.Uuid
   subjectPersonId                String?              @map("subject_person_id") @db.Uuid
   dateOfDeath                    DateTime?            @map("date_of_death") @db.Date
+  description                    String?              @db.Text
   reportedAt                     DateTime             @default(now()) @map("reported_at") @db.Timestamptz(6)
   reportedByUserId               String?              @map("reported_by_user_id") @db.Uuid
   verifiedAt                     DateTime?            @map("verified_at") @db.Timestamptz(6)
@@ -918,8 +963,38 @@ model EdirDeathEvent {
   verifiedByUserRef              PlatformUserAccount? @relation("EdirDeathEvent_verifiedByUserId", fields: [verifiedByUserId], references: [userId])
   edirtirumbaeventByDeathEventId EdirTirumbaEvent[]   @relation("EdirTirumbaEvent_deathEventId")
   edirbenefitcaseByDeathEventId  EdirBenefitCase[]    @relation("EdirBenefitCase_deathEventId")
+  eventAssistanceAssignments    EdirEventAssistanceAssignment[] @relation("EdirEventAssistanceAssignment_deathEventId")
 
   @@map("death_event")
+  @@schema("edir")
+}
+
+model EdirEventAssistanceAssignment {
+  assignmentId     String             @id @default(dbgenerated("gen_random_uuid()")) @map("assignment_id") @db.Uuid
+  tenantId         String             @map("tenant_id") @db.Uuid
+  edirWorkspaceId  String             @map("edir_workspace_id") @db.Uuid
+  deathEventId     String             @map("death_event_id") @db.Uuid
+  edirMembershipId String             @map("edir_membership_id") @db.Uuid
+  assignmentRole   String             @default("MEMBER") @map("assignment_role") @db.VarChar(24)
+  coordinatorMembershipId String?      @map("coordinator_membership_id") @db.Uuid
+  activityType     String             @map("activity_type")
+  scheduledDate    DateTime?          @map("scheduled_date") @db.Timestamptz(6)
+  note             String?
+  status           String             @default("ASSIGNED")
+  assignedByUserId String?            @map("assigned_by_user_id") @db.Uuid
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef        PlatformTenant     @relation("EdirEventAssistanceAssignment_tenantId", fields: [tenantId], references: [tenantId])
+  workspaceRef     EdirWorkspace      @relation("EdirEventAssistanceAssignment_edirWorkspaceId", fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId])
+  eventRef         EdirDeathEvent     @relation("EdirEventAssistanceAssignment_deathEventId", fields: [deathEventId], references: [deathEventId])
+  membershipRef    EdirMembership     @relation("EdirEventAssistanceAssignment_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  coordinatorMembershipRef EdirMembership? @relation("EdirEventAssistanceCoordinatorMembership", fields: [coordinatorMembershipId], references: [edirMembershipId])
+  assignedByRef    PlatformUserAccount? @relation("EdirEventAssistanceAssignment_assignedByUserId", fields: [assignedByUserId], references: [userId])
+
+  @@index([tenantId, deathEventId], map: "ix_edir_event_assistance_event")
+  @@index([tenantId, edirMembershipId, status], map: "ix_edir_event_assistance_member")
+  @@index([tenantId, edirWorkspaceId, deathEventId, activityType, coordinatorMembershipId], map: "ix_edir_event_assistance_coordinator")
+  @@unique([deathEventId, edirMembershipId, activityType], map: "uq_edir_event_assistance_member_activity")
+  @@map("event_assistance_assignment")
   @@schema("edir")
 }
 

@@ -331,7 +331,7 @@ export function MemberDialog({
               />
             </Field>}
           </div>
-          <h3>{onPersonSelected ? <>Identifier <span className="ui-optional">Optional</span></> : "Identifier"}</h3>
+          <h3>Identifier</h3>
           <div className="ui-form-grid">
             <Field
               id="person-identityType"

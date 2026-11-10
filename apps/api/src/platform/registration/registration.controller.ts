@@ -1,6 +1,6 @@
-import { BadRequestException, Body, ConflictException, Controller, Header, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Header, Post } from "@nestjs/common";
 import { PlatformValidation, SharedValidation } from "@biquedir/validation";
-import { Prisma, prisma } from "@biquedir/database";
+import { prisma } from "@biquedir/database";
 
 @Controller("api/registration-requests")
 export class RegistrationController {
@@ -39,26 +39,16 @@ export class RegistrationController {
     }
 
     const request = parsed.data;
-    let created;
-    try {
-      created = await prisma.platformRegistrationRequest.create({
-        data: {
-          productCode: request.product,
-          workspaceName: request.name,
-          description: request.description || null,
-          administratorName: request.administrator.name,
-          administratorPhone: request.administrator.phone,
-        },
-        select: { registrationRequestId: true },
-      });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException(request.product === "EDIR"
-          ? "An EDIR with this name or administrator phone number is already registered or created."
-          : "An EQUB with this name or administrator phone number is already registered.");
-      }
-      throw error;
-    }
+    const created = await prisma.platformRegistrationRequest.create({
+      data: {
+        productCode: request.product,
+        workspaceName: request.name,
+        description: request.description || null,
+        administratorName: request.administrator.name,
+        administratorPhone: request.administrator.phone,
+      },
+      select: { registrationRequestId: true },
+    });
     return { requestId: created.registrationRequestId, status: "PENDING" };
   }
 }

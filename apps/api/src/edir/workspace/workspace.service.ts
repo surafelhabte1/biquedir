@@ -172,11 +172,6 @@ export class EdirWorkspaceService {
             status: "ACTIVE",
             profileJson: parsed.data.profile,
           },
-        }).catch((error: unknown) => {
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            throw new ConflictException("An EDIR with this name or administrator phone number already exists.");
-          }
-          throw error;
         });
         await tx.edirRuleVersion.create({
           data: {
