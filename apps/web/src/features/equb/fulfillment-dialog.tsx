@@ -174,7 +174,7 @@ export function FulfillmentDialog({
           {/* Evidence */}
           <div className="form-section">
             <label htmlFor="payment-evidence" className="form-label">
-              Evidence (Optional)
+              Evidence
             </label>
             <input
               type="text"
@@ -193,7 +193,7 @@ export function FulfillmentDialog({
           {/* Notes */}
           <div className="form-section">
             <label htmlFor="fulfillment-notes" className="form-label">
-              Notes (Optional)
+              Notes
             </label>
             <textarea
               id="fulfillment-notes"

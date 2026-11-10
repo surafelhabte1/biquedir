@@ -78,17 +78,9 @@ export class PlatformWorkspaceManagementController {
     const { tenantId } = tenant;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${product + "_WORKSPACE:" + tenantId}, 0))::text`;
     const organizationCode = await generateOrganizationCode(tx, product);
-    let row;
-    try {
-      row = product === "EDIR"
-        ? await tx.edirWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } })
-        : await tx.equbWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException(`An ${product} with this name or administrator phone number already exists.`);
-      }
-      throw error;
-    }
+    const row = product === "EDIR"
+      ? await tx.edirWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } })
+      : await tx.equbWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } });
     const id = product === "EDIR" ? (row as { edirWorkspaceId: string }).edirWorkspaceId : (row as { equbWorkspaceId: string }).equbWorkspaceId;
     if (product === "EDIR") {
       await tx.edirRuleVersion.create({

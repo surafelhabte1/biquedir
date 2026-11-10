@@ -25,9 +25,11 @@ export type Operation =
   | "bylawDraft"
   | "bylawAdopt"
   | "customSettings"
+  | "customSettingHistory"
   | "customSettingCreate"
   | "customSettingUpdate"
   | "customSettingDelete"
+  | "customSettingImport"
   | "contributions"
   | "configureContributionSchedule"
   | "createObligation"
@@ -36,11 +38,19 @@ export type Operation =
   | "meetings"
   | "scheduleMeeting"
   | "meetingAttendance"
+  | "closeMeeting"
   | "governance"
   | "governanceDecision"
   | "governanceCommittee"
   | "governanceOfficeHolder"
-  | "governanceEndOfficeHolder";
+  | "governanceEndOfficeHolder"
+  | "benefits"
+  | "benefitMembers"
+  | "reportDeathEvent"
+  | "benefitSupport"
+  | "benefitAssistance"
+  | "benefitDecision"
+  | "benefitFulfillment";
 export type ActionResult<T = unknown> =
   | { ok: true; value: T }
   | { ok: false; message: string };
@@ -80,6 +90,8 @@ export async function requestEdir(
     const settingInput = input as { settingId?: string; body?: unknown } | null;
     const paymentRequestInput = input as { requestId?: string; body?: unknown } | null;
     const governanceInput = input as { meetingId?: string; assignmentId?: string; body?: unknown } | null;
+    const benefitInput = input as { caseId?: string; eventId?: string; body?: unknown } | null;
+    const benefitMemberQuery = input as { q?: string; page?: number } | null;
     const bylaws = `${prefix}/${encodeURIComponent(workspace)}/bylaws`;
     const settings = `${prefix}/${encodeURIComponent(workspace)}/custom-settings`;
     const meetings = `${prefix}/${encodeURIComponent(workspace)}/meetings`;
@@ -94,15 +106,25 @@ export async function requestEdir(
       meetings: { path: meetings, method: "GET" },
       scheduleMeeting: { path: meetings, method: "POST" },
       meetingAttendance: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/attendance`, method: "POST" },
+      closeMeeting: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/close`, method: "PATCH" },
       governance: { path: governance, method: "GET" },
       governanceDecision: { path: `${governance}/decisions`, method: "POST" },
       governanceCommittee: { path: `${governance}/committees`, method: "POST" },
       governanceOfficeHolder: { path: `${governance}/office-holders`, method: "POST" },
       governanceEndOfficeHolder: { path: `${governance}/office-holders/${encodeURIComponent(governanceInput?.assignmentId ?? "")}/end`, method: "PATCH" },
+      benefits: { path: `${prefix}/${encodeURIComponent(workspace)}/benefits`, method: "GET" },
+      benefitMembers: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-members?q=${encodeURIComponent(benefitMemberQuery?.q ?? "")}&page=${encodeURIComponent(String(benefitMemberQuery?.page ?? 1))}`, method: "GET" },
+      reportDeathEvent: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events`, method: "POST" },
+      benefitSupport: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/support`, method: "POST" },
+      benefitAssistance: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/assistance`, method: "POST" },
+      benefitDecision: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-cases/${encodeURIComponent(benefitInput?.caseId ?? "")}/decision`, method: "PATCH" },
+      benefitFulfillment: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-cases/${encodeURIComponent(benefitInput?.caseId ?? "")}/fulfillments`, method: "POST" },
       customSettings: { path: settings, method: "GET" },
+      customSettingHistory: { path: `${settings}/${encodeURIComponent(settingInput?.settingId ?? "")}/versions`, method: "GET" },
       customSettingCreate: { path: settings, method: "POST" },
       customSettingUpdate: { path: `${settings}/${encodeURIComponent(settingInput?.settingId ?? "")}`, method: "PATCH" },
       customSettingDelete: { path: `${settings}/${encodeURIComponent(settingInput?.settingId ?? "")}`, method: "DELETE" },
+      customSettingImport: { path: `${settings}/import`, method: "POST" },
       bylaws: {
         path: `${bylaws}?limit=20${bylawInput?.before ? `&before=${encodeURIComponent(bylawInput.before)}` : ""}`,
         method: "GET",
@@ -191,13 +213,15 @@ export async function requestEdir(
                 operation.startsWith("bylaw")
                   ? bylawInput?.body
                   : operation.startsWith("customSetting")
-                    ? operation === "customSettingCreate" ? input : settingInput?.body
+                    ? operation === "customSettingCreate" || operation === "customSettingImport" ? input : settingInput?.body
                   : operation === "reviewPaymentRequest"
                     ? paymentRequestInput?.body
                   : operation === "scheduleMeeting"
                     ? input
-                  : ["meetingAttendance", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
+                  : ["meetingAttendance", "closeMeeting", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
                     ? governanceInput?.body
+                  : ["reportDeathEvent", "benefitSupport", "benefitAssistance", "benefitDecision", "benefitFulfillment"].includes(operation)
+                    ? operation === "reportDeathEvent" ? input : benefitInput?.body
                   : operation === "familyCreate" || operation === "familyStatus" || operation === "familyEnd" || operation === "familyRequestDecision"
                     ? familyInput?.body
                     : operation === "updateMember"
@@ -238,6 +262,8 @@ export async function requestEdir(
           : response.status === 404
             ? operation === "memberPerson"
               ? "The member creation endpoint is not available in the running API. Restart the API server and try again."
+              : operation === "closeMeeting"
+                ? "The close meeting endpoint is not available in the running API. Restart the API server and try again."
               : operation === "familyStatus"
                 ? "Family status updates are not available in the running API. Restart the API server and try again."
               : operation === "register"
@@ -252,10 +278,16 @@ export async function requestEdir(
                 ? validationMessage
                 : operation === "updateMember" && validationMessage
                   ? validationMessage
+                : operation === "scheduleMeeting" && validationMessage
+                  ? validationMessage
                 : "Check the required fields and dates."
               : response.status === 409
                 ? operation.startsWith("bylaw")
                   ? "A draft already exists, this version has changed or is adopted, or the amendment date conflicts. Reload the recorded versions before continuing."
+                  : operation === "reportDeathEvent" && validationMessage
+                    ? validationMessage
+                  : operation === "closeMeeting" && validationMessage
+                    ? validationMessage
                   : operation === "register" && validationMessage
                     ? validationMessage
                   : operation.startsWith("family") && validationMessage

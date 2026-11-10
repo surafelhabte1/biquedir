@@ -318,23 +318,15 @@ export class EqubWorkspaceService {
         }
         const value = parsed.data;
         const organizationCode = await generateOrganizationCode(tx, "EQUB");
-        let row;
-        try {
-          row = await tx.equbWorkspace.create({
-            data: {
-              tenantId: tenant,
-              name: value.name,
-              organizationCode,
-              profileJson: value.profile,
-              status: "ACTIVE",
-            },
-          });
-        } catch (error) {
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-            throw new ConflictException("An EQUB with this name or administrator phone number already exists.");
-          }
-          throw error;
-        }
+        const row = await tx.equbWorkspace.create({
+          data: {
+            tenantId: tenant,
+            name: value.name,
+            organizationCode,
+            profileJson: value.profile,
+            status: "ACTIVE",
+          },
+        });
         await this.audit(
           tx,
           tenant,

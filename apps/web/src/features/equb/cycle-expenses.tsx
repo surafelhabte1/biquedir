@@ -437,7 +437,7 @@ function RecordExpenseDialog({
           />
         </Field>
 
-        <Field id="expense-evidence" label="Supporting Evidence (Optional)">
+        <Field id="expense-evidence" label="Supporting Evidence">
           <Input
             id="expense-evidence"
             value={evidence}

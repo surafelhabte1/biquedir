@@ -19,10 +19,6 @@ function normalizedPhone(phone: string) {
   return digits.startsWith("0") ? `+251${digits.slice(1)}` : `+${digits}`;
 }
 
-function phoneUsername(phone: string) {
-  return normalizedPhone(phone).replace(/\D/g, "");
-}
-
 export async function approveRegistration(
   tx: Prisma.TransactionClient,
   actorUserId: string,
@@ -42,11 +38,7 @@ export async function approveRegistration(
     where: { registrationRequestId },
   }) as RequestDetails | null;
   if (!request || request.status !== "PENDING") throw new ConflictException("This registration request has already been reviewed.");
-  const username = phoneUsername(request.administratorPhone);
   const loginPhone = normalizedPhone(request.administratorPhone);
-  const duplicate = await tx.authUser.findFirst({ where: { username }, select: { id: true } });
-  const duplicatePlatformAccount = await tx.platformUserAccount.findUnique({ where: { loginIdentifier: loginPhone }, select: { userId: true } });
-  if (duplicate || duplicatePlatformAccount) throw new ConflictException("An account already uses this phone number.");
 
   const tenantId = randomUUID();
   const tenantCode = `${product}-REG-${registrationRequestId.toUpperCase()}`;
@@ -84,18 +76,10 @@ export async function approveRegistration(
   let workspaceCode: string;
   if (product === "EDIR") {
     await tx.$queryRaw`SELECT set_config('app.edir_approval_request_id', ${registrationRequestId}, true)`;
-    let workspace;
-    try {
-      workspace = await tx.edirWorkspace.create({
-        data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
-        select: { edirWorkspaceId: true, organizationCode: true },
-      });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException("This EDIR name or administrator phone number is already in use. Delete or reject the duplicate request and ask the organization to register again.");
-      }
-      throw error;
-    }
+    const workspace = await tx.edirWorkspace.create({
+      data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
+      select: { edirWorkspaceId: true, organizationCode: true },
+    });
     workspaceId = workspace.edirWorkspaceId;
     workspaceCode = workspace.organizationCode;
     await tx.edirRuleVersion.create({
@@ -110,18 +94,10 @@ export async function approveRegistration(
       },
     });
   } else {
-    let workspace;
-    try {
-      workspace = await tx.equbWorkspace.create({
-        data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
-        select: { equbWorkspaceId: true, organizationCode: true },
-      });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException("An EQUB with this name or administrator phone number already exists.");
-      }
-      throw error;
-    }
+    const workspace = await tx.equbWorkspace.create({
+      data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
+      select: { equbWorkspaceId: true, organizationCode: true },
+    });
     workspaceId = workspace.equbWorkspaceId;
     workspaceCode = workspace.organizationCode;
   }

@@ -20,7 +20,7 @@ export class EdirGovernanceService {
         }),
         tx.edirMeeting.findMany({
           where: { tenantId, edirWorkspaceId: workspace },
-          orderBy: [{ scheduledAt: "desc" }, { createdAt: "desc" }],
+          orderBy: [{ createdAt: "desc" }, { scheduledAt: "desc" }],
           include: { edirattendanceByEdirMeetingId: { include: { edirMembershipRef: { select: { edirMembershipId: true, memberNumber: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true } } } } } } },
         }),
       ]);
@@ -57,16 +57,22 @@ export class EdirGovernanceService {
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the meeting details.");
       const scheduledAt = new Date(parsed.data.scheduledAt);
       if (scheduledAt <= now) throw new BadRequestException("Choose a future date and time for the meeting.");
+      const selectedMembers = await tx.edirMembership.findMany({
+        where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", edirMembershipId: { in: parsed.data.membershipIds } },
+        select: { edirMembershipId: true, personId: true, personRef: { select: { status: true, phone: true } } },
+      });
+      if (selectedMembers.length !== parsed.data.membershipIds.length) throw new BadRequestException("One or more selected members are not active in this EDIR.");
       const meeting = await tx.edirMeeting.create({ data: {
         tenantId, edirWorkspaceId: workspace, title: parsed.data.title, meetingType: parsed.data.meetingType,
         scheduledAt, location: parsed.data.location || null, agenda: parsed.data.agenda || null, status: "SCHEDULED",
       } });
+      await tx.edirAttendance.createMany({ data: selectedMembers.map((member) => ({
+        tenantId, edirMeetingId: meeting.edirMeetingId, edirMembershipId: member.edirMembershipId,
+        attendanceStatus: "INVITED", recordedAt: now,
+      })) });
       let recipientsQueued = 0;
       if (parsed.data.notifyMembers) {
-        const members = await tx.edirMembership.findMany({
-          where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", personRef: { is: { status: "ACTIVE", phone: { not: null } } } },
-          select: { personId: true, personRef: { select: { phone: true } } },
-        });
+        const recipients = selectedMembers.filter((member) => member.personRef.status === "ACTIVE" && member.personRef.phone);
         const event = await tx.commsCommunicationEvent.create({ data: {
           tenantId, sourceDomain: "EDIR", sourceEntityType: "EDIR_MEETING", sourceEntityId: meeting.edirMeetingId,
           eventType: "EDIR_MEETING_SCHEDULED", subject: `EDIR meeting: ${meeting.title}`,
@@ -74,26 +80,34 @@ export class EdirGovernanceService {
           status: "QUEUED", createdByUserId: actor,
         } });
         const snapshots = await tx.commsRecipientSnapshot.createManyAndReturn({
-          data: members.filter((member) => member.personRef.phone).map((member) => ({ tenantId, communicationEventId: event.communicationEventId, personId: member.personId, addressValue: member.personRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
+          data: recipients.map((member) => ({ tenantId, communicationEventId: event.communicationEventId, personId: member.personId, addressValue: member.personRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
           select: { recipientSnapshotId: true },
         });
         if (snapshots.length) await tx.commsDeliveryAttempt.createMany({ data: snapshots.map(({ recipientSnapshotId }) => ({ tenantId, recipientSnapshotId, channel: "SMS", status: "QUEUED" })) });
         recipientsQueued = snapshots.length;
       }
       await audit(tx, tenantId, actor, "EDIR_MEETING", meeting.edirMeetingId, "EDIR_MEETING_SCHEDULED");
-      return { meetingId: meeting.edirMeetingId, status: meeting.status, recipientsQueued };
+      return { meetingId: meeting.edirMeetingId, status: meeting.status, recipientsQueued, invitedCount: selectedMembers.length };
     });
   }
 
   recordAttendance(headers: Headers, tenant: string, workspace: string, meetingId: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_MEETING_MANAGE", workspace, async (tx, actor, tenantId, now) => {
       if (!SharedValidation.UuidSchema.safeParse(meetingId).success) throw new BadRequestException();
+      await tx.$queryRaw`SELECT edir_meeting_id FROM edir.meeting WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_meeting_id=${meetingId}::uuid FOR UPDATE`;
       const parsed = EdirValidation.MeetingAttendance.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Select attendance for at least one member.");
       const meeting = await tx.edirMeeting.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMeetingId: meetingId } });
       if (!meeting) throw new NotFoundException("Meeting not found in this EDIR.");
-      const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", edirMembershipId: { in: parsed.data.attendance.map((row) => row.membershipId) } }, select: { edirMembershipId: true } });
-      if (members.length !== parsed.data.attendance.length) throw new NotFoundException("One or more members are not active in this EDIR.");
+      if (meeting.status === "CLOSED") throw new ConflictException("Attendance is closed for this meeting.");
+      const invited = await tx.edirAttendance.findMany({ where: { tenantId, edirMeetingId: meetingId }, select: { edirMembershipId: true } });
+      if (invited.length) {
+        const invitedIds = new Set(invited.map((row) => row.edirMembershipId));
+        if (parsed.data.attendance.some((entry) => !invitedIds.has(entry.membershipId))) throw new BadRequestException("Only members invited to this meeting can have attendance recorded.");
+      } else {
+        const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", edirMembershipId: { in: parsed.data.attendance.map((row) => row.membershipId) } }, select: { edirMembershipId: true } });
+        if (members.length !== parsed.data.attendance.length) throw new NotFoundException("One or more members are not active in this EDIR.");
+      }
       for (const entry of parsed.data.attendance) {
         const previous = await tx.edirAttendance.findFirst({ where: { tenantId, edirMeetingId: meetingId, edirMembershipId: entry.membershipId }, select: { edirAttendanceId: true } });
         if (previous) await tx.edirAttendance.update({ where: { edirAttendanceId: previous.edirAttendanceId }, data: { attendanceStatus: entry.status, recordedAt: now } });
@@ -102,6 +116,36 @@ export class EdirGovernanceService {
       await tx.edirMeeting.update({ where: { edirMeetingId: meetingId }, data: { status: "HELD", heldAt: parsed.data.heldAt ? new Date(parsed.data.heldAt) : now } });
       await audit(tx, tenantId, actor, "EDIR_MEETING", meetingId, "EDIR_MEETING_ATTENDANCE_RECORDED");
       return { meetingId, recordedCount: parsed.data.attendance.length, status: "HELD" };
+    });
+  }
+
+  closeMeeting(headers: Headers, tenant: string, workspace: string, meetingId: string) {
+    return edirOperation(headers, tenant, "EDIR_MEETING_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+      if (!SharedValidation.UuidSchema.safeParse(meetingId).success) throw new BadRequestException();
+      await tx.$queryRaw`SELECT edir_meeting_id FROM edir.meeting WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_meeting_id=${meetingId}::uuid FOR UPDATE`;
+      const meeting = await tx.edirMeeting.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMeetingId: meetingId } });
+      if (!meeting) throw new NotFoundException("Meeting not found in this EDIR.");
+      if (meeting.status === "CLOSED") return { meetingId, status: "CLOSED" };
+      const meetingAttendance = await tx.edirAttendance.findMany({
+        where: { tenantId, edirMeetingId: meetingId },
+        select: { attendanceStatus: true },
+      });
+      if (meetingAttendance.length) {
+        if (meetingAttendance.some((row) => row.attendanceStatus === "INVITED")) {
+          throw new ConflictException("Record an attendance status for every invited member before closing this meeting.");
+        }
+      } else {
+        const activeMembers = await tx.edirMembership.findMany({
+          where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" },
+          select: { edirMembershipId: true },
+        });
+        if (activeMembers.length) {
+          throw new ConflictException("Record an attendance status for every active member before closing this meeting.");
+        }
+      }
+      await tx.edirMeeting.update({ where: { edirMeetingId: meetingId }, data: { status: "CLOSED", heldAt: meeting.heldAt ?? now } });
+      await audit(tx, tenantId, actor, "EDIR_MEETING", meetingId, "EDIR_MEETING_CLOSED");
+      return { meetingId, status: "CLOSED" };
     });
   }
 

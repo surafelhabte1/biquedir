@@ -5,7 +5,7 @@ import { destinationSwitchLabel, hasContextChoice, readMemberPortalDashboard, re
 import { getApiOrigin } from "../../../../../lib/api-origin";
 import { EdirRulesSettings } from "../../../../../features/edir/rules-settings";
 
-type Setting = { settingId: string; workspaceId: string; workspaceName?: string; sequenceNo: number; name: string; description: string | null; value: string; revision?: number; updatedAt: string };
+type Setting = { settingId: string; workspaceId: string; workspaceName?: string; sequenceNo: string; name: string; description: string | null; value: string; revision?: number; createdAt?: string; updatedAt?: string };
 export default async function EdirRulesSettingsPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ edir?: string }> }) {
   const { tenantId } = await params;
   const query = await searchParams;
