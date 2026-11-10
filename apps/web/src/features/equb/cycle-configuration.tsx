@@ -98,17 +98,17 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
       <fieldset disabled={busy}>
         <div className="ui-form-grid equb-create-grid">
           {!cycle && <>
-            <Field id="cycle-name" label="Cycle name" error={errors["cycle-name"]}><Input name="name" required maxLength={200} defaultValue={`Cycle ${cycles.length + 1}`} /></Field>
+            <Field required id="cycle-name" label="Cycle name" error={errors["cycle-name"]}><Input name="name" required maxLength={200} defaultValue={`Cycle ${cycles.length + 1}`} /></Field>
             {priorCycles.length > 0 && <Field id="cycle-continueFrom" label="Continue from round" optional hint="Reuses that round's settings."><Select value={continueFromId} onChange={e => applySource(e.target.value)}><option value="">Start fresh (set everything manually)</option>{priorCycles.map(c => <option key={c.equbCycleId} value={c.equbCycleId}>{c.name}</option>)}</Select></Field>}
-            <Field id="cycle-startsOn" label="Start date" error={errors["cycle-startsOn"]}><Input name="startsOn" type="date" required defaultValue={today()} /></Field>
+            <Field required id="cycle-startsOn" label="Start date" error={errors["cycle-startsOn"]}><Input name="startsOn" type="date" required defaultValue={today()} /></Field>
           </>}
-          <Field id="rule-contributionAmount" label="Saving per round (ETB)" error={errors["rule-contributionAmount"]}>
+          <Field required id="rule-contributionAmount" label="Saving per round (ETB)" error={errors["rule-contributionAmount"]}>
             <Input name="contributionAmount" required type="number" min={0.01} max={100000} step={0.01} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
           </Field>
-          <Field id="rule-frequencyCode" label="Saving frequency" error={errors["rule-frequencyCode"]}>
+          <Field required id="rule-frequencyCode" label="Saving frequency" error={errors["rule-frequencyCode"]}>
             <Select name="frequencyCode" required value={frequencyCode} onChange={e => setFrequencyCode(e.target.value)}><option value="">Select frequency</option>{!FREQUENCIES.some(f => f.code === frequencyCode) && frequencyCode && <option value={frequencyCode}>{frequencyCode}</option>}{FREQUENCIES.map(f => <option key={f.code} value={f.code}>{f.label}</option>)}</Select>
           </Field>
-          {frequencyCode === "CUSTOM" && <Field id="rule-frequencyIntervalDays" label={ruleLabels.frequencyIntervalDays} error={errors["rule-frequencyIntervalDays"]}>
+          {frequencyCode === "CUSTOM" && <Field required id="rule-frequencyIntervalDays" label={ruleLabels.frequencyIntervalDays} error={errors["rule-frequencyIntervalDays"]}>
             <Input name="frequencyIntervalDays" required type="number" min={1} max={100000} step={1} value={intervalDays} onChange={e => setIntervalDays(e.target.value)} />
           </Field>}
           <Button variant="ghost" type="button" className="equb-more-toggle" onClick={() => setShowMore(v => !v)}>{showMore ? "Hide more settings" : "More settings (optional)"}</Button>
@@ -122,7 +122,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
             <Field id="rule-venue" label={ruleLabels.venue} optional hint="Where this cycle meets." error={errors["rule-venue"]}>
               <Input name="venue" maxLength={300} value={venue} onChange={e => setVenue(e.target.value)} />
             </Field>
-            <Field id="rule-memberCapacity" label={ruleLabels.memberCapacity} optional hint="Maximum participation positions." error={errors["rule-memberCapacity"]}>
+            <Field id="rule-memberCapacity" label={ruleLabels.memberCapacity} optional hint="How many positions this cycle can hold." error={errors["rule-memberCapacity"]}>
               <Input name="memberCapacity" type="number" min={1} max={100000} step={1} value={memberCapacity} onChange={e => setMemberCapacity(e.target.value)} />
             </Field>
             <Field id="rule-penaltyType" label={ruleLabels.penaltyType} optional hint="Used to suggest a penalty when a round is paid late.">
@@ -133,7 +133,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
               </Select>
             </Field>
             {penaltyType !== "NONE" && <>
-              <Field
+              <Field required
                 id="rule-penaltyValue"
                 label={penaltyType === "PERCENT" ? "Penalty percentage (%)" : "Penalty amount (ETB)"}
                 error={errors["rule-penaltyValue"]}

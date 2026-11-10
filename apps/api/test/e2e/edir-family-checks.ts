@@ -38,7 +38,7 @@ export async function verifyFamily(c: {
     201,
   );
   const input = {
-    relatedPersonId: related.personId,
+    relatedUserId: related.userId,
     relationshipType: "SPOUSE",
     effectiveFrom: "2020-01-01",
   };
@@ -49,7 +49,7 @@ export async function verifyFamily(c: {
   await call(prefix, "GET", undefined, c.entryCookie, 403);
   await call(prefix, "POST", input, c.entryCookie, 403);
   for (const body of [
-    { ...input, relatedPersonId: c.memberPerson },
+    { ...input, relatedUserId: c.memberPerson },
     { ...input, effectiveFrom: "2999-01-01" },
     { ...input, effectiveFrom: "2026-02-30" },
     { ...input, relationshipType: "WIFE" },
@@ -63,14 +63,14 @@ export async function verifyFamily(c: {
   await call(
     prefix,
     "POST",
-    { ...input, relatedPersonId: c.otherPerson },
+    { ...input, relatedUserId: c.otherPerson },
     cookie,
     404,
   );
   await call(
     prefix,
     "POST",
-    { ...input, relatedPersonId: randomUUID() },
+    { ...input, relatedUserId: randomUUID() },
     cookie,
     404,
   );
@@ -99,7 +99,7 @@ export async function verifyFamily(c: {
   }));
   const current = await call(prefix, "POST", input, cookie, 201);
   assert.equal(current.membershipId, membership);
-  assert.equal(current.relatedPersonId, related.personId);
+  assert.equal(current.relatedUserId, related.userId);
   assert.equal(current.relationshipType, "SPOUSE");
   assert.equal(current.status, "ACTIVE");
   assert.equal(current.effectiveTo, null);
@@ -128,8 +128,8 @@ export async function verifyFamily(c: {
     assert.equal(stored.eligibilityCategory, null);
     assert.equal(
       (
-        await tx.platformPerson.findUniqueOrThrow({
-          where: { personId: related.personId },
+        await tx.platformUserAccount.findUniqueOrThrow({
+          where: { userId: related.userId },
         })
       ).phone,
       "+251900000009",
@@ -371,11 +371,11 @@ export async function verifyFamily(c: {
   const own = await call(
     `/api/edir/tenants/${tenant}/workspaces/${workspace}/memberships`,
     "POST",
-    { personId: related.personId, joinDate: today },
+    { userId: related.userId, joinDate: today },
     cookie,
     201,
   );
-  assert.equal(own.personId, related.personId);
+  assert.equal(own.userId, related.userId);
   assert.equal(await prisma.edirRelationship.count(), 0);
   assert.equal(await prisma.edirRelationshipHistory.count(), 0);
   await withTenantTransaction(c.otherTenant, async (tx) => {
@@ -389,7 +389,7 @@ export async function verifyFamily(c: {
           tenantId: c.otherTenant,
           edirWorkspaceId: workspace,
           edirMembershipId: membership,
-          relatedPersonId: c.otherPerson,
+          relatedUserId: c.otherPerson,
           relationshipType: "SPOUSE",
           effectiveFrom: new Date("2020-01-01"),
         },
@@ -417,7 +417,7 @@ export async function verifyFamily(c: {
           tenantId: tenant,
           edirWorkspaceId: workspace,
           edirMembershipId: membership,
-          relatedPersonId: c.memberPerson,
+          relatedUserId: c.memberPerson,
           relationshipType: "CHILD",
           effectiveFrom: new Date("2020-01-01"),
         },

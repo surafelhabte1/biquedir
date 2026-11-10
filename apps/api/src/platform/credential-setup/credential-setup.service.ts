@@ -22,7 +22,7 @@ type Candidate = {
   product: Product;
   workspaceId: string;
   admin: boolean;
-  personId?: string;
+  userId?: string;
   name: string;
 };
 type WorkspaceCandidates = {
@@ -173,31 +173,29 @@ async function candidates(
           tenantId: tenant.tenantId,
           currentStatus: "ACTIVE",
           edirWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
-          personRef: { is: { status: "ACTIVE", phone: { in: variants } } },
+          userRef: { is: { status: "ACTIVE", phone: { in: variants } } },
         },
         select: {
-          personId: true,
+          userId: true,
           edirWorkspaceId: true,
-          personRef: {
+          userRef: {
             select: {
               givenName: true,
               fatherName: true,
               grandfatherName: true,
-              displayName: true,
             },
           },
         },
       });
       for (const membership of memberships) {
-        const person = membership.personRef;
+        const person = membership.userRef;
         result.push({
           tenantId: tenant.tenantId,
           product,
           workspaceId: membership.edirWorkspaceId,
           admin: false,
-          personId: membership.personId,
+          userId: membership.userId,
           name:
-            person.displayName ||
             [person.givenName, person.fatherName, person.grandfatherName]
               .filter(Boolean)
               .join(" "),
@@ -211,31 +209,29 @@ async function candidates(
           equbCycleRef: {
             equbWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
           },
-          personRef: { is: { status: "ACTIVE", phone: { in: variants } } },
+          userRef: { is: { status: "ACTIVE", phone: { in: variants } } },
         },
         select: {
-          personId: true,
+          userId: true,
           equbCycleRef: { select: { equbWorkspaceId: true } },
-          personRef: {
+          userRef: {
             select: {
               givenName: true,
               fatherName: true,
               grandfatherName: true,
-              displayName: true,
             },
           },
         },
       });
       for (const participation of participations) {
-        const person = participation.personRef;
+        const person = participation.userRef;
         result.push({
           tenantId: tenant.tenantId,
           product,
           workspaceId: participation.equbCycleRef.equbWorkspaceId,
           admin: false,
-          personId: participation.personId,
+          userId: participation.userId,
           name:
-            person.displayName ||
             [person.givenName, person.fatherName, person.grandfatherName]
               .filter(Boolean)
               .join(" "),
@@ -419,6 +415,8 @@ export class CredentialSetupService {
           data: {
             authUserId: authUser.id,
             loginIdentifier: e164,
+            phone: e164,
+            givenName: eligible[0]!.name.split(/\s+/)[0] ?? "Unnamed",
             accountStatus: "ACTIVE",
           },
           select: { userId: true },
@@ -439,7 +437,7 @@ export class CredentialSetupService {
             groups.set(groupKey, group);
           }
           if (entry.admin) group.admins.push(entry.name);
-          else if (entry.personId) group.people.set(entry.personId, entry.name);
+          else if (entry.userId) group.people.set(entry.userId, entry.name);
         }
 
         const byTenant = new Map<string, WorkspaceCandidates[]>();
@@ -449,14 +447,14 @@ export class CredentialSetupService {
             group,
           ]);
         for (const [tenantId, relatedGroups] of byTenant) {
-          const personIds = [
+          const userIds = [
             ...new Set(
               relatedGroups.flatMap((candidate) => [
                 ...candidate.people.keys(),
               ]),
             ),
           ];
-          if (personIds.length > 1)
+          if (userIds.length > 1)
             throw new ConflictException(
               "This phone is linked to multiple people in one organization. Ask the organization administrator to review the records.",
             );
@@ -465,7 +463,6 @@ export class CredentialSetupService {
             data: {
               userId: account.userId,
               tenantId,
-              personId: personIds[0] ?? null,
             },
             select: { tenantAccessId: true },
           });
@@ -538,8 +535,11 @@ export class CredentialSetupService {
                 });
               }
             }
+            // The secretary is the organization's technical officer, so the
+            // administrator signing up takes that office rather than a separate
+            // administrator role.
             const roleCode = isAdmin
-              ? "TENANT_ADMIN"
+              ? "SECRETARY"
               : `${entry.product}_MEMBER`;
             const existingRole = await tx.platformRole.findFirst({
               where: { tenantId: entry.tenantId, roleCode },

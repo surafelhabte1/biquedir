@@ -72,9 +72,9 @@ export class EqubPayoutSignatureService {
       SELECT pay.payout_id AS "payoutId", pay.period AS period, pay.amount::text AS amount,
         pay.status AS status, pay.winner_position AS "winnerPosition",
         pay.winner_member_id AS "winnerMemberId",
-        COALESCE(NULLIF(p.display_name, ''), concat_ws(' ', p.given_name, p.father_name)) AS "winnerName"
+        concat_ws(' ', p.given_name, p.father_name) AS "winnerName"
       FROM equb.payout pay
-      LEFT JOIN platform.person p ON p.person_id = pay.winner_member_id AND p.tenant_id = pay.tenant_id
+      LEFT JOIN platform.user_account p ON p.user_id = pay.winner_member_id
       WHERE pay.tenant_id = ${tenant}::uuid AND pay.equb_cycle_id = ${cycleId}::uuid
         AND pay.payout_id = ${payoutId}::uuid`;
     if (!rows[0]) throw new NotFoundException();
@@ -98,12 +98,11 @@ export class EqubPayoutSignatureService {
    */
   private async officerHolders(tx: TenantTransaction, tenant: string) {
     const rows = await tx.$queryRaw<Array<{
-      roleCode: string; personId: string | null; name: string | null;
+      roleCode: string; userId: string | null; name: string | null;
     }>>`
       SELECT r.role_code AS "roleCode",
-        ta.person_id AS "personId",
+        ta.user_id AS "userId",
         COALESCE(
-          NULLIF(p.display_name, ''),
           NULLIF(concat_ws(' ', p.given_name, p.father_name), ''),
           u.login_identifier
         ) AS name
@@ -113,17 +112,17 @@ export class EqubPayoutSignatureService {
       LEFT JOIN platform.tenant_access ta
         ON ta.user_id = ra.user_id AND ta.tenant_id = ra.tenant_id
         AND ta.access_status = 'ACTIVE'
-      LEFT JOIN platform.person p
-        ON p.person_id = ta.person_id AND p.tenant_id = ra.tenant_id
+      LEFT JOIN platform.user_account p
+        ON p.user_id = ta.user_id
       WHERE ra.tenant_id = ${tenant}::uuid
         AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
         AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
-      ORDER BY r.role_code, ta.person_id NULLS LAST`;
-    const holders = new Map<string, { personId: string | null; name: string | null }>();
+      ORDER BY r.role_code, ta.user_id NULLS LAST`;
+    const holders = new Map<string, { userId: string | null; name: string | null }>();
     for (const row of rows) {
       const role = row.roleCode.toUpperCase();
       // First assignment wins; a role held by several people still needs one signature.
-      if (!holders.has(role)) holders.set(role, { personId: row.personId, name: row.name });
+      if (!holders.has(role)) holders.set(role, { userId: row.userId, name: row.name });
     }
     return holders;
   }
@@ -158,17 +157,17 @@ export class EqubPayoutSignatureService {
           ? payout.winnerName ?? `Position ${payout.winnerPosition ?? "?"}`
           : holder?.name ?? null;
         // The winner slot belongs to the member who won; the rest to the role holder.
-        const personId = role === "WINNER" ? payout.winnerMemberId : holder?.personId ?? null;
+        const userId = role === "WINNER" ? payout.winnerMemberId : holder?.userId ?? null;
         await tx.equbPayoutSignature.upsert({
           where: { payoutId_role: { payoutId, role } },
           create: {
-            tenantId: tenant, payoutId, role, signatoryLabel: label, signatoryPersonId: personId,
+            tenantId: tenant, payoutId, role, signatoryLabel: label, signatoryUserId: userId,
             codeHash: this.hash(payoutId, role, code),
             codeExpiresAt: new Date(Date.now() + CODE_LIFETIME_MS),
           },
           update: {
             signatoryLabel: label,
-            signatoryPersonId: personId,
+            signatoryUserId: userId,
             codeHash: this.hash(payoutId, role, code),
             codeExpiresAt: new Date(Date.now() + CODE_LIFETIME_MS),
             attempts: 0,

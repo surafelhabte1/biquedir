@@ -36,6 +36,7 @@ const config: NextConfig = {
       { source: "/api/platform/tenants/:tenantId/persons/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/persons/:path*` },
       // Evidence uploads and downloads are made straight from the browser.
       { source: "/api/platform/tenants/:tenantId/files/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/files/:path*` },
+      { source: "/api/platform/tenants/:tenantId/members/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/members/:path*` },
     ];
   },
 };

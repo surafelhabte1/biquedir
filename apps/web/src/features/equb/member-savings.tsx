@@ -211,12 +211,12 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
             {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
-        <Field id="my-paid-at" label="When did you pay?">
+        <Field required id="my-paid-at" label="When did you pay?">
           <Input name="paidAt" type="date" required max={new Date().toISOString().slice(0, 10)} defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
         </Field>
         {/* Cash is handed over in person, so it needs neither a transaction id nor proof. */}
         {isTransfer(method) && <>
-          <Field id="my-reference" label="Transaction ID">
+          <Field required id="my-reference" label="Transaction ID">
             <Input name="externalReference" required maxLength={200} disabled={pending} />
           </Field>
           <EvidenceUpload

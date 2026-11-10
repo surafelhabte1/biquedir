@@ -18,24 +18,23 @@ import {
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
-  personId: true,
+  userId: true,
   memberNumber: true,
   currentStatus: true,
   joinDate: true,
-  personRef: {
+  userRef: {
     select: {
       givenName: true,
       fatherName: true,
       grandfatherName: true,
-      displayName: true,
     },
   },
 } as const;
 const editableFields = {
   ...fields,
-  personRef: {
+  userRef: {
     select: {
-      ...fields.personRef.select,
+      ...fields.userRef.select,
       phone: true,
       email: true,
       identityType: true,
@@ -51,11 +50,11 @@ function dto(
   return {
     membershipId: row.edirMembershipId,
     workspaceId: row.edirWorkspaceId,
-    personId: row.personId,
+    userId: row.userId,
     memberNumber: row.memberNumber,
     status: row.currentStatus,
     joinDate: row.joinDate.toISOString().slice(0, 10),
-    person: row.personRef,
+    person: row.userRef,
   };
 }
 export class EdirMembershipService {
@@ -199,12 +198,12 @@ export class EdirMembershipService {
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
           },
-          select: { edirMembershipId: true, personId: true },
+          select: { edirMembershipId: true, userId: true },
         });
         if (!existing) throw new NotFoundException();
-        await tx.$queryRaw`SELECT person_id FROM platform.person WHERE tenant_id=${tenantId}::uuid AND person_id=${existing.personId}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
 
-        const data: Prisma.PlatformPersonUpdateInput = {};
+        const data: Prisma.PlatformUserAccountUpdateInput = {};
         for (const field of [
           "givenName",
           "fatherName",
@@ -219,8 +218,8 @@ export class EdirMembershipService {
           }
         }
         try {
-          const result = await tx.platformPerson.updateMany({
-            where: { tenantId, personId: existing.personId },
+          const result = await tx.platformUserAccount.updateMany({
+            where: { tenantId, userId: existing.userId },
             data,
           });
           if (result.count !== 1) throw new NotFoundException();
@@ -441,18 +440,18 @@ export class EdirMembershipService {
           );
         assertRegistrationRules(currentRule.rulePayload);
         assertRegistrationRules(joiningRule.rulePayload);
-        const person = await tx.platformPerson.findFirst({
-          where: { tenantId, personId: parsed.data.personId },
+        const person = await tx.platformUserAccount.findFirst({
+          where: { tenantId, userId: parsed.data.userId },
         });
         if (!person) throw new NotFoundException();
-        if (person.status !== "ACTIVE")
+        if (person.accountStatus !== "ACTIVE")
           throw new ConflictException("Person is not active.");
         if (
           await tx.edirMembership.findFirst({
             where: {
               tenantId,
               edirWorkspaceId: workspace,
-              personId: person.personId,
+              userId: person.userId,
             },
             select: { edirMembershipId: true },
           })
@@ -476,7 +475,7 @@ export class EdirMembershipService {
             data: {
               tenantId,
               edirWorkspaceId: workspace,
-              personId: person.personId,
+              userId: person.userId,
               memberNumber: allocated.lastMemberNumber.toString(),
               currentStatus: "ACTIVE",
               joinDate,

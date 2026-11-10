@@ -404,7 +404,7 @@ export function EdirWorkflow({
                     });
                 }}
               >
-                <Field
+                <Field required
                   id="effective-date"
                   label="Effective from"
                   hint="Choose today or an earlier date. Joining dates must fall on or after this date."

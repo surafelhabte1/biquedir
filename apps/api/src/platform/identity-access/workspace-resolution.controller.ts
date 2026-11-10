@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { auth, resolveWorkspaceContexts } from "@biquedir/auth";
-import { prisma } from "@biquedir/database";
+import { withAuthUserTransaction } from "@biquedir/database";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 
@@ -19,14 +19,15 @@ export class WorkspaceResolutionController {
       headers: fromNodeHeaders(request.headers),
     });
     if (!session?.user?.id) throw new UnauthorizedException();
-    const account = await prisma.platformUserAccount.findUnique({
-      where: { authUserId: session.user.id },
-      select: {
-        loginIdentifier: true,
-        accountStatus: true,
-        authUser: { select: { username: true, displayUsername: true } },
-      },
-    });
+    const account = await withAuthUserTransaction(session.user.id, (tx) =>
+      tx.platformUserAccount.findUnique({
+        where: { authUserId: session.user.id },
+        select: {
+          loginIdentifier: true,
+          accountStatus: true,
+          authUser: { select: { username: true, displayUsername: true } },
+        },
+      }));
     if (!account || account.accountStatus !== "ACTIVE")
       throw new UnauthorizedException();
     const phone = [account.authUser?.displayUsername, account.loginIdentifier, account.authUser?.username]

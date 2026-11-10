@@ -130,7 +130,7 @@ export const CustomSettingUpdate = CustomSettingCreate.extend({ revision: z.numb
 export const CustomSettingImport = z.strictObject({
   rules: z.array(CustomSetting).min(1).max(500),
 });
-export const MembershipCreate = z.strictObject({ personId: z.uuid(), joinDate: z.iso.date() });
+export const MembershipCreate = z.strictObject({ userId: z.uuid(), joinDate: z.iso.date() });
 export const MemberIdentifierTypeSchema = z.enum(["National ID", "Driver licence", "Passport"]);
 const identifierValue = z.string().trim().min(1).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 export const MemberPersonCreate = z.strictObject({
@@ -168,7 +168,7 @@ const FamilyRelationshipFields = {
   effectiveFrom: z.iso.date(),
 };
 export const FamilyCreate = z.union([
-  z.strictObject({ ...FamilyRelationshipFields, relatedPersonId: z.uuid() }),
+  z.strictObject({ ...FamilyRelationshipFields, relatedUserId: z.uuid() }),
   z.strictObject({ ...FamilyRelationshipFields, relatedPersonName: text(300) }),
 ]);
 export const FamilyEnd = z.strictObject({ effectiveTo: z.iso.date() });

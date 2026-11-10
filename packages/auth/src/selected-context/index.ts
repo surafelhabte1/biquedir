@@ -1,4 +1,4 @@
-import { prisma, withTenantTransaction } from "@biquedir/database";
+import { prisma, withAuthUserTransaction, withTenantTransaction } from "@biquedir/database";
 import type { SelectedTenantContext, SelectedPlatformContext, ProductCode } from "@biquedir/contracts";
 import { resolveAuthenticatedTenantContext } from "../tenant-context/index.ts";
 import { hasPlatformEntryAuthority } from "../authorization/index.ts";
@@ -41,10 +41,11 @@ export async function authorizeSelectedPlatformContext(
   authUserId: string,
   now: Date = new Date(),
 ): Promise<SelectedPlatformContext> {
-  const user = await prisma.platformUserAccount.findUnique({
-    where: { authUserId },
-    select: { userId: true, accountStatus: true },
-  });
+  const user = await withAuthUserTransaction(authUserId, (tx) =>
+    tx.platformUserAccount.findUnique({
+      where: { authUserId },
+      select: { userId: true, accountStatus: true },
+    }));
   if (!user || user.accountStatus !== "ACTIVE" || !(await hasPlatformEntryAuthority(user.userId, now))) {
     throw new AuthorizationDeniedError();
   }
