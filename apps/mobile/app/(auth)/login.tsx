@@ -172,7 +172,7 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            Forgot password?
+            Set up your password with OTP
           </Text>
         </TouchableOpacity>
       </View>

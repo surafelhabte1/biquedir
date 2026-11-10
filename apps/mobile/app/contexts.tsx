@@ -46,6 +46,7 @@ export default function Contexts() {
     (state) => state.clearPersistedUserData,
   );
   const clearSelection = useTenantStore((state) => state.clearSelection);
+  const setSkipOnBoarding = useTenantStore((state) => state.setSkipOnBoarding);
   const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -54,7 +55,8 @@ export default function Contexts() {
       await signOut();
       await clearPersistedUserData();
       clearSelection();
-      router.replace("/(auth)/login");
+      setSkipOnBoarding(false);
+      router.replace("/(onBoarding)");
     } catch (signOutError) {
       Toast.show({
         type: "error",
