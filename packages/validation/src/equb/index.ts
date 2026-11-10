@@ -71,10 +71,15 @@ export const PositionShareTolerance = 0.01;
 export function positionSharesComplete(total: number) {
   return Math.abs(total - 1) <= PositionShareTolerance;
 }
-const CoParticipantInputSchema = z.strictObject({ personId: z.uuid(), contributionFraction: share });
+/** A co-member on a shared position is written down, not managed, so a name is all
+    that identifies them. */
+const coMemberName = z.string().trim().min(2).max(200);
+const CoParticipantInputSchema = z.strictObject({ name: coMemberName, contributionFraction: share });
 export const EnrollParticipationSchema = z.strictObject({
   personId: z.uuid(),
   participationNo: count.optional(),
+  /** The positions the member picked; any shortfall is assigned automatically. */
+  participationNos: z.array(count).max(20).optional(),
   /** A member saving N full savings is enrolled into N positions. */
   positionCount: z.number().int().min(1).max(20).default(1),
   contributionFraction: share.default(1),
@@ -91,7 +96,20 @@ export const EnrollParticipationSchema = z.strictObject({
   if (value.positionCount > 1 && value.participationNo !== undefined) {
     context.addIssue({
       code: "custom", path: ["participationNo"],
-      message: "Position numbers are assigned automatically when enrolling more than one position.",
+      message: "Use participationNos to pick the positions when enrolling more than one.",
+    });
+  }
+  const picked = value.participationNos ?? [];
+  if (picked.length > value.positionCount) {
+    context.addIssue({
+      code: "custom", path: ["participationNos"],
+      message: "More positions were picked than the saving pays for.",
+    });
+  }
+  if (new Set(picked).size !== picked.length) {
+    context.addIssue({
+      code: "custom", path: ["participationNos"],
+      message: "The same position cannot be picked twice.",
     });
   }
   if (!positionSharesComplete(value.contributionFraction + coTotal)) {
@@ -102,7 +120,57 @@ export const EnrollParticipationSchema = z.strictObject({
   }
 });
 export const AssignParticipationPositionSchema = z.strictObject({ participationNo: count });
-export const AddCoParticipantSchema = z.strictObject({ personId: z.uuid(), contributionFraction: share });
+/** Sets how many full savings a member makes, and so how many positions they hold. */
+export const SetPositionCountSchema = z.strictObject({
+  positionCount: z.number().int().min(1).max(20),
+  participationNos: z.array(count).max(20).optional(),
+}).superRefine((value, context) => {
+  const picked = value.participationNos ?? [];
+  if (picked.length > value.positionCount) {
+    context.addIssue({
+      code: "custom", path: ["participationNos"],
+      message: "More positions were picked than the saving pays for.",
+    });
+  }
+  if (new Set(picked).size !== picked.length) {
+    context.addIssue({
+      code: "custom", path: ["participationNos"],
+      message: "The same position cannot be picked twice.",
+    });
+  }
+});
+/**
+ * The whole split of one position in a single step: the holder's share plus every
+ * co-member. Shares are decimals of one full saving and must add up to one, so the
+ * set is validated together rather than one row at a time.
+ */
+export const SetPositionSharesSchema = z.strictObject({
+  contributionFraction: share,
+  coParticipants: z.array(CoParticipantInputSchema).max(19).default([]),
+}).superRefine((value, context) => {
+  const seen = new Set<string>();
+  for (const co of value.coParticipants) {
+    const key = co.name.trim().toLowerCase();
+    if (seen.has(key)) {
+      context.addIssue({
+        code: "custom", path: ["coParticipants"],
+        message: "The same co-member cannot take two shares of one position.",
+      });
+      return;
+    }
+    seen.add(key);
+  }
+  const total = value.contributionFraction
+    + value.coParticipants.reduce((sum, co) => sum + co.contributionFraction, 0);
+  if (!positionSharesComplete(total)) {
+    context.addIssue({
+      code: "custom", path: ["coParticipants"],
+      message: `The shares add up to ${total.toFixed(2)}; they must add up to 1.00.`,
+    });
+  }
+});
+
+export const AddCoParticipantSchema = z.strictObject({ name: coMemberName, contributionFraction: share });
 export const UpdateCoParticipantFractionSchema = z.strictObject({ contributionFraction: share });
 export const ActivateCycleSchema = z.strictObject({});
 export const PageSchema = z.strictObject({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.uuid().optional() });
@@ -116,7 +184,9 @@ export const ParticipantDirectorySchema = z.strictObject({
 
 export const UpdateParticipantProfileSchema = z.strictObject({
   name: text(200),
-  phone: z.string().trim().max(40).nullable().optional(),
+  /** A member has to be reachable, so the main number is not optional. */
+  phone: z.string().trim().min(5).max(40),
+  alternatePhone: z.string().trim().max(40).or(z.literal("")).nullable().optional(),
   email: z.string().trim().email().max(120).or(z.literal("")).nullable().optional(),
   role: z.string().trim().max(50).nullable().optional(),
 });
@@ -237,6 +307,24 @@ export const SavingDirectorySchema = z.strictObject({
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
   search: z.string().trim().max(120).default(""),
   standing: z.enum(["ALL", "SETTLED", "OUTSTANDING", "MISSED"]).default("ALL"),
+});
+
+/** Hands money to the winner; amount defaults to everything collected and unpaid. */
+export const DisbursePayoutSchema = z.strictObject({
+  amount: amount.optional(),
+  paymentMethod: savingMethod,
+  reference: z.string().trim().max(200).optional(),
+  evidence: z.string().trim().max(1000).optional(),
+  notes: z.string().trim().max(1000).optional(),
+  /** Closes the payout even when the pot never filled. */
+  finish: z.boolean().optional(),
+}).superRefine((value, context) => {
+  if (paymentMethodNeedsReference(value.paymentMethod) && !value.reference) {
+    context.addIssue({
+      code: "custom", path: ["reference"],
+      message: "Enter the transaction id for a transfer.",
+    });
+  }
 });
 
 export const SellRoundForIncomeSchema = z.strictObject({

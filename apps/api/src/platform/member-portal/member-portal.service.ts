@@ -380,7 +380,7 @@ export class MemberPortalService {
         FROM finance.payment_allocation a
         JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
         WHERE a.tenant_id = ${tenantId}::uuid
-          AND a.obligation_identity_id IN (${Prisma.join(obligations.map((row) => row.obligationIdentityId))}::uuid[])
+          AND a.obligation_identity_id = ANY(${obligations.map((row) => row.obligationIdentityId)}::uuid[])
           AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
         GROUP BY a.obligation_identity_id`;
       const recordedByIdentity = new Map(recorded.map((row) => [row.obligationIdentityId, new Prisma.Decimal(row.total)]));

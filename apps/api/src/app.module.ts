@@ -12,6 +12,8 @@ import { EdirController } from "./edir/workspace/edir.controller.js";
 import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.js";
 import { EqubSavingsController } from "./equb/savings/savings.controller.js";
 import { PlatformFilesController } from "./platform/files/files.controller.js";
+import { EqubPayoutSignatureController } from "./equb/payout/signatures.controller.js";
+import { EqubPayoutController } from "./equb/payout/payout.controller.js";
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
 import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
@@ -29,6 +31,8 @@ import { EdirContributionScheduler } from "./edir/contributions/contribution-sch
     EdirController,
     EqubWorkspaceController,
     EqubSavingsController,
+    EqubPayoutSignatureController,
+    EqubPayoutController,
     PlatformFilesController,
     PlatformWorkspaceManagementController,
     TenantSettingsController,

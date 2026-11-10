@@ -1,0 +1,328 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type {
+  EqubCycle, PayoutTable, PayoutRow, PayoutDetail, PayoutSignatureSlot,
+} from "../../../../../packages/contracts/src/equb/index";
+import {
+  Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
+  Field, Input, Select,
+} from "../../components/ui";
+import { Dialog } from "../../components/ui/dialog";
+import { formatDate } from "../../components/ui/format";
+import { evidenceHint, isTransfer, paymentMethodLabel, paymentMethodOptions } from "../../lib/payment-methods";
+import { equbRequest } from "./request";
+
+const DECISION_LABEL: Record<string, string> = {
+  DRAWN: "Drawn", SOLD: "Sold", TRANSFERRED: "Transferred",
+};
+
+const ROLE_LABEL: Record<string, string> = {
+  WINNER: "Winner", CHAIRPERSON: "Chairperson", SECRETARY: "Secretary", COLLECTOR: "Collector",
+};
+
+export function PayoutRecords({ tenantId, workspaceId, cycle }: {
+  tenantId: string; workspaceId: string; cycle: EqubCycle;
+}) {
+  const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}`;
+  const path = `${base}/payout-records`;
+  const [table, setTable] = useState<PayoutTable>();
+  const [openId, setOpenId] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(""), [success, setSuccess] = useState("");
+  const lock = useRef(false);
+
+  async function run(work: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true; setPending(true); setError("");
+    try { await work(); }
+    catch (e) { setError(e instanceof Error ? e.message : "We couldn't load the payout records."); }
+    finally { lock.current = false; setPending(false); }
+  }
+
+  async function load() { setTable(await equbRequest<PayoutTable>(path)); }
+  useEffect(() => { void run(() => load()); }, [path]);
+
+  function money(value?: string) {
+    return new Intl.NumberFormat("en-ET", {
+      style: "currency", currency: table?.currency ?? "ETB", maximumFractionDigits: 0,
+    }).format(Number(value ?? 0));
+  }
+
+  function rowStatus(row: PayoutRow) {
+    if (row.finished) return "FINISHED";
+    if (Number(row.paidAmount) > 0) return "PART_PAID";
+    if (row.signedCount >= 4) return "READY_TO_PAY";
+    return "AWAITING_SIGNATURES";
+  }
+
+  return <div aria-busy={pending}>
+    {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
+    {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
+
+    <SectionCard title="Payouts">
+      {!table ? !error && <LoadingState label="Loading payouts..." />
+        : !table.rows.length ? <EmptyState title="No payout yet">Draw a winner to open a payout.</EmptyState>
+        : <DataTable caption="Payouts by round">
+          <thead><tr>
+            <th scope="col">Round</th><th scope="col">Winner</th><th scope="col">Pot</th>
+            <th scope="col">Amount paid</th><th scope="col">Status</th><th scope="col">Action</th>
+          </tr></thead>
+          <tbody>
+            {table.rows.map(row => (
+              <tr key={row.payoutId}>
+                <td>{row.period}</td>
+                <td>{row.winnerName ?? "—"}</td>
+                <td>{money(row.potAmount)}</td>
+                <td>{money(row.paidAmount)}</td>
+                <td><StatusBadge status={rowStatus(row)} /></td>
+                <td>
+                  <Button type="button" variant="ghost" onClick={() => setOpenId(row.payoutId)}>Open</Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>}
+    </SectionCard>
+
+    {openId && <PayoutDetailDialog
+      base={base} path={path} tenantId={tenantId} payoutId={openId}
+      currency={table?.currency ?? "ETB"}
+      onClose={() => setOpenId(undefined)}
+      onSaved={message => { setSuccess(message); void run(() => load()); }}
+    />}
+  </div>;
+}
+
+/** The whole life of one payout: how it was decided, who signed, what was handed over. */
+function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose, onSaved }: {
+  base: string; path: string; tenantId: string; payoutId: string; currency: string;
+  onClose: () => void; onSaved: (message: string) => void;
+}) {
+  const [detail, setDetail] = useState<PayoutDetail>();
+  const [action, setAction] = useState<"none" | "pay">("none");
+  const [method, setMethod] = useState("CASH");
+  const [codes, setCodes] = useState<Array<{ role: string; code: string; label: string }>>();
+  const [signing, setSigning] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+
+  async function load() {
+    setDetail(await equbRequest<PayoutDetail>(`${path}/${encodeURIComponent(payoutId)}`));
+  }
+  useEffect(() => {
+    void (async () => {
+      try { await load(); }
+      catch (e) { setError(e instanceof Error ? e.message : "We couldn't load this payout."); }
+    })();
+  }, [path, payoutId]);
+
+  async function run(work: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true; setPending(true); setError("");
+    try { await work(); }
+    catch (e) { setError(e instanceof Error ? e.message : "We couldn't complete this action."); }
+    finally { lock.current = false; setPending(false); }
+  }
+
+  function money(value?: string) {
+    return new Intl.NumberFormat("en-ET", { style: "currency", currency, maximumFractionDigits: 0 })
+      .format(Number(value ?? 0));
+  }
+
+  const signatures = `${base}/payouts/${encodeURIComponent(payoutId)}/signatures`;
+
+  async function requestCodes() {
+    await run(async () => {
+      const result = await equbRequest<{ demoCodes: Array<{ role: string; code: string; label: string }> }>(
+        `${signatures}/codes`, {},
+      );
+      setCodes(result.demoCodes);
+      await load();
+    });
+  }
+
+  async function sign(role: string) {
+    const code = (signing[role] ?? "").trim();
+    if (!/^\d{6}$/.test(code)) { setError("Enter the six digit code."); return; }
+    await run(async () => {
+      await equbRequest(signatures, { role, code });
+      setSigning(prev => ({ ...prev, [role]: "" }));
+      await load();
+      onSaved(`${ROLE_LABEL[role] ?? role} signed.`);
+    });
+  }
+
+  async function disburse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!detail) return;
+    const data = new FormData(event.currentTarget);
+    const amount = String(data.get("amount") ?? "").trim();
+    await run(async () => {
+      await equbRequest(`${path}/${encodeURIComponent(payoutId)}/disbursements`, {
+        ...(amount ? { amount } : {}),
+        paymentMethod: method,
+        ...(String(data.get("reference") ?? "").trim() ? { reference: String(data.get("reference")).trim() } : {}),
+        ...(String(data.get("evidence") ?? "").trim() ? { evidence: String(data.get("evidence")).trim() } : {}),
+      });
+      setAction("none");
+      await load();
+      onSaved("Payment to the winner recorded.");
+    });
+  }
+
+  async function finish() {
+    if (!window.confirm("Finish this payout? It will be closed even if the pot never filled.")) return;
+    await run(async () => {
+      await equbRequest(`${path}/${encodeURIComponent(payoutId)}/finish`, {});
+      await load();
+      onSaved("Payout finished.");
+    });
+  }
+
+  const fullySigned = !!detail && detail.signatures.every((slot: PayoutSignatureSlot) => slot.signed);
+  const available = detail
+    ? Math.max(0, Number(detail.collectedAmount) - Number(detail.paidAmount))
+    : 0;
+
+  return <Dialog
+    title={detail ? `Round ${detail.period} payout` : "Payout"}
+    busy={pending}
+    placement="right"
+    onClose={onClose}
+  >
+    {error && <Notice tone="error">{error}</Notice>}
+    {!detail ? <LoadingState label="Loading payout..." /> : <>
+      <dl className="ui-config-grid">
+        <div><dt>Winner</dt><dd>{detail.winnerName ?? "No winner"}</dd></div>
+        {detail.winnerPosition != null && (
+          <div><dt>Position</dt><dd>{detail.winnerPosition}</dd></div>
+        )}
+        <div><dt>How</dt><dd>{DECISION_LABEL[detail.decision] ?? detail.decision}</dd></div>
+        <div><dt>Pot</dt><dd>{money(detail.potAmount)}</dd></div>
+        <div><dt>Collected</dt><dd>{money(detail.collectedAmount)}</dd></div>
+        <div><dt>Paid to winner</dt><dd>{money(detail.paidAmount)}</dd></div>
+        <div><dt>Still to pay</dt><dd>{money(detail.outstandingAmount)}</dd></div>
+        {detail.decidedAt && <div><dt>Decided</dt><dd>{formatDate(detail.decidedAt)}</dd></div>}
+        {detail.decidedBy && <div><dt>Decided by</dt><dd>{detail.decidedBy}</dd></div>}
+        {/* A turn that moved between members reads as from and to. */}
+        {detail.transferredFromName && (
+          <div style={{ gridColumn: "1 / -1" }}><dt>Turn moved</dt>
+            <dd>{detail.transferredFromName} → {detail.transferredToName ?? "—"}</dd></div>
+        )}
+      </dl>
+
+      <div style={{ marginTop: "1.5rem" }}>
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Signatures</h4>
+        {!detail.finished && !fullySigned && (() => {
+          const missing = detail.signatures.filter(slot => !slot.assigned);
+          return missing.length
+            ? <Notice tone="error">
+                No one holds the {missing.map(slot => (ROLE_LABEL[slot.role] ?? slot.role).toLowerCase()).join(" or ")} role,
+                so this payout cannot be signed off. Assign it in tenant settings.
+              </Notice>
+            : <p className="ui-help">All four are needed before the pot can be handed over.</p>;
+        })()}
+        <DataTable caption="Payout signatures">
+          <thead><tr><th scope="col">Role</th><th scope="col">Who</th><th scope="col">Signed</th><th scope="col">Code</th></tr></thead>
+          <tbody>
+            {detail.signatures.map(slot => (
+              <tr key={slot.role}>
+                <td>{ROLE_LABEL[slot.role] ?? slot.role}</td>
+                <td>{slot.label ?? (slot.codeIssued ? "No one holds this role" : "—")}</td>
+                <td>{slot.signed
+                  ? <>Yes{slot.signedAt && <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{formatDate(slot.signedAt)}</div>}</>
+                  : "No"}</td>
+                <td>
+                  {slot.signed ? "—" : !slot.assigned ? "—" : slot.codeIssued ? (
+                    <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
+                      <Input
+                        value={signing[slot.role] ?? ""} inputMode="numeric" maxLength={6}
+                        disabled={pending} placeholder="000000"
+                        onChange={e => setSigning(prev => ({ ...prev, [slot.role]: e.target.value }))}
+                      />
+                      <Button type="button" variant="ghost" disabled={pending} onClick={() => void sign(slot.role)}>Sign</Button>
+                    </div>
+                  ) : "Not issued"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+        {!detail.finished && !fullySigned && (
+          <div className="ui-actions" style={{ marginTop: "0.5rem" }}>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => void requestCodes()}>
+              {codes ? "Reissue codes" : "Request codes"}
+            </Button>
+          </div>
+        )}
+        {/* No message provider is configured yet, so the codes are shown here. */}
+        {!!codes?.length && <Notice>
+          Codes are shown here until messaging is configured:{" "}
+          {codes.map(entry => `${ROLE_LABEL[entry.role] ?? entry.role} ${entry.code}`).join(" · ")}
+        </Notice>}
+      </div>
+
+      {!!detail.disbursements.length && <div style={{ marginTop: "1.5rem" }}>
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments to the winner</h4>
+        <DataTable caption="Payments to the winner">
+          <thead><tr>
+            <th scope="col">Date</th><th scope="col">Amount</th><th scope="col">Method</th>
+            <th scope="col">Reference</th><th scope="col">Recorded by</th>
+          </tr></thead>
+          <tbody>
+            {detail.disbursements.map(row => (
+              <tr key={row.fulfillmentId}>
+                <td>{formatDate(row.paidAt)}</td>
+                <td>{money(row.amount)}</td>
+                <td>{paymentMethodLabel(row.paymentMethod)}</td>
+                <td>{row.reference ?? "—"}</td>
+                <td>{row.recordedBy ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      </div>}
+
+      {action === "none" && !detail.finished && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>
+        <Button
+          type="button" variant="primary"
+          disabled={pending || !fullySigned || available <= 0}
+          onClick={() => { setAction("pay"); setError(""); }}
+        >
+          {Number(detail.paidAmount) > 0 ? "Add payment" : "Pay the winner"}
+        </Button>
+        {Number(detail.paidAmount) > 0 && (
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => void finish()}>Finish</Button>
+        )}
+      </div>}
+
+      {!detail.finished && fullySigned && available <= 0 && action === "none" && (
+        <Notice>Everything collected has been paid out. More can be handed over as late savings arrive.</Notice>
+      )}
+
+      {action === "pay" && <form noValidate onSubmit={disburse} style={{ marginTop: "1.25rem" }}>
+        <Field id="payout-amount" label="Amount" hint={`${money(String(available))} collected and not yet paid out.`}>
+          <Input name="amount" type="number" min={0.01} step={0.01} max={available} defaultValue={String(available)} disabled={pending} autoFocus />
+        </Field>
+        <Field id="payout-method" label="Payment method">
+          <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
+            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
+        </Field>
+        {isTransfer(method) && <>
+          <Field id="payout-reference" label="Transaction ID">
+            <Input name="reference" required maxLength={200} disabled={pending} />
+          </Field>
+          <Field id="payout-evidence" label="Evidence" hint={evidenceHint(method)} optional>
+            <Input name="evidence" maxLength={1000} disabled={pending} />
+          </Field>
+        </>}
+        <div className="ui-dialog-footer">
+          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
+          <Button disabled={pending}>{pending ? "Recording..." : "Record payment"}</Button>
+        </div>
+      </form>}
+    </>}
+  </Dialog>;
+}

@@ -137,7 +137,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
       return <SectionCard
         key={cycle.cycleParticipationId}
         title={cycle.cycleName}
-        description={`Position ${String(cycle.participationNo).padStart(2, "0")}`}
+        description={`Position ${cycle.participationNo}`}
         actions={cycle.rounds.some(r => Number(r.outstandingAmount) > 0) && (
           <Button disabled={pending} onClick={() => { setActive(cycle); setPicked({}); setError(""); }}>Report a payment</Button>
         )}
