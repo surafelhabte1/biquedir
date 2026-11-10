@@ -139,6 +139,37 @@ export const SetPositionCountSchema = z.strictObject({
     });
   }
 });
+/**
+ * The whole split of one position in a single step: the holder's share plus every
+ * co-member. Shares are decimals of one full saving and must add up to one, so the
+ * set is validated together rather than one row at a time.
+ */
+export const SetPositionSharesSchema = z.strictObject({
+  contributionFraction: share,
+  coParticipants: z.array(CoParticipantInputSchema).max(19).default([]),
+}).superRefine((value, context) => {
+  const seen = new Set<string>();
+  for (const co of value.coParticipants) {
+    const key = co.name.trim().toLowerCase();
+    if (seen.has(key)) {
+      context.addIssue({
+        code: "custom", path: ["coParticipants"],
+        message: "The same co-member cannot take two shares of one position.",
+      });
+      return;
+    }
+    seen.add(key);
+  }
+  const total = value.contributionFraction
+    + value.coParticipants.reduce((sum, co) => sum + co.contributionFraction, 0);
+  if (!positionSharesComplete(total)) {
+    context.addIssue({
+      code: "custom", path: ["coParticipants"],
+      message: `The shares add up to ${total.toFixed(2)}; they must add up to 1.00.`,
+    });
+  }
+});
+
 export const AddCoParticipantSchema = z.strictObject({ name: coMemberName, contributionFraction: share });
 export const UpdateCoParticipantFractionSchema = z.strictObject({ contributionFraction: share });
 export const ActivateCycleSchema = z.strictObject({});
@@ -153,7 +184,9 @@ export const ParticipantDirectorySchema = z.strictObject({
 
 export const UpdateParticipantProfileSchema = z.strictObject({
   name: text(200),
-  phone: z.string().trim().max(40).nullable().optional(),
+  /** A member has to be reachable, so the main number is not optional. */
+  phone: z.string().trim().min(5).max(40),
+  alternatePhone: z.string().trim().max(40).or(z.literal("")).nullable().optional(),
   email: z.string().trim().email().max(120).or(z.literal("")).nullable().optional(),
   role: z.string().trim().max(50).nullable().optional(),
 });

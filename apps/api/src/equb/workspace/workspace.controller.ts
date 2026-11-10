@@ -214,6 +214,18 @@ export class EqubWorkspaceController {
   ) {
     return this.service.reactivateParticipant(fromNodeHeaders(r.headers), t, w, c, p);
   }
+  @Put(":workspaceId/cycles/:cycleId/participants/:participationId/shares")
+  @Header("Cache-Control", "no-store")
+  setPositionShares(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.setPositionShares(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
   @Put(":workspaceId/cycles/:cycleId/participants/:participationId/profile")
   @Header("Cache-Control", "no-store")
   updateParticipantProfile(

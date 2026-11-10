@@ -148,6 +148,8 @@ model PlatformPerson {
   grandfatherName                       String?                       @map("grandfather_name")
   displayName                           String?                       @map("display_name")
   phone                                 String?
+  /** A second number to reach the person on; the main one is what is relied upon. */
+  alternatePhone                        String?                       @map("alternate_phone")
   email                                 String?
   identityType                          String?                       @map("identity_type")
   identityValue                         String?                       @map("identity_value")

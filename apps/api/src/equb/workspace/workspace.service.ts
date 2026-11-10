@@ -32,6 +32,7 @@ type ParticipantPositionRow = {
   joinedAt: string | null;
   personName: string | null;
   phone: string | null;
+  alternatePhone: string | null;
   email: string | null;
   role: string | null;
   positions: string | null;
@@ -795,6 +796,7 @@ export class EqubWorkspaceService {
       joinedAt: row.joinedAt ?? undefined,
       personName: row.personName ?? undefined,
       phone: row.phone ?? undefined,
+      alternatePhone: row.alternatePhone ?? undefined,
       email: row.email ?? undefined,
       role: row.role ?? undefined,
       positions: row.positions ?? undefined,
@@ -828,6 +830,7 @@ export class EqubWorkspaceService {
         cp.joined_at::text AS "joinedAt",
         CASE WHEN ${canReadPerson}::boolean THEN COALESCE(NULLIF(p.display_name, ''), concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)) END AS "personName",
         CASE WHEN ${canReadPerson}::boolean THEN p.phone END AS phone,
+        CASE WHEN ${canReadPerson}::boolean THEN p.alternate_phone END AS "alternatePhone",
         CASE WHEN ${canReadPerson}::boolean THEN p.email END AS email,
         COALESCE(pos.positions, cp.participation_no::text) AS positions,
         COALESCE(r.role_name, 'Member') AS role,
@@ -947,6 +950,7 @@ export class EqubWorkspaceService {
           OR COALESCE(member.role, '') ILIKE '%' || ${search} || '%'
           OR (${canReadPerson}::boolean AND (COALESCE(member."personName", '') ILIKE '%' || ${search} || '%'
             OR COALESCE(member.phone, '') ILIKE '%' || ${search} || '%'
+            OR COALESCE(member."alternatePhone", '') ILIKE '%' || ${search} || '%'
             OR COALESCE(member.email, '') ILIKE '%' || ${search} || '%')))
       ORDER BY member."participationNo" ASC LIMIT ${limit} OFFSET ${offset}`;
   }
@@ -1267,6 +1271,75 @@ export class EqubWorkspaceService {
     });
   }
 
+  /**
+   * Replaces how one position is split, in one step. Adding co-members one at a time
+   * could never work while the holder still owned the whole position: there was no
+   * room for the first co-member until the holder's share came down, and the holder's
+   * share could not come down until co-members covered the rest. Taking the holder
+   * and the co-members together removes that deadlock.
+   */
+  setPositionShares(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    participationId: string,
+    input: unknown,
+  ) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
+      const value = this.parse(EqubValidation.SetPositionSharesSchema, input);
+      if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
+        throw new ConflictException("Shares can only be changed while the cycle is active or being set up.");
+
+      const primary = await tx.equbCycleParticipation.findFirst({
+        where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
+        select: { personId: true, participationNo: true },
+      });
+      if (!primary) throw new NotFoundException();
+
+      // A member holding several positions holds each one in full.
+      if (value.coParticipants.length > 0 && primary.personId) {
+        const heldCount = await tx.equbCycleParticipation.count({
+          where: { tenantId: tenant, equbCycleId: cycleId, personId: primary.personId, currentStatus: "ACTIVE" },
+        });
+        if (heldCount > 1)
+          throw new ConflictException("This member holds several positions, so a position cannot also be shared.");
+      }
+
+      await tx.equbCycleCoParticipation.updateMany({
+        where: { tenantId: tenant, primaryParticipationId: participationId, currentStatus: "ACTIVE" },
+        data: { currentStatus: "WITHDRAWN" },
+      });
+      if (value.coParticipants.length) {
+        await tx.equbCycleCoParticipation.createMany({
+          data: value.coParticipants.map((co) => ({
+            tenantId: tenant,
+            equbCycleId: cycleId,
+            primaryParticipationId: participationId,
+            personName: co.name.trim(),
+            contributionFraction: co.contributionFraction,
+            currentStatus: "ACTIVE",
+          })),
+        });
+      }
+      await tx.equbCycleParticipation.update({
+        where: { cycleParticipationId: participationId },
+        data: { contributionFraction: value.contributionFraction },
+      });
+
+      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_POSITION_SHARES_SET", {
+        cycleId,
+        positionNo: primary.participationNo,
+        holderShare: value.contributionFraction,
+        coMembers: value.coParticipants.map((co) => ({ name: co.name.trim(), share: co.contributionFraction })),
+      });
+      return { cycleParticipationId: participationId, contributionFraction: value.contributionFraction };
+    });
+  }
+
   /** Holder share plus every active co-member share for one position. */
   private async positionShares(tx: TenantTransaction, participationId: string, excludeCoId?: string) {
     const holder = await tx.equbCycleParticipation.findUnique({
@@ -1404,7 +1477,8 @@ export class EqubWorkspaceService {
           givenName,
           fatherName,
           grandfatherName,
-          phone: value.phone ? value.phone.trim() : null,
+          phone: value.phone.trim(),
+          alternatePhone: value.alternatePhone ? value.alternatePhone.trim() : null,
           email: value.email ? value.email.trim() : null,
         },
       });
@@ -1416,6 +1490,7 @@ export class EqubWorkspaceService {
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPANT_PROFILE_UPDATED", {
         name: value.name,
         phone: value.phone,
+        alternatePhone: value.alternatePhone ?? null,
         email: value.email,
         role: value.role,
       });

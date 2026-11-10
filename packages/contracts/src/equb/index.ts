@@ -60,6 +60,7 @@ export interface EqubParticipation {
   currentStatus: string;
   personName?: string;
   phone?: string;
+  alternatePhone?: string;
   role?: string;
   positions?: string;
   email?: string;
