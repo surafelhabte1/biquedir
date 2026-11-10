@@ -296,7 +296,7 @@ async function main() {
       201,
     );
     const today = new Date().toISOString().slice(0, 10);
-    const memberInput = { personId: person.personId, joinDate: today };
+    const memberInput = { userId: person.userId, joinDate: today };
     const members = `${path()}/${ws.workspaceId}/memberships`,
       rules = `${path()}/${ws.workspaceId}/rules`;
     await call(members, "POST", memberInput, a.cookie, 409);
@@ -343,7 +343,7 @@ async function main() {
     await call(
       members,
       "POST",
-      { ...memberInput, personId: otherPerson.personId },
+      { ...memberInput, userId: otherPerson.userId },
       a.cookie,
       404,
     );
@@ -361,12 +361,12 @@ async function main() {
       { ...memberInput, memberNumber: "" },
       { ...memberInput, memberNumber: "9000" },
       { ...memberInput, memberNumber: 9000 },
-      { ...memberInput, personId: "invalid" },
+      { ...memberInput, userId: "invalid" },
       { ...memberInput, joinDate: "2026-02-30" },
     ])
       await call(members, "POST", body, a.cookie, 400);
     const registered = await call(members, "POST", memberInput, a.cookie, 201);
-    assert.equal(registered.personId, person.personId);
+    assert.equal(registered.userId, person.userId);
     assert.equal(registered.memberNumber, "1");
     assert.equal(registered.status, "ACTIVE");
     assert.equal(registered.person.givenName, "First");
@@ -381,8 +381,8 @@ async function main() {
       200,
     );
     assert.equal(
-      workspaceMemberLookup.candidates[0]?.personId,
-      person.personId,
+      workspaceMemberLookup.candidates[0]?.userId,
+      person.userId,
     );
     const availablePeopleLookup = await call(
       `${workspacePeopleLookup}&excludeWorkspaceId=${ws.workspaceId}`,
@@ -432,7 +432,7 @@ async function main() {
         fetch(`${base}${members}`, {
           method: "POST",
           headers: { cookie: a.cookie, "content-type": "application/json" },
-          body: JSON.stringify({ ...memberInput, personId: second.personId }),
+          body: JSON.stringify({ ...memberInput, userId: second.userId }),
         }),
       ),
     );
@@ -584,7 +584,7 @@ async function main() {
     const independent = `${path()}/${ws2.workspaceId}/memberships`;
     const reused = await call(independent, "POST", memberInput, a.cookie, 201);
     assert.equal(reused.memberNumber, "1");
-    assert.equal(reused.personId, person.personId);
+    assert.equal(reused.userId, person.userId);
     assert.notEqual(reused.membershipId, registered.membershipId);
     const concurrentPeople = await Promise.all(
       ["Concurrent A", "Concurrent B"].map((givenName) =>
@@ -596,7 +596,7 @@ async function main() {
         call(
           independent,
           "POST",
-          { ...memberInput, personId: p.personId },
+          { ...memberInput, userId: p.userId },
           a.cookie,
           201,
         ),
@@ -607,12 +607,12 @@ async function main() {
       "3",
     ]);
     await withTenantTransaction(ta, async (tx) => {
-      const unchanged = await tx.platformPerson.findUniqueOrThrow({
-        where: { personId: person.personId },
+      const unchanged = await tx.platformUserAccount.findUniqueOrThrow({
+        where: { userId: person.userId },
       });
       assert.equal(unchanged.givenName, "First");
       assert.equal(unchanged.phone, "+251900000001");
-      assert.equal(unchanged.status, "ACTIVE");
+      assert.equal(unchanged.accountStatus, "ACTIVE");
       const retained = await tx.edirRuleVersion.findFirstOrThrow({
         where: { edirWorkspaceId: ws2.workspaceId },
       });
@@ -679,7 +679,7 @@ async function main() {
       await call(
         members,
         "POST",
-        { ...memberInput, personId: third.personId },
+        { ...memberInput, userId: third.userId },
         a.cookie,
         500,
       );
@@ -741,7 +741,7 @@ async function main() {
     const afterRollback = await call(
       members,
       "POST",
-      { ...memberInput, personId: third.personId },
+      { ...memberInput, userId: third.userId },
       a.cookie,
       201,
     );
@@ -765,8 +765,8 @@ async function main() {
       otherMembership: [...page.memberships, ...page2.memberships].find(
         (m) => m.membershipId !== registered.membershipId,
       )!.membershipId,
-      memberPerson: person.personId,
-      otherPerson: otherPerson.personId,
+      memberPerson: person.userId,
+      otherPerson: otherPerson.userId,
       personPath,
       grants,
     });
@@ -793,7 +793,7 @@ async function main() {
           data: {
             tenantId: tb,
             edirWorkspaceId: other.workspaceId,
-            personId: person.personId,
+            userId: person.userId,
             memberNumber: "cross",
             currentStatus: "ACTIVE",
             joinDate: new Date(),
@@ -807,7 +807,7 @@ async function main() {
           data: {
             tenantId: tb,
             edirWorkspaceId: ws.workspaceId,
-            personId: otherPerson.personId,
+            userId: otherPerson.userId,
             memberNumber: "cross",
             currentStatus: "ACTIVE",
             joinDate: new Date(),
@@ -832,7 +832,7 @@ async function main() {
           "edir.rule_version",
           "edir.workspace",
           "audit.audit_event",
-          "platform.person",
+          "platform.user_account",
         ])
           await fixture.admin.query(`DELETE FROM ${table} WHERE tenant_id=$1`, [
             tenant,

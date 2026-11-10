@@ -96,14 +96,14 @@ export class EqubPayoutService {
         pay.status AS status,
         pay.selection_method AS "selectionMethod",
         pay.winner_position AS "winnerPosition",
-        COALESCE(NULLIF(p.display_name, ''), concat_ws(' ', p.given_name, p.father_name)) AS "winnerName",
+        concat_ws(' ', p.given_name, p.father_name) AS "winnerName",
         pay.selected_at::text AS "decidedAt",
         u.login_identifier AS "decidedBy",
         COALESCE(collected.total, 0)::text AS "collectedAmount",
         COALESCE(paid.total, 0)::text AS "paidAmount",
         COALESCE(sig.total, 0)::int AS "signedCount"
       FROM equb.payout pay
-      LEFT JOIN platform.person p ON p.person_id = pay.winner_member_id AND p.tenant_id = pay.tenant_id
+      LEFT JOIN platform.user_account p ON p.user_id = pay.winner_member_id
       LEFT JOIN platform.user_account u ON u.user_id::text = pay.selected_by
       LEFT JOIN LATERAL (
         SELECT sum(LEAST(COALESCE(a.allocated, 0), si.amount)) AS total
@@ -202,7 +202,7 @@ export class EqubPayoutService {
           ORDER BY pf.fulfilled_at DESC`,
         tx.equbPayoutSignature.findMany({
           where: { tenantId: tenant, payoutId },
-          select: { role: true, signatoryLabel: true, signatoryPersonId: true, signedAt: true },
+          select: { role: true, signatoryLabel: true, signatoryUserId: true, signedAt: true },
         }),
       ]);
       const byRole = new Map(signatureRows.map((row) => [row.role, row]));

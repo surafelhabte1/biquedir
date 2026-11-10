@@ -43,10 +43,10 @@ export interface EqubWorkspace {
   allowedActions?: string[];
 }
 export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }
-export interface EqubCoParticipant {
-  coParticipationId: string;
-  /** Only present when the co-member also has a person record. */
-  personId?: string | null;
+export interface EqubShareHolder {
+  shareHolderId: string;
+  /** Only present when the share holder also has a person record. */
+  userId?: string | null;
   contributionFraction: number;
   currentStatus: string;
   personName?: string;
@@ -54,7 +54,7 @@ export interface EqubCoParticipant {
 }
 export interface EqubParticipation {
   cycleParticipationId: string;
-  personId: string;
+  userId: string;
   participationNo: number;
   contributionFraction?: number;
   currentStatus: string;
@@ -71,7 +71,7 @@ export interface EqubParticipation {
   outstandingAmount?: string;
   currency?: string;
   payoutStatus?: string;
-  coParticipants?: EqubCoParticipant[];
+  shareHolders?: EqubShareHolder[];
 }
 /** One round's saving obligation for a single position. */
 export interface EqubSavingRound {
@@ -116,7 +116,7 @@ export interface EqubCollectionCell {
 }
 export interface EqubCollectionRow {
   cycleParticipationId: string;
-  personId: string;
+  userId: string;
   personName?: string;
   phone?: string;
   participationNo: number;
@@ -172,10 +172,10 @@ export interface EqubCollectionCellDetail {
 /**
  * One member's standing for one round. A member holding several positions appears
  * once with every position listed, and a shared position is represented by its
- * holder with co-members named alongside.
+ * holder with share holders named alongside.
  */
 export interface EqubRoundMemberRow {
-  personId: string;
+  userId: string;
   personName?: string | null;
   cycleParticipationIds: string[];
   positions: number[];
@@ -226,7 +226,7 @@ export interface EqubSavingPayment {
   paidAt: string;
   externalReference?: string | null;
   status: string;
-  payerPersonId?: string | null;
+  payerUserId?: string | null;
   payerName?: string | null;
   recordedByName?: string | null;
   allocations: EqubSavingPaymentAllocation[];
@@ -236,7 +236,7 @@ export interface EqubSavingPayment {
 /** A position's savings standing, used for the admin member list. */
 export interface EqubSavingMemberRow {
   cycleParticipationId: string;
-  personId: string;
+  userId: string;
   personName?: string;
   phone?: string;
   participationNo: number;
@@ -266,7 +266,7 @@ export interface EqubSavingRequest {
   requestId: string;
   cycleParticipationId: string;
   participationNo: number;
-  submittedByPersonId: string;
+  submittedByUserId: string;
   submittedByName?: string | null;
   amount: string;
   currency: string;
@@ -298,7 +298,7 @@ export interface EqubMemberSavings {
   rounds: EqubSavingRound[];
   payments: EqubSavingPayment[];
   requests: EqubSavingRequest[];
-  coMembers: EqubCoParticipant[];
+  coMembers: EqubShareHolder[];
   paymentMethods: string[];
 }
 export interface EqubParticipantPage {

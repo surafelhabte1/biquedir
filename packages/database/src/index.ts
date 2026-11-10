@@ -12,6 +12,7 @@ export {
 
 export {
   withTenantTransaction,
+  withAuthUserTransaction,
   withPlatformUserDiscoveryTransaction,
   type TenantTransaction,
 } from "./transactions/index.ts";

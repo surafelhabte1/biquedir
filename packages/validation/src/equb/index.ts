@@ -71,21 +71,21 @@ export const PositionShareTolerance = 0.01;
 export function positionSharesComplete(total: number) {
   return Math.abs(total - 1) <= PositionShareTolerance;
 }
-/** A co-member on a shared position is written down, not managed, so a name is all
+/** A share holder on a shared position is written down, not managed, so a name is all
     that identifies them. */
 const coMemberName = z.string().trim().min(2).max(200);
-const CoParticipantInputSchema = z.strictObject({ name: coMemberName, contributionFraction: share });
+const ShareHolderInputSchema = z.strictObject({ name: coMemberName, contributionFraction: share });
 export const EnrollParticipationSchema = z.strictObject({
-  personId: z.uuid(),
+  userId: z.uuid(),
   participationNo: count.optional(),
   /** The positions the member picked; any shortfall is assigned automatically. */
   participationNos: z.array(count).max(20).optional(),
   /** A member saving N full savings is enrolled into N positions. */
   positionCount: z.number().int().min(1).max(20).default(1),
   contributionFraction: share.default(1),
-  coParticipants: z.array(CoParticipantInputSchema).max(19).optional(),
+  shareHolders: z.array(ShareHolderInputSchema).max(19).optional(),
 }).superRefine((value, context) => {
-  const coTotal = (value.coParticipants ?? []).reduce((total, co) => total + co.contributionFraction, 0);
+  const coTotal = (value.shareHolders ?? []).reduce((total, co) => total + co.contributionFraction, 0);
   if (value.positionCount > 1 && (value.contributionFraction !== 1 || coTotal > 0)) {
     context.addIssue({
       code: "custom", path: ["positionCount"],
@@ -114,7 +114,7 @@ export const EnrollParticipationSchema = z.strictObject({
   }
   if (!positionSharesComplete(value.contributionFraction + coTotal)) {
     context.addIssue({
-      code: "custom", path: ["coParticipants"],
+      code: "custom", path: ["shareHolders"],
       message: "The shares on a position must add up to exactly one full saving.",
     });
   }
@@ -141,44 +141,44 @@ export const SetPositionCountSchema = z.strictObject({
 });
 /**
  * The whole split of one position in a single step: the holder's share plus every
- * co-member. Shares are decimals of one full saving and must add up to one, so the
+ * share holder. Shares are decimals of one full saving and must add up to one, so the
  * set is validated together rather than one row at a time.
  */
 export const SetPositionSharesSchema = z.strictObject({
   contributionFraction: share,
-  coParticipants: z.array(CoParticipantInputSchema).max(19).default([]),
+  shareHolders: z.array(ShareHolderInputSchema).max(19).default([]),
 }).superRefine((value, context) => {
   const seen = new Set<string>();
-  for (const co of value.coParticipants) {
+  for (const co of value.shareHolders) {
     const key = co.name.trim().toLowerCase();
     if (seen.has(key)) {
       context.addIssue({
-        code: "custom", path: ["coParticipants"],
-        message: "The same co-member cannot take two shares of one position.",
+        code: "custom", path: ["shareHolders"],
+        message: "The same share holder cannot take two shares of one position.",
       });
       return;
     }
     seen.add(key);
   }
   const total = value.contributionFraction
-    + value.coParticipants.reduce((sum, co) => sum + co.contributionFraction, 0);
+    + value.shareHolders.reduce((sum, co) => sum + co.contributionFraction, 0);
   if (!positionSharesComplete(total)) {
     context.addIssue({
-      code: "custom", path: ["coParticipants"],
+      code: "custom", path: ["shareHolders"],
       message: `The shares add up to ${total.toFixed(2)}; they must add up to 1.00.`,
     });
   }
 });
 
-export const AddCoParticipantSchema = z.strictObject({ name: coMemberName, contributionFraction: share });
-export const UpdateCoParticipantFractionSchema = z.strictObject({ contributionFraction: share });
+export const AddShareHolderSchema = z.strictObject({ name: coMemberName, contributionFraction: share });
+export const UpdateShareHolderFractionSchema = z.strictObject({ contributionFraction: share });
 export const ActivateCycleSchema = z.strictObject({});
 export const PageSchema = z.strictObject({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.uuid().optional() });
 export const ParticipantDirectorySchema = z.strictObject({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
   search: z.string().trim().max(120).default(""),
-  status: z.enum(["ALL", "ACTIVE", "WITHDRAWN"]).default("ALL"),
+  status: z.enum(["ALL", "ACTIVE", "INACTIVE"]).default("ALL"),
   payoutStatus: z.enum(["ALL", "NOT_SCHEDULED", "ORDER_ASSIGNED", "AUTHORIZED", "PARTIALLY_PAID", "PAID"]).default("ALL"),
 });
 
@@ -241,7 +241,7 @@ const savingAllocations = z.array(savingAllocation).min(1).max(60)
 /** Admin records money already collected; allocations spread it across rounds. */
 export const RecordSavingPaymentSchema = z.strictObject({
   cycleParticipationId: z.uuid(),
-  payerPersonId: z.uuid().optional(),
+  payerUserId: z.uuid().optional(),
   paymentMethod: savingMethod,
   paidAt: z.iso.date(),
   externalReference: z.string().trim().max(200).optional(),

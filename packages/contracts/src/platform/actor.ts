@@ -9,5 +9,5 @@ export interface AuthenticatedActor {
   userAccountId: UserAccountId;
   tenantId: TenantId;
   tenantAccessId: TenantAccessId;
-  personId?: PersonId;
+  userId?: PersonId;
 }

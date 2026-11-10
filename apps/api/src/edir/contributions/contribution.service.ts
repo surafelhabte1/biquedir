@@ -5,8 +5,14 @@ import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
+import {
+  recordPayment,
+  allocatePayment,
+  attachPaymentEvidence,
+  paymentCounts,
+  settledTotal,
+} from "../../finance/payment-recording.js";
 
-const excludedPaymentStatuses = ["VOID", "REVERSED", "CANCELLED", "FAILED"];
 type Schedule = { amount: string; currency: string; interval: EdirContracts.ContributionInterval; customIntervalDays: number | null; firstDueDate: string; collectionTime: string };
 function scheduleValue(row: { amount: Prisma.Decimal; currency: string; interval: string; customIntervalDays: number | null; firstDueDate: Date; collectionTime: string }): Schedule {
   return { amount: row.amount.toString(), currency: "ETB", interval: row.interval as Schedule["interval"], customIntervalDays: row.customIntervalDays, firstDueDate: dateText(row.firstDueDate)!, collectionTime: row.collectionTime };
@@ -36,12 +42,12 @@ export class EdirContributionService {
       });
       const upcomingSchedule = activeSchedule ?? await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { gt: currentDate } }, orderBy: { effectiveFrom: "asc" } });
       const schedule = upcomingSchedule ? scheduleValue(upcomingSchedule) : null;
-      const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" }, orderBy: [{ memberNumber: "asc" }], select: { edirMembershipId: true, memberNumber: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true } } } });
+      const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" }, orderBy: [{ memberNumber: "asc" }], select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       const rows = await tx.edirContributionObligation.findMany({
         where: { tenantId, edirMembershipRef: { is: { tenantId, edirWorkspaceId: workspace } } },
         orderBy: [{ dueDate: "desc" }, { createdAt: "desc" }],
         include: {
-          edirMembershipRef: { select: { edirMembershipId: true, memberNumber: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true } } } },
+          edirMembershipRef: { select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
           contributionScheduleRef: { select: { interval: true, customIntervalDays: true } },
           obligationIdentityRef: {
             include: {
@@ -54,12 +60,12 @@ export class EdirContributionService {
       });
       const obligations = rows.map((row) => {
         const payments = row.obligationIdentityRef.financepaymentallocationByObligationIdentityId
-          .filter((allocation) => !excludedPaymentStatuses.includes(allocation.paymentRef.status))
+          .filter((allocation) => paymentCounts(allocation.paymentRef.status))
           .map((allocation) => ({ amount: allocation.allocatedAmount.toString(), paidAt: allocation.paymentRef.paidAt.toISOString(), method: allocation.paymentRef.paymentMethod, reference: allocation.paymentRef.externalReference }));
         const allocated = payments.reduce((total, payment) => total.plus(payment.amount), new Prisma.Decimal(0));
         const amount = new Prisma.Decimal(row.amount);
-        const person = row.edirMembershipRef.personRef;
-        const memberName = person.displayName || [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
+        const person = row.edirMembershipRef.userRef;
+        const memberName = [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
         return {
           obligationId: row.edirObligationId,
           batchId: row.edirObligationBatchId,
@@ -87,17 +93,17 @@ export class EdirContributionService {
         where: { tenantId, edirWorkspaceId: workspace },
         orderBy: { submittedAt: "desc" },
         include: {
-          membership: { select: { memberNumber: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true } } } },
+          membership: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
           obligation: { select: { obligationType: true } },
         },
       });
       return {
         schedule: schedule && upcomingSchedule ? { version: upcomingSchedule.versionNo, ...schedule, effectiveFrom: dateText(upcomingSchedule.effectiveFrom)! } : null,
-        members: members.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: member.personRef.displayName || [member.personRef.givenName, member.personRef.fatherName, member.personRef.grandfatherName].filter(Boolean).join(" ") })),
+        members: members.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: [member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" ") })),
         obligations,
         paymentRequests: paymentRequests.map((request) => ({
           requestId: request.requestId, membershipId: request.edirMembershipId, memberNumber: request.membership.memberNumber,
-          memberName: request.membership.personRef.displayName || [request.membership.personRef.givenName, request.membership.personRef.fatherName, request.membership.personRef.grandfatherName].filter(Boolean).join(" "),
+          memberName: [request.membership.userRef.givenName, request.membership.userRef.fatherName, request.membership.userRef.grandfatherName].filter(Boolean).join(" "),
           obligationId: request.edirObligationId, type: request.obligation.obligationType, amount: request.amount.toString(), currency: "ETB",
           paymentMethod: request.paymentMethod, paidAt: request.paidAt.toISOString(), externalReference: request.externalReference,
           memberNote: request.memberNote, status: request.status, submittedAt: request.submittedAt.toISOString(), reviewNote: request.reviewNote,
@@ -116,7 +122,7 @@ export class EdirContributionService {
       const request = await tx.edirContributionPaymentRequest.findFirst({
         where: { tenantId, edirWorkspaceId: workspace, requestId },
         include: {
-          membership: { select: { personId: true } },
+          membership: { select: { userId: true } },
           obligation: {
             include: {
               obligationIdentityRef: {
@@ -138,38 +144,30 @@ export class EdirContributionService {
         return { requestId, status: "REJECTED" };
       }
       const allocations = request.obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId;
-      const paid = allocations.filter((allocation) => !excludedPaymentStatuses.includes(allocation.paymentRef.status)).reduce((total, allocation) => total.plus(allocation.allocatedAmount), new Prisma.Decimal(0));
+      const paid = settledTotal(allocations);
       const outstanding = new Prisma.Decimal(request.obligation.amount).minus(paid);
       if (new Prisma.Decimal(request.amount).greaterThan(outstanding)) throw new ConflictException("The requested amount exceeds the remaining obligation balance. Review or reject this request and ask the member to resubmit the correct amount.");
-      const payment = await tx.financePayment.create({ data: {
-        tenantId, payerPersonId: request.membership.personId, amount: request.amount, currency: "ETB",
-        paymentMethod: request.paymentMethod, paidAt: request.paidAt, externalReference: request.externalReference,
-        status: "RECORDED", recordedByUserId: actor,
-      } }).catch((error: unknown) => {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("This payment reference is already recorded. Review the reference before approving.");
-        throw error;
+      const paymentId = await recordPayment(tx, tenantId, {
+        payerUserId: request.membership.userId,
+        amount: request.amount,
+        paymentMethod: request.paymentMethod,
+        paidAt: request.paidAt,
+        externalReference: request.externalReference,
+        recordedByUserId: actor,
       });
-      await tx.financePaymentAllocation.create({ data: { tenantId, paymentId: payment.paymentId, obligationIdentityId: request.obligation.obligationIdentityId, allocatedAmount: request.amount } });
+      await allocatePayment(tx, tenantId, paymentId, [
+        { obligationIdentityId: request.obligation.obligationIdentityId, allocatedAmount: request.amount },
+      ]);
       // Evidence the member attached when reporting moves onto the recorded payment.
       if (request.evidenceFileId) {
-        const file = await tx.recordsFileObject.findFirst({
-          where: { tenantId, fileId: request.evidenceFileId, status: "ACTIVE" },
-          select: { fileId: true, mediaType: true },
-        });
-        if (file) {
-          await tx.financePaymentEvidence.create({ data: {
-            tenantId, paymentId: payment.paymentId, fileId: file.fileId,
-            evidenceType: file.mediaType === "application/pdf" ? "DOCUMENT" : "IMAGE",
-            capturedByUserId: actor,
-          } });
-        }
+        await attachPaymentEvidence(tx, tenantId, paymentId, request.evidenceFileId, actor);
       }
       const settled = outstanding.equals(request.amount);
       if (settled) await tx.edirContributionObligation.update({ where: { edirObligationId: request.edirObligationId }, data: { status: "PAID" } });
       if (request.obligation.obligationType === "PENALTY") await tx.edirPenalty.updateMany({ where: { tenantId, edirObligationId: request.edirObligationId }, data: { status: settled ? "PAID" : "PARTIALLY_PAID" } });
       await tx.edirContributionPaymentRequest.update({ where: { requestId }, data: { status: "APPROVED", reviewedAt: now, reviewedByUserId: actor, reviewNote: parsed.data.reviewNote || null } });
       await audit(tx, tenantId, actor, "EDIR_PAYMENT_REQUEST", requestId, "EDIR_PAYMENT_REQUEST_APPROVED");
-      return { requestId, status: "APPROVED", paymentId: payment.paymentId, settled };
+      return { requestId, status: "APPROVED", paymentId: paymentId, settled };
     });
   }
 
@@ -255,29 +253,31 @@ export class EdirContributionService {
       });
       if (!obligation) throw new NotFoundException("The selected obligation is unavailable for this member.");
       const allocated = obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId
-        .filter((item) => !excludedPaymentStatuses.includes(item.paymentRef.status))
+        .filter((item) => paymentCounts(item.paymentRef.status))
         .reduce((sum, item) => sum.plus(item.allocatedAmount), new Prisma.Decimal(0));
       const outstanding = new Prisma.Decimal(obligation.amount).minus(allocated);
       const paymentAmount = new Prisma.Decimal(parsed.data.amount);
       if (outstanding.lessThanOrEqualTo(0)) throw new ConflictException("This obligation is already fully paid.");
       if (paymentAmount.greaterThan(outstanding)) throw new ConflictException("Payment cannot exceed the obligation's outstanding balance.");
-      const member = await tx.edirMembership.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: parsed.data.membershipId }, select: { personId: true } });
-      const payment = await tx.financePayment.create({ data: {
-        tenantId, payerPersonId: member.personId, amount: paymentAmount, currency: parsed.data.currency,
-        paymentMethod: parsed.data.paymentMethod, paidAt: new Date(parsed.data.paidAt),
-        externalReference: parsed.data.externalReference || null, status: "RECORDED", recordedByUserId: actor,
-      } }).catch((error: unknown) => {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("This payment reference is already recorded. Check the reference and try again.");
-        throw error;
+      const member = await tx.edirMembership.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: parsed.data.membershipId }, select: { userId: true } });
+      const paidAt = new Date(parsed.data.paidAt);
+      const paymentId = await recordPayment(tx, tenantId, {
+        payerUserId: member.userId,
+        amount: paymentAmount,
+        currency: parsed.data.currency,
+        paymentMethod: parsed.data.paymentMethod,
+        paidAt,
+        externalReference: parsed.data.externalReference || null,
+        recordedByUserId: actor,
       });
-      await tx.financePaymentAllocation.create({ data: {
-        tenantId, paymentId: payment.paymentId, obligationIdentityId: obligation.obligationIdentityId, allocatedAmount: paymentAmount,
-      } });
+      await allocatePayment(tx, tenantId, paymentId, [
+        { obligationIdentityId: obligation.obligationIdentityId, allocatedAmount: paymentAmount },
+      ]);
       const settled = outstanding.equals(paymentAmount);
       if (settled) await tx.edirContributionObligation.update({ where: { edirObligationId: obligation.edirObligationId }, data: { status: "PAID" } });
       if (obligation.obligationType === "PENALTY") await tx.edirPenalty.updateMany({ where: { tenantId, edirObligationId: obligation.edirObligationId }, data: { status: settled ? "PAID" : "PARTIALLY_PAID" } });
-      await audit(tx, tenantId, actor, "FINANCE_PAYMENT", payment.paymentId, "EDIR_CONTRIBUTION_PAYMENT_RECORDED");
-      return { paymentId: payment.paymentId, obligationId: obligation.edirObligationId, amount: payment.amount.toString(), paidAt: payment.paidAt.toISOString(), settled };
+      await audit(tx, tenantId, actor, "FINANCE_PAYMENT", paymentId, "EDIR_CONTRIBUTION_PAYMENT_RECORDED");
+      return { paymentId, obligationId: obligation.edirObligationId, amount: paymentAmount.toString(), paidAt: paidAt.toISOString(), settled };
     });
   }
 
@@ -346,8 +346,8 @@ export class EdirContributionService {
     const today = utcDayStart(new Date(now.getTime() + 3 * 60 * 60 * 1000));
     const schedules = await tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today } }, orderBy: { effectiveFrom: "asc" } });
     const recipients = await tx.edirMembership.findMany({
-      where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", personRef: { is: { status: "ACTIVE", phone: { not: null } } } },
-      select: { personId: true, personRef: { select: { phone: true } } },
+      where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { status: "ACTIVE", phone: { not: null } } } },
+      select: { userId: true, userRef: { select: { phone: true } } },
     });
     let queued = 0;
     for (const version of schedules) {
@@ -379,7 +379,7 @@ export class EdirContributionService {
           createdByUserId: actor,
         } });
         const snapshots = recipients.length ? await tx.commsRecipientSnapshot.createManyAndReturn({
-          data: recipients.filter((recipient) => recipient.personRef.phone).map((recipient) => ({ tenantId, communicationEventId: communication.communicationEventId, personId: recipient.personId, addressValue: recipient.personRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
+          data: recipients.filter((recipient) => recipient.userRef.phone).map((recipient) => ({ tenantId, communicationEventId: communication.communicationEventId, userId: recipient.userId, addressValue: recipient.userRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
           select: { recipientSnapshotId: true },
         }) : [];
         if (snapshots.length) await tx.commsDeliveryAttempt.createMany({ data: snapshots.map(({ recipientSnapshotId }) => ({ tenantId, recipientSnapshotId, channel: "SMS", status: "QUEUED" })) });

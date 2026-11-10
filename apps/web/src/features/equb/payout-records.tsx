@@ -311,7 +311,7 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
           </Select>
         </Field>
         {isTransfer(method) && <>
-          <Field id="payout-reference" label="Transaction ID">
+          <Field required id="payout-reference" label="Transaction ID">
             <Input name="reference" required maxLength={200} disabled={pending} />
           </Field>
           <Field id="payout-evidence" label="Evidence" hint={evidenceHint(method)} optional>

@@ -19,7 +19,7 @@ export const ruleSections = [
 export const ruleLabels: Record<keyof EqubRules, string> = {
   contributionAmount: "Saving per round", currency: "Currency", frequencyCode: "Saving frequency",
   frequencyIntervalDays: "Custom interval (days)", expectedTurnCount: "Expected turns", durationPeriods: "Duration (periods)",
-  paymentMethods: "Payment methods", hospitalityContribution: "Hospitality contribution", memberCapacity: "Maximum participation positions",
+  paymentMethods: "Payment methods", hospitalityContribution: "Hospitality contribution", memberCapacity: "Maximum positions",
   allowMultiplePositions: "Multiple positions per person", sessionSchedule: "Session schedule", meetingDay: "Meeting day", meetingTime: "Meeting time", venue: "Meeting place", eligibilityRules: "Eligibility rules",
   selectionMethod: "Draw / rotation method", missedContributionRules: "Missed contribution rules", penalties: "Penalties",
   drawOrderRules: "Draw order rules", payoutConditions: "Payout conditions", cycleCompletionRules: "Cycle completion rules",

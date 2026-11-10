@@ -172,7 +172,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                 </tr></thead>
                 <tbody>
                   {round.members.map(member => (
-                    <tr key={member.personId}>
+                    <tr key={member.userId}>
                       <td>
                         {member.personName ?? "Name unavailable"}
                         {!!member.coMemberNames.length && (
@@ -324,7 +324,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
   /** Later rounds this member still owes, for someone paying before they travel. */
   const laterRounds = rounds
     .filter(r => r.roundNo > round.roundNo)
-    .map(r => ({ round: r, member: r.members.find(m => m.personId === member.personId) }))
+    .map(r => ({ round: r, member: r.members.find(m => m.userId === member.userId) }))
     .filter((entry): entry is { round: EqubRoundGroup; member: EqubRoundMemberRow } =>
       !!entry.member && Number(entry.member.outstandingAmount) > 0);
 
@@ -505,11 +505,11 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
             {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
-        <Field id="round-paid-at" label="Payment date">
+        <Field required id="round-paid-at" label="Payment date">
           <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
         </Field>
         {isTransfer(method) && <>
-          <Field id="round-reference" label="Transaction ID">
+          <Field required id="round-reference" label="Transaction ID">
             <Input name="externalReference" required maxLength={200} disabled={pending} />
           </Field>
           <EvidenceUpload
@@ -552,7 +552,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
         >
           <Input name="amount" type="number" min={0.01} step={0.01} defaultValue={suggested ?? ""} disabled={pending} autoFocus />
         </Field>
-        <Field id="round-penalty-reason" label="Reason">
+        <Field required id="round-penalty-reason" label="Reason">
           <Input name="reason" required maxLength={500} disabled={pending} />
         </Field>
         {member.obligationIds.length > 1 && (

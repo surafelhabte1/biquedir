@@ -243,7 +243,12 @@ async function ensurePlatformUserAccount(
           select: { userId: true, loginIdentifier: true, accountStatus: true },
         })
       : await adminPrisma.platformUserAccount.create({
-          data: { authUserId: authUser.id, loginIdentifier: userEmail },
+          data: {
+        authUserId: authUser.id,
+        loginIdentifier: userEmail,
+        email: userEmail,
+        givenName: userEmail.split("@")[0] ?? "Unnamed",
+      },
           select: { userId: true, loginIdentifier: true, accountStatus: true },
         });
   }
@@ -332,28 +337,28 @@ try {
 
     const now = new Date();
     let personRows: {
-      personId: string;
+      userId: string;
       givenName: string;
       fatherName: string | null;
     }[] = [];
     for (const person of people) {
-      let row = await tx.platformPerson.findFirst({
+      let row = await tx.platformUserAccount.findFirst({
         where: { tenantId: tenant.tenantId, email: person.email },
         select: {
-          personId: true,
+          userId: true,
           givenName: true,
           fatherName: true,
-          status: true,
+          accountStatus: true,
         },
       });
       if (!row) {
-        row = await tx.platformPerson.create({
+        row = await tx.platformUserAccount.create({
           data: { tenantId: tenant.tenantId, ...person },
           select: {
-            personId: true,
+            userId: true,
             givenName: true,
             fatherName: true,
-            status: true,
+            accountStatus: true,
           },
         });
       } else if (
@@ -364,11 +369,11 @@ try {
           `The local demo person ${person.email} already exists with different identity details.`,
         );
       }
-      if (row.status !== "ACTIVE") {
-        throw new Error(`The local demo person ${person.email} is not active.`);
+      if (row.accountStatus !== "ACTIVE") {
+        throw new Error(`The local demo account ${person.email} is not active.`);
       }
       personRows.push({
-        personId: row.personId,
+        userId: row.userId,
         givenName: row.givenName,
         fatherName: row.fatherName,
       });
@@ -439,20 +444,20 @@ try {
           edirWorkspaceId: edirWorkspace.edirWorkspaceId,
           memberNumber,
         },
-        select: { personId: true, currentStatus: true },
+        select: { userId: true, currentStatus: true },
       });
       if (!membership) {
         await tx.edirMembership.create({
           data: {
             tenantId: tenant.tenantId,
             edirWorkspaceId: edirWorkspace.edirWorkspaceId,
-            personId: person.personId,
+            userId: person.userId,
             memberNumber,
             currentStatus: "ACTIVE",
             joinDate: new Date("2024-01-01T00:00:00.000Z"),
           },
         });
-      } else if (membership.personId !== person.personId) {
+      } else if (membership.userId !== person.userId) {
         throw new Error(
           `EDIR member number ${memberNumber} is already assigned to a different person.`,
         );
@@ -467,14 +472,14 @@ try {
     `;
     personRows = [];
     for (const person of people) {
-      let row = await tx.platformPerson.findFirst({
+      let row = await tx.platformUserAccount.findFirst({
         where: { tenantId: tenant.tenantId, email: person.email },
-        select: { personId: true, givenName: true, fatherName: true, status: true },
+        select: { userId: true, givenName: true, fatherName: true, status: true },
       });
       if (!row) {
-        row = await tx.platformPerson.create({
+        row = await tx.platformUserAccount.create({
           data: { tenantId: tenant.tenantId, ...person },
-          select: { personId: true, givenName: true, fatherName: true, status: true },
+          select: { userId: true, givenName: true, fatherName: true, status: true },
         });
       } else if (row.givenName !== person.givenName || row.fatherName !== person.fatherName) {
         throw new Error(
@@ -485,7 +490,7 @@ try {
         throw new Error(`The local demo person ${person.email} is not active in the EQUB tenant.`);
       }
       personRows.push({
-        personId: row.personId,
+        userId: row.userId,
         givenName: row.givenName,
         fatherName: row.fatherName,
       });
@@ -623,19 +628,19 @@ try {
           equbCycleId: equbCycle.equbCycleId,
           participationNo,
         },
-        select: { personId: true, currentStatus: true },
+        select: { userId: true, currentStatus: true },
       });
       if (!participation) {
         await tx.equbCycleParticipation.create({
           data: {
             tenantId: tenant.tenantId,
             equbCycleId: equbCycle.equbCycleId,
-            personId: person.personId,
+            userId: person.userId,
             participationNo,
             currentStatus: "ACTIVE",
           },
         });
-      } else if (participation.personId !== person.personId) {
+      } else if (participation.userId !== person.userId) {
         throw new Error(
           `EQUB participation number ${participationNo} is already assigned to a different person.`,
         );
@@ -670,7 +675,7 @@ try {
           currentStatus: "ACTIVE",
         },
         orderBy: { participationNo: "asc" },
-        select: { cycleParticipationId: true, participationNo: true, personId: true },
+        select: { cycleParticipationId: true, participationNo: true, userId: true },
       });
       const savingPerRound = "500";
       const cycleStart = new Date("2024-01-01T00:00:00.000Z");
@@ -719,7 +724,7 @@ try {
         const payment = await tx.financePayment.create({
           data: {
             tenantId: tenant.tenantId,
-            payerPersonId: position.personId,
+            payerUserId: position.userId,
             amount,
             currency: "ETB",
             paymentMethod: "CASH",
@@ -802,7 +807,7 @@ try {
             tenantId: tenant.tenantId,
             equbCycleId: equbCycle.equbCycleId,
             cycleParticipationId: pendingPosition.cycleParticipationId,
-            submittedByPersonId: pendingPosition.personId,
+            submittedByUserId: pendingPosition.userId,
             amount: savingPerRound,
             currency: "ETB",
             paymentMethod: "MOBILE_TRANSFER",
@@ -835,7 +840,7 @@ try {
         effectiveFrom: { lte: now },
         OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
       },
-      select: { tenantAccessId: true, personId: true },
+      select: { tenantAccessId: true, userId: true },
     });
     let activeTenantAccess = tenantAccess;
     if (!activeTenantAccess) {
@@ -843,26 +848,25 @@ try {
         data: {
           userId: platformUser.userId,
           tenantId: tenant.tenantId,
-          personId: personRows[0]!.personId,
           accessStatus: "ACTIVE",
         },
-        select: { tenantAccessId: true, personId: true },
+        select: { tenantAccessId: true, userId: true },
       });
     }
 
     if (
-      activeTenantAccess.personId &&
-      activeTenantAccess.personId !== personRows[0]!.personId
+      activeTenantAccess.userId &&
+      activeTenantAccess.userId !== personRows[0]!.userId
     ) {
       throw new Error(
         "The default user's tenant access is linked to another person.",
       );
     }
-    if (!activeTenantAccess.personId) {
+    if (!activeTenantAccess.userId) {
       activeTenantAccess = await tx.platformTenantAccess.update({
         where: { tenantAccessId: activeTenantAccess.tenantAccessId },
-        data: { personId: personRows[0]!.personId },
-        select: { tenantAccessId: true, personId: true },
+        data: { userId: personRows[0]!.userId },
+        select: { tenantAccessId: true, userId: true },
       });
     }
 

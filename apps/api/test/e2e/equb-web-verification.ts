@@ -722,7 +722,7 @@ async function main() {
     );
     await withTenantTransaction(tenant, async (tx) => {
       assert.equal(await tx.equbCycleParticipation.count(), 2);
-      assert.equal(await tx.platformPerson.count(), 1);
+      assert.equal(await tx.platformUserAccount.count(), 1);
       assert.equal(await tx.equbTemplate.count(), 1);
       const mainCycle = await tx.equbCycle.findFirstOrThrow({
         where: { name: "First cycle" },
@@ -774,7 +774,7 @@ async function main() {
           "equb.cycle",
           "equb.template",
           "equb.workspace",
-          "platform.person",
+          "platform.user_account",
         ])
           await fixture.admin.query(`DELETE FROM ${table} WHERE tenant_id=$1`, [
             tenant,
