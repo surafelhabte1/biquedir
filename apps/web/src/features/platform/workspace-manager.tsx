@@ -32,6 +32,7 @@ async function readError(response: Response) {
 }
 
 export function PlatformWorkspaceManager({ product }: { product: Product }) {
+  const contactRole = product === "EDIR" ? "Secretary" : "Admin";
   const [directory, setDirectory] = useState<Directory>({ tenants: [], workspaces: [], registrationRequests: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -88,7 +89,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       if (!response.ok) throw new Error(await readError(response));
       const created = await response.json() as { administratorName?: string; administratorPhone?: string; name?: string };
       setDialogOpen(false);
-      setSuccess(`${created.name ?? product} created. ${created.administratorName ?? "The administrator"} can open Sign in → Set up your password with OTP and use ${created.administratorPhone ?? "their registered phone number"}.`);
+      setSuccess(`${created.name ?? product} created. ${created.administratorName ?? `The ${contactRole.toLowerCase()}`} can open Sign in → Set up your password with OTP and use ${created.administratorPhone ?? "their registered phone number"}.`);
       setPage(1);
       await load();
     } catch (cause) {
@@ -214,7 +215,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           {tableRows.length ? (
             matchingWorkspaces.length ? <>
               <DirectoryTable caption={`${product} names`} pagination={{ currentPage: page, totalPages: pageCount, totalItems: matchingWorkspaces.length, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}>
-                <thead><tr><th scope="col">{product} name</th><th scope="col">Admin name</th><th scope="col">Admin phone</th><th scope="col">Code</th><th scope="col">Status</th><th scope="col">Submitted / created</th></tr></thead>
+                <thead><tr><th scope="col">{product} name</th><th scope="col">{contactRole} name</th><th scope="col">{contactRole} phone</th><th scope="col">Code</th><th scope="col">Status</th><th scope="col">Submitted / created</th></tr></thead>
                 <tbody>{visibleWorkspaces.map((workspace) => <tr
                   key={`${workspace.registrationRequest ? "request" : workspace.tenantId}:${workspace.id}`}
                   className="platform-workspace-row"
@@ -246,7 +247,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           {!directory.tenants.length && !tableRows.length && <p className="ui-help">No active {product} entitlement is available.</p>}
         </div>
       )}
-      {dialogOpen && <Dialog title={`Create ${product}`} description={`A code will be generated automatically. This ${product} will have its own organization. Enter the ${product} name and administrator details.`} busy={busy} onClose={() => setDialogOpen(false)}>
+      {dialogOpen && <Dialog title={`Create ${product}`} description={`A code will be generated automatically. This ${product} will have its own organization. Enter the ${product} name and ${contactRole.toLowerCase()} details.`} busy={busy} onClose={() => setDialogOpen(false)}>
         {error && <Notice tone="error">{error}</Notice>}
         <form noValidate onSubmit={(event) => void create(event)}>
           <fieldset disabled={busy} className="platform-create-form">
@@ -266,8 +267,8 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         <dl className="ui-config-grid platform-workspace-details">
           <div><dt>{product} name</dt><dd>{selectedWorkspace.name}</dd></div>
           <div><dt>Code</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? "Assigned on approval" : "—")}</dd></div>
-          <div><dt>Admin name</dt><dd>{selectedWorkspace.administratorName ?? "Not provided"}</dd></div>
-          <div><dt>Admin phone</dt><dd>{selectedWorkspace.administratorPhone ?? "Not provided"}</dd></div>
+          <div><dt>{contactRole} name</dt><dd>{selectedWorkspace.administratorName ?? "Not provided"}</dd></div>
+          <div><dt>{contactRole} phone</dt><dd>{selectedWorkspace.administratorPhone ?? "Not provided"}</dd></div>
           <div><dt>Status</dt><dd><StatusBadge status={selectedWorkspace.status} /></dd></div>
           <div><dt>{selectedWorkspace.registrationRequest ? "Submitted" : "Created"}</dt><dd>{formatDate(selectedWorkspace.createdAt)}</dd></div>
           <div className="platform-workspace-detail-description"><dt>Description</dt><dd>{selectedWorkspace.description || "No description provided."}</dd></div>

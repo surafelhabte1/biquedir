@@ -34,7 +34,7 @@ export default async function EdirRulesSettingsPage({ params, searchParams }: { 
     if (!response?.ok) loadError = true;
     else settings = await response.json() as Setting[];
   }
-  return <ContextLanding title="EDIR" tenantName={context.value.audience === "MEMBER" && memberDashboard?.kind === "ok" ? memberDashboard.value.memberName || memberDashboard.value.personName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)}>
+  return <ContextLanding title="EDIR" tenantName={context.value.audience === "MEMBER" && memberDashboard?.kind === "ok" ? memberDashboard.value.memberName || memberDashboard.value.personName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)}>
     <EdirRulesSettings tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={context.value.audience === "MEMBER"} initialSettings={settings} loadError={loadError} />
   </ContextLanding>;
 }

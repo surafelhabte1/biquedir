@@ -77,11 +77,43 @@ export async function approveRegistration(
   if (product === "EDIR") {
     await tx.$queryRaw`SELECT set_config('app.edir_approval_request_id', ${registrationRequestId}, true)`;
     const workspace = await tx.edirWorkspace.create({
-      data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
+      data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile, lastMemberNumber: 1n },
       select: { edirWorkspaceId: true, organizationCode: true },
     });
     workspaceId = workspace.edirWorkspaceId;
     workspaceCode = workspace.organizationCode;
+    // The registered administrator is also the EDIR secretary and belongs in
+    // the membership register from the moment the registration is approved.
+    const secretary = await tx.platformPerson.create({
+      data: {
+        tenantId,
+        givenName: request.administratorName,
+        displayName: request.administratorName,
+        phone: loginPhone,
+      },
+      select: { personId: true },
+    });
+    const membership = await tx.edirMembership.create({
+      data: {
+        tenantId,
+        edirWorkspaceId: workspaceId,
+        personId: secretary.personId,
+        memberNumber: "1",
+        currentStatus: "ACTIVE",
+        memberRole: "SECRETARY",
+        joinDate: utcDayStart(new Date()),
+      },
+      select: { edirMembershipId: true },
+    });
+    await tx.edirMembershipHistory.create({
+      data: {
+        tenantId,
+        edirMembershipId: membership.edirMembershipId,
+        status: "ACTIVE",
+        effectiveFrom: utcDayStart(new Date()),
+        changedByUserId: actorUserId,
+      },
+    });
     await tx.edirRuleVersion.create({
       data: {
         tenantId,

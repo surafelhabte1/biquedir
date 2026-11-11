@@ -46,10 +46,11 @@ export function EdirWorkflow({
 }) {
   const router = useRouter(),
     [refreshing, startRefresh] = useTransition();
-  const [modal, setModal] = useState<"establish" | "member" | "detail" | "edit" | null>(
+  const [modal, setModal] = useState<"establish" | "member" | "detail" | null>(
     null,
   );
   const [detail, setDetail] = useState<EdirContracts.Membership | null>(null);
+  const [editingMemberDetails, setEditingMemberDetails] = useState(false);
   const [familyCount, setFamilyCount] = useState<number | null>(null);
   const [detailError, setDetailError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,6 +79,7 @@ export function EdirWorkflow({
   }
   function close() {
     setModal(null);
+    setEditingMemberDetails(false);
     setDialogError("");
     setErrors({});
   }
@@ -140,6 +142,7 @@ export function EdirWorkflow({
   }
   async function viewMember(member: EdirContracts.Membership) {
     setDetail(null);
+    setEditingMemberDetails(false);
     setFamilyCount(null);
     setDetailError("");
     setModal("detail");
@@ -155,29 +158,6 @@ export function EdirWorkflow({
       else setDetailError(result.message);
     } catch {
       setDetailError("We couldn't load this membership. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function editMember(member: EdirContracts.Membership) {
-    setDetail(null);
-    setDetailError("");
-    setBusy(true);
-    try {
-      const result = await edirAction(
-        tenantId,
-        "memberForUpdate",
-        workspace!.workspaceId,
-        { membershipId: member.membershipId },
-      );
-      if (result.ok) {
-        setDetail(result.value as EdirContracts.Membership);
-        setModal("edit");
-      } else {
-        setNotification({ tone: "error", text: result.message });
-      }
-    } catch {
-      setNotification({ tone: "error", text: "We couldn't load this member for editing. Please try again." });
     } finally {
       setBusy(false);
     }
@@ -266,7 +246,6 @@ export function EdirWorkflow({
         {filteredRows.length ? <MembersTable
           members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}
           onView={(member) => void viewMember(member)}
-          onEdit={actions.updateMembers ? (member) => void editMember(member) : undefined}
         /> : <EmptyState title={rows.length ? "No matching members" : "No members yet"}>
           {rows.length ? "Try changing the search or status filter." : "Add your first member to begin the Edir register."}
         </EmptyState>}
@@ -512,20 +491,6 @@ export function EdirWorkflow({
           }}
         />
       )}
-      {modal === "edit" && workspace && detail && (
-        <MemberEditDialog
-          tenantId={tenantId}
-          workspace={workspace}
-          membership={detail}
-          onClose={() => setModal("detail")}
-          onUpdated={(membership) => {
-            setDetail(membership);
-            setModal("detail");
-            setNotification({ tone: "success", text: "Member details updated." });
-            refresh();
-          }}
-        />
-      )}
       {modal === "detail" && (
         <Dialog
           title={detail ? personName(detail.person) : "Membership"}
@@ -542,7 +507,30 @@ export function EdirWorkflow({
           ) : (
             detail && (
               <>
-                <dl className="ui-config-grid">
+                {actions.updateMembers && !editingMemberDetails && <div className="edir-member-detail-toolbar">
+                  <Button type="button" variant="secondary" aria-label="Edit member information" onClick={() => setEditingMemberDetails(true)}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4"/><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z"/></svg>
+                    Edit details
+                  </Button>
+                </div>}
+                {editingMemberDetails ? <>
+                  <dl className="ui-config-grid edir-member-readonly-fields">
+                    <div><dt>Index</dt><dd>{detail.memberNumber}</dd></div>
+                    <div><dt>Joining date</dt><dd>{formatDate(detail.joinDate)}</dd></div>
+                    <div><dt>Status</dt><dd><StatusBadge status={detail.status} /></dd></div>
+                  </dl>
+                  <MemberEditDialog
+                    tenantId={tenantId}
+                    membership={detail}
+                    onCancel={() => setEditingMemberDetails(false)}
+                    onUpdated={(membership) => {
+                      setDetail(membership);
+                      setEditingMemberDetails(false);
+                      setNotification({ tone: "success", text: "Member details updated." });
+                      refresh();
+                    }}
+                  />
+                </> : <dl className="ui-config-grid">
                   <div>
                     <dt>Head of the household</dt>
                     <dd>{personName(detail.person)}</dd>
@@ -550,6 +538,10 @@ export function EdirWorkflow({
                   <div>
                     <dt>Index</dt>
                     <dd>{detail.memberNumber}</dd>
+                  </div>
+                  <div>
+                    <dt>Role</dt>
+                    <dd>{detail.role.charAt(0) + detail.role.slice(1).toLowerCase()}</dd>
                   </div>
                   <div>
                     <dt>Joining date</dt>
@@ -563,10 +555,11 @@ export function EdirWorkflow({
                   </div>
                   {actions.updateMembers && <>
                     <div><dt>Phone</dt><dd>{detail.person.phone || "Not provided"}</dd></div>
+                    <div><dt>Email</dt><dd>{detail.person.email || "Not provided"}</dd></div>
                     {actions.readFamily && <div><dt>Total family members</dt><dd>{familyCount ?? "Loading…"}</dd></div>}
                     <div><dt>Identifier</dt><dd>{detail.person.identityType && detail.person.identityValue ? `${detail.person.identityType}: ${detail.person.identityValue}` : "Not provided"}</dd></div>
                   </>}
-                </dl>
+                </dl>}
                 {workspace && (
                   <FamilyPanel
                     key={detail.membershipId}

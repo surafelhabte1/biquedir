@@ -16,6 +16,7 @@ export interface Workspace {
 }
 export interface Membership {
   membershipId: string; workspaceId: string; personId: string; memberNumber: string; status: string; joinDate: string;
+  role: "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
   person: {
     givenName: string; fatherName: string | null; grandfatherName: string | null; displayName: string | null;
     phone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;

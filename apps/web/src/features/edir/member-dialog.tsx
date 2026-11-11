@@ -216,6 +216,7 @@ export function MemberDialog({
                 identityType: f.get("identityType"),
                 identityValue: f.get("identityValue"),
                 joinDate: f.get("joinDate"),
+                role: f.get("memberRole"),
               });
               if (!parsed.success) {
                 const nextErrors: Record<string, string> = {};
@@ -230,12 +231,13 @@ export function MemberDialog({
                 return;
               }
               setErrors({});
-              const { joinDate, ...personInput } = parsed.data;
+              const { joinDate, role, ...personInput } = parsed.data;
               void run("memberPerson", personInput, async (value) => {
                 const person = value as PersonIdentity;
                 const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
                   personId: person.personId,
                   joinDate,
+                  role,
                 });
                 if (registration.ok) {
                   onAdded?.(registration.value as EdirContracts.Membership);
@@ -359,6 +361,14 @@ export function MemberDialog({
             <>
               <h3>Membership</h3>
               <div className="ui-form-grid">
+                <Field id="member-role" label="Member role" required className="ui-form-grid__full">
+                  <Select name="memberRole" defaultValue="MEMBER" disabled={busy}>
+                    <option value="SECRETARY">Secretary</option>
+                    <option value="COLLECTOR">Collector</option>
+                    <option value="CHAIRPERSON">Chairperson</option>
+                    <option value="MEMBER">Member</option>
+                  </Select>
+                </Field>
                 <Field
                   id="joining-date"
                   label="Joining date"
@@ -398,6 +408,7 @@ export function MemberDialog({
             void run("register", {
               personId: state.person!.personId,
               joinDate: state.joinDate,
+              role: state.role,
             }, (value) => onAdded?.(value as EdirContracts.Membership));
           }}
         >
@@ -411,6 +422,15 @@ export function MemberDialog({
             <div><dt>Joining date</dt><dd>{formatDate(state.joinDate)}</dd></div>
             <div><dt>Member number</dt><dd>Assigned automatically on registration</dd></div>
           </dl>
+          <Field id="register-member-role" label="Member role" required>
+            <Select value={state.role} disabled={busy} onChange={(event) => dispatch({ type: "role", role: event.target.value as typeof state.role })}>
+              <option value="SECRETARY">Secretary</option>
+              <option value="COLLECTOR">Collector</option>
+              <option value="CHAIRPERSON">Chairperson</option>
+              <option value="MEMBER">Member</option>
+            </Select>
+          </Field>
+          <p className="ui-help">Secretary, Collector, and Chairperson receive EDIR administrator access.</p>
           <div className="ui-dialog-footer">
             <Button type="submit" disabled={busy}>
               {busy ? "Adding..." : "Retry registration"}

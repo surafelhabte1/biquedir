@@ -42,6 +42,8 @@ export default async function BylawsPage({
       tenantName={context.value.workspaceName ?? context.value.tenantName}
       tenantId={context.value.tenantId}
       workspaceId={data.workspace?.workspaceId ?? context.value.workspaceId}
+      audience={context.value.audience}
+      tenantRole={context.value.role}
       canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
       switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
     >

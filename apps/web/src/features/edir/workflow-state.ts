@@ -6,6 +6,7 @@ export interface MemberWorkflowState {
   searched: boolean;
   hasMore: boolean;
   joinDate: string;
+  role: "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
 }
 export const initialMemberWorkflow: MemberWorkflowState = {
   step: "search",
@@ -14,11 +15,13 @@ export const initialMemberWorkflow: MemberWorkflowState = {
   searched: false,
   hasMore: false,
   joinDate: "",
+  role: "MEMBER",
 };
 export type MemberWorkflowEvent =
   | { type: "searchResults"; candidates: PersonCandidate[]; hasMore: boolean }
   | { type: "create" }
   | { type: "select"; person: PersonCandidate; joinDate?: string }
+  | { type: "role"; role: MemberWorkflowState["role"] }
   | { type: "back" };
 export function memberWorkflow(
   state: MemberWorkflowState,
@@ -36,6 +39,8 @@ export function memberWorkflow(
       return { ...state, step: "create", person: null };
     case "select":
       return { ...state, step: "registration", person: event.person, joinDate: event.joinDate ?? state.joinDate };
+    case "role":
+      return { ...state, role: event.role };
     case "back":
       return { ...state, step: "search", person: null };
   }

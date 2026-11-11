@@ -42,7 +42,7 @@ export class EdirContributionService {
         orderBy: [{ dueDate: "desc" }, { createdAt: "desc" }],
         include: {
           edirMembershipRef: { select: { edirMembershipId: true, memberNumber: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true } } } },
-          contributionScheduleRef: { select: { interval: true, customIntervalDays: true } },
+          contributionScheduleRef: { select: { interval: true, customIntervalDays: true, collectionTime: true } },
           obligationIdentityRef: {
             include: {
               financepaymentallocationByObligationIdentityId: {
@@ -66,6 +66,7 @@ export class EdirContributionService {
           scheduleId: row.edirContributionScheduleId,
           scheduleInterval: row.contributionScheduleRef?.interval ?? null,
           scheduleCustomIntervalDays: row.contributionScheduleRef?.customIntervalDays ?? null,
+          collectionTime: row.contributionScheduleRef?.collectionTime ?? null,
           membershipId: row.edirMembershipId,
           memberNumber: row.edirMembershipRef.memberNumber,
           memberName,
@@ -215,7 +216,7 @@ export class EdirContributionService {
       const parsed = EdirValidation.OneOffObligationCreate.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the obligation fields.");
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
-      const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" } });
+      const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" }, select: { edirMembershipId: true, memberNumber: true, personRef: { select: { displayName: true, givenName: true, fatherName: true, grandfatherName: true } } } });
       if (memberships.length !== parsed.data.membershipIds.length) throw new NotFoundException("One or more selected members are unavailable or inactive in this EDIR.");
       const rules = await effectiveRules(tx, tenantId, workspace, now);
       if (!rules) throw new ConflictException("No effective EDIR rules are configured.");
@@ -235,11 +236,22 @@ export class EdirContributionService {
           edirRuleVersionId: rules.edirRuleVersionId, amount: new Prisma.Decimal(parsed.data.amount),
           currency: parsed.data.currency, reason: parsed.data.reason, status: "OPEN",
         })) });
-        await tx.auditAuditEvent.createMany({ data: batch.map((row) => ({
-          tenantId, actorUserId: actor, effectiveActorUserId: actor, domain: "EDIR", resourceType: "EDIR_OBLIGATION",
-          resourceId: row.obligationId, action: "EDIR_ONE_TIME_OBLIGATION_RECORDED", correlationId: randomUUID(), contextJson: {},
-        })) });
       }
+      const assignedMembers = memberships.map((member) => ({
+        memberNumber: member.memberNumber,
+        memberName: member.personRef.displayName || [member.personRef.givenName, member.personRef.fatherName, member.personRef.grandfatherName].filter(Boolean).join(" "),
+      }));
+      const obligationType = parsed.data.type.replaceAll("_", " ").toLocaleLowerCase();
+      await audit(tx, tenantId, actor, "EDIR_OBLIGATION_BATCH", obligationBatchId, "EDIR_ONE_TIME_OBLIGATION_RECORDED", {
+        title: `${obligationType} obligation for ${assignedMembers.length} member${assignedMembers.length === 1 ? "" : "s"}`,
+        assignedMembers,
+        memberCount: assignedMembers.length,
+        obligationType: parsed.data.type,
+        reason: parsed.data.reason,
+        amount: parsed.data.amount,
+        currency: parsed.data.currency,
+        dueDate: parsed.data.dueDate,
+      });
       return { createdCount: rows.length };
     });
   }

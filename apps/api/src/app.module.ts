@@ -19,6 +19,7 @@ import { RegistrationController } from "./platform/registration/registration.con
 import { CredentialSetupController } from "./platform/credential-setup/credential-setup.controller.js";
 import { MemberPortalController } from "./platform/member-portal/member-portal.controller.js";
 import { EdirContributionScheduler } from "./edir/contributions/contribution-scheduler.service.js";
+import { AdminAuditController } from "./platform/audit/admin-audit.controller.js";
 
 @Module({
   controllers: [
@@ -35,6 +36,7 @@ import { EdirContributionScheduler } from "./edir/contributions/contribution-sch
     RegistrationController,
     CredentialSetupController,
     MemberPortalController,
+    AdminAuditController,
   ],
   providers: [EdirContributionScheduler],
 })

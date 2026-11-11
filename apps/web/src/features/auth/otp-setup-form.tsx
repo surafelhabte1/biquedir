@@ -10,6 +10,7 @@ export function OtpSetupForm() {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -22,6 +23,7 @@ export function OtpSetupForm() {
     setPending(false);
     if (!result.ok) { setError(result.message); return; }
     setPhone(parsedPhone.data);
+    setDemoMode(result.demo === true);
     setSent(true);
   }
 
@@ -45,6 +47,7 @@ export function OtpSetupForm() {
         <Field id="setup-otp" label="One-time password" required>
           <Input id="setup-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} disabled={pending} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
         </Field>
+        {demoMode && <p className="ui-help">Demo OTP: 123456</p>}
       </>}
       {error && <Notice tone="error">{error}</Notice>}
       <Button type="submit" disabled={pending}>{pending ? "Please wait…" : sent ? "Verify phone" : "Send OTP"}</Button>

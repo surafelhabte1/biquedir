@@ -36,6 +36,11 @@ export class EdirController {
   benefitMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Query() query: unknown) {
     return this.benefits.searchMembers(fromNodeHeaders(req.headers), tenant, workspace, query);
   }
+  @Get(":workspaceId/audit-events")
+  @Header("Cache-Control", "no-store")
+  auditEvents(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.workspaces.auditEvents(fromNodeHeaders(req.headers), tenant, workspace);
+  }
   @Get(":workspaceId/benefits")
   @Header("Cache-Control", "no-store")
   benefitsList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {

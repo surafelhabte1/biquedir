@@ -57,6 +57,51 @@ type ContributionHistoryRow = {
 };
 
 export class EqubWorkspaceService {
+  auditEvents(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(headers, tenantId, "EQUB_WORKSPACE_READ", workspaceId, async (tx, tenant, actor, context) => {
+      const now = new Date();
+      const roles = await tx.platformRoleAssignment.findMany({
+        where: {
+          userId: actor,
+          tenantId: tenant,
+          tenantAccessId: context.tenantAccessId,
+          effectiveFrom: { lte: now },
+          AND: [
+            { OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] },
+            { OR: [
+              { resourceId: workspaceId, resourceType: "EQUB_WORKSPACE" },
+              { resourceId: null },
+            ] },
+          ],
+          roleRef: { status: "ACTIVE" },
+        },
+        select: { roleRef: { select: { roleCode: true } } },
+      });
+      if (!roles.some(({ roleRef }) => roleRef.roleCode !== "EQUB_MEMBER")) throw new ForbiddenException();
+      const events = await tx.auditAuditEvent.findMany({
+        where: { tenantId: tenant, domain: "EQUB", contextJson: { path: ["workspaceId"], equals: workspaceId } },
+        orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
+        take: 500,
+        select: { auditEventId: true, action: true, resourceType: true, resourceId: true, occurredAt: true, contextJson: true },
+      });
+      return events.map((event) => {
+        const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
+          ? event.contextJson as Record<string, unknown>
+          : {};
+        return {
+          id: event.auditEventId,
+          action: event.action,
+          resourceType: event.resourceType,
+          resourceId: event.resourceId,
+          occurredAt: event.occurredAt.toISOString(),
+          performedByName: typeof details.performedByName === "string" ? details.performedByName : "Administrator",
+          performedByRole: typeof details.performedByRole === "string" ? details.performedByRole : "EQUB administrator",
+          details,
+        };
+      });
+    });
+  }
+
   private async operation<T>(
     headers: Headers,
     tenantId: string,
@@ -112,6 +157,7 @@ export class EqubWorkspaceService {
             tx,
           );
           if (workspaceId) {
+            await tx.$executeRaw`SELECT set_config('app.equb_workspace_id', ${workspaceId}, true)`;
             if (!SharedValidation.UuidSchema.safeParse(workspaceId).success)
               throw new BadRequestException();
             const workspace = await tx.equbWorkspace.findFirst({

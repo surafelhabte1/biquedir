@@ -573,6 +573,7 @@ model EdirMembership {
   personId                                      String                           @map("person_id") @db.Uuid
   memberNumber                                  String                           @map("member_number")
   currentStatus                                 String                           @map("current_status")
+  memberRole                                    String                           @default("MEMBER") @map("member_role") @db.VarChar(24)
   joinDate                                      DateTime                         @map("join_date") @db.Date
   exitDate                                      DateTime?                        @map("exit_date") @db.Date
   createdAt                                     DateTime                         @default(now()) @map("created_at") @db.Timestamptz(6)

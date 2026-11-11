@@ -23,6 +23,7 @@ export function RegistrationForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const contactRole = product === "EDIR" ? "Secretary" : "Admin";
 
   const parse = (current: Values) => RegistrationRequestSchema.safeParse({
     product,
@@ -91,7 +92,7 @@ export function RegistrationForm() {
       </div>
       <div id="registration-panel" role="tabpanel" aria-labelledby={`register-tab-${product.toLowerCase()}`}>
         <p className="intro registration-intro">Request a {product} account. The BIQUEDIR team will review your request and contact you before access is enabled.</p>
-        {submitted && <Notice tone="success">Your {product} registration request was submitted for review. If approved, the administrator can verify this phone number with the OTP and set a password.</Notice>}
+        {submitted && <Notice tone="success">Your {product} registration request was submitted for review. If approved, the {contactRole.toLowerCase()} can verify this phone number with the OTP and set a password.</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
         <form onSubmit={(event) => void submit(event)} aria-busy={pending} noValidate>
           <Field id="registration-name" label={`${product} name`} required error={fieldError("name")}>
@@ -100,10 +101,10 @@ export function RegistrationForm() {
           <Field id="registration-description" label="Description" optional error={fieldError("description")}>
             <Input name="description" maxLength={1000} value={values.description} disabled={pending} onChange={(event) => update("description", event.target.value)} onBlur={() => touch("description")} />
           </Field>
-          <Field id="registration-administrator-name" label="Admin name" required error={fieldError("administratorName")}>
+          <Field id="registration-administrator-name" label={`${contactRole} name`} required error={fieldError("administratorName")}>
             <Input name="administratorName" required maxLength={200} value={values.administratorName} disabled={pending} onChange={(event) => update("administratorName", event.target.value)} onBlur={() => touch("administratorName")} />
           </Field>
-          <Field id="registration-administrator-phone" label="Admin phone number" required hint="Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." error={fieldError("administratorPhone")}>
+          <Field id="registration-administrator-phone" label={`${contactRole} phone number`} required hint="Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." error={fieldError("administratorPhone")}>
             <Input name="administratorPhone" type="tel" inputMode="tel" required maxLength={13} value={values.administratorPhone} disabled={pending} onChange={(event) => update("administratorPhone", event.target.value)} onBlur={() => touch("administratorPhone")} />
           </Field>
           <Button type="submit" disabled={pending}>{pending ? "Submitting…" : `Submit ${product} request`}</Button>

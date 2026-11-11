@@ -18,8 +18,8 @@ export const EthiopianPhoneSchema = z
   .string()
   .trim()
   .regex(
-    /^(?:(?:9|7)\d{8}|\+251[79]\d{8})$/,
-    "Use 9 or 7 followed by 8 digits, or +2519 or +2517 followed by 8 digits.",
+    /^(?:(?:09|07)\d{8}|\+251[79]\d{8})$/,
+    "Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits.",
   );
 
 export const WorkspaceAdministratorSchema = z.strictObject({

@@ -120,7 +120,7 @@ export const PaymentRequestReview = z.strictObject({
   reviewNote: z.string().trim().max(1000).optional().default(""),
 });
 export const CustomSetting = z.strictObject({
-  sequenceNo: z.string().trim().min(1).max(32).regex(/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u).transform(value => value.toUpperCase()),
+  sequenceNo: z.string().transform(value => value.normalize("NFC").replace(/\p{Cf}/gu, "").replace(/[‐‑‒–—−]/g, "-").trim()).refine(value => [...value].length > 0 && [...value].length <= 32 && /^[\p{L}\p{M}\p{N}\u1200-\u137F]+(?:-[\p{L}\p{M}\p{N}\u1200-\u137F]+)*$/u.test(value)).transform(value => value.toUpperCase()),
   name: z.string().trim().min(2).max(160).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
   description: z.string().trim().max(1000).refine(v => !/[\u0000-\u001f\u007f]/.test(v)).optional().default(""),
   value: z.string().trim().min(1).max(5000).refine(v => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)),
@@ -130,7 +130,8 @@ export const CustomSettingUpdate = CustomSettingCreate.extend({ revision: z.numb
 export const CustomSettingImport = z.strictObject({
   rules: z.array(CustomSetting).min(1).max(500),
 });
-export const MembershipCreate = z.strictObject({ personId: z.uuid(), joinDate: z.iso.date() });
+export const MembershipRole = z.enum(["SECRETARY", "COLLECTOR", "CHAIRPERSON", "MEMBER"]);
+export const MembershipCreate = z.strictObject({ personId: z.uuid(), joinDate: z.iso.date(), role: MembershipRole.default("MEMBER") });
 export const MemberIdentifierTypeSchema = z.enum(["National ID", "Driver licence", "Passport"]);
 const identifierValue = z.string().trim().min(1).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 export const MemberPersonCreate = z.strictObject({
@@ -143,11 +144,13 @@ export const MemberPersonCreate = z.strictObject({
 });
 export const MemberRegistrationCreate = MemberPersonCreate.extend({
   joinDate: z.iso.date(),
+  role: MembershipRole.default("MEMBER"),
 });
 export const MembershipUpdate = z.strictObject({
   givenName: text(200).optional(),
   fatherName: text(200).nullable().optional(),
   grandfatherName: text(200).nullable().optional(),
+  role: MembershipRole.optional(),
   phone: EthiopianPhoneSchema.nullable().optional(),
   email: z.email().nullable().optional(),
   identityType: MemberIdentifierTypeSchema.nullable().optional(),

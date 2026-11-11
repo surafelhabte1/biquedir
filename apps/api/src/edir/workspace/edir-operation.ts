@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
 import {
+  Prisma,
   withTenantTransaction,
   type TenantTransaction,
 } from "@biquedir/database";
@@ -73,6 +74,7 @@ export async function edirOperation<T>(
       )
         throw new BadRequestException();
       if (workspaceId) {
+        await tx.$executeRaw`SELECT set_config('app.edir_workspace_id', ${workspaceId}, true)`;
         const workspace = await tx.edirWorkspace.findFirst({
           where: { tenantId: resolved.tenant.tenantId, edirWorkspaceId: workspaceId },
           select: { status: true },
@@ -119,6 +121,7 @@ export async function audit(
   resourceType: string,
   resourceId: string,
   action: string,
+  details: Prisma.InputJsonObject = {},
 ) {
   await tx.auditAuditEvent.create({
     data: {
@@ -130,7 +133,7 @@ export async function audit(
       resourceId,
       action,
       correlationId: randomUUID(),
-      contextJson: {},
+      contextJson: details,
     },
   });
 }

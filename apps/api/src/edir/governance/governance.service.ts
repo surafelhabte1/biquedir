@@ -16,7 +16,7 @@ export class EdirGovernanceService {
         tx.edirMembership.findMany({
           where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" },
           orderBy: { memberNumber: "asc" },
-          select: { edirMembershipId: true, memberNumber: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true, phone: true } } },
+          select: { edirMembershipId: true, memberNumber: true, memberRole: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true, phone: true } } },
         }),
         tx.edirMeeting.findMany({
           where: { tenantId, edirWorkspaceId: workspace },
@@ -25,7 +25,7 @@ export class EdirGovernanceService {
         }),
       ]);
       return {
-        members: members.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, name: personName(member.personRef), phone: member.personRef.phone })),
+        members: members.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, name: personName(member.personRef), phone: member.personRef.phone, role: member.memberRole })),
         meetings: meetings.map((meeting) => ({
           meetingId: meeting.edirMeetingId, title: meeting.title, meetingType: meeting.meetingType,
           scheduledAt: meeting.scheduledAt?.toISOString() ?? null, heldAt: meeting.heldAt?.toISOString() ?? null,
@@ -59,7 +59,7 @@ export class EdirGovernanceService {
       if (scheduledAt <= now) throw new BadRequestException("Choose a future date and time for the meeting.");
       const selectedMembers = await tx.edirMembership.findMany({
         where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", edirMembershipId: { in: parsed.data.membershipIds } },
-        select: { edirMembershipId: true, personId: true, personRef: { select: { status: true, phone: true } } },
+        select: { edirMembershipId: true, memberNumber: true, memberRole: true, personId: true, personRef: { select: { givenName: true, fatherName: true, grandfatherName: true, displayName: true, status: true, phone: true } } },
       });
       if (selectedMembers.length !== parsed.data.membershipIds.length) throw new BadRequestException("One or more selected members are not active in this EDIR.");
       const meeting = await tx.edirMeeting.create({ data: {
@@ -86,7 +86,18 @@ export class EdirGovernanceService {
         if (snapshots.length) await tx.commsDeliveryAttempt.createMany({ data: snapshots.map(({ recipientSnapshotId }) => ({ tenantId, recipientSnapshotId, channel: "SMS", status: "QUEUED" })) });
         recipientsQueued = snapshots.length;
       }
-      await audit(tx, tenantId, actor, "EDIR_MEETING", meeting.edirMeetingId, "EDIR_MEETING_SCHEDULED");
+      await audit(tx, tenantId, actor, "EDIR_MEETING", meeting.edirMeetingId, "EDIR_MEETING_SCHEDULED", {
+        title: meeting.title,
+        meetingType: meeting.meetingType,
+        scheduledAt: meeting.scheduledAt?.toISOString() ?? null,
+        location: meeting.location,
+        agenda: meeting.agenda,
+        invitedMembers: selectedMembers.map((member) => ({
+          memberNumber: member.memberNumber,
+          memberName: personName(member.personRef),
+          role: member.memberRole,
+        })),
+      });
       return { meetingId: meeting.edirMeetingId, status: meeting.status, recipientsQueued, invitedCount: selectedMembers.length };
     });
   }
@@ -113,9 +124,18 @@ export class EdirGovernanceService {
         if (previous) await tx.edirAttendance.update({ where: { edirAttendanceId: previous.edirAttendanceId }, data: { attendanceStatus: entry.status, recordedAt: now } });
         else await tx.edirAttendance.create({ data: { tenantId, edirMeetingId: meetingId, edirMembershipId: entry.membershipId, attendanceStatus: entry.status, recordedAt: now } });
       }
-      await tx.edirMeeting.update({ where: { edirMeetingId: meetingId }, data: { status: "HELD", heldAt: parsed.data.heldAt ? new Date(parsed.data.heldAt) : now } });
+      // Saving a subset must leave the remaining invitees intact and visibly pending.
+      // Mark the meeting held only after every invited member has a final status.
+      const attendanceAfterSave = await tx.edirAttendance.findMany({
+        where: { tenantId, edirMeetingId: meetingId },
+        select: { attendanceStatus: true },
+      });
+      const remainingCount = attendanceAfterSave.filter((row) => row.attendanceStatus === "INVITED").length;
+      if (remainingCount === 0) {
+        await tx.edirMeeting.update({ where: { edirMeetingId: meetingId }, data: { status: "HELD", heldAt: parsed.data.heldAt ? new Date(parsed.data.heldAt) : meeting.heldAt ?? now } });
+      }
       await audit(tx, tenantId, actor, "EDIR_MEETING", meetingId, "EDIR_MEETING_ATTENDANCE_RECORDED");
-      return { meetingId, recordedCount: parsed.data.attendance.length, status: "HELD" };
+      return { meetingId, recordedCount: parsed.data.attendance.length, remainingCount, status: remainingCount === 0 ? "HELD" : meeting.status };
     });
   }
 

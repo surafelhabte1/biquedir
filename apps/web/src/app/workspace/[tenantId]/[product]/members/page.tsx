@@ -42,6 +42,8 @@ export default async function MembersPage({
       tenantName={result.value.workspaceName ?? result.value.tenantName}
       tenantId={result.value.tenantId}
       workspaceId={result.value.workspaceId ?? workspaceId}
+      audience={result.value.audience}
+      tenantRole={result.value.role}
       canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
       switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
     >
