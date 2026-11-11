@@ -23,6 +23,8 @@ import type {
 type FamilyDraft = {
   key: string;
   name: string;
+  /** Optional: when it resolves to an account, the relationship links to it. */
+  phone: string;
   relationshipType: string;
   effectiveFrom: string;
   error: string;
@@ -196,6 +198,7 @@ export function FamilyPanel({
     return {
       key: crypto.randomUUID(),
       name: "",
+      phone: "",
       relationshipType: "SPOUSE",
       effectiveFrom: today,
       error: "",
@@ -223,10 +226,31 @@ export function FamilyPanel({
     let failures = 0;
     try {
       for (const draft of drafts) {
+        let relatedUserId: string | undefined;
+        if (draft.phone.trim()) {
+          const resolved = await fetch(
+            `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/edir`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ phone: draft.phone.trim() }),
+            },
+          );
+          const body = await resolved.json().catch(() => null);
+          if (!resolved.ok) {
+            failures += 1;
+            updateDraft(draft.key, { error: body?.message ?? "We couldn't check that number." });
+            continue;
+          }
+          if (body.status !== "NEW") relatedUserId = body.user.userId;
+        }
         const result = await edirAction(tenantId, "familyCreate", workspace.workspaceId, {
           membershipId: membership.membershipId,
           body: {
-            relatedPersonName: draft.name.trim(),
+            // An account when the number found one, otherwise the written name.
+            ...(relatedUserId
+              ? { relatedUserId }
+              : { relatedPersonName: draft.name.trim() }),
             relationshipType: draft.relationshipType,
             effectiveFrom: draft.effectiveFrom,
           },
@@ -315,7 +339,7 @@ export function FamilyPanel({
           {mode === "batch" && (
             <form className="ui-family-entry" noValidate onSubmit={saveDrafts}>
               <DataTable caption="New family relationships">
-                <thead><tr><th>Name</th><th>Relationship</th><th>Effective from</th></tr></thead>
+                <thead><tr><th>Full name</th><th>Phone number</th><th>Relationship</th><th>Effective from</th></tr></thead>
                 <tbody>
                   {drafts.map((draft, index) => (
                     <tr key={draft.key}>
@@ -329,12 +353,23 @@ export function FamilyPanel({
                               const name = event.target.value;
                               updateDraft(draft.key, { name, error: "" });
                             }}
-                            placeholder="Enter a person's name"
+                            placeholder="Dawit Bekele Tadesse"
                             maxLength={200}
                             disabled={busy}
                           />
                           {draft.error && <p className="ui-field-error" role="alert">{draft.error}</p>}
                         </div>
+                      </td>
+                      <td data-label="Phone number">
+                        <Input
+                          aria-label={`Phone number for row ${index + 1}`}
+                          type="tel"
+                          value={draft.phone}
+                          onChange={(event) => updateDraft(draft.key, { phone: event.target.value, error: "" })}
+                          placeholder="Optional"
+                          maxLength={64}
+                          disabled={busy}
+                        />
                       </td>
                       <td data-label="Relationship">
                         <Select aria-label={`Relationship type for row ${index + 1}`} value={draft.relationshipType} onChange={(event) => updateDraft(draft.key, { relationshipType: event.target.value })} disabled={busy}>

@@ -343,7 +343,7 @@ try {
     }[] = [];
     for (const person of people) {
       let row = await tx.platformUserAccount.findFirst({
-        where: { tenantId: tenant.tenantId, email: person.email },
+        where: { email: person.email },
         select: {
           userId: true,
           givenName: true,
@@ -473,21 +473,22 @@ try {
     personRows = [];
     for (const person of people) {
       let row = await tx.platformUserAccount.findFirst({
-        where: { tenantId: tenant.tenantId, email: person.email },
-        select: { userId: true, givenName: true, fatherName: true, status: true },
+        where: { email: person.email },
+        select: { userId: true, givenName: true, fatherName: true, accountStatus: true },
       });
       if (!row) {
+        // The account is global, so it carries no tenant of its own.
         row = await tx.platformUserAccount.create({
-          data: { tenantId: tenant.tenantId, ...person },
-          select: { userId: true, givenName: true, fatherName: true, status: true },
+          data: { ...person },
+          select: { userId: true, givenName: true, fatherName: true, accountStatus: true },
         });
       } else if (row.givenName !== person.givenName || row.fatherName !== person.fatherName) {
         throw new Error(
-          `The local demo person ${person.email} already exists with different identity details in the EQUB tenant.`,
+          `The local demo account ${person.email} already exists with different identity details.`,
         );
       }
-      if (row.status !== "ACTIVE") {
-        throw new Error(`The local demo person ${person.email} is not active in the EQUB tenant.`);
+      if (row.accountStatus !== "ACTIVE") {
+        throw new Error(`The local demo account ${person.email} is not active.`);
       }
       personRows.push({
         userId: row.userId,
