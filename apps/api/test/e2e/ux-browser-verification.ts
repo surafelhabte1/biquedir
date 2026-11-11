@@ -415,7 +415,7 @@ async function main() {
       "Registration failure feedback unavailable.",
     );
     assert.equal(
-      await withTenantTransaction(tenant, (tx) => tx.platformPerson.count()),
+      await withTenantTransaction(tenant, (tx) => tx.platformUserAccount.count()),
       2,
     );
     assert.equal(
@@ -508,7 +508,7 @@ async function main() {
       "New Person relationship unavailable.",
     );
     assert.equal(
-      await withTenantTransaction(tenant, (tx) => tx.platformPerson.count()),
+      await withTenantTransaction(tenant, (tx) => tx.platformUserAccount.count()),
       3,
     );
     assert.equal(
@@ -872,7 +872,7 @@ async function main() {
           "edir.rule_version",
           "edir.workspace",
           "audit.audit_event",
-          "platform.person",
+          "platform.user_account",
         ])
           await fixture.admin.query(`DELETE FROM ${table} WHERE tenant_id=$1`, [
             tenant,

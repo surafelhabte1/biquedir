@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put, Query, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Param, Post, Put, Query, Req } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 import { EqubSavingsService } from "./savings.service.js";
@@ -31,6 +31,17 @@ export class EqubSavingsController {
     @Param("participationId") p: string,
   ) {
     return this.service.memberDetail(fromNodeHeaders(r.headers), t, w, c, p);
+  }
+
+  @Get("rounds")
+  @Header("Cache-Control", "no-store")
+  rounds(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.rounds(fromNodeHeaders(r.headers), t, w, c);
   }
 
   @Get("matrix")
@@ -113,6 +124,18 @@ export class EqubSavingsController {
     @Param("cycleId") c: string,
   ) {
     return this.service.generateSchedule(fromNodeHeaders(r.headers), t, w, c);
+  }
+
+  @Delete("rounds/:roundNo")
+  @Header("Cache-Control", "no-store")
+  removeRound(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("roundNo") roundNo: string,
+  ) {
+    return this.service.removeRound(fromNodeHeaders(r.headers), t, w, c, roundNo);
   }
 
   @Post("payments")

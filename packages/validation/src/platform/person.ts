@@ -10,7 +10,8 @@ const pair = (value: { identityType?: string; identityValue?: string }) => (valu
 
 export const CreatePersonSchema = z.strictObject({
   givenName: text(200), fatherName: text(200).optional(), grandfatherName: text(200).optional(),
-  displayName: text(300).optional(), phone: EthiopianPhoneSchema.optional(), email: text(254).pipe(z.email()).optional(),
+  phone: EthiopianPhoneSchema.optional(),
+  alternatePhone: EthiopianPhoneSchema.optional(), email: text(254).pipe(z.email()).optional(),
   identityType: identifier(100).optional(), identityValue: identifier(200).optional(),
 }).refine(pair, { message: "Identifier type and value must be supplied together." });
 

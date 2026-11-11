@@ -18,25 +18,24 @@ import {
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
-  personId: true,
+  userId: true,
   memberNumber: true,
   currentStatus: true,
   memberRole: true,
   joinDate: true,
-  personRef: {
+  userRef: {
     select: {
       givenName: true,
       fatherName: true,
       grandfatherName: true,
-      displayName: true,
     },
   },
 } as const;
 const editableFields = {
   ...fields,
-  personRef: {
+  userRef: {
     select: {
-      ...fields.personRef.select,
+      ...fields.userRef.select,
       phone: true,
       email: true,
       identityType: true,
@@ -52,12 +51,12 @@ function dto(
   return {
     membershipId: row.edirMembershipId,
     workspaceId: row.edirWorkspaceId,
-    personId: row.personId,
+    userId: row.userId,
     memberNumber: row.memberNumber,
     status: row.currentStatus,
     role: row.memberRole as EdirContracts.Membership["role"],
     joinDate: row.joinDate.toISOString().slice(0, 10),
-    person: row.personRef,
+    person: row.userRef,
   };
 }
 export class EdirMembershipService {
@@ -204,9 +203,9 @@ export class EdirMembershipService {
           select: editableFields,
         });
         if (!existing) throw new NotFoundException();
-        await tx.$queryRaw`SELECT person_id FROM platform.person WHERE tenant_id=${tenantId}::uuid AND person_id=${existing.personId}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
 
-        const data: Prisma.PlatformPersonUpdateInput = {};
+        const data: Prisma.PlatformUserAccountUpdateInput = {};
         for (const field of [
           "givenName",
           "fatherName",
@@ -221,8 +220,8 @@ export class EdirMembershipService {
           }
         }
         try {
-          const result = await tx.platformPerson.updateMany({
-            where: { tenantId, personId: existing.personId },
+          const result = await tx.platformUserAccount.updateMany({
+            where: { userId: existing.userId },
             data,
           });
           if (result.count !== 1) throw new NotFoundException();
@@ -266,24 +265,24 @@ export class EdirMembershipService {
           "EDIR_MEMBER_INFORMATION_UPDATED",
           {
             Before: {
-              "Given name": existing.personRef.givenName,
-              "Father name": existing.personRef.fatherName,
-              "Grandfather name": existing.personRef.grandfatherName,
+              "Given name": existing.userRef.givenName,
+              "Father name": existing.userRef.fatherName,
+              "Grandfather name": existing.userRef.grandfatherName,
               Role: existing.memberRole,
-              "Phone number": existing.personRef.phone,
-              Email: existing.personRef.email,
-              "Identifier type": existing.personRef.identityType,
-              "Identifier value": existing.personRef.identityValue,
+              "Phone number": existing.userRef.phone,
+              Email: existing.userRef.email,
+              "Identifier type": existing.userRef.identityType,
+              "Identifier value": existing.userRef.identityValue,
             },
             After: {
-              "Given name": updated.personRef.givenName,
-              "Father name": updated.personRef.fatherName,
-              "Grandfather name": updated.personRef.grandfatherName,
+              "Given name": updated.userRef.givenName,
+              "Father name": updated.userRef.fatherName,
+              "Grandfather name": updated.userRef.grandfatherName,
               Role: updated.memberRole,
-              "Phone number": updated.personRef.phone,
-              Email: updated.personRef.email,
-              "Identifier type": updated.personRef.identityType,
-              "Identifier value": updated.personRef.identityValue,
+              "Phone number": updated.userRef.phone,
+              Email: updated.userRef.email,
+              "Identifier type": updated.userRef.identityType,
+              "Identifier value": updated.userRef.identityValue,
             },
           },
         );
@@ -476,18 +475,18 @@ export class EdirMembershipService {
           );
         assertRegistrationRules(currentRule.rulePayload);
         assertRegistrationRules(joiningRule.rulePayload);
-        const person = await tx.platformPerson.findFirst({
-          where: { tenantId, personId: parsed.data.personId },
+        const person = await tx.platformUserAccount.findFirst({
+          where: { tenantId, userId: parsed.data.userId },
         });
         if (!person) throw new NotFoundException();
-        if (person.status !== "ACTIVE")
+        if (person.accountStatus !== "ACTIVE")
           throw new ConflictException("Person is not active.");
         if (
           await tx.edirMembership.findFirst({
             where: {
               tenantId,
               edirWorkspaceId: workspace,
-              personId: person.personId,
+              userId: person.userId,
             },
             select: { edirMembershipId: true },
           })
@@ -511,7 +510,7 @@ export class EdirMembershipService {
             data: {
               tenantId,
               edirWorkspaceId: workspace,
-              personId: person.personId,
+              userId: person.userId,
               memberNumber: allocated.lastMemberNumber.toString(),
               currentStatus: "ACTIVE",
               memberRole: parsed.data.role,

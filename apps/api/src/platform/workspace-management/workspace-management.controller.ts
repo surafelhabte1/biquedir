@@ -16,7 +16,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { auth, authorizeSelectedPlatformContext, Permissions } from "@biquedir/auth";
-import { Prisma, prisma, withTenantTransaction } from "@biquedir/database";
+import { Prisma, prisma, withAuthUserTransaction, withTenantTransaction } from "@biquedir/database";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 import { EdirValidation, EqubValidation } from "@biquedir/validation";
@@ -50,10 +50,11 @@ export class PlatformWorkspaceManagementController {
       if (error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
       throw error;
     }
-    const account = await prisma.platformUserAccount.findUnique({
-      where: { authUserId: session.user.id },
-      select: { userId: true, accountStatus: true },
-    });
+    const account = await withAuthUserTransaction(session.user.id, (tx) =>
+      tx.platformUserAccount.findUnique({
+        where: { authUserId: session.user.id },
+        select: { userId: true, accountStatus: true },
+      }));
     if (!account || account.accountStatus !== "ACTIVE") throw new ForbiddenException();
     return account.userId;
   }

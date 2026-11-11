@@ -15,11 +15,10 @@ export interface Workspace {
   rule: { version: number; effectiveFrom: string; status: string; payload: RegistrationRules } | null;
 }
 export interface Membership {
-  membershipId: string; workspaceId: string; personId: string; memberNumber: string; status: string; joinDate: string;
+  membershipId: string; workspaceId: string; userId: string; memberNumber: string; status: string; joinDate: string;
   role: "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
   person: {
-    givenName: string; fatherName: string | null; grandfatherName: string | null; displayName: string | null;
-    phone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
+    givenName: string; fatherName: string | null; grandfatherName: string | null; phone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
   };
 }
 export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
@@ -34,7 +33,7 @@ export interface AvailableActions {
 }
 export type FamilyType = "SPOUSE" | "CHILD" | "FATHER" | "MOTHER";
 export interface FamilyRelationship {
-  relationshipId: string; membershipId: string; relatedPersonId: string; relationshipType: string;
+  relationshipId: string; membershipId: string; relatedUserId: string; relationshipType: string;
   effectiveFrom: string; effectiveTo: string | null; status: string;
   person: Membership["person"];
 }
@@ -45,7 +44,7 @@ export interface FamilyDetail extends FamilyRelationship {
 export interface FamilyRelationshipRequest {
   requestId: string;
   membershipId: string;
-  requesterPersonId: string;
+  requesterUserId: string;
   relatedPersonName: string;
   relationshipType: FamilyType;
   effectiveFrom: string;

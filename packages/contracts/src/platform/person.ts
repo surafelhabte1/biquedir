@@ -2,7 +2,6 @@ export interface CreatePersonInput {
   givenName: string;
   fatherName?: string;
   grandfatherName?: string;
-  displayName?: string;
   phone?: string;
   email?: string;
   identityType?: string;
@@ -10,7 +9,7 @@ export interface CreatePersonInput {
 }
 
 export interface PersonIdentity extends CreatePersonInput {
-  personId: string;
+  userId: string;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -26,11 +25,10 @@ export interface PersonLookupInput {
 }
 
 export interface PersonCandidate {
-  personId: string;
+  userId: string;
   givenName: string;
   fatherName?: string;
   grandfatherName?: string;
-  displayName?: string;
 }
 
 export interface PersonLookupResult {

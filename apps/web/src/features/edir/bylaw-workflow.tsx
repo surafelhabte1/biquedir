@@ -438,7 +438,7 @@ export function BylawWorkflow({
               <form key={mode} onSubmit={(e) => void save(e)}>
                 {mode === "adopt" ? (
                   <>
-                    <Field id="bylaw-adoption" label="Adoption date">
+                    <Field required id="bylaw-adoption" label="Adoption date">
                       <Input
                         name="adoptionDate"
                         type="date"
@@ -448,7 +448,7 @@ export function BylawWorkflow({
                         disabled={busy}
                       />
                     </Field>
-                    <Field
+                    <Field required
                       id="bylaw-effective"
                       label="Effective from"
                       hint="Initial bylaws may use an earlier date. Later amendments take effect today and must follow the current version. Future scheduling is not supported."
@@ -465,7 +465,7 @@ export function BylawWorkflow({
                   </>
                 ) : (
                   <>
-                    <Field id="bylaw-title" label="Title">
+                    <Field required id="bylaw-title" label="Title">
                       <Input
                         name="title"
                         required

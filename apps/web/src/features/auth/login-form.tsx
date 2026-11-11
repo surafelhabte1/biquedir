@@ -64,7 +64,7 @@ export function LoginForm() {
   }
   return (
     <form onSubmit={submit} aria-busy={pending}>
-      <Field id="identifier" label="Email or phone number" error={showPhoneFormatError ? "Enter 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." : undefined}><Input
+      <Field required id="identifier" label="Email or phone number" error={showPhoneFormatError ? "Enter 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." : undefined}><Input
         id="identifier"
         name="identifier"
         type="text"

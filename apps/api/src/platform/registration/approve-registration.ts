@@ -84,20 +84,20 @@ export async function approveRegistration(
     workspaceCode = workspace.organizationCode;
     // The registered administrator is also the EDIR secretary and belongs in
     // the membership register from the moment the registration is approved.
-    const secretary = await tx.platformPerson.create({
+    const secretary = await tx.platformUserAccount.create({
       data: {
-        tenantId,
         givenName: request.administratorName,
-        displayName: request.administratorName,
         phone: loginPhone,
+        loginIdentifier: loginPhone,
+        accountStatus: "ACTIVE",
       },
-      select: { personId: true },
+      select: { userId: true },
     });
     const membership = await tx.edirMembership.create({
       data: {
         tenantId,
         edirWorkspaceId: workspaceId,
-        personId: secretary.personId,
+        userId: secretary.userId,
         memberNumber: "1",
         currentStatus: "ACTIVE",
         memberRole: "SECRETARY",

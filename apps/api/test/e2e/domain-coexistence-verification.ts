@@ -105,14 +105,14 @@ async function main() {
     );
     const membership = await call(
       `${edir}/${workspace.workspaceId}/memberships`,
-      { personId: person.personId, joinDate: today },
+      { userId: person.userId, joinDate: today },
       201,
     );
     const family = `${edir}/${workspace.workspaceId}/memberships/${membership.membershipId}/family`;
     await call(
       family,
       {
-        relatedPersonId: related.personId,
+        relatedUserId: related.userId,
         relationshipType: "CHILD",
         effectiveFrom: today,
       },
@@ -122,7 +122,7 @@ async function main() {
       assert.equal(await tx.equbCycleParticipation.count(), 0);
       assert.equal(
         await tx.edirMembership.count({
-          where: { personId: related.personId },
+          where: { userId: related.userId },
         }),
         0,
       );
@@ -156,7 +156,7 @@ async function main() {
     });
     await call(
       `${cyclePath}/participants`,
-      { personId: person.personId, participationNo: 1 },
+      { userId: person.userId, participationNo: 1 },
       403,
     );
     await call(family);
@@ -168,23 +168,23 @@ async function main() {
     });
     await call(
       `${cyclePath}/participants`,
-      { personId: person.personId, participationNo: 1 },
+      { userId: person.userId, participationNo: 1 },
       201,
     );
     await call(
       `${cyclePath}/participants`,
-      { personId: related.personId, participationNo: 2 },
+      { userId: related.userId, participationNo: 2 },
       201,
     );
     await call(`${cyclePath}/activate`, {}, 201);
     await withTenantTransaction(tenant, async (tx) => {
-      assert.equal(await tx.platformPerson.count(), 2);
+      assert.equal(await tx.platformUserAccount.count(), 2);
       assert.equal(await tx.edirMembership.count(), 1);
       assert.equal(await tx.edirRelationship.count(), 1);
       assert.equal(await tx.equbCycleParticipation.count(), 2);
       assert.equal(
         await tx.edirMembership.count({
-          where: { personId: related.personId },
+          where: { userId: related.userId },
         }),
         0,
       );
@@ -210,7 +210,7 @@ async function main() {
           "edir.membership",
           "edir.rule_version",
           "edir.workspace",
-          "platform.person",
+          "platform.user_account",
         ])
           await fixture.admin.query(`DELETE FROM ${table} WHERE tenant_id=$1`, [
             tenant,

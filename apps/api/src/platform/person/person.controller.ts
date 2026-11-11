@@ -17,18 +17,18 @@ import { PersonService } from "./person.service.js";
 export class PersonController {
   private readonly service = new PersonService();
 
-  @Get(":personId")
+  @Get(":userId")
   @Header("Cache-Control", "no-store")
   retrieve(
     @Req() request: { headers: IncomingHttpHeaders },
     @Param("tenantId") tenantId: string,
-    @Param("personId") personId: string,
+    @Param("userId") userId: string,
     @Query("workspaceId") workspaceId?: string,
   ) {
     return this.service.retrieve(
       fromNodeHeaders(request.headers),
       tenantId,
-      personId,
+      userId,
       workspaceId,
     );
   }

@@ -93,7 +93,7 @@ export function FamilyPanel({
             : new Set(
                 familyPage.relationships
                   .filter((relationship) => relationship.status === "ACTIVE" || relationship.status === "SUSPENDED")
-                  .map((relationship) => relationship.relatedPersonId),
+                  .map((relationship) => relationship.relatedUserId),
               ).size + 1;
           onFamilyCountChange(count);
         }
@@ -474,7 +474,7 @@ export function FamilyPanel({
             const f = validate(e);
             if (f)
               void run("familyCreate", undefined, {
-                relatedPersonId: person.personId,
+                relatedUserId: person.userId,
                 relationshipType: f.get("relationshipType"),
                 effectiveFrom: f.get("effectiveFrom"),
               });
@@ -497,7 +497,7 @@ export function FamilyPanel({
               ))}
             </Select>
           </Field>
-          <Field
+          <Field required
             id="family-from"
             label="Effective from"
             error={errors["family-from"]}
@@ -577,7 +577,7 @@ export function FamilyPanel({
               <p className="ui-help">
                 This removes the relationship from the current register while preserving its history. The end date includes that day.
               </p>
-              <Field
+              <Field required
                 id="family-to"
                 label="Effective to"
                 error={errors["family-to"]}
@@ -617,11 +617,10 @@ export function FamilyPanel({
                   onClick={() => {
                     const startsOn = nextDate(detail.effectiveTo ?? detail.effectiveFrom);
                     setPerson({
-                      personId: detail.relatedPersonId,
+                      userId: detail.relatedUserId,
                       givenName: detail.person.givenName,
                       fatherName: detail.person.fatherName ?? undefined,
                       grandfatherName: detail.person.grandfatherName ?? undefined,
-                      displayName: detail.person.displayName ?? undefined,
                     });
                     setRelationshipType(detail.relationshipType);
                     setEffectiveFrom(startsOn);

@@ -135,14 +135,12 @@ async function main() {
     await expect(ta, "/lookup", "POST", { name: "Shared" }, 403, c.cookie);
     async function counts(tenant: string) {
       return withTenantTransaction(tenant, async (tx) => ({
-        persons: await tx.platformPerson.count(),
+        persons: await tx.platformUserAccount.count(),
         audits: await tx.auditAuditEvent.count(),
         memberships: await tx.edirMembership.count(),
         participations: await tx.equbCycleParticipation.count(),
         trust: await tx.auditTrustEvent.count(),
-        links: await tx.platformTenantAccess.count({
-          where: { personId: { not: null } },
-        }),
+        links: await tx.platformTenantAccess.count(),
       }));
     }
     const before = await counts(ta);
@@ -164,16 +162,16 @@ async function main() {
         !("actorUserId" in first),
     );
     assert.equal(
-      (await expect(ta, `/${first.personId}`, "GET", undefined, 200)).personId,
-      first.personId,
+      (await expect(ta, `/${first.userId}`, "GET", undefined, 200)).userId,
+      first.userId,
     );
-    await expect(tb, `/${first.personId}`, "GET", undefined, 403);
-    await expect(tb, `/${first.personId}`, "GET", undefined, 404, b.cookie);
+    await expect(tb, `/${first.userId}`, "GET", undefined, 403);
+    await expect(tb, `/${first.userId}`, "GET", undefined, 404, b.cookie);
     await expect(ta, `/${randomUUID()}`, "GET", undefined, 404);
     await expect(ta, "/invalid-id", "GET", undefined, 400);
     assert.notEqual(
-      (await expect(ta, "", "POST", basic, 201)).personId,
-      first.personId,
+      (await expect(ta, "", "POST", basic, 201)).userId,
+      first.userId,
     ); // shared names/contacts permitted
     const strong = {
       ...basic,
@@ -217,7 +215,7 @@ async function main() {
     assert.deepEqual(Object.keys(candidates.candidates[0]).sort(), [
       "fatherName",
       "givenName",
-      "personId",
+      "userId",
     ]);
     for (const criteria of [
       { phone: basic.phone },
@@ -229,9 +227,9 @@ async function main() {
       if ("identityType" in criteria)
         assert.deepEqual(
           candidates.candidates.map(
-            (row: { personId: string }) => row.personId,
+            (row: { userId: string }) => row.userId,
           ),
-          [identified.personId],
+          [identified.userId],
         );
     }
     assert.equal(
@@ -252,7 +250,7 @@ async function main() {
     for (const key of [
       "tenantId",
       "tenant_id",
-      "personId",
+      "userId",
       "status",
       "createdAt",
       "updatedAt",
@@ -344,7 +342,7 @@ async function main() {
       );
     });
     await expect(ta, "", "POST", basic, 403); // read authority cannot create
-    await expect(ta, `/${first.personId}`, "GET", undefined, 200);
+    await expect(ta, `/${first.userId}`, "GET", undefined, 200);
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
         "UPDATE platform.role SET status='ACTIVE' WHERE role_id=$1",
@@ -360,10 +358,10 @@ async function main() {
       c.cookie,
     );
     const eventC = await withTenantTransaction(ta, (tx) =>
-      tx.auditAuditEvent.findFirst({ where: { resourceId: byC.personId } }),
+      tx.auditAuditEvent.findFirst({ where: { resourceId: byC.userId } }),
     );
     assert.equal(eventC?.actorUserId, uc); // forged x-user-id never supplies the audit actor
-    await expect(ta, `/${first.personId}`, "GET", undefined, 403, c.cookie);
+    await expect(ta, `/${first.userId}`, "GET", undefined, 403, c.cookie);
     // ACTIVE lifecycle and effective access/role boundaries must be checked on later requests.
     for (const status of [
       "PROVISIONING",
@@ -376,7 +374,7 @@ async function main() {
         [status, ta],
       );
       await expect(ta, "", "POST", basic, 403);
-      await expect(ta, `/${first.personId}`, "GET", undefined, 403);
+      await expect(ta, `/${first.userId}`, "GET", undefined, 403);
     }
     await fixture.admin.query(
       "UPDATE platform.tenant SET lifecycle_status='ACTIVE' WHERE tenant_id=$1",
@@ -393,7 +391,7 @@ async function main() {
       "UPDATE platform.tenant_access SET effective_from=now()-interval '2 days',effective_to=now()-interval '1 day' WHERE tenant_access_id=$1",
     ]) {
       await change(sql, [aa]);
-      await expect(ta, `/${first.personId}`, "GET", undefined, 403);
+      await expect(ta, `/${first.userId}`, "GET", undefined, 403);
       await change(
         "UPDATE platform.tenant_access SET access_status='ACTIVE',effective_from=now()-interval '1 hour',effective_to=NULL WHERE tenant_access_id=$1",
         [aa],
@@ -405,7 +403,7 @@ async function main() {
       "UPDATE platform.role_assignment SET domain_scope='EDIR' WHERE role_id=$1",
     ]) {
       await change(sql, [readA.role]);
-      await expect(ta, `/${first.personId}`, "GET", undefined, 403);
+      await expect(ta, `/${first.userId}`, "GET", undefined, 403);
       await change(
         "UPDATE platform.role SET status='ACTIVE' WHERE role_id=$1",
         [readA.role],
@@ -424,17 +422,17 @@ async function main() {
       "UPDATE platform.user_account SET account_status='ACTIVE' WHERE user_id=$1",
       [ua],
     );
-    assert.equal(await prisma.platformPerson.count(), 0);
+    assert.equal(await prisma.platformUserAccount.count(), 0);
     assert.equal(await prisma.auditAuditEvent.count(), 0);
     await withTenantTransaction(tb, async (tx) => {
       assert.equal(
-        await tx.platformPerson.count({ where: { personId: first.personId } }),
+        await tx.platformUserAccount.count({ where: { userId: first.userId } }),
         0,
       );
       assert.equal(
         (
-          await tx.platformPerson.updateMany({
-            where: { personId: first.personId },
+          await tx.platformUserAccount.updateMany({
+            where: { userId: first.userId },
             data: { givenName: "Forbidden" },
           })
         ).count,
@@ -443,7 +441,7 @@ async function main() {
     });
     await assert.rejects(
       withTenantTransaction(tb, (tx) =>
-        tx.platformPerson.create({
+        tx.platformUserAccount.create({
           data: { tenantId: ta, givenName: "Forbidden" },
         }),
       ),
@@ -451,7 +449,7 @@ async function main() {
     // Direct writes cannot bypass normalized uniqueness, even with padded legacy values.
     await assert.rejects(
       withTenantTransaction(ta, (tx) =>
-        tx.platformPerson.create({
+        tx.platformUserAccount.create({
           data: {
             tenantId: ta,
             givenName: "Duplicate",
@@ -464,7 +462,7 @@ async function main() {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002",
     );
-    assert.equal(await prisma.platformPerson.count(), 0);
+    assert.equal(await prisma.platformUserAccount.count(), 0);
     console.log(
       "[PASS] Person HTTP security/validation, bounded candidates, normalized concurrent uniqueness, neutral scope, atomic audit rollback, RLS and no account/product side effects.",
     );
@@ -477,7 +475,7 @@ async function main() {
           [tenant],
         );
         await fixture.admin.query(
-          "DELETE FROM platform.person WHERE tenant_id=$1",
+          "DELETE FROM platform.user_account WHERE tenant_id=$1",
           [tenant],
         );
       });

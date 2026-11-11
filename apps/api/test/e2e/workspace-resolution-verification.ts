@@ -199,7 +199,7 @@ async function main() {
       );
       assert.equal(await tx.platformTenantAccess.count(), 0);
       assert.equal(await tx.platformTenant.count({ where: { tenantType: "EDIR" } }), 1);
-      assert.equal(await tx.platformPerson.count(), 0);
+      assert.equal(await tx.platformUserAccount.count(), 0);
       const visibleRoles = await tx.platformRole.findMany();
       assert.deepEqual(
         visibleRoles.map((row) => row.roleId),

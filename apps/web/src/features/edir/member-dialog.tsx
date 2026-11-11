@@ -42,13 +42,65 @@ export function MemberDialog({
 }) {
   const initialState = onPersonSelected && !createOnly
     ? initialMemberWorkflow
-    : { ...initialMemberWorkflow, step: "create" as const };
+    : createOnly
+      ? { ...initialMemberWorkflow, step: "create" as const }
+      : initialMemberWorkflow;
   const [state, dispatch] = useReducer(memberWorkflow, initialState);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const lock = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const today = new Date().toISOString().slice(0, 10);
+  /**
+   * A member is one account, keyed on their number, so that is asked before
+   * anything is typed twice. An account that already exists is referenced; only
+   * a number nobody holds leads to the registration form.
+   */
+  async function lookupPhone(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const phone = String(new FormData(form).get("phone") ?? "").trim();
+    if (phone.length < 5) {
+      setErrors({ "lookup-phone": "Enter the member's phone number." });
+      return;
+    }
+    setErrors({});
+    setError("");
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    onBusyChange?.(true);
+    try {
+      const response = await fetch(
+        `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/edir`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, scopeId: workspace.workspaceId }),
+        },
+      );
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        setError(body?.message ?? "We couldn't check that number.");
+        return;
+      }
+      if (body.alreadyEnrolled) {
+        // Already a member here, so there is nothing to add. Changing what they
+        // pay is a different action on their existing membership.
+        setError(`This number is already ${body.enrolledLabel ?? "a member"} of this Edir.`);
+        return;
+      }
+      if (body.status === "NEW") dispatch({ type: "resolvedNew", phone: body.phone });
+      else dispatch({ type: "resolvedExisting", phone: body.phone, userId: body.user.userId });
+    } catch {
+      setError("We couldn't check that number.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      onBusyChange?.(false);
+    }
+  }
+
   async function run(
     operation: Operation,
     body: unknown,
@@ -129,7 +181,7 @@ export function MemberDialog({
               }}
             >
               <div className="ui-search-row">
-                <Field
+                <Field required
                   id="person-search"
                   label="Find a person"
                   hint="Search names already recorded for your organization."
@@ -164,7 +216,7 @@ export function MemberDialog({
               </p>
               <ul className="ui-candidates">
                 {state.candidates.map((candidate) => (
-                  <li key={candidate.personId}>
+                  <li key={candidate.userId}>
                     <strong>{personName(candidate)}</strong>
                     <Button
                       variant="secondary"
@@ -201,6 +253,21 @@ export function MemberDialog({
           </div>
         </>
       )}
+      {state.step === "phone" && (
+        <form noValidate onSubmit={lookupPhone}>
+          <Field required
+            id="lookup-phone"
+            label="Phone number"
+            hint="One account per member, so this is checked first."
+            error={errors["lookup-phone"]}
+          >
+            <Input name="phone" type="tel" required maxLength={64} disabled={busy} autoFocus />
+          </Field>
+          <div className="ui-dialog-footer">
+            <Button disabled={busy}>{busy ? "Checking..." : "Next"}</Button>
+          </div>
+        </form>
+      )}
       {state.step === "create" && (
         <form
           noValidate
@@ -235,7 +302,7 @@ export function MemberDialog({
               void run("memberPerson", personInput, async (value) => {
                 const person = value as PersonIdentity;
                 const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
-                  personId: person.personId,
+                  userId: person.userId,
                   joinDate,
                   role,
                 });
@@ -317,7 +384,8 @@ export function MemberDialog({
               error={errors["person-phone"]}
               className={onPersonSelected ? undefined : "ui-form-grid__full"}
             >
-              <Input name="phone" type="tel" required={!onPersonSelected} maxLength={64} disabled={busy} />
+              <Input name="phone" type="tel" required={!onPersonSelected} maxLength={64}
+                defaultValue={state.phone} disabled={busy} />
             </Field>
             {onPersonSelected && <Field
               id="person-email"
@@ -400,13 +468,13 @@ export function MemberDialog({
           </div>
         </form>
       )}
-      {state.step === "registration" && state.person && (
+      {state.step === "registration" && (state.person || state.resolvedUserId) && (
         <form
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
             void run("register", {
-              personId: state.person!.personId,
+              userId: state.person?.userId ?? state.resolvedUserId!,
               joinDate: state.joinDate,
               role: state.role,
             }, (value) => onAdded?.(value as EdirContracts.Membership));
@@ -414,8 +482,13 @@ export function MemberDialog({
         >
           <div className="ui-selected-person">
             <div>
-              <p className="ui-eyebrow">Selected person</p>
-              <strong>{personName(state.person)}</strong>
+              <p className="ui-eyebrow">Member</p>
+              {/* A member resolved by number may belong to another organization,
+                  whose record this one cannot read, so the number stands for them. */}
+              <strong>{state.person ? personName(state.person) : state.phone}</strong>
+              {!state.person && (
+                <p className="ui-help">This number already has an account; adding them links it.</p>
+              )}
             </div>
           </div>
           <dl className="ui-config-grid">
