@@ -9,6 +9,7 @@ export function edirNavigation(
     query = workspaceId ? `?edir=${encodeURIComponent(workspaceId)}` : "";
   return [
     { label: "Overview", href: `${path}${query}`, icon: "dashboard" },
+    { label: "Audit log", href: `/workspace/${encodeURIComponent(tenantId)}/edir/audit-log${query}`, icon: "book", group: "Administration" },
     { label: "Tenant settings", href: `/workspace/${encodeURIComponent(tenantId)}/edir/settings`, icon: "settings", group: "Administration", profileOnly: true },
     { label: "Members", href: `${path}/members${query}`, icon: "people", group: "Operations" },
     { label: "Contributions", href: `${path}/contributions${query}`, icon: "calendar", group: "Operations" },

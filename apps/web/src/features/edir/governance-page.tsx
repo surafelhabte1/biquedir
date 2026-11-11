@@ -6,7 +6,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { edirAction } from "./actions";
 import type { Operation } from "../../lib/edir";
 
-type Member = { membershipId: string; memberNumber: string; name: string; phone?: string | null };
+type Member = { membershipId: string; memberNumber: string; name: string; phone?: string | null; role?: string };
 type Attendance = { membershipId: string; memberNumber: string; memberName: string; status: string };
 type Meeting = { meetingId: string; title: string; meetingType: string; scheduledAt: string | null; heldAt: string | null; location: string | null; agenda: string | null; status: string; attendance?: Attendance[]; workspaceName?: string; myAttendance?: string | null };
 type Decision = { decisionId: string; meetingId?: string | null; meetingTitle?: string | null; workspaceName?: string; decisionType: string; decisionText: string; effectiveDate: string | null };
@@ -48,6 +48,7 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
   const [penaltyMemberPage, setPenaltyMemberPage] = useState(1);
   const [meetingMembers, setMeetingMembers] = useState<string[]>([]);
   const [meetingMemberSearch, setMeetingMemberSearch] = useState("");
+  const [meetingMemberRole, setMeetingMemberRole] = useState("");
   const [meetingMemberPage, setMeetingMemberPage] = useState(1);
   useEffect(() => setData(normalizeGovernanceData(initial)), [initial]);
   const selected = data.meetings.find((meeting) => meeting.meetingId === selectedId) ?? null;
@@ -62,7 +63,12 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
   const visibleMeetings = useMemo(() => data.meetings.filter((meeting) => `${meeting.title} ${meeting.meetingType} ${meeting.location ?? ""}`.toLowerCase().includes(search.toLowerCase())), [data.meetings, search]);
   const currentMeetingPage = Math.min(meetingPage, totalPages(visibleMeetings.length));
   const meetingMemberSet = useMemo(() => new Set(meetingMembers), [meetingMembers]);
-  const matchingMeetingMembers = useMemo(() => data.members.filter((member) => `${member.name} ${member.memberNumber}`.toLowerCase().includes(meetingMemberSearch.trim().toLowerCase())), [data.members, meetingMemberSearch]);
+  const matchingMeetingMembers = useMemo(() => {
+    return data.members.filter((member) =>
+      (!meetingMemberRole || member.role?.trim().toUpperCase() === meetingMemberRole) &&
+      `${member.name} ${member.memberNumber}`.toLowerCase().includes(meetingMemberSearch.trim().toLowerCase()),
+    );
+  }, [data.members, meetingMemberSearch, meetingMemberRole]);
   const currentMeetingMemberPage = Math.min(meetingMemberPage, totalPages(matchingMeetingMembers.length));
   const meetingScopeMembers = selected?.attendance?.length
     ? selected.attendance.map((item) => data.members.find((member) => member.membershipId === item.membershipId) ?? { membershipId: item.membershipId, memberNumber: item.memberNumber, name: item.memberName })
@@ -96,10 +102,14 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
     setBusy(false);
     if (!result.ok) { setMessage(result.message); return; }
     setDialog(null);
-    const resultValue = result.value as { recipientsQueued?: number } | undefined;
+    const resultValue = result.value as { recipientsQueued?: number; remainingCount?: number; recordedCount?: number } | undefined;
     setMessage(operation === "scheduleMeeting"
       ? `Meeting scheduled. ${resultValue?.recipientsQueued ?? 0} SMS notification${resultValue?.recipientsQueued === 1 ? "" : "s"} queued for delivery.`
-      : "Saved successfully.");
+      : operation === "meetingAttendance"
+        ? resultValue?.remainingCount
+          ? `Attendance saved. ${resultValue.remainingCount} invited member${resultValue.remainingCount === 1 ? "" : "s"} still need an attendance status.`
+          : "Attendance saved for all invited members."
+        : "Saved successfully.");
     router.refresh();
   }
 
@@ -113,7 +123,7 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
     {loadError && <p role="alert" className="ui-alert">Meeting and governance records could not be loaded. Refresh or check your access.</p>}
     {message && <p role="status" className="ui-alert">{message}</p>}
     <section className="edir-governance-section">
-      <div className="edir-governance-heading"><div><h2>Meetings</h2><p>Schedule EDIR meetings and record member attendance.</p></div>{!memberView && actions.manageMeetings && <Button onClick={() => { setMeetingMembers([]); setMeetingMemberSearch(""); setMeetingMemberPage(1); setDialog("meeting"); }}>Schedule meeting</Button>}</div>
+      <div className="edir-governance-heading"><div><h2>Meetings</h2><p>Schedule EDIR meetings and record member attendance.</p></div>{!memberView && actions.manageMeetings && <Button onClick={() => { setMeetingMembers([]); setMeetingMemberSearch(""); setMeetingMemberRole(""); setMeetingMemberPage(1); setDialog("meeting"); }}>Schedule meeting</Button>}</div>
       <div className="edir-governance-tools"><Input aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => { setSearch(event.target.value); setMeetingPage(1); }} /></div>
       <DataTable caption="EDIR meetings"><thead><tr><th>Meeting</th>{memberView && <th>EDIR</th>}<th>Type</th><th>Scheduled</th><th>Status</th></tr></thead><tbody>
         {pageSlice(visibleMeetings, currentMeetingPage).map((meeting) => <tr key={meeting.meetingId} onClick={() => { setSelectedId(meeting.meetingId); setAttendance({}); setAttendanceSearch(""); setAttendanceFilter(""); setAttendanceEntryPage(1); }} className="edir-governance-click-row" tabIndex={0} aria-label={`View details for ${meeting.title}`} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(meeting.meetingId); setAttendance({}); setAttendanceSearch(""); setAttendanceFilter(""); setAttendanceEntryPage(1); } }}><td>{meeting.title}</td>{memberView && <td>{meeting.workspaceName}</td>}<td>{meeting.meetingType.replaceAll("_", " ")}</td><td>{dateLabel(meeting.scheduledAt)}</td><td>{meeting.status}{memberView && meeting.myAttendance ? ` · ${attendanceLabel(meeting.myAttendance)}` : ""}</td></tr>)}
@@ -155,9 +165,10 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
         <legend>Meeting members ({meetingMembers.length.toLocaleString()} of {data.members.length.toLocaleString()} selected)</legend>
         <div className="edir-meeting-member-tools">
           <Field id="meeting-member-search" label="Search members to invite"><Input type="search" value={meetingMemberSearch} onChange={(event) => { setMeetingMemberSearch(event.target.value); setMeetingMemberPage(1); }} placeholder="Search by name or member number" autoComplete="off" /></Field>
+          <Field id="meeting-member-role" label="Filter by role"><Select value={meetingMemberRole} onChange={(event) => { setMeetingMemberRole(event.target.value); setMeetingMemberPage(1); }}><option value="">All roles</option><option value="SECRETARY">Secretary</option><option value="COLLECTOR">Collector</option><option value="CHAIRPERSON">Chairperson</option><option value="MEMBER">Member</option></Select></Field>
           <div className="edir-meeting-member-actions"><Button type="button" variant="secondary" onClick={() => setMeetingMembers(data.members.map((member) => member.membershipId))}>Select all</Button><Button type="button" variant="secondary" disabled={!matchingMeetingMembers.length} onClick={() => setMeetingMembers((current) => [...new Set([...current, ...matchingMeetingMembers.map((member) => member.membershipId)])])}>Select matching</Button><Button type="button" variant="secondary" onClick={() => setMeetingMembers([])}>Clear selection</Button></div>
         </div>
-        {matchingMeetingMembers.length === 0 ? <p className="ui-muted">{data.members.length === 0 ? "No active members are available to invite." : "No members match this search."}</p> : <div className="edir-meeting-member-table"><DataTable caption="Select meeting members"><thead><tr><th>Member number</th><th>Name</th><th>Invite</th></tr></thead><tbody>{pageSlice(matchingMeetingMembers, currentMeetingMemberPage).map((member) => <tr key={member.membershipId}><td>{member.memberNumber}</td><td>{member.name}</td><td><input type="checkbox" aria-label={`Invite ${member.name}`} checked={meetingMemberSet.has(member.membershipId)} onChange={(event) => setMeetingMembers((current) => event.target.checked ? [...current, member.membershipId] : current.filter((id) => id !== member.membershipId))} /></td></tr>)}</tbody></DataTable></div>}
+        {matchingMeetingMembers.length === 0 ? <p className="ui-muted">{data.members.length === 0 ? "No active members are available to invite." : "No members match this search."}</p> : <div className="edir-meeting-member-table"><DataTable caption="Select meeting members"><thead><tr><th>Member number</th><th>Name</th><th>Role</th><th>Invite</th></tr></thead><tbody>{pageSlice(matchingMeetingMembers, currentMeetingMemberPage).map((member) => <tr key={member.membershipId}><td>{member.memberNumber}</td><td>{member.name}</td><td>{member.role?.replaceAll("_", " ") ?? "—"}</td><td><input type="checkbox" aria-label={`Invite ${member.name}`} checked={meetingMemberSet.has(member.membershipId)} onChange={(event) => setMeetingMembers((current) => event.target.checked ? [...current, member.membershipId] : current.filter((id) => id !== member.membershipId))} /></td></tr>)}</tbody></DataTable></div>}
         {matchingMeetingMembers.length > 0 && <Pagination currentPage={currentMeetingMemberPage} totalPages={totalPages(matchingMeetingMembers.length)} totalItems={matchingMeetingMembers.length} pageSize={TABLE_PAGE_SIZE} pageSizeOptions={[TABLE_PAGE_SIZE]} onPageChange={setMeetingMemberPage} onPageSizeChange={() => {}} />}
       </fieldset>
       <label className="edir-meeting-sms-toggle"><input name="notifyMembers" type="checkbox" defaultChecked /> <span>Send SMS notification to selected members with a phone number</span></label>

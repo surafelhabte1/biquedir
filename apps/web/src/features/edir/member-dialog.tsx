@@ -440,6 +440,15 @@ export function MemberDialog({
             <div><dt>Member number</dt><dd>Assigned automatically on registration</dd></div>
             <div><dt>Joining date</dt><dd>Today</dd></div>
           </dl>
+          <Field id="register-member-role" label="Member role" required>
+            <Select value={state.role} disabled={busy} onChange={(event) => dispatch({ type: "role", role: event.target.value as typeof state.role })}>
+              <option value="SECRETARY">Secretary</option>
+              <option value="COLLECTOR">Collector</option>
+              <option value="CHAIRPERSON">Chairperson</option>
+              <option value="MEMBER">Member</option>
+            </Select>
+          </Field>
+          <p className="ui-help">Secretary, Collector, and Chairperson receive EDIR administrator access.</p>
           <div className="ui-dialog-footer">
             <Button type="button" variant="secondary" disabled={busy} onClick={back}>Back</Button>
             <Button type="submit" disabled={busy}>

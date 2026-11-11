@@ -62,6 +62,7 @@ export default async function ProductLanding({
         : result.value.workspaceName ?? result.value.tenantName}
       tenantId={result.value.tenantId}
       audience={result.value.audience}
+      tenantRole={result.value.role}
       workspaceId={result.value.workspaceId ?? requestedWorkspaceId}
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
       canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}

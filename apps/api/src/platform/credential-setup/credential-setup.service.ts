@@ -15,13 +15,15 @@ import {
 } from "../../edir/rules/registration-rules.js";
 
 const OTP_LIFETIME_MS = 10 * 60 * 1000;
+// Local/demo fallback used when SMS credentials are not configured.
+const DEMO_OTP = "123456";
 const logger = new Logger("CredentialSetupService");
 type Product = "EDIR" | "EQUB";
 type Candidate = {
   tenantId: string;
   product: Product;
   workspaceId: string;
-  admin: boolean;
+  roleCode?: string;
   userId?: string;
   name: string;
 };
@@ -29,7 +31,7 @@ type WorkspaceCandidates = {
   tenantId: string;
   product: Product;
   workspaceId: string;
-  admins: string[];
+  adminRoles: string[];
   people: Map<string, string>;
 };
 
@@ -81,6 +83,22 @@ async function requestTwilioVerification(
     );
     throw new ServiceUnavailableException(
       "The OTP service is temporarily unavailable.",
+    );
+  }
+}
+
+function isTwilioConfigured() {
+  return Boolean(
+    process.env.TWILIO_ACCOUNT_SID &&
+      process.env.TWILIO_AUTH_TOKEN &&
+      process.env.TWILIO_VERIFY_SERVICE_SID,
+  );
+}
+
+function assertOtpProviderConfigured(useTwilio: boolean) {
+  if (!useTwilio && process.env.NODE_ENV === "production") {
+    throw new ServiceUnavailableException(
+      "Phone verification is not configured. Contact support.",
     );
   }
 }
@@ -161,7 +179,7 @@ async function candidates(
           tenantId: tenant.tenantId,
           product,
           workspaceId,
-          admin: true,
+          roleCode: product === "EDIR" ? "SECRETARY" : "TENANT_ADMIN",
           name: administrator.name,
         });
       }
@@ -178,6 +196,7 @@ async function candidates(
         select: {
           userId: true,
           edirWorkspaceId: true,
+          memberRole: true,
           userRef: {
             select: {
               givenName: true,
@@ -193,7 +212,7 @@ async function candidates(
           tenantId: tenant.tenantId,
           product,
           workspaceId: membership.edirWorkspaceId,
-          admin: false,
+          ...(membership.memberRole !== "MEMBER" ? { roleCode: membership.memberRole } : {}),
           userId: membership.userId,
           name:
             [person.givenName, person.fatherName, person.grandfatherName]
@@ -229,7 +248,6 @@ async function candidates(
           tenantId: tenant.tenantId,
           product,
           workspaceId: participation.equbCycleRef.equbWorkspaceId,
-          admin: false,
           userId: participation.userId,
           name:
             [person.givenName, person.fatherName, person.grandfatherName]
@@ -291,14 +309,18 @@ export class CredentialSetupService {
     if (!parsed.success)
       throw new BadRequestException("Enter a valid registered phone number.");
     const { e164 } = phoneValues(parsed.data.phone);
-    const sent = await requestTwilioVerification(e164);
-    if (sent.status !== "pending") {
-      logger.error(
-        `Twilio Verify returned unexpected send status: ${sent.status}.`,
-      );
-      throw new ServiceUnavailableException(
-        "The OTP could not be sent. Please try again.",
-      );
+    const useTwilio = isTwilioConfigured();
+    assertOtpProviderConfigured(useTwilio);
+    if (useTwilio) {
+      const sent = await requestTwilioVerification(e164);
+      if (sent.status !== "pending") {
+        logger.error(
+          `Twilio Verify returned unexpected send status: ${sent.status}.`,
+        );
+        throw new ServiceUnavailableException(
+          "The OTP could not be sent. Please try again.",
+        );
+      }
     }
 
     const identifier = `credential-setup:${e164}`;
@@ -310,7 +332,11 @@ export class CredentialSetupService {
         expiresAt: new Date(Date.now() + OTP_LIFETIME_MS),
       },
     });
-    return { sent: true, expiresInSeconds: OTP_LIFETIME_MS / 1000 };
+    return {
+      sent: true,
+      demo: !useTwilio,
+      expiresInSeconds: OTP_LIFETIME_MS / 1000,
+    };
   }
 
   async verifyOtp(input: unknown) {
@@ -339,8 +365,14 @@ export class CredentialSetupService {
       throw new BadRequestException(
         "No active organization administrator or member is registered with this phone number.",
       );
-    const checked = await requestTwilioVerification(e164, parsed.data.code);
-    if (checked.status !== "approved") {
+    const useTwilio = isTwilioConfigured();
+    assertOtpProviderConfigured(useTwilio);
+    if (useTwilio) {
+      const checked = await requestTwilioVerification(e164, parsed.data.code);
+      if (checked.status !== "approved") {
+        throw new BadRequestException("The OTP is incorrect or has expired.");
+      }
+    } else if (parsed.data.code !== DEMO_OTP) {
       throw new BadRequestException("The OTP is incorrect or has expired.");
     }
 
@@ -411,16 +443,41 @@ export class CredentialSetupService {
             password: credentials,
           },
         });
-        const account = await tx.platformUserAccount.create({
-          data: {
-            authUserId: authUser.id,
-            loginIdentifier: e164,
-            phone: e164,
-            givenName: eligible[0]!.name.split(/\s+/)[0] ?? "Unnamed",
-            accountStatus: "ACTIVE",
-          },
-          select: { userId: true },
-        });
+        const candidateUserIds = [...new Set(eligible.flatMap((entry) => entry.userId ? [entry.userId] : []))];
+        const existingAccount = candidateUserIds.length
+          ? await tx.platformUserAccount.findFirst({
+              where: { userId: { in: candidateUserIds } },
+              select: { userId: true, authUserId: true },
+            })
+          : await tx.platformUserAccount.findFirst({
+              where: { OR: [{ loginIdentifier: e164 }, { phone: e164 }] },
+              select: { userId: true, authUserId: true },
+            });
+        if (existingAccount?.authUserId)
+          throw new ConflictException(
+            "An account already exists for this phone number. Sign in instead.",
+          );
+        const account = existingAccount
+          ? await tx.platformUserAccount.update({
+              where: { userId: existingAccount.userId },
+              data: {
+                authUserId: authUser.id,
+                loginIdentifier: e164,
+                phone: e164,
+                accountStatus: "ACTIVE",
+              },
+              select: { userId: true },
+            })
+          : await tx.platformUserAccount.create({
+              data: {
+                authUserId: authUser.id,
+                loginIdentifier: e164,
+                phone: e164,
+                givenName: eligible[0]!.name.split(/\s+/)[0] ?? "Unnamed",
+                accountStatus: "ACTIVE",
+              },
+              select: { userId: true },
+            });
 
         const groups = new Map<string, WorkspaceCandidates>();
         for (const entry of eligible) {
@@ -431,13 +488,13 @@ export class CredentialSetupService {
               tenantId: entry.tenantId,
               product: entry.product,
               workspaceId: entry.workspaceId,
-              admins: [],
+              adminRoles: [],
               people: new Map(),
             };
             groups.set(groupKey, group);
           }
-          if (entry.admin) group.admins.push(entry.name);
-          else if (entry.userId) group.people.set(entry.userId, entry.name);
+          if (entry.roleCode) group.adminRoles.push(entry.roleCode);
+          if (entry.userId) group.people.set(entry.userId, entry.name);
         }
 
         const byTenant = new Map<string, WorkspaceCandidates[]>();
@@ -467,7 +524,8 @@ export class CredentialSetupService {
             select: { tenantAccessId: true },
           });
           for (const entry of relatedGroups) {
-            const isAdmin = entry.admins.length > 0;
+            const adminRoleCode = entry.adminRoles[0];
+            const isAdmin = Boolean(adminRoleCode);
             if (isAdmin && entry.product === "EDIR") {
               const workspace = await tx.edirWorkspace.findFirst({
                 where: { tenantId, edirWorkspaceId: entry.workspaceId },
@@ -535,12 +593,7 @@ export class CredentialSetupService {
                 });
               }
             }
-            // The secretary is the organization's technical officer, so the
-            // administrator signing up takes that office rather than a separate
-            // administrator role.
-            const roleCode = isAdmin
-              ? "SECRETARY"
-              : `${entry.product}_MEMBER`;
+            const roleCode = adminRoleCode ?? `${entry.product}_MEMBER`;
             const existingRole = await tx.platformRole.findFirst({
               where: { tenantId: entry.tenantId, roleCode },
               select: { roleId: true },
@@ -552,7 +605,9 @@ export class CredentialSetupService {
                   ownerScope: "TENANT",
                   tenantId: entry.tenantId,
                   roleCode,
-                  name: isAdmin ? "Tenant Admin" : `${entry.product} Member`,
+                  name: isAdmin
+                    ? roleCode === "TENANT_ADMIN" ? "Tenant Admin" : roleCode.charAt(0) + roleCode.slice(1).toLowerCase()
+                    : `${entry.product} Member`,
                   domainScope: isAdmin ? null : entry.product,
                   status: "ACTIVE",
                 },

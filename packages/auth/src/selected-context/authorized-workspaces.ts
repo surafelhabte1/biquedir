@@ -9,6 +9,7 @@ export interface AuthorizedProductWorkspace {
   name: string;
   status: string;
   audience: "ADMIN" | "MEMBER";
+  role?: string;
 }
 
 function assignmentMatchesWorkspace(
@@ -72,7 +73,8 @@ export async function authorizedProductWorkspaces(
       const audience = matchingAssignments.length > 0 && matchingAssignments.every(({ roleRef }) => roleRef.roleCode === `${product}_MEMBER`)
         ? "MEMBER"
         : "ADMIN";
-      available.push({ workspaceId, name: row.name, status: row.status, audience });
+      const role = matchingAssignments.find(({ roleRef }) => roleRef.roleCode !== `${product}_MEMBER`)?.roleRef.roleCode;
+      available.push({ workspaceId, name: row.name, status: row.status, audience, ...(role ? { role } : {}) });
     }
     return available;
   };

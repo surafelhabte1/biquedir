@@ -68,7 +68,7 @@ export async function EdirFinancePage({ params, searchParams, view }: {
     }
   } else loadError = true;
   const title = view === "contributions" ? "Contributions" : "Obligations";
-  return <ContextLanding title="EDIR" tenantName={memberView ? initial.memberName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={memberView ? `My ${title}` : title}>
+  return <ContextLanding title="EDIR" tenantName={memberView ? initial.memberName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={memberView ? `My ${title}` : title}>
     <EdirContributions key={`${context.value.tenantId}:${context.value.workspaceId ?? "member"}:${view}`} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} canConfigureSchedule={canConfigureSchedule} canRecordContributions={canRecordContributions} initial={initial} loadError={loadError} view={view} />
   </ContextLanding>;
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
+﻿import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { EdirValidation } from "@biquedir/validation";
 import { Prisma, withTenantTransaction } from "@biquedir/database";
 import type { EdirContracts } from "@biquedir/contracts";
@@ -13,6 +13,272 @@ import { AuthenticationRequiredError, resolveAuthenticatedTenantRequest } from "
 import { hasWorkspaceCapacity } from "./workspace-capacity.js";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 export class EdirWorkspaceService {
+  auditEvents(headers: Headers, tenant: string, workspaceId: string) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_WORKSPACE_READ",
+      workspaceId,
+      async (tx, actor, tenantId, now, context) => {
+        const roles = await tx.platformRoleAssignment.findMany({
+          where: {
+            userId: actor,
+            tenantId,
+            tenantAccessId: context.tenantAccessId,
+            effectiveFrom: { lte: now },
+            roleRef: { status: "ACTIVE" },
+            AND: [
+              { OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] },
+              { OR: [
+                { resourceId: workspaceId, resourceType: "EDIR_WORKSPACE" },
+                { resourceId: null },
+              ] },
+            ],
+          },
+          select: { roleRef: { select: { roleCode: true } } },
+        });
+        if (!roles.some(({ roleRef }) => roleRef.roleCode !== "EDIR_MEMBER")) {
+          throw new ForbiddenException();
+        }
+        const rawEvents = await tx.auditAuditEvent.findMany({
+          where: {
+            tenantId,
+            domain: "EDIR",
+            contextJson: { path: ["workspaceId"], equals: workspaceId },
+          },
+          orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
+          take: 500,
+          select: {
+            auditEventId: true,
+            actorUserId: true,
+            action: true,
+            resourceType: true,
+            resourceId: true,
+            occurredAt: true,
+            contextJson: true,
+          },
+        });
+        const attendanceSaveCounts = new Map<string, number>();
+        const attendanceEventIndex = new Map<string, number>();
+        const groupedEvents: typeof rawEvents = [];
+        for (const event of rawEvents) {
+          if (event.action !== "EDIR_MEETING_ATTENDANCE_RECORDED" || event.resourceType !== "EDIR_MEETING" || !event.resourceId) {
+            groupedEvents.push(event);
+            continue;
+          }
+          const groupKey = `${event.resourceId}:${event.actorUserId}`;
+          const existingIndex = attendanceEventIndex.get(groupKey);
+          if (existingIndex === undefined) {
+            attendanceEventIndex.set(groupKey, groupedEvents.length);
+            attendanceSaveCounts.set(groupKey, 1);
+            groupedEvents.push(event);
+          } else {
+            attendanceSaveCounts.set(groupKey, (attendanceSaveCounts.get(groupKey) ?? 1) + 1);
+          }
+        }
+        const events = groupedEvents.map((event) => {
+          if (event.action !== "EDIR_MEETING_ATTENDANCE_RECORDED" || !event.resourceId) return event;
+          const groupKey = `${event.resourceId}:${event.actorUserId}`;
+          const saveCount = attendanceSaveCounts.get(groupKey) ?? 1;
+          if (saveCount === 1) return event;
+          const existingContext = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
+            ? event.contextJson as Record<string, unknown>
+            : {};
+          return { ...event, contextJson: { ...existingContext, "Attendance saves": saveCount } };
+        });
+        const obligationEventIds = events.filter((event) => event.resourceType === "EDIR_OBLIGATION" && event.resourceId).map((event) => event.resourceId!);
+        const eventObligations = obligationEventIds.length ? await tx.edirContributionObligation.findMany({
+          where: { tenantId, edirWorkspaceId: workspaceId, edirObligationId: { in: obligationEventIds } },
+          select: { edirObligationId: true, edirObligationBatchId: true },
+        }) : [];
+        const obligationBatchIds = [...new Set(eventObligations.map((row) => row.edirObligationBatchId).filter((id): id is string => !!id))];
+        const batchObligations = obligationBatchIds.length ? await tx.edirContributionObligation.findMany({
+          where: { tenantId, edirWorkspaceId: workspaceId, edirObligationBatchId: { in: obligationBatchIds } },
+          select: { edirObligationBatchId: true, obligationType: true, reason: true, amount: true, currency: true, dueDate: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } },
+        }) : [];
+        const obligationById = new Map(eventObligations.map((row) => [row.edirObligationId, row]));
+        const batchObligationsById = new Map<string, typeof batchObligations>();
+        for (const obligation of batchObligations) {
+          if (!obligation.edirObligationBatchId) continue;
+          const batch = batchObligationsById.get(obligation.edirObligationBatchId) ?? [];
+          batch.push(obligation);
+          batchObligationsById.set(obligation.edirObligationBatchId, batch);
+        }
+        const eventsForDisplay: typeof events = [];
+        const displayedObligationBatches = new Set<string>();
+        for (const event of events) {
+          if (event.resourceType !== "EDIR_OBLIGATION" || !event.resourceId) {
+            eventsForDisplay.push(event);
+            continue;
+          }
+          const obligation = obligationById.get(event.resourceId);
+          const batchId = obligation?.edirObligationBatchId;
+          if (!obligation || !batchId) {
+            eventsForDisplay.push(event);
+            continue;
+          }
+          if (displayedObligationBatches.has(batchId)) continue;
+          displayedObligationBatches.add(batchId);
+          const batch = batchObligationsById.get(batchId) ?? [];
+          const assignedMembers = batch.map((row) => ({ memberNumber: row.edirMembershipRef.memberNumber, memberName: [row.edirMembershipRef.userRef.givenName, row.edirMembershipRef.userRef.fatherName, row.edirMembershipRef.userRef.grandfatherName].filter(Boolean).join(" ") }));
+          const first = batch[0];
+          const obligationType = first?.obligationType ?? "OTHER";
+          const readableType = obligationType.replaceAll("_", " ").toLocaleLowerCase();
+          const originalContext = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson) ? event.contextJson as Record<string, unknown> : {};
+          eventsForDisplay.push({
+            ...event,
+            auditEventId: `obligation-batch-${batchId}`,
+            resourceType: "EDIR_OBLIGATION_BATCH",
+            resourceId: batchId,
+            contextJson: {
+              ...originalContext,
+              title: `${readableType} obligation for ${assignedMembers.length} member${assignedMembers.length === 1 ? "" : "s"}`,
+              assignedMembers,
+              memberCount: assignedMembers.length,
+              obligationType,
+              reason: first?.reason ?? null,
+              amount: first?.amount.toString() ?? null,
+              currency: first?.currency ?? "ETB",
+              dueDate: first?.dueDate.toISOString().slice(0, 10) ?? null,
+            },
+          });
+        }
+        const resourceIdsByType = new Map<string, string[]>();
+        for (const event of eventsForDisplay) {
+          if (!event.resourceType || !event.resourceId) continue;
+          resourceIdsByType.set(event.resourceType, [...(resourceIdsByType.get(event.resourceType) ?? []), event.resourceId]);
+        }
+        const names = new Map<string, string>();
+        const recordDetails = new Map<string, Record<string, unknown>>();
+        const membershipIds = resourceIdsByType.get("EDIR_MEMBERSHIP") ?? [];
+        const settingIds = resourceIdsByType.get("EDIR_CUSTOM_SETTING") ?? [];
+        const meetingIds = resourceIdsByType.get("EDIR_MEETING") ?? [];
+        const decisionIds = resourceIdsByType.get("EDIR_GOVERNANCE_DECISION") ?? [];
+        const committeeIds = resourceIdsByType.get("EDIR_COMMITTEE") ?? [];
+        const deathEventIds = resourceIdsByType.get("EDIR_DEATH_EVENT") ?? [];
+        const officeHolderIds = resourceIdsByType.get("EDIR_OFFICE_HOLDER") ?? [];
+        const benefitCaseIds = resourceIdsByType.get("EDIR_BENEFIT_CASE") ?? [];
+        const scheduleIds = resourceIdsByType.get("EDIR_CONTRIBUTION_SCHEDULE") ?? [];
+        const paymentRequestIds = resourceIdsByType.get("EDIR_PAYMENT_REQUEST") ?? [];
+        const paymentIds = resourceIdsByType.get("FINANCE_PAYMENT") ?? [];
+        const familyRelationshipIds = resourceIdsByType.get("EDIR_FAMILY_RELATIONSHIP") ?? [];
+        const familyRequestIds = resourceIdsByType.get("EDIR_FAMILY_RELATIONSHIP_REQUEST") ?? [];
+        const [members, settings, meetings, decisions, committees, deathEvents, officeHolders, benefitCases, schedules, paymentRequests, payments, familyRelationships, familyRequests] = await Promise.all([
+          membershipIds.length ? tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: { in: membershipIds } }, select: { edirMembershipId: true, memberNumber: true, currentStatus: true, memberRole: true, joinDate: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
+          settingIds.length ? tx.edirCustomSetting.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, settingId: { in: settingIds } }, select: { settingId: true, name: true, sequenceNo: true, description: true, value: true, revision: true } }) : [],
+          meetingIds.length ? tx.edirMeeting.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMeetingId: { in: meetingIds } }, select: { edirMeetingId: true, title: true, meetingType: true, scheduledAt: true, location: true, agenda: true, status: true, edirattendanceByEdirMeetingId: { select: { attendanceStatus: true, edirMembershipRef: { select: { memberNumber: true, memberRole: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } } } }) : [],
+          decisionIds.length ? tx.edirGovernanceDecision.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, governanceDecisionId: { in: decisionIds } }, select: { governanceDecisionId: true, decisionType: true, effectiveDate: true, edirMeetingRef: { select: { title: true } } } }) : [],
+          committeeIds.length ? tx.edirCommittee.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, committeeId: { in: committeeIds } }, select: { committeeId: true, name: true, status: true, effectiveFrom: true, effectiveTo: true } }) : [],
+          deathEventIds.length ? tx.edirDeathEvent.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, deathEventId: { in: deathEventIds } }, select: { deathEventId: true, dateOfDeath: true, description: true, status: true, subjectMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, eventAssistanceAssignments: { select: { activityType: true, scheduledDate: true, note: true, status: true, assignmentRole: true, membershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } } } }) : [],
+          officeHolderIds.length ? tx.edirOfficeHolderAssignment.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, officeHolderAssignmentId: { in: officeHolderIds } }, select: { officeHolderAssignmentId: true, officeCode: true, effectiveFrom: true, effectiveTo: true, committeeRef: { select: { name: true } }, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
+          benefitCaseIds.length ? tx.edirBenefitCase.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, benefitCaseId: { in: benefitCaseIds } }, select: { benefitCaseId: true, benefitType: true, eligibilityStatus: true, status: true, openedAt: true, closedAt: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }) : [],
+          scheduleIds.length ? tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, scheduleId: { in: scheduleIds } }, select: { scheduleId: true, amount: true, interval: true, customIntervalDays: true, firstDueDate: true, collectionTime: true, effectiveFrom: true, effectiveTo: true, status: true } }) : [],
+          paymentRequestIds.length ? tx.edirContributionPaymentRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, requestId: { in: paymentRequestIds } }, select: { requestId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, memberNote: true, status: true, submittedAt: true, reviewNote: true, membership: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, obligation: { select: { obligationType: true, reason: true, dueDate: true } } } }) : [],
+          paymentIds.length ? tx.financePayment.findMany({ where: { tenantId, paymentId: { in: paymentIds } }, select: { paymentId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, status: true, payerUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
+          familyRelationshipIds.length ? tx.edirRelationship.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirRelationshipId: { in: familyRelationshipIds } }, select: { edirRelationshipId: true, relationshipType: true, effectiveFrom: true, effectiveTo: true, status: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
+          familyRequestIds.length ? tx.edirFamilyRelationshipRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, requestId: { in: familyRequestIds } }, select: { requestId: true, relatedPersonName: true, relationshipType: true, effectiveFrom: true, status: true, submittedAt: true, reviewedAt: true, reviewNote: true } }) : [],
+        ]);
+        const nameOf = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null } | null) => [person?.givenName, person?.fatherName, person?.grandfatherName].filter(Boolean).join(" ");
+        const dateOnly = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null;
+        const meetingInvitees = new Map<string, { memberNumber: string; memberName: string; role: string }[]>();
+        for (const member of members) {
+          const memberName = nameOf(member.userRef);
+          names.set(member.edirMembershipId, `#${member.memberNumber} ${memberName}`.trim());
+          recordDetails.set(member.edirMembershipId, { "Member name": memberName, "Index": member.memberNumber, "Role": member.memberRole, "Status": member.currentStatus, "Joining date": dateOnly(member.joinDate) });
+        }
+        for (const setting of settings) {
+          names.set(setting.settingId, `${setting.sequenceNo} Â· ${setting.name}`);
+          recordDetails.set(setting.settingId, { "Rule number": setting.sequenceNo, "Name": setting.name, "Description": setting.description, "Rule or setting details": setting.value, "Version": setting.revision });
+        }
+        for (const meeting of meetings) {
+          names.set(meeting.edirMeetingId, meeting.title);
+          const attendance = meeting.edirattendanceByEdirMeetingId;
+          meetingInvitees.set(meeting.edirMeetingId, attendance.map((item) => ({ memberNumber: item.edirMembershipRef.memberNumber, memberName: [item.edirMembershipRef.userRef.givenName, item.edirMembershipRef.userRef.fatherName, item.edirMembershipRef.userRef.grandfatherName].filter(Boolean).join(" "), role: item.edirMembershipRef.memberRole })));
+          recordDetails.set(meeting.edirMeetingId, { "Meeting type": meeting.meetingType, "Scheduled for": meeting.scheduledAt?.toISOString() ?? null, "Location": meeting.location, "Agenda": meeting.agenda, "Status": meeting.status, "Members recorded present": attendance.filter((item) => item.attendanceStatus === "PRESENT").length, "Members recorded absent": attendance.filter((item) => item.attendanceStatus === "ABSENT").length, "Members excused": attendance.filter((item) => item.attendanceStatus === "EXCUSED").length });
+        }
+        for (const decision of decisions) {
+          names.set(decision.governanceDecisionId, `${decision.decisionType.replaceAll("_", " ")} decision`);
+          recordDetails.set(decision.governanceDecisionId, { "Decision type": decision.decisionType, "Meeting": decision.edirMeetingRef?.title ?? null, "Effective date": dateOnly(decision.effectiveDate) });
+        }
+        for (const committee of committees) {
+          names.set(committee.committeeId, committee.name);
+          recordDetails.set(committee.committeeId, { "Committee name": committee.name, "Status": committee.status, "Term starts": dateOnly(committee.effectiveFrom), "Term ends": dateOnly(committee.effectiveTo) });
+        }
+        for (const event of deathEvents) {
+          const person = event.subjectMembershipRef?.userRef ?? event.subjectUserRef;
+          const personName = nameOf(person);
+          names.set(event.deathEventId, personName ? `Event for ${personName}` : "Member event");
+          const activities = event.eventAssistanceAssignments.map((assignment) => {
+            const assignedName = nameOf(assignment.membershipRef.userRef);
+            const scheduled = assignment.scheduledDate ? assignment.scheduledDate.toISOString() : "date not set";
+            return `${assignment.activityType.toLocaleLowerCase()} for #${assignment.membershipRef.memberNumber} ${assignedName} Â· ${scheduled} Â· ${assignment.status.toLocaleLowerCase()}`;
+          });
+          recordDetails.set(event.deathEventId, { "Person affected": personName, "Member index": event.subjectMembershipRef?.memberNumber ?? null, "Date of death": dateOnly(event.dateOfDeath), "Description": event.description, "Status": event.status, "Assigned activities": activities.length ? activities.join("\n") : null });
+        }
+        for (const assignment of officeHolders) {
+          const personName = nameOf(assignment.edirMembershipRef?.userRef ?? assignment.userRef);
+          names.set(assignment.officeHolderAssignmentId, `${assignment.officeCode}${personName ? ` Â· ${personName}` : ""}`);
+          recordDetails.set(assignment.officeHolderAssignmentId, { "Office": assignment.officeCode, "Appointed member": personName, "Member index": assignment.edirMembershipRef?.memberNumber ?? null, "Committee": assignment.committeeRef?.name ?? null, "Effective from": dateOnly(assignment.effectiveFrom), "Effective to": dateOnly(assignment.effectiveTo) });
+        }
+        for (const benefitCase of benefitCases) {
+          const memberName = nameOf(benefitCase.edirMembershipRef.userRef);
+          names.set(benefitCase.benefitCaseId, `Support case for ${memberName}`);
+          recordDetails.set(benefitCase.benefitCaseId, { "Member": memberName, "Member index": benefitCase.edirMembershipRef.memberNumber, "Benefit type": benefitCase.benefitType, "Eligibility": benefitCase.eligibilityStatus, "Status": benefitCase.status, "Opened at": benefitCase.openedAt.toISOString(), "Closed at": benefitCase.closedAt?.toISOString() ?? null });
+        }
+        for (const schedule of schedules) {
+          names.set(schedule.scheduleId, `Contribution schedule Â· ${schedule.interval === "CUSTOM" ? `every ${schedule.customIntervalDays} days` : schedule.interval.toLocaleLowerCase()}`);
+          recordDetails.set(schedule.scheduleId, { "Contribution amount": `${schedule.amount.toString()} ETB`, "Collection interval": schedule.interval === "CUSTOM" ? `Every ${schedule.customIntervalDays} days` : schedule.interval.toLocaleLowerCase(), "First collection date": dateOnly(schedule.firstDueDate), "Collection time": schedule.collectionTime, "Effective from": dateOnly(schedule.effectiveFrom), "Effective to": dateOnly(schedule.effectiveTo), "Status": schedule.status });
+        }
+        for (const request of paymentRequests) {
+          const memberName = nameOf(request.membership.userRef);
+          names.set(request.requestId, `Payment request Â· #${request.membership.memberNumber} ${memberName}`);
+          recordDetails.set(request.requestId, { "Member": memberName, "Member index": request.membership.memberNumber, "Obligation": request.obligation.reason || request.obligation.obligationType, "Amount": `${request.amount.toString()} ${request.currency}`, "Payment method": request.paymentMethod, "Member-reported paid at": request.paidAt.toISOString(), "External reference": request.externalReference, "Member note": request.memberNote, "Status": request.status, "Submitted at": request.submittedAt.toISOString(), "Review note": request.reviewNote });
+        }
+        for (const payment of payments) {
+          const payerName = nameOf(payment.payerUserRef);
+          names.set(payment.paymentId, payerName ? `Payment from ${payerName}` : "Recorded payment");
+          recordDetails.set(payment.paymentId, { "Payer": payerName, "Amount": `${payment.amount.toString()} ${payment.currency}`, "Payment method": payment.paymentMethod, "Paid at": payment.paidAt.toISOString(), "External reference": payment.externalReference, "Status": payment.status });
+        }
+        for (const relationship of familyRelationships) {
+          const memberName = nameOf(relationship.edirMembershipRef.userRef);
+          const relatedName = nameOf(relationship.relatedUserRef);
+          names.set(relationship.edirRelationshipId, `${relatedName} Â· ${relationship.relationshipType.toLocaleLowerCase()}`);
+          recordDetails.set(relationship.edirRelationshipId, { "Head of household": memberName, "Member index": relationship.edirMembershipRef.memberNumber, "Related person": relatedName, "Relationship": relationship.relationshipType, "Effective from": dateOnly(relationship.effectiveFrom), "Effective to": dateOnly(relationship.effectiveTo), "Status": relationship.status });
+        }
+        for (const request of familyRequests) {
+          names.set(request.requestId, `Family request Â· ${request.relatedPersonName}`);
+          recordDetails.set(request.requestId, { "Requested family member": request.relatedPersonName, "Relationship": request.relationshipType, "Effective from": dateOnly(request.effectiveFrom), "Status": request.status, "Submitted at": request.submittedAt.toISOString(), "Reviewed at": request.reviewedAt?.toISOString() ?? null, "Review note": request.reviewNote });
+        }
+        return eventsForDisplay.map((event) => {
+          const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
+            ? event.contextJson as Record<string, unknown>
+            : {};
+          if (event.resourceType === "EDIR_GOVERNANCE_DECISION") {
+            delete details.Decision;
+            delete details.decisionText;
+          }
+          return {
+            id: event.auditEventId,
+            action: event.action,
+            resourceType: event.resourceType,
+            resourceId: event.resourceId,
+            resourceName: event.resourceId ? names.get(event.resourceId) ?? null : null,
+            occurredAt: event.occurredAt.toISOString(),
+            performedByName: typeof details.performedByName === "string" ? details.performedByName : "Administrator",
+            performedByRole: typeof details.performedByRole === "string" ? details.performedByRole : "EDIR administrator",
+            details: {
+              ...(event.resourceId ? recordDetails.get(event.resourceId) ?? {} : {}),
+              ...(event.action === "EDIR_MEETING_SCHEDULED" && event.resourceId ? { invitedMembers: meetingInvitees.get(event.resourceId) ?? [] } : {}),
+              ...details,
+              Action: event.action.replaceAll("_", " ").toLocaleLowerCase(),
+              ...(event.resourceType ? { "Record type": event.resourceType.replaceAll("_", " ").toLocaleLowerCase() } : {}),
+            },
+          };
+        });
+      },
+    );
+  }
+
   availableActions(headers: Headers, tenant: string, query: unknown) {
     const parsed = EdirValidation.AvailableActionsQuery.safeParse(query);
     if (!parsed.success) throw new BadRequestException();
@@ -156,7 +422,7 @@ export class EdirWorkspaceService {
       async (tx, actor, tenantId, now) => {
         const parsed = EdirValidation.WorkspaceCreate.safeParse(body);
         if (!parsed.success) {
-          throw new BadRequestException("EDIR and admin names must be 2–200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.");
+          throw new BadRequestException("EDIR and admin names must be 2â€“200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.");
         }
         // Transaction-local lock serializes all creation requests for this tenant.
         // A hash collision only causes extra serialization, never extra authority.

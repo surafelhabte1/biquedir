@@ -25,8 +25,9 @@ type TenantAnalytics = {
 
 const ROLE_LABEL: Record<string, string> = { TENANT_ADMIN: "Admin", CHAIRPERSON: "Chairperson", SECRETARY: "Secretary", COLLECTOR: "Collector" };
 
-function roleLabel(role: string | null) {
+function roleLabel(role: string | null, product: Product) {
   if (!role) return null;
+  if (product === "EDIR" && role === "TENANT_ADMIN") return "Secretary";
   return ROLE_LABEL[role] ?? role.charAt(0) + role.slice(1).toLowerCase();
 }
 
@@ -53,7 +54,7 @@ export function TenantGrid({ product, tenants, stats }: { product: Product; tena
         <ul className="card-grid">
           {visible.map(tenant => {
             const stat = statsById.get(tenant.tenantId);
-            const role = roleLabel(tenant.role);
+            const role = roleLabel(tenant.role, product);
             return (
               <li key={tenant.tenantId}>
                 <a className="entity-card" href={enterHref(tenant, product)}>

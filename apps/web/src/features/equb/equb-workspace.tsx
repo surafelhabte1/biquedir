@@ -101,7 +101,6 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       .finally(() => { if (active) setPending(false); });
     return () => { active = false; generation.current++; };
   }, [tenantId, workspaceId, cycleId, view]);
-  if (view === "overview") return <div className="ui-workflow equb-workspace"><EqubDemoDashboard /></div>;
   async function establish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget, invalid = workspaceFormErrors("EQUB", workspaceFormValues(new FormData(form))); setErrors(invalid);
     if (Object.keys(invalid).length) { form.querySelector<HTMLElement>(`[name="${Object.keys(invalid)[0]}"]`)?.focus(); return; }
@@ -133,6 +132,8 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       void fetchPayoutData();
     }
   }, [view, cycle?.equbCycleId, selected?.equbWorkspaceId, fetchPayoutData]);
+
+  if (view === "overview") return <div className="ui-workflow equb-workspace"><EqubDemoDashboard /></div>;
   
   // Payout handlers
   const handleSpinnerConfirm = async (position: EligiblePosition) => {

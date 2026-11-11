@@ -34,7 +34,7 @@ export function ServiceUnavailable({ message }: { message?: string } = {}) {
   );
 }
 
-export async function ContextLanding({ title, tenantName, tenantId, canSwitch, switchLabel, switchTo, children, workspaceId, cycleId, cycleName, cycleStatus, equbView, audience, pageTitle }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; canSwitch: boolean; switchLabel?: string; switchTo?: { label: string; href: string }; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleName?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; pageTitle?: string }) {
+export async function ContextLanding({ title, tenantName, tenantId, canSwitch, switchLabel, switchTo, children, workspaceId, cycleId, cycleName, cycleStatus, equbView, audience, tenantRole, pageTitle }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; canSwitch: boolean; switchLabel?: string; switchTo?: { label: string; href: string }; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleName?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; tenantRole?: string; pageTitle?: string }) {
   const navigation = title === "Platform Administration"
     ? platformNavigation
     : audience === "MEMBER"
@@ -45,7 +45,8 @@ export async function ContextLanding({ title, tenantName, tenantId, canSwitch, s
   const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(cycleId);
   const equbResolvedView: EqubView = equbView ?? "cycles";
   const sidebarContext = title === "EQUB" && cycleName ? cycleName : title;
-  const profileRole = title === "Platform Administration" ? "Platform Administrator" : `${title} ${audience === "MEMBER" ? "Member" : "Administrator"}`;
+  const edirAdminRole = tenantRole === "COLLECTOR" ? "Collector" : tenantRole === "CHAIRPERSON" ? "Chairperson" : "Secretary";
+  const profileRole = title === "Platform Administration" ? "Platform Administrator" : title === "EDIR" && audience !== "MEMBER" ? `EDIR ${edirAdminRole}` : `${title} ${audience === "MEMBER" ? "Member" : "Administrator"}`;
   const cookie = (await headers()).get("cookie") ?? "";
   const [profile, memberDashboard] = await Promise.all([
     readCurrentProfile(cookie),

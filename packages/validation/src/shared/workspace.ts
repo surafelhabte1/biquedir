@@ -24,15 +24,11 @@ export const EthiopianPhoneSchema = z
   .string()
   .trim()
   .regex(
-    /^(?:0?(?:9|7)\d{8}|(?:\+?251)[79]\d{8})$/,
-    "Use 9 or 7 followed by 8 digits, or +2519 or +2517 followed by 8 digits.",
+    /^(?:(?:09|07)\d{8}|\+251[79]\d{8})$/,
+    "Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits.",
   )
   .transform((value) => {
-    const digits = value.replace(/\D/g, "");
-    const local = digits.startsWith("251") ? digits.slice(3)
-      : digits.startsWith("0") ? digits.slice(1)
-      : digits;
-    return `+251${local}`;
+    return value.startsWith("+") ? value : `+251${value.slice(1)}`;
   });
 
 export const WorkspaceAdministratorSchema = z.strictObject({

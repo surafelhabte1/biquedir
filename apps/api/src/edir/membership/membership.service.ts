@@ -22,6 +22,7 @@ const fields = {
   userId: true,
   memberNumber: true,
   currentStatus: true,
+  memberRole: true,
   joinDate: true,
   userRef: {
     select: {
@@ -54,6 +55,7 @@ function dto(
     userId: row.userId,
     memberNumber: row.memberNumber,
     status: row.currentStatus,
+    role: row.memberRole as EdirContracts.Membership["role"],
     joinDate: row.joinDate.toISOString().slice(0, 10),
     person: row.userRef,
   };
@@ -199,7 +201,7 @@ export class EdirMembershipService {
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
           },
-          select: { edirMembershipId: true, userId: true },
+          select: editableFields,
         });
         if (!existing) throw new NotFoundException();
         await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
@@ -235,13 +237,24 @@ export class EdirMembershipService {
           }
           throw error;
         }
+        if (parsed.data.role !== undefined) {
+          const result = await tx.edirMembership.updateMany({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              edirMembershipId: existing.edirMembershipId,
+            },
+            data: { memberRole: parsed.data.role },
+          });
+          if (result.count !== 1) throw new NotFoundException();
+        }
         const updated = await tx.edirMembership.findFirst({
           where: {
             tenantId,
             edirWorkspaceId: workspace,
             edirMembershipId: existing.edirMembershipId,
           },
-          select: fields,
+          select: editableFields,
         });
         if (!updated) throw new NotFoundException();
         await audit(
@@ -251,6 +264,28 @@ export class EdirMembershipService {
           "EDIR_MEMBERSHIP",
           existing.edirMembershipId,
           "EDIR_MEMBER_INFORMATION_UPDATED",
+          {
+            Before: {
+              "Given name": existing.userRef.givenName,
+              "Father name": existing.userRef.fatherName,
+              "Grandfather name": existing.userRef.grandfatherName,
+              Role: existing.memberRole,
+              "Phone number": existing.userRef.phone,
+              Email: existing.userRef.email,
+              "Identifier type": existing.userRef.identityType,
+              "Identifier value": existing.userRef.identityValue,
+            },
+            After: {
+              "Given name": updated.userRef.givenName,
+              "Father name": updated.userRef.fatherName,
+              "Grandfather name": updated.userRef.grandfatherName,
+              Role: updated.memberRole,
+              "Phone number": updated.userRef.phone,
+              Email: updated.userRef.email,
+              "Identifier type": updated.userRef.identityType,
+              "Identifier value": updated.userRef.identityValue,
+            },
+          },
         );
         return dto(updated);
       },
@@ -484,6 +519,7 @@ export class EdirMembershipService {
               userId: person.userId,
               memberNumber: allocated.lastMemberNumber.toString(),
               currentStatus: "ACTIVE",
+              memberRole: parsed.data.role,
               joinDate,
             },
             select: fields,

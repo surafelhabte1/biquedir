@@ -12,6 +12,10 @@ function result(row: {
   return { ...fields, workspaceId: edirWorkspaceId, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
 }
 
+function auditSnapshot(row: { sequenceNo: string; name: string; description: string | null; value: string; revision: number }): Prisma.InputJsonObject {
+  return { "Rule number": row.sequenceNo, Name: row.name, Description: row.description, "Rule or setting details": row.value, Version: row.revision };
+}
+
 async function saveVersion(tx: Prisma.TransactionClient, row: {
   tenantId: string; edirWorkspaceId: string; settingId: string; revision: number;
   sequenceNo: string; name: string; description: string | null; value: string;
@@ -55,7 +59,7 @@ export class EdirCustomSettingsService {
           revision: 1, createdByUserId: actor, updatedByUserId: actor, createdAt: now, updatedAt: now,
         } });
       await saveVersion(tx, row);
-      await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", row.settingId, "EDIR_SETTING_CREATED");
+      await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", row.settingId, "EDIR_SETTING_CREATED", { After: auditSnapshot(row) });
       return result(row);
     });
   }
@@ -81,7 +85,7 @@ export class EdirCustomSettingsService {
         versionNo: row.revision, sequenceNo: row.sequenceNo, name: row.name,
         description: row.description, value: row.value, changedByUserId: actor, createdAt: row.updatedAt,
       })) });
-      for (const row of created) await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", row.settingId, "EDIR_SETTING_CREATED");
+      for (const row of created) await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", row.settingId, "EDIR_SETTING_CREATED", { After: auditSnapshot(row) });
       return { created: created.length, rules: created.map(result) };
     });
   }
@@ -93,6 +97,8 @@ export class EdirCustomSettingsService {
       if (!parsed.success) throw new BadRequestException("The setting fields or revision are invalid. Refresh and try again.");
       await ownedWorkspace(tx, tenantId, workspace);
       const { revision, ...data } = parsed.data;
+      const before = await tx.edirCustomSetting.findFirst({ where: { tenantId, edirWorkspaceId: workspace, settingId }, select: { sequenceNo: true, name: true, description: true, value: true, revision: true } });
+      if (!before) throw new NotFoundException();
       const changed = await tx.edirCustomSetting.updateMany({
           where: { tenantId, edirWorkspaceId: workspace, settingId, revision },
           data: { ...data, description: data.description || null, revision: { increment: 1 }, updatedByUserId: actor, updatedAt: now },
@@ -104,7 +110,7 @@ export class EdirCustomSettingsService {
       }
       const row = await tx.edirCustomSetting.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, settingId } });
       await saveVersion(tx, row);
-      await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", row.settingId, "EDIR_SETTING_UPDATED");
+      await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", row.settingId, "EDIR_SETTING_UPDATED", { Before: auditSnapshot(before), After: auditSnapshot(row) });
       return result(row);
     });
   }
@@ -138,13 +144,19 @@ export class EdirCustomSettingsService {
       if (!SharedValidation.UuidSchema.safeParse(settingId).success) throw new BadRequestException();
       const revision = typeof body === "object" && body !== null && "revision" in body ? (body as { revision: unknown }).revision : undefined;
       if (!Number.isSafeInteger(revision) || Number(revision) < 1) throw new BadRequestException("A current setting revision is required.");
+      const before = await tx.edirCustomSetting.findFirst({ where: { tenantId, edirWorkspaceId: workspace, settingId, revision: Number(revision) } });
+      if (!before) {
+        const exists = await tx.edirCustomSetting.count({ where: { tenantId, edirWorkspaceId: workspace, settingId } });
+        if (!exists) throw new NotFoundException();
+        throw new ConflictException("This rule or setting changed elsewhere. Refresh before deleting.");
+      }
       const deleted = await tx.edirCustomSetting.deleteMany({ where: { tenantId, edirWorkspaceId: workspace, settingId, revision: Number(revision) } });
       if (!deleted.count) {
         const exists = await tx.edirCustomSetting.count({ where: { tenantId, edirWorkspaceId: workspace, settingId } });
         if (!exists) throw new NotFoundException();
         throw new ConflictException("This rule or setting changed elsewhere. Refresh before deleting.");
       }
-      await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", settingId, "EDIR_SETTING_DELETED");
+      await audit(tx, tenantId, actor, "EDIR_CUSTOM_SETTING", settingId, "EDIR_SETTING_DELETED", { Before: auditSnapshot(before) });
       return { settingId, deleted: true };
     });
   }
