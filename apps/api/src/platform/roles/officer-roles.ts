@@ -1,0 +1,134 @@
+import { ConflictException, ForbiddenException } from "@nestjs/common";
+import type { TenantTransaction } from "@biquedir/database";
+
+/**
+ * Offices belong to the organization, not to one product: the same chairperson,
+ * secretary and collector serve its EDIR and its EQUB. The rules lived inside the
+ * EQUB service, which left EDIR with no way to appoint anyone at all.
+ *
+ * There is no separate administrator: the secretary is the organization's
+ * technical officer and is the one who sets the other two up.
+ */
+export const OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
+
+export type OfficerRole = (typeof OFFICER_ROLES)[number];
+
+export function isOfficerRole(value: string | null | undefined): value is OfficerRole {
+  return OFFICER_ROLES.includes((value ?? "").trim().toUpperCase() as OfficerRole);
+}
+
+/**
+ * An office may only be changed by one of the other two officers. Nobody may
+ * appoint or remove themselves from their own office, so a holder can neither
+ * entrench themselves nor resign the duty unilaterally.
+ */
+async function assertMayChangeOffice(
+  tx: TenantTransaction,
+  tenant: string,
+  actor: string,
+  targetRole: string,
+  targetUserId: string,
+) {
+  const held = await tx.$queryRaw<Array<{ roleCode: string }>>`
+    SELECT r.role_code AS "roleCode"
+      FROM platform.role_assignment ra
+      JOIN platform.role r ON r.role_id = ra.role_id
+     WHERE ra.tenant_id = ${tenant}::uuid AND ra.user_id = ${actor}::uuid
+       AND r.role_code = ANY(${[...OFFICER_ROLES]}::text[])
+       AND ra.effective_from <= NOW()
+       AND (ra.effective_to IS NULL OR ra.effective_to > NOW())`;
+  const mine = new Set(held.map((row) => row.roleCode.toUpperCase()));
+  if (!mine.size)
+    throw new ForbiddenException("Only the chairperson, secretary or collector can change who holds an office.");
+  if (actor === targetUserId)
+    throw new ForbiddenException("An officer cannot change their own office; one of the other two must do it.");
+  if (mine.has(targetRole))
+    throw new ForbiddenException(`The ${targetRole.toLowerCase()} cannot appoint or remove another ${targetRole.toLowerCase()}.`);
+}
+
+/**
+ * Puts a member in an office, or takes them out of one. An office hangs off the
+ * member's access to this organization and role_assignment.user_id cannot be
+ * null, so a member with no access genuinely cannot hold one: that is reported
+ * rather than passed over. Only officer assignments are touched, so a membership
+ * role such as EQUB_MEMBER survives being made secretary.
+ */
+export async function setOfficerRole(
+  tx: TenantTransaction,
+  tenant: string,
+  actor: string,
+  userId: string,
+  role: string | null,
+) {
+  const wanted = (role ?? "").trim().toUpperCase();
+  const wantsOffice = isOfficerRole(wanted);
+  const now = new Date();
+
+  const access = await tx.platformTenantAccess.findFirst({
+    where: { tenantId: tenant, userId, accessStatus: "ACTIVE" },
+    select: { tenantAccessId: true, userId: true },
+  });
+  if (!access) {
+    if (!wantsOffice) return;
+    throw new ConflictException(
+      "This member has no account in this organization yet, so they cannot hold a role. Give them access first.",
+    );
+  }
+
+  const officerRoles = await tx.platformRole.findMany({
+    where: { tenantId: tenant, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
+    select: { roleId: true, roleCode: true },
+  });
+  const target = wantsOffice
+    ? officerRoles.find((row) => row.roleCode.toUpperCase() === wanted)
+    : undefined;
+  if (wantsOffice && !target)
+    throw new ConflictException(`This organization has no ${wanted.toLowerCase()} role configured.`);
+
+  const held = await tx.platformRoleAssignment.findMany({
+    where: {
+      tenantId: tenant,
+      tenantAccessId: access.tenantAccessId,
+      roleId: { in: officerRoles.map((row) => row.roleId) },
+      effectiveFrom: { lte: now },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+    },
+    select: { roleAssignmentId: true, roleId: true },
+  });
+  if (target && held.some((row) => row.roleId === target.roleId)) return;
+
+  // Nothing is changing unless an office is being given or taken away.
+  const losing = officerRoles.filter((row) => held.some((h) => h.roleId === row.roleId));
+  if (target) await assertMayChangeOffice(tx, tenant, actor, target.roleCode.toUpperCase(), userId);
+  for (const row of losing)
+    await assertMayChangeOffice(tx, tenant, actor, row.roleCode.toUpperCase(), userId);
+
+  // One office at a time, so an earlier one is ended rather than left running.
+  for (const row of held) {
+    await tx.platformRoleAssignment.update({
+      where: { roleAssignmentId: row.roleAssignmentId },
+      data: { effectiveTo: now },
+    });
+  }
+  if (target) {
+    await tx.platformRoleAssignment.create({
+      data: {
+        tenantId: tenant,
+        userId: access.userId,
+        tenantAccessId: access.tenantAccessId,
+        roleId: target.roleId,
+        assignedByUserId: actor,
+      },
+    });
+  }
+}
+
+/** Splits a written full name into the three parts an account stores. */
+export function splitFullName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  return {
+    givenName: parts[0] ?? "",
+    fatherName: parts[1] ?? null,
+    grandfatherName: parts.slice(2).join(" ") || null,
+  };
+}

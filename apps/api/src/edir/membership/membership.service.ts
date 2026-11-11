@@ -15,6 +15,7 @@ import {
   effectiveRules,
   assertRegistrationRules,
 } from "../rules/registration-rules.js";
+import { setOfficerRole } from "../../platform/roles/officer-roles.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -219,7 +220,7 @@ export class EdirMembershipService {
         }
         try {
           const result = await tx.platformUserAccount.updateMany({
-            where: { tenantId, userId: existing.userId },
+            where: { userId: existing.userId },
             data,
           });
           if (result.count !== 1) throw new NotFoundException();
@@ -422,7 +423,9 @@ export class EdirMembershipService {
         const ws = await ownedWorkspace(tx, tenantId, workspace);
         if (ws.status !== "ACTIVE")
           throw new ConflictException("Workspace is not operational.");
-        const joinDate = new Date(`${parsed.data.joinDate}T00:00:00.000Z`);
+        const joinDate = parsed.data.joinDate
+          ? new Date(`${parsed.data.joinDate}T00:00:00.000Z`)
+          : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
         if (joinDate > now)
           throw new BadRequestException(
             "Joining date cannot be in the future.",
@@ -441,7 +444,10 @@ export class EdirMembershipService {
         assertRegistrationRules(currentRule.rulePayload);
         assertRegistrationRules(joiningRule.rulePayload);
         const person = await tx.platformUserAccount.findFirst({
-          where: { tenantId, userId: parsed.data.userId },
+          where: {
+            userId: parsed.data.userId,
+            platformtenantaccessByUserId: { some: { tenantId, accessStatus: "ACTIVE" } },
+          },
         });
         if (!person) throw new NotFoundException();
         if (person.accountStatus !== "ACTIVE")
@@ -501,6 +507,11 @@ export class EdirMembershipService {
             changedByUserId: actor,
           },
         });
+        // An office belongs to the organization, so it is set here the same way
+        // the EQUB side sets it rather than being an EQUB-only capability.
+        if (parsed.data.role !== undefined) {
+          await setOfficerRole(tx, tenantId, actor, parsed.data.userId, parsed.data.role);
+        }
         await audit(
           tx,
           tenantId,

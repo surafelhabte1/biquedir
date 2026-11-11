@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   BadRequestException, ForbiddenException, UnauthorizedException,
 } from "@nestjs/common";
@@ -71,17 +72,39 @@ export class MemberResolveService {
             SELECT * FROM platform.resolve_member_by_phone(${parsed.data}, ${resolved.tenant.tenantId}::uuid)`;
           const row = rows[0];
           if (!row) return { status: "NEW", phone: parsed.data } satisfies MemberResolution;
+          const identity = {
+            userId: row.user_id,
+            givenName: row.given_name,
+            fatherName: row.father_name,
+            grandfatherName: row.grandfather_name,
+            phone: row.phone,
+            alternatePhone: row.alternate_phone,
+            email: row.email,
+          };
+
+          // Reading someone's identity is worth a record of its own, since the
+          // lookup is the one way past the account table's row policy.
+          await tx.auditAuditEvent.create({
+            data: {
+              tenantId: resolved.tenant.tenantId,
+              actorUserId: resolved.tenant.userId,
+              effectiveActorUserId: resolved.tenant.userId,
+              domain: product,
+              resourceType: "PLATFORM_USER_ACCOUNT",
+              resourceId: row.user_id,
+              action: "MEMBER_RESOLVED_BY_PHONE",
+              correlationId: randomUUID(),
+              contextJson: { phone: parsed.data, inTenant: row.in_tenant },
+            },
+          });
+
           if (!row.in_tenant) {
-            // The account exists in another organization. Its owner's details
-            // belong to that organization, so only the link is offered here.
+            // Known to the platform but not to this organization: adding them
+            // links the same account rather than making a second one.
             return {
               status: "ACCOUNT_ELSEWHERE",
               phone: parsed.data,
-              user: {
-                userId: row.user_id,
-                givenName: null, fatherName: null, grandfatherName: null,
-                phone: null, alternatePhone: null, email: null,
-              },
+              user: identity,
             } satisfies MemberResolution;
           }
           // The workspace or cycle they would be added to, if one was named.
@@ -122,15 +145,7 @@ export class MemberResolveService {
             phone: parsed.data,
             alreadyEnrolled,
             enrolledLabel,
-            user: {
-              userId: row.user_id,
-              givenName: row.given_name,
-              fatherName: row.father_name,
-              grandfatherName: row.grandfather_name,
-              phone: row.phone,
-              alternatePhone: row.alternate_phone,
-              email: row.email,
-            },
+            user: identity,
           } satisfies MemberResolution;
         });
       } catch (error) {
