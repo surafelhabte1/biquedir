@@ -4,6 +4,7 @@ export interface MemberWorkflowState {
   /** The number the officer typed, and what it turned out to be. */
   phone: string;
   resolvedUserId: string | null;
+  resolvedName: string | null;
   person: PersonCandidate | null;
   candidates: PersonCandidate[];
   searched: boolean;
@@ -15,6 +16,7 @@ export const initialMemberWorkflow: MemberWorkflowState = {
   step: "phone",
   phone: "",
   resolvedUserId: null,
+  resolvedName: null,
   person: null,
   candidates: [],
   searched: false,
@@ -26,7 +28,8 @@ export type MemberWorkflowEvent =
   | { type: "searchResults"; candidates: PersonCandidate[]; hasMore: boolean }
   | { type: "create" }
   | { type: "resolvedNew"; phone: string }
-  | { type: "resolvedExisting"; phone: string; userId: string }
+  | { type: "resolvedExisting"; phone: string; userId: string; name: string | null }
+  | { type: "joinDate"; joinDate: string }
   | { type: "select"; person: PersonCandidate; joinDate?: string }
   | { type: "role"; role: MemberWorkflowState["role"] }
   | { type: "back" };
@@ -49,13 +52,16 @@ export function memberWorkflow(
       return { ...state, step: "create", phone: event.phone, resolvedUserId: null, person: null };
     case "resolvedExisting":
       // The account already exists; only the joining date is still needed.
-      return { ...state, step: "registration", phone: event.phone, resolvedUserId: event.userId, person: null };
+      return { ...state, step: "registration", phone: event.phone,
+        resolvedUserId: event.userId, resolvedName: event.name, person: null };
+    case "joinDate":
+      return { ...state, joinDate: event.joinDate };
     case "select":
       return { ...state, step: "registration", person: event.person, joinDate: event.joinDate ?? state.joinDate };
     case "role":
       return { ...state, role: event.role };
     case "back":
-      return { ...state, step: "phone", person: null, resolvedUserId: null };
+      return { ...state, step: "phone", person: null, resolvedUserId: null, resolvedName: null };
   }
 }
 export function canStartRegistration(

@@ -114,7 +114,10 @@ async function personForFamilyName(
     if (matches[0]!.status !== "ACTIVE")
       throw new ConflictException("The person with this name is inactive. Ask your administrator to review the person record.");
     const existing = await tx.platformUserAccount.findFirst({
-      where: { tenantId, userId: matches[0]!.user_id },
+      where: {
+        userId: matches[0]!.user_id,
+        platformtenantaccessByUserId: { some: { tenantId, accessStatus: "ACTIVE" } },
+      },
     });
     if (!existing) throw new NotFoundException();
     return existing;
@@ -306,7 +309,13 @@ export class EdirFamilyService {
           );
         const effectiveFrom = inputDate(parsed.data.effectiveFrom, now);
         const person = "relatedUserId" in parsed.data
-          ? await tx.platformUserAccount.findFirst({ where: { tenantId, userId: parsed.data.relatedUserId } })
+          // The account is global; belonging to this organization is an access row.
+          ? await tx.platformUserAccount.findFirst({
+              where: {
+                userId: parsed.data.relatedUserId,
+                platformtenantaccessByUserId: { some: { tenantId, accessStatus: "ACTIVE" } },
+              },
+            })
           : await personForFamilyName(tx, tenantId, workspace, actor, parsed.data.relatedPersonName, now, context);
         if (!person) throw new NotFoundException();
         if (person.userId === owner.userId)

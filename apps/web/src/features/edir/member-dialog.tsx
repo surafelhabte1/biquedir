@@ -91,7 +91,13 @@ export function MemberDialog({
         return;
       }
       if (body.status === "NEW") dispatch({ type: "resolvedNew", phone: body.phone });
-      else dispatch({ type: "resolvedExisting", phone: body.phone, userId: body.user.userId });
+      else dispatch({
+        type: "resolvedExisting",
+        phone: body.phone,
+        userId: body.user.userId,
+        name: [body.user.givenName, body.user.fatherName, body.user.grandfatherName]
+          .filter(Boolean).join(" ") || null,
+      });
     } catch {
       setError("We couldn't check that number.");
     } finally {
@@ -275,22 +281,24 @@ export function MemberDialog({
             const f = validated(e);
             if (!f) return;
             if (!onPersonSelected) {
+              const text = (key: string) => {
+                const value = String(f.get(key) ?? "").trim();
+                return value === "" ? undefined : value;
+              };
               const parsed = EdirValidation.MemberRegistrationCreate.safeParse({
-                givenName: f.get("givenName"),
-                fatherName: f.get("fatherName"),
-                grandfatherName: f.get("grandfatherName"),
+                name: f.get("name"),
                 phone: f.get("phone"),
-                identityType: f.get("identityType"),
-                identityValue: f.get("identityValue"),
-                joinDate: f.get("joinDate"),
-                role: f.get("memberRole"),
+                alternatePhone: text("alternatePhone"),
+                identityType: text("identityType"),
+                identityValue: text("identityValue"),
+                role: text("role"),
               });
               if (!parsed.success) {
                 const nextErrors: Record<string, string> = {};
                 for (const issue of parsed.error.issues) {
                   const key = issue.path[0];
                   if (typeof key === "string") {
-                    const fieldId = key === "joinDate" ? "joining-date" : `person-${key}`;
+                    const fieldId = `person-${key}`;
                     nextErrors[fieldId] ??= issue.message;
                   }
                 }
@@ -298,35 +306,33 @@ export function MemberDialog({
                 return;
               }
               setErrors({});
-              const { joinDate, role, ...personInput } = parsed.data;
+              const { role, ...personInput } = parsed.data;
               void run("memberPerson", personInput, async (value) => {
                 const person = value as PersonIdentity;
+                // Registering records today; a joining date is only for members
+                // carried over from an existing register.
                 const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
                   userId: person.userId,
-                  joinDate,
-                  role,
+                  ...(role && role !== "Member" ? { role } : {}),
                 });
                 if (registration.ok) {
                   onAdded?.(registration.value as EdirContracts.Membership);
                 } else if (/already has a membership/i.test(registration.message)) {
                   onAlreadyRegistered?.();
                 } else {
-                  dispatch({ type: "select", person, joinDate });
+                  dispatch({ type: "select", person });
                   setError(registration.message);
                 }
               });
               return;
             }
             const input: Record<string, string> = {};
-            for (const key of [
-              "givenName",
-              "fatherName",
-              "grandfatherName",
-              "phone",
-              "email",
-              "identityType",
-              "identityValue",
-            ]) {
+            // One written name, split the way an account stores it.
+            const parts = String(f.get("name") ?? "").trim().split(/\s+/).filter(Boolean);
+            if (parts[0]) input.givenName = parts[0];
+            if (parts[1]) input.fatherName = parts[1];
+            if (parts.length > 2) input.grandfatherName = parts.slice(2).join(" ");
+            for (const key of ["phone", "alternatePhone", "identityType", "identityValue"]) {
               const value = String(f.get(key) ?? "").trim();
               if (value) input[key] = value;
             }
@@ -347,117 +353,56 @@ export function MemberDialog({
           {onPersonSelected && <p className="ui-help">
             Record their details, then establish the relationship.
           </p>}
-          <h3>Name</h3>
-          <div className="ui-form-grid ui-form-grid--three">
-            {[
-              ["givenName", "Given name"],
-              ["fatherName", "Father name"],
-              ["grandfatherName", "Grandfather name"],
-            ].map(([key, label]) => (
-              <Field
-                key={key}
-                id={`person-${key}`}
-                label={label}
-              required={!onPersonSelected || key === "givenName"}
-              optional={onPersonSelected && key !== "givenName"}
-                error={errors[`person-${key}`]}
-              >
-                <Input
-                  name={key}
-                  required={!onPersonSelected || key === "givenName"}
-                  maxLength={200}
-                  minLength={2}
-                  disabled={busy}
-                  autoFocus={key === "givenName"}
-                  autoComplete="off"
-                />
-              </Field>
-            ))}
-          </div>
-          <h3>Contact</h3>
-          <div className="ui-form-grid">
-            <Field
-              id="person-phone"
-              label="Phone"
-              required={!onPersonSelected}
-              optional={!!onPersonSelected}
-              error={errors["person-phone"]}
-              className={onPersonSelected ? undefined : "ui-form-grid__full"}
-            >
-              <Input name="phone" type="tel" required={!onPersonSelected} maxLength={64}
-                defaultValue={state.phone} disabled={busy} />
-            </Field>
-            {onPersonSelected && <Field
-              id="person-email"
-              label="Email"
-              optional
-              error={errors["person-email"]}
-            >
-              <Input
-                name="email"
-                type="email"
-                maxLength={254}
-                disabled={busy}
-              />
-            </Field>}
-          </div>
-          <h3>Identifier</h3>
-          <div className="ui-form-grid">
-            <Field
-              id="person-identityType"
-              label="Identifier type"
-              required={!onPersonSelected}
-              optional={!!onPersonSelected}
-              error={errors["person-identityType"]}
-            >
-              {onPersonSelected ? <Input name="identityType" maxLength={100} disabled={busy} /> : <Select name="identityType" required defaultValue="" disabled={busy}>
-                <option value="" disabled>Select identifier type</option>
-                {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
-              </Select>}
-            </Field>
-            <Field
-              id="person-identityValue"
-              label="Identifier value"
-              required={!onPersonSelected}
-              optional={!!onPersonSelected}
-              error={errors["person-identityValue"]}
-            >
-              <Input name="identityValue" required={!onPersonSelected} minLength={1} maxLength={200} disabled={busy} />
-            </Field>
-          </div>
+          <Field required id="person-name" label="Full name" error={errors["person-name"]}>
+            <Input
+              name="name"
+              placeholder="Dawit Bekele Tadesse"
+              required
+              minLength={2}
+              maxLength={200}
+              disabled={busy}
+              autoFocus
+              autoComplete="off"
+            />
+          </Field>
+          <Field
+            id="person-phone"
+            label="Phone number"
+            required={!onPersonSelected}
+            optional={!!onPersonSelected}
+            error={errors["person-phone"]}
+          >
+            <Input name="phone" type="tel" placeholder="+251911223344"
+              required={!onPersonSelected} maxLength={64}
+              defaultValue={state.phone} disabled={busy} />
+          </Field>
+          <Field id="person-alternatePhone" label="Additional phone number" optional
+            error={errors["person-alternatePhone"]}>
+            <Input name="alternatePhone" type="tel" maxLength={64} disabled={busy} />
+          </Field>
           {!onPersonSelected && (
-            <>
-              <h3>Membership</h3>
-              <div className="ui-form-grid">
-                <Field id="member-role" label="Member role" required className="ui-form-grid__full">
-                  <Select name="memberRole" defaultValue="MEMBER" disabled={busy}>
-                    <option value="SECRETARY">Secretary</option>
-                    <option value="COLLECTOR">Collector</option>
-                    <option value="CHAIRPERSON">Chairperson</option>
-                    <option value="MEMBER">Member</option>
-                  </Select>
-                </Field>
-                <Field
-                  id="joining-date"
-                  label="Joining date"
-                  required
-                  error={errors["joining-date"]}
-                  hint="Choose today or an earlier date on or after the active EDIR registration date."
-                  className="ui-form-grid__full"
-                >
-                  <Input
-                    name="joinDate"
-                    type="date"
-                    required
-                    max={today}
-                    min={workspace.rule?.effectiveFrom.slice(0, 10)}
-                    defaultValue={today}
-                    disabled={busy}
-                  />
-                </Field>
-              </div>
-            </>
+            <Field id="person-role" label="Role">
+              <Select name="role" defaultValue="Member" disabled={busy}>
+                <option value="Member">Member</option>
+                <option value="Collector">Collector</option>
+                <option value="Secretary">Secretary</option>
+                <option value="Chairperson">Chairperson</option>
+              </Select>
+            </Field>
           )}
+          <div className="ui-form-grid">
+            <Field id="person-identityType" label="Identifier type" optional
+              error={errors["person-identityType"]}>
+              <Select name="identityType" defaultValue="" disabled={busy}>
+                <option value="">None</option>
+                {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
+              </Select>
+            </Field>
+            <Field id="person-identityValue" label="Identifier value" optional
+              error={errors["person-identityValue"]}>
+              <Input name="identityValue" minLength={1} maxLength={200} disabled={busy} />
+            </Field>
+          </div>
           <div className="ui-dialog-footer">
             {onPersonSelected && <Button variant="ghost" disabled={busy} onClick={createOnly ? onClose : back}>
               {createOnly ? "Cancel" : "Back to search"}
@@ -473,27 +418,27 @@ export function MemberDialog({
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
+            setErrors({});
             void run("register", {
               userId: state.person?.userId ?? state.resolvedUserId!,
-              joinDate: state.joinDate,
-              role: state.role,
             }, (value) => onAdded?.(value as EdirContracts.Membership));
           }}
         >
           <div className="ui-selected-person">
             <div>
               <p className="ui-eyebrow">Member</p>
-              {/* A member resolved by number may belong to another organization,
-                  whose record this one cannot read, so the number stands for them. */}
-              <strong>{state.person ? personName(state.person) : state.phone}</strong>
+              <strong>{state.person ? personName(state.person) : state.resolvedName ?? state.phone}</strong>
               {!state.person && (
-                <p className="ui-help">This number already has an account; adding them links it.</p>
+                <p className="ui-help">
+                  {state.phone} already has an account. Adding them keeps that one
+                  account rather than making a second.
+                </p>
               )}
             </div>
           </div>
           <dl className="ui-config-grid">
-            <div><dt>Joining date</dt><dd>{formatDate(state.joinDate)}</dd></div>
             <div><dt>Member number</dt><dd>Assigned automatically on registration</dd></div>
+            <div><dt>Joining date</dt><dd>Today</dd></div>
           </dl>
           <Field id="register-member-role" label="Member role" required>
             <Select value={state.role} disabled={busy} onChange={(event) => dispatch({ type: "role", role: event.target.value as typeof state.role })}>
@@ -505,8 +450,9 @@ export function MemberDialog({
           </Field>
           <p className="ui-help">Secretary, Collector, and Chairperson receive EDIR administrator access.</p>
           <div className="ui-dialog-footer">
+            <Button type="button" variant="secondary" disabled={busy} onClick={back}>Back</Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Adding..." : "Retry registration"}
+              {busy ? "Adding..." : "Register membership"}
             </Button>
           </div>
         </form>
