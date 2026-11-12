@@ -13,6 +13,7 @@ import {
   ownedWorkspace,
   audit,
 } from "../workspace/edir-operation.js";
+import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 
 const fields = {
   edirRelationshipId: true,
@@ -300,6 +301,11 @@ export class EdirFamilyService {
           membership,
           true,
         );
+        if (parsed.data.relationshipType.startsWith("CUSTOM_SUPPORT:")) {
+          const customSupportId = parsed.data.relationshipType.slice("CUSTOM_SUPPORT:".length);
+          if (!currentEdirFinancialAmountSettings(ws.profileJson).customSupportAmounts.some((item) => item.id === customSupportId))
+            throw new BadRequestException("Choose a custom family relationship configured in EDIR Amount settings.");
+        }
         if (ws.status !== "ACTIVE" || owner.currentStatus !== "ACTIVE")
           throw new ConflictException(
             "Membership is not open for family registration.",
@@ -454,6 +460,13 @@ export class EdirFamilyService {
         },
         select: { requestId: true, status: true, reviewedAt: true, reviewNote: true },
       });
+      const householdHead = await tx.platformUserAccount.findFirst({
+        where: { userId: owner.userId },
+        select: { givenName: true, fatherName: true, grandfatherName: true },
+      });
+      const householdHeadName = householdHead
+        ? [householdHead.givenName, householdHead.fatherName, householdHead.grandfatherName].filter(Boolean).join(" ")
+        : null;
       await audit(
         tx,
         tenantId,
@@ -461,6 +474,12 @@ export class EdirFamilyService {
         "EDIR_FAMILY_RELATIONSHIP_REQUEST",
         requestId,
         parsed.data.decision === "APPROVED" ? "EDIR_FAMILY_REQUEST_APPROVED" : "EDIR_FAMILY_REQUEST_REJECTED",
+        {
+          "Household head": householdHeadName,
+          "Member index": owner.memberNumber,
+          "Requested family member": request.relatedPersonName,
+          Relationship: request.relationshipType,
+        },
       );
       return { requestId: updated.requestId, status: updated.status, reviewedAt: updated.reviewedAt?.toISOString() ?? null, reviewNote: updated.reviewNote };
     });

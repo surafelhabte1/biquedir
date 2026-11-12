@@ -38,9 +38,42 @@ export const ContributionSchedule = z.strictObject({
     context.addIssue({ code: "custom", path: ["firstDueDate"], message: "The first payment date cannot be before the schedule effective date." });
   }
 });
+const amountMap = <T extends string>(keys: readonly T[]) => z.strictObject(Object.fromEntries(keys.map((key) => [key, positiveMoney])) as Record<T, typeof positiveMoney>);
+export const EdirFixedAmountSettings = z.strictObject({
+  contributionAmount: positiveMoney,
+  obligationAmounts: amountMap(["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"] as const),
+  penaltyAmounts: amountMap(["RULE_VIOLATION", "MEETING_ABSENCE", "LATE_CONTRIBUTION", "OTHER"] as const),
+  supportAmounts: amountMap(["HEAD_OF_HOUSEHOLD", "SPOUSE", "CHILD", "FATHER", "MOTHER"] as const),
+  customObligationAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100)
+    .refine(items => new Set(items.map(item => item.id)).size === items.length, "Custom obligation type IDs must be unique."),
+  customPenaltyAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100)
+    .refine(items => new Set(items.map(item => item.id)).size === items.length, "Custom penalty type IDs must be unique."),
+  customSupportAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100)
+    .refine(items => new Set(items.map(item => item.id)).size === items.length, "Custom support relationship IDs must be unique."),
+});
+export const EdirFixedAmountSettingsSectionUpdate = z.discriminatedUnion("section", [
+  z.strictObject({ section: z.literal("contribution"), contributionAmount: positiveMoney }),
+  z.strictObject({
+    section: z.literal("obligations"),
+    obligationAmounts: amountMap(["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"] as const),
+    customObligationAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100),
+  }),
+  z.strictObject({
+    section: z.literal("penalties"),
+    penaltyAmounts: amountMap(["RULE_VIOLATION", "MEETING_ABSENCE", "LATE_CONTRIBUTION", "OTHER"] as const),
+    customPenaltyAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100),
+  }),
+  z.strictObject({
+    section: z.literal("support"),
+    supportAmounts: amountMap(["HEAD_OF_HOUSEHOLD", "SPOUSE", "CHILD", "FATHER", "MOTHER"] as const),
+    customSupportAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100),
+  }),
+]);
 export const OneOffObligationCreate = z.strictObject({
   membershipIds: z.array(z.uuid()).min(1).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
   type: z.enum(["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"]),
+  customAmountId: z.uuid().optional(),
+  customAmountGroup: z.enum(["OBLIGATION", "PENALTY"]).optional(),
   reason: z.string().trim().min(3).max(1000).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
   amount: positiveMoney,
   currency: z.literal("ETB").default("ETB"),
@@ -119,8 +152,52 @@ export const PaymentRequestReview = z.strictObject({
   decision: z.enum(["APPROVED", "REJECTED"]),
   reviewNote: z.string().trim().max(1000).optional().default(""),
 });
+export const BenefitDeathEventCreate = z.strictObject({
+  membershipId: z.uuid(),
+  subjectUserId: z.uuid(),
+  dateOfDeath: z.iso.date().refine(value => value <= new Date().toISOString().slice(0, 10), "Date of death must be today or earlier."),
+  description: optionalText(2000),
+});
+export const BenefitSupportCreate = z.strictObject({
+  amount: positiveMoney,
+  customSupportAmountId: z.uuid().optional(),
+  currency: z.literal("ETB").default("ETB"),
+  note: optionalText(1000),
+});
+export const BenefitActivityTypes = ["COOKING", "SERVING", "CLEANUP", "TRANSPORT", "SETUP", "OTHER"] as const;
+export const BenefitAssistanceCreate = z.strictObject({
+  assignments: z.array(z.strictObject({
+    membershipId: z.uuid(),
+    role: z.enum(["COORDINATOR", "MEMBER"]),
+  })).min(1).max(20000).refine(rows => new Set(rows.map(row => row.membershipId)).size === rows.length, "Each member can be assigned only once."),
+  activityType: z.enum(BenefitActivityTypes),
+  scheduledDate: z.iso.datetime({ offset: true }),
+  note: optionalText(500),
+}).superRefine((value, context) => {
+  if (value.activityType === "OTHER" && !value.note) {
+    context.addIssue({ code: "custom", path: ["note"], message: "Describe the other activity." });
+  }
+});
+export const FinancialEntryCreate = z.strictObject({
+  direction: z.enum(["INCOME", "EXPENSE"]),
+  category: z.enum(["DONATION", "GRANT", "OTHER_INCOME", "BENEFIT_SUPPORT", "MEETING", "OPERATIONS", "OTHER_EXPENSE"]),
+  paymentMethod: z.enum(["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"]),
+  evidenceFileId: z.uuid().optional().nullable(),
+  description: z.string().trim().min(2).max(500).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
+  amount: positiveMoney,
+  occurredAt: z.iso.datetime({ offset: true }),
+  reference: z.string().trim().max(200).optional().default(""),
+}).superRefine((entry, context) => {
+  const incomeCategories = ["DONATION", "GRANT", "OTHER_INCOME"];
+  if ((entry.direction === "INCOME") !== incomeCategories.includes(entry.category)) {
+    context.addIssue({ code: "custom", path: ["category"], message: "Choose a category that matches the transaction direction." });
+  }
+  if (entry.paymentMethod !== "CASH" && !entry.evidenceFileId) {
+    context.addIssue({ code: "custom", path: ["evidenceFileId"], message: "Upload a document for non-cash transactions." });
+  }
+});
 export const CustomSetting = z.strictObject({
-  sequenceNo: z.string().transform(value => value.normalize("NFC").replace(/\p{Cf}/gu, "").replace(/[‐‑‒–—−]/g, "-").trim()).refine(value => [...value].length > 0 && [...value].length <= 32 && /^[\p{L}\p{M}\p{N}\u1200-\u137F]+(?:-[\p{L}\p{M}\p{N}\u1200-\u137F]+)*$/u.test(value)).transform(value => value.toUpperCase()),
+  sequenceNo: z.string().transform(value => value.normalize("NFC").replace(/\p{Cf}/gu, "").replace(/[\u00AD\u2010-\u2015\u2212-]/g, "-").trim()).refine(value => [...value].length > 0 && [...value].length <= 32 && /^[\p{L}\p{M}\p{N}\u1200-\u137F]+(?:-[\p{L}\p{M}\p{N}\u1200-\u137F]+)*$/u.test(value)).transform(value => value.toUpperCase()),
   name: z.string().trim().min(2).max(160).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
   description: z.string().trim().max(1000).refine(v => !/[\u0000-\u001f\u007f]/.test(v)).optional().default(""),
   value: z.string().trim().min(1).max(5000).refine(v => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)),
@@ -167,7 +244,7 @@ export const MembershipUpdate = z.strictObject({
 export const MembershipList = z.strictObject({ limit: z.coerce.number().int().min(1).max(20).default(20), after: z.uuid().optional() });
 export const AvailableActionsQuery = z.strictObject({ workspaceId: z.uuid().optional() });
 const FamilyRelationshipFields = {
-  relationshipType: z.enum(["SPOUSE", "CHILD", "FATHER", "MOTHER"]),
+  relationshipType: z.string().trim().min(1).max(120).refine(value => ["SPOUSE", "CHILD", "FATHER", "MOTHER"].includes(value) || /^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value), "Choose a valid family relationship type."),
   effectiveFrom: z.iso.date(),
 };
 export const FamilyCreate = z.union([

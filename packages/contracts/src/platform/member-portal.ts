@@ -11,6 +11,13 @@ export interface EdirMemberDashboard {
     joinedAt: string;
     familyCount: number;
     openBenefitCases: number;
+    benefitCases?: {
+      caseId: string;
+      eventId: string | null;
+      subjectName: string;
+      benefitType: string;
+      openedAt: string;
+    }[];
   }[];
   contributionSummary: {
     currency: string;
@@ -22,7 +29,16 @@ export interface EdirMemberDashboard {
     outstandingAmount: string;
     nextDueDate: string | null;
   }[];
-  contributions: { dueDate: string; amount: string; paidAmount: string; outstandingAmount: string; currency: string; status: string; workspaceName: string }[];
+  otherObligationSummary?: { openCount: number; outstandingAmount: string };
+  contributions: { dueDate: string; createdAt: string; amount: string; paidAmount: string; outstandingAmount: string; currency: string; status: string; workspaceName: string; obligationType?: string }[];
+  upcomingMeetings: {
+    meetingId: string;
+    workspaceName: string;
+    title: string;
+    meetingType: string;
+    scheduledAt: string;
+    location: string | null;
+  }[];
 }
 
 export interface EqubMemberDashboard {

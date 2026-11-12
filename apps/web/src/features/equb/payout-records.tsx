@@ -71,7 +71,7 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
             {table.rows.map(row => (
               <tr key={row.payoutId}>
                 <td>{row.period}</td>
-                <td>{row.winnerName ?? "—"}</td>
+                <td>{row.winnerName ?? "-"}</td>
                 <td>{money(row.potAmount)}</td>
                 <td>{money(row.paidAmount)}</td>
                 <td><StatusBadge status={rowStatus(row)} /></td>
@@ -208,7 +208,7 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
         {/* A turn that moved between members reads as from and to. */}
         {detail.transferredFromName && (
           <div style={{ gridColumn: "1 / -1" }}><dt>Turn moved</dt>
-            <dd>{detail.transferredFromName} → {detail.transferredToName ?? "—"}</dd></div>
+            <dd>{detail.transferredFromName} → {detail.transferredToName ?? "-"}</dd></div>
         )}
       </dl>
 
@@ -229,12 +229,12 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
             {detail.signatures.map(slot => (
               <tr key={slot.role}>
                 <td>{ROLE_LABEL[slot.role] ?? slot.role}</td>
-                <td>{slot.label ?? (slot.codeIssued ? "No one holds this role" : "—")}</td>
+                <td>{slot.label ?? (slot.codeIssued ? "No one holds this role" : "-")}</td>
                 <td>{slot.signed
                   ? <>Yes{slot.signedAt && <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{formatDate(slot.signedAt)}</div>}</>
                   : "No"}</td>
                 <td>
-                  {slot.signed ? "—" : !slot.assigned ? "—" : slot.codeIssued ? (
+                  {slot.signed ? "-" : !slot.assigned ? "-" : slot.codeIssued ? (
                     <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
                       <Input
                         value={signing[slot.role] ?? ""} inputMode="numeric" maxLength={6}
@@ -259,7 +259,7 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
         {/* No message provider is configured yet, so the codes are shown here. */}
         {!!codes?.length && <Notice>
           Codes are shown here until messaging is configured:{" "}
-          {codes.map(entry => `${ROLE_LABEL[entry.role] ?? entry.role} ${entry.code}`).join(" · ")}
+          {codes.map(entry => `${ROLE_LABEL[entry.role] ?? entry.role} ${entry.code}`).join("  -  ")}
         </Notice>}
       </div>
 
@@ -276,8 +276,8 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
                 <td>{formatDate(row.paidAt)}</td>
                 <td>{money(row.amount)}</td>
                 <td>{paymentMethodLabel(row.paymentMethod)}</td>
-                <td>{row.reference ?? "—"}</td>
-                <td>{row.recordedBy ?? "—"}</td>
+                <td>{row.reference ?? "-"}</td>
+                <td>{row.recordedBy ?? "-"}</td>
               </tr>
             ))}
           </tbody>

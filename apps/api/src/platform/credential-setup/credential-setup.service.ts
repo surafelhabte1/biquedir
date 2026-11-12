@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ConflictException,
   Logger,
@@ -191,7 +191,7 @@ async function candidates(
           tenantId: tenant.tenantId,
           currentStatus: "ACTIVE",
           edirWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
-          userRef: { is: { status: "ACTIVE", phone: { in: variants } } },
+          userRef: { is: { accountStatus: "ACTIVE", phone: { in: variants } } },
         },
         select: {
           userId: true,
@@ -228,7 +228,7 @@ async function candidates(
           equbCycleRef: {
             equbWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
           },
-          userRef: { is: { status: "ACTIVE", phone: { in: variants } } },
+          userRef: { is: { accountStatus: "ACTIVE", phone: { in: variants } } },
         },
         select: {
           userId: true,

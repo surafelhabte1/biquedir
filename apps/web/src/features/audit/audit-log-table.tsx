@@ -71,6 +71,59 @@ function displaySnapshotValue(value: unknown) {
   return String(value);
 }
 
+function comparisonValue(key: string, value: unknown) {
+  if (Array.isArray(value)) {
+    return value.map((item) => item && typeof item === "object" && "memberName" in item
+      ? `#${String(item.memberNumber)} ${String(item.memberName)}`
+      : displaySnapshotValue(item)).join(", ") || "None";
+  }
+  return displaySnapshotValue(value);
+}
+
+function normalizeComparisonField(value: string) {
+  return value.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").replaceAll(/\s+/g, " ").trim().toLocaleLowerCase();
+}
+
+type AuditComparison = { field: string; before: string; after: string };
+function financialAmountChanges(details: Record<string, unknown>) {
+  const sectionConfig = {
+    obligations: { title: "Obligations", amountsKey: "obligationAmounts", customKey: "customObligationAmounts" },
+    penalties: { title: "Penalties", amountsKey: "penaltyAmounts", customKey: "customPenaltyAmounts" },
+    support: { title: "Member support", amountsKey: "supportAmounts", customKey: "customSupportAmounts" },
+  } as const;
+  const section = typeof details.section === "string" && details.section in sectionConfig
+    ? sectionConfig[details.section as keyof typeof sectionConfig]
+    : null;
+  if (!section) return null;
+  const beforeSnapshot = readSnapshot(details.before ?? details.Before);
+  const afterSnapshot = readSnapshot(details.after ?? details.After);
+  if (!beforeSnapshot || !afterSnapshot) return { title: section.title, rows: [] as AuditComparison[] };
+  const beforeAmounts = readSnapshot(beforeSnapshot[section.amountsKey]) ?? {};
+  const afterAmounts = readSnapshot(afterSnapshot[section.amountsKey]) ?? {};
+  const rows: AuditComparison[] = [];
+  for (const key of new Set([...Object.keys(beforeAmounts), ...Object.keys(afterAmounts)])) {
+    if (JSON.stringify(beforeAmounts[key]) === JSON.stringify(afterAmounts[key])) continue;
+    const field = key.replaceAll("_", " ").toLocaleLowerCase().replace(/^\w/, (char) => char.toLocaleUpperCase());
+    const format = (value: unknown) => value === undefined || value === null || value === "" ? "Not set" : `ETB ${String(value)}`;
+    rows.push({ field, before: format(beforeAmounts[key]), after: format(afterAmounts[key]) });
+  }
+  const beforeCustom = Array.isArray(beforeSnapshot[section.customKey]) ? beforeSnapshot[section.customKey] as Record<string, unknown>[] : [];
+  const afterCustom = Array.isArray(afterSnapshot[section.customKey]) ? afterSnapshot[section.customKey] as Record<string, unknown>[] : [];
+  const beforeById = new Map(beforeCustom.map((item) => [String(item.id), item]));
+  const afterById = new Map(afterCustom.map((item) => [String(item.id), item]));
+  for (const id of new Set([...beforeById.keys(), ...afterById.keys()])) {
+    const oldItem = beforeById.get(id);
+    const newItem = afterById.get(id);
+    if (JSON.stringify(oldItem) === JSON.stringify(newItem)) continue;
+    const name = String(newItem?.name ?? oldItem?.name ?? "Custom type");
+    const describe = (item: Record<string, unknown> | undefined) => item
+      ? `${String(item.name ?? name)}  -  ETB ${String(item.amount ?? "Not set")}`
+      : "Not set";
+    rows.push({ field: name, before: describe(oldItem), after: describe(newItem) });
+  }
+  return { title: section.title, rows };
+}
+
 function displayDetailValue(key: string, value: unknown) {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
     const date = new Date(value);
@@ -119,13 +172,49 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
           <thead><tr><th>Action</th><th>Performed by</th><th>Role</th><th>Performed at</th></tr></thead>
           <tbody>{visible.map((event) => {
             const expanded = expandedId === event.id;
-            const before = readSnapshot(event.details.Before);
-            const after = readSnapshot(event.details.After);
+            const before = readSnapshot(event.details.Before ?? event.details.before);
+            const after = readSnapshot(event.details.After ?? event.details.after);
+            const isFinancialAmountUpdate = event.action === "EDIR_FINANCIAL_AMOUNT_SETTINGS_UPDATED";
+            const amountChanges = isFinancialAmountUpdate ? financialAmountChanges(event.details) : null;
             const hiddenSettingFields = event.action === "EDIR_SETTING_UPDATED" ? ["Description", "Rule or setting details"] : [];
-            const changedFields = before && after
+            const changedFields = !isFinancialAmountUpdate && before && after
               ? [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => !hiddenSettingFields.includes(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
               : [];
-            const detailEntries = Object.entries(event.details).filter(([key, value]) => !["performedByName", "performedByRole", "workspaceId", "Before", "After", ...hiddenSettingFields].includes(key) && !/(^id$|Id$|_id$)/.test(key) && value !== null && value !== "");
+            const hiddenDetails = isFinancialAmountUpdate ? ["before", "after", "Before", "After", "section"] : ["Before", "After", "before", "after"];
+            const detailEntries = Object.entries(event.details).filter(([key, value]) => !["performedByName", "performedByRole", "workspaceId", ...hiddenDetails, ...hiddenSettingFields].includes(key) && !/(^id$|Id$|_id$)/.test(key) && value !== null && value !== "");
+            const fallbackComparison = (() => {
+              if (before && after) return [...new Set([...Object.keys(before), ...Object.keys(after)])].map((key) => ({
+                field: key,
+                before: comparisonValue(key, before[key]),
+                after: comparisonValue(key, after[key]),
+              }));
+              const action = event.action.toLocaleUpperCase();
+              const isCreate = /(CREATED|RECORDED|OPENED|SCHEDULED|ASSIGNED|SUBMITTED|REPORTED)/.test(action);
+              const isDelete = /(DELETED|REMOVED|CANCELLED)/.test(action);
+              const previousValue = event.details.previousValue ?? event.details.priorStatus;
+              const nextValue = event.details.newValue ?? event.details.status;
+              if (previousValue !== undefined || nextValue !== undefined) {
+                return [{ field: String(event.details.settingKey ?? event.details.field ?? "Changed value"), before: comparisonValue("before", previousValue), after: comparisonValue("after", nextValue) }];
+              }
+              if (before && !after) {
+                return Object.entries(before).map(([key, value]) => ({ field: key, before: comparisonValue(key, value), after: isDelete ? "Deleted" : "Not recorded" }));
+              }
+              if (after && !before) {
+                return Object.entries(after).map(([key, value]) => ({ field: key, before: isCreate ? "Not present" : "Not captured", after: comparisonValue(key, value) }));
+              }
+              const entries = detailEntries.filter(([key]) => !["Action", "Record type", "performedByName", "performedByRole"].includes(key));
+              const rows = entries.map(([key, value]) => ({
+                field: key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim(),
+                before: isCreate ? "Not present" : isDelete ? comparisonValue(key, value) : "Not captured",
+                after: isDelete ? "Deleted" : comparisonValue(key, value),
+              }));
+              return rows.length ? rows : [{ field: "Record", before: isCreate ? "Not present" : "Not captured", after: isDelete ? "Deleted" : readableTarget(event) }];
+            })();
+            const comparisonFields = new Set([
+              ...changedFields,
+              ...fallbackComparison.map((row) => row.field),
+            ].map(normalizeComparisonField));
+            const displayDetailEntries = detailEntries.filter(([key]) => !comparisonFields.has(normalizeComparisonField(key)));
             const memberListKey = ["assignedMembers", "invitedMembers"].find((key) => Array.isArray(event.details[key]));
             const memberList = memberListKey && Array.isArray(event.details[memberListKey]) ? event.details[memberListKey] : [];
             const memberListTotalPages = Math.max(1, Math.ceil(memberList.length / 10));
@@ -144,9 +233,19 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
                     <tbody>{changedFields.map((field) => <tr key={field}><th scope="row">{field}</th><td>{displaySnapshotValue(before[field])}</td><td>{displaySnapshotValue(after[field])}</td></tr>)}</tbody>
                   </DataTable>
                 </section>}
+                {!isFinancialAmountUpdate && changedFields.length === 0 && fallbackComparison.length > 0 && <section className="admin-audit-comparison">
+                  <DataTable caption="Before and after values">
+                    <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+                    <tbody>{fallbackComparison.map((row) => <tr key={row.field}><th scope="row">{row.field}</th><td>{row.before}</td><td>{row.after}</td></tr>)}</tbody>
+                  </DataTable>
+                </section>}
+                {amountChanges && <section className="admin-audit-comparison">
+                  <h4>{amountChanges.title}</h4>
+                  {amountChanges.rows.length ? <DataTable caption={`${amountChanges.title} amount changes`}><thead><tr><th>Type</th><th>Before</th><th>After</th></tr></thead><tbody>{amountChanges.rows.map((row) => <tr key={row.field}><th scope="row">{row.field}</th><td>{row.before}</td><td>{row.after}</td></tr>)}</tbody></DataTable> : <p>No changed amounts were recorded.</p>}
+                </section>}
                 <dl>
-                  {detailEntries.map(([key, value]) => <div key={key}><dt>{key === "invitedMembers" ? "Invited members" : key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim()}</dt><dd>{["assignedMembers", "invitedMembers"].includes(key) && Array.isArray(value) ? <><ul className="admin-audit-member-list">{visibleMemberList.map((item, index) => <li key={(memberListPage - 1) * 10 + index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul>{memberList.length > 10 && <Pagination currentPage={memberListPage} totalPages={memberListTotalPages} totalItems={memberList.length} pageSize={10} onPageChange={(nextPage) => setAssignedMembersPageByEvent((current) => ({ ...current, [event.id]: nextPage }))} onPageSizeChange={() => undefined} pageSizeOptions={[10]} />}</> : Array.isArray(value) ? <ul className="admin-audit-member-list">{value.map((item, index) => <li key={index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul> : value !== null && typeof value === "object" ? <pre>{JSON.stringify(value, null, 2)}</pre> : displayDetailValue(key, value)}</dd></div>)}
-                  {detailEntries.length === 0 && !event.resourceId && <div><dt>Details</dt><dd>No additional details recorded.</dd></div>}
+                  {displayDetailEntries.map(([key, value]) => <div key={key}><dt>{key === "invitedMembers" ? "Invited members" : key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim()}</dt><dd>{["assignedMembers", "invitedMembers"].includes(key) && Array.isArray(value) ? <><ul className="admin-audit-member-list">{visibleMemberList.map((item, index) => <li key={(memberListPage - 1) * 10 + index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul>{memberList.length > 10 && <Pagination currentPage={memberListPage} totalPages={memberListTotalPages} totalItems={memberList.length} pageSize={10} onPageChange={(nextPage) => setAssignedMembersPageByEvent((current) => ({ ...current, [event.id]: nextPage }))} onPageSizeChange={() => undefined} pageSizeOptions={[10]} />}</> : Array.isArray(value) ? <ul className="admin-audit-member-list">{value.map((item, index) => <li key={index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul> : value !== null && typeof value === "object" ? <pre>{JSON.stringify(value, null, 2)}</pre> : displayDetailValue(key, value)}</dd></div>)}
+                  {displayDetailEntries.length === 0 && !event.resourceId && <div><dt>Details</dt><dd>No additional details recorded.</dd></div>}
                 </dl>
               </div></td></tr>}
             </Fragment>;

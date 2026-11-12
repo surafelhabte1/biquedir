@@ -2,10 +2,10 @@
 import { useReducer, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../../components/ui/dialog";
 import { Button, Field, Input, Notice, EmptyState, Select } from "../../components/ui";
-import { formErrors } from "../../components/ui/forms";
+import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
 import { edirAction } from "./actions";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation, PlatformValidation, SharedValidation } from "../../../../../packages/validation/src/index.js";
 import {
   initialMemberWorkflow,
   memberWorkflow,
@@ -59,9 +59,11 @@ export function MemberDialog({
   async function lookupPhone(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const phone = String(new FormData(form).get("phone") ?? "").trim();
-    if (phone.length < 5) {
-      setErrors({ "lookup-phone": "Enter the member's phone number." });
+    const phone = SharedValidation.EthiopianPhoneSchema.safeParse(
+      String(new FormData(form).get("phone") ?? ""),
+    );
+    if (!phone.success) {
+      setErrors({ "lookup-phone": validationMessage(phone.error.issues) });
       return;
     }
     setErrors({});
@@ -76,7 +78,7 @@ export function MemberDialog({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone, scopeId: workspace.workspaceId }),
+          body: JSON.stringify({ phone: phone.data, scopeId: workspace.workspaceId }),
         },
       );
       const body = await response.json().catch(() => null);
@@ -165,19 +167,23 @@ export function MemberDialog({
               noValidate
               onSubmit={(e) => {
                 const f = validated(e);
-                if (f)
-                  void run(
-                    "lookup",
-                    { name: String(f.get("name")).trim(), limit: 20 },
-                    (value) => {
-                      const v = value as PersonLookupResult;
-                      dispatch({
-                        type: "searchResults",
-                        candidates: v.candidates,
-                        hasMore: v.hasMore,
-                      });
-                    },
-                  );
+                if (!f) return;
+                const parsed = PlatformValidation.PersonLookupSchema.safeParse({
+                  name: String(f.get("name") ?? "").trim(),
+                  limit: 20,
+                });
+                if (!parsed.success) {
+                  setErrors(validationFieldErrors(parsed.error.issues, { name: "person-search" }));
+                  return;
+                }
+                void run("lookup", parsed.data, (value) => {
+                  const v = value as PersonLookupResult;
+                  dispatch({
+                    type: "searchResults",
+                    candidates: v.candidates,
+                    hasMore: v.hasMore,
+                  });
+                });
               }}
             >
               <div className="ui-search-row">
@@ -198,7 +204,7 @@ export function MemberDialog({
                   />
                 </Field>
                 <Button type="submit" disabled={busy}>
-                  {busy ? "Searching…" : "Search"}
+                  {busy ? "Searching..." : "Search"}
                 </Button>
               </div>
             </form>
@@ -330,16 +336,26 @@ export function MemberDialog({
               const value = String(f.get(key) ?? "").trim();
               if (value) input[key] = value;
             }
-            if (!!input.identityType !== !!input.identityValue) {
-              setErrors({
-                "person-identityType":
-                  "Enter both identifier type and value, or leave both blank.",
-                "person-identityValue":
-                  "Enter both identifier type and value, or leave both blank.",
+            const parsed = PlatformValidation.CreatePersonSchema.safeParse(input);
+            if (!parsed.success) {
+              const nextErrors = validationFieldErrors(parsed.error.issues, {
+                givenName: "person-givenName",
+                fatherName: "person-fatherName",
+                grandfatherName: "person-grandfatherName",
+                phone: "person-phone",
+                email: "person-email",
+                identityType: "person-identityType",
+                identityValue: "person-identityValue",
               });
+              if (!Object.keys(nextErrors).length) {
+                const message = validationMessage(parsed.error.issues);
+                nextErrors["person-identityType"] = message;
+                nextErrors["person-identityValue"] = message;
+              }
+              setErrors(nextErrors);
               return;
             }
-            void run("person", input, (value) =>
+            void run("person", parsed.data, (value) =>
               select(value as PersonIdentity),
             );
           }}
@@ -473,11 +489,16 @@ export function MemberDialog({
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            void run("register", {
+            const parsed = EdirValidation.MembershipCreate.safeParse({
               userId: state.person?.userId ?? state.resolvedUserId!,
               joinDate: state.joinDate,
               role: state.role,
-            }, (value) => onAdded?.(value as EdirContracts.Membership));
+            });
+            if (!parsed.success) {
+              setError(validationMessage(parsed.error.issues));
+              return;
+            }
+            void run("register", parsed.data, (value) => onAdded?.(value as EdirContracts.Membership));
           }}
         >
           <div className="ui-selected-person">

@@ -5,7 +5,7 @@ import { EdirGovernancePage, type GovernanceData } from "../../../../../features
 import { destinationSwitchLabel, hasContextChoice, productPath, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 
-export default async function GovernanceRoute({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ edir?: string }> }) {
+export default async function GovernanceRoute({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ edir?: string; focusMeeting?: string }> }) {
   const { tenantId } = await params;
   const query = await searchParams;
   const requested = typeof query.edir === "string" ? query.edir : undefined;
@@ -36,7 +36,7 @@ export default async function GovernanceRoute({ params, searchParams }: { params
     ]);
     if (!meetingsResponse?.ok || !governanceResponse?.ok || !actionsResponse?.ok) loadError = true;
     else {
-      const meetings = await meetingsResponse.json() as Pick<GovernanceData, "members" | "meetings">;
+      const meetings = await meetingsResponse.json() as Pick<GovernanceData, "members" | "meetings" | "amountSettings">;
       const governance = await governanceResponse.json() as Pick<GovernanceData, "decisions" | "committees" | "officeHolders">;
       data = { ...meetings, ...governance };
       const permissions = await actionsResponse.json() as typeof actions;
@@ -44,6 +44,6 @@ export default async function GovernanceRoute({ params, searchParams }: { params
     }
   } else loadError = true;
   return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={memberView ? "My meetings & decisions" : "Meetings & decisions"}>
-    <EdirGovernancePage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} actions={actions} initial={data} loadError={loadError} />
+    <EdirGovernancePage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} actions={actions} initial={data} loadError={loadError} focusMeetingId={query.focusMeeting} />
   </ContextLanding>;
 }

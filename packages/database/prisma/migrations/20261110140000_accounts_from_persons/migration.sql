@@ -35,31 +35,75 @@ CREATE TABLE IF NOT EXISTS platform.person_user_map (
   user_id   uuid NOT NULL REFERENCES platform.user_account (user_id)
 );
 
--- 1. A person already linked to an account through tenant_access keeps it.
+-- 1. Reuse an account that already carries this national identity. This must
+--    precede tenant-access and phone matching: legacy person rows can have a
+--    different phone (or an old tenant-specific account) while still referring
+--    to the same person. Inserting another account would violate the global
+--    identity index created by 20261110120000_account_identity_fields.
+INSERT INTO platform.person_user_map (person_id, user_id)
+SELECT p.person_id, ua.user_id
+  FROM platform.person p
+  JOIN platform.user_account ua
+    ON btrim(ua.identity_type) = btrim(p.identity_type)
+   AND btrim(ua.identity_value) = btrim(p.identity_value)
+ WHERE p.identity_type IS NOT NULL
+   AND p.identity_value IS NOT NULL
+ON CONFLICT (person_id) DO NOTHING;
+
+-- 2. A person already linked to an account through tenant_access keeps it.
 INSERT INTO platform.person_user_map (person_id, user_id)
 SELECT DISTINCT ON (ta.person_id) ta.person_id, ta.user_id
   FROM platform.tenant_access ta
   JOIN platform.person p ON p.person_id = ta.person_id
  WHERE ta.person_id IS NOT NULL
+   AND NOT EXISTS (
+     SELECT 1 FROM platform.person_user_map m WHERE m.person_id = ta.person_id
+   )
  ORDER BY ta.person_id, ta.created_at
 ON CONFLICT (person_id) DO NOTHING;
 
--- 2. A person whose number already belongs to an account joins that account.
+-- 3. A legacy person row may not have a tenant_access row of its own while
+--    another row for the same national identity already does. Reuse that known
+--    account before creating accounts for the remaining rows.
+INSERT INTO platform.person_user_map (person_id, user_id)
+SELECT DISTINCT ON (p.person_id) p.person_id, known.user_id
+  FROM platform.person p
+  JOIN platform.person same_identity
+    ON same_identity.person_id <> p.person_id
+   AND btrim(same_identity.identity_type) = btrim(p.identity_type)
+   AND btrim(same_identity.identity_value) = btrim(p.identity_value)
+  JOIN platform.person_user_map known ON known.person_id = same_identity.person_id
+ WHERE p.identity_type IS NOT NULL
+   AND p.identity_value IS NOT NULL
+   AND NOT EXISTS (
+     SELECT 1 FROM platform.person_user_map m WHERE m.person_id = p.person_id
+   )
+ ORDER BY p.person_id, known.user_id, same_identity.person_id
+ON CONFLICT (person_id) DO NOTHING;
+
+-- 4. A person whose number already belongs to an account joins that account.
 INSERT INTO platform.person_user_map (person_id, user_id)
 SELECT p.person_id, ua.user_id
   FROM platform.person p
   JOIN platform.user_account ua ON ua.phone = p.phone
  WHERE p.phone IS NOT NULL
+   AND NOT EXISTS (
+     SELECT 1 FROM platform.person_user_map m WHERE m.person_id = p.person_id
+   )
 ON CONFLICT (person_id) DO NOTHING;
 
--- 3. Everyone else is grouped by number, or by full name when no number was ever
---    recorded, so one human does not become several accounts.
+-- 5. Everyone else is grouped by identity, number, or by full name when no
+--    identifier was ever recorded, so one human does not become several accounts.
 CREATE TEMP TABLE _remaining ON COMMIT DROP AS
 SELECT p.person_id,
        p.given_name, p.father_name, p.grandfather_name,
        p.phone, p.email, p.identity_type, p.identity_value,
        COALESCE(
-         p.phone,
+         CASE
+           WHEN p.identity_type IS NOT NULL AND p.identity_value IS NOT NULL
+           THEN 'identity:' || lower(btrim(p.identity_type)) || ':' || btrim(p.identity_value)
+         END,
+         'phone:' || p.phone,
          'name:' || lower(btrim(concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)))
        ) AS ident
   FROM platform.person p
@@ -90,7 +134,7 @@ ON CONFLICT (person_id) DO NOTHING;
 
 ALTER TABLE platform.user_account DROP COLUMN migrate_ident;
 
--- 4. Fill in identity details on accounts that were created before this change.
+-- 6. Fill in identity details on accounts that were created before this change.
 UPDATE platform.user_account ua
    SET given_name       = COALESCE(ua.given_name, p.given_name),
        father_name      = COALESCE(ua.father_name, p.father_name),

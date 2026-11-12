@@ -460,7 +460,7 @@ function FamilyRelationshipRow({
             { color: colors.onSurfaceVariant },
           ]}
         >
-          {relationshipLabel} · {relationship.status.toLowerCase()}
+          {relationshipLabel}  -  {relationship.status.toLowerCase()}
         </Text>
         <Text
           disableTranslation
@@ -471,7 +471,7 @@ function FamilyRelationshipRow({
         >
           Since {relationship.effectiveFrom}
           {relationship.effectiveTo
-            ? ` · Until ${relationship.effectiveTo}`
+            ? `  -  Until ${relationship.effectiveTo}`
             : ""}
         </Text>
       </View>

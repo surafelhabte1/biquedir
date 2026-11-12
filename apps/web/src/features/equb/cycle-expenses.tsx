@@ -257,7 +257,7 @@ export function CycleExpenses({
                     <div>
                       <strong>{item.expenseName}</strong>
                       <div className="ui-muted" style={{ fontSize: "0.75rem" }}>
-                        {item.category} {item.roundNo ? `· Round ${item.roundNo}` : ""}
+                        {item.category} {item.roundNo ? ` -  Round ${item.roundNo}` : ""}
                       </div>
                     </div>
                   </td>
@@ -274,10 +274,10 @@ export function CycleExpenses({
                   <td>
                     {item.evidence ? (
                       <span title={item.evidence} style={{ fontSize: "0.8125rem", color: "var(--color-primary, #0066cc)" }}>
-                        📎 {item.evidence.length > 25 ? `${item.evidence.slice(0, 25)}…` : item.evidence}
+                        📎 {item.evidence.length > 25 ? `${item.evidence.slice(0, 25)}...` : item.evidence}
                       </span>
                     ) : (
-                      <span className="ui-muted" style={{ fontSize: "0.8125rem" }}>—</span>
+                      <span className="ui-muted" style={{ fontSize: "0.8125rem" }}>-</span>
                     )}
                   </td>
                 </tr>

@@ -81,7 +81,7 @@ export function EvidenceUpload({ id, tenantId, label = "Evidence", hint, value, 
             onChange={event => void pick(event.target.files?.[0])}
           />
         )}
-        {uploading && <p className="ui-help" style={{ margin: "0.35rem 0 0 0" }}>Uploading…</p>}
+        {uploading && <p className="ui-help" style={{ margin: "0.35rem 0 0 0" }}>Uploading...</p>}
       </div>
     </Field>
   );

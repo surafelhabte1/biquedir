@@ -145,7 +145,7 @@ export function MemberEditDialog({
       {error && <Notice tone="error">{error}</Notice>}
       <div className="ui-dialog-footer">
         <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
+        <Button type="submit" disabled={busy}>{busy ? "Saving..." : "Save changes"}</Button>
       </div>
     </form>
   );

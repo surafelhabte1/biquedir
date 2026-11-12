@@ -35,7 +35,7 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
     if (dashboard.kind === "unavailable") return <ServiceUnavailable message="Your member dashboard is currently unavailable. Please try again shortly." />;
     return <ContextLanding title="EQUB" tenantName={result.value.workspaceName ?? result.value.tenantName} tenantId={result.value.tenantId} audience="MEMBER"
       canSwitch={hasContextChoice(discovery.value)} switchLabel={destinationSwitchLabel(discovery.value)} switchTo={workspaceSwitchTarget(discovery.value, "EQUB")}>
-      <MemberDashboard dashboard={dashboard.value} />
+      <MemberDashboard dashboard={dashboard.value} tenantId={result.value.tenantId} />
     </ContextLanding>;
   }
   const cycleName = typeof equb === "string" && typeof cycle === "string"

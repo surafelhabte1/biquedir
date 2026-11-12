@@ -23,7 +23,7 @@ function money(amount: string | number, currency: string) {
   return new Intl.NumberFormat("en-ET", { style: "currency", currency: currency || "ETB" }).format(Number(amount) || 0);
 }
 function formatDate(dateString?: string | null) {
-  if (!dateString) return "—";
+  if (!dateString) return "-";
   try {
     return new Intl.DateTimeFormat("en-ET", { dateStyle: "medium" }).format(new Date(dateString));
   } catch {
@@ -165,14 +165,14 @@ export function CycleIncome({ tenantId, workspaceId, cycle }: CycleIncomeProps) 
                     <div>
                       <strong>{item.incomeName || item.category || "Income"}</strong>
                       <div className="ui-muted" style={{ fontSize: "0.75rem" }}>
-                        {item.category}{item.roundNo ? ` · Round ${item.roundNo}` : ""}
+                        {item.category}{item.roundNo ? `  -  Round ${item.roundNo}` : ""}
                       </div>
                     </div>
                   </td>
                   <td>
                     <span style={{ fontSize: "0.8125rem" }}>{item.source === "ROUND_SALE" ? "Round sale" : "Additional"}</span>
                   </td>
-                  <td><span style={{ fontSize: "0.875rem" }}>{item.description || "—"}</span></td>
+                  <td><span style={{ fontSize: "0.875rem" }}>{item.description || "-"}</span></td>
                   <td style={{ whiteSpace: "nowrap", fontWeight: 600 }}>{money(item.amount, item.currency || currency)}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{formatDate(item.receivedAt || item.createdAt)}</td>
                   <td><span style={{ fontSize: "0.875rem" }}>{item.recordedByName}</span></td>

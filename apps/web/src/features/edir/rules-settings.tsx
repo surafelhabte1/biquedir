@@ -2,6 +2,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Button, Field, Input, Notice, SectionCard, EmptyState, Pagination, Select } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
+import { validationMessage } from "../../components/ui/forms";
+import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { edirAction } from "./actions";
 import { loadMemberRuleHistory } from "./member-rule-history-action";
 import { createRulesXlsxTemplate, parseRulesXlsx } from "./rules-csv";
@@ -40,9 +42,11 @@ export function EdirRulesSettings({ tenantId, workspaceId, memberView, initialSe
     if (!form.reportValidity()) return;
     const values = new FormData(form);
     const body = { sequenceNo: String(values.get("sequenceNo")).trim(), name: String(values.get("name")).trim(), description: String(values.get("description") ?? "").trim(), value: String(values.get("value")).trim(), ...(editing ? { revision: editing.revision ?? 1 } : {}) };
+    const parsed = (editing ? EdirValidation.CustomSettingUpdate : EdirValidation.CustomSettingCreate).safeParse(body);
+    if (!parsed.success) { setFormError(validationMessage(parsed.error.issues)); return; }
     setBusy(true); setFormError(""); setNotice("");
     try {
-      const result = await edirAction(tenantId, editing ? "customSettingUpdate" : "customSettingCreate", workspaceId, editing ? { settingId: editing.settingId, body } : body);
+      const result = await edirAction(tenantId, editing ? "customSettingUpdate" : "customSettingCreate", workspaceId, editing ? { settingId: editing.settingId, body: parsed.data } : parsed.data);
       if (!result.ok) { setFormError(result.message); return; }
       const saved = result.value as Setting;
       if (editing) setSettings((current) => current.map((item) => item.settingId === saved.settingId ? { ...saved, workspaceId } : item).sort(compareCreatedAt));
@@ -115,7 +119,9 @@ export function EdirRulesSettings({ tenantId, workspaceId, memberView, initialSe
       }
       const parsed = await parseRulesXlsx(await importFile.arrayBuffer());
       if (parsed.error) { setImportError(parsed.error); return; }
-      const result = await edirAction(tenantId, "customSettingImport", workspaceId, { rules: parsed.rules });
+      const validated = EdirValidation.CustomSettingImport.safeParse({ rules: parsed.rules });
+      if (!validated.success) { setImportError(validationMessage(validated.error.issues)); return; }
+      const result = await edirAction(tenantId, "customSettingImport", workspaceId, validated.data);
       if (!result.ok) { setImportError(result.message); return; }
       const saved = result.value as { created: number; rules: Setting[] };
       setSettings((current) => {
@@ -149,11 +155,11 @@ export function EdirRulesSettings({ tenantId, workspaceId, memberView, initialSe
       <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={settings.length} pageSize={pageSize} pageSizeOptions={[10]} onPageChange={setCurrentPage} onPageSizeChange={() => setCurrentPage(1)} />
       </>}
     </SectionCard>}
-    {historySetting && <Dialog title={`Version history Â· ${historySetting.name}`} description="Choose a saved version to view its rule number, description, and details." size="wide" busy={historyLoading} onClose={() => { if (!historyLoading) { setHistorySetting(null); setHistoryError(""); } }}>
+    {historySetting && <Dialog title={`Version history: ${historySetting.name}`} description="Choose a saved version to view its rule number, description, and details." size="wide" busy={historyLoading} onClose={() => { if (!historyLoading) { setHistorySetting(null); setHistoryError(""); } }}>
       <div className="edir-setting-history">
         {historyError && <Notice tone="error">{historyError}</Notice>}
-        {historyLoading ? <p className="ui-muted">Loading saved versionsâ€¦</p> : historyVersions.length > 0 ? <>
-          <Field id="edir-setting-history-version" label="Saved version"><Select id="edir-setting-history-version" value={selectedHistoryVersion} onChange={(event) => setSelectedHistoryVersion(Number(event.target.value))}>{historyVersions.map((version) => <option key={version.versionNo} value={version.versionNo}>Version {version.versionNo} Â· {new Date(version.createdAt).toLocaleString()}</option>)}</Select></Field>
+        {historyLoading ? <p className="ui-muted">Loading saved versions...</p> : historyVersions.length > 0 ? <>
+          <Field id="edir-setting-history-version" label="Saved version"><Select id="edir-setting-history-version" value={selectedHistoryVersion} onChange={(event) => setSelectedHistoryVersion(Number(event.target.value))}>{historyVersions.map((version) => <option key={version.versionNo} value={version.versionNo}>Version {version.versionNo} - {new Date(version.createdAt).toLocaleString()}</option>)}</Select></Field>
           {currentHistoryVersion && <article className="edir-member-setting edir-setting-history-card"><header className="edir-member-setting-heading"><span className="edir-member-setting-number"><strong>{currentHistoryVersion.sequenceNo}</strong></span><div className="edir-member-setting-title"><span className="edir-setting-version">Version {currentHistoryVersion.versionNo}</span><h2>{currentHistoryVersion.name}</h2></div></header><p className="edir-setting-history-date">Saved {new Date(currentHistoryVersion.createdAt).toLocaleString()}</p>{currentHistoryVersion.description && <div className="edir-member-setting-description"><p>{currentHistoryVersion.description}</p></div>}<section className="edir-member-setting-details"><div className="edir-setting-content">{currentHistoryVersion.value}</div></section></article>}
         </> : !historyError && <p className="ui-muted">No saved version history is available.</p>}
       </div>

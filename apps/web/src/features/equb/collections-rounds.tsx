@@ -155,7 +155,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                   {round.isCurrent && <span className="round-now">Collecting now</span>}
                   <span className="round-meta">
                     {round.settledCount}/{round.memberCount} paid
-                    {Number(round.outstandingAmount) > 0 && <> · {money(round.outstandingAmount)} outstanding</>}
+                    {Number(round.outstandingAmount) > 0 && <>  -  {money(round.outstandingAmount)} outstanding</>}
                   </span>
                 </button>
                 {/* The server decides: newest round, nobody paid, nothing awaiting approval. */}
@@ -184,7 +184,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                       <td>{member.positions.join(", ")}</td>
                       <td>{money(member.expectedAmount, member.currency)}</td>
                       <td>{money(member.paidAmount, member.currency)}</td>
-                      <td>{member.paymentMethod ? paymentMethodLabel(member.paymentMethod) : "—"}</td>
+                      <td>{member.paymentMethod ? paymentMethodLabel(member.paymentMethod) : "-"}</td>
                       <td>
                         {(() => {
                           const state = memberStatus(member);
@@ -434,7 +434,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
 
   return <Dialog
     title={member.personName ?? "Member"}
-    description={`${round.label} · Position ${positions}${member.coMemberNames.length ? ` · with ${member.coMemberNames.join(", ")}` : ""}`}
+    description={`${round.label}  -  Position ${positions}${member.coMemberNames.length ? `  -  with ${member.coMemberNames.join(", ")}` : ""}`}
     busy={pending}
     placement="right"
     onClose={onClose}
@@ -448,10 +448,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
           <div><dt>Amount</dt><dd>{money(request.amount)}</dd></div>
           <div><dt>Method</dt><dd>{paymentMethodLabel(request.paymentMethod)}</dd></div>
           <div><dt>Paid on</dt><dd>{formatDate(request.paidAt)}</dd></div>
-          <div><dt>Transaction ID</dt><dd>{request.externalReference ?? "—"}</dd></div>
+          <div><dt>Transaction ID</dt><dd>{request.externalReference ?? "-"}</dd></div>
           <div><dt>Evidence</dt><dd>{request.evidenceFileId
             ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(request.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">Open</a>
-            : "—"}</dd></div>
+            : "-"}</dd></div>
           {request.memberNote && <div style={{ gridColumn: "1 / -1" }}><dt>Member note</dt><dd>{request.memberNote}</dd></div>}
         </dl>
         {canRecord && <div className="ui-actions" style={{ gap: "0.5rem", marginTop: "0.5rem" }}>
@@ -526,7 +526,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
           </div>
           {laterRounds.map(entry => (
             <div key={entry.round.roundNo} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.3rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
-              <span style={{ flex: 1, fontSize: "0.875rem" }}>{entry.round.label} · owes {money(entry.member.outstandingAmount)}</span>
+              <span style={{ flex: 1, fontSize: "0.875rem" }}>{entry.round.label}  -  owes {money(entry.member.outstandingAmount)}</span>
               <Input
                 type="number" min={0} step={0.01} max={Number(entry.member.outstandingAmount)} placeholder="0"
                 value={ahead[String(entry.round.roundNo)] ?? ""} disabled={pending}
@@ -596,10 +596,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
                 <td>{formatDate(p.paidAt)}</td>
                 <td>{money(p.amount)}</td>
                 <td>{paymentMethodLabel(p.paymentMethod)}</td>
-                <td>{p.externalReference ?? "—"}</td>
+                <td>{p.externalReference ?? "-"}</td>
                 <td>{p.evidenceFileId
                   ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(p.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">Open</a>
-                  : "—"}</td>
+                  : "-"}</td>
               </tr>
             ))}
           </tbody>

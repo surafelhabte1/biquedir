@@ -1,10 +1,16 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
+import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 
 const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 const personName = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null }) => [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
 const jsonNote = (value: Prisma.JsonValue | null) => value && typeof value === "object" && !Array.isArray(value) && typeof value.note === "string" ? value.note : null;
+function supportKey(relationship: string | null | undefined): keyof ReturnType<typeof currentEdirFinancialAmountSettings>["supportAmounts"] {
+  return relationship && ["SPOUSE", "CHILD", "FATHER", "MOTHER"].includes(relationship)
+    ? relationship as "SPOUSE" | "CHILD" | "FATHER" | "MOTHER"
+    : "HEAD_OF_HOUSEHOLD";
+}
 
 async function ensureWorkspaceMember(tx: TenantTransaction, tenantId: string, workspaceId: string, membershipId: string) {
   const member = await tx.edirMembership.findFirst({
@@ -56,19 +62,20 @@ export class EdirBenefitService {
 
   list(headers: Headers, tenant: string, workspace: string) {
     return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_READ", workspace, async (tx, _actor, tenantId) => {
-      await ownedWorkspace(tx, tenantId, workspace);
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const [events, cases, memberships, eventAssistance] = await Promise.all([
         tx.edirDeathEvent.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ reportedAt: "desc" }, { deathEventId: "desc" }], include: { subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, subjectMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }),
-        tx.edirBenefitCase.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ openedAt: "desc" }, { benefitCaseId: "desc" }], include: { edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, deathEventRef: { include: { subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, edirbenefitapprovalByBenefitCaseId: { orderBy: { decidedAt: "desc" }, take: 1 }, edirbenefitfulfillmentByBenefitCaseId: { orderBy: { createdAt: "desc" } } } }),
+        tx.edirBenefitCase.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ openedAt: "desc" }, { benefitCaseId: "desc" }], include: { edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, eligibleRelationshipRef: { select: { relationshipType: true } }, deathEventRef: { include: { subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, edirbenefitapprovalByBenefitCaseId: { orderBy: { decidedAt: "desc" }, take: 1 }, edirbenefitfulfillmentByBenefitCaseId: { orderBy: { createdAt: "desc" } } } }),
         tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" }, take: 500, orderBy: [{ memberNumber: "asc" }], include: { userRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } }, edirrelationshipByEdirMembershipId: { where: { status: "ACTIVE" }, include: { relatedUserRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } } } } } }),
         tx.edirEventAssistanceAssignment.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ createdAt: "desc" }, { assignmentId: "desc" }], include: { membershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }),
       ]);
       return {
+        amountSettings: currentEdirFinancialAmountSettings(workspaceRow.profileJson),
         memberships: memberships.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(member.userRef), workspaceName: "EDIR", people: [{ userId: member.userId, name: personName(member.userRef), relationship: "HEAD_OF_HOUSEHOLD" }, ...member.edirrelationshipByEdirMembershipId.map((relationship) => ({ userId: relationship.relatedUserId, name: personName(relationship.relatedUserRef), relationship: relationship.relationshipType }))] })),
-        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "—", memberName: event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "—", subjectName: event.subjectUserRef ? personName(event.subjectUserRef) : event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "—", dateOfDeath: day(event.dateOfDeath), description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
+        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "-", subjectName: event.subjectUserRef ? personName(event.subjectUserRef) : event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "-", dateOfDeath: day(event.dateOfDeath), description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
         cases: cases.map((item) => {
           const approval = item.edirbenefitapprovalByBenefitCaseId[0];
-          return { caseId: item.benefitCaseId, eventId: item.deathEventId, memberNumber: item.edirMembershipRef.memberNumber, memberName: personName(item.edirMembershipRef.userRef), subjectName: item.deathEventRef?.subjectUserRef ? personName(item.deathEventRef.subjectUserRef) : "—", benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), approval: approval ? { decision: approval.decision, amount: approval.approvedAmount?.toString() ?? null, currency: approval.currency?.trim() ?? "ETB", note: jsonNote(approval.approvedValueJson) } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference })) };
+          return { caseId: item.benefitCaseId, eventId: item.deathEventId, memberNumber: item.edirMembershipRef.memberNumber, memberName: personName(item.edirMembershipRef.userRef), subjectName: item.deathEventRef?.subjectUserRef ? personName(item.deathEventRef.subjectUserRef) : "-", benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), approval: approval ? { decision: approval.decision, amount: approval.approvedAmount?.toString() ?? null, currency: approval.currency?.trim() ?? "ETB", note: jsonNote(approval.approvedValueJson) } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference })) };
         }),
         eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, memberName: personName(item.membershipRef.userRef), assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, note: item.note, status: item.status })),
       };
@@ -93,7 +100,7 @@ export class EdirBenefitService {
       const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: workspace, subjectMembershipId: member.edirMembershipId, subjectUserId, dateOfDeath, description: typeof data.description === "string" ? data.description.trim() || null : null, reportedByUserId: actor, status: "REPORTED" } });
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: workspace, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });
       const subjectName = isMember ? personName(member.userRef) : personName(relationship!.relatedUserRef);
-      const recipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { status: "ACTIVE", phone: { not: null } } } }, select: { userId: true, userRef: { select: { phone: true } } } });
+      const recipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { accountStatus: "ACTIVE", phone: { not: null } } } }, select: { userId: true, userRef: { select: { phone: true } } } });
       const communication = await tx.commsCommunicationEvent.create({ data: {
         tenantId, sourceDomain: "EDIR", sourceEntityType: "EDIR_DEATH_EVENT", sourceEntityId: event.deathEventId,
         eventType: "EDIR_TIRUMBA_REPORTED", subject: `Tirumba: ${subjectName}`,
@@ -118,18 +125,30 @@ export class EdirBenefitService {
   }
 
   support(headers: Headers, tenant: string, workspace: string, eventId: string, input: unknown) {
-    const data = input as { amount?: unknown; note?: unknown };
-    if (!data || typeof data.amount !== "string" || !/^\d+(?:\.\d{1,4})?$/.test(data.amount)) throw new BadRequestException("Enter a valid support amount.");
+    const data = input as { amount?: unknown; customSupportAmountId?: unknown; note?: unknown };
+    if (!data) throw new BadRequestException("Review the support details.");
+    if (data.customSupportAmountId !== undefined && (typeof data.customSupportAmountId !== "string" || !/^[0-9a-f-]{36}$/i.test(data.customSupportAmountId))) throw new BadRequestException("Choose a valid custom support type.");
     if (data.note !== undefined && (typeof data.note !== "string" || data.note.trim().length > 1000)) throw new BadRequestException("Keep the support note within 1,000 characters.");
-    const amount = new Prisma.Decimal(data.amount);
-    if (!amount.isFinite() || amount.lessThanOrEqualTo(0)) throw new BadRequestException("Support amount must be greater than zero.");
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, deathEventId: eventId }, include: { edirbenefitcaseByDeathEventId: { take: 1 } } });
       const benefitCase = event?.edirbenefitcaseByDeathEventId[0];
       if (!event || !benefitCase) throw new NotFoundException("The event support record is unavailable.");
       await tx.$queryRaw`SELECT benefit_case_id FROM edir.benefit_case WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND benefit_case_id=${benefitCase.benefitCaseId}::uuid FOR UPDATE`;
-      const current = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: benefitCase.benefitCaseId }, include: { edirbenefitapprovalByBenefitCaseId: { take: 1 } } });
+      const current = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: benefitCase.benefitCaseId }, include: { eligibleRelationshipRef: { select: { relationshipType: true } }, edirbenefitapprovalByBenefitCaseId: { take: 1 } } });
       if (!current || current.status !== "OPEN" || current.edirbenefitapprovalByBenefitCaseId.length) throw new ConflictException("Support has already been recorded for this event.");
+      const settings = currentEdirFinancialAmountSettings(workspaceRow.profileJson);
+      const relationshipType = current.eligibleRelationshipRef?.relationshipType;
+      const relationshipCustomSupportId = relationshipType?.startsWith("CUSTOM_SUPPORT:")
+        ? relationshipType.slice("CUSTOM_SUPPORT:".length)
+        : undefined;
+      const configuredAmount = typeof data.customSupportAmountId === "string"
+        ? settings.customSupportAmounts.find((item) => item.id === data.customSupportAmountId)?.amount
+        : relationshipCustomSupportId
+          ? settings.customSupportAmounts.find((item) => item.id === relationshipCustomSupportId)?.amount
+          : settings.supportAmounts[supportKey(relationshipType)];
+      if (!configuredAmount || Number(configuredAmount) <= 0) throw new ConflictException("Configure the fixed support amount for this family relationship in EDIR Amount settings first.");
+      const amount = new Prisma.Decimal(configuredAmount);
       const approval = await tx.edirBenefitApproval.create({ data: { tenantId, benefitCaseId: current.benefitCaseId, decision: "APPROVED", approvedAmount: amount, currency: "ETB", approverUserId: actor, approvedValueJson: typeof data.note === "string" && data.note.trim() ? { note: data.note.trim() } : undefined } });
       const fulfillment = await tx.edirBenefitFulfillment.create({ data: { tenantId, benefitCaseId: current.benefitCaseId, benefitApprovalId: approval.benefitApprovalId, fulfillmentType: "CASH", fulfilledAmount: amount, currency: "ETB", fulfilledAt: now, status: "COMPLETED" } });
       await tx.edirBenefitCase.update({ where: { benefitCaseId: current.benefitCaseId }, data: { eligibilityStatus: "ELIGIBLE", status: "CLOSED", closedAt: now } });
@@ -173,13 +192,14 @@ export class EdirBenefitService {
   decide(headers: Headers, tenant: string, workspace: string, caseId: string, input: unknown) {
     const data = input as { decision?: unknown; amount?: unknown; note?: unknown };
     if (!data || !["APPROVED", "REJECTED"].includes(String(data.decision))) throw new BadRequestException("Choose approve or reject.");
-    if (data.decision === "APPROVED" && (typeof data.amount !== "string" || !/^\d+(?:\.\d{1,4})?$/.test(data.amount))) throw new BadRequestException("Enter a valid approved support amount.");
-    const amount = data.decision === "APPROVED" ? new Prisma.Decimal(data.amount as string) : null;
-    if (amount && (!amount.isFinite() || amount.lessThanOrEqualTo(0))) throw new BadRequestException("Approved support must be greater than zero.");
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
-      const item = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId } });
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
+      const item = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId }, include: { eligibleRelationshipRef: { select: { relationshipType: true } } } });
       if (!item) throw new NotFoundException();
       if (item.status !== "OPEN") throw new ConflictException("This support case has already been reviewed.");
+      const configuredAmount = data.decision === "APPROVED" ? currentEdirFinancialAmountSettings(workspaceRow.profileJson).supportAmounts[supportKey(item.eligibleRelationshipRef?.relationshipType)] : null;
+      if (data.decision === "APPROVED" && (!configuredAmount || Number(configuredAmount) <= 0)) throw new ConflictException("Configure the fixed support amount for this family relationship in EDIR Amount settings first.");
+      const amount = configuredAmount ? new Prisma.Decimal(configuredAmount) : null;
       await tx.$queryRaw`SELECT benefit_case_id FROM edir.benefit_case WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND benefit_case_id=${caseId}::uuid FOR UPDATE`;
       const approval = await tx.edirBenefitApproval.create({ data: { tenantId, benefitCaseId: caseId, decision: data.decision as string, approvedAmount: amount, currency: amount ? "ETB" : null, approverUserId: actor, approvedValueJson: typeof data.note === "string" && data.note.trim() ? { note: data.note.trim().slice(0, 1000) } : undefined } });
       await tx.edirBenefitCase.update({ where: { benefitCaseId: caseId }, data: { eligibilityStatus: data.decision === "APPROVED" ? "ELIGIBLE" : "INELIGIBLE", status: data.decision as string, closedAt: data.decision === "REJECTED" ? now : null } });

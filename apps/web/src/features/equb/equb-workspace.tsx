@@ -32,7 +32,7 @@ function activityLabel(action: string, resourceType?: string) {
   const subject = (resourceType ?? "").replace(/^EQUB_?/, "").replaceAll("_", " ").trim().toLowerCase();
   const text = action.replace(/^EQUB_/, "").replaceAll("_", " ").trim().toLowerCase();
   const label = text.charAt(0).toUpperCase() + text.slice(1);
-  return subject && !text.includes(subject) ? `${label} · ${subject}` : label;
+  return subject && !text.includes(subject) ? `${label}  -  ${subject}` : label;
 }
 export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus = "active", view = "overview" }: { tenantId: string; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; view?: EqubView }) {
   const router = useRouter();
@@ -217,7 +217,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         })()}
         <SectionCard title="Cycle details">
           <dl className="ui-config-grid">
-            <div><dt>Saving per round</dt><dd>{money(cycle.snapshot.rules.contributionAmount, cycle.snapshot.rules.currency)} · {ruleValue("frequencyCode", cycle.snapshot.rules.frequencyCode)}</dd></div>
+            <div><dt>Saving per round</dt><dd>{money(cycle.snapshot.rules.contributionAmount, cycle.snapshot.rules.currency)}  -  {ruleValue("frequencyCode", cycle.snapshot.rules.frequencyCode)}</dd></div>
             {cycle.snapshot.rules.meetingDay && <div><dt>Meeting day</dt><dd>{ruleValue("meetingDay", cycle.snapshot.rules.meetingDay)}{cycle.snapshot.rules.meetingTime ? ` at ${cycle.snapshot.rules.meetingTime}` : ""}</dd></div>}
             {cycle.snapshot.rules.venue && <div><dt>Meeting place</dt><dd>{cycle.snapshot.rules.venue}</dd></div>}
             {cycle.snapshot.rules.memberCapacity && <div><dt>Maximum positions</dt><dd>{cycle.snapshot.rules.memberCapacity}</dd></div>}
@@ -302,7 +302,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           onDirtyChange={setDraftChanged}
         />
       ) : cycle ? (
-        <SectionCard title="Cycle settings" description={`${cycle.name} · Rule version ${cycle.snapshot.versionNo}`}>
+        <SectionCard title="Cycle settings" description={`${cycle.name}  -  Rule version ${cycle.snapshot.versionNo}`}>
           <CycleRules rules={cycle.snapshot.rules} />
         </SectionCard>
       ) : (

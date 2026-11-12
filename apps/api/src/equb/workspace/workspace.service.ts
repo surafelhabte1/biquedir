@@ -362,7 +362,7 @@ export class EqubWorkspaceService {
       async (tx, tenant, actor) => {
         const parsed = EqubValidation.CreateWorkspaceSchema.safeParse(input);
         if (!parsed.success) {
-          throw new BadRequestException("EQUB and admin names must be 2–200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.");
+          throw new BadRequestException("EQUB and admin names must be 2-200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.");
         }
         const value = parsed.data;
         const organizationCode = await generateOrganizationCode(tx, "EQUB");

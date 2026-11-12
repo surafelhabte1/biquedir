@@ -38,16 +38,47 @@ export class MemberPortalService {
           orderBy: [{ createdAt: "desc" }, { edirMembershipId: "asc" }],
           select: {
             edirMembershipId: true,
+            edirWorkspaceId: true,
             memberNumber: true,
             currentStatus: true,
             joinDate: true,
             edirWorkspaceRef: { select: { name: true } },
             edirrelationshipByEdirMembershipId: { where: { status: "ACTIVE" }, select: { edirRelationshipId: true } },
-            edirbenefitcaseByEdirMembershipId: { where: { status: { notIn: ["CLOSED", "CANCELLED", "REJECTED"] } }, select: { benefitCaseId: true } },
+            edirbenefitcaseByEdirMembershipId: {
+              where: { status: { notIn: ["CLOSED", "CANCELLED", "REJECTED"] } },
+              orderBy: { openedAt: "desc" },
+              select: {
+                benefitCaseId: true,
+                deathEventId: true,
+                benefitType: true,
+                openedAt: true,
+                deathEventRef: { select: { subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
+              },
+            },
           },
         });
         const membershipIds = memberships.map((row) => row.edirMembershipId);
-        const [contributionSummary, obligations] = membershipIds.length ? await Promise.all([
+        const activeMembershipIds = memberships.filter((row) => row.currentStatus === "ACTIVE").map((row) => row.edirMembershipId);
+        const upcomingMeetingRows = activeMembershipIds.length ? await tx.edirMeeting.findMany({
+          where: {
+            tenantId,
+            edirWorkspaceId: { in: [...new Set(memberships.filter((row) => row.currentStatus === "ACTIVE").map((row) => row.edirWorkspaceId))] },
+            status: "SCHEDULED",
+            scheduledAt: { gte: new Date() },
+            edirattendanceByEdirMeetingId: { some: { edirMembershipId: { in: activeMembershipIds } } },
+          },
+          orderBy: [{ scheduledAt: "asc" }, { edirMeetingId: "asc" }],
+          take: 10,
+          select: {
+            edirMeetingId: true,
+            title: true,
+            meetingType: true,
+            scheduledAt: true,
+            location: true,
+            edirWorkspaceRef: { select: { name: true } },
+          },
+        }) : [];
+        const [contributionSummary, otherObligationRows, obligations] = membershipIds.length ? await Promise.all([
           tx.$queryRaw<Array<{
             currency: string;
             obligationCount: number;
@@ -59,7 +90,7 @@ export class MemberPortalService {
             nextDueDate: string | null;
           }>>`
             WITH obligation_payments AS (
-              SELECT o.edir_obligation_id, o.due_date, o.amount, btrim(o.currency) AS currency,
+              SELECT o.edir_obligation_id, o.obligation_type, o.due_date, o.amount, btrim(o.currency) AS currency,
                 w.name AS workspace_name,
                 COALESCE(payment.paid_amount, 0) AS paid_amount
               FROM edir.contribution_obligation o
@@ -82,19 +113,43 @@ export class MemberPortalService {
               COALESCE(SUM(paid_amount), 0)::text AS "paidAmount",
               COALESCE(SUM(GREATEST(amount - paid_amount, 0)), 0)::text AS "outstandingAmount",
               (MIN(due_date) FILTER (WHERE GREATEST(amount - paid_amount, 0) > 0))::text AS "nextDueDate"
-            FROM obligation_payments GROUP BY currency ORDER BY currency
+            FROM obligation_payments
+            WHERE obligation_type = 'REGULAR_CONTRIBUTION'
+            GROUP BY currency ORDER BY currency
+          `,
+          tx.$queryRaw<Array<{ openCount: number; outstandingAmount: string }>>`
+            WITH obligation_payments AS (
+              SELECT o.obligation_type, o.amount,
+                COALESCE(payment.paid_amount, 0) AS paid_amount
+              FROM edir.contribution_obligation o
+              LEFT JOIN LATERAL (
+                SELECT COALESCE(SUM(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS paid_amount
+                FROM finance.payment_allocation a
+                JOIN finance.payment p ON p.tenant_id = a.tenant_id AND p.payment_id = a.payment_id
+                WHERE a.tenant_id = o.tenant_id AND a.obligation_identity_id = o.obligation_identity_id
+              ) payment ON true
+              WHERE o.tenant_id = ${tenantId}::uuid
+                AND o.edir_membership_id = ANY(${membershipIds}::uuid[])
+                AND o.status NOT IN ('CANCELLED','VOID')
+                AND o.obligation_type <> 'REGULAR_CONTRIBUTION'
+            )
+            SELECT COUNT(*) FILTER (WHERE GREATEST(amount - paid_amount, 0) > 0)::int AS "openCount",
+              COALESCE(SUM(GREATEST(amount - paid_amount, 0)), 0)::text AS "outstandingAmount"
+            FROM obligation_payments
           `,
           tx.$queryRaw<Array<{
             dueDate: string;
+            createdAt: string;
             amount: string;
             paidAmount: string;
             outstandingAmount: string;
             currency: string;
             status: string;
             workspaceName: string;
+            obligationType: string;
           }>>`
             WITH obligation_payments AS (
-              SELECT o.due_date, o.amount, btrim(o.currency) AS currency,
+              SELECT o.due_date, o.created_at, o.amount, o.obligation_type, btrim(o.currency) AS currency,
                 w.name AS workspace_name,
                 COALESCE(payment.paid_amount, 0) AS paid_amount
               FROM edir.contribution_obligation o
@@ -110,24 +165,43 @@ export class MemberPortalService {
                 AND o.edir_membership_id = ANY(${membershipIds}::uuid[])
                 AND o.status NOT IN ('CANCELLED','VOID')
             )
-            SELECT due_date::text AS "dueDate", amount::text,
+            SELECT due_date::text AS "dueDate", created_at::text AS "createdAt", amount::text,
               paid_amount::text AS "paidAmount",
               GREATEST(amount - paid_amount, 0)::text AS "outstandingAmount",
               currency,
+              obligation_type AS "obligationType",
               CASE WHEN GREATEST(amount - paid_amount, 0) = 0 THEN 'PAID'
                    WHEN due_date < CURRENT_DATE THEN 'OVERDUE' ELSE 'DUE' END AS status,
               workspace_name AS "workspaceName"
-            FROM obligation_payments
+            FROM (
+              SELECT obligation_payments.*,
+                ROW_NUMBER() OVER (
+                  PARTITION BY (obligation_type = 'REGULAR_CONTRIBUTION')
+                  ORDER BY CASE WHEN obligation_type = 'REGULAR_CONTRIBUTION' AND GREATEST(amount - paid_amount, 0) > 0 AND due_date < CURRENT_DATE THEN 0 ELSE 1 END,
+                    CASE WHEN obligation_type = 'REGULAR_CONTRIBUTION' THEN due_date END ASC,
+                    CASE WHEN obligation_type <> 'REGULAR_CONTRIBUTION' THEN created_at END DESC
+                ) AS category_rank
+              FROM obligation_payments
+            ) categorized
+            WHERE category_rank <= 8
             ORDER BY CASE WHEN GREATEST(amount - paid_amount, 0) > 0 AND due_date < CURRENT_DATE THEN 0 ELSE 1 END,
               due_date ASC
-            LIMIT 8
           `,
-        ]) : [[], []];
+        ]) : [[], [{ openCount: 0, outstandingAmount: "0" }], []];
         return {
           product: "EDIR" as const,
           personName,
           memberName,
           contributionSummary,
+          otherObligationSummary: otherObligationRows[0] ?? { openCount: 0, outstandingAmount: "0" },
+          upcomingMeetings: upcomingMeetingRows.flatMap((meeting) => meeting.scheduledAt ? [{
+            meetingId: meeting.edirMeetingId,
+            workspaceName: meeting.edirWorkspaceRef.name,
+            title: meeting.title,
+            meetingType: meeting.meetingType,
+            scheduledAt: meeting.scheduledAt.toISOString(),
+            location: meeting.location,
+          }] : []),
           memberships: memberships.map((row) => ({
             workspaceName: row.edirWorkspaceRef.name,
             memberNumber: row.memberNumber,
@@ -135,6 +209,15 @@ export class MemberPortalService {
             joinedAt: row.joinDate.toISOString(),
             familyCount: row.edirrelationshipByEdirMembershipId.length + 1,
             openBenefitCases: row.edirbenefitcaseByEdirMembershipId.length,
+            benefitCases: row.edirbenefitcaseByEdirMembershipId.map((benefitCase) => ({
+              caseId: benefitCase.benefitCaseId,
+              eventId: benefitCase.deathEventId,
+              subjectName: benefitCase.deathEventRef?.subjectUserRef
+                ? [benefitCase.deathEventRef.subjectUserRef.givenName, benefitCase.deathEventRef.subjectUserRef.fatherName, benefitCase.deathEventRef.subjectUserRef.grandfatherName].filter(Boolean).join(" ")
+                : "Family member",
+              benefitType: benefitCase.benefitType,
+              openedAt: benefitCase.openedAt.toISOString(),
+            })),
           })),
           contributions: obligations,
         };
@@ -579,7 +662,7 @@ export class MemberPortalService {
         meetings: meetings.map((meeting) => ({ meetingId: meeting.edirMeetingId, workspaceName: meeting.edirWorkspaceRef.name, title: meeting.title, meetingType: meeting.meetingType, scheduledAt: meeting.scheduledAt?.toISOString() ?? null, heldAt: meeting.heldAt?.toISOString() ?? null, location: meeting.location, agenda: meeting.agenda, status: meeting.status, myAttendance: meeting.edirattendanceByEdirMeetingId[0]?.attendanceStatus ?? null })),
         decisions: decisions.map((decision) => ({ decisionId: decision.governanceDecisionId, meetingId: decision.edirMeetingId, workspaceName: decision.edirWorkspaceRef.name, meetingTitle: decision.edirMeetingRef?.title ?? null, decisionType: decision.decisionType, decisionText: decision.decisionText, effectiveDate: decision.effectiveDate?.toISOString().slice(0, 10) ?? null })),
         committees: committees.map((committee) => ({ committeeId: committee.committeeId, workspaceName: committee.edirWorkspaceRef.name, name: committee.name, status: committee.status, effectiveFrom: committee.effectiveFrom?.toISOString().slice(0, 10) ?? null, effectiveTo: committee.effectiveTo?.toISOString().slice(0, 10) ?? null })),
-        officeHolders: officeHolders.map((assignment) => ({ assignmentId: assignment.officeHolderAssignmentId, workspaceName: assignment.edirWorkspaceRef.name, officeCode: assignment.officeCode, memberNumber: assignment.edirMembershipRef?.memberNumber ?? null, memberName: assignment.edirMembershipRef ? name(assignment.edirMembershipRef.userRef) : "—", committeeName: assignment.committeeRef?.name ?? null, effectiveFrom: assignment.effectiveFrom.toISOString().slice(0, 10), effectiveTo: assignment.effectiveTo?.toISOString().slice(0, 10) ?? null })),
+        officeHolders: officeHolders.map((assignment) => ({ assignmentId: assignment.officeHolderAssignmentId, workspaceName: assignment.edirWorkspaceRef.name, officeCode: assignment.officeCode, memberNumber: assignment.edirMembershipRef?.memberNumber ?? null, memberName: assignment.edirMembershipRef ? name(assignment.edirMembershipRef.userRef) : "-", committeeName: assignment.committeeRef?.name ?? null, effectiveFrom: assignment.effectiveFrom.toISOString().slice(0, 10), effectiveTo: assignment.effectiveTo?.toISOString().slice(0, 10) ?? null })),
       };
     });
   }
@@ -648,7 +731,7 @@ export class MemberPortalService {
       const paymentRequests = membershipIds.length ? await tx.edirContributionPaymentRequest.findMany({
         where: { tenantId, edirMembershipId: { in: membershipIds } },
         orderBy: { submittedAt: "desc" },
-        include: { obligation: { select: { obligationType: true } }, workspace: { select: { name: true } } },
+        include: { obligation: { select: { obligationType: true } }, workspace: { select: { name: true } }, evidenceFileRef: { select: { filename: true, mediaType: true } } },
       }) : [];
       const eventAssistance = membershipIds.length ? await tx.edirEventAssistanceAssignment.findMany({
         where: { tenantId, edirMembershipId: { in: membershipIds } },
@@ -686,7 +769,8 @@ export class MemberPortalService {
         requestId: request.requestId, obligationId: request.edirObligationId, workspaceId: request.edirWorkspaceId,
         workspaceName: request.workspace.name, type: request.obligation.obligationType, amount: request.amount.toString(),
         currency: "ETB", paymentMethod: request.paymentMethod, paidAt: request.paidAt.toISOString(),
-        externalReference: request.externalReference, memberNote: request.memberNote, status: request.status,
+        externalReference: request.externalReference, memberNote: request.memberNote, evidenceFileId: request.evidenceFileId,
+        evidenceFilename: request.evidenceFileRef?.filename ?? null, evidenceMediaType: request.evidenceFileRef?.mediaType ?? null, status: request.status,
         submittedAt: request.submittedAt.toISOString(), reviewNote: request.reviewNote,
       })) };
     });
@@ -806,8 +890,8 @@ export class MemberPortalService {
       return {
         eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, workspaceName: item.membershipRef.edirWorkspaceRef.name, subjectName: item.eventRef.subjectUserRef ? name(item.eventRef.subjectUserRef) : "EDIR member's household", dateOfDeath: item.eventRef.dateOfDeath?.toISOString().slice(0, 10) ?? null, assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, note: item.note, status: item.status })),
         memberships: memberships.map((membership) => ({ membershipId: membership.edirMembershipId, memberNumber: membership.memberNumber, memberName: name(membership.userRef), workspaceName: membership.edirWorkspaceRef.name, people: [{ userId: membership.userId, name: name(membership.userRef), relationship: "HEAD_OF_HOUSEHOLD" }, ...membership.edirrelationshipByEdirMembershipId.map((relationship) => ({ userId: relationship.relatedUserId, name: name(relationship.relatedUserRef), relationship: relationship.relationshipType }))] })),
-        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "—", memberName: event.subjectMembershipRef ? name(event.subjectMembershipRef.userRef) : "—", workspaceName: event.subjectMembershipRef?.edirWorkspaceRef.name ?? "EDIR", subjectName: event.subjectUserRef ? name(event.subjectUserRef) : "—", dateOfDeath: event.dateOfDeath?.toISOString().slice(0, 10) ?? null, description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
-        cases: cases.map((item) => ({ caseId: item.benefitCaseId, eventId: item.deathEventId, membershipId: item.edirMembershipId, memberNumber: item.edirMembershipRef.memberNumber, workspaceName: item.edirMembershipRef.edirWorkspaceRef.name, subjectName: item.deathEventRef?.subjectUserRef ? name(item.deathEventRef.subjectUserRef) : "—", benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), approval: item.edirbenefitapprovalByBenefitCaseId[0] ? { decision: item.edirbenefitapprovalByBenefitCaseId[0].decision, amount: item.edirbenefitapprovalByBenefitCaseId[0].approvedAmount?.toString() ?? null, currency: item.edirbenefitapprovalByBenefitCaseId[0].currency?.trim() ?? "ETB", note: (item.edirbenefitapprovalByBenefitCaseId[0].approvedValueJson as { note?: string } | null)?.note ?? null } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference })) })),
+        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.subjectMembershipRef ? name(event.subjectMembershipRef.userRef) : "-", workspaceName: event.subjectMembershipRef?.edirWorkspaceRef.name ?? "EDIR", subjectName: event.subjectUserRef ? name(event.subjectUserRef) : "-", dateOfDeath: event.dateOfDeath?.toISOString().slice(0, 10) ?? null, description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
+        cases: cases.map((item) => ({ caseId: item.benefitCaseId, eventId: item.deathEventId, membershipId: item.edirMembershipId, memberNumber: item.edirMembershipRef.memberNumber, workspaceName: item.edirMembershipRef.edirWorkspaceRef.name, subjectName: item.deathEventRef?.subjectUserRef ? name(item.deathEventRef.subjectUserRef) : "-", benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), approval: item.edirbenefitapprovalByBenefitCaseId[0] ? { decision: item.edirbenefitapprovalByBenefitCaseId[0].decision, amount: item.edirbenefitapprovalByBenefitCaseId[0].approvedAmount?.toString() ?? null, currency: item.edirbenefitapprovalByBenefitCaseId[0].currency?.trim() ?? "ETB", note: (item.edirbenefitapprovalByBenefitCaseId[0].approvedValueJson as { note?: string } | null)?.note ?? null } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference })) })),
       };
     });
   }

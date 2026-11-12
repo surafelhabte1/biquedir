@@ -32,6 +32,37 @@ UPDATE platform.tenant_access ta
   JOIN platform.person_user_map m ON m.person_id = p.person_id
  WHERE ta.user_id = m.user_id AND ta.tenant_id = p.tenant_id;
 
+-- The family-period trigger used to lock membership.person_id. Repoint the
+-- membership column first and update the trigger function before the relationship
+-- rows below are moved; otherwise its UPDATE trigger reads the dropped column.
+ALTER TABLE edir.membership ADD COLUMN IF NOT EXISTS user_id uuid;
+UPDATE edir.membership x
+   SET user_id = m.user_id
+  FROM platform.person_user_map m
+ WHERE x.person_id = m.person_id;
+
+CREATE OR REPLACE FUNCTION edir.check_family_period()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE member_user uuid;
+BEGIN
+  SELECT user_id INTO member_user FROM edir.membership
+   WHERE edir_membership_id = NEW.edir_membership_id FOR UPDATE;
+  IF member_user = NEW.related_user_id THEN
+    RAISE EXCEPTION 'Self relationship prohibited' USING ERRCODE = '23514';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM edir.relationship r
+     WHERE r.edir_membership_id = NEW.edir_membership_id
+       AND r.related_user_id = NEW.related_user_id
+       AND r.relationship_type = NEW.relationship_type
+       AND r.edir_relationship_id <> NEW.edir_relationship_id
+       AND daterange(r.effective_from, r.effective_to, '[]') && daterange(NEW.effective_from, NEW.effective_to, '[]')
+  ) THEN
+    RAISE EXCEPTION 'Relationship periods overlap' USING ERRCODE = '23505';
+  END IF;
+  RETURN NEW;
+END $$;
+
 -- Repoint every reference. person_id and user_id are different values, so each
 -- column is added, filled from the mapping, then replaced.
 DO $$
@@ -74,6 +105,20 @@ BEGIN
       ref.sch, ref.tab, 'fk_' || ref.tab || '_' || ref.new_col, ref.new_col);
   END LOOP;
 END $$;
+
+-- Payout winner identity is stored in winner_member_id (a legacy column name),
+-- but the API and the new schema treat its value as platform.user_account.user_id.
+-- Repoint it explicitly because equb.payout is intentionally not a Prisma model
+-- and therefore is not included in the table/column mapping loop above.
+ALTER TABLE equb.payout
+  DROP CONSTRAINT IF EXISTS fk_payout_winner_person;
+UPDATE equb.payout AS payout_row
+   SET winner_member_id = mapping.user_id
+  FROM platform.person_user_map AS mapping
+ WHERE payout_row.winner_member_id = mapping.person_id;
+ALTER TABLE equb.payout
+  ADD CONSTRAINT fk_payout_winner_user
+  FOREIGN KEY (winner_member_id) REFERENCES platform.user_account (user_id);
 
 -- A member number is unique per workspace against the human, as before.
 ALTER TABLE edir.membership

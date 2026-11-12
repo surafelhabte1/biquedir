@@ -15,6 +15,8 @@ import {
   DataTable,
 } from "../../components/ui";
 import { formatDate } from "../../components/ui/format";
+import { validationMessage } from "../../components/ui/forms";
+import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { edirAction } from "./actions";
 import type { EdirPageData } from "./page-data";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
@@ -105,8 +107,9 @@ export function BylawWorkflow({
               body: String(values.get("body")).trim(),
               ...(mode === "edit" ? { revision: detail!.revision } : {}),
             };
-    if ("title" in body && (!body.title || !body.body)) {
-      setError("Enter a title and meaningful bylaw content.");
+    const parsed = (mode === "adopt" ? EdirValidation.BylawAdopt : mode === "edit" ? EdirValidation.BylawDraftUpdate : EdirValidation.BylawContent).safeParse(body);
+    if (!parsed.success) {
+      setError(validationMessage(parsed.error.issues));
       return;
     }
     lock.current = true;
@@ -122,7 +125,7 @@ export function BylawWorkflow({
             ? "bylawDraft"
             : "bylawCreate",
         workspace.workspaceId,
-        { bylawVersionId: detail?.bylawVersionId, body },
+        { bylawVersionId: detail?.bylawVersionId, body: parsed.data },
       );
       if (!result.ok) {
         setError(result.message);
@@ -250,7 +253,7 @@ export function BylawWorkflow({
               {page.current && (
                 <SectionCard
                   title="Currently effective"
-                  description={`Version ${page.current.version} — ${page.current.title}`}
+                  description={`Version ${page.current.version} - ${page.current.title}`}
                 >
                   <p>
                     Adopted {formatDate(page.current.adoptionDate!)}. Effective
@@ -307,7 +310,7 @@ export function BylawWorkflow({
                               : "Not adopted"}
                           </td>
                           <td>
-                            {v.effectiveTo ? formatDate(v.effectiveTo) : "—"}
+                            {v.effectiveTo ? formatDate(v.effectiveTo) : "-"}
                           </td>
                           <td>
                             <Button
@@ -348,7 +351,7 @@ export function BylawWorkflow({
           )}
           {mode === "detail" && detail && (
             <SectionCard
-              title={`Version ${detail.version} — ${detail.title}`}
+              title={`Version ${detail.version} - ${detail.title}`}
               actions={<StatusBadge status={detail.status} />}
             >
               <dl className="ui-config-grid">
@@ -371,7 +374,7 @@ export function BylawWorkflow({
                 <div>
                   <dt>Effective until (exclusive)</dt>
                   <dd>
-                    {detail.effectiveTo ? formatDate(detail.effectiveTo) : "—"}
+                    {detail.effectiveTo ? formatDate(detail.effectiveTo) : "-"}
                   </dd>
                 </div>
               </dl>
@@ -380,7 +383,7 @@ export function BylawWorkflow({
               <ul>
                 {detail.history.map((h, i) => (
                   <li key={i}>
-                    {h.action.replaceAll("_", " ")} — revision {h.revision},{" "}
+                    {h.action.replaceAll("_", " ")} - revision {h.revision},{" "}
                     {formatDate(h.recordedAt)}
                   </li>
                 ))}
