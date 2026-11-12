@@ -93,7 +93,14 @@ export function MemberDialog({
         return;
       }
       if (body.status === "NEW") dispatch({ type: "resolvedNew", phone: body.phone });
-      else dispatch({ type: "resolvedExisting", phone: body.phone, userId: body.user.userId });
+      else dispatch({
+        type: "resolvedExisting",
+        phone: body.phone,
+        userId: body.user.userId,
+        name: [body.user.givenName, body.user.fatherName, body.user.grandfatherName]
+          .filter((part: unknown): part is string => typeof part === "string" && part.trim().length > 0)
+          .join(" ") || null,
+      });
     } catch {
       setError("We couldn't check that number.");
     } finally {
@@ -282,13 +289,13 @@ export function MemberDialog({
             if (!f) return;
             if (!onPersonSelected) {
               const parsed = EdirValidation.MemberRegistrationCreate.safeParse({
-                givenName: f.get("givenName"),
-                fatherName: f.get("fatherName"),
-                grandfatherName: f.get("grandfatherName"),
+                name: [f.get("givenName"), f.get("fatherName"), f.get("grandfatherName")]
+                  .map((part) => String(part ?? "").trim())
+                  .filter(Boolean)
+                  .join(" "),
                 phone: f.get("phone"),
                 identityType: f.get("identityType"),
                 identityValue: f.get("identityValue"),
-                joinDate: f.get("joinDate"),
                 role: f.get("memberRole"),
               });
               if (!parsed.success) {
@@ -296,20 +303,29 @@ export function MemberDialog({
                 for (const issue of parsed.error.issues) {
                   const key = issue.path[0];
                   if (typeof key === "string") {
-                    const fieldId = key === "joinDate" ? "joining-date" : `person-${key}`;
+                    const fieldId = key === "name" ? "person-givenName" : "person-" + key;
                     nextErrors[fieldId] ??= issue.message;
                   }
                 }
                 setErrors(nextErrors);
                 return;
               }
+              const joinDate = String(f.get("joinDate") ?? "");
+              const parsedJoinDate = EdirValidation.MembershipCreate.shape.joinDate.safeParse(joinDate);
+              if (!parsedJoinDate.success || !parsedJoinDate.data) {
+                const dateMessage = parsedJoinDate.success
+                  ? "Enter a valid joining date."
+                  : parsedJoinDate.error.issues[0]?.message ?? "Enter a valid joining date.";
+                setErrors({ "joining-date": dateMessage });
+                return;
+              }
               setErrors({});
-              const { joinDate, role, ...personInput } = parsed.data;
+              const { role, ...personInput } = parsed.data;
               void run("memberPerson", personInput, async (value) => {
                 const person = value as PersonIdentity;
                 const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
                   userId: person.userId,
-                  joinDate,
+                  joinDate: parsedJoinDate.data,
                   role,
                 });
                 if (registration.ok) {
@@ -317,7 +333,7 @@ export function MemberDialog({
                 } else if (/already has a membership/i.test(registration.message)) {
                   onAlreadyRegistered?.();
                 } else {
-                  dispatch({ type: "select", person, joinDate });
+                  dispatch({ type: "select", person, joinDate: parsedJoinDate.data });
                   setError(registration.message);
                 }
               });
@@ -506,7 +522,7 @@ export function MemberDialog({
               <p className="ui-eyebrow">Member</p>
               {/* A member resolved by number may belong to another organization,
                   whose record this one cannot read, so the number stands for them. */}
-              <strong>{state.person ? personName(state.person) : state.phone}</strong>
+              <strong>{state.person ? personName(state.person) : state.resolvedName || state.phone}</strong>
               {!state.person && (
                 <p className="ui-help">This number already has an account; adding them links it.</p>
               )}
