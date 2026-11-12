@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { WorkspaceAdministratorSchema } from "../shared/workspace.ts";
+import { IdentifierTypeSchema } from "../platform/person.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const workspaceName = z.string().trim().min(2).max(200).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const count = z.number().int().min(1).max(100000);
@@ -188,7 +189,20 @@ export const UpdateParticipantProfileSchema = z.strictObject({
   phone: z.string().trim().min(5).max(40),
   alternatePhone: z.string().trim().max(40).or(z.literal("")).nullable().optional(),
   email: z.string().trim().email().max(120).or(z.literal("")).nullable().optional(),
+  identityType: IdentifierTypeSchema.or(z.literal("")).nullable().optional(),
+  identityValue: z.string().trim().max(200).or(z.literal("")).nullable().optional(),
   role: z.string().trim().max(50).nullable().optional(),
+}).superRefine((value, context) => {
+  // An identifier is one fact in two boxes, so neither stands alone.
+  const type = value.identityType ? String(value.identityType) : "";
+  const id = value.identityValue ? String(value.identityValue) : "";
+  if (Boolean(type) !== Boolean(id)) {
+    context.addIssue({
+      code: "custom",
+      path: [type ? "identityValue" : "identityType"],
+      message: "Give both the identifier type and its value, or neither.",
+    });
+  }
 });
 
 export const UpdateContributionSettingsSchema = z.strictObject({

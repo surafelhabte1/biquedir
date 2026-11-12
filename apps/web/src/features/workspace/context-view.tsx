@@ -42,8 +42,8 @@ export async function ContextLanding({ title, tenantName, tenantId, canSwitch, s
       : title === "EDIR"
         ? edirNavigation(tenantId!, workspaceId)
         : equbNavigation(tenantId!, workspaceId, cycleId);
-  const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(cycleId);
   const equbResolvedView: EqubView = equbView ?? "cycles";
+  const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(cycleId) || equbResolvedView === "audit-log";
   const sidebarContext = title === "EQUB" && cycleName ? cycleName : title;
   const edirAdminRole = tenantRole === "COLLECTOR" ? "Collector" : tenantRole === "CHAIRPERSON" ? "Chairperson" : "Secretary";
   const profileRole = title === "Platform Administration" ? "Platform Administrator" : title === "EDIR" && audience !== "MEMBER" ? `EDIR ${edirAdminRole}` : `${title} ${audience === "MEMBER" ? "Member" : "Administrator"}`;

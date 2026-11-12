@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WorkspaceAdministratorSchema } from "../shared/workspace.js";
+import { WorkspaceAdministratorSchema } from "../shared/workspace.ts";
 
 const name = z.string().trim().min(2).max(200).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 

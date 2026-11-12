@@ -18,7 +18,7 @@ const numeric = ["frequencyIntervalDays", "expectedTurnCount", "durationPeriods"
 data.set("allowMultiplePositions", "true");
 for (const section of ruleSections) for (const key of section.fields) data.set(key, key === "allowMultiplePositions" ? "on" : numeric.includes(key) ? "10" : key === "paymentMethods" ? " CASH, BANK " : "stored-value");
 const rules = readRules(data);
-assert.deepEqual(Object.keys(rules).sort(), ["allowMultiplePositions", "contributionAmount", "currency", "frequencyCode", "frequencyIntervalDays", "meetingDay", "meetingTime", "memberCapacity", "venue"].sort(), "New cycle setup contains cycle configuration values");
+assert.deepEqual(Object.keys(rules).sort(), ["allowMultiplePositions", "contributionAmount", "currency", "frequencyCode", "frequencyIntervalDays", "hospitalityContribution", "meetingDay", "meetingTime", "memberCapacity", "venue"].sort(), "New cycle setup contains cycle configuration values");
 assert.equal(rules.currency, "ETB"); assert.equal(rules.allowMultiplePositions, true);
 data.set("allowMultiplePositions", "false");
 assert.equal(readRules(data).allowMultiplePositions, false, "An existing draft can preserve its stored multiple-position setting");

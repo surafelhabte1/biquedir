@@ -358,7 +358,7 @@ export class EdirContributionService {
     const today = utcDayStart(new Date(now.getTime() + 3 * 60 * 60 * 1000));
     const schedules = await tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today } }, orderBy: { effectiveFrom: "asc" } });
     const recipients = await tx.edirMembership.findMany({
-      where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { status: "ACTIVE", phone: { not: null } } } },
+      where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { accountStatus: "ACTIVE", phone: { not: null } } } },
       select: { userId: true, userRef: { select: { phone: true } } },
     });
     let queued = 0;

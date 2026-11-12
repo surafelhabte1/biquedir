@@ -93,7 +93,7 @@ export class EdirBenefitService {
       const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: workspace, subjectMembershipId: member.edirMembershipId, subjectUserId, dateOfDeath, description: typeof data.description === "string" ? data.description.trim() || null : null, reportedByUserId: actor, status: "REPORTED" } });
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: workspace, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });
       const subjectName = isMember ? personName(member.userRef) : personName(relationship!.relatedUserRef);
-      const recipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { status: "ACTIVE", phone: { not: null } } } }, select: { userId: true, userRef: { select: { phone: true } } } });
+      const recipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { accountStatus: "ACTIVE", phone: { not: null } } } }, select: { userId: true, userRef: { select: { phone: true } } } });
       const communication = await tx.commsCommunicationEvent.create({ data: {
         tenantId, sourceDomain: "EDIR", sourceEntityType: "EDIR_DEATH_EVENT", sourceEntityId: event.deathEventId,
         eventType: "EDIR_TIRUMBA_REPORTED", subject: `Tirumba: ${subjectName}`,

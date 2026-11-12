@@ -1,4 +1,4 @@
-﻿import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { EdirValidation } from "@biquedir/validation";
 import { Prisma, withTenantTransaction } from "@biquedir/database";
 import type { EdirContracts } from "@biquedir/contracts";
@@ -40,24 +40,32 @@ export class EdirWorkspaceService {
         if (!roles.some(({ roleRef }) => roleRef.roleCode !== "EDIR_MEMBER")) {
           throw new ForbiddenException();
         }
-        const rawEvents = await tx.auditAuditEvent.findMany({
-          where: {
-            tenantId,
-            domain: "EDIR",
-            contextJson: { path: ["workspaceId"], equals: workspaceId },
-          },
-          orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
-          take: 500,
-          select: {
-            auditEventId: true,
-            actorUserId: true,
-            action: true,
-            resourceType: true,
-            resourceId: true,
-            occurredAt: true,
-            contextJson: true,
-          },
-        });
+        const [rawEvents, workspaceRow] = await Promise.all([
+          tx.auditAuditEvent.findMany({
+            where: {
+              tenantId,
+              domain: "EDIR",
+              contextJson: { path: ["workspaceId"], equals: workspaceId },
+            },
+            orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
+            take: 500,
+            select: {
+              auditEventId: true,
+              actorUserId: true,
+              action: true,
+              resourceType: true,
+              resourceId: true,
+              occurredAt: true,
+              contextJson: true,
+              actorUserRef: { select: { authUser: { select: { email: true, name: true } }, givenName: true, fatherName: true, loginIdentifier: true } },
+              tenantRef: { select: { name: true } },
+            },
+          }),
+          tx.edirWorkspace.findUnique({ where: { edirWorkspaceId: workspaceId }, select: { name: true, tenantRef: { select: { name: true } } } }),
+        ]);
+        const defaultScope = workspaceRow
+          ? `${workspaceRow.tenantRef?.name ?? "EDIR"} · ${workspaceRow.name}`
+          : "EDIR workspace";
         const attendanceSaveCounts = new Map<string, number>();
         const attendanceEventIndex = new Map<string, number>();
         const groupedEvents: typeof rawEvents = [];
@@ -257,6 +265,12 @@ export class EdirWorkspaceService {
             delete details.Decision;
             delete details.decisionText;
           }
+          const actorName = (typeof details.performedByName === "string" && details.performedByName.trim())
+            ? details.performedByName
+            : event.actorUserRef?.authUser?.name || [event.actorUserRef?.givenName, event.actorUserRef?.fatherName].filter(Boolean).join(" ") || "Administrator";
+          const actorEmail = (typeof details.performedByEmail === "string" && details.performedByEmail.trim())
+            ? details.performedByEmail
+            : (typeof details.email === "string" ? details.email : event.actorUserRef?.authUser?.email || event.actorUserRef?.loginIdentifier || null);
           return {
             id: event.auditEventId,
             action: event.action,
@@ -264,8 +278,12 @@ export class EdirWorkspaceService {
             resourceId: event.resourceId,
             resourceName: event.resourceId ? names.get(event.resourceId) ?? null : null,
             occurredAt: event.occurredAt.toISOString(),
-            performedByName: typeof details.performedByName === "string" ? details.performedByName : "Administrator",
+            performedByName: actorName,
             performedByRole: typeof details.performedByRole === "string" ? details.performedByRole : "EDIR administrator",
+            performedByEmail: actorEmail,
+            scope: typeof details.scope === "string" ? details.scope : defaultScope,
+            ipAddress: typeof details.ipAddress === "string" ? details.ipAddress : typeof details.ip === "string" ? details.ip : null,
+            userAgent: typeof details.userAgent === "string" ? details.userAgent : typeof details.user_agent === "string" ? details.user_agent : null,
             details: {
               ...(event.resourceId ? recordDetails.get(event.resourceId) ?? {} : {}),
               ...(event.action === "EDIR_MEETING_SCHEDULED" && event.resourceId ? { invitedMembers: meetingInvitees.get(event.resourceId) ?? [] } : {}),

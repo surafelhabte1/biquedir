@@ -1,4 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
+import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import {
   BadRequestException, ConflictException, ForbiddenException,
   NotFoundException, UnauthorizedException,
@@ -180,7 +181,7 @@ export class EqubPayoutSignatureService {
         data: {
           tenantId: tenant, actorUserId: actor, effectiveActorUserId: actor, domain: "EQUB",
           resourceType: "EQUB_PAYOUT", resourceId: payoutId, action: "EQUB_PAYOUT_SIGNATURE_CODES_ISSUED",
-          correlationId: randomUUID(), contextJson: { cycleId, roles: issued.map((row) => row.role) },
+          correlationId: randomUUID(), contextJson: enrichAuditContext({ cycleId, roles: issued.map((row) => row.role) }),
         },
       });
       return {
@@ -236,7 +237,7 @@ export class EqubPayoutSignatureService {
         data: {
           tenantId: tenant, actorUserId: actor, effectiveActorUserId: actor, domain: "EQUB",
           resourceType: "EQUB_PAYOUT", resourceId: payoutId, action: "EQUB_PAYOUT_SIGNED",
-          correlationId: randomUUID(), contextJson: { cycleId, role },
+          correlationId: randomUUID(), contextJson: enrichAuditContext({ cycleId, role }),
         },
       });
       return this.statusOf(tx, tenant, payoutId);

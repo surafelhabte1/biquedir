@@ -34,6 +34,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
   const [meetingDay, setMeetingDay] = useState(baseRules?.meetingDay ?? "");
   const [meetingTime, setMeetingTime] = useState(baseRules?.meetingTime ?? "");
   const [memberCapacity, setMemberCapacity] = useState(baseRules?.memberCapacity ? String(baseRules.memberCapacity) : "");
+  const [extraContribution, setExtraContribution] = useState(baseRules?.hospitalityContribution ?? "");
   const [penaltyType, setPenaltyType] = useState<string>(baseRules?.penaltyType ?? "NONE");
   const [penaltyValue, setPenaltyValue] = useState(baseRules?.penaltyValue ?? "");
   const [penaltyGraceDays, setPenaltyGraceDays] = useState(baseRules?.penaltyGraceDays !== undefined ? String(baseRules.penaltyGraceDays) : "");
@@ -54,6 +55,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
     setMeetingDay(r?.meetingDay ?? "");
     setMeetingTime(r?.meetingTime ?? "");
     setMemberCapacity(r?.memberCapacity ? String(r.memberCapacity) : "");
+    setExtraContribution(r?.hospitalityContribution ?? "");
     setPenaltyType(r?.penaltyType ?? "NONE");
     setPenaltyValue(r?.penaltyValue ?? "");
     setPenaltyGraceDays(r?.penaltyGraceDays !== undefined ? String(r.penaltyGraceDays) : "");
@@ -66,6 +68,10 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
     if (meetingDay) r.meetingDay = meetingDay; else delete r.meetingDay;
     if (meetingTime) r.meetingTime = meetingTime; else delete r.meetingTime;
     if (memberCapacity.trim()) r.memberCapacity = Number(memberCapacity); else delete r.memberCapacity;
+    // Collected with the saving but kept apart from it: this money is cycle
+    // income for running costs and never swells the pot a winner receives.
+    if (extraContribution.trim()) r.hospitalityContribution = extraContribution.trim();
+    else delete r.hospitalityContribution;
     // A cycle carries its own penalty rule; NONE means no automatic suggestion at collection time.
     r.penaltyType = (penaltyType || "NONE") as NonNullable<EqubRules["penaltyType"]>;
     if (r.penaltyType !== "NONE" && penaltyValue.trim()) r.penaltyValue = penaltyValue.trim(); else delete r.penaltyValue;
@@ -92,7 +98,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
     } catch (e) { setError(e instanceof Error ? e.message : "We couldn't save these settings."); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <SectionCard title={cycle ? "Cycle setup" : "New cycle"}>
+  return <SectionCard>
     {error && <Notice tone="error">{error}</Notice>}
     <form className="equb-configuration" noValidate onSubmit={submit} onChange={() => onDirtyChange?.(true)} aria-busy={busy} data-cycle-configuration>
       <fieldset disabled={busy}>
@@ -104,6 +110,17 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
           </>}
           <Field required id="rule-contributionAmount" label="Saving per round (ETB)" error={errors["rule-contributionAmount"]}>
             <Input name="contributionAmount" required type="number" min={0.01} max={100000} step={0.01} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+          </Field>
+          <Field
+            id="rule-hospitalityContribution"
+            label={ruleLabels.hospitalityContribution}
+            optional
+            hint="Collected with each saving to cover running costs. It is cycle income, not part of what a winner is paid."
+          >
+            <Input
+              name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal"
+              value={extraContribution} onChange={e => setExtraContribution(e.target.value)}
+            />
           </Field>
           <Field required id="rule-frequencyCode" label="Saving frequency" error={errors["rule-frequencyCode"]}>
             <Select name="frequencyCode" required value={frequencyCode} onChange={e => setFrequencyCode(e.target.value)}><option value="">Select frequency</option>{!FREQUENCIES.some(f => f.code === frequencyCode) && frequencyCode && <option value={frequencyCode}>{frequencyCode}</option>}{FREQUENCIES.map(f => <option key={f.code} value={f.code}>{f.label}</option>)}</Select>
@@ -125,11 +142,16 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
             <Field id="rule-memberCapacity" label={ruleLabels.memberCapacity} optional hint="How many positions this cycle can hold." error={errors["rule-memberCapacity"]}>
               <Input name="memberCapacity" type="number" min={1} max={100000} step={1} value={memberCapacity} onChange={e => setMemberCapacity(e.target.value)} />
             </Field>
-            <Field id="rule-penaltyType" label={ruleLabels.penaltyType} optional hint="Used to suggest a penalty when a round is paid late.">
+            <Field
+              id="rule-penaltyType"
+              label={ruleLabels.penaltyType}
+              optional
+              hint="Suggested at collection time when a member pays a round late."
+            >
               <Select name="penaltyType" value={penaltyType} onChange={e => setPenaltyType(e.target.value)}>
-                <option value="NONE">No penalty rule</option>
-                <option value="FIXED">Fixed amount per round</option>
-                <option value="PERCENT">Percentage of the round saving</option>
+                <option value="NONE">No penalty</option>
+                <option value="FIXED">A fixed amount</option>
+                <option value="PERCENT">A percentage of the round's saving</option>
               </Select>
             </Field>
             {penaltyType !== "NONE" && <>

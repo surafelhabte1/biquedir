@@ -1,5 +1,6 @@
 import { ApplicationShell } from "../shell/application-shell";
 import { SummaryMetric } from "../../components/ui";
+import { money } from "../../components/ui/format";
 import { TenantBars } from "./tenant-bars";
 import { TenantGrid } from "./tenant-grid";
 
@@ -23,10 +24,6 @@ type TenantAnalytics = {
 };
 
 type Analytics = { product: Product; tenants: TenantAnalytics[] };
-
-function money(amount: string, currency: string) {
-  return new Intl.NumberFormat("en-ET", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(amount));
-}
 
 export function WorkspaceLanding({ product, tenants, analytics, switchTo }: {
   product: Product;

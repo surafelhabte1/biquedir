@@ -104,6 +104,9 @@ model PlatformTenant {
   auditauditeventByTenantId                 AuditAuditEvent[]                 @relation("AuditAuditEvent_tenantId")
   audittrusteventByTenantId                 AuditTrustEvent[]                 @relation("AuditTrustEvent_tenantId")
   auditauditaccessrecordByTenantId          AuditAuditAccessRecord[]          @relation("AuditAuditAccessRecord_tenantId")
+  bylawDocuments                            PlatformBylawDocument[]           @relation("PlatformBylawDocument_tenantId")
+  bylawVersions                             PlatformBylawVersion[]            @relation("PlatformBylawVersion_tenantId")
+  bylawArticles                             PlatformBylawArticle[]            @relation("PlatformBylawArticle_tenantId")
 
   @@map("tenant")
   @@schema("platform")
@@ -143,6 +146,8 @@ model PlatformUserAccount {
   bylawCreated                                      EdirBylawVersion[]                @relation("BylawCreator")
   bylawAdopted                                      EdirBylawVersion[]                @relation("BylawAdopter")
   bylawHistory                                      EdirBylawHistory[]                @relation("BylawHistoryActor")
+  bylawDocumentsCreated                             PlatformBylawDocument[]           @relation("PlatformBylawDocument_createdByUserId")
+  bylawVersionsCreated                              PlatformBylawVersion[]            @relation("PlatformBylawVersion_createdByUserId")
   contributionScheduleCreated                       EdirContributionSchedule[]        @relation("EdirContributionSchedule_creator")
   edirContributionPaymentRequestsReviewed           EdirContributionPaymentRequest[]  @relation("EdirContributionPaymentRequest_reviewer")
   familyHistory                                     EdirRelationshipHistory[]         @relation("EdirRelationshipHistory_actorUserId")
@@ -406,6 +411,66 @@ model FinanceCollectionReference {
 
   @@map("collection_reference")
   @@schema("finance")
+}
+
+model PlatformBylawDocument {
+  bylawDocumentId  String                  @id @default(dbgenerated("gen_random_uuid()")) @map("bylaw_document_id") @db.Uuid
+  tenantId         String                  @map("tenant_id") @db.Uuid
+  product          String
+  workspaceId      String                  @map("workspace_id") @db.Uuid
+  title            String
+  activeVersionId  String?                 @map("active_version_id") @db.Uuid
+  createdByUserId  String                  @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef        PlatformTenant          @relation("PlatformBylawDocument_tenantId", fields: [tenantId], references: [tenantId])
+  createdByUser    PlatformUserAccount     @relation("PlatformBylawDocument_createdByUserId", fields: [createdByUserId], references: [userId])
+  activeVersion    PlatformBylawVersion?   @relation("PlatformBylawDocument_activeVersionId", fields: [activeVersionId], references: [bylawVersionId])
+  versions         PlatformBylawVersion[]  @relation("PlatformBylawVersion_documentId")
+
+  @@unique([tenantId, product, workspaceId], map: "uq_bylaw_document_workspace")
+  @@map("bylaw_document")
+  @@schema("platform")
+}
+
+model PlatformBylawVersion {
+  bylawVersionId   String                  @id @default(dbgenerated("gen_random_uuid()")) @map("bylaw_version_id") @db.Uuid
+  bylawDocumentId  String                  @map("bylaw_document_id") @db.Uuid
+  tenantId         String                  @map("tenant_id") @db.Uuid
+  versionNumber    Int                     @map("version_number")
+  status           String                  @default("ACTIVE")
+  effectiveFrom    DateTime?               @map("effective_from") @db.Date
+  preamble         Json?                   @db.JsonB
+  createdByUserId  String                  @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef        PlatformTenant          @relation("PlatformBylawVersion_tenantId", fields: [tenantId], references: [tenantId])
+  document         PlatformBylawDocument   @relation("PlatformBylawVersion_documentId", fields: [bylawDocumentId], references: [bylawDocumentId])
+  createdByUser    PlatformUserAccount     @relation("PlatformBylawVersion_createdByUserId", fields: [createdByUserId], references: [userId])
+  activeForDocument PlatformBylawDocument[] @relation("PlatformBylawDocument_activeVersionId")
+  articles         PlatformBylawArticle[]  @relation("PlatformBylawArticle_versionId")
+
+  @@unique([bylawDocumentId, versionNumber], map: "uq_bylaw_version_number")
+  @@index([bylawDocumentId, status], map: "ix_bylaw_version_document")
+  @@map("bylaw_version")
+  @@schema("platform")
+}
+
+model PlatformBylawArticle {
+  bylawArticleId  String               @id @default(dbgenerated("gen_random_uuid()")) @map("bylaw_article_id") @db.Uuid
+  bylawVersionId  String               @map("bylaw_version_id") @db.Uuid
+  tenantId        String               @map("tenant_id") @db.Uuid
+  articleNumber   String               @map("article_number")
+  title           String
+  body            Json                 @default("{}") @db.JsonB
+  sortOrder       Int                  @default(0) @map("sort_order")
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef       PlatformTenant       @relation("PlatformBylawArticle_tenantId", fields: [tenantId], references: [tenantId])
+  version         PlatformBylawVersion @relation("PlatformBylawArticle_versionId", fields: [bylawVersionId], references: [bylawVersionId])
+
+  @@index([bylawVersionId, sortOrder], map: "ix_bylaw_article_version")
+  @@map("bylaw_article")
+  @@schema("platform")
 }
 
 model EdirWorkspace {

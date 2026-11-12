@@ -277,21 +277,6 @@ export class EdirController {
   ) {
     return this.workspaces.create(fromNodeHeaders(req.headers), tenant, body);
   }
-  @Post(":workspaceId/rules")
-  @Header("Cache-Control", "no-store")
-  configure(
-    @Req() req: Request,
-    @Param("tenantId") tenant: string,
-    @Param("workspaceId") workspace: string,
-    @Body() body: unknown,
-  ) {
-    return this.workspaces.configure(
-      fromNodeHeaders(req.headers),
-      tenant,
-      workspace,
-      body,
-    );
-  }
   @Get(":workspaceId/memberships")
   @Header("Cache-Control", "no-store")
   memberships(

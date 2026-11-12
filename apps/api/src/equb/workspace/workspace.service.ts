@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import {
   BadRequestException,
   ConflictException,
@@ -34,6 +35,8 @@ type ParticipantPositionRow = {
   personName: string | null;
   phone: string | null;
   alternatePhone: string | null;
+  identityType: string | null;
+  identityValue: string | null;
   email: string | null;
   role: string | null;
   positions: string | null;
@@ -81,24 +84,49 @@ export class EqubWorkspaceService {
         select: { roleRef: { select: { roleCode: true } } },
       });
       if (!roles.some(({ roleRef }) => roleRef.roleCode !== "EQUB_MEMBER")) throw new ForbiddenException();
-      const events = await tx.auditAuditEvent.findMany({
-        where: { tenantId: tenant, domain: "EQUB", contextJson: { path: ["workspaceId"], equals: workspaceId } },
-        orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
-        take: 500,
-        select: { auditEventId: true, action: true, resourceType: true, resourceId: true, occurredAt: true, contextJson: true },
-      });
+      const [events, workspaceRow] = await Promise.all([
+        tx.auditAuditEvent.findMany({
+          where: { tenantId: tenant, domain: "EQUB", contextJson: { path: ["workspaceId"], equals: workspaceId } },
+          orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
+          take: 500,
+          select: {
+            auditEventId: true,
+            action: true,
+            resourceType: true,
+            resourceId: true,
+            occurredAt: true,
+            contextJson: true,
+            actorUserRef: { select: { authUser: { select: { email: true, name: true } }, givenName: true, fatherName: true, loginIdentifier: true } },
+            tenantRef: { select: { name: true } },
+          },
+        }),
+        tx.equbWorkspace.findUnique({ where: { equbWorkspaceId: workspaceId }, select: { name: true, tenantRef: { select: { name: true } } } }),
+      ]);
+      const defaultScope = workspaceRow
+        ? `${workspaceRow.tenantRef?.name ?? "EQUB"} · ${workspaceRow.name}`
+        : "EQUB workspace";
       return events.map((event) => {
         const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
           ? event.contextJson as Record<string, unknown>
           : {};
+        const actorName = (typeof details.performedByName === "string" && details.performedByName.trim())
+          ? details.performedByName
+          : event.actorUserRef?.authUser?.name || [event.actorUserRef?.givenName, event.actorUserRef?.fatherName].filter(Boolean).join(" ") || "Administrator";
+        const actorEmail = (typeof details.performedByEmail === "string" && details.performedByEmail.trim())
+          ? details.performedByEmail
+          : (typeof details.email === "string" ? details.email : event.actorUserRef?.authUser?.email || event.actorUserRef?.loginIdentifier || null);
         return {
           id: event.auditEventId,
           action: event.action,
           resourceType: event.resourceType,
           resourceId: event.resourceId,
           occurredAt: event.occurredAt.toISOString(),
-          performedByName: typeof details.performedByName === "string" ? details.performedByName : "Administrator",
+          performedByName: actorName,
           performedByRole: typeof details.performedByRole === "string" ? details.performedByRole : "EQUB administrator",
+          performedByEmail: actorEmail,
+          scope: typeof details.scope === "string" ? details.scope : defaultScope,
+          ipAddress: typeof details.ipAddress === "string" ? details.ipAddress : typeof details.ip === "string" ? details.ip : null,
+          userAgent: typeof details.userAgent === "string" ? details.userAgent : typeof details.user_agent === "string" ? details.user_agent : null,
           details,
         };
       });
@@ -236,7 +264,7 @@ export class EqubWorkspaceService {
         resourceId,
         action,
         correlationId: randomUUID(),
-        contextJson,
+        contextJson: enrichAuditContext(contextJson),
       },
     });
   }
@@ -836,6 +864,8 @@ export class EqubWorkspaceService {
       personName: row.personName ?? undefined,
       phone: row.phone ?? undefined,
       alternatePhone: row.alternatePhone ?? undefined,
+      identityType: row.identityType ?? undefined,
+      identityValue: row.identityValue ?? undefined,
       email: row.email ?? undefined,
       role: row.role ?? undefined,
       positions: row.positions ?? undefined,
@@ -870,6 +900,8 @@ export class EqubWorkspaceService {
         CASE WHEN ${canReadPerson}::boolean THEN concat_ws(' ', p.given_name, p.father_name, p.grandfather_name) END AS "personName",
         CASE WHEN ${canReadPerson}::boolean THEN p.phone END AS phone,
         CASE WHEN ${canReadPerson}::boolean THEN p.alternate_phone END AS "alternatePhone",
+        CASE WHEN ${canReadPerson}::boolean THEN p.identity_type END AS "identityType",
+        CASE WHEN ${canReadPerson}::boolean THEN p.identity_value END AS "identityValue",
         CASE WHEN ${canReadPerson}::boolean THEN p.email END AS email,
         COALESCE(pos.positions, cp.participation_no::text) AS positions,
         COALESCE(r.role_name, 'Member') AS role,
@@ -1516,7 +1548,13 @@ export class EqubWorkspaceService {
           grandfatherName,
           phone: value.phone.trim(),
           alternatePhone: value.alternatePhone ? value.alternatePhone.trim() : null,
-          email: value.email ? value.email.trim() : null,
+          ...(value.email !== undefined ? { email: value.email ? value.email.trim() : null } : {}),
+          ...(value.identityType !== undefined || value.identityValue !== undefined
+            ? {
+                identityType: value.identityType ? String(value.identityType).trim() : null,
+                identityValue: value.identityValue ? String(value.identityValue).trim() : null,
+              }
+            : {}),
         },
       });
 

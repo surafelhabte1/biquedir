@@ -313,7 +313,7 @@ export function MemberDialog({
                 // carried over from an existing register.
                 const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
                   userId: person.userId,
-                  ...(role && role !== "Member" ? { role } : {}),
+                  ...(role && role !== "MEMBER" ? { role } : {}),
                 });
                 if (registration.ok) {
                   onAdded?.(registration.value as EdirContracts.Membership);
