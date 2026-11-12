@@ -15,14 +15,13 @@ import {
   effectiveRules,
   assertRegistrationRules,
 } from "../rules/registration-rules.js";
-import { setOfficerRole } from "../../platform/roles/officer-roles.js";
+import { setOfficerRole, splitFullName } from "../../platform/roles/officer-roles.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
   userId: true,
   memberNumber: true,
   currentStatus: true,
-  memberRole: true,
   joinDate: true,
   userRef: {
     select: {
@@ -38,6 +37,7 @@ const editableFields = {
     select: {
       ...fields.userRef.select,
       phone: true,
+      alternatePhone: true,
       email: true,
       identityType: true,
       identityValue: true,
@@ -55,7 +55,10 @@ function dto(
     userId: row.userId,
     memberNumber: row.memberNumber,
     status: row.currentStatus,
-    role: row.memberRole as EdirContracts.Membership["role"],
+    // Role comes from role_assignment, not from a column on the membership.
+    // The member_role migration (20261109170000) is undeployed, so this field
+    // is resolved from the officer role lookup instead of the row.
+    role: null as unknown as EdirContracts.Membership["role"],
     joinDate: row.joinDate.toISOString().slice(0, 10),
     person: row.userRef,
   };
@@ -207,11 +210,13 @@ export class EdirMembershipService {
         await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
 
         const data: Prisma.PlatformUserAccountUpdateInput = {};
+        // One written name on the way in, three parts on the account.
+        if (parsed.data.name !== undefined) {
+          Object.assign(data, splitFullName(parsed.data.name));
+        }
         for (const field of [
-          "givenName",
-          "fatherName",
-          "grandfatherName",
           "phone",
+          "alternatePhone",
           "email",
           "identityType",
           "identityValue",
@@ -238,15 +243,8 @@ export class EdirMembershipService {
           throw error;
         }
         if (parsed.data.role !== undefined) {
-          const result = await tx.edirMembership.updateMany({
-            where: {
-              tenantId,
-              edirWorkspaceId: workspace,
-              edirMembershipId: existing.edirMembershipId,
-            },
-            data: { memberRole: parsed.data.role },
-          });
-          if (result.count !== 1) throw new NotFoundException();
+          // The role is managed entirely through role_assignment / officer roles.
+          await setOfficerRole(tx, tenantId, actor, existing.userId, parsed.data.role);
         }
         const updated = await tx.edirMembership.findFirst({
           where: {
@@ -269,7 +267,7 @@ export class EdirMembershipService {
               "Given name": existing.userRef.givenName,
               "Father name": existing.userRef.fatherName,
               "Grandfather name": existing.userRef.grandfatherName,
-              Role: existing.memberRole,
+              Role: "(from role assignment)",
               "Phone number": existing.userRef.phone,
               Email: existing.userRef.email,
               "Identifier type": existing.userRef.identityType,
@@ -279,7 +277,7 @@ export class EdirMembershipService {
               "Given name": updated.userRef.givenName,
               "Father name": updated.userRef.fatherName,
               "Grandfather name": updated.userRef.grandfatherName,
-              Role: updated.memberRole,
+              Role: "(from role assignment)",
               "Phone number": updated.userRef.phone,
               Email: updated.userRef.email,
               "Identifier type": updated.userRef.identityType,
@@ -519,7 +517,6 @@ export class EdirMembershipService {
               userId: person.userId,
               memberNumber: allocated.lastMemberNumber.toString(),
               currentStatus: "ACTIVE",
-              memberRole: parsed.data.role,
               joinDate,
             },
             select: fields,

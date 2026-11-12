@@ -179,7 +179,7 @@ async function candidates(
           tenantId: tenant.tenantId,
           product,
           workspaceId,
-          roleCode: product === "EDIR" ? "SECRETARY" : "TENANT_ADMIN",
+          roleCode: "SECRETARY",
           name: administrator.name,
         });
       }
@@ -191,7 +191,7 @@ async function candidates(
           tenantId: tenant.tenantId,
           currentStatus: "ACTIVE",
           edirWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
-          userRef: { is: { status: "ACTIVE", phone: { in: variants } } },
+          userRef: { is: { accountStatus: "ACTIVE", phone: { in: variants } } },
         },
         select: {
           userId: true,
@@ -228,7 +228,7 @@ async function candidates(
           equbCycleRef: {
             equbWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
           },
-          userRef: { is: { status: "ACTIVE", phone: { in: variants } } },
+          userRef: { is: { accountStatus: "ACTIVE", phone: { in: variants } } },
         },
         select: {
           userId: true,
@@ -606,7 +606,7 @@ export class CredentialSetupService {
                   tenantId: entry.tenantId,
                   roleCode,
                   name: isAdmin
-                    ? roleCode === "TENANT_ADMIN" ? "Tenant Admin" : roleCode.charAt(0) + roleCode.slice(1).toLowerCase()
+                    ? roleCode.charAt(0) + roleCode.slice(1).toLowerCase()
                     : `${entry.product} Member`,
                   domainScope: isAdmin ? null : entry.product,
                   status: "ACTIVE",

@@ -181,7 +181,11 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     await run(async () => {
       await equbRequest(
         `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/profile`,
-        { name, phone, alternatePhone, role },
+        {
+          name, phone, alternatePhone, role,
+          identityType: String(data.get("identityType") ?? "").trim(),
+          identityValue: String(data.get("identityValue") ?? "").trim(),
+        },
         "PUT"
       );
       const wantedPosition = Number(String(data.get("participationNo") ?? "").trim());
@@ -373,10 +377,14 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   return <div aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
-    <SectionCard title="Cycle members" description="Each row is a membership position in this cycle. Click any row to view full details." actions={canAddMember && <Button disabled={pending} onClick={() => { setDialogError(""); setModal(true); }}>Add member</Button>}>
+    <SectionCard>
       {!roster ? !error && <LoadingState label="Loading member positions..." /> : null}
       {roster && <>
-        <DirectoryToolbar search={search} onSearchChange={value => { setSearch(value); setPageNumber(1); }} searchPlaceholder="Search members, phone, or position" filters={[
+        <DirectoryToolbar
+          action={canAddMember && (
+            <Button disabled={pending} onClick={() => { setDialogError(""); setModal(true); }}>Add member</Button>
+          )}
+          search={search} onSearchChange={value => { setSearch(value); setPageNumber(1); }} searchPlaceholder="Search members, phone, or position" filters={[
           { id: "position-status", label: "Member status", value: statusFilter, onChange: value => { setStatusFilter(value); setPageNumber(1); }, options: [{ value: "ACTIVE", label: "Active" }, { value: "INACTIVE", label: "Inactive" }] },
           { id: "payout-status", label: "Payout status", value: payoutFilter, onChange: value => { setPayoutFilter(value); setPageNumber(1); }, options: [{ value: "NOT_SCHEDULED", label: "Not scheduled" }, { value: "ORDER_ASSIGNED", label: "Order assigned" }, { value: "AUTHORIZED", label: "Authorized" }, { value: "PARTIALLY_PAID", label: "Partially paid" }, { value: "PAID", label: "Paid" }] },
         ]} onClearFilters={() => { setSearch(""); setStatusFilter("ALL"); setPayoutFilter("ALL"); setPageNumber(1); }} idPrefix="equb-participants" />
@@ -614,7 +622,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           </dd></div>
         )}
         <div><dt>Enrollment date</dt><dd>{activePosition.joinedAt ? formatDate(activePosition.joinedAt) : "Unavailable"}</dd></div>
-        <div><dt>Position status</dt><dd><StatusBadge status={activePosition.currentStatus} /></dd></div>
+        <div><dt>Member status</dt><dd><StatusBadge status={activePosition.currentStatus} /></dd></div>
         <div><dt>Turn / Winning round</dt><dd>{activePosition.turnNo ? `Round ${activePosition.turnNo}` : "Not assigned"}</dd></div>
         <div><dt>Expected contributions</dt><dd>{amount(activePosition.expectedContributions, activePosition.currency)}</dd></div>
         <div><dt>Recorded contributions</dt><dd>{amount(activePosition.recordedContributions, activePosition.currency)}</dd></div>
@@ -682,6 +690,19 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             <option value="Chairperson">Chairperson</option>
           </Select>
         </Field>
+        <div className="ui-form-grid">
+          <Field id="edit-identityType" label="Identifier type" optional>
+            <Select name="identityType" defaultValue={activePosition.identityType ?? ""} disabled={pending}>
+              <option value="">None</option>
+              {PlatformValidation.IdentifierTypeSchema.options.map(type => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="edit-identityValue" label="Identifier value" optional error={errors["identityValue"]}>
+            <Input name="identityValue" maxLength={200} defaultValue={activePosition.identityValue ?? ""} disabled={pending} />
+          </Field>
+        </div>
         <Field required id="edit-saving" label="Saving amount" hint="One full saving takes one position.">
           <Select
             name="saving"

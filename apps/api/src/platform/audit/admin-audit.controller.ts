@@ -33,7 +33,8 @@ export class AdminAuditController {
         resourceId: true,
         occurredAt: true,
         contextJson: true,
-        actorUserRef: { select: { authUser: { select: { name: true } } } },
+        actorUserRef: { select: { authUser: { select: { name: true, email: true } }, loginIdentifier: true } },
+        tenantRef: { select: { name: true } },
       },
     });
     return events.map((event) => {
@@ -48,6 +49,10 @@ export class AdminAuditController {
         occurredAt: event.occurredAt.toISOString(),
         performedByName: typeof details.performedByName === "string" ? details.performedByName : event.actorUserRef?.authUser?.name ?? "Platform administrator",
         performedByRole: typeof details.performedByRole === "string" ? details.performedByRole : "Platform Administrator",
+        performedByEmail: typeof details.performedByEmail === "string" ? details.performedByEmail : event.actorUserRef?.authUser?.email ?? event.actorUserRef?.loginIdentifier ?? null,
+        scope: typeof details.scope === "string" ? details.scope : (event.tenantRef?.name ?? "Platform"),
+        ipAddress: typeof details.ipAddress === "string" ? details.ipAddress : typeof details.ip === "string" ? details.ip : null,
+        userAgent: typeof details.userAgent === "string" ? details.userAgent : typeof details.user_agent === "string" ? details.user_agent : null,
         details,
       };
     });

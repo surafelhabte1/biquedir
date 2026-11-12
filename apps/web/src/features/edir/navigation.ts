@@ -15,7 +15,7 @@ export function edirNavigation(
     { label: "Contributions", href: `${path}/contributions${query}`, icon: "calendar", group: "Operations" },
     { label: "Obligations", href: `${path}/obligations${query}`, icon: "payments", group: "Operations" },
     { label: "Events & support", href: `/workspace/${encodeURIComponent(tenantId)}/edir/benefits${query}`, icon: "people", group: "Operations" },
-    { label: "Rules & Regulations", href: `${path}/rules-settings${query}`, icon: "settings", group: "Governance" },
+    { label: "Bylaws", href: `${path}/rules${query}`, icon: "book", group: "Governance" },
     { label: "Meetings & decisions", href: `/workspace/${encodeURIComponent(tenantId)}/edir/governance${query}`, icon: "calendar", group: "Governance" },
   ];
 }

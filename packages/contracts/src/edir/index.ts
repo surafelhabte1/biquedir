@@ -18,7 +18,7 @@ export interface Membership {
   membershipId: string; workspaceId: string; userId: string; memberNumber: string; status: string; joinDate: string;
   role: "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
   person: {
-    givenName: string; fatherName: string | null; grandfatherName: string | null; phone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
+    givenName: string; fatherName: string | null; grandfatherName: string | null; phone?: string | null; alternatePhone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
   };
 }
 export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SearchField } from "../../components/ui";
+import { money } from "../../components/ui/format";
 import { productPath } from "../../lib/workspace";
 
 type Product = "EDIR" | "EQUB";
@@ -29,10 +30,6 @@ function roleLabel(role: string | null, product: Product) {
   if (!role) return null;
   if (product === "EDIR" && role === "TENANT_ADMIN") return "Secretary";
   return ROLE_LABEL[role] ?? role.charAt(0) + role.slice(1).toLowerCase();
-}
-
-function money(amount: string, currency: string) {
-  return new Intl.NumberFormat("en-ET", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(amount));
 }
 
 function enterHref(tenant: Tenant, product: Product) {

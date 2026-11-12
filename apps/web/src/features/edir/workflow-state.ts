@@ -41,6 +41,7 @@ export function memberWorkflow(
     case "searchResults":
       return {
         ...initialMemberWorkflow,
+        step: "search",
         searched: true,
         candidates: event.candidates,
         hasMore: event.hasMore,
@@ -61,7 +62,7 @@ export function memberWorkflow(
     case "role":
       return { ...state, role: event.role };
     case "back":
-      return { ...state, step: "phone", person: null, resolvedUserId: null, resolvedName: null };
+      return { ...state, step: state.candidates.length > 0 ? "search" : "phone", person: null, resolvedUserId: null, resolvedName: null };
   }
 }
 export function canStartRegistration(

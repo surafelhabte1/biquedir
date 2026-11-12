@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EthiopianPhoneSchema } from "../shared/workspace.js";
+import { EthiopianPhoneSchema } from "../shared/workspace.ts";
 
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 // Exactly matches PostgreSQL btrim(value, ' '): no case folding/document rules.

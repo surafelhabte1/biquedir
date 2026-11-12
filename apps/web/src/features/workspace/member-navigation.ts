@@ -8,7 +8,7 @@ export function memberNavigation(tenantId: string, product: "EDIR" | "EQUB"): Na
   if (product === "EDIR") items.push({ label: "My Contributions", href: `/workspace/${encodeURIComponent(tenantId)}/edir/contributions`, icon: "calendar", group: "Operations" });
   if (product === "EDIR") items.push({ label: "My Obligations", href: `/workspace/${encodeURIComponent(tenantId)}/edir/obligations`, icon: "payments", group: "Operations" });
   if (product === "EDIR") items.push({ label: "My events & support", href: `/workspace/${encodeURIComponent(tenantId)}/edir/benefits`, icon: "people", group: "Operations" });
-  if (product === "EDIR") items.push({ label: "Rules & Regulations", href: `/workspace/${encodeURIComponent(tenantId)}/edir/rules-settings`, icon: "settings", group: "Governance" });
+  if (product === "EDIR") items.push({ label: "Bylaws", href: `/workspace/${encodeURIComponent(tenantId)}/edir/rules`, icon: "book", group: "Governance" });
   if (product === "EDIR") items.push({ label: "Meetings & decisions", href: `/workspace/${encodeURIComponent(tenantId)}/edir/governance`, icon: "calendar", group: "Governance" });
   return items;
 }

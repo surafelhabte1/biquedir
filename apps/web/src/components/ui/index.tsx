@@ -24,3 +24,7 @@ export type { PaginationProps } from "./pagination";
 export { WorkspaceSetupFields } from "./workspace-setup-fields";
 export { EvidenceUpload } from "./evidence-upload";
 export type { WorkspaceSetupProduct } from "./workspace-setup-fields";
+export { RowDetailModal } from "./row-detail-modal";
+export type { DetailField } from "./row-detail-modal";
+export { Dialog } from "./dialog";
+

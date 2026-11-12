@@ -23,7 +23,8 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
       link("expenses", "Expenses", "expense", "Operations"),
       link("configuration", "Setup", "settings", "Manage"),
       link("participants", "Members", "people", "Manage"),
-      { label: "Audit log", href: `/workspace/${encodeURIComponent(tenantId)}/equb/audit-log${workspaceId ? `?equb=${encodeURIComponent(workspaceId)}` : ""}`, icon: "book", group: "Manage" },
+      link("rules", "Bylaws", "book", "Manage"),
+      link("audit-log", "Audit log", "book", "Manage"),
       settings,
     ];
   }
@@ -32,7 +33,8 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
   return [
     { label: "Overview", href: equbPath(tenantId, "overview", workspaceId), icon: "dashboard" },
     { label: "Cycles", href: equbPath(tenantId, "cycles", workspaceId), icon: "calendar", group: "Operations" },
-    { label: "Audit log", href: `/workspace/${encodeURIComponent(tenantId)}/equb/audit-log${workspaceId ? `?equb=${encodeURIComponent(workspaceId)}` : ""}`, icon: "book", group: "Administration" },
+    { label: "Bylaws", href: equbPath(tenantId, "rules", workspaceId), icon: "book", group: "Administration" },
+    { label: "Audit log", href: equbPath(tenantId, "audit-log", workspaceId), icon: "book", group: "Administration" },
     settings,
   ];
 }

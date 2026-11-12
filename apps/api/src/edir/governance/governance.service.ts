@@ -59,7 +59,7 @@ export class EdirGovernanceService {
       if (scheduledAt <= now) throw new BadRequestException("Choose a future date and time for the meeting.");
       const selectedMembers = await tx.edirMembership.findMany({
         where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", edirMembershipId: { in: parsed.data.membershipIds } },
-        select: { edirMembershipId: true, userId: true, memberNumber: true, memberRole: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true, status: true, phone: true } } },
+        select: { edirMembershipId: true, userId: true, memberNumber: true, memberRole: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true, accountStatus: true, phone: true } } },
       });
       if (selectedMembers.length !== parsed.data.membershipIds.length) throw new BadRequestException("One or more selected members are not active in this EDIR.");
       const meeting = await tx.edirMeeting.create({ data: {
@@ -72,7 +72,7 @@ export class EdirGovernanceService {
       })) });
       let recipientsQueued = 0;
       if (parsed.data.notifyMembers) {
-        const recipients = selectedMembers.filter((member) => member.userRef.status === "ACTIVE" && member.userRef.phone);
+        const recipients = selectedMembers.filter((member) => member.userRef.accountStatus === "ACTIVE" && member.userRef.phone);
         const event = await tx.commsCommunicationEvent.create({ data: {
           tenantId, sourceDomain: "EDIR", sourceEntityType: "EDIR_MEETING", sourceEntityId: meeting.edirMeetingId,
           eventType: "EDIR_MEETING_SCHEDULED", subject: `EDIR meeting: ${meeting.title}`,

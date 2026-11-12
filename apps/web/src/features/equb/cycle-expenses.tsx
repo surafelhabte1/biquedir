@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type {
   EqubCycle,
   EqubExpensesResponse,
+  EqubExpenseItem,
   RecordExpenseInput,
 } from "../../../../../packages/contracts/src/equb/index";
 import {
@@ -16,19 +17,13 @@ import {
   Input,
   LoadingState,
   Notice,
+  RowDetailModal,
   SectionCard,
   Select,
-  SummaryMetric,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
+import { money } from "../../components/ui/format";
 import { equbRequest } from "./request";
-
-function money(amount: string | number, currency: string) {
-  return new Intl.NumberFormat("en-ET", {
-    style: "currency",
-    currency: currency || "ETB",
-  }).format(Number(amount) || 0);
-}
 
 function formatDate(dateString: string) {
   try {
@@ -72,6 +67,7 @@ export function CycleExpenses({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showRecordModal, setShowRecordModal] = useState(false);
+  const [selectedExpense, setSelectedExpense] = useState<EqubExpenseItem | null>(null);
 
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}/expenses`;
 
@@ -179,34 +175,31 @@ export function CycleExpenses({
 
       {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
-      <SectionCard title="Expenses">
-        {data?.summary && (
-          <div className="ui-summary" style={{ marginBottom: "1.5rem" }}>
-            <SummaryMetric
-              label="Total expenses"
-              value={money(data.summary.totalAmount, currency)}
-              hint={`${data.summary.totalCount} expense record${data.summary.totalCount !== 1 ? "s" : ""}`}
-            />
-          </div>
-        )}
-
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1.25rem" }}>
-          <DirectoryToolbar
-            search={search}
-            onSearchChange={(val) => {
-              setSearch(val);
-              setCurrentPage(1);
-            }}
-            searchPlaceholder="Search expenses..."
-            filters={filterConfigs}
-            onClearFilters={handleClearFilters}
-            idPrefix="expenses-toolbar"
-          />
-
-          <Button type="button" onClick={() => setShowRecordModal(true)}>
-            Record expense
-          </Button>
-        </div>
+      <SectionCard>
+        <DirectoryToolbar
+          action={
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+              {data?.summary && (
+                <div className="ui-metric-inline">
+                  <span className="ui-muted">Total expenses:</span>
+                  <strong>{money(data.summary.totalAmount, currency)}</strong>
+                </div>
+              )}
+              <Button type="button" onClick={() => setShowRecordModal(true)} style={{ whiteSpace: "nowrap" }}>
+                Record expense
+              </Button>
+            </div>
+          }
+          search={search}
+          onSearchChange={(val) => {
+            setSearch(val);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="Search expenses..."
+          filters={filterConfigs}
+          onClearFilters={handleClearFilters}
+          idPrefix="expenses-toolbar"
+        />
 
         {loading ? (
           <LoadingState label="Loading expenses..." />
@@ -242,43 +235,28 @@ export function CycleExpenses({
           >
             <thead>
               <tr>
-                <th>Expense Name / Category</th>
-                <th>Description</th>
+                <th>Expense</th>
+                <th>Category</th>
+                <th>Source</th>
                 <th>Amount</th>
                 <th>Date</th>
-                <th>Recorded by</th>
-                <th>Supporting evidence</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {pagedExpenses.map((item) => (
                 <tr key={item.cycleExpenseId}>
                   <td>
-                    <div>
-                      <strong>{item.expenseName}</strong>
-                      <div className="ui-muted" style={{ fontSize: "0.75rem" }}>
-                        {item.category} {item.roundNo ? `· Round ${item.roundNo}` : ""}
-                      </div>
-                    </div>
+                    <strong>{item.expenseName}</strong>
                   </td>
-                  <td>
-                    <span style={{ fontSize: "0.875rem" }}>{item.description}</span>
-                  </td>
+                  <td>{item.category || "—"}</td>
+                  <td>{item.roundNo ? `Round ${item.roundNo}` : "General"}</td>
                   <td style={{ whiteSpace: "nowrap", fontWeight: 600 }}>
                     {money(item.amount, item.currency || currency)}
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>{formatDate(item.date)}</td>
                   <td>
-                    <span style={{ fontSize: "0.875rem" }}>{item.recordedByName}</span>
-                  </td>
-                  <td>
-                    {item.evidence ? (
-                      <span title={item.evidence} style={{ fontSize: "0.8125rem", color: "var(--color-primary, #0066cc)" }}>
-                        📎 {item.evidence.length > 25 ? `${item.evidence.slice(0, 25)}…` : item.evidence}
-                      </span>
-                    ) : (
-                      <span className="ui-muted" style={{ fontSize: "0.8125rem" }}>—</span>
-                    )}
+                    <Button type="button" variant="ghost" onClick={() => setSelectedExpense(item)}>Details</Button>
                   </td>
                 </tr>
               ))}
@@ -286,6 +264,28 @@ export function CycleExpenses({
           </DirectoryTable>
         )}
       </SectionCard>
+
+      {selectedExpense && (
+        <RowDetailModal
+          title={selectedExpense.expenseName || "Expense details"}
+          description={selectedExpense.roundNo ? `Round ${selectedExpense.roundNo}` : undefined}
+          onClose={() => setSelectedExpense(null)}
+          fields={[
+            { label: "Expense", value: selectedExpense.expenseName },
+            { label: "Category", value: selectedExpense.category || "—" },
+            { label: "Source", value: selectedExpense.roundNo ? `Round ${selectedExpense.roundNo}` : "General" },
+            { label: "Amount", value: money(selectedExpense.amount, selectedExpense.currency || currency) },
+            { label: "Date", value: formatDate(selectedExpense.date) },
+            { label: "Recorded by", value: selectedExpense.recordedByName || "—" },
+            { label: "Reason", value: selectedExpense.description || "—", span: 2 },
+            ...(selectedExpense.evidence ? [{
+              label: "Supporting evidence",
+              value: <span style={{ color: "var(--ui-primary)" }}>📎 {selectedExpense.evidence}</span>,
+              span: 2 as const,
+            }] : []),
+          ]}
+        />
+      )}
 
       {/* Record Expense Modal */}
       {showRecordModal && (
@@ -427,12 +427,12 @@ function RecordExpenseDialog({
           </Field>
         </div>
 
-        <Field id="expense-description" label="Description">
+        <Field id="expense-description" label="Reason">
           <Input
             id="expense-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Details of expense, vendor, receipt reference..."
+            placeholder="Reason for this expense, vendor, receipt reference..."
             required
           />
         </Field>

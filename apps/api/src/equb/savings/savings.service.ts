@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import {
   BadRequestException,
   ConflictException,
@@ -132,7 +133,7 @@ export class EqubSavingsService {
         resourceId,
         action,
         correlationId: randomUUID(),
-        contextJson,
+        contextJson: enrichAuditContext(contextJson),
       },
     });
   }
