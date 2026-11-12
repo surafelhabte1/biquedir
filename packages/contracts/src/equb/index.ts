@@ -61,6 +61,8 @@ export interface EqubParticipation {
   personName?: string;
   phone?: string;
   alternatePhone?: string;
+  identityType?: string;
+  identityValue?: string;
   role?: string;
   positions?: string;
   email?: string;

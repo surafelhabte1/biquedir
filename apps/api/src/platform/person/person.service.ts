@@ -14,6 +14,7 @@ import {
 } from "@biquedir/database";
 import { EdirValidation, PlatformValidation, SharedValidation } from "@biquedir/validation";
 import type { PersonIdentity, PersonLookupResult } from "@biquedir/contracts";
+import { splitFullName } from "../roles/officer-roles.js";
 import {
   AuthenticationRequiredError,
   resolveAuthorizedRequest,
@@ -39,31 +40,41 @@ export class PersonService {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.issues[0]?.message ?? "Complete all required member details.");
     }
+    // A member writes their name once; the account keeps it in three parts.
+    const { name, identityType, identityValue, role: _role, ...contact } = parsed.data;
+    const personInput = { ...splitFullName(name), ...contact,
+      ...(identityType && identityValue ? { identityType, identityValue } : {}) };
+
     return (async () => {
+      // Matching on an identifier only makes sense when one was given. Where it
+      // was not, the unique phone index is what keeps a human to one account.
+      if (!identityType || !identityValue)
+        return this.create(headers, tenantId, personInput, workspaceId);
+
       let matches: PersonLookupResult;
       try {
         matches = await this.lookup(headers, tenantId, {
-          identityType: parsed.data.identityType,
-          identityValue: parsed.data.identityValue,
+          identityType,
+          identityValue,
           limit: 1,
         }, workspaceId);
       } catch (error) {
         // Person creation remains available to callers who do not have read
         // authority. The unique database index still rejects a duplicate.
-        if (error instanceof ForbiddenException) return this.create(headers, tenantId, parsed.data, workspaceId);
+        if (error instanceof ForbiddenException) return this.create(headers, tenantId, personInput, workspaceId);
         throw error;
       }
       const match = matches.candidates[0];
-      if (!match) return this.create(headers, tenantId, parsed.data, workspaceId);
+      if (!match) return this.create(headers, tenantId, personInput, workspaceId);
 
       const existing = await this.retrieve(headers, tenantId, match.userId, workspaceId);
       const sameDetails = existing.status === "ACTIVE"
-        && existing.givenName === parsed.data.givenName
-        && existing.fatherName === parsed.data.fatherName
-        && existing.grandfatherName === parsed.data.grandfatherName
-        && existing.phone === parsed.data.phone
-        && existing.identityType === parsed.data.identityType
-        && existing.identityValue === parsed.data.identityValue;
+        && existing.givenName === personInput.givenName
+        && (existing.fatherName ?? null) === personInput.fatherName
+        && (existing.grandfatherName ?? null) === personInput.grandfatherName
+        && existing.phone === personInput.phone
+        && existing.identityType === identityType
+        && existing.identityValue === identityValue;
       if (!sameDetails) {
         throw new ConflictException("This identifier is already attached to a person with different details. Check the identifier or ask your administrator to review the existing record.");
       }

@@ -6,7 +6,8 @@
  */
 
 import { z } from "zod";
-import { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "../shared/workspace.js";
+import { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "../shared/workspace.ts";
+import { IdentifierTypeSchema } from "../platform/person.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 const workspaceName = z.string().trim().min(2).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 export const WorkspaceProfileSchema = z.strictObject({
@@ -207,28 +208,58 @@ export const CustomSettingUpdate = CustomSettingCreate.extend({ revision: z.numb
 export const CustomSettingImport = z.strictObject({
   rules: z.array(CustomSetting).min(1).max(500),
 });
-export const MembershipRole = z.enum(["SECRETARY", "COLLECTOR", "CHAIRPERSON", "MEMBER"]);
-export const MembershipCreate = z.strictObject({ userId: z.uuid(), joinDate: z.iso.date(), role: MembershipRole.default("MEMBER") });
-export const MemberIdentifierTypeSchema = z.enum(["National ID", "Driver licence", "Passport"]);
+/**
+ * The offices a member can hold here, plus MEMBER for holding none. Case is
+ * normalized because a form sends the written word and the role table stores the
+ * code.
+ */
+export const MembershipRole = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .pipe(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR", "MEMBER"]));
+
+/** A joining date is for members brought over from an existing register; someone
+    registered here joins on the day it is recorded. */
+export const MembershipCreate = z.strictObject({
+  userId: z.uuid(),
+  joinDate: z.iso.date().optional(),
+  role: MembershipRole.optional(),
+});
+/** Kept as a name callers already use; the kinds themselves are platform-level. */
+export const MemberIdentifierTypeSchema = IdentifierTypeSchema;
 const identifierValue = z.string().trim().min(1).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
+/**
+ * The same details a member gives in either product: one written name rather
+ * than three boxes, and an identifier only where there is one to record.
+ */
 export const MemberPersonCreate = z.strictObject({
-  givenName: text(200),
-  fatherName: text(200),
-  grandfatherName: text(200),
+  name: text(200),
   phone: EthiopianPhoneSchema,
-  identityType: MemberIdentifierTypeSchema,
-  identityValue: identifierValue,
+  alternatePhone: EthiopianPhoneSchema.optional(),
+  email: text(254).pipe(z.email()).optional(),
+  identityType: MemberIdentifierTypeSchema.optional(),
+  identityValue: identifierValue.optional(),
+  role: MembershipRole.optional(),
+}).superRefine((value, context) => {
+  // An identifier is one fact in two boxes, so neither stands alone.
+  if ((value.identityType === undefined) !== (value.identityValue === undefined)) {
+    context.addIssue({
+      code: "custom",
+      path: [value.identityType === undefined ? "identityType" : "identityValue"],
+      message: "Give both the identifier type and its value, or neither.",
+    });
+  }
 });
-export const MemberRegistrationCreate = MemberPersonCreate.extend({
-  joinDate: z.iso.date(),
-  role: MembershipRole.default("MEMBER"),
-});
+export const MemberRegistrationCreate = MemberPersonCreate;
+/** Editing a member changes the same details registering one collects: one
+    written name, the numbers, the office and an optional identifier. Email stays
+    accepted for a platform administrator even though officers do not see it. */
 export const MembershipUpdate = z.strictObject({
-  givenName: text(200).optional(),
-  fatherName: text(200).nullable().optional(),
-  grandfatherName: text(200).nullable().optional(),
+  name: text(200).optional(),
   role: MembershipRole.optional(),
   phone: EthiopianPhoneSchema.nullable().optional(),
+  alternatePhone: EthiopianPhoneSchema.nullable().optional(),
   email: z.email().nullable().optional(),
   identityType: MemberIdentifierTypeSchema.nullable().optional(),
   identityValue: identifierValue.nullable().optional(),

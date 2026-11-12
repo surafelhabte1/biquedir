@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import {
   ForbiddenException,
   UnauthorizedException,
@@ -133,7 +134,7 @@ export async function audit(
       resourceId,
       action,
       correlationId: randomUUID(),
-      contextJson: details,
+      contextJson: enrichAuditContext(details),
     },
   });
 }

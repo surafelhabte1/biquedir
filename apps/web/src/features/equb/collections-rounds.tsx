@@ -117,16 +117,14 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
-    <SectionCard
-      title="Saving records"
-      actions={canRecord && data && (
-        <Button disabled={pending} onClick={() => void addRound()}>Add round</Button>
-      )}
-    >
+    <SectionCard>
       {!data ? !error && <LoadingState label="Loading saving records..." />
-        : !data.roundsGenerated ? <EmptyState title="No rounds opened yet">Add the first round to start collecting.</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title="No rounds opened yet" action={canRecord ? <Button disabled={pending} onClick={() => void addRound()}>Add round</Button> : undefined}>Add the first round to start collecting.</EmptyState>
         : <>
         <DirectoryToolbar
+          action={canRecord && (
+            <Button disabled={pending} onClick={() => void addRound()}>Add round</Button>
+          )}
           search={search} onSearchChange={value => { setSearch(value); setPage(1); }}
           searchPlaceholder="Search member or position"
           filters={[{

@@ -23,6 +23,8 @@ import { CredentialSetupController } from "./platform/credential-setup/credentia
 import { MemberPortalController } from "./platform/member-portal/member-portal.controller.js";
 import { EdirContributionScheduler } from "./edir/contributions/contribution-scheduler.service.js";
 import { AdminAuditController } from "./platform/audit/admin-audit.controller.js";
+import { BylawController } from "./platform/bylaws/bylaw.controller.js";
+import { RequestContextMiddleware } from "./bootstrap/request-context.js";
 
 @Module({
   controllers: [
@@ -43,11 +45,13 @@ import { AdminAuditController } from "./platform/audit/admin-audit.controller.js
     CredentialSetupController,
     MemberPortalController,
     AdminAuditController,
+    BylawController,
   ],
   providers: [EdirContributionScheduler],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestContextMiddleware).forRoutes("*");
     consumer
       .apply(PersonJsonMiddleware)
       .forRoutes(PersonController, EdirController, TenantSettingsController);

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EthiopianPhoneSchema } from "../shared/workspace.js";
+import { EthiopianPhoneSchema } from "../shared/workspace.ts";
 
 const password = z.string()
   .min(8, "Password must be at least 8 characters.")

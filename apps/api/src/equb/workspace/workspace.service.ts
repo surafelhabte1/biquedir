@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import {
   BadRequestException,
   ConflictException,
@@ -13,6 +14,7 @@ import {
   type TenantTransaction,
 } from "@biquedir/database";
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
+import { OFFICER_ROLES, setOfficerRole } from "../../platform/roles/officer-roles.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
   AuthenticationRequiredError,
@@ -33,6 +35,8 @@ type ParticipantPositionRow = {
   personName: string | null;
   phone: string | null;
   alternatePhone: string | null;
+  identityType: string | null;
+  identityValue: string | null;
   email: string | null;
   role: string | null;
   positions: string | null;
@@ -80,24 +84,49 @@ export class EqubWorkspaceService {
         select: { roleRef: { select: { roleCode: true } } },
       });
       if (!roles.some(({ roleRef }) => roleRef.roleCode !== "EQUB_MEMBER")) throw new ForbiddenException();
-      const events = await tx.auditAuditEvent.findMany({
-        where: { tenantId: tenant, domain: "EQUB", contextJson: { path: ["workspaceId"], equals: workspaceId } },
-        orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
-        take: 500,
-        select: { auditEventId: true, action: true, resourceType: true, resourceId: true, occurredAt: true, contextJson: true },
-      });
+      const [events, workspaceRow] = await Promise.all([
+        tx.auditAuditEvent.findMany({
+          where: { tenantId: tenant, domain: "EQUB", contextJson: { path: ["workspaceId"], equals: workspaceId } },
+          orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
+          take: 500,
+          select: {
+            auditEventId: true,
+            action: true,
+            resourceType: true,
+            resourceId: true,
+            occurredAt: true,
+            contextJson: true,
+            actorUserRef: { select: { authUser: { select: { email: true, name: true } }, givenName: true, fatherName: true, loginIdentifier: true } },
+            tenantRef: { select: { name: true } },
+          },
+        }),
+        tx.equbWorkspace.findUnique({ where: { equbWorkspaceId: workspaceId }, select: { name: true, tenantRef: { select: { name: true } } } }),
+      ]);
+      const defaultScope = workspaceRow
+        ? `${workspaceRow.tenantRef?.name ?? "EQUB"} · ${workspaceRow.name}`
+        : "EQUB workspace";
       return events.map((event) => {
         const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
           ? event.contextJson as Record<string, unknown>
           : {};
+        const actorName = (typeof details.performedByName === "string" && details.performedByName.trim())
+          ? details.performedByName
+          : event.actorUserRef?.authUser?.name || [event.actorUserRef?.givenName, event.actorUserRef?.fatherName].filter(Boolean).join(" ") || "Administrator";
+        const actorEmail = (typeof details.performedByEmail === "string" && details.performedByEmail.trim())
+          ? details.performedByEmail
+          : (typeof details.email === "string" ? details.email : event.actorUserRef?.authUser?.email || event.actorUserRef?.loginIdentifier || null);
         return {
           id: event.auditEventId,
           action: event.action,
           resourceType: event.resourceType,
           resourceId: event.resourceId,
           occurredAt: event.occurredAt.toISOString(),
-          performedByName: typeof details.performedByName === "string" ? details.performedByName : "Administrator",
+          performedByName: actorName,
           performedByRole: typeof details.performedByRole === "string" ? details.performedByRole : "EQUB administrator",
+          performedByEmail: actorEmail,
+          scope: typeof details.scope === "string" ? details.scope : defaultScope,
+          ipAddress: typeof details.ipAddress === "string" ? details.ipAddress : typeof details.ip === "string" ? details.ip : null,
+          userAgent: typeof details.userAgent === "string" ? details.userAgent : typeof details.user_agent === "string" ? details.user_agent : null,
           details,
         };
       });
@@ -235,7 +264,7 @@ export class EqubWorkspaceService {
         resourceId,
         action,
         correlationId: randomUUID(),
-        contextJson,
+        contextJson: enrichAuditContext(contextJson),
       },
     });
   }
@@ -835,6 +864,8 @@ export class EqubWorkspaceService {
       personName: row.personName ?? undefined,
       phone: row.phone ?? undefined,
       alternatePhone: row.alternatePhone ?? undefined,
+      identityType: row.identityType ?? undefined,
+      identityValue: row.identityValue ?? undefined,
       email: row.email ?? undefined,
       role: row.role ?? undefined,
       positions: row.positions ?? undefined,
@@ -869,6 +900,8 @@ export class EqubWorkspaceService {
         CASE WHEN ${canReadPerson}::boolean THEN concat_ws(' ', p.given_name, p.father_name, p.grandfather_name) END AS "personName",
         CASE WHEN ${canReadPerson}::boolean THEN p.phone END AS phone,
         CASE WHEN ${canReadPerson}::boolean THEN p.alternate_phone END AS "alternatePhone",
+        CASE WHEN ${canReadPerson}::boolean THEN p.identity_type END AS "identityType",
+        CASE WHEN ${canReadPerson}::boolean THEN p.identity_value END AS "identityValue",
         CASE WHEN ${canReadPerson}::boolean THEN p.email END AS email,
         COALESCE(pos.positions, cp.participation_no::text) AS positions,
         COALESCE(r.role_name, 'Member') AS role,
@@ -1515,12 +1548,18 @@ export class EqubWorkspaceService {
           grandfatherName,
           phone: value.phone.trim(),
           alternatePhone: value.alternatePhone ? value.alternatePhone.trim() : null,
-          email: value.email ? value.email.trim() : null,
+          ...(value.email !== undefined ? { email: value.email ? value.email.trim() : null } : {}),
+          ...(value.identityType !== undefined || value.identityValue !== undefined
+            ? {
+                identityType: value.identityType ? String(value.identityType).trim() : null,
+                identityValue: value.identityValue ? String(value.identityValue).trim() : null,
+              }
+            : {}),
         },
       });
 
       if (value.role !== undefined && participant.userId) {
-        await this.setOfficerRole(tx, tenant, actor, participant.userId, value.role);
+        await setOfficerRole(tx, tenant, actor, participant.userId, value.role);
       }
 
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPANT_PROFILE_UPDATED", {
@@ -3565,122 +3604,4 @@ export class EqubWorkspaceService {
       };
     });
   }
-  /**
-   * The offices a member can hold; anything else means an ordinary member.
-   * There is no separate administrator role: the secretary is the organization's
-   * technical officer and is the one who sets the other two up.
-   */
-  private static readonly OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"];
-
-  /**
-   * An office may only be changed by one of the other two officers. Nobody may
-   * appoint or remove themselves from their own office, so a holder can neither
-   * entrench themselves nor resign the duty unilaterally.
-   */
-  private async assertMayChangeOffice(
-    tx: TenantTransaction,
-    tenant: string,
-    actor: string,
-    targetRole: string,
-    targetUserId: string,
-  ) {
-    const held = await tx.$queryRaw<Array<{ roleCode: string }>>`
-      SELECT r.role_code AS "roleCode"
-        FROM platform.role_assignment ra
-        JOIN platform.role r ON r.role_id = ra.role_id
-       WHERE ra.tenant_id = ${tenant}::uuid AND ra.user_id = ${actor}::uuid
-         AND r.role_code = ANY(${EqubWorkspaceService.OFFICER_ROLES}::text[])
-         AND ra.effective_from <= NOW()
-         AND (ra.effective_to IS NULL OR ra.effective_to > NOW())`;
-    const mine = new Set(held.map((row) => row.roleCode.toUpperCase()));
-    if (!mine.size)
-      throw new ForbiddenException("Only the chairperson, secretary or collector can change who holds an office.");
-    if (actor === targetUserId)
-      throw new ForbiddenException("An officer cannot change their own office; one of the other two must do it.");
-    if (mine.has(targetRole))
-      throw new ForbiddenException(`The ${targetRole.toLowerCase()} cannot appoint or remove another ${targetRole.toLowerCase()}.`);
-  }
-
-  /**
-   * Puts a member in an office, or takes them out of one. A role hangs off the
-   * person's account in this organisation and role_assignment.user_id cannot be
-   * null, so a member with no account genuinely cannot hold one: that is reported
-   * rather than passed over, which is why officer slots used to come back empty.
-   * Only officer assignments are touched, so a membership role such as EQUB_MEMBER
-   * survives being made secretary.
-   */
-  private async setOfficerRole(
-    tx: TenantTransaction,
-    tenant: string,
-    actor: string,
-    userId: string,
-    role: string | null,
-  ) {
-    const wanted = (role ?? "").trim().toUpperCase();
-    const isOfficer = EqubWorkspaceService.OFFICER_ROLES.includes(wanted);
-    const now = new Date();
-
-    const access = await tx.platformTenantAccess.findFirst({
-      where: { tenantId: tenant, userId, accessStatus: "ACTIVE" },
-      select: { tenantAccessId: true, userId: true },
-    });
-    if (!access) {
-      if (!isOfficer) return;
-      throw new ConflictException(
-        "This member has no account in this organization yet, so they cannot hold a role. Give them access first.",
-      );
-    }
-
-    const officerRoles = await tx.platformRole.findMany({
-      where: {
-        tenantId: tenant,
-        roleCode: { in: EqubWorkspaceService.OFFICER_ROLES },
-        status: "ACTIVE",
-      },
-      select: { roleId: true, roleCode: true },
-    });
-    const target = isOfficer
-      ? officerRoles.find((row) => row.roleCode.toUpperCase() === wanted)
-      : undefined;
-    if (isOfficer && !target)
-      throw new ConflictException(`This organization has no ${wanted.toLowerCase()} role configured.`);
-
-    const held = await tx.platformRoleAssignment.findMany({
-      where: {
-        tenantId: tenant,
-        tenantAccessId: access.tenantAccessId,
-        roleId: { in: officerRoles.map((row) => row.roleId) },
-        effectiveFrom: { lte: now },
-        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-      },
-      select: { roleAssignmentId: true, roleId: true },
-    });
-    if (target && held.some((row) => row.roleId === target.roleId)) return;
-
-    // Nothing is changing unless an office is being given or taken away.
-    const losing = officerRoles.filter((row) => held.some((h) => h.roleId === row.roleId));
-    if (target) await this.assertMayChangeOffice(tx, tenant, actor, target.roleCode.toUpperCase(), userId);
-    for (const row of losing)
-      await this.assertMayChangeOffice(tx, tenant, actor, row.roleCode.toUpperCase(), userId);
-
-    // One office at a time, so an earlier one is ended rather than left running.
-    for (const row of held) {
-      await tx.platformRoleAssignment.update({
-        where: { roleAssignmentId: row.roleAssignmentId },
-        data: { effectiveTo: now },
-      });
-    }
-    if (target) {
-      await tx.platformRoleAssignment.create({
-        data: {
-          tenantId: tenant,
-          userId: access.userId,
-          tenantAccessId: access.tenantAccessId,
-          roleId: target.roleId,
-          assignedByUserId: actor,
-        },
-      });
-    }
-  }
-
 }

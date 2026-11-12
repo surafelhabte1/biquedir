@@ -14,9 +14,10 @@ type RequestDetails = {
   status: string;
 };
 
-function normalizedPhone(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  return digits.startsWith("0") ? `+251${digits.slice(1)}` : `+${digits}`;
+async function normalizedPhone(tx: Prisma.TransactionClient, phone: string) {
+  const [row] = await tx.$queryRaw<{ normalized: string | null }[]>`
+    SELECT platform.normalize_phone(${phone}) AS normalized`;
+  return row?.normalized ?? phone;
 }
 
 export async function approveRegistration(
@@ -38,7 +39,7 @@ export async function approveRegistration(
     where: { registrationRequestId },
   }) as RequestDetails | null;
   if (!request || request.status !== "PENDING") throw new ConflictException("This registration request has already been reviewed.");
-  const loginPhone = normalizedPhone(request.administratorPhone);
+  const loginPhone = await normalizedPhone(tx, request.administratorPhone);
 
   const tenantId = randomUUID();
   const tenantCode = `${product}-REG-${registrationRequestId.toUpperCase()}`;
@@ -84,15 +85,34 @@ export async function approveRegistration(
     workspaceCode = workspace.organizationCode;
     // The registered administrator is also the EDIR secretary and belongs in
     // the membership register from the moment the registration is approved.
-    const secretary = await tx.platformUserAccount.create({
-      data: {
-        givenName: request.administratorName,
-        phone: loginPhone,
-        loginIdentifier: loginPhone,
-        accountStatus: "ACTIVE",
-      },
-      select: { userId: true },
+    const existing = await tx.platformUserAccount.findFirst({
+      where: { phone: loginPhone },
+      select: { userId: true, givenName: true, loginIdentifier: true, accountStatus: true },
     });
+    if (existing && existing.accountStatus !== "ACTIVE")
+      throw new ConflictException(
+        "This number belongs to an account that is not active. Ask a platform administrator to review it.",
+      );
+    // Their name belongs to them, so registering an organization does not rewrite
+    // it; it only fills one in where the account has none.
+    const secretary = existing
+      ? await tx.platformUserAccount.update({
+          where: { userId: existing.userId },
+          data: {
+            ...(existing.givenName ? {} : { givenName: request.administratorName }),
+            ...(existing.loginIdentifier ? {} : { loginIdentifier: loginPhone }),
+          },
+          select: { userId: true },
+        })
+      : await tx.platformUserAccount.create({
+          data: {
+            givenName: request.administratorName,
+            phone: loginPhone,
+            loginIdentifier: loginPhone,
+            accountStatus: "ACTIVE",
+          },
+          select: { userId: true },
+        });
     const membership = await tx.edirMembership.create({
       data: {
         tenantId,

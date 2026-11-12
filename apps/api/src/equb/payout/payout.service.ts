@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import {
   BadRequestException, ConflictException, ForbiddenException,
   NotFoundException, UnauthorizedException,
@@ -289,7 +290,7 @@ export class EqubPayoutService {
           tenantId: tenant, actorUserId: actor, effectiveActorUserId: actor, domain: "EQUB",
           resourceType: "EQUB_PAYOUT", resourceId: payoutId, action: "EQUB_PAYOUT_DISBURSED",
           correlationId: randomUUID(),
-          contextJson: { cycleId, amount: amount.toString(), paid: paid.toString(), finished: finish },
+          contextJson: enrichAuditContext({ cycleId, amount: amount.toString(), paid: paid.toString(), finished: finish }),
         },
       });
       return this.detail(headers, tenantId, workspaceId, cycleId, payoutId);
@@ -313,7 +314,7 @@ export class EqubPayoutService {
         data: {
           tenantId: tenant, actorUserId: actor, effectiveActorUserId: actor, domain: "EQUB",
           resourceType: "EQUB_PAYOUT", resourceId: payoutId, action: "EQUB_PAYOUT_FINISHED",
-          correlationId: randomUUID(), contextJson: { cycleId, paid: record.paidAmount },
+          correlationId: randomUUID(), contextJson: enrichAuditContext({ cycleId, paid: record.paidAmount }),
         },
       });
       return { payoutId, finished: true };
