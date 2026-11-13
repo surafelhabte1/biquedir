@@ -1,4 +1,4 @@
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 
 /**
@@ -105,7 +105,7 @@ export async function attachPaymentEvidence(
     where: { tenantId, fileId, status: "ACTIVE" },
     select: { fileId: true, mediaType: true },
   });
-  if (!file) return;
+  if (!file) throw new BadRequestException("The uploaded payment document is unavailable. Upload it again before recording the payment.");
   await tx.financePaymentEvidence.create({
     data: {
       tenantId,

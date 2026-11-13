@@ -5,7 +5,7 @@ import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operatio
 import { paymentCounts } from "../../finance/payment-recording.js";
 
 type Direction = "INCOME" | "EXPENSE";
-type RegisterEntry = { entryId: string; direction: string; category: string; description: string; amount: string; occurredAt: string; reference: string | null; source: "MANUAL" | "MEMBER_PAYMENT" | "BENEFIT_SUPPORT"; paymentMethod?: string | null; evidenceFileId?: string | null; evidenceFilename?: string | null; evidenceMediaType?: string | null };
+type RegisterEntry = { entryId: string; direction: string; category: string; description: string; amount: string; occurredAt: string; recordedAt?: string; reference: string | null; source: "MANUAL" | "MEMBER_PAYMENT" | "BENEFIT_SUPPORT"; paymentMethod?: string | null; evidenceFileId?: string | null; evidenceFilename?: string | null; evidenceMediaType?: string | null };
 
 export class EdirFinancialRegisterService {
   async list(headers: Headers, tenant: string, workspace: string, direction: Direction) {
@@ -23,6 +23,7 @@ export class EdirFinancialRegisterService {
         description: entry.description,
         amount: entry.amount.toString(),
         occurredAt: entry.occurredAt.toISOString(),
+        recordedAt: entry.createdAt.toISOString(),
         reference: entry.reference,
         source: "MANUAL" as const,
         paymentMethod: entry.paymentMethod,
@@ -38,7 +39,7 @@ export class EdirFinancialRegisterService {
             edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
             obligationIdentityRef: { include: { financepaymentallocationByObligationIdentityId: {
               include: { paymentRef: { select: {
-                paymentId: true, paidAt: true, status: true, externalReference: true, paymentMethod: true,
+                paymentId: true, paidAt: true, createdAt: true, status: true, externalReference: true, paymentMethod: true,
                 financepaymentevidenceByPaymentId: { take: 1, orderBy: { capturedAt: "desc" }, select: { fileId: true, fileRef: { select: { filename: true, mediaType: true } } } },
               } } },
             } } },
@@ -57,6 +58,7 @@ export class EdirFinancialRegisterService {
               description: `#${membership.memberNumber} ${memberName}  -  ${obligation.obligationType.replaceAll("_", " ").toLowerCase()}`,
               amount: allocation.allocatedAmount.toString(),
               occurredAt: allocation.paymentRef.paidAt.toISOString(),
+              recordedAt: allocation.paymentRef.createdAt.toISOString(),
               reference: allocation.paymentRef.externalReference,
               source: "MEMBER_PAYMENT" as const,
               paymentMethod: allocation.paymentRef.paymentMethod,
@@ -81,13 +83,14 @@ export class EdirFinancialRegisterService {
             description: `Cash support  -  #${member.memberNumber} ${memberName}  -  ${fulfillment.benefitCaseRef.benefitType.replaceAll("_", " ").toLowerCase()}`,
             amount: fulfillment.fulfilledAmount!.toString(),
             occurredAt: (fulfillment.fulfilledAt ?? fulfillment.createdAt).toISOString(),
+            recordedAt: fulfillment.createdAt.toISOString(),
             reference: fulfillment.reference,
             source: "BENEFIT_SUPPORT" as const,
           });
         }
       }
 
-      entries.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+      entries.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || Date.parse(b.recordedAt ?? b.occurredAt) - Date.parse(a.recordedAt ?? a.occurredAt));
       const total = entries.reduce((sum, entry) => sum.plus(entry.amount), new Prisma.Decimal(0));
       return { direction, entries, total: total.toFixed(2), currency: "ETB" };
     });

@@ -13,6 +13,7 @@ import { AuthenticationRequiredError, resolveAuthenticatedTenantRequest } from "
 import { hasWorkspaceCapacity } from "./workspace-capacity.js";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 import { paymentCounts } from "../../finance/payment-recording.js";
+import { ensureEdirRoleCatalog } from "../../platform/roles/officer-roles.js";
 export class EdirWorkspaceService {
   dashboard(headers: Headers, tenant: string, workspaceId: string) {
     return edirOperation(
@@ -270,7 +271,6 @@ export class EdirWorkspaceService {
         ]);
         const nameOf = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null } | null) => [person?.givenName, person?.fatherName, person?.grandfatherName].filter(Boolean).join(" ");
         const dateOnly = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null;
-        const meetingInvitees = new Map<string, { memberNumber: string; memberName: string; role: string }[]>();
         for (const member of members) {
           const memberName = nameOf(member.userRef);
           names.set(member.edirMembershipId, `#${member.memberNumber} ${memberName}`.trim());
@@ -283,7 +283,6 @@ export class EdirWorkspaceService {
         for (const meeting of meetings) {
           names.set(meeting.edirMeetingId, meeting.title);
           const attendance = meeting.edirattendanceByEdirMeetingId;
-          meetingInvitees.set(meeting.edirMeetingId, attendance.map((item) => ({ memberNumber: item.edirMembershipRef.memberNumber, memberName: [item.edirMembershipRef.userRef.givenName, item.edirMembershipRef.userRef.fatherName, item.edirMembershipRef.userRef.grandfatherName].filter(Boolean).join(" "), role: item.edirMembershipRef.memberRole })));
           recordDetails.set(meeting.edirMeetingId, { "Meeting type": meeting.meetingType, "Scheduled for": meeting.scheduledAt?.toISOString() ?? null, "Location": meeting.location, "Agenda": meeting.agenda, "Status": meeting.status, "Members recorded present": attendance.filter((item) => item.attendanceStatus === "PRESENT").length, "Members recorded absent": attendance.filter((item) => item.attendanceStatus === "ABSENT").length, "Members excused": attendance.filter((item) => item.attendanceStatus === "EXCUSED").length });
         }
         for (const decision of decisions) {
@@ -343,13 +342,17 @@ export class EdirWorkspaceService {
           const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
             ? event.contextJson as Record<string, unknown>
             : {};
+          if (event.action === "EDIR_MEETING_SCHEDULED") {
+            for (const key of Object.keys(details)) {
+              if (key.toLocaleLowerCase() === "invitedmembers") delete details[key];
+            }
+          }
           if (event.resourceType === "EDIR_GOVERNANCE_DECISION") {
             delete details.Decision;
             delete details.decisionText;
           }
           const mergedDetails = {
             ...(event.resourceId ? recordDetails.get(event.resourceId) ?? {} : {}),
-            ...(event.action === "EDIR_MEETING_SCHEDULED" && event.resourceId ? { invitedMembers: meetingInvitees.get(event.resourceId) ?? [] } : {}),
             ...details,
             Action: event.action.replaceAll("_", " ").toLocaleLowerCase(),
             ...(event.resourceType ? { "Record type": event.resourceType.replaceAll("_", " ").toLocaleLowerCase() } : {}),
@@ -544,6 +547,7 @@ export class EdirWorkspaceService {
             profileJson: parsed.data.profile,
           },
         });
+        await ensureEdirRoleCatalog(tx, tenantId);
         await tx.edirRuleVersion.create({
           data: {
             tenantId,

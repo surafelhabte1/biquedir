@@ -24,7 +24,7 @@ type Request = { headers: IncomingHttpHeaders };
 type Product = "EDIR" | "EQUB";
 
 const PERM_READ: Record<Product, string> = { EDIR: "EDIR_BYLAW_READ", EQUB: "EQUB_CYCLE_READ" };
-const PERM_WRITE: Record<Product, string> = { EDIR: "EDIR_RULES_CONFIGURE", EQUB: "EQUB_CYCLE_CONFIGURE" };
+const PERM_WRITE: Record<Product, string> = { EDIR: "EDIR_BYLAW_MANAGE", EQUB: "EQUB_CYCLE_CONFIGURE" };
 
 @Controller([
   "api/edir/tenants/:tenantId/workspaces/:workspaceId/rules",

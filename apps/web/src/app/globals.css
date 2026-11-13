@@ -2058,6 +2058,27 @@ a { color: var(--ui-primary); }
   gap: 16px;
   margin-bottom: 16px;
 }
+.edir-members-directory-toolbar {
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 14px;
+}
+.edir-members-directory-toolbar .ui-directory-toolbar {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 12px;
+}
+.edir-members-directory-toolbar .ui-directory-search {
+  order: 1;
+  width: min(520px, 100%);
+}
+.edir-members-directory-toolbar .ui-directory-filter {
+  order: 2;
+}
+.edir-members-directory-toolbar .ui-directory-toolbar-action {
+  order: 3;
+  margin-left: auto;
+}
 .ui-directory-toolbar {
   display: flex;
   flex-direction: column;
@@ -2074,7 +2095,10 @@ a { color: var(--ui-primary); }
 }
 .ui-directory-search .ui-control {
   width: 100%;
+  min-height: 48px;
   padding-left: 38px;
+  border-color: #d7e0ea;
+  box-shadow: 0 4px 12px rgb(23 50 77 / 14%);
 }
 .ui-directory-search-icon {
   position: absolute;
@@ -2423,6 +2447,8 @@ a { color: var(--ui-primary); }
   .ui-directory-search {
     flex: 1 1 100%;
   }
+  .edir-members-directory-toolbar .ui-directory-toolbar { flex-wrap: wrap; }
+  .edir-members-directory-toolbar .ui-directory-search { flex-basis: 100%; }
 }
 @media (max-width: 480px) {
   .edir-dashboard-attention-grid { grid-template-columns: 1fr; }
@@ -2866,9 +2892,10 @@ a { color: var(--ui-primary); }
 @media (max-width: 800px) { .edir-member-setting-actions { width: 100%; justify-content: flex-end; } }
 @media (max-width: 640px) { .edir-setting-row { flex-direction: column; } .edir-setting-row-actions { width: 100%; } .edir-setting-row-actions .ui-button { flex: 1; } .edir-member-setting { padding: 18px; } .edir-member-setting-heading { align-items: flex-start; gap: 12px; } }
 .edir-finance-page { display: grid; gap: 18px; }
-.edir-events-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.edir-events-toolbar .ui-search { flex: 0 1 520px; }
-@media (max-width: 640px) { .edir-events-toolbar { align-items: stretch; flex-direction: column; } .edir-events-toolbar .ui-search { width: 100%; flex-basis: auto; } .edir-events-toolbar .ui-button { align-self: flex-end; } }
+.edir-events-toolbar { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(180px, 1fr) auto; align-items: end; gap: 14px; margin-bottom: 16px; }
+.edir-events-toolbar .ui-field { margin: 0; }
+.edir-events-card .edir-finance-section { margin: 0; }
+@media (max-width: 640px) { .edir-events-toolbar { grid-template-columns: minmax(0, 1fr); } .edir-events-toolbar .ui-button { justify-self: end; } }
 .edir-finance-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .edir-finance-summary strong { font-size: 1.4rem; }
 .edir-finance-schedule { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 14px; align-items: end; }
@@ -2992,6 +3019,7 @@ a { color: var(--ui-primary); }
 .edir-governance-page { display: grid; gap: 24px; }
 .edir-governance-section { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 4px 16px rgb(15 23 42 / 7%); }
 .edir-governance-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.edir-governance-actions { display: flex; justify-content: flex-end; margin-bottom: 14px; }
 .edir-governance-heading h2 { margin: 0; }
 .edir-governance-heading p { margin: 5px 0 0; color: #64748b; }
 .edir-governance-tools { max-width: 520px; margin: 0 0 14px; }
@@ -3429,6 +3457,7 @@ a { color: var(--ui-primary); }
 
 /* ── Rules page ─────────────────────────────────────────── */
 .rules-form { display: flex; flex-direction: column; gap: var(--ui-space-3); }
+.rules-create-section > .ui-card { border: 0; }
 .rules-form-row { display: grid; grid-template-columns: 1fr auto; gap: var(--ui-space-3); }
 @media (max-width: 600px) { .rules-form-row { grid-template-columns: 1fr; } }
 

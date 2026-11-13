@@ -23,6 +23,7 @@ import { EdirValidation, EqubValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
 import { approveRegistration } from "../registration/approve-registration.js";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
+import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 
 type Request = { headers: IncomingHttpHeaders };
 type Product = "EDIR" | "EQUB";
@@ -84,6 +85,7 @@ export class PlatformWorkspaceManagementController {
       : await tx.equbWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } });
     const id = product === "EDIR" ? (row as { edirWorkspaceId: string }).edirWorkspaceId : (row as { equbWorkspaceId: string }).equbWorkspaceId;
     if (product === "EDIR") {
+      await ensureEdirRoleCatalog(tx, tenantId);
       await tx.edirRuleVersion.create({
         data: {
           tenantId,

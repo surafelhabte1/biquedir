@@ -29,7 +29,7 @@ const personFields = {
   email: true,
   identityType: true,
   identityValue: true,
-  status: true,
+  accountStatus: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -309,6 +309,25 @@ export class PersonService {
               throw new ConflictException("Person identifier already exists.");
             throw error;
           });
+        const tenantAccess = await tx.platformTenantAccess.findFirst({
+          where: {
+            tenantId: authorizedTenantId,
+            userId: person.userId,
+            accessStatus: "ACTIVE",
+            effectiveTo: null,
+          },
+          select: { tenantAccessId: true },
+        });
+        if (!tenantAccess) {
+          await tx.platformTenantAccess.create({
+            data: {
+              tenantId: authorizedTenantId,
+              userId: person.userId,
+              accessStatus: "ACTIVE",
+              grantedByUserId: actorId,
+            },
+          });
+        }
         await tx.auditAuditEvent.create({
           data: {
             tenantId: authorizedTenantId,
@@ -332,6 +351,7 @@ export class PersonService {
   ): PersonIdentity {
     return {
       ...person,
+      status: person.accountStatus,
       fatherName: person.fatherName ?? undefined,
       grandfatherName: person.grandfatherName ?? undefined,
       phone: person.phone ?? undefined,

@@ -245,10 +245,12 @@ export function BylawPage({
   tenantId,
   product,
   workspaceId,
+  canManage,
 }: {
   tenantId: string;
   product: "equb" | "edir";
   workspaceId: string;
+  canManage: boolean;
 }) {
   const base = `/api/${product}/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/rules`;
   const isEdir = product === "edir";
@@ -301,7 +303,7 @@ export function BylawPage({
           if (g === gen.current) setVersions(r.versions ?? []);
         } catch {}
       } else {
-        setMode("create");
+        setMode(canManage ? "create" : "view");
       }
     } catch (e: unknown) {
       if (g !== gen.current) return;
@@ -309,7 +311,7 @@ export function BylawPage({
     } finally {
       if (g === gen.current) setLoaded(true);
     }
-  }, [base]);
+  }, [base, canManage]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -481,15 +483,15 @@ export function BylawPage({
       {/* ── Empty state ── */}
       {!current && mode !== "create" && (
         <SectionCard>
-          <EmptyState title="No rules published">
-            <Button onClick={() => setMode("create")}>Add rules</Button>
-          </EmptyState>
+          {canManage
+            ? <EmptyState title="No rules published"><Button onClick={() => setMode("create")}>Add rules</Button></EmptyState>
+            : <EmptyState title="No bylaws published">The EDIR administrator has not published bylaws yet.</EmptyState>}
         </SectionCard>
       )}
 
       {/* ── Create form ── */}
-      {mode === "create" && !current && (
-        <form onSubmit={handlePublish} noValidate>
+      {canManage && mode === "create" && !current && (
+        <form className="rules-create-section" onSubmit={handlePublish} noValidate>
           <SectionCard title="Add Rules">
             <fieldset disabled={busy} className="rules-form">
               <div className="rules-form-row">
@@ -536,7 +538,7 @@ export function BylawPage({
           title={display.title}
           actions={
             isViewingCurrent
-              ? <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>
+            ? canManage && <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>
               : undefined
           }
         >
@@ -592,7 +594,7 @@ export function BylawPage({
                     <div className="rules-doc-article-actions">
                       {ch === "modified" && <span className="rules-tag rules-tag--amended">Amended</span>}
                       {ch === "removed" && <span className="rules-tag rules-tag--removed">Removed</span>}
-                      {isViewingCurrent && (
+                      {canManage && isViewingCurrent && (
                         <Button variant="ghost" onClick={() => { setEditDraft(articleToDraft(article)); setEditingArticle(article); }}>Edit</Button>
                       )}
                     </div>
@@ -655,7 +657,7 @@ export function BylawPage({
       )}
 
       {/* ── Edit article dialog ── */}
-      {editingArticle && editDraft && (
+      {canManage && editingArticle && editDraft && (
         <Dialog title={`Edit አንቀጽ ${editDraft.number}: ${editingArticle.title}`} size="wide" onClose={() => { setEditingArticle(null); setEditDraft(null); }}>
           <form noValidate onSubmit={handleSaveEdit}>
             <fieldset disabled={busy}>
@@ -674,7 +676,7 @@ export function BylawPage({
       )}
 
       {/* ── Add article dialog ── */}
-      {addingArticle && addDraft && (
+      {canManage && addingArticle && addDraft && (
         <Dialog title={`Add አንቀጽ ${addDraft.number}`} size="wide" onClose={() => { setAddingArticle(false); setAddDraft(null); }}>
           <form noValidate onSubmit={handleAddArticle}>
             <fieldset disabled={busy}>
@@ -688,7 +690,7 @@ export function BylawPage({
       )}
 
       {/* ── Remove confirmation dialog ── */}
-      {removingArticle && (
+      {canManage && removingArticle && (
         <Dialog title="Remove article?" onClose={() => setRemovingArticle(null)}>
           <p>
             Remove <strong>አንቀጽ {removingArticle.articleNumber}: {removingArticle.title}</strong>?
