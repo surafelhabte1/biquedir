@@ -40,7 +40,7 @@ export function SellForIncomeDialog({ eligiblePositions, potAmount, currency, pe
           <Field id="sfi-buyer" label="Buyer (member taking this round)">
             <Select value={positionNumber} disabled={pending} onChange={e => setPositionNumber(e.target.value)}>
               <option value="">Select a member</option>
-              {eligible.map(p => <option key={p.positionNumber} value={p.positionNumber}>#{p.positionNumber} · {p.memberName}</option>)}
+              {eligible.map(p => <option key={p.positionNumber} value={p.positionNumber}>#{p.positionNumber}  -  {p.memberName}</option>)}
             </Select>
           </Field>
           <Field id="sfi-amount" label={`Sale price paid to the equb (${currency})`}>
@@ -51,7 +51,7 @@ export function SellForIncomeDialog({ eligiblePositions, potAmount, currency, pe
           </Field>
           <div className="ui-dialog-footer">
             <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>Cancel</Button>
-            <Button type="submit" disabled={pending}>{pending ? "Recording…" : "Record sale"}</Button>
+            <Button type="submit" disabled={pending}>{pending ? "Recording..." : "Record sale"}</Button>
           </div>
         </form>
       )}

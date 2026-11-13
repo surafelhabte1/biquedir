@@ -42,8 +42,8 @@ export function CycleList({
               </span>
             </span>
             <span className="entity-card-stats">
-              <span className="entity-stat"><span className="entity-stat-label">Start</span><span className="entity-stat-value">{cycle.startsOn ? formatDate(cycle.startsOn) : "—"}</span></span>
-              <span className="entity-stat"><span className="entity-stat-label">End</span><span className="entity-stat-value">{cycle.endsOn ? formatDate(cycle.endsOn) : "—"}</span></span>
+              <span className="entity-stat"><span className="entity-stat-label">Start</span><span className="entity-stat-value">{cycle.startsOn ? formatDate(cycle.startsOn) : "-"}</span></span>
+              <span className="entity-stat"><span className="entity-stat-label">End</span><span className="entity-stat-value">{cycle.endsOn ? formatDate(cycle.endsOn) : "-"}</span></span>
               <span className="entity-stat"><span className="entity-stat-label">Rules</span><span className="entity-stat-value">v{cycle.snapshot.versionNo}</span></span>
             </span>
             <span className="entity-card-foot">

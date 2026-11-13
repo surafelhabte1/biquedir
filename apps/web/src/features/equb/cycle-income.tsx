@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import type { EqubCycle, EqubIncomeResponse, RecordIncomeInput, EqubCycleIncomeItem } from "../../../../../packages/contracts/src/equb/index";
+import type { EqubCycle, EqubIncomeResponse, RecordIncomeInput } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button,
   DirectoryTable,
@@ -12,16 +12,18 @@ import {
   Input,
   LoadingState,
   Notice,
-  RowDetailModal,
   SectionCard,
   Select,
+  SummaryMetric,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
-import { money } from "../../components/ui/format";
 import { equbRequest } from "./request";
 
+function money(amount: string | number, currency: string) {
+  return new Intl.NumberFormat("en-ET", { style: "currency", currency: currency || "ETB" }).format(Number(amount) || 0);
+}
 function formatDate(dateString?: string | null) {
-  if (!dateString) return "—";
+  if (!dateString) return "-";
   try {
     return new Intl.DateTimeFormat("en-ET", { dateStyle: "medium" }).format(new Date(dateString));
   } catch {
@@ -54,7 +56,6 @@ export function CycleIncome({ tenantId, workspaceId, cycle }: CycleIncomeProps) 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showRecordModal, setShowRecordModal] = useState(false);
-  const [selectedIncome, setSelectedIncome] = useState<EqubCycleIncomeItem | null>(null);
 
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}/income`;
   const currency = cycle.snapshot?.rules?.currency || "ETB";
@@ -106,28 +107,28 @@ export function CycleIncome({ tenantId, workspaceId, cycle }: CycleIncomeProps) 
       {error && <Notice tone="error">{error} <Button variant="ghost" onClick={() => void loadIncome()}>Try again</Button></Notice>}
       {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
-      <SectionCard>
-        <DirectoryToolbar
-          action={
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-              {data?.summary && (
-                <div className="ui-metric-inline">
-                  <span className="ui-muted">Total income:</span>
-                  <strong>{money(data.summary.totalAmount, currency)}</strong>
-                </div>
-              )}
-              <Button type="button" onClick={() => setShowRecordModal(true)} style={{ whiteSpace: "nowrap" }}>
-                Record income
-              </Button>
-            </div>
-          }
-          search={search}
-          onSearchChange={(val) => { setSearch(val); setCurrentPage(1); }}
-          searchPlaceholder="Search income..."
-          filters={filterConfigs}
-          onClearFilters={() => { setSearch(""); setCategoryFilter("ALL"); setCurrentPage(1); }}
-          idPrefix="income-toolbar"
-        />
+      <SectionCard title="Income">
+        {data?.summary && (
+          <div className="ui-summary" style={{ marginBottom: "1.5rem" }}>
+            <SummaryMetric
+              label="Total income"
+              value={money(data.summary.totalAmount, currency)}
+              hint={`${data.summary.totalCount} income record${data.summary.totalCount !== 1 ? "s" : ""}`}
+            />
+          </div>
+        )}
+
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1.25rem" }}>
+          <DirectoryToolbar
+            search={search}
+            onSearchChange={(val) => { setSearch(val); setCurrentPage(1); }}
+            searchPlaceholder="Search income..."
+            filters={filterConfigs}
+            onClearFilters={() => { setSearch(""); setCategoryFilter("ALL"); setCurrentPage(1); }}
+            idPrefix="income-toolbar"
+          />
+          <Button type="button" onClick={() => setShowRecordModal(true)}>Record income</Button>
+        </div>
 
         {loading ? (
           <LoadingState label="Loading income..." />
@@ -149,53 +150,38 @@ export function CycleIncome({ tenantId, workspaceId, cycle }: CycleIncomeProps) 
           >
             <thead>
               <tr>
-                <th>Income</th>
-                <th>Category</th>
+                <th>Income / Category</th>
                 <th>Source</th>
+                <th>Description</th>
                 <th>Amount</th>
                 <th>Date</th>
-                <th>Action</th>
+                <th>Recorded by</th>
               </tr>
             </thead>
             <tbody>
               {paged.map((item) => (
                 <tr key={item.cycleIncomeId}>
                   <td>
-                    <strong>{item.incomeName || item.category || "Income"}</strong>
+                    <div>
+                      <strong>{item.incomeName || item.category || "Income"}</strong>
+                      <div className="ui-muted" style={{ fontSize: "0.75rem" }}>
+                        {item.category}{item.roundNo ? `  -  Round ${item.roundNo}` : ""}
+                      </div>
+                    </div>
                   </td>
-                  <td>{item.category || "—"}</td>
                   <td>
                     <span style={{ fontSize: "0.8125rem" }}>{item.source === "ROUND_SALE" ? "Round sale" : "Additional"}</span>
                   </td>
+                  <td><span style={{ fontSize: "0.875rem" }}>{item.description || "-"}</span></td>
                   <td style={{ whiteSpace: "nowrap", fontWeight: 600 }}>{money(item.amount, item.currency || currency)}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{formatDate(item.receivedAt || item.createdAt)}</td>
-                  <td>
-                    <Button type="button" variant="ghost" onClick={() => setSelectedIncome(item)}>Details</Button>
-                  </td>
+                  <td><span style={{ fontSize: "0.875rem" }}>{item.recordedByName}</span></td>
                 </tr>
               ))}
             </tbody>
           </DirectoryTable>
         )}
       </SectionCard>
-
-      {selectedIncome && (
-        <RowDetailModal
-          title={selectedIncome.incomeName || selectedIncome.category || "Income details"}
-          description={selectedIncome.roundNo ? `Round ${selectedIncome.roundNo}` : undefined}
-          onClose={() => setSelectedIncome(null)}
-          fields={[
-            { label: "Income", value: selectedIncome.incomeName || selectedIncome.category || "Income" },
-            { label: "Category", value: selectedIncome.category || "—" },
-            { label: "Source", value: selectedIncome.source === "ROUND_SALE" ? "Round sale" : "Additional" },
-            { label: "Amount", value: money(selectedIncome.amount, selectedIncome.currency || currency) },
-            { label: "Date", value: formatDate(selectedIncome.receivedAt || selectedIncome.createdAt) },
-            { label: "Recorded by", value: selectedIncome.recordedByName || "—" },
-            ...(selectedIncome.buyerPosition ? [{ label: "Buyer position", value: `Position ${selectedIncome.buyerPosition}` }] : []),
-            { label: "Reason", value: selectedIncome.description || "—", span: 2 },
-          ]}
-        />
-      )}
 
       {showRecordModal && (
         <RecordIncomeDialog
@@ -271,8 +257,8 @@ function RecordIncomeDialog({
             <Input id="income-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </Field>
         </div>
-        <Field id="income-description" label="Reason" optional>
-          <Input id="income-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Reason for this income..." />
+        <Field id="income-description" label="Description" optional>
+          <Input id="income-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Details or reference..." />
         </Field>
         <div className="ui-dialog-footer" style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end", marginTop: "1rem" }}>
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>

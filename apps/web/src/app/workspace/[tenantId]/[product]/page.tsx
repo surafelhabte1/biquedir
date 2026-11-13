@@ -69,7 +69,7 @@ export default async function ProductLanding({
       switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
       switchTo={discovery.kind === "ok" ? workspaceSwitchTarget(discovery.value, product === "edir" ? "EDIR" : "EQUB") : undefined}
     >
-      {memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} /> : product === "edir" ? (
+      {memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} tenantId={result.value.tenantId} /> : product === "edir" ? (
         <EdirOverview
           tenantId={result.value.tenantId}
           cookie={cookie}

@@ -427,9 +427,9 @@ export class EqubSavingsService {
     if (!dueDate) return `Round ${roundNo}`;
     const date = new Date(`${dueDate}T00:00:00.000Z`);
     if (["MONTHLY", "BIMONTHLY", "QUARTERLY"].includes(frequencyCode)) {
-      return `${date.toLocaleString("en-US", { month: "long", timeZone: "UTC" })} · Round ${roundNo}`;
+      return `${date.toLocaleString("en-US", { month: "long", timeZone: "UTC" })}  -  Round ${roundNo}`;
     }
-    return `${date.toLocaleString("en-US", { day: "numeric", month: "short", timeZone: "UTC" })} · Round ${roundNo}`;
+    return `${date.toLocaleString("en-US", { day: "numeric", month: "short", timeZone: "UTC" })}  -  Round ${roundNo}`;
   }
 
   /**

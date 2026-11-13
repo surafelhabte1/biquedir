@@ -445,7 +445,7 @@ export class PlatformWorkspaceManagementController {
     const parsed = product === "EDIR"
       ? EdirValidation.WorkspaceCreate.safeParse({ name, profile: input.profile })
       : EqubValidation.CreateWorkspaceSchema.safeParse({ name, profile: input.profile });
-    if (!parsed.success) throw new BadRequestException(`${product} and admin names must be 2–200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.`);
+    if (!parsed.success) throw new BadRequestException(`${product} and admin names must be 2-200 characters. Phone must use 09/07 plus 8 digits, or +2517/+2519 plus 8 digits. Description is optional and limited to 1000 characters.`);
     const profile = parsed.data.profile;
 
     if (tenantId) {

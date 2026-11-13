@@ -31,6 +31,11 @@ export type Operation =
   | "customSettingDelete"
   | "customSettingImport"
   | "contributions"
+  | "financialRegister"
+  | "financialEntry"
+  | "financialAmountSettings"
+  | "saveFinancialAmountSettings"
+  | "deleteFinancialCustomAmount"
   | "configureContributionSchedule"
   | "createObligation"
   | "recordContribution"
@@ -92,6 +97,8 @@ export async function requestEdir(
     const governanceInput = input as { meetingId?: string; assignmentId?: string; body?: unknown } | null;
     const benefitInput = input as { caseId?: string; eventId?: string; body?: unknown } | null;
     const benefitMemberQuery = input as { q?: string; page?: number } | null;
+    const financialRegisterInput = input as { direction?: "income" | "expenses" } | null;
+    const financialCustomAmountInput = input as { group?: string; id?: string } | null;
     const bylaws = `${prefix}/${encodeURIComponent(workspace)}/bylaws`;
     const settings = `${prefix}/${encodeURIComponent(workspace)}/custom-settings`;
     const meetings = `${prefix}/${encodeURIComponent(workspace)}/meetings`;
@@ -99,6 +106,11 @@ export async function requestEdir(
     const family = `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(familyInput?.membershipId ?? "")}/family`;
     const routes: Record<Operation, { path: string; method: string }> = {
       contributions: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions`, method: "GET" },
+      financialRegister: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-register/${financialRegisterInput?.direction === "expenses" ? "expenses" : "income"}`, method: "GET" },
+      financialEntry: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-register`, method: "POST" },
+      financialAmountSettings: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings`, method: "GET" },
+      saveFinancialAmountSettings: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings`, method: "PATCH" },
+      deleteFinancialCustomAmount: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings/custom/${encodeURIComponent(financialCustomAmountInput?.group ?? "")}/${encodeURIComponent(financialCustomAmountInput?.id ?? "")}`, method: "DELETE" },
       configureContributionSchedule: { path: `${prefix}/${encodeURIComponent(workspace)}/contribution-schedule`, method: "POST" },
       createObligation: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations`, method: "POST" },
       recordContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/payments`, method: "POST" },
@@ -237,7 +249,7 @@ export async function requestEdir(
     const validationMessage = typeof responseBody?.message === "string" && responseBody.message !== "Bad Request"
       ? responseBody.message
       : undefined;
-    const conflict = ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest"].includes(operation) && validationMessage
+    const conflict = ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
       ? validationMessage
       : operation.startsWith("customSetting") && validationMessage
       ? validationMessage
@@ -272,7 +284,7 @@ export async function requestEdir(
             : response.status === 400
               ? operation.startsWith("customSetting") && validationMessage
                 ? validationMessage
-                : ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest"].includes(operation) && validationMessage
+                : ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "establish" && validationMessage
                 ? validationMessage

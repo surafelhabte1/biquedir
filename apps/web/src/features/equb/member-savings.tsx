@@ -163,8 +163,8 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
             <tbody>
               {cycle.rounds.map(r => (
                 <tr key={r.obligationId}>
-                  <td>{r.roundNo ?? "—"}</td>
-                  <td>{r.dueDate ? formatDate(r.dueDate) : "—"}</td>
+                  <td>{r.roundNo ?? "-"}</td>
+                  <td>{r.dueDate ? formatDate(r.dueDate) : "-"}</td>
                   <td>{money(r.expectedAmount, r.currency)}</td>
                   <td>{money(r.paidAmount, r.currency)}</td>
                   <td><StatusBadge status={r.status} /></td>
@@ -188,7 +188,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
                   <td>{money(r.amount, r.currency)}</td>
                   <td>{r.allocations.map(a => a.roundNo ?? "?").join(", ")}</td>
                   <td><StatusBadge status={r.status} /></td>
-                  <td>{r.reviewNote ?? "—"}</td>
+                  <td>{r.reviewNote ?? "-"}</td>
                   <td>
                     {r.status === "PENDING" && (
                       <Button type="button" variant="ghost" disabled={pending} onClick={() => void withdraw(r.requestId)}>Withdraw</Button>
@@ -232,7 +232,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
           </div>
           {unpaid.length ? unpaid.map(r => (
             <div key={r.obligationId} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.35rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
-              <span style={{ flex: 1 }}>Round {r.roundNo ?? "—"} · {money(r.outstandingAmount, r.currency)} left</span>
+              <span style={{ flex: 1 }}>Round {r.roundNo ?? "-"}  -  {money(r.outstandingAmount, r.currency)} left</span>
               <Input
                 type="number" min={0} step={0.01} max={Number(r.outstandingAmount)} placeholder="0"
                 value={picked[r.obligationId] ?? ""} disabled={pending}

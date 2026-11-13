@@ -107,7 +107,7 @@ export function RegistrationForm() {
           <Field id="registration-administrator-phone" label={`${contactRole} phone number`} required hint="Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." error={fieldError("administratorPhone")}>
             <Input name="administratorPhone" type="tel" inputMode="tel" required maxLength={13} value={values.administratorPhone} disabled={pending} onChange={(event) => update("administratorPhone", event.target.value)} onBlur={() => touch("administratorPhone")} />
           </Field>
-          <Button type="submit" disabled={pending}>{pending ? "Submitting…" : `Submit ${product} request`}</Button>
+          <Button type="submit" disabled={pending}>{pending ? "Submitting..." : `Submit ${product} request`}</Button>
         </form>
       </div>
       <p className="registration-login-link">Already registered? <a href="/login">Sign in</a></p>

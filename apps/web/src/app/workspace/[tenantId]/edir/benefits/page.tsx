@@ -5,10 +5,11 @@ import { EdirBenefitsPage, type BenefitPageData } from "../../../../../features/
 import { destinationSwitchLabel, hasContextChoice, productPath, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 
-type Params = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ edir?: string }> };
+type Params = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ edir?: string; showOpenCases?: string; focusEvent?: string }> };
 export default async function BenefitsRoute({ params, searchParams }: Params) {
   const { tenantId } = await params;
-  const requested = (await searchParams).edir;
+  const query = await searchParams;
+  const requested = query.edir;
   const cookie = (await headers()).get("cookie") ?? "";
   const context = await readTenantContext(cookie, tenantId, "EDIR", requested);
   if (context.kind === "unauthenticated") redirect("/login");
@@ -34,7 +35,7 @@ export default async function BenefitsRoute({ params, searchParams }: Params) {
       if (!benefitsResponse.ok) throw new Error();
       initial = await benefitsResponse.json() as BenefitPageData;
     }
-    return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={memberView ? "My events & support" : ""}><EdirBenefitsPage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} initial={initial} /></ContextLanding>;
+    return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={memberView ? "My events & support" : ""}><EdirBenefitsPage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} initial={initial} showOpenCases={query.showOpenCases === "true"} focusEventId={query.focusEvent} /></ContextLanding>;
   } catch {
     return <ServiceUnavailable message="Events and support information is currently unavailable. Please try again shortly." />;
   }

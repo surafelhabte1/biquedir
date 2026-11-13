@@ -1,14 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  DataTable,
-  Dialog,
-  DirectoryToolbar,
-  EmptyState,
-  Pagination,
-  type DirectorySelectFilter,
-} from "../../components/ui";
+import { Fragment, useMemo, useState } from "react";
+import { DataTable, EmptyState, Field, Input, Pagination, Select } from "../../components/ui";
 
 export type AuditLogEntry = {
   id: string;
@@ -19,10 +12,6 @@ export type AuditLogEntry = {
   occurredAt: string;
   performedByName: string;
   performedByRole: string;
-  performedByEmail?: string | null;
-  scope?: string | null;
-  ipAddress?: string | null;
-  userAgent?: string | null;
   details: Record<string, unknown>;
 };
 
@@ -62,14 +51,12 @@ function displayAction(action: string) {
 
 function readableTarget(event: AuditLogEntry) {
   if (event.resourceName?.trim()) return event.resourceName;
-  const details = event.details ?? {};
-  for (const key of ["memberName", "subjectName", "personName", "title", "name", "workspaceName", "settingName", "cycleName", "resourceName", "target"]) {
+  const details = event.details;
+  for (const key of ["memberName", "subjectName", "personName", "title", "name", "workspaceName", "settingName", "cycleName"]) {
     const value = details[key];
     if (typeof value === "string" && value.trim()) return value;
   }
-  return event.resourceType
-    ? resourceLabels[event.resourceType] ?? event.resourceType.replaceAll("_", " ").toLowerCase()
-    : "Workspace record";
+  return event.resourceType ? resourceLabels[event.resourceType] ?? event.resourceType.replaceAll("_", " ").toLocaleLowerCase() : "Workspace record";
 }
 
 function readSnapshot(value: unknown): Record<string, unknown> | null {
@@ -78,380 +65,194 @@ function readSnapshot(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function displaySnapshotValue(value: unknown): string {
-  if (value === null || value === undefined || value === "" || value === "—") return "—";
-  if (typeof value === "object") return JSON.stringify(value, null, 2);
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+function displaySnapshotValue(value: unknown) {
+  if (value === null || value === undefined || value === "") return "Not set";
+  if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
 
-function formatAuditDateTime(dateInput: string | Date | null | undefined): string {
-  if (!dateInput) return "—";
-  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  if (Number.isNaN(date.getTime())) return String(dateInput);
-
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const day = pad(date.getDate());
-  const month = pad(date.getMonth() + 1);
-  const year = date.getFullYear();
-  const hours = pad(date.getHours());
-  const minutes = pad(date.getMinutes());
-  const seconds = pad(date.getSeconds());
-
-  return `${day}/${month}/${year}, ${hours}:${minutes}:${seconds}`;
+function comparisonValue(key: string, value: unknown) {
+  if (Array.isArray(value)) {
+    return value.map((item) => item && typeof item === "object" && "memberName" in item
+      ? `#${String(item.memberNumber)} ${String(item.memberName)}`
+      : displaySnapshotValue(item)).join(", ") || "None";
+  }
+  return displaySnapshotValue(value);
 }
 
-function parseScope(scope: string | null | undefined) {
-  if (!scope || !scope.trim()) return { primary: "—", secondary: null };
-  const parts = scope.split("·").map((p) => p.trim());
-  const primary = parts[0] || scope;
-  const secondary = parts.length > 1 ? scope : null;
-  return { primary, secondary };
+function normalizeComparisonField(value: string) {
+  return value.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").replaceAll(/\s+/g, " ").trim().toLocaleLowerCase();
 }
 
-interface FieldChange {
-  field: string;
-  before: unknown;
-  after: unknown;
+type AuditComparison = { field: string; before: string; after: string };
+function financialAmountChanges(details: Record<string, unknown>) {
+  const sectionConfig = {
+    obligations: { title: "Obligations", amountsKey: "obligationAmounts", customKey: "customObligationAmounts" },
+    penalties: { title: "Penalties", amountsKey: "penaltyAmounts", customKey: "customPenaltyAmounts" },
+    support: { title: "Member support", amountsKey: "supportAmounts", customKey: "customSupportAmounts" },
+  } as const;
+  const section = typeof details.section === "string" && details.section in sectionConfig
+    ? sectionConfig[details.section as keyof typeof sectionConfig]
+    : null;
+  if (!section) return null;
+  const beforeSnapshot = readSnapshot(details.before ?? details.Before);
+  const afterSnapshot = readSnapshot(details.after ?? details.After);
+  if (!beforeSnapshot || !afterSnapshot) return { title: section.title, rows: [] as AuditComparison[] };
+  const beforeAmounts = readSnapshot(beforeSnapshot[section.amountsKey]) ?? {};
+  const afterAmounts = readSnapshot(afterSnapshot[section.amountsKey]) ?? {};
+  const rows: AuditComparison[] = [];
+  for (const key of new Set([...Object.keys(beforeAmounts), ...Object.keys(afterAmounts)])) {
+    if (JSON.stringify(beforeAmounts[key]) === JSON.stringify(afterAmounts[key])) continue;
+    const field = key.replaceAll("_", " ").toLocaleLowerCase().replace(/^\w/, (char) => char.toLocaleUpperCase());
+    const format = (value: unknown) => value === undefined || value === null || value === "" ? "Not set" : `ETB ${String(value)}`;
+    rows.push({ field, before: format(beforeAmounts[key]), after: format(afterAmounts[key]) });
+  }
+  const beforeCustom = Array.isArray(beforeSnapshot[section.customKey]) ? beforeSnapshot[section.customKey] as Record<string, unknown>[] : [];
+  const afterCustom = Array.isArray(afterSnapshot[section.customKey]) ? afterSnapshot[section.customKey] as Record<string, unknown>[] : [];
+  const beforeById = new Map(beforeCustom.map((item) => [String(item.id), item]));
+  const afterById = new Map(afterCustom.map((item) => [String(item.id), item]));
+  for (const id of new Set([...beforeById.keys(), ...afterById.keys()])) {
+    const oldItem = beforeById.get(id);
+    const newItem = afterById.get(id);
+    if (JSON.stringify(oldItem) === JSON.stringify(newItem)) continue;
+    const name = String(newItem?.name ?? oldItem?.name ?? "Custom type");
+    const describe = (item: Record<string, unknown> | undefined) => item
+      ? `${String(item.name ?? name)}  -  ETB ${String(item.amount ?? "Not set")}`
+      : "Not set";
+    rows.push({ field: name, before: describe(oldItem), after: describe(newItem) });
+  }
+  return { title: section.title, rows };
 }
 
-function extractFieldChanges(event: AuditLogEntry): FieldChange[] {
-  const details = event.details || {};
-  const before = readSnapshot(details.Before ?? details.before ?? details.previous);
-  const after = readSnapshot(details.After ?? details.after ?? details.current);
-
-  const hiddenSettingFields = event.action === "EDIR_SETTING_UPDATED" ? ["Description", "Rule or setting details"] : [];
-
-  if (before && after) {
-    const allKeys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
-    return allKeys
-      .filter((key) => !hiddenSettingFields.includes(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
-      .map((key) => ({
-        field: key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim(),
-        before: before[key],
-        after: after[key],
-      }));
+function displayDetailValue(key: string, value: unknown) {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
+    const date = new Date(value);
+    if (Number.isFinite(date.getTime())) {
+      return new Intl.DateTimeFormat("en-ET", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Africa/Addis_Ababa",
+      }).format(date);
+    }
   }
-
-  if (Array.isArray(details.changes)) {
-    return (details.changes as Array<Record<string, unknown>>).map((item) => ({
-      field: String(item.field ?? item.name ?? item.key ?? "Field"),
-      before: item.before ?? item.from ?? item.oldValue ?? "—",
-      after: item.after ?? item.to ?? item.newValue ?? "—",
-    }));
+  if (key === "Action") {
+    const legacyAction = String(value).toLocaleUpperCase().replaceAll(" ", "_");
+    if (["EDIR_SETTING_CREATED", "EDIR_SETTING_UPDATED", "EDIR_SETTING_DELETED"].includes(legacyAction)) return displayAction(legacyAction);
   }
-
-  if (after && !before) {
-    return Object.keys(after)
-      .filter((key) => !hiddenSettingFields.includes(key))
-      .map((key) => ({
-        field: key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim(),
-        before: "—",
-        after: after[key],
-      }));
-  }
-
-  if (before && !after) {
-    return Object.keys(before)
-      .filter((key) => !hiddenSettingFields.includes(key))
-      .map((key) => ({
-        field: key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim(),
-        before: before[key],
-        after: "—",
-      }));
-  }
-
-  return [];
+  return key === "Action" ? String(value).replaceAll("_", " ").toLocaleLowerCase() : String(value);
 }
 
 export function AuditLogTable({ events, error = false }: { events: AuditLogEntry[]; error?: boolean }) {
   const [query, setQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [selectedEvent, setSelectedEvent] = useState<AuditLogEntry | null>(null);
-
-  const actions = useMemo(
-    () => [...new Set(events.map((event) => event.action))].sort((left, right) => left.localeCompare(right)),
-    [events],
-  );
-
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [assignedMembersPageByEvent, setAssignedMembersPageByEvent] = useState<Record<string, number>>({});
+  const pageSize = 10;
+  const actions = useMemo(() => [...new Set(events.map((event) => event.action))].sort((left, right) => left.localeCompare(right)), [events]);
   const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
+    const term = query.trim().toLocaleLowerCase();
     return events.filter((event) => {
       const matchesAction = !actionFilter || event.action === actionFilter;
-      const matchesSearch =
-        !term ||
-        [
-          displayAction(event.action),
-          readableTarget(event),
-          event.resourceType,
-          event.resourceId,
-          event.performedByName,
-          event.performedByRole,
-          event.performedByEmail,
-          event.scope,
-          event.ipAddress,
-          JSON.stringify(event.details),
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .includes(term);
+      const matchesSearch = !term || [displayAction(event.action), readableTarget(event), event.performedByName, event.performedByRole, JSON.stringify(event.details)]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(term);
       return matchesAction && matchesSearch;
     });
   }, [events, query, actionFilter]);
-
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
-  const filters: DirectorySelectFilter[] = useMemo(
-    () => [
-      {
-        id: "action",
-        label: "Action",
-        value: actionFilter || "ALL",
-        onChange: (val) => {
-          setActionFilter(val === "ALL" ? "" : val);
-          setPage(1);
-        },
-        options: actions.map((act) => ({
-          value: act,
-          label: displayAction(act),
-        })),
-        allValue: "ALL",
-        allLabel: "All actions",
-      },
-    ],
-    [actions, actionFilter],
-  );
-
-  const selectedScope = selectedEvent ? parseScope(selectedEvent.scope) : null;
-  const selectedChanges = selectedEvent ? extractFieldChanges(selectedEvent) : [];
-  return (
-    <section className="ui-card" data-slot="card">
-      {error ? (
-        <EmptyState title="Audit history unavailable">
-          Refresh the page or contact your administrator if this continues.
-        </EmptyState>
-      ) : events.length === 0 ? (
-        <EmptyState title="No audit events yet">
-          Administrator actions will appear here as they are recorded.
-        </EmptyState>
-      ) : (
-        <>
-          <DirectoryToolbar
-            search={query}
-            onSearchChange={(val) => {
-              setQuery(val);
-              setPage(1);
-            }}
-            searchPlaceholder="Search actions, entities, administrators, IP or details"
-            filters={filters}
-            onClearFilters={() => {
-              setActionFilter("");
-              setQuery("");
-              setPage(1);
-            }}
-            idPrefix="audit-log"
-          />
-
-          {filtered.length === 0 ? (
-            <EmptyState title="No matching events">
-              Try changing the search or action filter.
-            </EmptyState>
-          ) : (
-            <>
-              <DataTable caption="Audit events">
-                <thead>
-                  <tr>
-                    <th>Action</th>
-                    <th>Entity</th>
-                    <th>Performed by</th>
-                    <th>IP address</th>
-                    <th>When</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((event) => {
-                    const entityName = readableTarget(event);
-                    const entityTypeLabel = event.resourceType
-                      ? resourceLabels[event.resourceType] ?? event.resourceType.replaceAll("_", " ").toLowerCase()
-                      : null;
-                    return (
-                      <tr
-                        key={event.id}
-                        className="audit-table-row"
-                        tabIndex={0}
-                        role="button"
-                        aria-label={`View audit details for ${displayAction(event.action)}`}
-                        onClick={() => setSelectedEvent(event)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setSelectedEvent(event);
-                          }
-                        }}
-                      >
-                        <td>
-                          <span className="audit-table-action">
-                            <strong>{displayAction(event.action)}</strong>
-                          </span>
-                        </td>
-                        <td>
-                          <div>
-                            <strong>{entityName}</strong>
-                            {entityTypeLabel && entityTypeLabel.toLowerCase() !== entityName.toLowerCase() && (
-                              <span className="ui-muted" style={{ display: "block", fontSize: "12px" }}>
-                                {entityTypeLabel}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          <div>
-                            <strong>{event.performedByName}</strong>
-                            {(event.performedByEmail || event.performedByRole) && (
-                              <span className="ui-muted" style={{ display: "block", fontSize: "12px" }}>
-                                {event.performedByEmail ?? event.performedByRole}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          <span style={{ fontFamily: "var(--ui-font-mono, monospace)", fontSize: "13px" }}>
-                            {event.ipAddress || "—"}
-                          </span>
-                        </td>
-                        <td>
-                          <span style={{ whiteSpace: "nowrap" }}>
-                            {formatAuditDateTime(event.occurredAt)}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </DataTable>
-
-              <Pagination
-                currentPage={page}
-                totalPages={pages}
-                totalItems={filtered.length}
-                pageSize={pageSize}
-                onPageChange={setPage}
-                onPageSizeChange={(newSize) => {
-                  setPageSize(newSize);
-                  setPage(1);
-                }}
-                pageSizeOptions={[10, 20, 50, 100]}
-              />
-            </>
-          )}
-
-          {selectedEvent && (
-            <Dialog
-              title="Audit log details"
-              description={`${displayAction(selectedEvent.action).toUpperCase()} · ${formatAuditDateTime(selectedEvent.occurredAt)}`}
-              placement="right"
-              size="wide"
-              className="audit-detail-dialog"
-              onClose={() => setSelectedEvent(null)}
-            >
-              <div className="audit-detail-body">
-                <section className="audit-detail-section">
-                  <h3 className="audit-section-title">Activity</h3>
-                  <div className="audit-activity-grid">
-                    <div className="audit-info-card">
-                      <span className="audit-info-label">Entity</span>
-                      <span className="audit-info-primary">
-                        {readableTarget(selectedEvent)}
-                      </span>
-                      {selectedEvent.resourceId ? (
-                        <span className="audit-info-secondary">
-                          {selectedEvent.resourceId}
-                        </span>
-                      ) : (
-                        <span className="audit-info-secondary">—</span>
-                      )}
-                    </div>
-
-                    <div className="audit-info-card">
-                      <span className="audit-info-label">Performed by</span>
-                      <span className="audit-info-primary">
-                        {selectedEvent.performedByName || "Administrator"}
-                      </span>
-                      <span className="audit-info-secondary" style={{ fontFamily: "inherit" }}>
-                        {selectedEvent.performedByEmail || selectedEvent.performedByRole || "—"}
-                      </span>
-                    </div>
-
-                    <div className="audit-info-card">
-                      <span className="audit-info-label">Scope</span>
-                      <span className="audit-info-primary">
-                        {selectedScope?.primary}
-                      </span>
-                      {selectedScope?.secondary && selectedScope.secondary !== selectedScope.primary && (
-                        <span className="audit-info-secondary" style={{ fontFamily: "inherit" }}>
-                          {selectedScope.secondary}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="audit-info-card">
-                      <span className="audit-info-label">Request metadata</span>
-                      <span className="audit-info-primary" style={{ fontFamily: "var(--ui-font-mono, monospace)" }}>
-                        IP: {selectedEvent.ipAddress || "—"}
-                      </span>
-                      <span className="audit-info-secondary">
-                        {selectedEvent.userAgent || "—"}
-                      </span>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="audit-detail-section">
-                  <div className="audit-section-header">
-                    <h3 className="audit-section-title">Field changes</h3>
-                    <span className="audit-count-badge">
-                      {selectedChanges.length} {selectedChanges.length === 1 ? "field changed" : "fields changed"}
-                    </span>
-                  </div>
-
-                  {selectedChanges.length === 0 ? (
-                    <div className="audit-empty-changes">
-                      <p className="ui-muted" style={{ margin: 0 }}>No field changes recorded</p>
-                    </div>
-                  ) : (
-                    <div className="audit-changes-list">
-                      {selectedChanges.map((change) => (
-                        <div key={change.field} className="audit-field-change-card">
-                          <div className="audit-field-change-label">{change.field}</div>
-                          <div className="audit-before-after-grid">
-                            <div className="audit-diff-box audit-diff-box--before">
-                              <span className="audit-diff-title">Before</span>
-                              <span className="audit-diff-val">
-                                {displaySnapshotValue(change.before)}
-                              </span>
-                            </div>
-                            <div className="audit-diff-box audit-diff-box--after">
-                              <span className="audit-diff-title">After</span>
-                              <span className="audit-diff-val">
-                                {displaySnapshotValue(change.after)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-              </div>
-            </Dialog>
-          )}
-        </>
-      )}
-    </section>
-  );
+  return <section className="ui-card" data-slot="card">
+    {error ? <EmptyState title="Audit history unavailable">Refresh the page or contact your administrator if this continues.</EmptyState> : events.length === 0 ? <EmptyState title="No audit events yet">Administrator actions will appear here as they are recorded.</EmptyState> : <>
+      <div className="admin-audit-filters"><div className="admin-audit-search"><Input aria-label="Search audit log" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); setExpandedId(null); }} placeholder="Search actions, administrators, or details" /></div><Field id="audit-action-filter" label="Filter by action"><Select value={actionFilter} onChange={(event) => { setActionFilter(event.target.value); setPage(1); setExpandedId(null); }}><option value="">All actions</option>{actions.map((action) => <option key={action} value={action}>{displayAction(action)}</option>)}</Select></Field></div>
+      {filtered.length === 0 ? <EmptyState title="No matching events">Try changing the search or action filter.</EmptyState> : <>
+        <DataTable caption="Administrator audit events">
+          <thead><tr><th>Action</th><th>Performed by</th><th>Role</th><th>Performed at</th></tr></thead>
+          <tbody>{visible.map((event) => {
+            const expanded = expandedId === event.id;
+            const before = readSnapshot(event.details.Before ?? event.details.before);
+            const after = readSnapshot(event.details.After ?? event.details.after);
+            const isFinancialAmountUpdate = event.action === "EDIR_FINANCIAL_AMOUNT_SETTINGS_UPDATED";
+            const amountChanges = isFinancialAmountUpdate ? financialAmountChanges(event.details) : null;
+            const hiddenSettingFields = event.action === "EDIR_SETTING_UPDATED" ? ["Description", "Rule or setting details"] : [];
+            const changedFields = !isFinancialAmountUpdate && before && after
+              ? [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => !hiddenSettingFields.includes(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+              : [];
+            const hiddenDetails = isFinancialAmountUpdate ? ["before", "after", "Before", "After", "section"] : ["Before", "After", "before", "after"];
+            const detailEntries = Object.entries(event.details).filter(([key, value]) => !["performedByName", "performedByRole", "workspaceId", ...hiddenDetails, ...hiddenSettingFields].includes(key) && !/(^id$|Id$|_id$)/.test(key) && value !== null && value !== "");
+            const fallbackComparison = (() => {
+              if (before && after) return [...new Set([...Object.keys(before), ...Object.keys(after)])].map((key) => ({
+                field: key,
+                before: comparisonValue(key, before[key]),
+                after: comparisonValue(key, after[key]),
+              }));
+              const action = event.action.toLocaleUpperCase();
+              const isCreate = /(CREATED|RECORDED|OPENED|SCHEDULED|ASSIGNED|SUBMITTED|REPORTED)/.test(action);
+              const isDelete = /(DELETED|REMOVED|CANCELLED)/.test(action);
+              const previousValue = event.details.previousValue ?? event.details.priorStatus;
+              const nextValue = event.details.newValue ?? event.details.status;
+              if (previousValue !== undefined || nextValue !== undefined) {
+                return [{ field: String(event.details.settingKey ?? event.details.field ?? "Changed value"), before: comparisonValue("before", previousValue), after: comparisonValue("after", nextValue) }];
+              }
+              if (before && !after) {
+                return Object.entries(before).map(([key, value]) => ({ field: key, before: comparisonValue(key, value), after: isDelete ? "Deleted" : "Not recorded" }));
+              }
+              if (after && !before) {
+                return Object.entries(after).map(([key, value]) => ({ field: key, before: isCreate ? "Not present" : "Not captured", after: comparisonValue(key, value) }));
+              }
+              const entries = detailEntries.filter(([key]) => !["Action", "Record type", "performedByName", "performedByRole"].includes(key));
+              const rows = entries.map(([key, value]) => ({
+                field: key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim(),
+                before: isCreate ? "Not present" : isDelete ? comparisonValue(key, value) : "Not captured",
+                after: isDelete ? "Deleted" : comparisonValue(key, value),
+              }));
+              return rows.length ? rows : [{ field: "Record", before: isCreate ? "Not present" : "Not captured", after: isDelete ? "Deleted" : readableTarget(event) }];
+            })();
+            const comparisonFields = new Set([
+              ...changedFields,
+              ...fallbackComparison.map((row) => row.field),
+            ].map(normalizeComparisonField));
+            const displayDetailEntries = detailEntries.filter(([key]) => !comparisonFields.has(normalizeComparisonField(key)));
+            const memberListKey = ["assignedMembers", "invitedMembers"].find((key) => Array.isArray(event.details[key]));
+            const memberList = memberListKey && Array.isArray(event.details[memberListKey]) ? event.details[memberListKey] : [];
+            const memberListTotalPages = Math.max(1, Math.ceil(memberList.length / 10));
+            const memberListPage = Math.min(assignedMembersPageByEvent[event.id] ?? 1, memberListTotalPages);
+            const visibleMemberList = memberList.slice((memberListPage - 1) * 10, memberListPage * 10);
+            return <Fragment key={event.id}>
+              <tr className="admin-audit-row" role="button" tabIndex={0} aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "Show"} details for ${displayAction(event.action)}`} onClick={() => setExpandedId(expanded ? null : event.id)} onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter" || keyEvent.key === " ") { keyEvent.preventDefault(); setExpandedId(expanded ? null : event.id); } }}>
+                <td><span className="admin-audit-action"><span aria-hidden="true">{expanded ? "−" : "+"}</span><strong>{displayAction(event.action)}</strong></span></td>
+                <td>{event.performedByName}</td><td>{event.performedByRole}</td><td>{new Intl.DateTimeFormat("en-ET", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Addis_Ababa" }).format(new Date(event.occurredAt))}</td>
+              </tr>
+              {expanded && <tr className="admin-audit-detail-row"><td colSpan={4}><div className="admin-audit-detail-panel">
+                {event.action === "EDIR_MEMBER_INFORMATION_UPDATED" && (!event.details.Before || !event.details.After) && <p className="admin-audit-snapshot-unavailable">This entry was recorded before before-and-after snapshots were available. Its earlier values cannot be recovered. Restart the API, then make a new edit to capture the comparison.</p>}
+                {changedFields.length > 0 && before && after && <section className="admin-audit-comparison">
+                  <DataTable caption="Before and after values">
+                    <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+                    <tbody>{changedFields.map((field) => <tr key={field}><th scope="row">{field}</th><td>{displaySnapshotValue(before[field])}</td><td>{displaySnapshotValue(after[field])}</td></tr>)}</tbody>
+                  </DataTable>
+                </section>}
+                {!isFinancialAmountUpdate && changedFields.length === 0 && fallbackComparison.length > 0 && <section className="admin-audit-comparison">
+                  <DataTable caption="Before and after values">
+                    <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+                    <tbody>{fallbackComparison.map((row) => <tr key={row.field}><th scope="row">{row.field}</th><td>{row.before}</td><td>{row.after}</td></tr>)}</tbody>
+                  </DataTable>
+                </section>}
+                {amountChanges && <section className="admin-audit-comparison">
+                  <h4>{amountChanges.title}</h4>
+                  {amountChanges.rows.length ? <DataTable caption={`${amountChanges.title} amount changes`}><thead><tr><th>Type</th><th>Before</th><th>After</th></tr></thead><tbody>{amountChanges.rows.map((row) => <tr key={row.field}><th scope="row">{row.field}</th><td>{row.before}</td><td>{row.after}</td></tr>)}</tbody></DataTable> : <p>No changed amounts were recorded.</p>}
+                </section>}
+                <dl>
+                  {displayDetailEntries.map(([key, value]) => <div key={key}><dt>{key === "invitedMembers" ? "Invited members" : key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim()}</dt><dd>{["assignedMembers", "invitedMembers"].includes(key) && Array.isArray(value) ? <><ul className="admin-audit-member-list">{visibleMemberList.map((item, index) => <li key={(memberListPage - 1) * 10 + index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul>{memberList.length > 10 && <Pagination currentPage={memberListPage} totalPages={memberListTotalPages} totalItems={memberList.length} pageSize={10} onPageChange={(nextPage) => setAssignedMembersPageByEvent((current) => ({ ...current, [event.id]: nextPage }))} onPageSizeChange={() => undefined} pageSizeOptions={[10]} />}</> : Array.isArray(value) ? <ul className="admin-audit-member-list">{value.map((item, index) => <li key={index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul> : value !== null && typeof value === "object" ? <pre>{JSON.stringify(value, null, 2)}</pre> : displayDetailValue(key, value)}</dd></div>)}
+                  {displayDetailEntries.length === 0 && !event.resourceId && <div><dt>Details</dt><dd>No additional details recorded.</dd></div>}
+                </dl>
+              </div></td></tr>}
+            </Fragment>;
+          })}</tbody>
+        </DataTable>
+        <Pagination currentPage={page} totalPages={pages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={() => setPage(1)} pageSizeOptions={[pageSize]} />
+      </>}
+    </>}
+  </section>;
 }

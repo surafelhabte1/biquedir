@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Button,
@@ -20,10 +20,10 @@ import {
   Pagination,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
-import { formErrors } from "../../components/ui/forms";
+import { validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
 import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
-import { EdirDemoDashboard } from "./demo-dashboard";
+import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { edirAction } from "./actions";
 import { MemberDialog } from "./member-dialog";
 import { MemberEditDialog } from "./member-edit-dialog";
@@ -38,11 +38,15 @@ export function EdirWorkflow({
   data,
   view,
   after,
+  focusMembershipId,
+  focusFamilyRequestId,
 }: {
   tenantId: string;
   data: EdirPageData;
   view: "overview" | "members";
   after?: string;
+  focusMembershipId?: string;
+  focusFamilyRequestId?: string;
 }) {
   const router = useRouter(),
     [refreshing, startRefresh] = useTransition();
@@ -67,6 +71,7 @@ export function EdirWorkflow({
   const [memberStatusFilter, setMemberStatusFilter] = useState("ALL");
   const [memberTablePage, setMemberTablePage] = useState(1);
   const [memberPageSize, setMemberPageSize] = useState(10);
+  const [focusedFamilyRequestId, setFocusedFamilyRequestId] = useState(focusFamilyRequestId);
   const { workspace, actions, members } = data;
   const base = `/workspace/${encodeURIComponent(tenantId)}/edir`;
   const query = workspace
@@ -90,9 +95,17 @@ export function EdirWorkflow({
   }
   function validated(event: FormEvent<HTMLFormElement>, operation: "establish" | "configure") {
     event.preventDefault();
-    const invalid = operation === "establish"
-      ? workspaceFormErrors("EDIR", workspaceFormValues(new FormData(event.currentTarget)))
-      : formErrors(event.currentTarget);
+    const values = new FormData(event.currentTarget);
+    let invalid: Record<string, string>;
+    if (operation === "establish") {
+      invalid = workspaceFormErrors("EDIR", workspaceFormValues(values));
+    } else {
+      const parsed = EdirValidation.InitialRules.safeParse({
+        effectiveDate: String(values.get("effectiveDate") ?? ""),
+      });
+      invalid = parsed.success ? {} : validationFieldErrors(parsed.error.issues, { effectiveDate: "effective-date" });
+      if (!parsed.success && !Object.keys(invalid).length) invalid["effective-date"] = validationMessage(parsed.error.issues);
+    }
     setErrors(invalid);
     if (Object.keys(invalid).length) {
       const firstInvalid = event.currentTarget.querySelector<HTMLElement>(`[name="${Object.keys(invalid)[0]}"]`)
@@ -140,7 +153,7 @@ export function EdirWorkflow({
       setBusy(false);
     }
   }
-  async function viewMember(member: EdirContracts.Membership) {
+  async function loadMemberDetail(membershipId: string) {
     setDetail(null);
     setEditingMemberDetails(false);
     setFamilyCount(null);
@@ -152,7 +165,7 @@ export function EdirWorkflow({
         tenantId,
         actions.updateMembers ? "memberForUpdate" : "member",
         workspace!.workspaceId,
-        { membershipId: member.membershipId },
+        { membershipId },
       );
       if (result.ok) setDetail(result.value as EdirContracts.Membership);
       else setDetailError(result.message);
@@ -162,6 +175,16 @@ export function EdirWorkflow({
       setBusy(false);
     }
   }
+  async function viewMember(member: EdirContracts.Membership) {
+    await loadMemberDetail(member.membershipId);
+  }
+  useEffect(() => {
+    if (view !== "members" || !focusMembershipId || !workspace || !actions.readFamily) return;
+    setFocusedFamilyRequestId(focusFamilyRequestId);
+    void loadMemberDetail(focusMembershipId);
+    // Dashboard deep links should open the requested membership panel on entry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusMembershipId, focusFamilyRequestId, view, workspace?.workspaceId]);
   const addButton = canAdd ? (
     <Button onClick={() => setModal("member")} disabled={refreshing}>
       Add member
@@ -429,9 +452,6 @@ export function EdirWorkflow({
               },
             ]}
           />}
-          {view === "overview" && (
-            <EdirDemoDashboard membersHref={membersUrl} />
-          )}
           {view === "members" && memberCollection()}
         </>
       )}
@@ -556,7 +576,7 @@ export function EdirWorkflow({
                   {actions.updateMembers && <>
                     <div><dt>Phone</dt><dd>{detail.person.phone || "Not provided"}</dd></div>
                     <div><dt>Email</dt><dd>{detail.person.email || "Not provided"}</dd></div>
-                    {actions.readFamily && <div><dt>Total family members</dt><dd>{familyCount ?? "Loading…"}</dd></div>}
+                    {actions.readFamily && <div><dt>Total family members</dt><dd>{familyCount ?? "Loading..."}</dd></div>}
                     <div><dt>Identifier</dt><dd>{detail.person.identityType && detail.person.identityValue ? `${detail.person.identityType}: ${detail.person.identityValue}` : "Not provided"}</dd></div>
                   </>}
                 </dl>}
@@ -567,6 +587,7 @@ export function EdirWorkflow({
                     workspace={workspace}
                     membership={detail}
                     actions={actions}
+                    focusRequestId={focusedFamilyRequestId}
                     onBusyChange={setFamilyBusy}
                     onFamilyCountChange={setFamilyCount}
                   />

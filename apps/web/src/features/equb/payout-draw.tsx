@@ -187,8 +187,8 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
       </div>
 
       <p className="draw-status" role="status">
-        {isSpinning ? "Drawing…"
-          : selected ? `Position ${selected.positionNumber} — ${selected.memberName}`
+        {isSpinning ? "Drawing..."
+          : selected ? `Position ${selected.positionNumber} - ${selected.memberName}`
             : `${eligible.length} position${eligible.length === 1 ? "" : "s"} in this draw`}
       </p>
 
@@ -209,7 +209,7 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
           </div>
           <div className="ui-dialog-footer">
             <Button type="button" variant="secondary" onClick={reset} disabled={saving}>Draw again</Button>
-            <Button type="button" onClick={() => void confirm()} disabled={saving}>{saving ? "Confirming…" : "Confirm winner"}</Button>
+            <Button type="button" onClick={() => void confirm()} disabled={saving}>{saving ? "Confirming..." : "Confirm winner"}</Button>
           </div>
         </Dialog>
       )}

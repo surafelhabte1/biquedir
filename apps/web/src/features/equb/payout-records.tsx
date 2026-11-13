@@ -5,7 +5,7 @@ import type {
 } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
-  Field, Input, Select, DirectoryToolbar,
+  Field, Input, Select,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
@@ -27,9 +27,6 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
   const path = `${base}/payout-records`;
   const [table, setTable] = useState<PayoutTable>();
   const [openId, setOpenId] = useState<string>();
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [decisionFilter, setDecisionFilter] = useState("ALL");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(""), [success, setSuccess] = useState("");
   const lock = useRef(false);
@@ -58,93 +55,33 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
     return "AWAITING_SIGNATURES";
   }
 
-  const term = search.trim().toLowerCase();
-  const filtered = (table?.rows ?? []).filter(row => {
-    if (statusFilter !== "ALL" && rowStatus(row) !== statusFilter) return false;
-    if (decisionFilter !== "ALL" && row.decision !== decisionFilter) return false;
-    if (term) {
-      const name = (row.winnerName ?? "").toLowerCase();
-      const round = String(row.period);
-      const pos = row.winnerPosition ? String(row.winnerPosition) : "";
-      const fromName = (row.transferredFromName ?? "").toLowerCase();
-      const toName = (row.transferredToName ?? "").toLowerCase();
-      if (!name.includes(term) && !round.includes(term) && !pos.includes(term) && !fromName.includes(term) && !toName.includes(term)) {
-        return false;
-      }
-    }
-    return true;
-  });
-
   return <div aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
-    <SectionCard>
+    <SectionCard title="Payouts">
       {!table ? !error && <LoadingState label="Loading payouts..." />
         : !table.rows.length ? <EmptyState title="No payout yet">Draw a winner to open a payout.</EmptyState>
-        : <>
-          <DirectoryToolbar
-            search={search}
-            onSearchChange={setSearch}
-            searchPlaceholder="Search winner, round or position"
-            filters={[
-              {
-                id: "payout-status",
-                label: "Status",
-                value: statusFilter,
-                onChange: setStatusFilter,
-                options: [
-                  { value: "FINISHED", label: "Finished" },
-                  { value: "PART_PAID", label: "Part paid" },
-                  { value: "READY_TO_PAY", label: "Ready to pay" },
-                  { value: "AWAITING_SIGNATURES", label: "Awaiting signatures" },
-                ],
-              },
-              {
-                id: "payout-decision",
-                label: "Method",
-                value: decisionFilter,
-                onChange: setDecisionFilter,
-                options: [
-                  { value: "DRAWN", label: "Drawn" },
-                  { value: "SOLD", label: "Sold" },
-                  { value: "TRANSFERRED", label: "Transferred" },
-                ],
-              },
-            ]}
-            onClearFilters={() => { setSearch(""); setStatusFilter("ALL"); setDecisionFilter("ALL"); }}
-            idPrefix="equb-payouts"
-          />
-          {!filtered.length ? (
-            <EmptyState
-              title="Nothing matches"
-              action={<Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setDecisionFilter("ALL"); }}>Clear filters</Button>}
-            >
-              No payouts match the current search or filter.
-            </EmptyState>
-          ) : (
-            <DataTable caption="Payouts by round">
-              <thead><tr>
-                <th scope="col">Round</th><th scope="col">Winner</th><th scope="col">Pot</th>
-                <th scope="col">Amount paid</th><th scope="col">Status</th><th scope="col">Action</th>
-              </tr></thead>
-              <tbody>
-                {filtered.map(row => (
-                  <tr key={row.payoutId}>
-                    <td>{row.period}</td>
-                    <td>{row.winnerName ?? "—"}</td>
-                    <td>{money(row.potAmount)}</td>
-                    <td>{money(row.paidAmount)}</td>
-                    <td><StatusBadge status={rowStatus(row)} /></td>
-                    <td>
-                      <Button type="button" variant="ghost" onClick={() => setOpenId(row.payoutId)}>Open</Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          )}
-        </>}
+        : <DataTable caption="Payouts by round">
+          <thead><tr>
+            <th scope="col">Round</th><th scope="col">Winner</th><th scope="col">Pot</th>
+            <th scope="col">Amount paid</th><th scope="col">Status</th><th scope="col">Action</th>
+          </tr></thead>
+          <tbody>
+            {table.rows.map(row => (
+              <tr key={row.payoutId}>
+                <td>{row.period}</td>
+                <td>{row.winnerName ?? "-"}</td>
+                <td>{money(row.potAmount)}</td>
+                <td>{money(row.paidAmount)}</td>
+                <td><StatusBadge status={rowStatus(row)} /></td>
+                <td>
+                  <Button type="button" variant="ghost" onClick={() => setOpenId(row.payoutId)}>Open</Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>}
     </SectionCard>
 
     {openId && <PayoutDetailDialog
@@ -271,7 +208,7 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
         {/* A turn that moved between members reads as from and to. */}
         {detail.transferredFromName && (
           <div style={{ gridColumn: "1 / -1" }}><dt>Turn moved</dt>
-            <dd>{detail.transferredFromName} → {detail.transferredToName ?? "—"}</dd></div>
+            <dd>{detail.transferredFromName} → {detail.transferredToName ?? "-"}</dd></div>
         )}
       </dl>
 
@@ -292,12 +229,12 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
             {detail.signatures.map(slot => (
               <tr key={slot.role}>
                 <td>{ROLE_LABEL[slot.role] ?? slot.role}</td>
-                <td>{slot.label ?? (slot.codeIssued ? "No one holds this role" : "—")}</td>
+                <td>{slot.label ?? (slot.codeIssued ? "No one holds this role" : "-")}</td>
                 <td>{slot.signed
                   ? <>Yes{slot.signedAt && <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{formatDate(slot.signedAt)}</div>}</>
                   : "No"}</td>
                 <td>
-                  {slot.signed ? "—" : !slot.assigned ? "—" : slot.codeIssued ? (
+                  {slot.signed ? "-" : !slot.assigned ? "-" : slot.codeIssued ? (
                     <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
                       <Input
                         value={signing[slot.role] ?? ""} inputMode="numeric" maxLength={6}
@@ -322,7 +259,7 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
         {/* No message provider is configured yet, so the codes are shown here. */}
         {!!codes?.length && <Notice>
           Codes are shown here until messaging is configured:{" "}
-          {codes.map(entry => `${ROLE_LABEL[entry.role] ?? entry.role} ${entry.code}`).join(" · ")}
+          {codes.map(entry => `${ROLE_LABEL[entry.role] ?? entry.role} ${entry.code}`).join("  -  ")}
         </Notice>}
       </div>
 
@@ -339,8 +276,8 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
                 <td>{formatDate(row.paidAt)}</td>
                 <td>{money(row.amount)}</td>
                 <td>{paymentMethodLabel(row.paymentMethod)}</td>
-                <td>{row.reference ?? "—"}</td>
-                <td>{row.recordedBy ?? "—"}</td>
+                <td>{row.reference ?? "-"}</td>
+                <td>{row.recordedBy ?? "-"}</td>
               </tr>
             ))}
           </tbody>

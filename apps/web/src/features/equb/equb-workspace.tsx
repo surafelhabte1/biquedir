@@ -5,7 +5,7 @@ import type { EqubWorkspace, EqubCycle, EqubCycleOverview, CurrentPayout, Eligib
 import { Button, PageHeader, SectionCard, StatusBadge, Field, Input, Select, Tabs, Notice, EmptyState, LoadingState, DataTable, WorkspaceSetupFields, SummaryMetric, BackLink } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
-import { formatDate, money } from "../../components/ui/format";
+import { formatDate } from "../../components/ui/format";
 import { CycleParticipants } from "./cycle-participants";
 import { CycleSavings } from "./cycle-savings";
 import { PayoutRecords } from "./payout-records";
@@ -19,10 +19,11 @@ import { SellForIncomeDialog } from "./sell-for-income-dialog";
 import { SellTurnDialog } from "./sell-turn-dialog";
 import { equbPath, ruleValue, type EqubView } from "./presentation";
 import { equbRequest } from "./request";
-import { AuditLogTable, type AuditLogEntry } from "../audit/audit-log-table";
-import { BylawPage } from "../bylaws/bylaw-page";
 
 type Page<T> = { items: T[]; nextCursor?: string; canCreateWorkspace?: boolean };
+function money(amount: string, currency: string) {
+  return new Intl.NumberFormat("en-ET", { style: "currency", currency }).format(Number(amount));
+}
 function activityDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en-ET", { dateStyle: "medium", timeStyle: "short" }).format(date);
@@ -31,7 +32,7 @@ function activityLabel(action: string, resourceType?: string) {
   const subject = (resourceType ?? "").replace(/^EQUB_?/, "").replaceAll("_", " ").trim().toLowerCase();
   const text = action.replace(/^EQUB_/, "").replaceAll("_", " ").trim().toLowerCase();
   const label = text.charAt(0).toUpperCase() + text.slice(1);
-  return subject && !text.includes(subject) ? `${label} · ${subject}` : label;
+  return subject && !text.includes(subject) ? `${label}  -  ${subject}` : label;
 }
 export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus = "active", view = "overview" }: { tenantId: string; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; view?: EqubView }) {
   const router = useRouter();
@@ -54,8 +55,6 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   const [showSellDialog, setShowSellDialog] = useState(false);
   const [currentPayout, setCurrentPayout] = useState<CurrentPayout | null>(null);
   const [eligiblePositions, setEligiblePositions] = useState<EligiblePosition[]>([]);
-  const [auditEvents, setAuditEvents] = useState<AuditLogEntry[]>([]);
-  const [auditError, setAuditError] = useState(false);
   
   const lock = useRef(false), generation = useRef(0);
   const actions = selected?.allowedActions ?? [];
@@ -134,27 +133,6 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     }
   }, [view, cycle?.equbCycleId, selected?.equbWorkspaceId, fetchPayoutData]);
 
-  useEffect(() => {
-    if (view === "audit-log" && selected?.equbWorkspaceId) {
-      let active = true;
-      setPending(true);
-      setAuditError(false);
-      equbRequest<AuditLogEntry[]>(`${base}/${encodeURIComponent(selected.equbWorkspaceId)}/audit-events`)
-        .then((events) => {
-          if (active) setAuditEvents(events);
-        })
-        .catch(() => {
-          if (active) setAuditError(true);
-        })
-        .finally(() => {
-          if (active) setPending(false);
-        });
-      return () => {
-        active = false;
-      };
-    }
-  }, [view, selected?.equbWorkspaceId, base]);
-
   if (view === "overview") return <div className="ui-workflow equb-workspace"><EqubDemoDashboard /></div>;
   
   // Payout handlers
@@ -198,21 +176,21 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     : view === "payouts" ? "Payout"
     : view === "expenses" ? "Expenses"
     : view === "income" ? "Income"
-    : view === "audit-log" ? "Audit log"
-    : view === "rules" ? "Rules"
     : "Overview";
   const backToCycles = { href: equbPath(tenantId, "cycles", selected?.equbWorkspaceId), label: "Back to cycles" };
   const backLink = cycleId || isCreate ? backToCycles : { href: "/workspaces/equb", label: "Back" };
   return <div className="ui-workflow equb-workspace" aria-busy={pending}>
     <BackLink href={backLink.href} label={backLink.label} />
-    {isCycleList && (
-      <PageHeader
-        eyebrow={undefined}
-        title={selected?.name ?? "Cycles"}
-        badge={<span className="ui-count">{cycles.items.length} {cycles.items.length === 1 ? "cycle" : "cycles"}</span>}
-        actions={can("EQUB_CYCLE_CREATE") ? <a className="ui-button ui-button--primary" href={href("configuration")}>Create cycle</a> : undefined}
-      />
-    )}
+    <PageHeader
+      eyebrow={cycle ? cycle.name : isCycleList ? undefined : selected?.name ?? "EQUB"}
+      title={isCycleList ? selected?.name ?? "Cycles" : viewTitle}
+      badge={cycle ? <StatusBadge status={cycle.lifecycleStatus} /> : isCycleList ? <span className="ui-count">{cycles.items.length} {cycles.items.length === 1 ? "cycle" : "cycles"}</span> : undefined}
+      actions={isCycleList && can("EQUB_CYCLE_CREATE") ? <a className="ui-button ui-button--primary" href={href("configuration")}>Create cycle</a>
+        : view === "configuration" && cycle && canConfigure ? (editingConfig
+          ? <Button variant="secondary" onClick={() => setEditingConfig(false)}>Cancel</Button>
+          : <Button variant="secondary" onClick={() => setEditingConfig(true)}>Edit</Button>)
+        : undefined}
+    />
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(load)}>Try again</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
     {!loaded && !error && <LoadingState label="Loading EQUB workspace..." />}
@@ -239,7 +217,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         })()}
         <SectionCard title="Cycle details">
           <dl className="ui-config-grid">
-            <div><dt>Saving per round</dt><dd>{money(cycle.snapshot.rules.contributionAmount, cycle.snapshot.rules.currency)} · {ruleValue("frequencyCode", cycle.snapshot.rules.frequencyCode)}</dd></div>
+            <div><dt>Saving per round</dt><dd>{money(cycle.snapshot.rules.contributionAmount, cycle.snapshot.rules.currency)}  -  {ruleValue("frequencyCode", cycle.snapshot.rules.frequencyCode)}</dd></div>
             {cycle.snapshot.rules.meetingDay && <div><dt>Meeting day</dt><dd>{ruleValue("meetingDay", cycle.snapshot.rules.meetingDay)}{cycle.snapshot.rules.meetingTime ? ` at ${cycle.snapshot.rules.meetingTime}` : ""}</dd></div>}
             {cycle.snapshot.rules.venue && <div><dt>Meeting place</dt><dd>{cycle.snapshot.rules.venue}</dd></div>}
             {cycle.snapshot.rules.memberCapacity && <div><dt>Maximum positions</dt><dd>{cycle.snapshot.rules.memberCapacity}</dd></div>}
@@ -259,7 +237,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       {view === "draw" && cycle && (() => {
         const payoutRound = currentPayout ? (currentPayout.status === "FULFILLED" ? currentPayout.period + 1 : currentPayout.period) : 1;
         return <div className="ui-stack">
-          <SectionCard>
+          <SectionCard title={`Round ${payoutRound} draw`}>
             <PayoutDraw
               period={payoutRound}
               eligiblePositions={eligiblePositions}
@@ -324,8 +302,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           onDirtyChange={setDraftChanged}
         />
       ) : cycle ? (
-        <SectionCard>
-          {canConfigure && <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "1rem" }}><Button variant="secondary" onClick={() => setEditingConfig(true)}>Edit</Button></div>}
+        <SectionCard title="Cycle settings" description={`${cycle.name}  -  Rule version ${cycle.snapshot.versionNo}`}>
           <CycleRules rules={cycle.snapshot.rules} />
         </SectionCard>
       ) : (
@@ -356,13 +333,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           Select a cycle from the cycle list to manage its income.
         </EmptyState>
       ))}
-      {view === "rules" && selected?.equbWorkspaceId && (
-        <BylawPage tenantId={tenantId} product="equb" workspaceId={selected.equbWorkspaceId} />
-      )}
-      {view === "audit-log" && (
-        <AuditLogTable events={auditEvents} error={auditError} />
-      )}
     </>}
-    {establishing && <Dialog title="Establish EQUB" busy={pending} onClose={() => setEstablishing(false)}>{dialogError && <Notice tone="error">{dialogError}</Notice>}<form noValidate data-equb-establish onSubmit={establish}><fieldset disabled={pending}><WorkspaceSetupFields product="EQUB" idPrefix="workspace" errors={errors} disabled={pending} /><div className="ui-dialog-footer"><Button disabled={pending}>{pending ? "Establishing..." : "Establish EQUB"}</Button></div></fieldset></form></Dialog>}
+    {establishing && <Dialog title="Establish EQUB" description="Create the workspace and record its administrator contact. Cycle rules are configured separately." busy={pending} onClose={() => setEstablishing(false)}>{dialogError && <Notice tone="error">{dialogError}</Notice>}<form noValidate data-equb-establish onSubmit={establish}><fieldset disabled={pending}><WorkspaceSetupFields product="EQUB" idPrefix="workspace" errors={errors} disabled={pending} /><div className="ui-dialog-footer"><Button disabled={pending}>{pending ? "Establishing..." : "Establish EQUB"}</Button></div></fieldset></form></Dialog>}
   </div>;
 }
