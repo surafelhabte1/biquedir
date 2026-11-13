@@ -13,6 +13,7 @@ import {
   registrationRules,
   utcDayStart,
 } from "../../edir/rules/registration-rules.js";
+import { EDIR_ADMIN_PERMISSION_CODES } from "../roles/officer-roles.js";
 
 const OTP_LIFETIME_MS = 10 * 60 * 1000;
 // Local/demo fallback used when SMS credentials are not configured.
@@ -261,28 +262,7 @@ async function candidates(
 }
 
 const administratorPermissions: Record<Product, string[]> = {
-  EDIR: [
-    "EDIR_WORKSPACE_ACCESS",
-    "EDIR_WORKSPACE_READ",
-    "EDIR_MEMBERSHIP_READ",
-    "EDIR_FAMILY_READ",
-    "EDIR_BYLAW_READ",
-    "EDIR_WORKSPACE_CREATE",
-    "EDIR_RULES_CONFIGURE",
-    "EDIR_MEMBERSHIP_CREATE",
-    "EDIR_MEMBERSHIP_UPDATE",
-    "EDIR_FAMILY_MANAGE",
-    "EDIR_BYLAW_MANAGE",
-    "EDIR_CONTRIBUTION_READ",
-    "EDIR_CONTRIBUTION_CONFIGURE",
-    "EDIR_CONTRIBUTION_RECORD",
-    "EDIR_MEETING_READ",
-    "EDIR_MEETING_MANAGE",
-    "EDIR_GOVERNANCE_READ",
-    "EDIR_GOVERNANCE_MANAGE",
-    "PERSON_READ",
-    "PERSON_CREATE",
-  ],
+  EDIR: [...EDIR_ADMIN_PERMISSION_CODES],
   EQUB: [
     "EQUB_WORKSPACE_ACCESS",
     "EQUB_WORKSPACE_READ",
@@ -516,7 +496,19 @@ export class CredentialSetupService {
               "This phone is linked to multiple people in one organization. Ask the organization administrator to review the records.",
             );
           await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
-          const access = await tx.platformTenantAccess.create({
+          // A member created by an organization administrator already has
+          // tenant access. Reuse it instead of inserting a duplicate active
+          // user/tenant link during first-time credential setup.
+          const existingAccess = await tx.platformTenantAccess.findFirst({
+            where: {
+              userId: account.userId,
+              tenantId,
+              accessStatus: "ACTIVE",
+              effectiveTo: null,
+            },
+            select: { tenantAccessId: true },
+          });
+          const access = existingAccess ?? await tx.platformTenantAccess.create({
             data: {
               userId: account.userId,
               tenantId,
@@ -618,6 +610,7 @@ export class CredentialSetupService {
               : [
                   `${entry.product}_WORKSPACE_ACCESS`,
                   `${entry.product}_WORKSPACE_READ`,
+                  ...(entry.product === "EDIR" ? ["EDIR_BYLAW_READ"] : []),
                 ];
             const permissions = await tx.platformPermission.findMany({
               where: { permissionCode: { in: permissionCodes } },

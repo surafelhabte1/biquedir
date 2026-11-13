@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
+import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 
 type Product = "EDIR" | "EQUB";
 type RequestDetails = {
@@ -76,6 +77,7 @@ export async function approveRegistration(
   let workspaceId: string;
   let workspaceCode: string;
   if (product === "EDIR") {
+    await ensureEdirRoleCatalog(tx, tenantId);
     await tx.$queryRaw`SELECT set_config('app.edir_approval_request_id', ${registrationRequestId}, true)`;
     const workspace = await tx.edirWorkspace.create({
       data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile, lastMemberNumber: 1n },
@@ -113,6 +115,23 @@ export async function approveRegistration(
           },
           select: { userId: true },
         });
+    // EDIR membership rows are tenant-scoped. Link the secretary to the new
+    // tenant before inserting the membership so the database scope trigger can
+    // verify that this account belongs to the organization.
+    const tenantAccess = await tx.platformTenantAccess.findFirst({
+      where: { tenantId, userId: secretary.userId },
+      select: { tenantAccessId: true },
+    });
+    if (!tenantAccess) {
+      await tx.platformTenantAccess.create({
+        data: {
+          tenantId,
+          userId: secretary.userId,
+          accessStatus: "ACTIVE",
+          grantedByUserId: actorUserId,
+        },
+      });
+    }
     const membership = await tx.edirMembership.create({
       data: {
         tenantId,

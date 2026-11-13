@@ -11,7 +11,7 @@ import { PaymentEvidencePreview } from "./payment-evidence-preview";
 import { isTransfer, paymentMethodLabel, paymentMethodOptions } from "../../lib/payment-methods";
 
 type Direction = "INCOME" | "EXPENSE";
-type Entry = { entryId: string; direction: Direction; category: string; description: string; amount: string; occurredAt: string; reference: string | null; source: "MANUAL" | "MEMBER_PAYMENT" | "BENEFIT_SUPPORT"; paymentMethod?: string | null; evidenceFileId?: string | null; evidenceFilename?: string | null; evidenceMediaType?: string | null };
+type Entry = { entryId: string; direction: Direction; category: string; description: string; amount: string; occurredAt: string; recordedAt?: string; reference: string | null; source: "MANUAL" | "MEMBER_PAYMENT" | "BENEFIT_SUPPORT"; paymentMethod?: string | null; evidenceFileId?: string | null; evidenceFilename?: string | null; evidenceMediaType?: string | null };
 export type RegisterData = { direction: Direction; entries: Entry[]; total: string; currency: "ETB" };
 const pageSize = 10;
 const categoryLabel: Record<string, string> = {
@@ -21,6 +21,18 @@ const categoryLabel: Record<string, string> = {
 };
 function amountLabel(value: string) { const amount = Number(value); return `ETB ${Number.isFinite(amount) ? amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}`; }
 function dateTimeLabel(value: string) { const date = new Date(value); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Addis_Ababa" }).format(date) : "-"; }
+function newestFirst(left: Entry, right: Entry) {
+  const byDate = Date.parse(right.occurredAt) - Date.parse(left.occurredAt);
+  if (Number.isFinite(byDate) && byDate !== 0) return byDate;
+  const byRecordedAt = Date.parse(right.recordedAt ?? right.occurredAt) - Date.parse(left.recordedAt ?? left.occurredAt);
+  return Number.isFinite(byRecordedAt) && byRecordedAt !== 0 ? byRecordedAt : right.entryId.localeCompare(left.entryId);
+}
+function ethiopiaDateTimeInputValue(value = new Date()) {
+  const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(value);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "00";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+function ethiopiaDateTimeIso(value: string) { return value ? new Date(`${value}:00+03:00`).toISOString() : ""; }
 function monthKey(value: string) {
   const parts = new Intl.DateTimeFormat("en", { year: "numeric", month: "2-digit", timeZone: "Africa/Addis_Ababa" }).formatToParts(new Date(value));
   return `${parts.find((part) => part.type === "year")?.value ?? "0000"}-${parts.find((part) => part.type === "month")?.value ?? "00"}`;
@@ -51,11 +63,11 @@ export function EdirFinancialRegister({ tenantId, workspaceId, direction, initia
     : [{ value: "BENEFIT_SUPPORT", label: "Member support" }, { value: "MEETING", label: "Meeting" }, { value: "OPERATIONS", label: "Operations" }, { value: "OTHER_EXPENSE", label: "Other expense" }];
   const monthlyEntries = useMemo(() => {
     const groups = new Map<string, Entry[]>();
-    for (const entry of [...entries].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))) {
+    for (const entry of [...entries].sort(newestFirst)) {
       const key = monthKey(entry.occurredAt);
       groups.set(key, [...(groups.get(key) ?? []), entry]);
     }
-    return [...groups.entries()].map(([key, items]) => ({ key, items, total: items.reduce((sum, item) => sum + Number(item.amount), 0) })).sort((a, b) => b.key.localeCompare(a.key));
+    return [...groups.entries()].map(([key, items]) => ({ key, items, total: items.reduce((sum, item) => sum + Number(item.amount), 0) })).sort((a, b) => newestFirst(a.items[0]!, b.items[0]!));
   }, [entries]);
   const visibleMonthGroups = monthlyEntries.filter((group) => monthFilter === "ALL" || group.key === monthFilter);
   const monthListPageCount = Math.max(1, Math.ceil(visibleMonthGroups.length / pageSize));
@@ -76,7 +88,7 @@ export function EdirFinancialRegister({ tenantId, workspaceId, direction, initia
       category: String(values.get("category")),
       description: String(values.get("description")).trim(),
       amount: String(values.get("amount")),
-      occurredAt: occurredAt ? new Date(occurredAt).toISOString() : "",
+      occurredAt: ethiopiaDateTimeIso(occurredAt),
       reference: String(values.get("reference") ?? "").trim(),
       paymentMethod,
       evidenceFileId: evidenceFileId ?? null,
@@ -138,7 +150,7 @@ export function EdirFinancialRegister({ tenantId, workspaceId, direction, initia
                 <Field id={`edir-ledger-search-${group.key}`} label="Search records"><Input id={`edir-ledger-search-${group.key}`} type="search" value={detailSearch} placeholder="Description or reference" onChange={(event) => { setDetailSearch(event.target.value); setMonthPages((current) => ({ ...current, [group.key]: 1 })); }} /></Field>
                 <Field id={`edir-ledger-category-${group.key}`} label="Filter by category"><Select id={`edir-ledger-category-${group.key}`} value={detailCategory} onChange={(event) => { setDetailCategory(event.target.value); setMonthPages((current) => ({ ...current, [group.key]: 1 })); }}><option value="ALL">All categories</option>{groupCategories.map((category) => <option key={category} value={category}>{categoryLabel[category] ?? category.replaceAll("_", " ")}</option>)}</Select></Field>
               </div>
-              <DataTable caption={`${title} records for ${monthLabel(group.key)}`}><thead><tr><th>Date</th><th>Category</th><th>Description</th><th className="edir-ledger-amount">Amount (ETB)</th></tr></thead><tbody>{groupVisible.map((entry) => <tr key={entry.entryId} className="edir-ledger-row" tabIndex={0} role="button" aria-label={`View ${categoryLabel[entry.category] ?? entry.category} ${direction === "INCOME" ? "income" : "expense"} details`} onClick={() => setSelectedEntry(entry)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedEntry(entry); } }}>
+              <DataTable caption={`${title} records for ${monthLabel(group.key)}`}><thead><tr><th>Date and time</th><th>Category</th><th>Description</th><th className="edir-ledger-amount">Amount (ETB)</th></tr></thead><tbody>{groupVisible.map((entry) => <tr key={entry.entryId} className="edir-ledger-row" tabIndex={0} role="button" aria-label={`View ${categoryLabel[entry.category] ?? entry.category} ${direction === "INCOME" ? "income" : "expense"} details`} onClick={() => setSelectedEntry(entry)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedEntry(entry); } }}>
                 <td>{dateTimeLabel(entry.occurredAt)}</td><td>{categoryLabel[entry.category] ?? entry.category.replaceAll("_", " ")}</td><td>{entry.description}</td><td className="edir-ledger-amount">{amountLabel(entry.amount)}</td>
               </tr>)}{groupVisible.length === 0 && <tr><td colSpan={4}>No records match this search and category.</td></tr>}</tbody></DataTable>
               {matchingEntries.length > 0 && <Pagination currentPage={groupPage} totalPages={detailPageCount} totalItems={matchingEntries.length} pageSize={pageSize} onPageChange={(next) => setMonthPages((current) => ({ ...current, [group.key]: next }))} onPageSizeChange={() => {}} pageSizeOptions={[pageSize]} />}
@@ -168,9 +180,9 @@ export function EdirFinancialRegister({ tenantId, workspaceId, direction, initia
       <form className="edir-ledger-form" onSubmit={submit}>{error && <p className="edir-ledger-error" role="alert">{error}</p>}
         <Field id="edir-ledger-category-input" label="Category" required><Select id="edir-ledger-category-input" name="category" required defaultValue=""><option value="" disabled>Select a category</option>{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Select></Field>
         <Field id="edir-ledger-payment-method" label="Payment method" required><Select id="edir-ledger-payment-method" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setEvidenceFileId(undefined); }}><option value="CASH">Cash</option>{paymentMethodOptions.filter((option) => option.value !== "CASH").map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select></Field>
-        {isTransfer(paymentMethod) && <EvidenceUpload id="edir-ledger-evidence" tenantId={tenantId} label="Transaction document" required value={evidenceFileId} disabled={busy} onChange={(fileId) => setEvidenceFileId(fileId)} />}
+        {isTransfer(paymentMethod) && <EvidenceUpload id="edir-ledger-evidence" tenantId={tenantId} label="Transaction document" required={direction === "INCOME"} value={evidenceFileId} disabled={busy} onChange={(fileId) => setEvidenceFileId(fileId)} />}
         <Field id="edir-ledger-amount-input" label="Amount (ETB)" required><Input id="edir-ledger-amount-input" name="amount" type="number" min="0.01" step="0.01" required /></Field>
-        <Field id="edir-ledger-date-input" label="Date and time" required><Input id="edir-ledger-date-input" name="occurredAt" type="datetime-local" required defaultValue={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)} /></Field>
+        <Field id="edir-ledger-date-input" label="Date and time" required><Input id="edir-ledger-date-input" name="occurredAt" type="datetime-local" required defaultValue={ethiopiaDateTimeInputValue()} /></Field>
         {isTransfer(paymentMethod) && <Field id="edir-ledger-reference-input" label="Reference"><Input id="edir-ledger-reference-input" name="reference" maxLength={200} /></Field>}
         <Field id="edir-ledger-description-input" label="Description" required className="edir-ledger-description"><Input id="edir-ledger-description-input" name="description" required minLength={2} maxLength={500} /></Field>
         <div className="edir-ledger-form-actions"><Button type="button" variant="secondary" disabled={busy} onClick={() => { setDialogOpen(false); setPaymentMethod("CASH"); setEvidenceFileId(undefined); }}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving..." : "Save entry"}</Button></div>

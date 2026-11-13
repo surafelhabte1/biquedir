@@ -6,8 +6,9 @@ import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
 import { withTenantTransaction } from "@biquedir/database";
 import { SharedValidation } from "@biquedir/validation";
 import {
-  AuthenticationRequiredError, resolveAuthorizedRequest,
+  AuthenticationRequiredError, resolveAuthenticatedTenantRequest,
 } from "../identity-access/authenticated-request.js";
+import { synchronizeEdirMembershipRole } from "../roles/officer-roles.js";
 
 /** What the number turned out to be. */
 export type MemberResolution = {
@@ -51,12 +52,6 @@ type Row = {
 export class MemberResolveService {
   resolve(headers: Headers, tenantId: string, product: "EDIR" | "EQUB", input: unknown) {
     const now = new Date();
-    const request = {
-      permissionCode: product === "EDIR" ? "EDIR_MEMBERSHIP_CREATE" : "EQUB_PARTICIPATION_CREATE",
-      domainScope: product,
-      productCode: product,
-      resourceType: `${product}_WORKSPACE`,
-    } as const;
     return (async () => {
       const body = input as { phone?: unknown; scopeId?: unknown };
       const parsed = SharedValidation.EthiopianPhoneSchema.safeParse(body?.phone);
@@ -64,9 +59,20 @@ export class MemberResolveService {
       const scopeId = typeof body?.scopeId === "string" && SharedValidation.UuidSchema.safeParse(body.scopeId).success
         ? body.scopeId
         : undefined;
+      const request = {
+        permissionCode: product === "EDIR" ? "EDIR_MEMBERSHIP_CREATE" : "EQUB_PARTICIPATION_CREATE",
+        domainScope: product,
+        productCode: product,
+        ...(scopeId ? { resourceType: `${product}_WORKSPACE`, resourceId: scopeId } : {}),
+      } as const;
       try {
-        const resolved = await resolveAuthorizedRequest(headers, tenantId, request, now);
+        const resolved = await resolveAuthenticatedTenantRequest(headers, tenantId, now);
         return await withTenantTransaction(resolved.tenant.tenantId, async (tx) => {
+          if (product === "EDIR" && scopeId) {
+            // Older EDIRs may have membership roles without a matching platform
+            // grant. The membership role is the source of truth for this mapping.
+            await synchronizeEdirMembershipRole(tx, resolved.tenant.tenantId, scopeId, resolved.tenant.userId, now);
+          }
           await Authorization.authorizeTenantOperation(resolved.tenant, request, now, tx);
           const rows = await tx.$queryRaw<Row[]>`
             SELECT * FROM platform.resolve_member_by_phone(${parsed.data}, ${resolved.tenant.tenantId}::uuid)`;

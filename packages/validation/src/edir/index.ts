@@ -92,10 +92,6 @@ export const ContributionPaymentCreate = z.strictObject({
   paidAt: z.iso.datetime({ offset: true }),
   externalReference: z.string().trim().max(200).optional().default(""),
   evidenceFileId: z.uuid().optional(),
-}).superRefine((value, context) => {
-  if (value.paymentMethod !== "CASH" && !value.externalReference) {
-    context.addIssue({ code: "custom", path: ["externalReference"], message: "Enter the transaction id for a transfer." });
-  }
 });
 export const MemberPaymentRequestCreate = z.strictObject({
   obligationId: z.uuid(),
@@ -105,15 +101,6 @@ export const MemberPaymentRequestCreate = z.strictObject({
   externalReference: z.string().trim().max(200).optional().default(""),
   memberNote: z.string().trim().max(1000).optional().default(""),
   evidenceFileId: z.uuid().optional(),
-}).superRefine((value, context) => {
-  if (value.paymentMethod === "CASH") return;
-  if (!value.externalReference) {
-    context.addIssue({ code: "custom", path: ["externalReference"], message: "Enter the transaction id for a transfer." });
-  }
-  // A member's own report needs proof; an officer recording in person does not.
-  if (!value.evidenceFileId) {
-    context.addIssue({ code: "custom", path: ["evidenceFileId"], message: "Attach your screenshot or confirmation paper." });
-  }
 });
 const optionalText = (max: number) => z.string().trim().max(max).optional().default("");
 export const MeetingSchedule = z.strictObject({
@@ -193,7 +180,7 @@ export const FinancialEntryCreate = z.strictObject({
   if ((entry.direction === "INCOME") !== incomeCategories.includes(entry.category)) {
     context.addIssue({ code: "custom", path: ["category"], message: "Choose a category that matches the transaction direction." });
   }
-  if (entry.paymentMethod !== "CASH" && !entry.evidenceFileId) {
+  if (entry.direction === "INCOME" && entry.paymentMethod !== "CASH" && !entry.evidenceFileId) {
     context.addIssue({ code: "custom", path: ["evidenceFileId"], message: "Upload a document for non-cash transactions." });
   }
 });
