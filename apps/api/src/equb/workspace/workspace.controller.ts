@@ -5,6 +5,7 @@ import {
   Get,
   Header,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -623,5 +624,30 @@ export class EqubWorkspaceController {
       fromNodeHeaders(request.headers), tenantId, workspaceId, cycleId,
       expenseId,
     );
+  }
+
+  // ============================================================================
+  // WORKSPACE SETTINGS ENDPOINTS
+  // ============================================================================
+
+  @Get(":workspaceId/financial-amount-settings")
+  @Header("Cache-Control", "no-store")
+  getFinancialAmountSettings(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string) {
+    return this.service.getFinancialAmountSettings(fromNodeHeaders(r.headers), t, w);
+  }
+  @Patch(":workspaceId/financial-amount-settings")
+  @Header("Cache-Control", "no-store")
+  saveFinancialAmountSettings(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {
+    return this.service.saveFinancialAmountSettings(fromNodeHeaders(r.headers), t, w, b);
+  }
+  @Delete(":workspaceId/financial-amount-settings/custom/:group/:customId")
+  @Header("Cache-Control", "no-store")
+  deleteFinancialCustomAmount(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Param("group") g: string, @Param("customId") cid: string) {
+    return this.service.deleteFinancialCustomAmount(fromNodeHeaders(r.headers), t, w, g, cid);
+  }
+  @Patch(":workspaceId/profile")
+  @Header("Cache-Control", "no-store")
+  updateWorkspaceProfile(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {
+    return this.service.updateWorkspaceProfile(fromNodeHeaders(r.headers), t, w, b);
   }
 }

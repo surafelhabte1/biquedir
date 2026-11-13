@@ -3,7 +3,6 @@ import { useReducer, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../../components/ui/dialog";
 import { Button, Field, Input, Notice, EmptyState, Select } from "../../components/ui";
 import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
-import { formatDate } from "../../components/ui/format";
 import { edirAction } from "./actions";
 import { EdirValidation, PlatformValidation, SharedValidation } from "../../../../../packages/validation/src/index.js";
 import {
@@ -50,7 +49,6 @@ export function MemberDialog({
     [error, setError] = useState("");
   const lock = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const today = new Date().toISOString().slice(0, 10);
   /**
    * A member is one account, keyed on their number, so that is asked before
    * anything is typed twice. An account that already exists is referenced; only
@@ -274,7 +272,7 @@ export function MemberDialog({
             hint="One account per member, so this is checked first."
             error={errors["lookup-phone"]}
           >
-            <Input name="phone" type="tel" required maxLength={64} disabled={busy} autoFocus />
+            <Input name="phone" type="tel" required maxLength={64} disabled={busy} autoFocus placeholder="09xxxxxxxx" />
           </Field>
           <div className="ui-dialog-footer">
             <Button disabled={busy}>{busy ? "Checking..." : "Next"}</Button>
@@ -288,35 +286,28 @@ export function MemberDialog({
             const f = validated(e);
             if (!f) return;
             if (!onPersonSelected) {
+              const text = (key: string) => {
+                const value = String(f.get(key) ?? "").trim();
+                return value === "" ? undefined : value;
+              };
               const parsed = EdirValidation.MemberRegistrationCreate.safeParse({
-                name: [f.get("givenName"), f.get("fatherName"), f.get("grandfatherName")]
-                  .map((part) => String(part ?? "").trim())
-                  .filter(Boolean)
-                  .join(" "),
+                name: f.get("name"),
                 phone: f.get("phone"),
-                identityType: f.get("identityType"),
-                identityValue: f.get("identityValue"),
-                role: f.get("memberRole"),
+                alternatePhone: text("alternatePhone"),
+                identityType: text("identityType"),
+                identityValue: text("identityValue"),
+                role: text("role"),
               });
               if (!parsed.success) {
                 const nextErrors: Record<string, string> = {};
                 for (const issue of parsed.error.issues) {
                   const key = issue.path[0];
                   if (typeof key === "string") {
-                    const fieldId = key === "name" ? "person-givenName" : "person-" + key;
+                    const fieldId = `person-${key}`;
                     nextErrors[fieldId] ??= issue.message;
                   }
                 }
                 setErrors(nextErrors);
-                return;
-              }
-              const joinDate = String(f.get("joinDate") ?? "");
-              const parsedJoinDate = EdirValidation.MembershipCreate.shape.joinDate.safeParse(joinDate);
-              if (!parsedJoinDate.success || !parsedJoinDate.data) {
-                const dateMessage = parsedJoinDate.success
-                  ? "Enter a valid joining date."
-                  : parsedJoinDate.error.issues[0]?.message ?? "Enter a valid joining date.";
-                setErrors({ "joining-date": dateMessage });
                 return;
               }
               setErrors({});
@@ -325,30 +316,25 @@ export function MemberDialog({
                 const person = value as PersonIdentity;
                 const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
                   userId: person.userId,
-                  joinDate: parsedJoinDate.data,
-                  role,
+                  ...(role && role !== "MEMBER" ? { role } : {}),
                 });
                 if (registration.ok) {
                   onAdded?.(registration.value as EdirContracts.Membership);
                 } else if (/already has a membership/i.test(registration.message)) {
                   onAlreadyRegistered?.();
                 } else {
-                  dispatch({ type: "select", person, joinDate: parsedJoinDate.data });
+                  dispatch({ type: "select", person });
                   setError(registration.message);
                 }
               });
               return;
             }
             const input: Record<string, string> = {};
-            for (const key of [
-              "givenName",
-              "fatherName",
-              "grandfatherName",
-              "phone",
-              "email",
-              "identityType",
-              "identityValue",
-            ]) {
+            const parts = String(f.get("name") ?? "").trim().split(/\s+/).filter(Boolean);
+            if (parts[0]) input.givenName = parts[0];
+            if (parts[1]) input.fatherName = parts[1];
+            if (parts.length > 2) input.grandfatherName = parts.slice(2).join(" ");
+            for (const key of ["phone", "alternatePhone", "identityType", "identityValue"]) {
               const value = String(f.get(key) ?? "").trim();
               if (value) input[key] = value;
             }
@@ -379,117 +365,34 @@ export function MemberDialog({
           {onPersonSelected && <p className="ui-help">
             Record their details, then establish the relationship.
           </p>}
-          <h3>Name</h3>
-          <div className="ui-form-grid ui-form-grid--three">
-            {[
-              ["givenName", "Given name"],
-              ["fatherName", "Father name"],
-              ["grandfatherName", "Grandfather name"],
-            ].map(([key, label]) => (
-              <Field
-                key={key}
-                id={`person-${key}`}
-                label={label}
-              required={!onPersonSelected || key === "givenName"}
-              optional={onPersonSelected && key !== "givenName"}
-                error={errors[`person-${key}`]}
-              >
-                <Input
-                  name={key}
-                  required={!onPersonSelected || key === "givenName"}
-                  maxLength={200}
-                  minLength={2}
-                  disabled={busy}
-                  autoFocus={key === "givenName"}
-                  autoComplete="off"
-                />
-              </Field>
-            ))}
-          </div>
-          <h3>Contact</h3>
-          <div className="ui-form-grid">
-            <Field
-              id="person-phone"
-              label="Phone"
-              required={!onPersonSelected}
-              optional={!!onPersonSelected}
-              error={errors["person-phone"]}
-              className={onPersonSelected ? undefined : "ui-form-grid__full"}
-            >
-              <Input name="phone" type="tel" required={!onPersonSelected} maxLength={64}
-                defaultValue={state.phone} disabled={busy} />
-            </Field>
-            {onPersonSelected && <Field
-              id="person-email"
-              label="Email"
-              optional
-              error={errors["person-email"]}
-            >
-              <Input
-                name="email"
-                type="email"
-                maxLength={254}
-                disabled={busy}
-              />
-            </Field>}
-          </div>
-          <h3>Identifier</h3>
-          <div className="ui-form-grid">
-            <Field
-              id="person-identityType"
-              label="Identifier type"
-              required={!onPersonSelected}
-              optional={!!onPersonSelected}
-              error={errors["person-identityType"]}
-            >
-              {onPersonSelected ? <Input name="identityType" maxLength={100} disabled={busy} /> : <Select name="identityType" required defaultValue="" disabled={busy}>
-                <option value="" disabled>Select identifier type</option>
-                {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
-              </Select>}
-            </Field>
-            <Field
-              id="person-identityValue"
-              label="Identifier value"
-              required={!onPersonSelected}
-              optional={!!onPersonSelected}
-              error={errors["person-identityValue"]}
-            >
-              <Input name="identityValue" required={!onPersonSelected} minLength={1} maxLength={200} disabled={busy} />
-            </Field>
-          </div>
+          <Field required id="person-name" label="Full name" error={errors["person-name"]}><Input name="name" required minLength={2} maxLength={200} disabled={busy} autoFocus /></Field>
+          <Field required={!onPersonSelected} optional={!!onPersonSelected} id="person-phone" label="Phone" error={errors["person-phone"]}>
+            <Input name="phone" type="tel" required={!onPersonSelected} maxLength={64} defaultValue={state.phone} disabled={busy} placeholder="09xxxxxxxx" />
+          </Field>
+          <Field id="person-alternatePhone" label="Additional phone" optional error={errors["person-alternatePhone"]}>
+            <Input name="alternatePhone" type="tel" maxLength={64} disabled={busy} />
+          </Field>
           {!onPersonSelected && (
-            <>
-              <h3>Membership</h3>
-              <div className="ui-form-grid">
-                <Field id="member-role" label="Member role" required className="ui-form-grid__full">
-                  <Select name="memberRole" defaultValue="MEMBER" disabled={busy}>
-                    <option value="SECRETARY">Secretary</option>
-                    <option value="COLLECTOR">Collector</option>
-                    <option value="CHAIRPERSON">Chairperson</option>
-                    <option value="MEMBER">Member</option>
-                  </Select>
-                </Field>
-                <Field
-                  id="joining-date"
-                  label="Joining date"
-                  required
-                  error={errors["joining-date"]}
-                  hint="Choose today or an earlier date on or after the active EDIR registration date."
-                  className="ui-form-grid__full"
-                >
-                  <Input
-                    name="joinDate"
-                    type="date"
-                    required
-                    max={today}
-                    min={workspace.rule?.effectiveFrom.slice(0, 10)}
-                    defaultValue={today}
-                    disabled={busy}
-                  />
-                </Field>
-              </div>
-            </>
+            <Field id="person-role" label="Role">
+              <Select name="role" defaultValue="Member" disabled={busy}>
+                <option value="Member">Member</option>
+                <option value="Collector">Collector</option>
+                <option value="Secretary">Secretary</option>
+                <option value="Chairperson">Chairperson</option>
+              </Select>
+            </Field>
           )}
+          <div className="ui-form-grid">
+            <Field id="person-identityType" label="Identifier type" optional error={errors["person-identityType"]}>
+              <Select name="identityType" defaultValue="" disabled={busy}>
+                <option value="">None</option>
+                {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
+              </Select>
+            </Field>
+            <Field id="person-identityValue" label="Identifier value" optional error={errors["person-identityValue"]}>
+              <Input name="identityValue" minLength={1} maxLength={200} disabled={busy} />
+            </Field>
+          </div>
           <div className="ui-dialog-footer">
             {onPersonSelected && <Button variant="ghost" disabled={busy} onClick={createOnly ? onClose : back}>
               {createOnly ? "Cancel" : "Back to search"}
@@ -505,45 +408,32 @@ export function MemberDialog({
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            const parsed = EdirValidation.MembershipCreate.safeParse({
+            setErrors({});
+            void run("register", {
               userId: state.person?.userId ?? state.resolvedUserId!,
-              joinDate: state.joinDate,
-              role: state.role,
-            });
-            if (!parsed.success) {
-              setError(validationMessage(parsed.error.issues));
-              return;
-            }
-            void run("register", parsed.data, (value) => onAdded?.(value as EdirContracts.Membership));
+            }, (value) => onAdded?.(value as EdirContracts.Membership));
           }}
         >
           <div className="ui-selected-person">
             <div>
               <p className="ui-eyebrow">Member</p>
-              {/* A member resolved by number may belong to another organization,
-                  whose record this one cannot read, so the number stands for them. */}
-              <strong>{state.person ? personName(state.person) : state.resolvedName || state.phone}</strong>
+              <strong>{state.person ? personName(state.person) : state.resolvedName ?? state.phone}</strong>
               {!state.person && (
-                <p className="ui-help">This number already has an account; adding them links it.</p>
+                <p className="ui-help">
+                  {state.phone} already has an account. Adding them keeps that one
+                  account rather than making a second.
+                </p>
               )}
             </div>
           </div>
           <dl className="ui-config-grid">
-            <div><dt>Joining date</dt><dd>{formatDate(state.joinDate)}</dd></div>
             <div><dt>Member number</dt><dd>Assigned automatically on registration</dd></div>
+            <div><dt>Joining date</dt><dd>Today</dd></div>
           </dl>
-          <Field id="register-member-role" label="Member role" required>
-            <Select value={state.role} disabled={busy} onChange={(event) => dispatch({ type: "role", role: event.target.value as typeof state.role })}>
-              <option value="SECRETARY">Secretary</option>
-              <option value="COLLECTOR">Collector</option>
-              <option value="CHAIRPERSON">Chairperson</option>
-              <option value="MEMBER">Member</option>
-            </Select>
-          </Field>
-          <p className="ui-help">Secretary, Collector, and Chairperson receive EDIR administrator access.</p>
           <div className="ui-dialog-footer">
+            <Button type="button" variant="secondary" disabled={busy} onClick={back}>Back</Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Adding..." : "Retry registration"}
+              {busy ? "Adding..." : "Register membership"}
             </Button>
           </div>
         </form>

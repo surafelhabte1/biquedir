@@ -415,7 +415,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 <td><StatusBadge status={row.currentStatus} /></td>
                 <td>
                   <div className="ui-actions" onClick={e => e.stopPropagation()}>
-                    <Button type="button" variant="ghost" onClick={() => { setActivePosition(row); openEdit(row); }}>Edit</Button>
+                    <Button type="button" variant="secondary" onClick={() => { setActivePosition(row); openEdit(row); }}>Edit</Button>
                   </div>
                 </td>
               </tr>

@@ -138,7 +138,7 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
                     <td>{money(row.paidAmount)}</td>
                     <td><StatusBadge status={rowStatus(row)} /></td>
                     <td>
-                      <Button type="button" variant="ghost" onClick={() => setOpenId(row.payoutId)}>Open</Button>
+                      <Button type="button" variant="secondary" onClick={() => setOpenId(row.payoutId)}>Open</Button>
                     </td>
                   </tr>
                 ))}

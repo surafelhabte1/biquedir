@@ -304,9 +304,12 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfir
         setSaving(true);
         try {
           await onConfirmWinner(winner, selectedRound);
-          setDrawnRounds(prev => new Set([...prev, selectedRound]));
-          const nextAvailable = availableRounds.find(r => r.roundNo !== selectedRound);
-          setSelectedRound(nextAvailable?.roundNo ?? null);
+          setDrawnRounds(prev => {
+            const next = new Set([...prev, selectedRound]);
+            const nextAvailable = rounds.find(r => !next.has(r.roundNo));
+            setSelectedRound(nextAvailable?.roundNo ?? null);
+            return next;
+          });
           reset();
         } catch {
           // Parent shows the error; winner stays on screen.

@@ -10,10 +10,61 @@ export const FrequencyIntervalDays: Record<string, number> = {
   DAILY: 1, WEEKLY: 7, BIWEEKLY: 14, TRIWEEKLY: 21, MONTHLY: 30, BIMONTHLY: 60, QUARTERLY: 90,
 };
 export const ProfileSchema = z.strictObject({
+  contributionAmount: amount.optional(),
+  frequencyCode: text(80).optional(),
+  frequencyIntervalDays: count.optional(),
+  hospitalityContribution: amount.optional(),
+  memberCapacity: count.optional(),
   venue: text(300).optional(),
   sessionSchedule: text(500).optional(),
   description: text(1000).optional(),
   administrator: WorkspaceAdministratorSchema.optional(),
+  meetingDay: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]).optional(),
+  meetingTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  paymentDeadlineHours: z.number().int().min(0).max(720).optional(),
+  guarantorRequired: z.boolean().optional(),
+  consecutiveMissLimit: z.number().int().min(1).max(24).optional(),
+  bankAccountInfo: text(500).optional(),
+  financialAmountSettings: z.record(z.string(), z.any()).optional(),
+});
+const positiveMoney = z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(v => Number(v) > 0 || v === "", { message: "Enter a valid amount." });
+const optionalMoney = z.string().regex(/^(?:|(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?)$/).default("");
+const customAmountItem = z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: optionalMoney });
+const equbAmountMap = <T extends string>(keys: readonly T[]) =>
+  z.strictObject(Object.fromEntries(keys.map(k => [k, optionalMoney])) as Record<T, typeof optionalMoney>);
+export const EqubPenaltyReasons = ["LATE_PAYMENT", "MISSED_ROUND", "PARTIAL_PAYMENT", "ABSENCE", "OTHER"] as const;
+export const EqubFeeTypes = ["REGISTRATION", "ROUND_SALE", "OTHER"] as const;
+export const EqubFinancialAmountSettings = z.strictObject({
+  penaltyAmounts: equbAmountMap(EqubPenaltyReasons),
+  feeAmounts: equbAmountMap(EqubFeeTypes),
+  customPenaltyAmounts: z.array(customAmountItem).max(100).refine(items => new Set(items.map(i => i.id)).size === items.length, "Custom penalty type IDs must be unique."),
+  customFeeAmounts: z.array(customAmountItem).max(100).refine(items => new Set(items.map(i => i.id)).size === items.length, "Custom fee type IDs must be unique."),
+});
+export const EqubSettingsSectionUpdate = z.discriminatedUnion("section", [
+  z.strictObject({
+    section: z.literal("penalties"),
+    penaltyAmounts: equbAmountMap(EqubPenaltyReasons),
+    customPenaltyAmounts: z.array(customAmountItem).max(100),
+  }),
+  z.strictObject({
+    section: z.literal("fees"),
+    feeAmounts: equbAmountMap(EqubFeeTypes),
+    customFeeAmounts: z.array(customAmountItem).max(100),
+  }),
+]);
+export const UpdateWorkspaceProfileSchema = z.strictObject({
+  contributionAmount: amount.optional().nullable(),
+  frequencyCode: text(80).optional().nullable(),
+  frequencyIntervalDays: count.optional().nullable(),
+  hospitalityContribution: amount.optional().nullable(),
+  memberCapacity: count.optional().nullable(),
+  meetingDay: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]).optional().nullable(),
+  meetingTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().nullable(),
+  venue: text(300).optional().nullable(),
+  paymentDeadlineHours: z.number().int().min(0).max(720).optional().nullable(),
+  guarantorRequired: z.boolean().optional().nullable(),
+  consecutiveMissLimit: z.number().int().min(1).max(24).optional().nullable(),
+  bankAccountInfo: text(500).optional().nullable(),
 });
 export const RulesSchema = z.strictObject({
   contributionAmount: amount, currency: z.string().regex(/^[A-Z]{3}$/).default("ETB"),

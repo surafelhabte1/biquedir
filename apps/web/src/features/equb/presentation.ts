@@ -13,8 +13,7 @@ export function cycleListGroup(status: string): "active" | "finished" {
   return finishedCycleStatuses.has(status.toUpperCase()) ? "finished" : "active";
 }
 export const ruleSections = [
-  { title: "Saving and length", fields: ["contributionAmount", "hospitalityContribution", "roundSalePrice", "frequencyCode", "frequencyIntervalDays"] },
-  { title: "Meetings and capacity", fields: ["meetingDay", "meetingTime", "venue", "memberCapacity"] },
+  { title: "Saving and length", fields: ["contributionAmount", "hospitalityContribution", "frequencyCode", "frequencyIntervalDays", "memberCapacity"] },
 ] as const;
 export const ruleLabels: Record<keyof EqubRules, string> = {
   contributionAmount: "Saving per round", currency: "Currency", frequencyCode: "Saving frequency",
