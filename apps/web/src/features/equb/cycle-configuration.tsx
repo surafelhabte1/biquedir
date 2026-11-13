@@ -35,10 +35,11 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
   const [meetingTime, setMeetingTime] = useState(baseRules?.meetingTime ?? "");
   const [memberCapacity, setMemberCapacity] = useState(baseRules?.memberCapacity ? String(baseRules.memberCapacity) : "");
   const [extraContribution, setExtraContribution] = useState(baseRules?.hospitalityContribution ?? "");
+  const [roundSalePrice, setRoundSalePrice] = useState(baseRules?.roundSalePrice ?? "");
   const [penaltyType, setPenaltyType] = useState<string>(baseRules?.penaltyType ?? "NONE");
   const [penaltyValue, setPenaltyValue] = useState(baseRules?.penaltyValue ?? "");
   const [penaltyGraceDays, setPenaltyGraceDays] = useState(baseRules?.penaltyGraceDays !== undefined ? String(baseRules.penaltyGraceDays) : "");
-  const [showMore, setShowMore] = useState(!!(baseRules?.venue || baseRules?.meetingDay || baseRules?.meetingTime || baseRules?.memberCapacity || (baseRules?.penaltyType && baseRules.penaltyType !== "NONE")));
+  const [showMore, setShowMore] = useState(!!(baseRules?.roundSalePrice || baseRules?.venue ||baseRules?.meetingDay || baseRules?.meetingTime || baseRules?.memberCapacity || (baseRules?.penaltyType && baseRules.penaltyType !== "NONE")));
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const lock = useRef(false);
@@ -56,6 +57,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
     setMeetingTime(r?.meetingTime ?? "");
     setMemberCapacity(r?.memberCapacity ? String(r.memberCapacity) : "");
     setExtraContribution(r?.hospitalityContribution ?? "");
+    setRoundSalePrice(r?.roundSalePrice ?? "");
     setPenaltyType(r?.penaltyType ?? "NONE");
     setPenaltyValue(r?.penaltyValue ?? "");
     setPenaltyGraceDays(r?.penaltyGraceDays !== undefined ? String(r.penaltyGraceDays) : "");
@@ -72,6 +74,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
     // income for running costs and never swells the pot a winner receives.
     if (extraContribution.trim()) r.hospitalityContribution = extraContribution.trim();
     else delete r.hospitalityContribution;
+    if (roundSalePrice.trim()) r.roundSalePrice = roundSalePrice.trim(); else delete r.roundSalePrice;
     // A cycle carries its own penalty rule; NONE means no automatic suggestion at collection time.
     r.penaltyType = (penaltyType || "NONE") as NonNullable<EqubRules["penaltyType"]>;
     if (r.penaltyType !== "NONE" && penaltyValue.trim()) r.penaltyValue = penaltyValue.trim(); else delete r.penaltyValue;
@@ -130,6 +133,9 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
           </Field>}
           <Button variant="ghost" type="button" className="equb-more-toggle" onClick={() => setShowMore(v => !v)}>{showMore ? "Hide more settings" : "More settings (optional)"}</Button>
           {showMore && <>
+            <Field id="rule-roundSalePrice" label={`${ruleLabels.roundSalePrice} (ETB)`} optional hint="Paid to the equb by a member who takes a round without a draw." error={errors["rule-roundSalePrice"]}>
+              <Input name="roundSalePrice" type="number" min={0.01} step={0.01} inputMode="decimal" value={roundSalePrice} onChange={e => setRoundSalePrice(e.target.value)} />
+            </Field>
             <Field id="rule-meetingDay" label={ruleLabels.meetingDay} optional hint="Day of the week the cycle meets." error={errors["rule-meetingDay"]}>
               <Select name="meetingDay" value={meetingDay} onChange={e => setMeetingDay(e.target.value)}><option value="">Select a day</option>{DAYS.map(d => <option key={d} value={d}>{d.charAt(0) + d.slice(1).toLowerCase()}</option>)}</Select>
             </Field>

@@ -5,12 +5,13 @@ import type {
 } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
-  Field, Input, Select,
+  Field, Input, Select, DirectoryToolbar, EvidenceUpload,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 import { evidenceHint, isTransfer, paymentMethodLabel, paymentMethodOptions } from "../../lib/payment-methods";
 import { equbRequest } from "./request";
+import { SellTurnDialog } from "./sell-turn-dialog";
 
 const DECISION_LABEL: Record<string, string> = {
   DRAWN: "Drawn", SOLD: "Sold", TRANSFERRED: "Transferred",
@@ -27,6 +28,9 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
   const path = `${base}/payout-records`;
   const [table, setTable] = useState<PayoutTable>();
   const [openId, setOpenId] = useState<string>();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [decisionFilter, setDecisionFilter] = useState("ALL");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(""), [success, setSuccess] = useState("");
   const lock = useRef(false);
@@ -55,37 +59,98 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
     return "AWAITING_SIGNATURES";
   }
 
+  const term = search.trim().toLowerCase();
+  const filtered = (table?.rows ?? []).filter(row => {
+    if (statusFilter !== "ALL" && rowStatus(row) !== statusFilter) return false;
+    if (decisionFilter !== "ALL" && row.decision !== decisionFilter) return false;
+    if (term) {
+      const name = (row.winnerName ?? "").toLowerCase();
+      const round = String(row.period);
+      const pos = row.winnerPosition ? String(row.winnerPosition) : "";
+      const fromName = (row.transferredFromName ?? "").toLowerCase();
+      const toName = (row.transferredToName ?? "").toLowerCase();
+      if (!name.includes(term) && !round.includes(term) && !pos.includes(term) && !fromName.includes(term) && !toName.includes(term)) {
+        return false;
+      }
+    }
+    return true;
+  });
+
   return <div aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
-    <SectionCard title="Payouts">
+    <SectionCard>
       {!table ? !error && <LoadingState label="Loading payouts..." />
         : !table.rows.length ? <EmptyState title="No payout yet">Draw a winner to open a payout.</EmptyState>
-        : <DataTable caption="Payouts by round">
-          <thead><tr>
-            <th scope="col">Round</th><th scope="col">Winner</th><th scope="col">Pot</th>
-            <th scope="col">Amount paid</th><th scope="col">Status</th><th scope="col">Action</th>
-          </tr></thead>
-          <tbody>
-            {table.rows.map(row => (
-              <tr key={row.payoutId}>
-                <td>{row.period}</td>
-                <td>{row.winnerName ?? "-"}</td>
-                <td>{money(row.potAmount)}</td>
-                <td>{money(row.paidAmount)}</td>
-                <td><StatusBadge status={rowStatus(row)} /></td>
-                <td>
-                  <Button type="button" variant="ghost" onClick={() => setOpenId(row.payoutId)}>Open</Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>}
+        : <>
+          <DirectoryToolbar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search winner, round or position"
+            filters={[
+              {
+                id: "payout-status",
+                label: "Status",
+                value: statusFilter,
+                onChange: setStatusFilter,
+                options: [
+                  { value: "FINISHED", label: "Finished" },
+                  { value: "PART_PAID", label: "Part paid" },
+                  { value: "READY_TO_PAY", label: "Ready to pay" },
+                  { value: "AWAITING_SIGNATURES", label: "Awaiting signatures" },
+                ],
+              },
+              {
+                id: "payout-decision",
+                label: "Method",
+                value: decisionFilter,
+                onChange: setDecisionFilter,
+                options: [
+                  { value: "DRAWN", label: "Drawn" },
+                  { value: "SOLD", label: "Sold" },
+                  { value: "TRANSFERRED", label: "Transferred" },
+                ],
+              },
+            ]}
+            onClearFilters={() => { setSearch(""); setStatusFilter("ALL"); setDecisionFilter("ALL"); }}
+            idPrefix="equb-payouts"
+          />
+          {!filtered.length ? (
+            <EmptyState
+              title="Nothing matches"
+              action={<Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setDecisionFilter("ALL"); }}>Clear filters</Button>}
+            >
+              No payouts match the current search or filter.
+            </EmptyState>
+          ) : (
+            <DataTable caption="Payouts by round">
+              <thead><tr>
+                <th scope="col">Round</th><th scope="col">Winner</th><th scope="col">Pot</th>
+                <th scope="col">Amount paid</th><th scope="col">Status</th><th scope="col">Action</th>
+              </tr></thead>
+              <tbody>
+                {filtered.map(row => (
+                  <tr key={row.payoutId}>
+                    <td>{row.period}</td>
+                    <td>{row.winnerName ? [row.winnerName, ...row.winnerCoNames].join(", ") : "—"}</td>
+                    <td>{money(row.potAmount)}</td>
+                    <td>{money(row.paidAmount)}</td>
+                    <td><StatusBadge status={rowStatus(row)} /></td>
+                    <td>
+                      <Button type="button" variant="ghost" onClick={() => setOpenId(row.payoutId)}>Open</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          )}
+        </>}
     </SectionCard>
 
     {openId && <PayoutDetailDialog
-      base={base} path={path} tenantId={tenantId} payoutId={openId}
+      base={base} path={path} tenantId={tenantId} workspaceId={workspaceId} cycleId={cycle.equbCycleId}
+      payoutId={openId}
       currency={table?.currency ?? "ETB"}
       onClose={() => setOpenId(undefined)}
       onSaved={message => { setSuccess(message); void run(() => load()); }}
@@ -94,13 +159,14 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
 }
 
 /** The whole life of one payout: how it was decided, who signed, what was handed over. */
-function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose, onSaved }: {
-  base: string; path: string; tenantId: string; payoutId: string; currency: string;
+function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payoutId, currency, onClose, onSaved }: {
+  base: string; path: string; tenantId: string; workspaceId: string; cycleId: string; payoutId: string; currency: string;
   onClose: () => void; onSaved: (message: string) => void;
 }) {
   const [detail, setDetail] = useState<PayoutDetail>();
-  const [action, setAction] = useState<"none" | "pay">("none");
+  const [action, setAction] = useState<"none" | "pay" | "sell" | "keep">("none");
   const [method, setMethod] = useState("CASH");
+  const [evidenceFileId, setEvidenceFileId] = useState<string>();
   const [codes, setCodes] = useState<Array<{ role: string; code: string; label: string }>>();
   const [signing, setSigning] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
@@ -163,7 +229,7 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
         ...(amount ? { amount } : {}),
         paymentMethod: method,
         ...(String(data.get("reference") ?? "").trim() ? { reference: String(data.get("reference")).trim() } : {}),
-        ...(String(data.get("evidence") ?? "").trim() ? { evidence: String(data.get("evidence")).trim() } : {}),
+        ...(evidenceFileId ? { evidence: evidenceFileId } : {}),
       });
       setAction("none");
       await load();
@@ -180,7 +246,7 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
     });
   }
 
-  const fullySigned = !!detail && detail.signatures.every((slot: PayoutSignatureSlot) => slot.signed);
+  const fullySigned = !!detail && detail.signatures.length > 0 && detail.signatures.every((s: PayoutSignatureSlot) => s.signed);
   const available = detail
     ? Math.max(0, Number(detail.collectedAmount) - Number(detail.paidAmount))
     : 0;
@@ -189,6 +255,7 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
     title={detail ? `Round ${detail.period} payout` : "Payout"}
     busy={pending}
     placement="right"
+    size="wide"
     onClose={onClose}
   >
     {error && <Notice tone="error">{error}</Notice>}
@@ -208,33 +275,69 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
         {/* A turn that moved between members reads as from and to. */}
         {detail.transferredFromName && (
           <div style={{ gridColumn: "1 / -1" }}><dt>Turn moved</dt>
-            <dd>{detail.transferredFromName} → {detail.transferredToName ?? "-"}</dd></div>
+            <dd>{detail.transferredFromName} → {detail.transferredToName ?? "—"}</dd></div>
+        )}
+        {/* A shared position is paid to all its holders, each by their share. */}
+        {detail.holders.length > 1 && (
+          <div style={{ gridColumn: "1 / -1" }}><dt>Shared between</dt>
+            <dd>{detail.holders.map(holder => (
+              <div key={holder.name}>{holder.name} · {Math.round(Number(holder.fraction) * 100)}% · {money(holder.amount)}</div>
+            ))}</dd></div>
         )}
       </dl>
 
+      {/* Sell decision — must come BEFORE signatures. Once sold, the payout switches to SOLD and signatures authorize payment to the buyer. */}
+      {detail.decision === "DRAWN" && !detail.finished && Number(detail.paidAmount) === 0 && !detail.signatures.some((s: PayoutSignatureSlot) => s.signed) && action !== "sell" && (
+        <div style={{ marginTop: "1.25rem", padding: "1rem", border: "1px solid var(--ui-border, #e5e7eb)", borderRadius: "var(--ui-radius, 0.5rem)", background: "var(--ui-surface-alt, #f9fafb)" }}>
+          <p style={{ margin: 0, fontWeight: 600, fontSize: "0.95rem" }}>Do you want to sell this turn?</p>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => { setAction("sell"); setError(""); }}>Sell turn</Button>
+            <Button type="button" variant="ghost" disabled={pending} onClick={() => { setAction("keep"); setError(""); }}>Keep</Button>
+          </div>
+        </div>
+      )}
+
+      {action === "sell" && detail && (
+        <div style={{ marginTop: "1.25rem" }}>
+          <SellTurnDialog
+            tenantId={tenantId}
+            workspaceId={workspaceId}
+            cycleId={cycleId}
+            round={detail.period}
+            currency={currency}
+            onCancel={() => setAction("none")}
+            pending={pending}
+            onSubmit={async (data) => {
+              await run(async () => {
+                await equbRequest(`${base}/payouts/sell-turn`, { ...data, round: detail.period });
+                setAction("none");
+                await load();
+                onSaved("The turn has been sold.");
+              });
+            }}
+          />
+        </div>
+      )}
+
+      {/* Signatures — only show after the sell/keep decision is settled (decision !== DRAWN, or user chose keep, or already has signatures/payments) */}
+      {(detail.decision !== "DRAWN" || action === "keep" || detail.signatures.some((s: PayoutSignatureSlot) => s.signed) || Number(detail.paidAmount) > 0 || detail.finished) && (
       <div style={{ marginTop: "1.5rem" }}>
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Signatures</h4>
-        {!detail.finished && !fullySigned && (() => {
-          const missing = detail.signatures.filter(slot => !slot.assigned);
-          return missing.length
-            ? <Notice tone="error">
-                No one holds the {missing.map(slot => (ROLE_LABEL[slot.role] ?? slot.role).toLowerCase()).join(" or ")} role,
-                so this payout cannot be signed off. Assign it in tenant settings.
-              </Notice>
-            : <p className="ui-help">All four are needed before the pot can be handed over.</p>;
-        })()}
+        {!detail.finished && !fullySigned && (
+          <p className="ui-help">All listed roles must sign before the pot can be handed over.</p>
+        )}
         <DataTable caption="Payout signatures">
           <thead><tr><th scope="col">Role</th><th scope="col">Who</th><th scope="col">Signed</th><th scope="col">Code</th></tr></thead>
           <tbody>
             {detail.signatures.map(slot => (
               <tr key={slot.role}>
                 <td>{ROLE_LABEL[slot.role] ?? slot.role}</td>
-                <td>{slot.label ?? (slot.codeIssued ? "No one holds this role" : "-")}</td>
+                <td>{slot.label ?? (slot.codeIssued ? "No one holds this role" : "—")}</td>
                 <td>{slot.signed
                   ? <>Yes{slot.signedAt && <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{formatDate(slot.signedAt)}</div>}</>
                   : "No"}</td>
                 <td>
-                  {slot.signed ? "-" : !slot.assigned ? "-" : slot.codeIssued ? (
+                  {slot.signed ? "—" : !slot.assigned ? "—" : slot.codeIssued ? (
                     <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
                       <Input
                         value={signing[slot.role] ?? ""} inputMode="numeric" maxLength={6}
@@ -256,12 +359,12 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
             </Button>
           </div>
         )}
-        {/* No message provider is configured yet, so the codes are shown here. */}
         {!!codes?.length && <Notice>
           Codes are shown here until messaging is configured:{" "}
-          {codes.map(entry => `${ROLE_LABEL[entry.role] ?? entry.role} ${entry.code}`).join("  -  ")}
+          {codes.map(entry => `${ROLE_LABEL[entry.role] ?? entry.role} ${entry.code}`).join(" · ")}
         </Notice>}
       </div>
+      )}
 
       {!!detail.disbursements.length && <div style={{ marginTop: "1.5rem" }}>
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments to the winner</h4>
@@ -276,14 +379,16 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
                 <td>{formatDate(row.paidAt)}</td>
                 <td>{money(row.amount)}</td>
                 <td>{paymentMethodLabel(row.paymentMethod)}</td>
-                <td>{row.reference ?? "-"}</td>
-                <td>{row.recordedBy ?? "-"}</td>
+                <td>{row.reference ?? "—"}</td>
+                <td>{row.recordedBy ?? "—"}</td>
               </tr>
             ))}
           </tbody>
         </DataTable>
       </div>}
 
+      {(detail.decision !== "DRAWN" || action === "keep" || detail.signatures.some((s: PayoutSignatureSlot) => s.signed) || Number(detail.paidAmount) > 0 || detail.finished) && (
+      <>
       {action === "none" && !detail.finished && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>
         <Button
           type="button" variant="primary"
@@ -296,9 +401,20 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
           <Button type="button" variant="ghost" disabled={pending} onClick={() => void finish()}>Finish</Button>
         )}
       </div>}
+      {action === "keep" && !detail.finished && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>
+        <Button
+          type="button" variant="primary"
+          disabled={pending || !fullySigned || available <= 0}
+          onClick={() => { setAction("pay"); setError(""); }}
+        >
+          Pay the winner
+        </Button>
+      </div>}
 
-      {!detail.finished && fullySigned && available <= 0 && action === "none" && (
+      {!detail.finished && fullySigned && available <= 0 && action !== "pay" && (
         <Notice>Everything collected has been paid out. More can be handed over as late savings arrive.</Notice>
+      )}
+      </>
       )}
 
       {action === "pay" && <form noValidate onSubmit={disburse} style={{ marginTop: "1.25rem" }}>
@@ -311,12 +427,10 @@ function PayoutDetailDialog({ base, path, tenantId, payoutId, currency, onClose,
           </Select>
         </Field>
         {isTransfer(method) && <>
-          <Field required id="payout-reference" label="Transaction ID">
-            <Input name="reference" required maxLength={200} disabled={pending} />
+          <Field id="payout-reference" label="Transaction ID">
+            <Input name="reference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
           </Field>
-          <Field id="payout-evidence" label="Evidence" hint={evidenceHint(method)} optional>
-            <Input name="evidence" maxLength={1000} disabled={pending} />
-          </Field>
+          <EvidenceUpload id="payout-evidence" tenantId={tenantId} hint={evidenceHint(method)} value={evidenceFileId} disabled={pending} onChange={setEvidenceFileId} />
         </>}
         <div className="ui-dialog-footer">
           <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>

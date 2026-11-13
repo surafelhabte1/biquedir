@@ -28,6 +28,8 @@ export interface EqubRules {
   payoutConditions?: string;
   hospitalityContribution?: string;
   cycleCompletionRules?: string;
+  /** What a member pays the equb to take a round without a draw. */
+  roundSalePrice?: string;
 }
 export interface EqubWorkspace {
   equbWorkspaceId: string;
@@ -349,12 +351,18 @@ export type PaymentMethod = "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
 
 /** Why a position was held out of a draw; absent when it took part. */
 export type DrawExclusionReason =
-  | "UNPAID" | "ALREADY_WON" | "INACTIVE" | "WANTS_LAST_ROUND" | "PAYOUT_UNFULFILLED";
+  | "UNPAID" | "ALREADY_WON" | "INACTIVE" | "WANTS_LAST_ROUND" | "PAYOUT_UNFULFILLED"
+  /** The position has no saving record for the round, so nothing shows it paid. */
+  | "NOT_BILLED"
+  /** The shares on the position do not add up to one full saving. */
+  | "SHARES_INCOMPLETE";
 export interface EligiblePosition {
   cycleParticipationId: string;
   positionNumber: number;
   memberId: string;
   memberName: string;
+  /** The other holders of a shared position; empty when one member holds it alone. */
+  coMemberNames: string[];
   isEligible: boolean;
   reason?: DrawExclusionReason;
   /** Owed on the round being drawn, which is the justification for UNPAID. */
@@ -417,6 +425,8 @@ export interface PayoutRow {
   status: string;
   winnerPosition?: number | null;
   winnerName?: string | null;
+  /** The other holders when the winning position is shared. */
+  winnerCoNames: string[];
   /** Set when the turn moved between members, shown as from and to in the detail. */
   transferredFromName?: string | null;
   transferredToName?: string | null;
@@ -435,7 +445,15 @@ export interface PayoutTable {
   savingPerRound: string;
   positions: number;
 }
+/** One holder's part of the pot on a shared position. */
+export interface PayoutHolderShare {
+  name: string;
+  fraction: string;
+  amount: string;
+}
 export interface PayoutDetail extends PayoutRow {
+  /** How the pot divides between the holders; a single entry when the position is not shared. */
+  holders: PayoutHolderShare[];
   selectionMethod?: string | null;
   decidedBy?: string | null;
   signatures: PayoutSignatureSlot[];

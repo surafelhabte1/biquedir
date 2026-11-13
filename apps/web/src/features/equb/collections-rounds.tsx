@@ -23,7 +23,7 @@ const ROUNDS_PER_PAGE = 5;
 function memberStatus(member: EqubRoundMemberRow) {
   if (member.hasPendingRequest) return { status: "IN_REVIEW", note: undefined as string | undefined };
   if (member.status === "PAID") return { status: "PAID", note: undefined };
-  if (member.status === "MISSED") return { status: "UNPAID", note: "missed" };
+  if (member.status === "MISSED") return { status: "UNPAID", note: undefined };
   if (member.status === "PARTIALLY_PAID") return { status: "UNPAID", note: "part paid" };
   return { status: "UNPAID", note: undefined };
 }
@@ -153,7 +153,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                   {round.isCurrent && <span className="round-now">Collecting now</span>}
                   <span className="round-meta">
                     {round.settledCount}/{round.memberCount} paid
-                    {Number(round.outstandingAmount) > 0 && <>  -  {money(round.outstandingAmount)} outstanding</>}
+                    {Number(round.outstandingAmount) > 0 && <> · {money(round.outstandingAmount)} outstanding</>}
                   </span>
                 </button>
                 {/* The server decides: newest round, nobody paid, nothing awaiting approval. */}
@@ -182,7 +182,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                       <td>{member.positions.join(", ")}</td>
                       <td>{money(member.expectedAmount, member.currency)}</td>
                       <td>{money(member.paidAmount, member.currency)}</td>
-                      <td>{member.paymentMethod ? paymentMethodLabel(member.paymentMethod) : "-"}</td>
+                      <td>{member.paymentMethod ? paymentMethodLabel(member.paymentMethod) : "—"}</td>
                       <td>
                         {(() => {
                           const state = memberStatus(member);
@@ -193,11 +193,6 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                             )}
                           </>;
                         })()}
-                        {Number(member.penaltyOutstanding) > 0 && (
-                          <div style={{ fontSize: "0.8rem", color: "var(--ui-error, #b91c1c)" }}>
-                            {money(member.penaltyOutstanding, member.currency)} penalty
-                          </div>
-                        )}
                       </td>
                       <td>
                         {canRecord && <Button type="button" variant="ghost" onClick={() => setTarget({ round, member })}>
@@ -281,6 +276,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
   const [action, setAction] = useState<"none" | "record" | "penalty">("none");
   const [method, setMethod] = useState("CASH");
   const [evidenceFileId, setEvidenceFileId] = useState<string>();
+  const [roundAmount, setRoundAmount] = useState(member.outstandingAmount);
   const [ahead, setAhead] = useState<Record<string, string>>({});
   const [payPenalties, setPayPenalties] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -313,8 +309,8 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
       .format(Number(value ?? 0));
   }
 
-  const penalties = (details ?? []).flatMap(d => d.penalties);
-  const payments = (details ?? []).flatMap(d => d.payments);
+  const penalties = [...new Map((details ?? []).flatMap(d => d.penalties).map(p => [p.savingPenaltyId, p])).values()];
+  const payments = [...new Map((details ?? []).flatMap(d => d.payments).map(p => [p.paymentId, p])).values()];
   const requests = (details ?? []).flatMap(d => d.pendingRequests);
   const unpaidPenalties = penalties.filter(p => Number(p.outstandingAmount) > 0);
   const suggested = details?.[0]?.suggestedPenalty;
@@ -327,6 +323,11 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
       !!entry.member && Number(entry.member.outstandingAmount) > 0);
 
   const aheadTotal = Object.values(ahead).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const penaltyTotal = payPenalties.reduce((sum, id) => {
+    const p = unpaidPenalties.find(x => x.savingPenaltyId === id);
+    return sum + (p ? Number(p.outstandingAmount) : 0);
+  }, 0);
+  const grandTotal = (Number(roundAmount) || 0) + aheadTotal + penaltyTotal;
 
   /** Fills each obligation up to its outstanding, in order, until the amount runs out. */
   function spread(obligationIds: string[], outstandingByObligation: Map<string, number>, amount: number) {
@@ -395,12 +396,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
     const reason = String(data.get("reason") ?? "").trim();
     if (!reason) { setError("Give a reason for the penalty."); return; }
     await run(async () => {
-      // A member holding several positions owes a saving per position, so each is penalised.
-      for (const obligationId of member.obligationIds) {
-        await equbRequest(`${path}/obligations/${encodeURIComponent(obligationId)}/penalties`, {
-          ...(amount ? { amount } : {}), reason,
-        });
-      }
+      await equbRequest(`${path}/penalties`, {
+        cycleParticipationId: member.cycleParticipationIds[0],
+        ...(amount ? { amount } : {}), reason,
+      });
       onSaved("Penalty added.");
     });
   }
@@ -432,7 +431,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
 
   return <Dialog
     title={member.personName ?? "Member"}
-    description={`${round.label}  -  Position ${positions}${member.coMemberNames.length ? `  -  with ${member.coMemberNames.join(", ")}` : ""}`}
+    description={`${round.label} · Position ${positions}${member.coMemberNames.length ? ` · with ${member.coMemberNames.join(", ")}` : ""}`}
     busy={pending}
     placement="right"
     onClose={onClose}
@@ -446,10 +445,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
           <div><dt>Amount</dt><dd>{money(request.amount)}</dd></div>
           <div><dt>Method</dt><dd>{paymentMethodLabel(request.paymentMethod)}</dd></div>
           <div><dt>Paid on</dt><dd>{formatDate(request.paidAt)}</dd></div>
-          <div><dt>Transaction ID</dt><dd>{request.externalReference ?? "-"}</dd></div>
+          <div><dt>Transaction ID</dt><dd>{request.externalReference ?? "—"}</dd></div>
           <div><dt>Evidence</dt><dd>{request.evidenceFileId
             ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(request.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">Open</a>
-            : "-"}</dd></div>
+            : "—"}</dd></div>
           {request.memberNote && <div style={{ gridColumn: "1 / -1" }}><dt>Member note</dt><dd>{request.memberNote}</dd></div>}
         </dl>
         {canRecord && <div className="ui-actions" style={{ gap: "0.5rem", marginTop: "0.5rem" }}>
@@ -460,13 +459,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
     ))}
 
     <dl className="ui-config-grid">
-      <div><dt>Status</dt><dd><StatusBadge status={member.status} /></dd></div>
+      <div><dt>Status</dt><dd><StatusBadge status={memberStatus(member).status} /></dd></div>
       <div><dt>Expected</dt><dd>{money(member.expectedAmount)}</dd></div>
       <div><dt>Paid</dt><dd>{money(member.paidAmount)}</dd></div>
       <div><dt>Outstanding</dt><dd>{money(member.outstandingAmount)}</dd></div>
-      {Number(member.penaltyOutstanding) > 0 && (
-        <div><dt>Penalty unpaid</dt><dd>{money(member.penaltyOutstanding)}</dd></div>
-      )}
     </dl>
 
     {!details ? <LoadingState label="Loading record..." /> : <>
@@ -479,22 +475,23 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
         <Button type="button" variant="ghost" onClick={() => { setAction("penalty"); setError(""); }}>Add penalty</Button>
       </div>}
 
-      {action === "record" && <form noValidate onSubmit={recordPayment} style={{ marginTop: "1.25rem" }}>
+      {action === "record" && <form noValidate onSubmit={recordPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
         <Field id="round-amount" label={`Saving for ${round.label}`}>
-          <Input name="amount" type="number" min={0} step={0.01} defaultValue={member.outstandingAmount} disabled={pending} autoFocus />
+          <Input name="amount" type="number" min={0} step={0.01} value={roundAmount} onChange={e => setRoundAmount(e.target.value)} disabled={pending} autoFocus />
         </Field>
         {/* A penalty is settled in full or not at all, so it is a choice, not an amount. */}
-        {!!unpaidPenalties.length && <div className="ui-field" data-slot="field">
+        {!!unpaidPenalties.length && <div style={{ display: "grid", gap: "0.5rem" }}>
           {unpaidPenalties.map(p => (
-            <label key={p.savingPenaltyId} htmlFor={`pay-penalty-${p.savingPenaltyId}`} style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0, cursor: "pointer" }}>
+            <label key={p.savingPenaltyId} htmlFor={`pay-penalty-${p.savingPenaltyId}`} style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0, cursor: "pointer", fontSize: "0.875rem" }}>
               <input
                 id={`pay-penalty-${p.savingPenaltyId}`} type="checkbox" disabled={pending}
+                style={{ width: "16px", height: "16px", margin: 0, flexShrink: 0 }}
                 checked={payPenalties.includes(p.savingPenaltyId)}
                 onChange={e => setPayPenalties(prev => e.target.checked
                   ? [...prev, p.savingPenaltyId]
                   : prev.filter(id => id !== p.savingPenaltyId))}
               />
-              <span>Also pay the {money(p.outstandingAmount)} penalty in full</span>
+              Also pay the {money(p.outstandingAmount)} penalty in full
             </label>
           ))}
         </div>}
@@ -507,8 +504,8 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
           <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
         </Field>
         {isTransfer(method) && <>
-          <Field required id="round-reference" label="Transaction ID">
-            <Input name="externalReference" required maxLength={200} disabled={pending} />
+          <Field id="round-reference" label="Transaction ID">
+            <Input name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
           </Field>
           <EvidenceUpload
             id="round-evidence" tenantId={tenantId} hint={evidenceHint(method)}
@@ -523,20 +520,25 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
             {aheadTotal > 0 && <strong>{money(String(aheadTotal))}</strong>}
           </div>
           {laterRounds.map(entry => (
-            <div key={entry.round.roundNo} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.3rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
-              <span style={{ flex: 1, fontSize: "0.875rem" }}>{entry.round.label}  -  owes {money(entry.member.outstandingAmount)}</span>
+            <div key={entry.round.roundNo} style={{ display: "flex", flexWrap: "nowrap", alignItems: "center", gap: "0.5rem", padding: "0.3rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
+              <span style={{ flex: "1 1 0", minWidth: 0, fontSize: "0.875rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{entry.round.label} · owes {money(entry.member.outstandingAmount)}</span>
               <Input
+                style={{ width: "5.5rem", flexShrink: 0 }}
                 type="number" min={0} step={0.01} max={Number(entry.member.outstandingAmount)} placeholder="0"
                 value={ahead[String(entry.round.roundNo)] ?? ""} disabled={pending}
                 onChange={e => setAhead(prev => ({ ...prev, [String(entry.round.roundNo)]: e.target.value }))}
               />
-              <Button type="button" variant="ghost" disabled={pending} onClick={() => setAhead(prev => ({
+              <Button type="button" variant="ghost" style={{ flexShrink: 0 }} disabled={pending} onClick={() => setAhead(prev => ({
                 ...prev, [String(entry.round.roundNo)]: entry.member.outstandingAmount,
               }))}>Full</Button>
             </div>
           ))}
         </div>}
 
+        {grandTotal > 0 && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.75rem 0", borderTop: "1px solid var(--ui-border, #e5e7eb)", fontWeight: 600 }}>
+          <span>Total</span>
+          <span>{money(String(grandTotal))}</span>
+        </div>}
         <div className="ui-dialog-footer">
           <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
           <Button disabled={pending}>{pending ? "Recording..." : "Record payment"}</Button>
@@ -564,7 +566,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
 
       {!!penalties.length && <div style={{ marginTop: "1.5rem" }}>
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Penalties</h4>
-        <DataTable caption="Penalties on this round">
+        <DataTable caption="Penalties">
           <thead><tr><th scope="col">Amount</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             {penalties.map(p => (
@@ -594,10 +596,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
                 <td>{formatDate(p.paidAt)}</td>
                 <td>{money(p.amount)}</td>
                 <td>{paymentMethodLabel(p.paymentMethod)}</td>
-                <td>{p.externalReference ?? "-"}</td>
+                <td>{p.externalReference ?? "—"}</td>
                 <td>{p.evidenceFileId
                   ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(p.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">Open</a>
-                  : "-"}</td>
+                  : "—"}</td>
               </tr>
             ))}
           </tbody>

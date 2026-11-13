@@ -19,6 +19,8 @@ type PayoutRecord = {
   payoutId: string; period: number; status: string; selectionMethod: string | null;
   winnerPosition: number | null; winnerName: string | null; decidedAt: string | null;
   decidedBy: string | null; collectedAmount: string; paidAmount: string; signedCount: number;
+  winnerCoNames: string[] | null; soldForIncome: boolean;
+  transferredFromName: string | null; transferredToName: string | null;
 };
 
 export class EqubPayoutService {
@@ -97,14 +99,51 @@ export class EqubPayoutService {
         pay.status AS status,
         pay.selection_method AS "selectionMethod",
         pay.winner_position AS "winnerPosition",
-        concat_ws(' ', p.given_name, p.father_name) AS "winnerName",
+        COALESCE(
+          NULLIF(concat_ws(' ', p.given_name, p.father_name), ''),
+          NULLIF(concat_ws(' ', wp.given_name, wp.father_name), '')
+        ) AS "winnerName",
         pay.selected_at::text AS "decidedAt",
         u.login_identifier AS "decidedBy",
         COALESCE(collected.total, 0)::text AS "collectedAmount",
         COALESCE(paid.total, 0)::text AS "paidAmount",
-        COALESCE(sig.total, 0)::int AS "signedCount"
+        COALESCE(sig.total, 0)::int AS "signedCount",
+        co.names AS "winnerCoNames",
+        EXISTS (
+          SELECT 1 FROM equb.cycle_income ci
+          WHERE ci.payout_id = pay.payout_id AND ci.tenant_id = pay.tenant_id AND ci.source = 'ROUND_SALE'
+        ) AS "soldForIncome",
+        moved."fromName" AS "transferredFromName",
+        moved."toName" AS "transferredToName"
       FROM equb.payout pay
+      LEFT JOIN LATERAL (
+        SELECT array_agg(COALESCE(
+          NULLIF(sh.person_name, ''),
+          NULLIF(concat_ws(' ', su.given_name, su.father_name), ''),
+          'Share holder'
+        ) ORDER BY sh.joined_at) AS names
+        FROM equb.cycle_participation wcp
+        JOIN equb.position_share_holder sh
+          ON sh.primary_participation_id = wcp.cycle_participation_id AND sh.current_status = 'ACTIVE'
+        LEFT JOIN platform.user_account su ON su.user_id = sh.user_id
+        WHERE wcp.tenant_id = pay.tenant_id AND wcp.equb_cycle_id = pay.equb_cycle_id
+          AND wcp.participation_no = pay.winner_position AND wcp.current_status = 'ACTIVE'
+      ) co ON true
+      LEFT JOIN LATERAL (
+        SELECT concat_ws(' ', sp.given_name, sp.father_name) AS "fromName",
+          concat_ws(' ', bp.given_name, bp.father_name) AS "toName"
+        FROM equb.turn_transfer tt
+        JOIN platform.user_account sp ON sp.user_id = tt.seller_user_id
+        JOIN platform.user_account bp ON bp.user_id = tt.buyer_user_id
+        WHERE tt.payout_id = pay.payout_id AND tt.tenant_id = pay.tenant_id AND tt.status = 'APPROVED'
+        ORDER BY tt.requested_at DESC
+        LIMIT 1
+      ) moved ON true
       LEFT JOIN platform.user_account p ON p.user_id = pay.winner_member_id
+      LEFT JOIN equb.cycle_participation wpos
+        ON wpos.tenant_id = pay.tenant_id AND wpos.equb_cycle_id = pay.equb_cycle_id
+        AND wpos.participation_no = pay.winner_position AND wpos.current_status = 'ACTIVE'
+      LEFT JOIN platform.user_account wp ON wp.user_id = wpos.user_id
       LEFT JOIN platform.user_account u ON u.user_id::text = pay.selected_by
       LEFT JOIN LATERAL (
         SELECT sum(LEAST(COALESCE(a.allocated, 0), si.amount)) AS total
@@ -139,9 +178,11 @@ export class EqubPayoutService {
     currency: string,
   ): EqubContracts.PayoutRow {
     const paid = new Prisma.Decimal(record.paidAmount);
+    // A sale or a turn that changed hands is known by its own record, not by the
+    // selection method, which both leave as an agreed order.
     const decision: EqubContracts.PayoutDecision =
-      record.selectionMethod === "SOLD" ? "SOLD"
-        : record.selectionMethod === "TRANSFER" ? "TRANSFERRED" : "DRAWN";
+      record.soldForIncome || record.selectionMethod === "SOLD" ? "SOLD"
+        : record.transferredFromName || record.selectionMethod === "TRANSFER" ? "TRANSFERRED" : "DRAWN";
     return {
       payoutId: record.payoutId,
       period: record.period,
@@ -149,8 +190,9 @@ export class EqubPayoutService {
       status: record.status,
       winnerPosition: record.winnerPosition,
       winnerName: record.winnerName,
-      transferredFromName: null,
-      transferredToName: null,
+      winnerCoNames: record.winnerCoNames ?? [],
+      transferredFromName: record.transferredFromName,
+      transferredToName: record.transferredToName,
       potAmount: pot.toString(),
       collectedAmount: record.collectedAmount,
       paidAmount: record.paidAmount,
@@ -208,22 +250,51 @@ export class EqubPayoutService {
       ]);
       const byRole = new Map(signatureRows.map((row) => [row.role, row]));
 
+      // A shared position is one winner made of several holders, so the pot
+      // divides between them by the share each one saves.
+      const holderRows = record.winnerPosition === null ? [] : await tx.$queryRaw<Array<{ name: string; fraction: string }>>`
+        SELECT holder.name, holder.fraction::text AS fraction
+        FROM equb.cycle_participation cp
+        CROSS JOIN LATERAL (
+          SELECT concat_ws(' ', p.given_name, p.father_name) AS name,
+            cp.contribution_fraction AS fraction, 0 AS rank, cp.joined_at AS joined
+          FROM platform.user_account p WHERE p.user_id = cp.user_id
+          UNION ALL
+          SELECT COALESCE(
+              NULLIF(sh.person_name, ''),
+              NULLIF(concat_ws(' ', su.given_name, su.father_name), ''),
+              'Share holder'
+            ), sh.contribution_fraction, 1, sh.joined_at
+          FROM equb.position_share_holder sh
+          LEFT JOIN platform.user_account su ON su.user_id = sh.user_id
+          WHERE sh.primary_participation_id = cp.cycle_participation_id AND sh.current_status = 'ACTIVE'
+        ) holder
+        WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
+          AND cp.participation_no = ${record.winnerPosition} AND cp.current_status = 'ACTIVE'
+        ORDER BY holder.rank, holder.joined`;
+
       return {
         ...this.toRow(record, pot, rules.currency),
+        holders: holderRows.map((row) => ({
+          name: row.name,
+          fraction: row.fraction,
+          amount: pot.mul(row.fraction).toDecimalPlaces(2).toString(),
+        })),
         selectionMethod: record.selectionMethod,
         decidedBy: record.decidedBy,
-        signatures: SIGNATURE_ROLES.map((role) => {
-          const row = byRole.get(role);
-          return {
-            role,
-            label: row?.signatoryLabel ?? null,
-            // A slot with no label once codes were issued means nobody holds that role.
-            assigned: !row || !!row.signatoryLabel,
-            signed: !!row?.signedAt,
-            signedAt: row?.signedAt?.toISOString() ?? null,
-            codeIssued: !!row,
-          };
-        }),
+        signatures: SIGNATURE_ROLES
+          .filter((role) => { const row = byRole.get(role); return row && row.signatoryUserId != null; })
+          .map((role) => {
+            const row = byRole.get(role)!;
+            return {
+              role,
+              label: row.signatoryLabel ?? null,
+              assigned: true,
+              signed: !!row.signedAt,
+              signedAt: row.signedAt?.toISOString() ?? null,
+              codeIssued: true,
+            };
+          }),
         disbursements,
       } satisfies EqubContracts.PayoutDetail;
     });

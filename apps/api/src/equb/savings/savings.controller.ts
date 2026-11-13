@@ -69,7 +69,7 @@ export class EqubSavingsController {
 
   @Post("obligations/:obligationId/penalties")
   @Header("Cache-Control", "no-store")
-  addPenalty(
+  addPenaltyLegacy(
     @Req() r: Request,
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
@@ -77,7 +77,19 @@ export class EqubSavingsController {
     @Param("obligationId") o: string,
     @Body() b: unknown,
   ) {
-    return this.service.addPenalty(fromNodeHeaders(r.headers), t, w, c, o, b);
+    return this.service.addPenaltyForObligation(fromNodeHeaders(r.headers), t, w, c, o, b);
+  }
+
+  @Post("penalties")
+  @Header("Cache-Control", "no-store")
+  addPenalty(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.addPenalty(fromNodeHeaders(r.headers), t, w, c, b);
   }
 
   @Put("penalties/:penaltyId/waive")

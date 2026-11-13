@@ -245,13 +245,14 @@ export function BylawPage({
   tenantId,
   product,
   workspaceId,
-  canManage,
+  canManage: canManageProp,
 }: {
   tenantId: string;
   product: "equb" | "edir";
   workspaceId: string;
-  canManage: boolean;
+  canManage?: boolean;
 }) {
+  const canManage = canManageProp ?? product === "equb";
   const base = `/api/${product}/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/rules`;
   const isEdir = product === "edir";
 
