@@ -8,131 +8,95 @@ import { equbRequest } from "./request";
 interface Position {
   positionNumber: number;
   personName: string;
+  coMemberNames?: string[];
+}
+
+interface AvailablePositions {
+  seller?: { positionNumber: number; personName: string };
+  positions: Position[];
 }
 
 interface SellTurnDialogProps {
   tenantId: string;
   workspaceId: string;
   cycleId: string;
-  onSuccess: () => void;
+  round: number;
+  currency: string;
   onCancel: () => void;
   pending: boolean;
   onSubmit: (data: { targetPosition: number; buyAmount: number }) => Promise<void>;
 }
 
-export function SellTurnDialog({
-  tenantId,
-  workspaceId,
-  cycleId,
-  onSuccess,
-  onCancel,
-  pending,
-  onSubmit,
-}: SellTurnDialogProps) {
-  const [positions, setPositions] = useState<Position[]>([]);
+export function SellTurnDialog({ tenantId, workspaceId, cycleId, round, currency, onCancel, pending, onSubmit }: SellTurnDialogProps) {
+  const [available, setAvailable] = useState<AvailablePositions>({ positions: [] });
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [selectedPosition, setSelectedPosition] = useState("");
   const [buyAmount, setBuyAmount] = useState("");
+  const busy = pending || saving;
 
   useEffect(() => {
-    const fetchPositions = async () => {
-      try {
-        const url = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}/payouts/available-positions`;
-        const data = await equbRequest<{ positions: Position[] }>(url);
-        setPositions(data.positions || []);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load positions");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void fetchPositions();
-  }, [tenantId, workspaceId, cycleId]);
+    const url = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}/payouts/available-positions?round=${round}`;
+    equbRequest<AvailablePositions>(url)
+      .then(data => setAvailable({ seller: data.seller, positions: data.positions || [] }))
+      .catch(err => setError(err instanceof Error ? err.message : "Failed to load positions"))
+      .finally(() => setLoading(false));
+  }, [tenantId, workspaceId, cycleId, round]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!selectedPosition) {
-      setError("Please select a target position.");
-      return;
-    }
-
+    if (!selectedPosition) { setError("Select who is buying the turn."); return; }
     const amount = Number(buyAmount);
-    if (isNaN(amount) || amount <= 0) {
-      setError("Please enter a valid buy amount greater than zero.");
-      return;
-    }
-
+    if (isNaN(amount) || amount <= 0) { setError("Enter the sale amount."); return; }
+    setError("");
+    setSaving(true);
     try {
-      await onSubmit({
-        targetPosition: Number(selectedPosition),
-        buyAmount: amount,
-      });
-      onSuccess();
+      await onSubmit({ targetPosition: Number(selectedPosition), buyAmount: amount });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to sell turn");
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <Dialog
-      title="Sell Turn"
-      onClose={onCancel}
-      busy={pending || loading}
-    >
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-        {error && <Notice tone="error">{error}</Notice>}
+    <Dialog title={`Sell turn · Round ${round}`} onClose={onCancel} busy={busy || loading}>
+      {error && <Notice tone="error">{error}</Notice>}
 
-        {loading ? (
-          <p className="ui-muted" style={{ margin: "1rem 0" }}>Loading eligible positions...</p>
-        ) : positions.length === 0 ? (
-          <Notice tone="error">No available active positions eligible to purchase the turn.</Notice>
-        ) : (
-          <>
-            <Field id="targetPosition" label="Target Position Number">
-              <Select
-                id="targetPosition"
-                value={selectedPosition}
-                onChange={(e) => setSelectedPosition(e.target.value)}
-                required
-                disabled={pending}
-              >
-                <option value="">Choose target position...</option>
-                {positions.map((pos) => (
-                  <option key={pos.positionNumber} value={pos.positionNumber}>
-                    Position #{pos.positionNumber} - {pos.personName}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+      {loading ? (
+        <p className="ui-muted" style={{ fontSize: "0.85rem", margin: "1rem 0" }}>Loading…</p>
+      ) : !available.seller ? (
+        <Notice>Confirm the round's winner before selling the turn.</Notice>
+      ) : available.positions.length === 0 ? (
+        <Notice>No position has paid this round and is still waiting for a turn.</Notice>
+      ) : (
+        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <Field id="st-seller" label="From (winner)">
+            <Input id="st-seller" readOnly value={`#${available.seller.positionNumber} · ${available.seller.personName}`} />
+          </Field>
 
-            <Field id="buyAmount" label="Amount to Buy (ETB)">
-              <Input
-                id="buyAmount"
-                type="number"
-                value={buyAmount}
-                onChange={(e) => setBuyAmount(e.target.value)}
-                placeholder="0.00"
-                required
-                min="0.01"
-                step="0.01"
-                disabled={pending}
-              />
-            </Field>
-          </>
-        )}
+          <Field id="st-buyer" label="To (buyer)">
+            <Select id="st-buyer" value={selectedPosition} onChange={e => setSelectedPosition(e.target.value)} disabled={busy}>
+              <option value="">Select buyer…</option>
+              {available.positions.map(pos => (
+                <option key={pos.positionNumber} value={pos.positionNumber}>
+                  #{pos.positionNumber} · {[pos.personName, ...(pos.coMemberNames ?? [])].join(", ")}
+                </option>
+              ))}
+            </Select>
+          </Field>
 
-        <div className="ui-dialog-footer" style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-          <Button type="button" variant="secondary" onClick={onCancel} disabled={pending}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={pending || loading || positions.length === 0}>
-            {pending ? "Processing..." : "Save and Approve"}
-          </Button>
-        </div>
-      </form>
+          <Field id="st-amount" label={`Sale amount (${currency})`}>
+            <Input id="st-amount" type="number" value={buyAmount} onChange={e => setBuyAmount(e.target.value)} min="0.01" step="0.01" disabled={busy} />
+          </Field>
+
+          <div className="ui-dialog-footer">
+            <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
+            <Button type="submit" disabled={busy}>{busy ? "Processing…" : "Confirm sale"}</Button>
+          </div>
+        </form>
+      )}
     </Dialog>
   );
 }

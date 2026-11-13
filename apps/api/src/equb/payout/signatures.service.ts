@@ -73,9 +73,16 @@ export class EqubPayoutSignatureService {
       SELECT pay.payout_id AS "payoutId", pay.period AS period, pay.amount::text AS amount,
         pay.status AS status, pay.winner_position AS "winnerPosition",
         pay.winner_member_id AS "winnerMemberId",
-        concat_ws(' ', p.given_name, p.father_name) AS "winnerName"
+        COALESCE(
+          NULLIF(concat_ws(' ', p.given_name, p.father_name), ''),
+          NULLIF(concat_ws(' ', wp.given_name, wp.father_name), '')
+        ) AS "winnerName"
       FROM equb.payout pay
       LEFT JOIN platform.user_account p ON p.user_id = pay.winner_member_id
+      LEFT JOIN equb.cycle_participation wpos
+        ON wpos.tenant_id = pay.tenant_id AND wpos.equb_cycle_id = pay.equb_cycle_id
+        AND wpos.participation_no = pay.winner_position AND wpos.current_status = 'ACTIVE'
+      LEFT JOIN platform.user_account wp ON wp.user_id = wpos.user_id
       WHERE pay.tenant_id = ${tenant}::uuid AND pay.equb_cycle_id = ${cycleId}::uuid
         AND pay.payout_id = ${payoutId}::uuid`;
     if (!rows[0]) throw new NotFoundException();
@@ -152,13 +159,14 @@ export class EqubPayoutSignatureService {
       const issued: Array<{ role: SignatureRole; code: string; label: string | null }> = [];
       for (const role of SIGNATURE_ROLES) {
         if (signed.has(role)) continue;
+        // Skip officer roles that have no one assigned — no code, no row.
+        if (role !== "WINNER" && !holders.has(role)) continue;
         const code = String(randomInt(0, 1000000)).padStart(6, "0");
         const holder = holders.get(role);
         const label = role === "WINNER"
           ? payout.winnerName ?? `Position ${payout.winnerPosition ?? "?"}`
-          : holder?.name ?? null;
-        // The winner slot belongs to the member who won; the rest to the role holder.
-        const userId = role === "WINNER" ? payout.winnerMemberId : holder?.userId ?? null;
+          : holder!.name;
+        const userId = role === "WINNER" ? payout.winnerMemberId : holder!.userId;
         await tx.equbPayoutSignature.upsert({
           where: { payoutId_role: { payoutId, role } },
           create: {
@@ -205,13 +213,7 @@ export class EqubPayoutSignatureService {
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
       await this.payout(tx, tenant, cycleId, payoutId);
 
-      // The winner signs in person with an officer present, so an officer may submit
-      // their code; an officer slot can only be signed by someone holding that role.
-      if (role !== "WINNER") {
-        const roles = await this.actorRoles(tx, tenant, actor);
-        if (!roles.has(role))
-          throw new ForbiddenException(`Only the ${role.toLowerCase()} can sign that slot.`);
-      }
+      // Any officer with the code can sign any slot — the code itself is the authorization.
 
       const row = await tx.equbPayoutSignature.findFirst({ where: { tenantId: tenant, payoutId, role } });
       if (!row) throw new NotFoundException("Request the signature codes first.");
@@ -244,25 +246,22 @@ export class EqubPayoutSignatureService {
     });
   }
 
-  /** All four slots and whether the payout may now be paid out. */
+  /** Only returns slots for roles that have been assigned (code issued to a real person). */
   private async statusOf(tx: TenantTransaction, tenant: string, payoutId: string) {
     const rows = await tx.equbPayoutSignature.findMany({
-      where: { tenantId: tenant, payoutId },
+      where: { tenantId: tenant, payoutId, signatoryUserId: { not: null } },
       select: { role: true, signatoryLabel: true, signedAt: true, codeExpiresAt: true },
     });
-    const byRole = new Map(rows.map((row) => [row.role, row]));
-    const signatures = SIGNATURE_ROLES.map((role) => {
-      const row = byRole.get(role);
-      return {
-        role,
-        label: row?.signatoryLabel ?? null,
-        signed: !!row?.signedAt,
-        signedAt: row?.signedAt?.toISOString() ?? null,
-        codeIssued: !!row,
-        codeExpiresAt: row?.codeExpiresAt?.toISOString() ?? null,
-      };
-    });
-    return { payoutId, signatures, complete: signatures.every((row) => row.signed) };
+    const signatures = rows.map((row) => ({
+      role: row.role,
+      label: row.signatoryLabel ?? null,
+      assigned: true,
+      signed: !!row.signedAt,
+      signedAt: row.signedAt?.toISOString() ?? null,
+      codeIssued: true,
+      codeExpiresAt: row.codeExpiresAt?.toISOString() ?? null,
+    }));
+    return { payoutId, signatures, complete: signatures.length > 0 && signatures.every((s) => s.signed) };
   }
 
   read(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, payoutId: string) {
@@ -274,13 +273,18 @@ export class EqubPayoutSignatureService {
   }
 }
 
-/** Guard for the fulfilment path: the pot only moves once all four have signed. */
+/** Guard for the fulfilment path: the pot only moves once all assigned roles have signed. */
 export async function assertFullySigned(tx: TenantTransaction, tenant: string, payoutId: string) {
-  const signed = await tx.equbPayoutSignature.count({
-    where: { tenantId: tenant, payoutId, signedAt: { not: null } },
+  const slots = await tx.equbPayoutSignature.findMany({
+    where: { tenantId: tenant, payoutId },
+    select: { signatoryUserId: true, signedAt: true },
   });
-  if (signed < SIGNATURE_ROLES.length)
+  const assigned = slots.filter((s) => s.signatoryUserId != null);
+  if (assigned.length === 0)
+    throw new ConflictException("No signature slots have been assigned yet.");
+  const signed = assigned.filter((s) => s.signedAt != null).length;
+  if (signed < assigned.length)
     throw new ConflictException(
-      `All ${SIGNATURE_ROLES.length} signatures are required before the payout can be made; ${signed} so far.`,
+      `All ${assigned.length} assigned signatures are required before the payout can be made; ${signed} so far.`,
     );
 }

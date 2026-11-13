@@ -530,7 +530,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       <Field id="edir-member-payment-paid-at" label="Date paid" required><Input id="edir-member-payment-paid-at" name="paidAt" type="datetime-local" required defaultValue={`${localToday()}T12:00`} /></Field>
       {/* Cash is handed over in person, so it carries neither a transaction id nor proof. */}
       {isTransfer(requestPaymentMethod) && <>
-        <Field required id="edir-member-payment-reference" label="Transaction ID"><Input id="edir-member-payment-reference" name="externalReference" required maxLength={200} /></Field>
+        <Field id="edir-member-payment-reference" label="Transaction ID"><Input id="edir-member-payment-reference" name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" /></Field>
         <EvidenceUpload id="edir-member-payment-evidence" tenantId={tenantId} hint={evidenceHint(requestPaymentMethod)} required value={requestEvidenceFileId} disabled={busy} onChange={setRequestEvidenceFileId} />
       </>}
       <Field id="edir-member-payment-note" label="Note" optional><Input id="edir-member-payment-note" name="memberNote" maxLength={1000} placeholder="Add details for the administrator" /></Field>
@@ -563,7 +563,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       <Field id="edir-payment-method" label="Payment method" required><Select id="edir-payment-method" name="paymentMethod" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
       <Field id="edir-payment-date" label="Received at" required><Input id="edir-payment-date" name="paidAt" type="datetime-local" required defaultValue={`${localToday()}T12:00`} /></Field>
       {isTransfer(paymentMethod) && <>
-        <Field required id="edir-payment-reference" label="Transaction ID"><Input id="edir-payment-reference" name="externalReference" required maxLength={200} /></Field>
+        <Field id="edir-payment-reference" label="Transaction ID"><Input id="edir-payment-reference" name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" /></Field>
         <EvidenceUpload id="edir-payment-evidence" tenantId={tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} onChange={setEvidenceFileId} />
       </>}
       <div className="edir-finance-dialog-actions"><Button type="submit" disabled={busy || !paymentObligation}>{busy ? "Saving..." : "Record payment"}</Button></div>

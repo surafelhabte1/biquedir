@@ -245,10 +245,12 @@ export function BylawPage({
   tenantId,
   product,
   workspaceId,
+  readOnly = false,
 }: {
   tenantId: string;
   product: "equb" | "edir";
   workspaceId: string;
+  readOnly?: boolean;
 }) {
   const base = `/api/${product}/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/rules`;
   const isEdir = product === "edir";
@@ -482,13 +484,13 @@ export function BylawPage({
       {!current && mode !== "create" && (
         <SectionCard>
           <EmptyState title="No rules published">
-            <Button onClick={() => setMode("create")}>Add rules</Button>
+            {!readOnly && <Button onClick={() => setMode("create")}>Add rules</Button>}
           </EmptyState>
         </SectionCard>
       )}
 
       {/* ── Create form ── */}
-      {mode === "create" && !current && (
+      {mode === "create" && !current && !readOnly && (
         <form onSubmit={handlePublish} noValidate>
           <SectionCard title="Add Rules">
             <fieldset disabled={busy} className="rules-form">
@@ -535,7 +537,7 @@ export function BylawPage({
         <SectionCard
           title={display.title}
           actions={
-            isViewingCurrent
+            isViewingCurrent && !readOnly
               ? <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>
               : undefined
           }
@@ -592,7 +594,7 @@ export function BylawPage({
                     <div className="rules-doc-article-actions">
                       {ch === "modified" && <span className="rules-tag rules-tag--amended">Amended</span>}
                       {ch === "removed" && <span className="rules-tag rules-tag--removed">Removed</span>}
-                      {isViewingCurrent && (
+                      {isViewingCurrent && !readOnly && (
                         <Button variant="ghost" onClick={() => { setEditDraft(articleToDraft(article)); setEditingArticle(article); }}>Edit</Button>
                       )}
                     </div>

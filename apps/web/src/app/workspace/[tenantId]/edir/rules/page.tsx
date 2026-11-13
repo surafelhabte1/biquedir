@@ -34,7 +34,7 @@ export default async function EdirRulesPage({ params, searchParams }: { params: 
       switchLabel={destinationSwitchLabel(resolution.value)}
     >
       {context.value.workspaceId ? (
-        <BylawPage tenantId={context.value.tenantId} product="edir" workspaceId={context.value.workspaceId} />
+        <BylawPage tenantId={context.value.tenantId} product="edir" workspaceId={context.value.workspaceId} readOnly={context.value.audience === "MEMBER"} />
       ) : (
         <AccessDenied />
       )}
