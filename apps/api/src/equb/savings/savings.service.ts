@@ -311,6 +311,8 @@ export class EqubSavingsService {
     cycleId: string,
     rules: { contributionAmount: string; currency: string; frequencyCode: string; frequencyIntervalDays?: number },
     startsOn: Date | null,
+    /** Fill gaps in rounds that are already open, without opening later ones. */
+    openRoundsOnly = false,
   ) {
     const existingSchedule = await tx.equbContributionScheduleItem.findMany({
       where: { tenantId: tenant, equbCycleId: cycleId, status: { notIn: ["CANCELLED", "VOID"] } },
@@ -345,7 +347,7 @@ export class EqubSavingsService {
 
     if (!positions.length) return;
 
-    const roundCount = Math.max(positions.length, maxExistingRound);
+    const roundCount = openRoundsOnly ? maxExistingRound : Math.max(positions.length, maxExistingRound);
     const amount = new Prisma.Decimal(rules.contributionAmount);
     const interval = this.intervalDays(rules);
     const start = startsOn ? new Date(startsOn) : new Date();
@@ -438,7 +440,10 @@ export class EqubSavingsService {
    */
   rounds(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
     return this.operation(headers, tenantId, "EQUB_SAVING_READ", workspaceId, async (tx, tenant) => {
-      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      // A position added after rounds were opened owes those rounds too; without a
+      // saving record it would be missing here and could never be shown as paid.
+      await this.syncMissingRounds(tx, tenant, cycleId, rules, cycle.startsOn, true);
       const rows = await tx.$queryRaw<Array<{
         roundNo: number | null; dueDate: string | null; userId: string; personName: string | null;
         cycleParticipationId: string; participationNo: number; obligationId: string;
@@ -491,11 +496,12 @@ export class EqubSavingsService {
         ) pen ON true
         LEFT JOIN LATERAL (
           SELECT string_agg(
-            concat_ws(' ', cop.given_name, cop.father_name),
+            COALESCE(NULLIF(ccp.person_name, ''), concat_ws(' ', cop.given_name, cop.father_name)),
             ', ' ORDER BY ccp.joined_at
           ) AS names
           FROM equb.position_share_holder ccp
-          JOIN platform.user_account cop ON cop.user_id = ccp.user_id
+          -- A share holder may be a written name with no person record.
+          LEFT JOIN platform.user_account cop ON cop.user_id = ccp.user_id
           WHERE ccp.primary_participation_id = cp.cycle_participation_id AND ccp.current_status = 'ACTIVE'
         ) co ON true
         WHERE si.tenant_id = ${tenant}::uuid AND si.equb_cycle_id = ${cycleId}::uuid
@@ -775,7 +781,7 @@ export class EqubSavingsService {
           JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
           WHERE a.tenant_id = ${tenant}::uuid
             AND a.obligation_identity_id = ${round.obligationIdentityId}::uuid AND ${ACTIVE_PAYMENT}`,
-        this.penaltyRows(tx, tenant, obligationId),
+        this.penaltyRows(tx, tenant, round.cycleParticipationId),
         this.obligationPayments(tx, tenant, round.obligationIdentityId),
         tx.$queryRaw<Array<{ positions: string | null }>>`
           SELECT string_agg(p2.participation_no::text, ', ' ORDER BY p2.participation_no) AS positions
@@ -836,7 +842,7 @@ export class EqubSavingsService {
     });
   }
 
-  private async penaltyRows(tx: TenantTransaction, tenant: string, obligationId: string) {
+  private async penaltyRows(tx: TenantTransaction, tenant: string, participationId: string) {
     const rows = await tx.$queryRaw<Array<{
       savingPenaltyId: string; equbObligationId: string | null; roundNo: number | null;
       amount: string; paidAmount: string; currency: string; reason: string; status: string;
@@ -865,7 +871,7 @@ export class EqubSavingsService {
         WHERE a.obligation_identity_id = sp.obligation_identity_id AND a.tenant_id = sp.tenant_id
           AND ${ACTIVE_PAYMENT}
       ) paid ON true
-      WHERE sp.tenant_id = ${tenant}::uuid AND sp.equb_obligation_id = ${obligationId}::uuid
+      WHERE sp.tenant_id = ${tenant}::uuid AND sp.cycle_participation_id = ${participationId}::uuid
       ORDER BY sp.created_at ASC`;
     return rows.map((row) => {
       const amount = new Prisma.Decimal(row.amount);
@@ -939,6 +945,56 @@ export class EqubSavingsService {
   /* -------------------------------------------------------------- penalty */
 
   addPenalty(
+    headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown,
+  ) {
+    return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
+      const body = input as { cycleParticipationId?: unknown; amount?: unknown; reason?: unknown };
+      const participationId = String(body.cycleParticipationId ?? "");
+      const parsed = EqubValidation.AddSavingPenaltySchema.safeParse({ amount: body.amount, reason: body.reason });
+      if (!parsed.success)
+        throw new BadRequestException(parsed.error.issues[0]?.message ?? "Give a reason for the penalty.");
+      if (!SharedValidation.UuidSchema.safeParse(participationId).success)
+        throw new BadRequestException("cycleParticipationId is required.");
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const participation = await tx.equbCycleParticipation.findFirst({
+        where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
+        select: { cycleParticipationId: true },
+      });
+      if (!participation) throw new NotFoundException("Member not found in this cycle.");
+
+      const suggested = this.suggestedPenalty(rules, rules.contributionAmount);
+      const amount = parsed.data.amount ?? suggested;
+      if (!amount)
+        throw new BadRequestException(
+          "This cycle has no penalty rule configured, so enter the penalty amount explicitly.",
+        );
+
+      const identity = await tx.financeObligationIdentity.create({
+        data: { tenantId: tenant, domain: "EQUB", obligationType: "EQUB_SAVING_PENALTY", status: "ACTIVE" },
+        select: { obligationIdentityId: true },
+      });
+      const penalty = await tx.equbSavingPenalty.create({
+        data: {
+          obligationIdentityId: identity.obligationIdentityId,
+          tenantId: tenant,
+          equbCycleId: cycleId,
+          cycleParticipationId: participationId,
+          amount,
+          currency: rules.currency,
+          reason: parsed.data.reason,
+          status: "OUTSTANDING",
+          createdByUserId: actor,
+        },
+        select: { savingPenaltyId: true, amount: true, status: true },
+      });
+      await this.audit(tx, tenant, actor, penalty.savingPenaltyId, "EQUB_SAVING_PENALTY_ADDED", {
+        cycleId, cycleParticipationId: participationId, amount: penalty.amount.toString(), reason: parsed.data.reason,
+      });
+      return { savingPenaltyId: penalty.savingPenaltyId, amount: penalty.amount.toString(), status: penalty.status };
+    });
+  }
+
+  addPenaltyForObligation(
     headers: Headers, tenantId: string, workspaceId: string, cycleId: string, obligationId: string, input: unknown,
   ) {
     return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
@@ -956,7 +1012,6 @@ export class EqubSavingsService {
       });
       if (!round) throw new NotFoundException();
 
-      // The cycle's own rule supplies the default; an explicit amount always wins (AC-405-05/08).
       const suggested = this.suggestedPenalty(rules, round.amount.toString());
       const amount = parsed.data.amount ?? suggested;
       if (!amount)
@@ -1362,28 +1417,28 @@ export class EqubSavingsService {
     },
   ) {
     const obligationIds = input.allocations.map((entry) => entry.obligationId);
-    // An allocation target is either a saving round or a penalty on this position, so one
-    // payment can settle both together (AC-502-05) while staying reported apart (AC-405-07).
+    // An allocation target is either a saving round or a penalty, so one payment can
+    // settle both together (AC-502-05) while staying reported apart (AC-405-07).
+    // Multi-position members have obligations across participations, so we match by
+    // tenant + cycle + id only, then verify the user via the participation lookup above.
     const [rounds, penalties] = await Promise.all([
       tx.equbContributionScheduleItem.findMany({
         where: {
           tenantId: tenant,
           equbCycleId: cycleId,
-          cycleParticipationId: participationId,
           equbObligationId: { in: obligationIds },
           status: { notIn: LIVE_OBLIGATION },
         },
-        select: { equbObligationId: true, obligationIdentityId: true, amount: true, dueSessionNo: true },
+        select: { equbObligationId: true, obligationIdentityId: true, amount: true, dueSessionNo: true, cycleParticipationId: true },
       }),
       tx.equbSavingPenalty.findMany({
         where: {
           tenantId: tenant,
           equbCycleId: cycleId,
-          cycleParticipationId: participationId,
           savingPenaltyId: { in: obligationIds },
           status: { notIn: ["WAIVED"] },
         },
-        select: { savingPenaltyId: true, obligationIdentityId: true, amount: true, roundRef: { select: { dueSessionNo: true } } },
+        select: { savingPenaltyId: true, obligationIdentityId: true, amount: true, cycleParticipationId: true, roundRef: { select: { dueSessionNo: true } } },
       }),
     ]);
     const obligations = [
@@ -1404,6 +1459,17 @@ export class EqubSavingsService {
     ];
     if (obligations.length !== obligationIds.length)
       throw new BadRequestException("One or more selected items do not belong to this member.");
+    const participationIds = new Set([
+      ...rounds.map((r) => r.cycleParticipationId),
+      ...penalties.map((p) => p.cycleParticipationId),
+    ]);
+    const ownerCheck = await tx.equbCycleParticipation.findMany({
+      where: { cycleParticipationId: { in: [...participationIds] }, tenantId: tenant },
+      select: { userId: true },
+    });
+    const users = new Set(ownerCheck.map((r) => r.userId));
+    if (users.size !== 1)
+      throw new BadRequestException("All items must belong to the same member.");
 
     const paidSoFar = await tx.$queryRaw<Array<{ obligationIdentityId: string; total: string }>>`
       SELECT a.obligation_identity_id AS "obligationIdentityId", sum(a.allocated_amount)::text AS total

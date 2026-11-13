@@ -52,8 +52,12 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   // Payout feature state
   const [showSellForIncome, setShowSellForIncome] = useState(false);
   const [showSellDialog, setShowSellDialog] = useState(false);
+  const [sellRound, setSellRound] = useState<number | null>(null);
   const [currentPayout, setCurrentPayout] = useState<CurrentPayout | null>(null);
-  const [eligiblePositions, setEligiblePositions] = useState<EligiblePosition[]>([]);
+  // A sale decided by spinning among the registered buyers borrows the draw wheel.
+  const [buyerSpin, setBuyerSpin] = useState<{ round: number; entries: EligiblePosition[] } | null>(null);
+  const [pickedBuyer, setPickedBuyer] = useState<EligiblePosition | null>(null);
+  const [drawRefresh, setDrawRefresh] = useState(0);
   const [auditEvents, setAuditEvents] = useState<AuditLogEntry[]>([]);
   const [auditError, setAuditError] = useState(false);
   
@@ -120,16 +124,13 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     try {
       const current = await equbRequest<CurrentPayout>(`${base}/${selected.equbWorkspaceId}/cycles/${cycle.equbCycleId}/payouts/current`);
       setCurrentPayout(current);
-      
-      const eligible = await equbRequest<EligiblePosition[]>(`${base}/${selected.equbWorkspaceId}/cycles/${cycle.equbCycleId}/payouts/eligible-positions`);
-      setEligiblePositions(eligible);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load payout data");
     }
   }, [base, selected?.equbWorkspaceId, cycle?.equbCycleId]);
 
   useEffect(() => {
-    if (view === "payouts" && cycle && selected) {
+    if ((view === "payouts" || view === "draw") && cycle && selected) {
       void fetchPayoutData();
     }
   }, [view, cycle?.equbCycleId, selected?.equbWorkspaceId, fetchPayoutData]);
@@ -158,32 +159,34 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   if (view === "overview") return <div className="ui-workflow equb-workspace"><EqubDemoDashboard /></div>;
   
   // Payout handlers
-  const handleSpinnerConfirm = async (position: EligiblePosition) => {
+  const handleSpinnerConfirm = async (position: EligiblePosition, round: number) => {
     if (!selected || !cycle) return;
     try {
       const updated = await equbRequest<any>(
         `${base}/${selected.equbWorkspaceId}/cycles/${cycle.equbCycleId}/payouts/select-winner`,
-        { positionNumber: position.positionNumber, memberId: position.memberId }
+        { positionNumber: position.positionNumber, memberId: position.memberId, round }
       );
       setCurrentPayout(updated);
       setSuccess(`Winner selected: Position #${position.positionNumber} - ${position.memberName}`);
-      void fetchPayoutData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to select winner");
+      // The draw page keeps the round open when the winner was not recorded.
+      throw err;
     }
   };
 
-  const handleSellForIncome = async (data: { buyerPositionNumber: number; buyerMemberId: string; amount: number; notes?: string }) => {
+  const handleSellForIncome = async (data: { buyerPositionNumber: number; buyerMemberId: string; amount?: string; notes?: string }) => {
     if (!selected || !cycle) return;
     await run(async () => {
       const updated = await equbRequest<CurrentPayout>(
         `${base}/${selected.equbWorkspaceId}/cycles/${cycle.equbCycleId}/payouts/sell-for-income`,
-        data,
+        sellRound ? { ...data, roundNo: sellRound } : data,
       );
       setCurrentPayout(updated);
       setShowSellForIncome(false);
+      setPickedBuyer(null);
+      setDrawRefresh(n => n + 1);
       setSuccess(`Round sold for equb income to position #${data.buyerPositionNumber}.`);
-      void fetchPayoutData();
     });
   };
   
@@ -256,47 +259,52 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       {view === "savings" && (cycle && can("EQUB_SAVING_READ") ? <CycleSavings key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} /> : <EmptyState title={cycle ? "Savings access unavailable" : "Choose a cycle"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View cycles</a>}>{cycle ? "Ask your administrator for access to this cycle's savings." : "Savings belong to a cycle. Open a cycle from the cycle list to track its savings."}</EmptyState>)}
       {/* Drawing a winner and handing over the pot are separate jobs, so the draw
           stands alone and the payout keeps the status, history and sign-off. */}
-      {view === "draw" && cycle && (() => {
-        const payoutRound = currentPayout ? (currentPayout.status === "FULFILLED" ? currentPayout.period + 1 : currentPayout.period) : 1;
+      {view === "draw" && cycle && selected && (() => {
         return <div className="ui-stack">
-          <SectionCard>
-            <PayoutDraw
-              period={payoutRound}
-              eligiblePositions={eligiblePositions}
-              canManage={true}
-              onConfirmWinner={handleSpinnerConfirm}
-              onSellForIncome={() => setShowSellForIncome(true)}
-              onTransferTurn={() => setShowSellDialog(true)}
+          <PayoutDraw
+            tenantId={tenantId}
+            workspaceId={selected.equbWorkspaceId}
+            cycleId={cycle.equbCycleId}
+            canManage={true}
+            onConfirmWinner={handleSpinnerConfirm}
+            onSellForIncome={(round) => { setSellRound(round); setPickedBuyer(null); setShowSellForIncome(true); }}
+            onSellTurn={(round) => { setSellRound(round); setShowSellDialog(true); }}
+            buyerSpin={buyerSpin}
+            onBuyerPicked={(entry) => { setPickedBuyer(entry); setBuyerSpin(null); setShowSellForIncome(true); }}
+            onBuyerSpinCancel={() => setBuyerSpin(null)}
+            refreshKey={drawRefresh}
+          />
+          {showSellForIncome && sellRound !== null && (
+            <SellForIncomeDialog
+              tenantId={tenantId}
+              workspaceId={selected.equbWorkspaceId}
+              cycleId={cycle.equbCycleId}
+              round={sellRound}
+              price={cycle.snapshot.rules.roundSalePrice}
+              currency={cycle.snapshot.rules.currency || "ETB"}
+              pickedBuyer={pickedBuyer}
+              pending={pending}
+              onCancel={() => { setShowSellForIncome(false); setPickedBuyer(null); }}
+              onSpin={(entries) => { setShowSellForIncome(false); setBuyerSpin({ round: sellRound, entries }); }}
+              onSubmit={handleSellForIncome}
             />
-          </SectionCard>
-          {showSellDialog && (
+          )}
+          {showSellDialog && sellRound !== null && (
             <SellTurnDialog
               tenantId={tenantId}
               workspaceId={selected.equbWorkspaceId}
               cycleId={cycle.equbCycleId}
-              onSuccess={() => {
-                setShowSellDialog(false);
-                setSuccess("The turn has been moved to the other member.");
-                void fetchPayoutData();
-              }}
+              round={sellRound}
+              currency={cycle.snapshot.rules.currency || "ETB"}
               onCancel={() => setShowSellDialog(false)}
               pending={pending}
               onSubmit={async (data) => {
-                await run(async () => {
-                  const updated = await equbRequest<CurrentPayout>(`${base}/${selected.equbWorkspaceId}/cycles/${cycle.equbCycleId}/payouts/sell-turn`, data);
-                  if (updated?.status) setCurrentPayout(updated);
-                });
+                const updated = await equbRequest<CurrentPayout>(`${base}/${selected.equbWorkspaceId}/cycles/${cycle.equbCycleId}/payouts/sell-turn`, { ...data, round: sellRound });
+                if (updated?.status) setCurrentPayout(updated);
+                setShowSellDialog(false);
+                setDrawRefresh(n => n + 1);
+                setSuccess("The turn has been sold.");
               }}
-            />
-          )}
-          {showSellForIncome && (
-            <SellForIncomeDialog
-              eligiblePositions={eligiblePositions}
-              potAmount={String(Number(cycle.snapshot.rules.contributionAmount || 0) * (cycleOverview?.participants.positions ?? 0))}
-              currency={cycle.snapshot.rules.currency || "ETB"}
-              pending={pending}
-              onCancel={() => setShowSellForIncome(false)}
-              onSubmit={handleSellForIncome}
             />
           )}
         </div>;

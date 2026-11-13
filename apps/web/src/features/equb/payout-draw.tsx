@@ -1,129 +1,286 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import type { EligiblePosition } from "../../../../../packages/contracts/src/equb/index";
-import { Button, Notice } from "../../components/ui";
+import type { EligiblePosition, EqubCollectionRounds } from "../../../../../packages/contracts/src/equb/index";
+import { Button, Select } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
+import { equbRequest } from "./request";
 
 interface PayoutDrawProps {
-  period: number;
-  eligiblePositions: EligiblePosition[];
+  tenantId: string;
+  workspaceId: string;
+  cycleId: string;
   canManage: boolean;
-  onConfirmWinner: (position: EligiblePosition) => Promise<void>;
-  onSellForIncome?: () => void;
-  /** Moving the round to another member is also a decision about who gets it. */
-  onTransferTurn?: () => void;
+  onConfirmWinner: (position: EligiblePosition, round: number) => Promise<void>;
+  onSellForIncome?: (round: number) => void;
+  onSellTurn?: (round: number) => void;
+  /** When set, the wheel picks among these buyers of a round sale instead of drawing the round. */
+  buyerSpin?: { round: number; entries: EligiblePosition[] } | null;
+  onBuyerPicked?: (entry: EligiblePosition) => void;
+  onBuyerSpinCancel?: () => void;
+  /** Bumped by the parent after a sale, so rounds and positions are read again. */
+  refreshKey?: number;
 }
 
-const WHEEL_SIZE = 360;
 const SPIN_MS = 4200;
 
-/**
- * Segment colours walk one hue range (teal to indigo) rather than clashing brights,
- * so the wheel reads as part of the product. Alternating lightness keeps neighbouring
- * slices apart no matter how many positions are in the draw.
- */
 function segmentColor(index: number, total: number) {
   const hue = 188 + ((index * 150) / Math.max(total, 1));
   return `hsl(${hue} 58% ${index % 2 === 0 ? 38 : 48}%)`;
 }
 
-export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinner, onSellForIncome, onTransferTurn }: PayoutDrawProps) {
+export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfirmWinner, onSellForIncome, onSellTurn, buyerSpin, onBuyerPicked, onBuyerSpinCancel, refreshKey = 0 }: PayoutDrawProps) {
+  const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`;
+
+  const [rounds, setRounds] = useState<{ roundNo: number; label: string }[]>([]);
+  const [drawnRounds, setDrawnRounds] = useState<Set<number>>(new Set());
+  const [selectedRound, setSelectedRound] = useState<number | null>(null);
+  const [eligiblePositions, setEligiblePositions] = useState<EligiblePosition[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingEligible, setLoadingEligible] = useState(false);
+
   const [isSpinning, setIsSpinning] = useState(false);
   const [winnerIndex, setWinnerIndex] = useState<number | null>(null);
   const [rotation, setRotation] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [listFilter, setListFilter] = useState("");
+  const [sseWinner, setSseWinner] = useState<{ positionNumber: number; memberName: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const animationRef = useRef<number | undefined>(undefined);
+  const [wheelSize, setWheelSize] = useState(400);
 
-  const eligible = useMemo(() => eligiblePositions.filter(p => p.isEligible), [eligiblePositions]);
+  const buyerEntries = buyerSpin?.entries;
+  const eligible = useMemo(
+    () => buyerEntries ?? eligiblePositions.filter(p => p.isEligible),
+    [buyerEntries, eligiblePositions],
+  );
+
+  // The wheel starts clean whenever it switches between the round's draw and a buyer spin.
+  useEffect(() => {
+    setWinnerIndex(null);
+    setSseWinner(null);
+    setRotation(0);
+  }, [buyerEntries]);
   const selected = winnerIndex === null ? null : eligible[winnerIndex] ?? null;
 
+  const availableRounds = useMemo(
+    () => rounds.filter(r => !drawnRounds.has(r.roundNo)),
+    [rounds, drawnRounds],
+  );
+
+  const filteredEligible = useMemo(() => {
+    if (!listFilter) return eligible;
+    const q = listFilter.toLowerCase();
+    return eligible.filter(
+      p => p.memberName.toLowerCase().includes(q) || String(p.positionNumber).includes(q),
+    );
+  }, [eligible, listFilter]);
+
+  // Fit wheel to container — use the smaller of width/height
+  useEffect(() => {
+    const measure = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      const fit = Math.min(w, h) - 16;
+      setWheelSize(Math.max(240, Math.min(fit, 600)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    const el = containerRef.current;
+    if (el) ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Fetch rounds + payout history
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      equbRequest<EqubCollectionRounds>(`${base}/savings/rounds`),
+      equbRequest<Array<{ period: number; status: string }>>(`${base}/payouts/history`),
+    ]).then(([collection, payouts]) => {
+      if (!active) return;
+      const roundList = collection.rounds.map(r => ({ roundNo: r.roundNo, label: r.label }));
+      setRounds(roundList);
+
+      const drawn = new Set<number>();
+      for (const row of payouts) {
+        if (row.status === "SELECTED" || row.status === "AUTHORIZED" || row.status === "FULFILLED") {
+          drawn.add(row.period);
+        }
+      }
+      setDrawnRounds(drawn);
+
+      const available = roundList.filter(r => !drawn.has(r.roundNo));
+      const current = collection.rounds.find(r => r.isCurrent && !drawn.has(r.roundNo));
+      // Keep the round being worked on while it is still open; otherwise go to the current one.
+      setSelectedRound(previous =>
+        previous !== null && available.some(r => r.roundNo === previous)
+          ? previous
+          : current?.roundNo ?? available[0]?.roundNo ?? null);
+    }).catch(() => {}).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [base, refreshKey]);
+
+  // Fetch eligible positions per round
+  useEffect(() => {
+    if (selectedRound === null) { setEligiblePositions([]); return; }
+    let active = true;
+    setLoadingEligible(true);
+    setWinnerIndex(null);
+    setSseWinner(null);
+    equbRequest<EligiblePosition[]>(`${base}/payouts/eligible-positions?round=${selectedRound}`)
+      .then(positions => { if (active) setEligiblePositions(positions); })
+      .catch(() => { if (active) setEligiblePositions([]); })
+      .finally(() => { if (active) setLoadingEligible(false); });
+    return () => { active = false; };
+  }, [base, selectedRound, refreshKey]);
+
+  // SSE live stream
+  useEffect(() => {
+    const url = `${base}/payouts/draw-stream`;
+    const es = new EventSource(url);
+    es.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.kind === "spinning" && data.round === selectedRound) {
+          setIsSpinning(true);
+          setSseWinner(null);
+          setWinnerIndex(null);
+        }
+        if (data.kind === "winner" && data.round === selectedRound) {
+          setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
+          setIsSpinning(false);
+          const idx = eligible.findIndex(p => p.positionNumber === data.positionNumber);
+          if (idx >= 0) setWinnerIndex(idx);
+        }
+        if (data.kind === "confirmed" && data.round === selectedRound) {
+          setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
+          setIsSpinning(false);
+        }
+      } catch {}
+    };
+    return () => es.close();
+  }, [base, selectedRound, eligible]);
+
+  // Canvas draw
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas || eligible.length === 0) return;
+    if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Match the backing store to the display density so the wheel is not blurry.
+    const size = wheelSize;
     const dpr = window.devicePixelRatio || 1;
-    if (canvas.width !== WHEEL_SIZE * dpr) {
-      canvas.width = WHEEL_SIZE * dpr;
-      canvas.height = WHEEL_SIZE * dpr;
+    if (canvas.width !== size * dpr) {
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, WHEEL_SIZE, WHEEL_SIZE);
+    ctx.clearRect(0, 0, size, size);
 
-    const cx = WHEEL_SIZE / 2, cy = WHEEL_SIZE / 2;
-    const radius = cx - 18;
-    const seg = (2 * Math.PI) / eligible.length;
-    const showLabels = eligible.length <= 24;
+    const cx = size / 2, cy = size / 2;
+    const radius = cx - 20;
+    const displayCount = eligible.length || 1;
+    const seg = (2 * Math.PI) / displayCount;
+    const showLabels = eligible.length > 0 && eligible.length <= 30;
+    const hubRadius = Math.max(36, size * 0.11);
 
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((rotation * Math.PI) / 180);
 
-    eligible.forEach((pos, i) => {
-      const isWinner = winnerIndex === i;
-      const start = i * seg - Math.PI / 2;
+    if (eligible.length === 0) {
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, radius, start, start + seg);
-      ctx.closePath();
-      ctx.fillStyle = segmentColor(i, eligible.length);
+      ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+      ctx.fillStyle = "hsl(210 10% 88%)";
       ctx.fill();
-      // The winner keeps a steady outline; nothing else about the wheel changes.
-      ctx.strokeStyle = isWinner ? "#ffffff" : "rgba(255,255,255,0.65)";
-      ctx.lineWidth = isWinner ? 4 : 1.5;
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = 1.5;
       ctx.stroke();
+    } else {
+      eligible.forEach((pos, i) => {
+        const isWinner = winnerIndex === i;
+        const start = i * seg - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, start, start + seg);
+        ctx.closePath();
+        ctx.fillStyle = segmentColor(i, eligible.length);
+        ctx.fill();
+        ctx.strokeStyle = isWinner ? "#ffffff" : "rgba(255,255,255,0.15)";
+        ctx.lineWidth = isWinner ? 4 : 1;
+        ctx.stroke();
 
-      if (showLabels || isWinner) {
-        ctx.save();
-        ctx.rotate(start + seg / 2 + Math.PI / 2);
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `${isWinner ? "700 18px" : "600 15px"} system-ui, -apple-system, "Segoe UI", sans-serif`;
-        ctx.fillText(String(pos.positionNumber), 0, -radius * 0.66);
-        ctx.restore();
-      }
-    });
+        if (showLabels || isWinner) {
+          ctx.save();
+          ctx.rotate(start + seg / 2 + Math.PI / 2);
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ffffff";
+          const fontSize = Math.max(10, Math.min(16, size / eligible.length * 0.8));
+          ctx.font = `${isWinner ? "700" : "600"} ${isWinner ? fontSize + 3 : fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+          ctx.fillText(String(pos.positionNumber), 0, -radius * 0.62);
+          ctx.restore();
+        }
+      });
+    }
 
-    // Hub carries the round number so the wheel explains itself without a caption.
+    // Hub
     ctx.beginPath();
-    ctx.arc(0, 0, 44, 0, 2 * Math.PI);
+    ctx.arc(0, 0, hubRadius, 0, 2 * Math.PI);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.strokeStyle = "rgba(8,126,164,0.25)";
+    ctx.strokeStyle = "rgba(8,126,164,0.2)";
     ctx.lineWidth = 2;
     ctx.stroke();
+
     ctx.rotate((-rotation * Math.PI) / 180);
     ctx.textAlign = "center";
-    ctx.fillStyle = "#6b7280";
-    ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.fillText("ROUND", 0, -6);
-    ctx.fillStyle = "#087EA4";
-    ctx.font = '700 22px system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.fillText(String(period), 0, 16);
+
+    const canClickSpin = canManage && eligible.length > 0 && !isSpinning && winnerIndex === null;
+    const hubLabel = eligible.length === 1 ? "SELECT" : "SPIN";
+
+    if (isSpinning) {
+      ctx.fillStyle = "#087EA4";
+      ctx.font = `700 ${hubRadius * 0.4}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.fillText("···", 0, 6);
+    } else if (canClickSpin) {
+      ctx.fillStyle = "#087EA4";
+      ctx.font = `700 ${hubRadius * (hubLabel.length > 4 ? 0.3 : 0.4)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.fillText(hubLabel, 0, hubRadius * 0.14);
+    } else {
+      ctx.fillStyle = "#6b7280";
+      ctx.font = `600 ${hubRadius * 0.26}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.fillText("ROUND", 0, -hubRadius * 0.12);
+      ctx.fillStyle = selectedRound ? "#087EA4" : "#9ca3af";
+      ctx.font = `700 ${hubRadius * 0.5}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.fillText(selectedRound ? String(selectedRound) : "—", 0, hubRadius * 0.34);
+    }
     ctx.restore();
 
-    // Outer rim, then the pointer sitting on top of it.
+    // Outer rim
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 8, 0, 2 * Math.PI);
-    ctx.strokeStyle = "rgba(8,126,164,0.18)";
+    ctx.strokeStyle = "rgba(8,126,164,0.12)";
     ctx.lineWidth = 6;
     ctx.stroke();
 
+    // Pointer
+    const pointerSize = size * 0.035;
     ctx.beginPath();
-    ctx.moveTo(cx, 40);
-    ctx.lineTo(cx - 13, 8);
-    ctx.lineTo(cx + 13, 8);
+    ctx.moveTo(cx, 20 + pointerSize);
+    ctx.lineTo(cx - pointerSize, 8);
+    ctx.lineTo(cx + pointerSize, 8);
     ctx.closePath();
-    ctx.fillStyle = "#087EA4";
+    ctx.fillStyle = eligible.length === 0 ? "#9ca3af" : "#087EA4";
     ctx.fill();
     ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.stroke();
-  }, [eligible, rotation, winnerIndex, period]);
+  }, [eligible, rotation, winnerIndex, selectedRound, wheelSize, isSpinning, canManage]);
 
   useEffect(() => { draw(); }, [draw]);
 
@@ -131,17 +288,49 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
   }, []);
 
-  // The wheel stopping is the reveal, so the result shows straight away.
-  const settle = (index: number) => {
+  const broadcast = useCallback((event: { kind: string; round: number; positionNumber?: number; memberName?: string }) => {
+    // Members watch the round's draw; a spin among buyers is not that draw.
+    if (buyerEntries) return;
+    equbRequest(`${base}/payouts/draw-broadcast`, { event }).catch(() => {});
+  }, [base, buyerEntries]);
+
+  const settle = async (index: number) => {
     setIsSpinning(false);
     setWinnerIndex(index);
+    const winner = eligible[index];
+    if (winner && selectedRound) {
+      broadcast({ kind: "winner", round: selectedRound, positionNumber: winner.positionNumber, memberName: winner.memberName });
+      if (!buyerSpin) {
+        setSaving(true);
+        try {
+          await onConfirmWinner(winner, selectedRound);
+          setDrawnRounds(prev => new Set([...prev, selectedRound]));
+          const nextAvailable = availableRounds.find(r => r.roundNo !== selectedRound);
+          setSelectedRound(nextAvailable?.roundNo ?? null);
+          reset();
+        } catch {
+          // Parent shows the error; winner stays on screen.
+        } finally { setSaving(false); }
+      }
+    }
   };
 
   const spin = () => {
-    if (isSpinning || eligible.length === 0) return;
+    if (isSpinning || eligible.length === 0 || !canManage) return;
     setWinnerIndex(null);
-    const index = Math.floor(Math.random() * eligible.length);
+    setSseWinner(null);
 
+    // Only one eligible — skip the wheel and select directly.
+    if (eligible.length === 1) {
+      settle(0);
+      return;
+    }
+
+    if (selectedRound) {
+      broadcast({ kind: "spinning", round: selectedRound });
+    }
+
+    const index = Math.floor(Math.random() * eligible.length);
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const segDeg = 360 / eligible.length;
     const target = (360 - (index * segDeg + segDeg / 2) + (Math.random() - 0.5) * segDeg * 0.6 + 360) % 360;
@@ -159,7 +348,6 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
     const t0 = performance.now();
     const animate = (now: number) => {
       const p = Math.min((now - t0) / SPIN_MS, 1);
-      // Quintic ease-out reads as a wheel losing momentum rather than braking.
       const eased = 1 - Math.pow(1 - p, 5);
       setRotation(start + (final - start) * eased);
       if (p < 1) animationRef.current = requestAnimationFrame(animate);
@@ -168,99 +356,112 @@ export function PayoutDraw({ period, eligiblePositions, canManage, onConfirmWinn
     animationRef.current = requestAnimationFrame(animate);
   };
 
-  const reset = () => setWinnerIndex(null);
-
-  const confirm = async () => {
-    if (!selected) return;
-    setSaving(true);
-    try { await onConfirmWinner(selected); } finally { setSaving(false); }
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left - rect.width / 2;
+    const y = e.clientY - rect.top - rect.height / 2;
+    const dist = Math.sqrt(x * x + y * y);
+    const hubPx = Math.max(36, wheelSize * 0.11) * (rect.width / wheelSize);
+    if (dist <= hubPx) spin();
   };
 
-  if (eligible.length === 0) {
-    return <Notice>Every position has already had its turn in this cycle.</Notice>;
-  }
+  const reset = () => { setWinnerIndex(null); setSseWinner(null); };
+
 
   return (
-    <div className="draw">
-      <div className="draw-wheel">
-        <canvas ref={canvasRef} style={{ width: WHEEL_SIZE, height: WHEEL_SIZE, maxWidth: "100%" }} />
+    <div className="draw-page">
+      <div className="draw-wheel-area" ref={containerRef}>
+        <canvas
+          ref={canvasRef}
+          className="draw-canvas"
+          style={{ width: wheelSize, height: wheelSize, cursor: canManage && eligible.length > 0 && !isSpinning && winnerIndex === null ? "pointer" : "default" }}
+          onClick={handleCanvasClick}
+        />
       </div>
 
-      <p className="draw-status" role="status">
-        {isSpinning ? "Drawing…"
-          : selected ? `Position ${selected.positionNumber} — ${selected.memberName}`
-            : `${eligible.length} position${eligible.length === 1 ? "" : "s"} in this draw`}
-      </p>
-
-      {canManage && winnerIndex === null && !isSpinning && (
-        <div className="draw-actions">
-          <Button type="button" onClick={spin}>Draw the winner</Button>
-          {onSellForIncome && <Button type="button" variant="secondary" onClick={onSellForIncome}>Sell this round</Button>}
-          {onTransferTurn && <Button type="button" variant="secondary" onClick={onTransferTurn}>Transfer turn</Button>}
+      <div className="draw-panel">
+        <div className="draw-panel-head">
+          <Select
+            value={selectedRound !== null ? String(selectedRound) : ""}
+            disabled={isSpinning || !!buyerSpin}
+            onChange={e => {
+              const v = Number(e.target.value);
+              setSelectedRound(v || null);
+              setRotation(0);
+              setWinnerIndex(null);
+              setSseWinner(null);
+            }}
+          >
+            {availableRounds.length === 0 && <option value="">No rounds available</option>}
+            {availableRounds.map(r => (
+              <option key={r.roundNo} value={r.roundNo}>{r.label}</option>
+            ))}
+          </Select>
         </div>
-      )}
 
-      {selected && (
-        <Dialog title="Winner drawn" busy={saving} onClose={reset}>
+        <div className="draw-panel-list">
+          {eligible.length > 20 && (
+            <input
+              className="draw-panel-search"
+              type="text"
+              placeholder="Search…"
+              value={listFilter}
+              onChange={e => setListFilter(e.target.value)}
+            />
+          )}
+          <div className="draw-panel-entries">
+            {filteredEligible.map(p => (
+              <div
+                key={p.cycleParticipationId}
+                className={`draw-entry${selected?.cycleParticipationId === p.cycleParticipationId || sseWinner?.positionNumber === p.positionNumber ? " draw-entry--winner" : ""}`}
+              >
+                <span className="draw-entry-pos">{p.positionNumber}</span>
+                <span className="draw-entry-name">{[p.memberName, ...p.coMemberNames].join(", ")}</span>
+              </div>
+            ))}
+            {filteredEligible.length === 0 && !loadingEligible && eligible.length === 0 && (
+              <p className="draw-panel-empty">No positions</p>
+            )}
+          </div>
+        </div>
+
+        {canManage && buyerSpin && (
+          <div className="draw-panel-foot">
+            <Button type="button" variant="secondary" onClick={onBuyerSpinCancel} disabled={isSpinning}>Back to draw</Button>
+          </div>
+        )}
+        {canManage && !buyerSpin && onSellForIncome && selectedRound && (
+          <div className="draw-panel-foot">
+            <Button type="button" variant="secondary" onClick={() => onSellForIncome(selectedRound)} disabled={isSpinning}>Sell this round</Button>
+          </div>
+        )}
+      </div>
+
+      {selected && selectedRound && canManage && buyerSpin && (
+        <Dialog title="Buyer drawn" onClose={reset}>
           <div className="draw-winner">
             <span className="draw-winner-position">{selected.positionNumber}</span>
-            <strong className="draw-winner-name">{selected.memberName}</strong>
-            <span className="draw-winner-round">Round {period}</span>
+            <strong className="draw-winner-name">{[selected.memberName, ...selected.coMemberNames].join(", ")}</strong>
+            <span className="draw-winner-round">Round {buyerSpin.round}</span>
           </div>
           <div className="ui-dialog-footer">
-            <Button type="button" variant="secondary" onClick={reset} disabled={saving}>Draw again</Button>
-            <Button type="button" onClick={() => void confirm()} disabled={saving}>{saving ? "Confirming…" : "Confirm winner"}</Button>
+            <Button type="button" variant="secondary" onClick={reset}>Spin again</Button>
+            <Button type="button" onClick={() => onBuyerPicked?.(selected)}>Use this buyer</Button>
           </div>
         </Dialog>
       )}
 
-      <style jsx>{`
-        .draw { display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-4, 1rem); }
-        .draw-wheel { display: flex; justify-content: center; }
-        .draw-wheel canvas {
-          display: block;
-          filter: drop-shadow(0 6px 18px rgba(8, 126, 164, 0.18));
-        }
-
-        .draw-status {
-          margin: 0;
-          min-height: 1.5em;
-          text-align: center;
-          font-weight: 500;
-          color: var(--ui-ink, #1f2937);
-        }
-        .draw-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
-
-        .draw-winner {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 0.35rem;
-          padding: 1.25rem 1rem;
-          animation: draw-reveal 420ms cubic-bezier(0.18, 0.89, 0.32, 1.28) both;
-        }
-        .draw-winner-position {
-          display: grid;
-          place-items: center;
-          width: 3.5rem;
-          height: 3.5rem;
-          border-radius: 50%;
-          background: var(--ui-primary, #087ea4);
-          color: #fff;
-          font-size: 1.5rem;
-          font-weight: 700;
-        }
-        .draw-winner-name { font-size: 1.15rem; }
-        .draw-winner-round { font-size: 0.85rem; color: var(--ui-muted, #6b7280); }
-        @keyframes draw-reveal {
-          0% { transform: scale(0.86); opacity: 0; }
-          100% { transform: scale(1); opacity: 1; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .draw-winner { animation: none; }
-        }
-      `}</style>
+      {selected && selectedRound && canManage && !buyerSpin && saving && (
+        <Dialog title="Saving winner..." busy onClose={() => {}}>
+          <div className="draw-winner">
+            <span className="draw-winner-position">{selected.positionNumber}</span>
+            <strong className="draw-winner-name">{[selected.memberName, ...selected.coMemberNames].join(", ")}</strong>
+            <span className="draw-winner-round">Round {selectedRound}</span>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

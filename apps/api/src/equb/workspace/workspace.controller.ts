@@ -9,10 +9,12 @@ import {
   Put,
   Query,
   Req,
+  Sse,
 } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 import { EqubWorkspaceService } from "./workspace.service.js";
+import { drawStream, emitDrawEvent, type DrawEvent } from "./draw-events.js";
 type Request = { headers: IncomingHttpHeaders };
 @Controller("api/equb/tenants/:tenantId/workspaces")
 export class EqubWorkspaceController {
@@ -359,20 +361,53 @@ export class EqubWorkspaceController {
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
+    @Query("round") round?: string,
   ) {
-    return this.service.eligiblePositions(fromNodeHeaders(r.headers), t, w, c);
+    return this.service.eligiblePositions(fromNodeHeaders(r.headers), t, w, c, round ? Number(round) : undefined);
   }
   
   @Post(":workspaceId/cycles/:cycleId/payouts/select-winner")
   @Header("Cache-Control", "no-store")
-  selectWinner(
+  async selectWinner(
     @Req() r: Request,
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
     @Body() b: unknown,
   ) {
-    return this.service.selectWinner(fromNodeHeaders(r.headers), t, w, c, b);
+    const result = await this.service.selectWinner(fromNodeHeaders(r.headers), t, w, c, b);
+    const body = b as { positionNumber?: number; memberId?: string; round?: number };
+    if (result && body.positionNumber) {
+      emitDrawEvent(t, w, {
+        kind: "confirmed",
+        cycleId: c,
+        round: body.round ?? 0,
+        positionNumber: body.positionNumber,
+        memberName: (result as any).winner?.memberName ?? "",
+      });
+    }
+    return result;
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/payouts/draw-broadcast")
+  @Header("Cache-Control", "no-store")
+  drawBroadcast(
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: { event: DrawEvent },
+  ) {
+    emitDrawEvent(t, w, { ...b.event, cycleId: c });
+    return { ok: true };
+  }
+
+  @Sse(":workspaceId/cycles/:cycleId/payouts/draw-stream")
+  drawStream(
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return drawStream(t, w, c);
   }
   
   @Post(":workspaceId/cycles/:cycleId/payouts/authorize")
@@ -453,8 +488,9 @@ export class EqubWorkspaceController {
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
+    @Query("round") round?: string,
   ) {
-    return this.service.getAvailablePositions(fromNodeHeaders(r.headers), t, w, c);
+    return this.service.getAvailablePositions(fromNodeHeaders(r.headers), t, w, c, round);
   }
 
   @Get(":workspaceId/cycles/:cycleId/turn-transfers")
@@ -466,6 +502,46 @@ export class EqubWorkspaceController {
     @Param("cycleId") c: string,
   ) {
     return this.service.getTurnTransfers(fromNodeHeaders(r.headers), t, w, c);
+  }
+
+  // ============================================================================
+  // BUY REQUEST ENDPOINTS
+  // ============================================================================
+
+  @Get(":workspaceId/cycles/:cycleId/payouts/buy-requests")
+  @Header("Cache-Control", "no-store")
+  listBuyRequests(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Query("round") round?: string,
+  ) {
+    return this.service.listBuyRequests(fromNodeHeaders(r.headers), t, w, c, round ? Number(round) : undefined);
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/payouts/buy-requests")
+  @Header("Cache-Control", "no-store")
+  registerBuyRequest(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.registerBuyRequest(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/payouts/buy-requests/:requestId/cancel")
+  @Header("Cache-Control", "no-store")
+  cancelBuyRequest(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("requestId") requestId: string,
+  ) {
+    return this.service.cancelBuyRequest(fromNodeHeaders(r.headers), t, w, c, requestId);
   }
 
   // ============================================================================

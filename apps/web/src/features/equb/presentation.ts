@@ -13,7 +13,7 @@ export function cycleListGroup(status: string): "active" | "finished" {
   return finishedCycleStatuses.has(status.toUpperCase()) ? "finished" : "active";
 }
 export const ruleSections = [
-  { title: "Saving and length", fields: ["contributionAmount", "hospitalityContribution", "frequencyCode", "frequencyIntervalDays"] },
+  { title: "Saving and length", fields: ["contributionAmount", "hospitalityContribution", "roundSalePrice", "frequencyCode", "frequencyIntervalDays"] },
   { title: "Meetings and capacity", fields: ["meetingDay", "meetingTime", "venue", "memberCapacity"] },
 ] as const;
 export const ruleLabels: Record<keyof EqubRules, string> = {
@@ -24,6 +24,7 @@ export const ruleLabels: Record<keyof EqubRules, string> = {
   selectionMethod: "How the winner is decided", missedContributionRules: "What happens when a round is missed", penalties: "Penalties",
   drawOrderRules: "Draw order rules", payoutConditions: "Payout conditions", cycleCompletionRules: "When the cycle is finished",
   penaltyType: "Late payment penalty", penaltyValue: "Penalty charged", penaltyGraceDays: "Days late before a penalty applies",
+  roundSalePrice: "Price to buy a round",
 };
 export function ruleValue(key: keyof EqubRules, value: EqubRules[keyof EqubRules]) {
   if (value === undefined) return "Not specified";

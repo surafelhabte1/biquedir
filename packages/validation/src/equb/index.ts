@@ -28,6 +28,8 @@ export const RulesSchema = z.strictObject({
   eligibilityRules: text(1000).optional(), missedContributionRules: text(1000).optional(), penalties: text(1000).optional(),
   drawOrderRules: text(1000).optional(), payoutConditions: text(1000).optional(), hospitalityContribution: amount.optional(),
   cycleCompletionRules: text(1000).optional(),
+  /** What a member pays the equb to take a round without a draw; booked as cycle income. */
+  roundSalePrice: amount.optional(),
   /** Per-cycle penalty rules. A cycle's own values always win over any default (AC-405-08). */
   penaltyType: z.enum(["NONE", "FIXED", "PERCENT"]).default("NONE"),
   penaltyValue: amount.optional(),
@@ -342,8 +344,10 @@ export const DisbursePayoutSchema = z.strictObject({
 });
 
 export const SellRoundForIncomeSchema = z.strictObject({
+  roundNo: count.optional(),
   buyerPositionNumber: count,
   buyerMemberId: z.uuid(),
-  amount: z.coerce.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(value => Number(value) > 0),
+  /** Only used when the cycle has no price to buy a round set. */
+  amount: z.coerce.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(value => Number(value) > 0).optional(),
   notes: z.string().trim().max(1000).optional(),
 });

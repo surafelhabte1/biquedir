@@ -216,8 +216,8 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
         </Field>
         {/* Cash is handed over in person, so it needs neither a transaction id nor proof. */}
         {isTransfer(method) && <>
-          <Field required id="my-reference" label="Transaction ID">
-            <Input name="externalReference" required maxLength={200} disabled={pending} />
+          <Field id="my-reference" label="Transaction ID">
+            <Input name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
           </Field>
           <EvidenceUpload
             id="my-evidence" tenantId={tenantId} hint={evidenceHint(method)} required
