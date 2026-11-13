@@ -39,13 +39,13 @@ export function Pagination({ currentPage, totalPages, totalItems, pageSize, onPa
 
   return (
     <nav className="ui-pagination" data-slot="pagination" aria-label="Table pagination">
-      <span className="ui-pagination-total">Showing {startItem}–{endItem} of {totalItems} results</span>
+      <span className="ui-pagination-total">Showing {startItem}-{endItem} of {totalItems} results</span>
       <div className="ui-pagination-controls">
         <label className="ui-pagination-size"><span>Rows:</span><Select aria-label="Rows per page" value={String(pageSize)} onChange={(event) => onPageSizeChange(Number(event.target.value))}>{pageSizeOptions.map((size) => <option key={size} value={size}>{size}</option>)}</Select></label>
         <div className="ui-pagination-buttons">
           <Button type="button" variant="secondary" className="ui-pagination-button" aria-label="First page" title="First page" disabled={currentPage === 1} onClick={() => onPageChange(1)}><PaginationIcon type="first" /></Button>
           <Button type="button" variant="secondary" className="ui-pagination-button" aria-label="Previous page" title="Previous page" disabled={currentPage === 1} onClick={() => onPageChange(currentPage - 1)}><PaginationIcon type="previous" /></Button>
-          {pages.map((page, index) => page === "..." ? <span key={`ellipsis-${index}`} className="ui-pagination-ellipsis" aria-hidden="true">…</span> : <Button type="button" key={page} variant={page === currentPage ? "primary" : "secondary"} className="ui-pagination-button" aria-label={`Page ${page}`} aria-current={page === currentPage ? "page" : undefined} onClick={() => onPageChange(page)}>{page}</Button>)}
+          {pages.map((page, index) => page === "..." ? <span key={`ellipsis-${index}`} className="ui-pagination-ellipsis" aria-hidden="true">...</span> : <Button type="button" key={page} variant={page === currentPage ? "primary" : "secondary"} className="ui-pagination-button" aria-label={`Page ${page}`} aria-current={page === currentPage ? "page" : undefined} onClick={() => onPageChange(page)}>{page}</Button>)}
           <Button type="button" variant="secondary" className="ui-pagination-button" aria-label="Next page" title="Next page" disabled={currentPage === totalPages} onClick={() => onPageChange(currentPage + 1)}><PaginationIcon type="next" /></Button>
           <Button type="button" variant="secondary" className="ui-pagination-button" aria-label="Last page" title="Last page" disabled={currentPage === totalPages} onClick={() => onPageChange(totalPages)}><PaginationIcon type="last" /></Button>
         </div>

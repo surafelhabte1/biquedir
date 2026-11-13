@@ -617,7 +617,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         {activePosition.shareHolders && activePosition.shareHolders.length > 0 && (
           <div style={{ gridColumn: "1 / -1" }}><dt>Share holders</dt><dd>
             {activePosition.shareHolders.map(co => (
-              <div key={co.shareHolderId}>{co.personName ?? "Share holder"} · {formatShare(Number(co.contributionFraction))}</div>
+              <div key={co.shareHolderId}>{co.personName ?? "Share holder"}  -  {formatShare(Number(co.contributionFraction))}</div>
             ))}
           </dd></div>
         )}
@@ -654,7 +654,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                   <td><StatusBadge status={item.status} /></td>
                   <td>
                     {item.payments.length ? item.payments.map((p, i) => (
-                      <div key={`${p.paidAt}-${i}`}>{amount(p.amount, item.currency)} · ${p.method} · ${p.status}</div>
+                      <div key={`${p.paidAt}-${i}`}>{amount(p.amount, item.currency)}  -  ${p.method}  -  ${p.status}</div>
                     )) : "No payments"}
                   </td>
                 </tr>
@@ -739,7 +739,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               {slots.map(no => {
                 const holder = held.get(no);
                 return <option key={no} value={no}>
-                  {mine.includes(no) ? `${no} (current)` : holder ? `${no} — ${holder.name} (swap)` : `${no} — not taken`}
+                  {mine.includes(no) ? `${no} (current)` : holder ? `${no} - ${holder.name} (swap)` : `${no} - not taken`}
                 </option>;
               })}
             </Select>

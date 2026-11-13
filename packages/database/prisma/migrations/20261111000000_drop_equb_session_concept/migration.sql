@@ -8,4 +8,22 @@
 -- to the round like everything else.
 DROP TABLE IF EXISTS equb.attendance;
 DROP TABLE IF EXISTS equb.hospitality_contribution;
+
+-- Session references are not used by the application; round identity already
+-- lives on selection_result.equb_cycle_id. Collection references retain their
+-- EDIR meeting association, while EQUB references are date/type based.
+ALTER TABLE finance.collection_reference
+  DROP CONSTRAINT IF EXISTS collection_reference_equb_session_id_fkey,
+  DROP CONSTRAINT IF EXISTS collection_reference_check,
+  DROP CONSTRAINT IF EXISTS collection_reference_check1,
+  DROP COLUMN IF EXISTS equb_session_id,
+  ADD CONSTRAINT ck_collection_reference_domain_context CHECK (
+    (domain = 'EDIR' AND edir_meeting_id IS NOT NULL)
+    OR (domain = 'EQUB' AND edir_meeting_id IS NULL)
+  );
+
+ALTER TABLE equb.selection_result
+  DROP CONSTRAINT IF EXISTS selection_result_equb_session_id_fkey,
+  DROP COLUMN IF EXISTS equb_session_id;
+
 DROP TABLE IF EXISTS equb.session;

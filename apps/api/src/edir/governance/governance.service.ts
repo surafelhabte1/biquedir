@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, NotFoundException } from "@nest
 import { EdirValidation, SharedValidation } from "@biquedir/validation";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
-import { edirOperation, audit } from "../workspace/edir-operation.js";
+import { edirOperation, audit, ownedWorkspace } from "../workspace/edir-operation.js";
+import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 
 function dateText(value: Date | null) { return value?.toISOString().slice(0, 10) ?? null; }
 function personName(person: { givenName: string; fatherName: string | null; grandfatherName: string | null }) {
@@ -12,6 +13,7 @@ function personName(person: { givenName: string; fatherName: string | null; gran
 export class EdirGovernanceService {
   meetings(headers: Headers, tenant: string, workspace: string) {
     return edirOperation(headers, tenant, "EDIR_MEETING_READ", workspace, async (tx, _actor, tenantId) => {
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const [members, meetings] = await Promise.all([
         tx.edirMembership.findMany({
           where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" },
@@ -25,6 +27,7 @@ export class EdirGovernanceService {
         }),
       ]);
       return {
+        amountSettings: currentEdirFinancialAmountSettings(workspaceRow.profileJson),
         members: members.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, name: personName(member.userRef), phone: member.userRef.phone, role: member.memberRole })),
         meetings: meetings.map((meeting) => ({
           meetingId: meeting.edirMeetingId, title: meeting.title, meetingType: meeting.meetingType,
@@ -46,7 +49,7 @@ export class EdirGovernanceService {
       return {
         decisions: decisions.map((decision) => ({ decisionId: decision.governanceDecisionId, meetingId: decision.edirMeetingId, meetingTitle: decision.edirMeetingRef?.title ?? null, decisionType: decision.decisionType, decisionText: decision.decisionText, effectiveDate: dateText(decision.effectiveDate), createdAt: decision.createdAt.toISOString() })),
         committees: committees.map((committee) => ({ committeeId: committee.committeeId, name: committee.name, status: committee.status, effectiveFrom: dateText(committee.effectiveFrom), effectiveTo: dateText(committee.effectiveTo) })),
-        officeHolders: officeHolders.map((assignment) => ({ assignmentId: assignment.officeHolderAssignmentId, officeCode: assignment.officeCode, memberNumber: assignment.edirMembershipRef?.memberNumber ?? null, memberName: assignment.edirMembershipRef ? personName(assignment.edirMembershipRef.userRef) : "—", committeeId: assignment.committeeId, committeeName: assignment.committeeRef?.name ?? null, effectiveFrom: dateText(assignment.effectiveFrom), effectiveTo: dateText(assignment.effectiveTo) })),
+        officeHolders: officeHolders.map((assignment) => ({ assignmentId: assignment.officeHolderAssignmentId, officeCode: assignment.officeCode, memberNumber: assignment.edirMembershipRef?.memberNumber ?? null, memberName: assignment.edirMembershipRef ? personName(assignment.edirMembershipRef.userRef) : "-", committeeId: assignment.committeeId, committeeName: assignment.committeeRef?.name ?? null, effectiveFrom: dateText(assignment.effectiveFrom), effectiveTo: dateText(assignment.effectiveTo) })),
       };
     });
   }

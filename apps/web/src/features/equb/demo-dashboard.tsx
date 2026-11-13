@@ -16,7 +16,7 @@ export function EqubDemoDashboard() {
         <DemoMetric label="Participants" value="146" change="+8.4%" note="Active cycle positions" tone="green" icon="♙" />
         <DemoMetric label="Contributions collected" value="87%" note="ETB 642,000 of ETB 738,000" tone="violet" icon="↗" />
         <DemoMetric label="Payouts to review" value="4" note="2 awaiting authorization" tone="amber" icon="◎" />
-        <DemoMetric label="Next session" value="Nov 08" note="Abay Weekly Equb · 32 expected" tone="blue" icon="▦" />
+        <DemoMetric label="Next session" value="Nov 08" note="Abay Weekly Equb  -  32 expected" tone="blue" icon="▦" />
       </div>
 
       <div className="demo-dashboard-grid">
@@ -42,10 +42,10 @@ export function EqubDemoDashboard() {
       </div>
       <SectionCard title="Recent activity" description="Recent cycle, collection, session, and payout events.">
         <DemoActivityFeed items={[
-          { title: "Contribution recorded", detail: "Abay Weekly Equb · collection session reconciled", time: "22 min ago", tone: "green" },
-          { title: "Rotation result confirmed", detail: "Unity Monthly Group · turn 09 assigned", time: "1 hour ago", tone: "violet" },
-          { title: "Session attendance saved", detail: "Hidar Savings Circle · 18 participants present", time: "Yesterday", tone: "blue" },
-          { title: "Payout evidence attached", detail: "Community Rotating Fund · awaiting authorization", time: "Yesterday", tone: "amber" },
+          { title: "Contribution recorded", detail: "Abay Weekly Equb  -  collection session reconciled", time: "22 min ago", tone: "green" },
+          { title: "Rotation result confirmed", detail: "Unity Monthly Group  -  turn 09 assigned", time: "1 hour ago", tone: "violet" },
+          { title: "Session attendance saved", detail: "Hidar Savings Circle  -  18 participants present", time: "Yesterday", tone: "blue" },
+          { title: "Payout evidence attached", detail: "Community Rotating Fund  -  awaiting authorization", time: "Yesterday", tone: "amber" },
         ]} />
       </SectionCard>
     </div>

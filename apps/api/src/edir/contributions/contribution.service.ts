@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
+import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import {
   recordPayment,
   allocatePayment,
@@ -33,7 +34,7 @@ function money(value: Prisma.Decimal) { return value.toFixed(4); }
 export class EdirContributionService {
   async list(headers: Headers, tenant: string, workspace: string) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_READ", workspace, async (tx, actor, tenantId, now) => {
-      await ownedWorkspace(tx, tenantId, workspace);
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const created = await this.materialize(tx, tenantId, workspace, actor, now);
       const currentDate = utcDayStart(now);
       const activeSchedule = await tx.edirContributionSchedule.findFirst({
@@ -96,9 +97,11 @@ export class EdirContributionService {
         include: {
           membership: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
           obligation: { select: { obligationType: true } },
+          evidenceFileRef: { select: { filename: true, mediaType: true } },
         },
       });
       return {
+        amountSettings: currentEdirFinancialAmountSettings(workspaceRow.profileJson),
         schedule: schedule && upcomingSchedule ? { version: upcomingSchedule.versionNo, ...schedule, effectiveFrom: dateText(upcomingSchedule.effectiveFrom)! } : null,
         members: members.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: [member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" ") })),
         obligations,
@@ -107,7 +110,9 @@ export class EdirContributionService {
           memberName: [request.membership.userRef.givenName, request.membership.userRef.fatherName, request.membership.userRef.grandfatherName].filter(Boolean).join(" "),
           obligationId: request.edirObligationId, type: request.obligation.obligationType, amount: request.amount.toString(), currency: "ETB",
           paymentMethod: request.paymentMethod, paidAt: request.paidAt.toISOString(), externalReference: request.externalReference,
-          memberNote: request.memberNote, status: request.status, submittedAt: request.submittedAt.toISOString(), reviewNote: request.reviewNote,
+          memberNote: request.memberNote, evidenceFileId: request.evidenceFileId, evidenceFilename: request.evidenceFileRef?.filename ?? null,
+          evidenceMediaType: request.evidenceFileRef?.mediaType ?? null,
+          status: request.status, submittedAt: request.submittedAt.toISOString(), reviewNote: request.reviewNote,
         })),
         generatedCount: created,
       };
@@ -214,6 +219,26 @@ export class EdirContributionService {
       const parsed = EdirValidation.OneOffObligationCreate.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the obligation fields.");
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
+      const amountSettings = currentEdirFinancialAmountSettings(workspaceRow.profileJson);
+      let configuredAmount: string | undefined;
+      let obligationReason = parsed.data.reason;
+      if (parsed.data.customAmountId) {
+        const customGroup = parsed.data.customAmountGroup;
+        const customRows = customGroup === "PENALTY" ? amountSettings.customPenaltyAmounts : amountSettings.customObligationAmounts;
+        if ((customGroup === "PENALTY") !== (parsed.data.type === "PENALTY")) throw new BadRequestException("The selected custom amount type does not match the obligation category.");
+        const custom = customRows.find((item) => item.id === parsed.data.customAmountId);
+        if (!custom) throw new ConflictException("That custom amount type is no longer configured. Refresh and select it again.");
+        configuredAmount = custom.amount;
+        obligationReason = `${custom.name}: ${parsed.data.reason}`;
+      } else {
+        if (parsed.data.customAmountGroup) throw new BadRequestException("Choose a custom amount type.");
+        configuredAmount = parsed.data.type === "PENALTY"
+          ? amountSettings.penaltyAmounts[/absen/i.test(parsed.data.reason) ? "MEETING_ABSENCE" : /late payment penalty/i.test(parsed.data.reason) ? "LATE_CONTRIBUTION" : "RULE_VIOLATION"]
+          : amountSettings.obligationAmounts[parsed.data.type];
+      }
+      if (!configuredAmount || Number(configuredAmount) <= 0) throw new ConflictException("Configure a fixed amount for this obligation or penalty type in EDIR Amount settings before recording it.");
+      const fixedAmount = new Prisma.Decimal(configuredAmount);
       const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" }, select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       if (memberships.length !== parsed.data.membershipIds.length) throw new NotFoundException("One or more selected members are unavailable or inactive in this EDIR.");
       const rules = await effectiveRules(tx, tenantId, workspace, now);
@@ -227,12 +252,12 @@ export class EdirContributionService {
         await tx.edirContributionObligation.createMany({ data: batch.map((row) => ({
           edirObligationId: row.obligationId, edirObligationBatchId: obligationBatchId, tenantId, edirWorkspaceId: workspace, edirMembershipId: row.membershipId,
           edirRuleVersionId: rules.edirRuleVersionId, obligationIdentityId: row.identityId, obligationType: parsed.data.type,
-          reason: parsed.data.reason, dueDate, amount: new Prisma.Decimal(parsed.data.amount), currency: parsed.data.currency, status: "OPEN",
+          reason: obligationReason, dueDate, amount: fixedAmount, currency: "ETB", status: "OPEN",
         })) });
         if (parsed.data.type === "PENALTY") await tx.edirPenalty.createMany({ data: batch.map((row) => ({
           tenantId, edirMembershipId: row.membershipId, edirObligationId: row.obligationId,
-          edirRuleVersionId: rules.edirRuleVersionId, amount: new Prisma.Decimal(parsed.data.amount),
-          currency: parsed.data.currency, reason: parsed.data.reason, status: "OPEN",
+          edirRuleVersionId: rules.edirRuleVersionId, amount: fixedAmount,
+          currency: "ETB", reason: obligationReason, status: "OPEN",
         })) });
       }
       const assignedMembers = memberships.map((member) => ({
@@ -245,9 +270,9 @@ export class EdirContributionService {
         assignedMembers,
         memberCount: assignedMembers.length,
         obligationType: parsed.data.type,
-        reason: parsed.data.reason,
-        amount: parsed.data.amount,
-        currency: parsed.data.currency,
+        reason: obligationReason,
+        amount: fixedAmount.toString(),
+        currency: "ETB",
         dueDate: parsed.data.dueDate,
       });
       return { createdCount: rows.length };

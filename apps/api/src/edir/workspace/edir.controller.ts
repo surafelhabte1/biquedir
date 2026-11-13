@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -20,6 +21,8 @@ import { EdirCustomSettingsService } from "../settings/custom-settings.service.j
 import { EdirContributionService } from "../contributions/contribution.service.js";
 import { EdirGovernanceService } from "../governance/governance.service.js";
 import { EdirBenefitService } from "../benefits/benefit.service.js";
+import { EdirFinancialRegisterService } from "../finance/financial-register.service.js";
+import { EdirFinancialAmountSettingsService } from "../settings/financial-amount-settings.service.js";
 type Request = { headers: IncomingHttpHeaders };
 @Controller("api/edir/tenants/:tenantId/workspaces")
 export class EdirController {
@@ -31,6 +34,28 @@ export class EdirController {
   private readonly contributions = new EdirContributionService();
   private readonly governance = new EdirGovernanceService();
   private readonly benefits = new EdirBenefitService();
+  private readonly financialRegister = new EdirFinancialRegisterService();
+  private readonly financialAmountSettings = new EdirFinancialAmountSettingsService();
+  @Get(":workspaceId/financial-amount-settings")
+  @Header("Cache-Control", "no-store")
+  financialAmountSettingsGet(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.financialAmountSettings.get(fromNodeHeaders(req.headers), tenant, workspace);
+  }
+  @Patch(":workspaceId/financial-amount-settings")
+  @Header("Cache-Control", "no-store")
+  financialAmountSettingsSave(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.financialAmountSettings.save(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Delete(":workspaceId/financial-amount-settings/custom/:group/:customId")
+  @Header("Cache-Control", "no-store")
+  financialAmountCustomTypeDelete(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("group") group: string, @Param("customId") customId: string) {
+    return this.financialAmountSettings.deleteCustom(fromNodeHeaders(req.headers), tenant, workspace, group, customId);
+  }
+  @Get(":workspaceId/dashboard")
+  @Header("Cache-Control", "no-store")
+  dashboard(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.workspaces.dashboard(fromNodeHeaders(req.headers), tenant, workspace);
+  }
   @Get(":workspaceId/benefit-members")
   @Header("Cache-Control", "no-store")
   benefitMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Query() query: unknown) {
@@ -120,6 +145,17 @@ export class EdirController {
   @Header("Cache-Control", "no-store")
   contributionList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
     return this.contributions.list(fromNodeHeaders(req.headers), tenant, workspace);
+  }
+  @Get(":workspaceId/financial-register/:direction")
+  @Header("Cache-Control", "no-store")
+  financialRegisterList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("direction") direction: string) {
+    if (direction !== "income" && direction !== "expenses") throw new BadRequestException();
+    return this.financialRegister.list(fromNodeHeaders(req.headers), tenant, workspace, direction === "income" ? "INCOME" : "EXPENSE");
+  }
+  @Post(":workspaceId/financial-register")
+  @Header("Cache-Control", "no-store")
+  financialRegisterCreate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.financialRegister.create(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
   @Post(":workspaceId/contribution-schedule")
   @Header("Cache-Control", "no-store")

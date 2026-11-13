@@ -50,7 +50,7 @@ export function OtpSetupForm() {
         {demoMode && <p className="ui-help">Demo OTP: 123456</p>}
       </>}
       {error && <Notice tone="error">{error}</Notice>}
-      <Button type="submit" disabled={pending}>{pending ? "Please wait…" : sent ? "Verify phone" : "Send OTP"}</Button>
+      <Button type="submit" disabled={pending}>{pending ? "Please wait..." : sent ? "Verify phone" : "Send OTP"}</Button>
       {sent && <Button type="button" variant="ghost" disabled={pending} onClick={() => { setSent(false); setCode(""); setError(""); }}>Change phone number</Button>}
     </form>
   );

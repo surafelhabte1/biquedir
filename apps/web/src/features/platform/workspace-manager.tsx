@@ -233,7 +233,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                   <td><strong>{workspace.name}</strong></td>
                   <td>{workspace.administratorName ?? "Not provided"}</td>
                   <td>{workspace.administratorPhone ?? "Not provided"}</td>
-                  <td>{workspace.organizationCode ?? (workspace.registrationRequest ? "Awaiting approval" : "—")}</td>
+                  <td>{workspace.organizationCode ?? (workspace.registrationRequest ? "Awaiting approval" : "-")}</td>
                   <td><StatusBadge status={workspace.status} /></td>
                   <td>{formatDate(workspace.createdAt)}</td>
                 </tr>)}</tbody>
@@ -266,7 +266,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         {error && <Notice tone="error">{error}</Notice>}
         <dl className="ui-config-grid platform-workspace-details">
           <div><dt>{product} name</dt><dd>{selectedWorkspace.name}</dd></div>
-          <div><dt>Code</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? "Assigned on approval" : "—")}</dd></div>
+          <div><dt>Code</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? "Assigned on approval" : "-")}</dd></div>
           <div><dt>{contactRole} name</dt><dd>{selectedWorkspace.administratorName ?? "Not provided"}</dd></div>
           <div><dt>{contactRole} phone</dt><dd>{selectedWorkspace.administratorPhone ?? "Not provided"}</dd></div>
           <div><dt>Status</dt><dd><StatusBadge status={selectedWorkspace.status} /></dd></div>

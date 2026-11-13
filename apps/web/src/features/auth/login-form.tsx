@@ -84,7 +84,7 @@ export function LoginForm() {
       /></Field>
       {error && <Notice tone="error">{error}</Notice>}
       <Button type="submit" disabled={pending}>
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? "Signing in..." : "Sign in"}
       </Button>
     </form>
   );

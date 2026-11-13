@@ -401,7 +401,6 @@ model FinanceCollectionReference {
   domain                                                 String
   collectionType                                         String                            @map("collection_type")
   edirMeetingId                                          String?                           @map("edir_meeting_id") @db.Uuid
-  equbSessionId                                          String?                           @map("equb_session_id") @db.Uuid
   occurredAt                                             DateTime?                         @map("occurred_at") @db.Timestamptz(6)
   status                                                 String                            @default("OPEN")
   createdAt                                              DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -500,10 +499,33 @@ model EdirWorkspace {
   edirbenefitcaseByEdirWorkspaceId             EdirBenefitCase[]                @relation("EdirBenefitCase_edirWorkspaceId")
   edireventassistanceByEdirWorkspaceId         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceAssignment_edirWorkspaceId")
   edirhistoricalregisterentryByEdirWorkspaceId EdirHistoricalRegisterEntry[]    @relation("EdirHistoricalRegisterEntry_edirWorkspaceId")
+  financialEntries                             EdirFinancialEntry[]
 
   @@unique([tenantId, edirWorkspaceId])
   @@index([tenantId, status], map: "ix_edir_workspace_tenant")
   @@map("workspace")
+  @@schema("edir")
+}
+
+model EdirFinancialEntry {
+  entryId         String        @id @default(dbgenerated("gen_random_uuid()")) @map("entry_id") @db.Uuid
+  tenantId        String        @map("tenant_id") @db.Uuid
+  edirWorkspaceId String        @map("edir_workspace_id") @db.Uuid
+  direction       String        @db.VarChar(10)
+  category        String        @db.VarChar(40)
+  description     String        @db.VarChar(500)
+  amount          Decimal       @db.Decimal(19, 4)
+  occurredAt      DateTime      @map("occurred_at") @db.Timestamptz(6)
+  reference       String?       @db.VarChar(200)
+  paymentMethod   String        @default("CASH") @map("payment_method") @db.VarChar(30)
+  evidenceFileId  String?       @map("evidence_file_id") @db.Uuid
+  recordedByUserId String       @map("recorded_by_user_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  workspace       EdirWorkspace @relation(fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId], onDelete: Cascade)
+  evidenceFile    RecordsFileObject? @relation("EdirFinancialEntry_evidenceFileId", fields: [evidenceFileId], references: [fileId])
+
+  @@index([tenantId, edirWorkspaceId, direction, occurredAt(sort: Desc)], map: "ix_edir_financial_entry_register")
+  @@map("financial_entry")
   @@schema("edir")
 }
 
@@ -1471,7 +1493,6 @@ model EqubSelectionResult {
   selectionResultId                                  String                 @id @default(dbgenerated("gen_random_uuid()")) @map("selection_result_id") @db.Uuid
   tenantId                                           String                 @map("tenant_id") @db.Uuid
   equbCycleId                                        String                 @map("equb_cycle_id") @db.Uuid
-  equbSessionId                                      String?                @map("equb_session_id") @db.Uuid
   selectionMethod                                    String                 @map("selection_method")
   selectedParticipationId                            String                 @map("selected_participation_id") @db.Uuid
   selectedTurnNo                                     Int?                   @map("selected_turn_no")
@@ -1765,6 +1786,7 @@ model RecordsFileObject {
   financepaymentevidenceByFileId            FinancePaymentEvidence[]    @relation("FinancePaymentEvidence_fileId")
   equbsavingrequestByEvidenceFileId         EqubSavingPaymentRequest[]  @relation("EqubSavingPaymentRequest_evidenceFileId")
   edirpaymentrequestByEvidenceFileId        EdirContributionPaymentRequest[] @relation("EdirContributionPaymentRequest_evidenceFileId")
+  edirfinancialentryByEvidenceFileId        EdirFinancialEntry[]             @relation("EdirFinancialEntry_evidenceFileId")
 
   @@unique([tenantId, objectKey])
   @@map("file_object")

@@ -52,7 +52,7 @@ export function TenantSettingsWorkflow({ initial }: { initial: TenantSettings })
                   ? <Input value={value} maxLength={key === "name" ? 200 : 2000} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} disabled={busy !== null} />
                   : <textarea className="ui-control tenant-setting-textarea" rows={3} maxLength={4000} value={value} onChange={event => setValues(current => ({ ...current, [key]: event.target.value }))} disabled={busy !== null} />}
           </Field>
-          <div className="ui-actions"><Button type="button" disabled={busy !== null || value === String(setting.value)} onClick={() => void save(setting)}>{busy === key ? "Saving…" : "Save"}</Button></div>
+          <div className="ui-actions"><Button type="button" disabled={busy !== null || value === String(setting.value)} onClick={() => void save(setting)}>{busy === key ? "Saving..." : "Save"}</Button></div>
         </section>;
       })}</div>
     </SectionCard>;

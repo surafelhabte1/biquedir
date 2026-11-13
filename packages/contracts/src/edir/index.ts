@@ -22,6 +22,22 @@ export interface Membership {
   };
 }
 export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
+export interface Dashboard {
+  activeMembers: number;
+  inactiveMembers: number;
+  familyMembers: number;
+  openObligations: number;
+  outstandingAmount: string;
+  pendingPaymentReviews: number;
+  pendingFamilyRequests: number;
+  openBenefitCases: number;
+  paymentReviewItems: { requestId: string; memberNumber: string; memberName: string; type: string; amount: string; submittedAt: string }[];
+  familyRequestItems: { requestId: string; membershipId: string; memberNumber: string; memberName: string; relatedPersonName: string; relationshipType: string; submittedAt: string }[];
+  benefitCaseItems: { caseId: string; eventId: string | null; membershipId: string; memberNumber: string; memberName: string; subjectName: string; benefitType: string; openedAt: string }[];
+  unpaidObligationItems: { obligationId: string; memberNumber: string; memberName: string; type: string; amount: string; dueDate: string }[];
+  upcomingMeetings: { meetingId: string; title: string; meetingType: string; scheduledAt: string }[];
+  recentMembers: { membershipId: string; memberNumber: string; name: string; role: Membership["role"]; joinedAt: string }[];
+}
 /** Presentation hints only: never substitute for fresh operation authorization. */
 export interface AvailableActions {
   readBylaws: boolean; manageBylaws: boolean;

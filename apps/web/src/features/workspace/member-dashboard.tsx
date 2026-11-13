@@ -1,114 +1,107 @@
 import type { MemberPortalDashboard } from "../../../../../packages/contracts/src/platform/member-portal.ts";
-import { DataTable, EmptyState, PageHeader, SectionCard, StatusBadge, SummaryMetric } from "../../components/ui";
-import { formatDate, money } from "../../components/ui/format";
+import { DataTable, EmptyState, Notice, PageHeader, SectionCard, StatusBadge, SummaryMetric } from "../../components/ui";
+import { formatDate } from "../../components/ui/format";
 
+function money(value: string, currency: string) {
+  return new Intl.NumberFormat("en-ET", { style: "currency", currency }).format(Number(value));
+}
 function edirMoney(value: string) {
-  return money(value, "ETB");
+  const amount = Number(value);
+  return `ETB ${Number.isFinite(amount) ? new Intl.NumberFormat("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount) : value}`;
+}
+function meetingDateTime(value: string) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Addis_Ababa" }).format(date)
+    : "Time unavailable";
 }
 
-function summarizeContributions(contributions: Extract<MemberPortalDashboard, { product: "EDIR" }>["contributions"]) {
-  const byCurrency = new Map<string, {
-    currency: string;
-    obligationCount: number;
-    openCount: number;
-    scheduledAmount: number;
-    paidAmount: number;
-    outstandingAmount: number;
-    nextDueDate: string | null;
-  }>();
-
-  for (const item of contributions ?? []) {
-    const summary = byCurrency.get("ETB") ?? {
-      currency: "ETB",
-      obligationCount: 0,
-      openCount: 0,
-      scheduledAmount: 0,
-      paidAmount: 0,
-      outstandingAmount: 0,
-      nextDueDate: null,
-    };
-    const amount = Number(item.amount) || 0;
-    const paidAmount = Number(item.paidAmount) || 0;
-    const outstandingAmount = Number(item.outstandingAmount) || Math.max(amount - paidAmount, 0);
-    summary.obligationCount += 1;
-    summary.scheduledAmount += amount;
-    summary.paidAmount += paidAmount;
-    summary.outstandingAmount += outstandingAmount;
-    if (outstandingAmount > 0) {
-      summary.openCount += 1;
-      if (!summary.nextDueDate || item.dueDate < summary.nextDueDate) summary.nextDueDate = item.dueDate;
-    }
-    byCurrency.set("ETB", summary);
-  }
-
-  return [...byCurrency.values()].map((summary) => ({
-    ...summary,
-    scheduledAmount: String(summary.scheduledAmount),
-    paidAmount: String(summary.paidAmount),
-    outstandingAmount: String(summary.outstandingAmount),
-  }));
-}
-
-export function MemberDashboard({ dashboard }: { dashboard: MemberPortalDashboard }) {
-  if (dashboard.product === "EDIR") return <EdirMemberOverview dashboard={dashboard} />;
+export function MemberDashboard({ dashboard, tenantId }: { dashboard: MemberPortalDashboard; tenantId: string }) {
+  if (dashboard.product === "EDIR") return <EdirMemberOverview dashboard={dashboard} tenantId={tenantId} />;
   const count = dashboard.participations.length;
-  const current = dashboard.participations.filter((p) => p.status === "ACTIVE").length;
+  const current = dashboard.participations.filter((participation) => participation.status === "ACTIVE").length;
 
-  return <div className="ui-workflow member-dashboard">
-    <PageHeader eyebrow="EQUB" title={`Welcome, ${dashboard.personName}`} />
-    <div className="ui-summary">
-      <SummaryMetric label="Participations" value={count} hint={`${current} active`} tone="blue" />
-      <SummaryMetric label="Contributions" value={dashboard.contributions.length} hint="Scheduled items" tone="green" />
-      <SummaryMetric label="Assigned turns" value={dashboard.participations.filter((i) => i.turnNumber !== null).length} hint="Across cycles" tone="violet" />
+  return <div className="ui-workflow member-dashboard member-dashboard--equb">
+    <PageHeader eyebrow="EQUB MEMBER PORTAL" title={`Welcome, ${dashboard.personName}`} description="Your EQUB participation, contribution schedule, and payout position." />
+    <div className="member-dashboard-metrics">
+      <SummaryMetric label="EQUB participations" value={count.toLocaleString()} hint={`${current.toLocaleString()} active`} />
+      <SummaryMetric label="Contribution records" value={dashboard.contributions.length.toLocaleString()} hint="Scheduled for your cycles" />
+      <SummaryMetric label="Assigned turns" value={dashboard.participations.filter((item) => item.turnNumber !== null).length.toLocaleString()} hint="Across your cycles" />
     </div>
 
-    <SectionCard title="My participations">
-      {dashboard.participations.length ? <DataTable caption="My EQUB participations"><thead><tr><th>Cycle</th><th>Position</th><th>Payout turn</th><th>Status</th></tr></thead><tbody>{dashboard.participations.map((item) => <tr key={`${item.cycleName}-${item.positionNumber}`}><td>{item.cycleName}</td><td>{item.positionNumber}</td><td>{item.turnNumber ?? "Not assigned"}</td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No participations">Your administrator will add you to a cycle.</EmptyState>}
-    </SectionCard>
-    <SectionCard title="My contributions">
-      {dashboard.contributions.length ? <DataTable caption="My EQUB contributions"><thead><tr><th>Cycle</th><th>Due date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{dashboard.contributions.map((item, index) => <tr key={`${item.cycleName}-${item.dueDate}-${index}`}><td>{item.cycleName}</td><td>{item.dueDate ? formatDate(item.dueDate) : "—"}</td><td>{money(item.amount, item.currency)}</td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No contributions yet">Scheduled contributions will appear when your cycle is configured.</EmptyState>}
-    </SectionCard>
+    <div className="member-dashboard-grid">
+      <SectionCard title="My EQUB participations" description="Your current position and assigned payout turn in each cycle.">
+        {dashboard.participations.length ? <DataTable caption="My EQUB participations"><thead><tr><th>Cycle</th><th>Position</th><th>Payout turn</th><th>Status</th></tr></thead><tbody>{dashboard.participations.map((item) => <tr key={`${item.cycleName}-${item.positionNumber}`}><td>{item.cycleName}</td><td>{item.positionNumber}</td><td>{item.turnNumber ?? "Not assigned"}</td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No EQUB participations">Your administrator will add you to a cycle before your participation appears here.</EmptyState>}
+      </SectionCard>
+      <SectionCard title="My contributions" description="Your scheduled cycle contributions and their current status.">
+        {dashboard.contributions.length ? <DataTable caption="My EQUB contributions"><thead><tr><th>Cycle</th><th>Due date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{dashboard.contributions.map((item, index) => <tr key={`${item.cycleName}-${item.dueDate}-${index}`}><td>{item.cycleName}</td><td>{item.dueDate ? formatDate(item.dueDate) : "Not scheduled"}</td><td>{money(item.amount, item.currency)}</td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No contribution schedule">Scheduled contributions will appear when your cycle is configured.</EmptyState>}
+      </SectionCard>
+    </div>
   </div>;
 }
 
-function EdirMemberOverview({ dashboard }: { dashboard: Extract<MemberPortalDashboard, { product: "EDIR" }> }) {
-  const contributionSummary = summarizeContributions(dashboard.contributions ?? []);
-  const activeMemberships = dashboard.memberships.filter((i) => i.status === "ACTIVE").length;
-  const householdMembers = dashboard.memberships.reduce((t, i) => t + i.familyCount, 0);
-  const openBenefits = dashboard.memberships.reduce((t, i) => t + i.openBenefitCases, 0);
-  const openContributions = contributionSummary.reduce((t, i) => t + i.openCount, 0);
-  const outstandingValue = contributionSummary.length === 1
-    ? edirMoney(contributionSummary[0]!.outstandingAmount)
-    : "ETB 0.00";
+function EdirMemberOverview({ dashboard, tenantId }: { dashboard: Extract<MemberPortalDashboard, { product: "EDIR" }>; tenantId: string }) {
+  const hasSeparatedFinancialData = dashboard.otherObligationSummary !== undefined
+    && dashboard.contributions.every((item) => typeof item.obligationType === "string");
+  const otherObligationRecords = hasSeparatedFinancialData
+    ? dashboard.contributions
+      .filter((item) => item.obligationType !== "REGULAR_CONTRIBUTION")
+      .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+      .slice(0, 5)
+    : [];
+  const contributionSummary = hasSeparatedFinancialData ? dashboard.contributionSummary : [];
+  const activeMemberships = dashboard.memberships.filter((item) => item.status === "ACTIVE").length;
+  const householdMembers = dashboard.memberships.reduce((total, item) => total + item.familyCount, 0);
+  const openBenefits = dashboard.memberships.reduce((total, item) => total + item.openBenefitCases, 0);
+  const benefitCases = dashboard.memberships.flatMap((membership) => (membership.benefitCases ?? []).map((benefitCase) => ({ ...benefitCase, workspaceName: membership.workspaceName })));
+  const benefitDetailsAvailable = dashboard.memberships.every((membership) => Array.isArray(membership.benefitCases));
+  const openContributions = contributionSummary.reduce((total, item) => total + item.openCount, 0);
+  const nextDueDate = contributionSummary.map((item) => item.nextDueDate).filter((value): value is string => !!value).sort()[0];
+  const outstandingAmount = contributionSummary.reduce((total, item) => total + (Number(item.outstandingAmount) || 0), 0);
+  const paidAmount = contributionSummary.reduce((total, item) => total + (Number(item.paidAmount) || 0), 0);
+  const scheduledAmount = contributionSummary.reduce((total, item) => total + (Number(item.scheduledAmount) || 0), 0);
+  const openOtherObligations = dashboard.otherObligationSummary?.openCount ?? 0;
+  const otherObligationBalance = dashboard.otherObligationSummary?.outstandingAmount ?? "0";
 
-  return <div className="ui-workflow member-dashboard">
-    <PageHeader eyebrow="EDIR" title={`Welcome, ${dashboard.personName}`} />
-    <div className="ui-summary">
-      <SummaryMetric label="Active memberships" value={activeMemberships} hint={`${dashboard.memberships.length} total`} tone="blue" />
-      <SummaryMetric label="Household" value={householdMembers} tone="violet" />
-      <SummaryMetric label="Open benefit cases" value={openBenefits} tone="amber" />
-      <SummaryMetric label="Unpaid balance" value={outstandingValue} hint={`${openContributions} unpaid`} tone={openContributions ? "amber" : "blue"} />
+  return <div className="demo-dashboard member-dashboard member-dashboard--edir">
+    {!hasSeparatedFinancialData && <Notice tone="error">Contribution and obligation totals are unavailable from the running API. Restart the API server and refresh this page.</Notice>}
+    <section className="member-dashboard-metrics" aria-label="My EDIR summary">
+      <article className="member-dashboard-metric member-dashboard-metric--blue"><span>Active memberships</span><strong>{activeMemberships.toLocaleString()}</strong><small>of {dashboard.memberships.length.toLocaleString()} total</small></article>
+      <article className="member-dashboard-metric member-dashboard-metric--violet"><span>Household members</span><strong>{householdMembers.toLocaleString()}</strong><small>Across your EDIR memberships</small></article>
+      <article className={`member-dashboard-metric ${openContributions ? "member-dashboard-metric--amber" : "member-dashboard-metric--blue"}`}><span>Unpaid contributions</span><strong>{edirMoney(String(outstandingAmount))}</strong><small>{openContributions.toLocaleString()} unpaid contribution{openContributions === 1 ? "" : "s"}</small></article>
+      <article className={`member-dashboard-metric ${openOtherObligations ? "member-dashboard-metric--amber" : "member-dashboard-metric--blue"}`}><span>Unpaid obligations</span><strong>{edirMoney(otherObligationBalance)}</strong><small>{openOtherObligations.toLocaleString()} unpaid obligation{openOtherObligations === 1 ? "" : "s"}</small></article>
+    </section>
+
+    <div className="member-dashboard-grid member-dashboard-grid--overview">
+    <SectionCard title="My contribution position" description="Your payment totals and the next scheduled due date.">
+      {contributionSummary.length ? <div className="member-contribution-summary">
+        <div><span>Total scheduled</span><strong>{edirMoney(String(scheduledAmount))}</strong></div>
+        <div><span>Paid to date</span><strong>{edirMoney(String(paidAmount))}</strong></div>
+        <div><span>Unpaid balance</span><strong>{edirMoney(String(outstandingAmount))}</strong></div>
+        {nextDueDate && <div className="member-contribution-next"><span>Next due date</span><strong>{formatDate(nextDueDate)}</strong></div>}
+      </div> : <EmptyState title="No contribution obligations">Recorded contribution obligations will appear here.</EmptyState>}
+    </SectionCard>
+
+    <SectionCard title="Open cases" description="Cases associated with your EDIR memberships.">
+      {openBenefits === 0 ? <EmptyState title="No open benefit cases">Any open benefit cases will appear here.</EmptyState> : !benefitDetailsAvailable ? <p className="ui-muted">Case details are unavailable from the running API. Restart the API server and refresh this page.</p> : <ul className="member-benefit-list">{benefitCases.map((benefitCase) => {
+        const href = `/workspace/${encodeURIComponent(tenantId)}/edir/benefits${benefitCase.eventId ? `?focusEvent=${encodeURIComponent(benefitCase.eventId)}` : ""}`;
+        return <li key={benefitCase.caseId}><a href={href}>
+          <span className="member-benefit-count" aria-hidden="true">↗</span>
+          <span><strong>{benefitCase.subjectName}</strong><small>{benefitCase.workspaceName}  -  {benefitCase.benefitType.replaceAll("_", " ").toLowerCase()}  -  Opened {formatDate(benefitCase.openedAt)}</small></span>
+        </a></li>;
+      })}</ul>}
+    </SectionCard>
+
+    <SectionCard title="Upcoming meetings" description="Scheduled meetings you are invited to attend.">
+      {dashboard.upcomingMeetings.length ? <ul className="member-upcoming-meetings">{dashboard.upcomingMeetings.map((meeting) => <li key={meeting.meetingId}><a href={`/workspace/${encodeURIComponent(tenantId)}/edir/governance?focusMeeting=${encodeURIComponent(meeting.meetingId)}`}>
+        <span className="member-meeting-date" aria-hidden="true">{new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "Africa/Addis_Ababa" }).format(new Date(meeting.scheduledAt))}</span>
+        <span className="member-meeting-info"><strong>{meeting.title}</strong><small>{meeting.workspaceName}  -  {meeting.meetingType.replaceAll("_", " ").toLowerCase()}</small><small>{meetingDateTime(meeting.scheduledAt)}{meeting.location ? `  -  ${meeting.location}` : ""}</small></span>
+      </a></li>)}</ul> : <EmptyState title="No upcoming meetings">Invited meetings will appear here when they are scheduled.</EmptyState>}
+    </SectionCard>
     </div>
 
-    <SectionCard title="Contribution position">
-      {contributionSummary.length ? <dl className="ui-config-grid">
-        {contributionSummary.map((item) => <div key={item.currency}>
-          <dt>Outstanding</dt>
-          <dd>{edirMoney(item.outstandingAmount)} · {item.openCount} unpaid</dd>
-        </div>)}
-      </dl> : <EmptyState title="No contribution obligations">Recorded obligations will appear here.</EmptyState>}
-    </SectionCard>
-
-    <SectionCard title="Benefit cases">
-      {openBenefits ? <ul className="ui-list">{dashboard.memberships.filter((i) => i.openBenefitCases > 0).map((i) => <li key={i.workspaceName}><strong>{i.workspaceName}</strong> — {i.openBenefitCases} open</li>)}</ul> : <EmptyState title="No open benefit cases" />}
-    </SectionCard>
-
-    <SectionCard title="My memberships">
-      {dashboard.memberships.length ? <DataTable caption="My EDIR memberships"><thead><tr><th>EDIR</th><th>Index</th><th>Joined</th><th>Household</th><th>Status</th></tr></thead><tbody>{dashboard.memberships.map((m) => <tr key={`${m.workspaceName}-${m.memberNumber}`}><td><strong>{m.workspaceName}</strong></td><td>{m.memberNumber}</td><td>{formatDate(m.joinedAt)}</td><td>{m.familyCount}</td><td><StatusBadge status={m.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No memberships" />}
-    </SectionCard>
-
-    <SectionCard title="Contribution obligations">
-      {dashboard.contributions.length ? <DataTable caption="EDIR contributions"><thead><tr><th>EDIR</th><th>Due date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{dashboard.contributions.map((item, index) => <tr key={`${item.workspaceName}-${item.dueDate}-${index}`}><td>{item.workspaceName}</td><td>{formatDate(item.dueDate)}</td><td>{edirMoney(item.amount)}</td><td><StatusBadge status={Number(item.outstandingAmount) > 0 ? "SETUP" : "ACTIVE"} label={Number(item.outstandingAmount) > 0 ? "Unpaid" : "Paid"} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No obligations yet" />}
-    </SectionCard>
+    {otherObligationRecords.length > 0 && <SectionCard title="My one-time obligations" description="Financial obligations such as penalties, donations, and event-related payments.">
+      <DataTable caption="My other EDIR obligations"><thead><tr><th>EDIR</th><th>Obligation</th><th>Due date</th><th>Amount (ETB)</th><th>Payment status</th></tr></thead><tbody>{otherObligationRecords.map((item, index) => <tr key={`${item.workspaceName}-${item.dueDate}-${index}`}><td>{item.workspaceName}</td><td>{item.obligationType?.replaceAll("_", " ").toLowerCase()}</td><td>{formatDate(item.dueDate)}</td><td>{edirMoney(item.amount)}</td><td><StatusBadge status={Number(item.outstandingAmount) > 0 ? "SETUP" : "ACTIVE"} label={Number(item.outstandingAmount) > 0 ? "Unpaid" : "Paid"} /></td></tr>)}</tbody></DataTable>
+    </SectionCard>}
   </div>;
 }

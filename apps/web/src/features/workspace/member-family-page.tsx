@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { EdirMemberFamilyPage as FamilyPageData } from "../../../../../packages/contracts/src/platform/member-portal.ts";
-import { Button, DataTable, DirectorySearchBar, EmptyState, Field, Input, Notice, Pagination, SectionCard, Select, StatusBadge } from "../../components/ui";
+import { Button, DataTable, DirectorySearchBar, EmptyState, Field, Input, Notice, Pagination, Select, StatusBadge } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 
@@ -32,11 +32,22 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const familyRows = data.memberships.flatMap((membership) => membership.familyMembers.map((familyMember) => ({
-    ...familyMember,
-    workspaceName: membership.workspaceName,
-    memberNumber: membership.memberNumber,
-  })));
+  const familyRows = data.memberships.flatMap((membership) => [
+    ...membership.familyMembers.map((familyMember) => ({
+      ...familyMember,
+      workspaceName: membership.workspaceName,
+      memberNumber: membership.memberNumber,
+    })),
+    ...membership.requests.map((request) => ({
+      relationshipId: request.requestId,
+      name: request.relatedPersonName,
+      relationshipType: request.relationshipType,
+      effectiveFrom: request.effectiveFrom,
+      status: request.status,
+      workspaceName: membership.workspaceName,
+      memberNumber: membership.memberNumber,
+    })),
+  ]);
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const matchingFamilyRows = familyRows.filter((row) =>
     !normalizedSearch
@@ -110,7 +121,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
         <DirectorySearchBar value={search} onChange={(value) => { setSearch(value); setCurrentPage(1); }} placeholder="Search family members" />
         <Button type="button" onClick={() => { setError(""); setDialogOpen(true); }}>Add family member</Button>
       </div>
-      {visibleFamilyRows.length ? <DataTable caption="Family members">
+      {visibleFamilyRows.length ? <DataTable caption="Family members and pending requests">
         <thead><tr><th>EDIR</th><th>Family member</th><th>Relationship</th><th>Effective from</th><th>Status</th></tr></thead>
         <tbody>{visibleFamilyRows.map((row) => <tr key={row.relationshipId}>
           <td>{row.workspaceName}<small className="member-family-index">Index {row.memberNumber}</small></td>
@@ -124,27 +135,11 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
       </EmptyState>}
       {matchingFamilyRows.length > 0 && <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={matchingFamilyRows.length} pageSize={pageSize} pageSizeOptions={[5, 10, 20, 50]} onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} />}
 
-      <SectionCard title="My family requests" description="Track the review status of requests sent to your EDIR administrator.">
-        {data.memberships.some((membership) => membership.requests.length > 0) ? data.memberships.map((membership) => membership.requests.length > 0 && <section className="member-family-membership" key={membership.membershipId}>
-          <h3>{membership.workspaceName}<span>Index {membership.memberNumber}</span></h3>
-          <DataTable caption={`${membership.workspaceName} family requests`}>
-            <thead><tr><th>Name</th><th>Relationship</th><th>Submitted</th><th>Status</th><th>Review note</th></tr></thead>
-            <tbody>{membership.requests.map((request) => <tr key={request.requestId}>
-              <td>{request.relatedPersonName}</td>
-              <td>{relationshipTypes.find(([value]) => value === request.relationshipType)?.[1] ?? request.relationshipType}</td>
-              <td>{formatDate(request.submittedAt)}</td>
-              <td><StatusBadge status={request.status} /></td>
-              <td>{request.reviewNote || "—"}</td>
-            </tr>)}</tbody>
-          </DataTable>
-        </section>) : <EmptyState title="No family requests">Requests you submit will appear here.</EmptyState>}
-      </SectionCard>
-
       {dialogOpen && <Dialog title="Request family members" description="Submit one or more requests to your EDIR administrator. Approved relationships are added to your family register." size="wide" busy={busy} onClose={() => setDialogOpen(false)}>
         <form className="member-family-request-form" noValidate onSubmit={(event) => void submit(event)}>
           {data.memberships.length > 1 && <Field id="member-family-membership" label="EDIR membership" required>
             <Select value={membershipId} onChange={(event) => setMembershipId(event.target.value)} disabled={busy}>
-              {data.memberships.map((membership) => <option key={membership.membershipId} value={membership.membershipId}>{membership.workspaceName} · Index {membership.memberNumber}</option>)}
+              {data.memberships.map((membership) => <option key={membership.membershipId} value={membership.membershipId}>{membership.workspaceName}  -  Index {membership.memberNumber}</option>)}
             </Select>
           </Field>}
           <div className="member-family-request-rows">

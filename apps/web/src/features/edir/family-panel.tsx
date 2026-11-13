@@ -12,8 +12,9 @@ import {
   StatusBadge,
   Pagination,
 } from "../../components/ui";
-import { formErrors } from "../../components/ui/forms";
+import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
+import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { edirAction } from "./actions";
 import { personName } from "./workflow-state";
 import type {
@@ -23,12 +24,11 @@ import type {
 type FamilyDraft = {
   key: string;
   name: string;
-  /** Optional: when it resolves to an account, the relationship links to it. */
-  phone: string;
   relationshipType: string;
   effectiveFrom: string;
   error: string;
 };
+type CustomSupportType = { id: string; name: string; amount: string };
 const types = {
   SPOUSE: "Spouse",
   CHILD: "Child",
@@ -42,6 +42,7 @@ export function FamilyPanel({
   workspace,
   membership,
   actions,
+  focusRequestId,
   onBusyChange,
   onFamilyCountChange,
 }: {
@@ -49,6 +50,7 @@ export function FamilyPanel({
   workspace: EdirContracts.Workspace;
   membership: EdirContracts.Membership;
   actions: EdirContracts.AvailableActions;
+  focusRequestId?: string;
   onBusyChange: (busy: boolean) => void;
   onFamilyCountChange: (count: number) => void;
 }) {
@@ -59,6 +61,7 @@ export function FamilyPanel({
   const [person, setPerson] = useState<PersonCandidate | null>(null),
     [cursor, setCursor] = useState<string | undefined>();
   const [drafts, setDrafts] = useState<FamilyDraft[]>([]);
+  const [customSupportTypes, setCustomSupportTypes] = useState<CustomSupportType[]>([]);
   const [familyTablePage, setFamilyTablePage] = useState(1);
   const [familyPageSize, setFamilyPageSize] = useState(10);
   const [relationshipType, setRelationshipType] = useState("SPOUSE");
@@ -73,6 +76,25 @@ export function FamilyPanel({
   const [revision, setRevision] = useState(0);
   const lock = useRef(false),
     today = new Date().toISOString().slice(0, 10);
+  useEffect(() => {
+    let current = true;
+    void edirAction(tenantId, "financialAmountSettings", workspace.workspaceId, undefined)
+      .then((result) => {
+        if (current && result.ok) {
+          const settings = result.value as { customSupportAmounts?: CustomSupportType[] };
+          setCustomSupportTypes(settings.customSupportAmounts ?? []);
+        }
+      })
+      .catch(() => { if (current) setCustomSupportTypes([]); });
+    return () => { current = false; };
+  }, [tenantId, workspace.workspaceId]);
+  const relationshipLabel = (type: string) => {
+    if (type.startsWith("CUSTOM_SUPPORT:")) {
+      const custom = customSupportTypes.find((item) => item.id === type.slice("CUSTOM_SUPPORT:".length));
+      return custom?.name ?? "Custom relationship";
+    }
+    return label(type);
+  };
   useEffect(() => {
     let current = true;
     if (!actions.readFamily) return;
@@ -121,6 +143,11 @@ export function FamilyPanel({
     cursor,
     revision,
   ]);
+  useEffect(() => {
+    if (!focusRequestId || !requests?.requests.some((request) => request.requestId === focusRequestId && request.status === "PENDING")) return;
+    const frame = window.requestAnimationFrame(() => document.querySelector(`[data-family-request-id="${CSS.escape(focusRequestId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusRequestId, requests]);
   function back() {
     setMode("list");
     setError("");
@@ -139,6 +166,15 @@ export function FamilyPanel({
     detailMode: "detail" | "end" = "detail",
   ) {
     if (lock.current) return;
+    if (operation === "familyStatus") {
+      const parsed = EdirValidation.FamilyStatus.safeParse(body);
+      if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
+      body = parsed.data;
+    } else if (operation === "familyRequestDecision") {
+      const parsed = EdirValidation.FamilyRelationshipRequestDecision.safeParse(body);
+      if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
+      body = parsed.data;
+    }
     lock.current = true;
     setBusy(true);
     onBusyChange(true);
@@ -198,7 +234,6 @@ export function FamilyPanel({
     return {
       key: crypto.randomUUID(),
       name: "",
-      phone: "",
       relationshipType: "SPOUSE",
       effectiveFrom: today,
       error: "",
@@ -210,11 +245,15 @@ export function FamilyPanel({
   async function saveDrafts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (lock.current || !drafts.length) return;
-    const hasInvalid = drafts.some((draft) => draft.name.trim().length < 2 || !draft.effectiveFrom);
-    if (hasInvalid) {
+    const results = new Map(drafts.map((draft) => [draft.key, EdirValidation.FamilyCreate.safeParse({
+      relatedPersonName: draft.name.trim(),
+      relationshipType: draft.relationshipType,
+      effectiveFrom: draft.effectiveFrom,
+    })]));
+    if (drafts.some((draft) => !results.get(draft.key)!.success)) {
       setDrafts((current) => current.map((draft) => {
-        if (draft.name.trim().length >= 2 && draft.effectiveFrom) return { ...draft, error: "" };
-        return { ...draft, error: draft.name.trim().length < 2 ? "Enter the family member's name." : "Choose an effective date." };
+        const result = results.get(draft.key)!;
+        return result.success ? { ...draft, error: "" } : { ...draft, error: validationMessage(result.error.issues) };
       }));
       return;
     }
@@ -226,34 +265,11 @@ export function FamilyPanel({
     let failures = 0;
     try {
       for (const draft of drafts) {
-        let relatedUserId: string | undefined;
-        if (draft.phone.trim()) {
-          const resolved = await fetch(
-            `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/edir`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ phone: draft.phone.trim() }),
-            },
-          );
-          const body = await resolved.json().catch(() => null);
-          if (!resolved.ok) {
-            failures += 1;
-            updateDraft(draft.key, { error: body?.message ?? "We couldn't check that number." });
-            continue;
-          }
-          if (body.status !== "NEW") relatedUserId = body.user.userId;
-        }
+        const parsed = results.get(draft.key);
+        if (!parsed?.success) continue;
         const result = await edirAction(tenantId, "familyCreate", workspace.workspaceId, {
           membershipId: membership.membershipId,
-          body: {
-            // An account when the number found one, otherwise the written name.
-            ...(relatedUserId
-              ? { relatedUserId }
-              : { relatedPersonName: draft.name.trim() }),
-            relationshipType: draft.relationshipType,
-            effectiveFrom: draft.effectiveFrom,
-          },
+          body: parsed.data,
         });
         if (result.ok) completed.add(draft.key);
         else {
@@ -302,9 +318,9 @@ export function FamilyPanel({
               <DataTable caption="Pending family relationship requests">
                 <thead><tr><th>Name</th><th>Relationship</th><th>Effective from</th><th>Submitted</th><th>Review</th></tr></thead>
                 <tbody>{requests.requests.filter((request) => request.status === "PENDING").map((request) => (
-                  <tr key={request.requestId}>
+                  <tr key={request.requestId} data-family-request-id={request.requestId} className={request.requestId === focusRequestId ? "ui-family-request-focused" : undefined}>
                     <td>{request.relatedPersonName}</td>
-                    <td>{label(request.relationshipType)}</td>
+                    <td>{relationshipLabel(request.relationshipType)}</td>
                     <td>{formatDate(request.effectiveFrom)}</td>
                     <td>{formatDate(request.submittedAt)}</td>
                     <td><div className="ui-actions">
@@ -339,7 +355,7 @@ export function FamilyPanel({
           {mode === "batch" && (
             <form className="ui-family-entry" noValidate onSubmit={saveDrafts}>
               <DataTable caption="New family relationships">
-                <thead><tr><th>Full name</th><th>Phone number</th><th>Relationship</th><th>Effective from</th></tr></thead>
+                <thead><tr><th>Name</th><th>Relationship</th><th>Effective from</th></tr></thead>
                 <tbody>
                   {drafts.map((draft, index) => (
                     <tr key={draft.key}>
@@ -353,27 +369,17 @@ export function FamilyPanel({
                               const name = event.target.value;
                               updateDraft(draft.key, { name, error: "" });
                             }}
-                            placeholder="Dawit Bekele Tadesse"
+                            placeholder="Enter a person's name"
                             maxLength={200}
                             disabled={busy}
                           />
                           {draft.error && <p className="ui-field-error" role="alert">{draft.error}</p>}
                         </div>
                       </td>
-                      <td data-label="Phone number">
-                        <Input
-                          aria-label={`Phone number for row ${index + 1}`}
-                          type="tel"
-                          value={draft.phone}
-                          onChange={(event) => updateDraft(draft.key, { phone: event.target.value, error: "" })}
-                          placeholder="Optional"
-                          maxLength={64}
-                          disabled={busy}
-                        />
-                      </td>
                       <td data-label="Relationship">
                         <Select aria-label={`Relationship type for row ${index + 1}`} value={draft.relationshipType} onChange={(event) => updateDraft(draft.key, { relationshipType: event.target.value })} disabled={busy}>
                           {Object.entries(types).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                          {customSupportTypes.map((item) => <option key={item.id} value={`CUSTOM_SUPPORT:${item.id}`}>{item.name}</option>)}
                         </Select>
                       </td>
                       <td data-label="Effective from"><Input aria-label={`Effective date for row ${index + 1}`} type="date" required max={today} value={draft.effectiveFrom} onChange={(event) => updateDraft(draft.key, { effectiveFrom: event.target.value })} disabled={busy} /></td>
@@ -432,7 +438,7 @@ export function FamilyPanel({
                         }}
                       >
                         <td data-label="Related person">{personName(row.person)}</td>
-                        <td data-label="Relationship">{label(row.relationshipType)}</td>
+                        <td data-label="Relationship">{relationshipLabel(row.relationshipType)}</td>
                         <td data-label="Recorded period">{formatDate(row.effectiveFrom)}<span className="ui-family-date-end">{row.effectiveTo ? ` to ${formatDate(row.effectiveTo)}` : " to present"}</span></td>
                         <td data-label="Status" onClick={(event) => event.stopPropagation()}>
                           {row.status === "ENDED" ? (
@@ -507,12 +513,20 @@ export function FamilyPanel({
           noValidate
           onSubmit={(e) => {
             const f = validate(e);
-            if (f)
-              void run("familyCreate", undefined, {
-                relatedUserId: person.userId,
-                relationshipType: f.get("relationshipType"),
-                effectiveFrom: f.get("effectiveFrom"),
-              });
+            if (!f) return;
+            const parsed = EdirValidation.FamilyCreate.safeParse({
+              relatedUserId: person.userId,
+              relationshipType: f.get("relationshipType"),
+              effectiveFrom: f.get("effectiveFrom"),
+            });
+            if (!parsed.success) {
+              setErrors(validationFieldErrors(parsed.error.issues, {
+                relationshipType: "family-type",
+                effectiveFrom: "family-from",
+              }));
+              return;
+            }
+            void run("familyCreate", undefined, parsed.data);
           }}
         >
           {continuing && (
@@ -530,6 +544,7 @@ export function FamilyPanel({
                   {text}
                 </option>
               ))}
+              {customSupportTypes.map((item) => <option key={item.id} value={`CUSTOM_SUPPORT:${item.id}`}>{item.name}</option>)}
             </Select>
           </Field>
           <Field required
@@ -565,7 +580,7 @@ export function FamilyPanel({
       {(mode === "detail" || mode === "end") && detail && (
         <>
           <h4>
-            {personName(detail.person)} — {label(detail.relationshipType)}
+            {personName(detail.person)} - {relationshipLabel(detail.relationshipType)}
           </h4>
           <dl className="ui-config-grid">
             <div>
@@ -593,7 +608,7 @@ export function FamilyPanel({
               <li key={index}>
                 {h.status === "ACTIVE" ? "Established" : "Ended"}:{" "}
                 {formatDate(h.effectiveFrom)}
-                {h.effectiveTo && ` – ${formatDate(h.effectiveTo)}`} · Recorded{" "}
+                {h.effectiveTo && ` - ${formatDate(h.effectiveTo)}`}  -  Recorded{" "}
                 {formatDate(h.recordedAt)}
               </li>
             ))}
@@ -603,10 +618,15 @@ export function FamilyPanel({
               noValidate
               onSubmit={(e) => {
                 const f = validate(e);
-                if (f)
-                  void run("familyEnd", detail.relationshipId, {
-                    effectiveTo: f.get("effectiveTo"),
-                  });
+                if (!f) return;
+                const parsed = EdirValidation.FamilyEnd.safeParse({
+                  effectiveTo: f.get("effectiveTo"),
+                });
+                if (!parsed.success) {
+                  setErrors(validationFieldErrors(parsed.error.issues, { effectiveTo: "family-to" }));
+                  return;
+                }
+                void run("familyEnd", detail.relationshipId, parsed.data);
               }}
             >
               <p className="ui-help">

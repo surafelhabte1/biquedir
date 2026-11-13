@@ -17,7 +17,7 @@ export default async function MembersPage({
   searchParams,
 }: {
   params: Promise<{ tenantId: string; product: string }>;
-  searchParams: Promise<{ edir?: string; after?: string }>;
+  searchParams: Promise<{ edir?: string; after?: string; focusMembership?: string; focusFamilyRequest?: string }>;
 }) {
   const { tenantId, product } = await params;
   if (product !== "edir") notFound();
@@ -53,6 +53,8 @@ export default async function MembersPage({
         workspaceId={result.value.workspaceId ?? workspaceId}
         view="members"
         after={typeof query.after === "string" ? query.after : undefined}
+        focusMembershipId={typeof query.focusMembership === "string" ? query.focusMembership : undefined}
+        focusFamilyRequestId={typeof query.focusFamilyRequest === "string" ? query.focusFamilyRequest : undefined}
       />
     </ContextLanding>
   );

@@ -2,10 +2,10 @@ import { SectionCard } from "../../components/ui";
 import { DemoActivityFeed, DemoBadge, DemoBars, DemoMetric } from "../dashboard/demo-widgets";
 
 const tenants = [
-  { name: "Abay Community Association", code: "ABA-0148", products: "EDIR · EQUB", plan: "Growth", status: "Active", tone: "success" as const },
+  { name: "Abay Community Association", code: "ABA-0148", products: "EDIR  -  EQUB", plan: "Growth", status: "Active", tone: "success" as const },
   { name: "Selam Mutual Society", code: "SMS-0137", products: "EDIR", plan: "Standard", status: "Active", tone: "success" as const },
   { name: "Hidar Equb Cooperative", code: "HEC-0162", products: "EQUB", plan: "Standard", status: "Review", tone: "warning" as const },
-  { name: "Unity Neighborhood Group", code: "UNG-0164", products: "EDIR · EQUB", plan: "Growth", status: "Onboarding", tone: "neutral" as const },
+  { name: "Unity Neighborhood Group", code: "UNG-0164", products: "EDIR  -  EQUB", plan: "Growth", status: "Onboarding", tone: "neutral" as const },
 ];
 
 export function PlatformOverview() {
@@ -25,8 +25,8 @@ export function PlatformOverview() {
         </SectionCard>
         <SectionCard title="Service health" description="Provider and platform connection status.">
           <ul className="demo-service-list">
-            <li><span className="demo-service-mark">SMS</span><span><strong>SMS delivery</strong><small>Primary provider · 99.8% delivery</small></span><DemoBadge tone="success">Operational</DemoBadge></li>
-            <li><span className="demo-service-mark">PAY</span><span><strong>Payment references</strong><small>Reconciliation gateway · 99.9% uptime</small></span><DemoBadge tone="success">Operational</DemoBadge></li>
+            <li><span className="demo-service-mark">SMS</span><span><strong>SMS delivery</strong><small>Primary provider  -  99.8% delivery</small></span><DemoBadge tone="success">Operational</DemoBadge></li>
+            <li><span className="demo-service-mark">PAY</span><span><strong>Payment references</strong><small>Reconciliation gateway  -  99.9% uptime</small></span><DemoBadge tone="success">Operational</DemoBadge></li>
             <li><span className="demo-service-mark">PUSH</span><span><strong>Push notifications</strong><small>2 queues need attention</small></span><DemoBadge tone="warning">Degraded</DemoBadge></li>
           </ul>
         </SectionCard>
@@ -44,10 +44,10 @@ export function PlatformOverview() {
       </div>
       <SectionCard title="Recent platform activity" description="Latest administrative and audit events.">
         <DemoActivityFeed items={[
-          { title: "Tenant approved", detail: "Mekdes Community Equb · EDIR and EQUB enabled", time: "12 min ago", tone: "green" },
-          { title: "Package updated", detail: "Growth package · entitlements revised by Platform Admin", time: "48 min ago", tone: "violet" },
-          { title: "Support access expired", detail: "Case SUP-2408 · temporary tenant access closed", time: "2 hours ago", tone: "amber" },
-          { title: "Provider status changed", detail: "Push notifications · delivery delay detected", time: "3 hours ago", tone: "blue" },
+          { title: "Tenant approved", detail: "Mekdes Community Equb  -  EDIR and EQUB enabled", time: "12 min ago", tone: "green" },
+          { title: "Package updated", detail: "Growth package  -  entitlements revised by Platform Admin", time: "48 min ago", tone: "violet" },
+          { title: "Support access expired", detail: "Case SUP-2408  -  temporary tenant access closed", time: "2 hours ago", tone: "amber" },
+          { title: "Provider status changed", detail: "Push notifications  -  delivery delay detected", time: "3 hours ago", tone: "blue" },
         ]} />
       </SectionCard>
     </div>

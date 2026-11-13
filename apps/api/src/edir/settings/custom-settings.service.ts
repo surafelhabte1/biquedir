@@ -50,7 +50,7 @@ export class EdirCustomSettingsService {
   create(headers: Headers, tenant: string, workspace: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_RULES_CONFIGURE", workspace, async (tx, actor, tenantId, now) => {
       const parsed = EdirValidation.CustomSetting.safeParse(body);
-      if (!parsed.success) throw new BadRequestException("Enter a rule number using Latin or Amharic letters, numbers, and optional hyphens (up to 32 characters), a name (2–160 characters), and a value (up to 5,000 characters). Description is optional.");
+      if (!parsed.success) throw new BadRequestException("Enter a rule number using Latin or Amharic letters, numbers, and optional hyphens (up to 32 characters), a name (2-160 characters), and a value (up to 5,000 characters). Description is optional.");
       await ownedWorkspace(tx, tenantId, workspace);
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
       const row = await tx.edirCustomSetting.create({ data: {
