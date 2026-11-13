@@ -247,8 +247,8 @@ export function EdirWorkflow({
         && (memberStatusFilter === "ALL" || member.status === memberStatusFilter);
     });
     return (
-      <>
-        {!preview && <div className="platform-management-toolbar">
+      <SectionCard>
+        {!preview && <div className="edir-members-directory-toolbar">
           <DirectoryToolbar
             search={memberSearch}
             onSearchChange={(value) => { setMemberSearch(value); setMemberTablePage(1); }}
@@ -263,8 +263,8 @@ export function EdirWorkflow({
             }]}
             onClearFilters={() => setMemberStatusFilter("ALL")}
             idPrefix="edir-member-directory"
+            action={canAdd && <Button onClick={() => setModal("member")} disabled={refreshing || busy}>Add member</Button>}
           />
-          {canAdd && <Button onClick={() => setModal("member")} disabled={refreshing || busy}>Add member</Button>}
         </div>}
         {filteredRows.length ? <MembersTable
           members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}
@@ -304,7 +304,7 @@ export function EdirWorkflow({
             </div>
           )}
         </div>
-      </>
+      </SectionCard>
     );
   }
   return (
@@ -528,7 +528,7 @@ export function EdirWorkflow({
             detail && (
               <>
                 {actions.updateMembers && !editingMemberDetails && <div className="edir-member-detail-toolbar">
-                  <Button type="button" variant="secondary" aria-label="Edit member information" onClick={() => setEditingMemberDetails(true)}>
+                  <Button type="button" variant="secondary" aria-label="Edit member information" disabled={detail.canEdit === false} onClick={() => setEditingMemberDetails(true)}>
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4"/><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z"/></svg>
                     Edit details
                   </Button>

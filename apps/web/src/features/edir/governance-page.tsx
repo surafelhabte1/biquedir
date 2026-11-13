@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, DataTable, Field, Input, Pagination, Select, Toast } from "../../components/ui";
+import { Button, DataTable, DirectoryToolbar, Field, Input, Pagination, Select, Toast } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { validationMessage } from "../../components/ui/forms";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
@@ -153,8 +153,13 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
     {loadError && <p role="alert" className="ui-alert">Meeting and governance records could not be loaded. Refresh or check your access.</p>}
     {message && !selected && <Toast message={message} tone={messageTone} onDismiss={() => setMessage("")} />}
     <section className="edir-governance-section">
-      <div className="edir-governance-heading"><div><h2>Meetings</h2><p>Schedule EDIR meetings and record member attendance.</p></div>{!memberView && actions.manageMeetings && <Button onClick={() => { setMeetingStep(1); setFormError(""); setMeetingMembers([]); setMeetingMemberSearch(""); setMeetingMemberRole(""); setMeetingMemberPage(1); setDialog("meeting"); }}>Schedule meeting</Button>}</div>
-      <div className="edir-governance-tools"><Input aria-label="Search meetings" placeholder="Search meetings" value={search} onChange={(event) => { setSearch(event.target.value); setMeetingPage(1); }} /></div>
+      <div className="edir-members-directory-toolbar"><DirectoryToolbar
+        search={search}
+        onSearchChange={(value) => { setSearch(value); setMeetingPage(1); }}
+        searchPlaceholder="Search meetings"
+        idPrefix="edir-meeting-directory"
+        action={!memberView && actions.manageMeetings && <Button onClick={() => { setMeetingStep(1); setFormError(""); setMeetingMembers([]); setMeetingMemberSearch(""); setMeetingMemberRole(""); setMeetingMemberPage(1); setDialog("meeting"); }}>Schedule meeting</Button>}
+      /></div>
       <DataTable caption="EDIR meetings"><thead><tr><th>Meeting</th>{memberView && <th>EDIR</th>}<th>Type</th><th>Scheduled</th><th>Status</th></tr></thead><tbody>
         {pageSlice(visibleMeetings, currentMeetingPage).map((meeting) => <tr key={meeting.meetingId} onClick={() => { setSelectedId(meeting.meetingId); setAttendance({}); setAttendanceSearch(""); setAttendanceFilter(""); setAttendanceEntryPage(1); }} className="edir-governance-click-row" tabIndex={0} aria-label={`View details for ${meeting.title}`} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(meeting.meetingId); setAttendance({}); setAttendanceSearch(""); setAttendanceFilter(""); setAttendanceEntryPage(1); } }}><td>{meeting.title}</td>{memberView && <td>{meeting.workspaceName}</td>}<td>{meeting.meetingType.replaceAll("_", " ")}</td><td>{dateLabel(meeting.scheduledAt)}</td><td>{meeting.status}{memberView && meeting.myAttendance ? ` \u00B7 ${attendanceLabel(meeting.myAttendance)}` : ""}</td></tr>)}
         {!visibleMeetings.length && <tr><td colSpan={memberView ? 5 : 4}>No meetings recorded.</td></tr>}
@@ -182,7 +187,7 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
           <Button type="button" variant="secondary" disabled={busy || attendanceHasUnsavedChanges || attendanceMissingCount > 0} onClick={() => void submit("closeMeeting", { meetingId: selected.meetingId })}>Close meeting</Button>
         </>}
       </form>}
-      {!memberView && selected.status === "CLOSED" && <section className="edir-governance-closed-meeting"><p>Attendance is closed. Member attendance can no longer be changed.</p>{actions.manageMeetings && (absentMembers.length > 0 ? <Button type="button" onClick={() => { setPenaltyError(""); setPenaltyMemberPage(1); setDialog("penalty"); }}>Penalize absent members ({absentMembers.length})</Button> : <p>No absent members to penalize.</p>)}</section>}
+      {!memberView && selected.status === "CLOSED" && <section className="edir-governance-closed-meeting">{actions.manageMeetings && (absentMembers.length > 0 ? <Button type="button" onClick={() => { setPenaltyError(""); setPenaltyMemberPage(1); setDialog("penalty"); }}>Penalize absent members ({absentMembers.length})</Button> : <p>No absent members to penalize.</p>)}</section>}
     </div></Dialog>}
 
     {dialog === "meeting" && <Dialog title="Schedule EDIR meeting" description={`Step ${meetingStep} of 2  -  ${meetingStep === 1 ? "Meeting details" : "Invite members"}`} size="wide" className="edir-schedule-meeting-dialog" onClose={() => setDialog(null)} busy={busy}><form className="ui-form" onSubmit={formSubmit("scheduleMeeting", (form) => ({ title: form.get("title"), meetingType: form.get("meetingType"), scheduledAt: form.get("scheduledAt") ? new Date(String(form.get("scheduledAt"))).toISOString() : "", location: form.get("location"), agenda: form.get("agenda"), notifyMembers: form.get("notifyMembers") === "on", membershipIds: meetingMembers }))}>

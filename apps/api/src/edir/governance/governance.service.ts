@@ -95,11 +95,6 @@ export class EdirGovernanceService {
         scheduledAt: meeting.scheduledAt?.toISOString() ?? null,
         location: meeting.location,
         agenda: meeting.agenda,
-        invitedMembers: selectedMembers.map((member) => ({
-          memberNumber: member.memberNumber,
-          memberName: personName(member.userRef),
-          role: member.memberRole,
-        })),
       });
       return { meetingId: meeting.edirMeetingId, status: meeting.status, recipientsQueued, invitedCount: selectedMembers.length };
     });

@@ -7,7 +7,7 @@ import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { DataTable } from "../../components/ui/table";
 import { Pagination } from "../../components/ui/pagination";
-import { SearchField } from "../../components/ui/search-field";
+import { DirectoryToolbar } from "../../components/ui/directory";
 import { validationMessage } from "../../components/ui/forms";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { manageEdirBenefits } from "./benefits-actions";
@@ -60,6 +60,7 @@ export function EdirBenefitsPage({ tenantId, workspaceId, memberView, initial, s
   const [memberSearchLoading, setMemberSearchLoading] = useState(false);
   const [memberSearchError, setMemberSearchError] = useState("");
   const [eventSearch, setEventSearch] = useState("");
+  const [eventFilter, setEventFilter] = useState("ALL");
   const [error, setError] = useState("");
   const [busy, startTransition] = useTransition();
   const selectedMembership = data.memberships.find((item) => item.membershipId === membershipId);
@@ -121,8 +122,15 @@ export function EdirBenefitsPage({ tenantId, workspaceId, memberView, initial, s
   const selectedPanelAssistance = selectedPanelEvent ? (data.eventAssistance ?? []).filter((item) => item.eventId === selectedPanelEvent.eventId) : [];
   const supportAlreadyRecorded = selectedPanelCases.some((item) => item.approval?.decision === "APPROVED");
   const assignableMembers = memberMatches.filter((item) => item.membershipId !== selectedPanelEvent?.membershipId);
-  const filteredEventGroups = eventGroups.filter((group) => `${group.memberName} ${group.memberNumber} ${group.events.map((event) => `${event.subjectName} ${event.description ?? ""}`).join(" ")}`.toLocaleLowerCase().includes(eventSearch.trim().toLocaleLowerCase()));
-  const filteredOpenCases = data.cases.filter((item) => item.status === "OPEN" && `${item.memberName ?? ""} ${item.workspaceName ?? ""} ${item.memberNumber} ${item.subjectName} ${item.benefitType}`.toLocaleLowerCase().includes(eventSearch.trim().toLocaleLowerCase()));
+  const filteredEventGroups = eventGroups.filter((group) => {
+    const matchesSearch = `${group.memberName} ${group.memberNumber} ${group.events.map((event) => `${event.subjectName} ${event.description ?? ""}`).join(" ")}`.toLocaleLowerCase().includes(eventSearch.trim().toLocaleLowerCase());
+    const matchesFilter = eventFilter === "ALL" || (eventFilter === "MULTIPLE" ? group.events.length > 1 : group.events.length === 1);
+    return matchesSearch && matchesFilter;
+  });
+  const filteredOpenCases = data.cases.filter((item) => item.status === "OPEN" && `${item.memberName ?? ""} ${item.workspaceName ?? ""} ${item.memberNumber} ${item.subjectName} ${item.benefitType}`.toLocaleLowerCase().includes(eventSearch.trim().toLocaleLowerCase()) && (eventFilter === "ALL" || item.benefitType === eventFilter));
+  const eventFilterOptions = showOpenCases
+    ? [...new Set(data.cases.filter((item) => item.status === "OPEN").map((item) => item.benefitType))].sort()
+    : ["ONE", "MULTIPLE"];
   const refresh = () => window.location.reload();
   function submitReport(event: FormEvent) {
     event.preventDefault(); setError("");
@@ -178,8 +186,24 @@ export function EdirBenefitsPage({ tenantId, workspaceId, memberView, initial, s
 
   return <main className="edir-finance-page">
     {showOpenCases && <h2 className="edir-open-cases-title">Open benefit cases</h2>}
-    <div className="edir-events-toolbar"><SearchField value={eventSearch} onChange={(value) => { setEventSearch(value); setEventPage(1); }} placeholder={showOpenCases ? "Search by member or person affected" : "Search by member name or number"} />{!memberView && <Button disabled={!data.memberships.length} onClick={() => { setError(""); setDescription(""); setMemberSearch(""); setMemberSelectionPage(1); setMemberMatches(initial.memberships.slice(0, 5)); setMemberMatchCount(initial.memberships.length); setDialog("report"); }}>Record member event</Button>}</div>
-    <section className="edir-finance-section">{showOpenCases ? <><DataTable caption="Open benefit cases"><thead><tr><th>Member</th><th>Member number</th><th>Person affected</th><th>Support type</th><th>Opened</th><th>Status</th></tr></thead><tbody>{pages(filteredOpenCases, eventPage).map((benefitCase) => { const event = benefitCase.eventId ? data.events.find((item) => item.eventId === benefitCase.eventId) : undefined; const key = benefitCase.membershipId ?? event?.membershipId ?? benefitCase.eventId ?? benefitCase.caseId; return <tr key={benefitCase.caseId} aria-selected={selectedPanelEvent?.eventId === benefitCase.eventId} onClick={() => { if (!event) return; setSelectedMemberKey(event.membershipId ?? event.eventId); setSelectedEventRowId(event.eventId); }} onKeyDown={(keyEvent) => { if ((keyEvent.key === "Enter" || keyEvent.key === " ") && event) { keyEvent.preventDefault(); setSelectedMemberKey(event.membershipId ?? event.eventId); setSelectedEventRowId(event.eventId); } }} tabIndex={event ? 0 : undefined} className={event ? "edir-benefit-row" : undefined}><td>{benefitCase.memberName ?? benefitCase.workspaceName ?? "EDIR member"}</td><td>{benefitCase.memberNumber}</td><td>{benefitCase.subjectName}</td><td>{benefitCase.benefitType.replaceAll("_", " ")}</td><td>{new Date(benefitCase.openedAt).toLocaleDateString()}</td><td>{benefitCase.status.replaceAll("_", " ")}</td></tr>; })}{filteredOpenCases.length === 0 && <tr><td colSpan={6}>{eventSearch ? "No open cases match your search." : "No open benefit cases."}</td></tr>}</tbody></DataTable><Pagination currentPage={eventPage} totalPages={Math.max(1, Math.ceil(filteredOpenCases.length / pageSize))} totalItems={filteredOpenCases.length} pageSize={pageSize} onPageChange={setEventPage} onPageSizeChange={(size) => { setPageSize(size); setEventPage(1); }} /></> : <><DataTable caption="EDIR events by member"><thead><tr><th>Member</th><th>Member number</th><th>Family events</th><th>Latest event</th></tr></thead><tbody>{pages(filteredEventGroups, eventPage).map((group) => { const latest = group.events[0]!; return <tr key={group.key} aria-selected={selectedMemberKey === group.key} onClick={() => { setSelectedMemberKey(group.key); setSelectedEventRowId(null); }} onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter" || keyEvent.key === " ") { keyEvent.preventDefault(); setSelectedMemberKey(group.key); setSelectedEventRowId(null); } }} tabIndex={0} className="edir-benefit-row"><td>{group.memberName}</td><td>{group.memberNumber}</td><td>{group.events.length}</td><td>{new Date(latest.reportedAt).toLocaleDateString()}</td></tr>; })}{filteredEventGroups.length === 0 && <tr><td colSpan={4}>{eventSearch ? "No members match your search." : "No death events recorded."}</td></tr>}</tbody></DataTable><Pagination currentPage={eventPage} totalPages={Math.max(1, Math.ceil(filteredEventGroups.length / pageSize))} totalItems={filteredEventGroups.length} pageSize={pageSize} onPageChange={setEventPage} onPageSizeChange={(size) => { setPageSize(size); setEventPage(1); }} /></>}</section>
+    <section className="ui-card edir-events-card">
+      <div className="edir-members-directory-toolbar"><DirectoryToolbar
+        search={eventSearch}
+        onSearchChange={(value) => { setEventSearch(value); setEventPage(1); }}
+        searchPlaceholder={showOpenCases ? "Search by member or person affected" : "Search by member name or number"}
+        filters={[{
+          id: showOpenCases ? "support-type" : "family-event-count",
+          label: showOpenCases ? "Support type" : "Family events",
+          value: eventFilter,
+          onChange: (value) => { setEventFilter(value); setEventPage(1); },
+          allLabel: showOpenCases ? "All support types" : "All event counts",
+          options: eventFilterOptions.map((option) => ({ value: option, label: showOpenCases ? detailLabel(option) : option === "ONE" ? "One event" : "Multiple events" })),
+        }]}
+        idPrefix="edir-events-directory"
+        action={!memberView && <Button disabled={!data.memberships.length} onClick={() => { setError(""); setDescription(""); setMemberSearch(""); setMemberSelectionPage(1); setMemberMatches(initial.memberships.slice(0, 5)); setMemberMatchCount(initial.memberships.length); setDialog("report"); }}>Record member event</Button>}
+      /></div>
+      <section className="edir-finance-section">{showOpenCases ? <><DataTable caption="Open benefit cases"><thead><tr><th>Member</th><th>Member number</th><th>Person affected</th><th>Support type</th><th>Opened</th><th>Status</th></tr></thead><tbody>{pages(filteredOpenCases, eventPage).map((benefitCase) => { const event = benefitCase.eventId ? data.events.find((item) => item.eventId === benefitCase.eventId) : undefined; const key = benefitCase.membershipId ?? event?.membershipId ?? benefitCase.eventId ?? benefitCase.caseId; return <tr key={benefitCase.caseId} aria-selected={selectedPanelEvent?.eventId === benefitCase.eventId} onClick={() => { if (!event) return; setSelectedMemberKey(event.membershipId ?? event.eventId); setSelectedEventRowId(event.eventId); }} onKeyDown={(keyEvent) => { if ((keyEvent.key === "Enter" || keyEvent.key === " ") && event) { keyEvent.preventDefault(); setSelectedMemberKey(event.membershipId ?? event.eventId); setSelectedEventRowId(event.eventId); } }} tabIndex={event ? 0 : undefined} className={event ? "edir-benefit-row" : undefined}><td>{benefitCase.memberName ?? benefitCase.workspaceName ?? "EDIR member"}</td><td>{benefitCase.memberNumber}</td><td>{benefitCase.subjectName}</td><td>{benefitCase.benefitType.replaceAll("_", " ")}</td><td>{new Date(benefitCase.openedAt).toLocaleDateString()}</td><td>{benefitCase.status.replaceAll("_", " ")}</td></tr>; })}{filteredOpenCases.length === 0 && <tr><td colSpan={6}>{eventSearch ? "No open cases match your search." : "No open benefit cases."}</td></tr>}</tbody></DataTable><Pagination currentPage={eventPage} totalPages={Math.max(1, Math.ceil(filteredOpenCases.length / pageSize))} totalItems={filteredOpenCases.length} pageSize={pageSize} onPageChange={setEventPage} onPageSizeChange={(size) => { setPageSize(size); setEventPage(1); }} /></> : <><DataTable caption="EDIR events by member"><thead><tr><th>Member</th><th>Member number</th><th>Family events</th><th>Latest event</th></tr></thead><tbody>{pages(filteredEventGroups, eventPage).map((group) => { const latest = group.events[0]!; return <tr key={group.key} aria-selected={selectedMemberKey === group.key} onClick={() => { setSelectedMemberKey(group.key); setSelectedEventRowId(null); }} onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter" || keyEvent.key === " ") { keyEvent.preventDefault(); setSelectedMemberKey(group.key); setSelectedEventRowId(null); } }} tabIndex={0} className="edir-benefit-row"><td>{group.memberName}</td><td>{group.memberNumber}</td><td>{group.events.length}</td><td>{new Date(latest.reportedAt).toLocaleDateString()}</td></tr>; })}{filteredEventGroups.length === 0 && <tr><td colSpan={4}>{eventSearch ? "No members match your search." : "No death events recorded."}</td></tr>}</tbody></DataTable><Pagination currentPage={eventPage} totalPages={Math.max(1, Math.ceil(filteredEventGroups.length / pageSize))} totalItems={filteredEventGroups.length} pageSize={pageSize} onPageChange={setEventPage} onPageSizeChange={(size) => { setPageSize(size); setEventPage(1); }} /></>}</section>
+    </section>
     {selectedGroup && <Dialog title={selectedGroup.memberName} description={`${selectedGroup.memberNumber} - ${selectedGroup.events.length} family event${selectedGroup.events.length === 1 ? "" : "s"}`} placement="right" size="wide" onClose={() => { setSelectedMemberKey(null); setSelectedEventRowId(null); }}>
       {selectedPanelEvent && <>
         <section className="edir-selected-event-detail">
