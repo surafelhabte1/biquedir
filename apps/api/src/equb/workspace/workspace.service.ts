@@ -17,6 +17,11 @@ import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import { OFFICER_ROLES, setOfficerRole } from "../../platform/roles/officer-roles.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
+  currentEqubFinancialAmountSettings,
+  applyEqubSettingsSection,
+  deleteEqubCustomAmount,
+} from "./equb-settings.service.js";
+import {
   AuthenticationRequiredError,
   resolveAuthorizedRequest,
   resolveAuthenticatedTenantRequest,
@@ -2390,7 +2395,6 @@ export class EqubWorkspaceService {
     return rows.map((row) => {
       const reason: EqubContracts.DrawExclusionReason | undefined = row.hasReceived ? "ALREADY_WON"
         : !EqubValidation.positionSharesComplete(Number(row.weight)) ? "SHARES_INCOMPLETE"
-        // No saving record means nothing shows the position paid, so it cannot pass as paid.
         : row.billedItems === 0 ? "NOT_BILLED"
         : Number(row.outstanding) > 0 ? "UNPAID"
         : undefined;
@@ -3768,6 +3772,76 @@ export class EqubWorkspaceService {
         WHERE buy_request_id = ${requestId}::uuid AND tenant_id = ${tenant}::uuid AND status = 'PENDING'
       `;
       return { ok: true };
+    });
+  }
+
+  // ============================================================================
+  // WORKSPACE SETTINGS
+  // ============================================================================
+
+  async getFinancialAmountSettings(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(headers, tenantId, "EQUB_WORKSPACE_READ", workspaceId, async (tx, tenant) => {
+      const row = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId } });
+      if (!row) throw new NotFoundException();
+      return currentEqubFinancialAmountSettings(row.profileJson);
+    });
+  }
+
+  async saveFinancialAmountSettings(headers: Headers, tenantId: string, workspaceId: string, input: unknown) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      const row = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId } });
+      if (!row) throw new NotFoundException();
+      const before = currentEqubFinancialAmountSettings(row.profileJson);
+      const after = applyEqubSettingsSection(before, input);
+      const profile = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
+        ? row.profileJson as Prisma.InputJsonObject : {};
+      await tx.equbWorkspace.update({
+        where: { equbWorkspaceId: workspaceId },
+        data: { profileJson: { ...profile, financialAmountSettings: after } as Prisma.InputJsonObject },
+      });
+      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_FINANCIAL_SETTINGS_UPDATED", {
+        section: (input as { section?: string })?.section ?? "unknown",
+      });
+      return after;
+    });
+  }
+
+  async deleteFinancialCustomAmount(headers: Headers, tenantId: string, workspaceId: string, group: string, customId: string) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      const row = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId } });
+      if (!row) throw new NotFoundException();
+      const before = currentEqubFinancialAmountSettings(row.profileJson);
+      const after = deleteEqubCustomAmount(before, group, customId);
+      const profile = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
+        ? row.profileJson as Prisma.InputJsonObject : {};
+      await tx.equbWorkspace.update({
+        where: { equbWorkspaceId: workspaceId },
+        data: { profileJson: { ...profile, financialAmountSettings: after } as Prisma.InputJsonObject },
+      });
+      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_FINANCIAL_CUSTOM_DELETED", { group, customId });
+      return after;
+    });
+  }
+
+  async updateWorkspaceProfile(headers: Headers, tenantId: string, workspaceId: string, input: unknown) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      const parsed = EqubValidation.UpdateWorkspaceProfileSchema.safeParse(input);
+      if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Check the fields and try again.");
+      const row = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId } });
+      if (!row) throw new NotFoundException();
+      const existing = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
+        ? { ...(row.profileJson as Record<string, Prisma.InputJsonValue>) } : {} as Record<string, Prisma.InputJsonValue>;
+      for (const [key, value] of Object.entries(parsed.data)) {
+        if (value === null || value === undefined) delete existing[key];
+        else existing[key] = value as Prisma.InputJsonValue;
+      }
+      const profile = existing as Prisma.InputJsonObject;
+      await tx.equbWorkspace.update({
+        where: { equbWorkspaceId: workspaceId },
+        data: { profileJson: profile },
+      });
+      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_PROFILE_UPDATED", parsed.data as Prisma.InputJsonObject);
+      return this.workspace(await tx.equbWorkspace.findFirstOrThrow({ where: { equbWorkspaceId: workspaceId } }));
     });
   }
 }

@@ -695,28 +695,7 @@ export class MemberPortalService {
         include: {
           edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, edirWorkspaceRef: { select: { name: true } } } },
           contributionScheduleRef: { select: { interval: true, customIntervalDays: true } },
-          obligationIdentityRef: {
-            include: {
-              financepaymentallocationByObligationIdentityId: {
-                include: {
-                  paymentRef: {
-                    select: {
-                      amount: true,
-                      status: true,
-                      paidAt: true,
-                      paymentMethod: true,
-                      externalReference: true,
-                      financepaymentevidenceByPaymentId: {
-                        include: {
-                          fileRef: { select: { fileId: true, filename: true, mediaType: true } },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
+          obligationIdentityRef: { include: { financepaymentallocationByObligationIdentityId: { include: { paymentRef: { select: { amount: true, status: true, paidAt: true, paymentMethod: true } } } } } },
         },
       });
       const excluded = new Set(["VOID", "REVERSED", "CANCELLED", "FAILED"]);
@@ -746,13 +725,7 @@ export class MemberPortalService {
           outstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), amount.minus(allocated)).toFixed(4),
           currency: "ETB",
           status: row.status,
-          payments: validAllocations.map((allocation) => ({
-            amount: allocation.allocatedAmount.toFixed(4), paidAt: allocation.paymentRef.paidAt.toISOString(),
-            method: allocation.paymentRef.paymentMethod, reference: allocation.paymentRef.externalReference,
-            evidence: allocation.paymentRef.financepaymentevidenceByPaymentId.flatMap((item) => item.fileRef ? [{
-              fileId: item.fileRef.fileId, filename: item.fileRef.filename, mediaType: item.fileRef.mediaType,
-            }] : []),
-          })),
+          payments: validAllocations.map((allocation) => ({ amount: allocation.allocatedAmount.toFixed(4), paidAt: allocation.paymentRef.paidAt.toISOString(), method: allocation.paymentRef.paymentMethod })),
         };
       });
       const paymentRequests = membershipIds.length ? await tx.edirContributionPaymentRequest.findMany({

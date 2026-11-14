@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../workspace/context-view";
-import { destinationSwitchLabel, hasContextChoice, productPath, readTenantContext, readWorkspaceResolution } from "../../lib/workspace";
+import { productPath, readTenantContext } from "../../lib/workspace";
 import { getApiOrigin } from "../../lib/api-origin";
 import { EdirContributions } from "./contributions";
 
@@ -33,10 +33,6 @@ export async function EdirFinancePage({ params, searchParams, view }: {
   if (context.kind === "denied") return <AccessDenied />;
   if (context.kind === "unavailable") return <ServiceUnavailable />;
   if (context.value.audience === "ADMIN" && !requested && context.value.workspaceId) redirect(`${productPath(context.value.tenantId, "EDIR")}/${view}?edir=${encodeURIComponent(context.value.workspaceId)}`);
-  const resolution = await readWorkspaceResolution(cookie);
-  if (resolution.kind === "unauthenticated") redirect("/login");
-  if (resolution.kind === "denied") return <AccessDenied />;
-  if (resolution.kind === "unavailable") return <ServiceUnavailable />;
   const memberView = context.value.audience === "MEMBER";
   let initial: FinancePage = { schedule: null, schedules: [], members: [], obligations: [], eventAssistance: [] };
   let loadError = false;
@@ -68,7 +64,7 @@ export async function EdirFinancePage({ params, searchParams, view }: {
     }
   } else loadError = true;
   const title = view === "contributions" ? "Contributions" : "Obligations";
-  return <ContextLanding title="EDIR" tenantName={memberView ? initial.memberName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={memberView ? `My ${title}` : title}>
+  return <ContextLanding title="EDIR" tenantName={memberView ? initial.memberName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle={memberView ? `My ${title}` : title}>
     <EdirContributions key={`${context.value.tenantId}:${context.value.workspaceId ?? "member"}:${view}`} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} canRecordContributions={canRecordContributions} initial={initial} loadError={loadError} view={view} focusPaymentRequestId={focusPaymentRequestId} focusObligationId={focusObligationId} />
   </ContextLanding>;
 }

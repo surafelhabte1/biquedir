@@ -37,12 +37,31 @@ export interface EqubWorkspace {
   organizationCode?: string;
   status: string;
   profile: {
+    contributionAmount?: string;
+    frequencyCode?: string;
+    frequencyIntervalDays?: number;
+    hospitalityContribution?: string;
+    memberCapacity?: number;
     venue?: string;
     sessionSchedule?: string;
     description?: string;
     administrator?: { name: string; phone: string };
+    meetingDay?: string;
+    meetingTime?: string;
+    paymentDeadlineHours?: number;
+    guarantorRequired?: boolean;
+    consecutiveMissLimit?: number;
+    bankAccountInfo?: string;
   };
   allowedActions?: string[];
+}
+export type EqubPenaltyReason = "LATE_PAYMENT" | "MISSED_ROUND" | "PARTIAL_PAYMENT" | "ABSENCE" | "OTHER";
+export type EqubFeeType = "REGISTRATION" | "ROUND_SALE" | "OTHER";
+export interface EqubFinancialAmountSettings {
+  penaltyAmounts: Record<EqubPenaltyReason, string>;
+  feeAmounts: Record<EqubFeeType, string>;
+  customPenaltyAmounts: { id: string; name: string; amount: string }[];
+  customFeeAmounts: { id: string; name: string; amount: string }[];
 }
 export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }
 export interface EqubShareHolder {

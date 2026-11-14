@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
 import { EdirBenefitsPage, type BenefitPageData } from "../../../../../features/edir/benefits-page";
-import { destinationSwitchLabel, hasContextChoice, productPath, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
+import { productPath, readTenantContext } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 
 type Params = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ edir?: string; showOpenCases?: string; focusEvent?: string }> };
@@ -17,10 +17,6 @@ export default async function BenefitsRoute({ params, searchParams }: Params) {
   if (context.kind === "unavailable") return <ServiceUnavailable />;
   const memberView = context.value.audience === "MEMBER";
   if (!memberView && !requested && context.value.workspaceId) redirect(`${productPath(context.value.tenantId, "EDIR")}/benefits?edir=${encodeURIComponent(context.value.workspaceId)}`);
-  const resolution = await readWorkspaceResolution(cookie);
-  if (resolution.kind === "unauthenticated") redirect("/login");
-  if (resolution.kind === "denied") return <AccessDenied />;
-  if (resolution.kind === "unavailable") return <ServiceUnavailable />;
   const empty: BenefitPageData = { memberships: [], events: [], cases: [] };
   const api = getApiOrigin();
   try {
@@ -35,7 +31,7 @@ export default async function BenefitsRoute({ params, searchParams }: Params) {
       if (!benefitsResponse.ok) throw new Error();
       initial = await benefitsResponse.json() as BenefitPageData;
     }
-    return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={memberView ? "My events & support" : ""}><EdirBenefitsPage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} initial={initial} showOpenCases={query.showOpenCases === "true"} focusEventId={query.focusEvent} /></ContextLanding>;
+    return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle={memberView ? "My events & support" : ""}><EdirBenefitsPage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} initial={initial} showOpenCases={query.showOpenCases === "true"} focusEventId={query.focusEvent} /></ContextLanding>;
   } catch {
     return <ServiceUnavailable message="Events and support information is currently unavailable. Please try again shortly." />;
   }

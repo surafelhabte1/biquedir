@@ -36,6 +36,8 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
   const [data, setData] = useState<EqubCollectionRounds>();
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [target, setTarget] = useState<Target>();
+  const [roundSearch, setRoundSearch] = useState<Record<number, string>>({});
+  const [roundStatusFilter, setRoundStatusFilter] = useState<Record<number, string>>({});
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [page, setPage] = useState(1);
@@ -162,48 +164,79 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                 )}
               </div>
 
-              {expanded && <div className="round-body">{round.members.length ? <DataTable caption={`Members in ${round.label}`}>
-                <thead><tr>
-                  <th scope="col">Name</th><th scope="col">Position</th><th scope="col">Expected</th>
-                  <th scope="col">Paid</th><th scope="col">Payment method</th><th scope="col">Status</th>
-                  <th scope="col">Action</th>
-                </tr></thead>
-                <tbody>
-                  {round.members.map(member => (
-                    <tr key={member.userId}>
-                      <td>
-                        {member.personName ?? "Name unavailable"}
-                        {!!member.coMemberNames.length && (
-                          <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>
-                            with {member.coMemberNames.join(", ")}
-                          </div>
-                        )}
-                      </td>
-                      <td>{member.positions.join(", ")}</td>
-                      <td>{money(member.expectedAmount, member.currency)}</td>
-                      <td>{money(member.paidAmount, member.currency)}</td>
-                      <td>{member.paymentMethod ? paymentMethodLabel(member.paymentMethod) : "—"}</td>
-                      <td>
-                        {(() => {
-                          const state = memberStatus(member);
-                          return <>
-                            <StatusBadge status={state.status} />
-                            {state.note && (
-                              <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{state.note}</div>
+              {expanded && <div className="round-body">{round.members.length ? (() => {
+                const mSearch = (roundSearch[round.roundNo] ?? "").trim().toLowerCase();
+                const mFilter = roundStatusFilter[round.roundNo] ?? "ALL";
+                const filtered = round.members.filter(m => {
+                  if (mFilter !== "ALL" && memberStatus(m).status !== mFilter) return false;
+                  if (mSearch) {
+                    const hay = `${m.personName ?? ""} ${m.positions.join(" ")} ${m.coMemberNames.join(" ")}`.toLowerCase();
+                    if (!hay.includes(mSearch)) return false;
+                  }
+                  return true;
+                });
+                return <>
+                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem", flexWrap: "wrap" }}>
+                    <Input
+                      type="search" placeholder="Search member or position"
+                      value={roundSearch[round.roundNo] ?? ""}
+                      onChange={e => setRoundSearch(prev => ({ ...prev, [round.roundNo]: e.target.value }))}
+                      style={{ flex: "1 1 180px", minWidth: 0, maxWidth: "260px" }}
+                    />
+                    <Select
+                      value={mFilter}
+                      onChange={e => setRoundStatusFilter(prev => ({ ...prev, [round.roundNo]: e.target.value }))}
+                      style={{ width: "auto", minWidth: "140px" }}
+                    >
+                      <option value="ALL">All statuses</option>
+                      <option value="PAID">Paid</option>
+                      <option value="UNPAID">Unpaid</option>
+                      <option value="IN_REVIEW">In review</option>
+                    </Select>
+                  </div>
+                  {!filtered.length ? <EmptyState title="No members match" action={<Button variant="secondary" onClick={() => { setRoundSearch(prev => ({ ...prev, [round.roundNo]: "" })); setRoundStatusFilter(prev => ({ ...prev, [round.roundNo]: "ALL" })); }}>Clear</Button>} />
+                  : <DataTable caption={`Members in ${round.label}`}>
+                    <thead><tr>
+                      <th scope="col">Name</th><th scope="col">Position</th><th scope="col">Expected</th>
+                      <th scope="col">Paid</th><th scope="col">Payment method</th><th scope="col">Status</th>
+                      <th scope="col">Action</th>
+                    </tr></thead>
+                    <tbody>
+                      {filtered.map(member => (
+                        <tr key={member.userId}>
+                          <td>
+                            {member.personName ?? "Name unavailable"}
+                            {!!member.coMemberNames.length && (
+                              <span style={{ marginLeft: "0.35rem", fontSize: "0.75rem", padding: "1px 6px", borderRadius: "4px", background: "var(--ui-subtle, #f3f4f6)", color: "var(--ui-muted, #6b7280)", fontWeight: 500 }}>Shared</span>
                             )}
-                          </>;
-                        })()}
-                      </td>
-                      <td>
-                        {canRecord && <Button type="button" variant="ghost" onClick={() => setTarget({ round, member })}>
-                          {member.hasPendingRequest ? "Review"
-                            : Number(member.outstandingAmount) > 0 ? "Add payment" : "Open"}
-                        </Button>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </DataTable> : <EmptyState title="No members in this round" />}</div>}
+                          </td>
+                          <td>{member.positions.join(", ")}</td>
+                          <td>{money(member.expectedAmount, member.currency)}</td>
+                          <td>{money(member.paidAmount, member.currency)}</td>
+                          <td>{member.paymentMethod ? paymentMethodLabel(member.paymentMethod) : "—"}</td>
+                          <td>
+                            {(() => {
+                              const state = memberStatus(member);
+                              return <>
+                                <StatusBadge status={state.status} />
+                                {state.note && (
+                                  <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{state.note}</div>
+                                )}
+                              </>;
+                            })()}
+                          </td>
+                          <td>
+                            {canRecord && <Button type="button" variant="secondary" onClick={() => setTarget({ round, member })}>
+                              {member.hasPendingRequest ? "Review"
+                                : Number(member.outstandingAmount) > 0 ? "Record payment" : "Open"}
+                            </Button>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </DataTable>}
+                </>;
+              })() : <EmptyState title="No members in this round" />}</div>}
             </section>;
           })}
         </div>}

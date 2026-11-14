@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
 import { AuditLogTable, type AuditLogEntry } from "../../../../../features/audit/audit-log-table";
 import { BackLink } from "../../../../../components/ui";
-import { destinationSwitchLabel, hasContextChoice, productPath, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
+import { productPath, readTenantContext } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 import { EqubPage, type EqubRouteProps } from "../../../../../features/equb/page";
 import { EdirWorkspaceSelector } from "../../../../../features/edir/workspace-selector";
@@ -20,17 +20,16 @@ export default async function WorkspaceAuditLogPage(props: EqubRouteProps) {
   const query = await props.searchParams;
   const requested = (query as Record<string, string | undefined>).edir ?? query.equb;
   const cookie = (await headers()).get("cookie") ?? "";
-  const [context, resolution, workspacesRes] = await Promise.all([
+  const [context, workspacesRes] = await Promise.all([
     readTenantContext(cookie, tenantId, "EDIR", requested),
-    readWorkspaceResolution(cookie),
     fetch(`${getApiOrigin()}/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces`, {
       headers: { cookie },
       cache: "no-store",
     }).catch(() => null),
   ]);
-  if (context.kind === "unauthenticated" || resolution.kind === "unauthenticated") redirect("/login");
-  if (context.kind === "denied" || resolution.kind === "denied") return <AccessDenied />;
-  if (context.kind === "unavailable" || resolution.kind === "unavailable") return <ServiceUnavailable />;
+  if (context.kind === "unauthenticated") redirect("/login");
+  if (context.kind === "denied") return <AccessDenied />;
+  if (context.kind === "unavailable") return <ServiceUnavailable />;
   if (context.value.audience !== "ADMIN" || !context.value.workspaceId) return <AccessDenied />;
 
   const workspacesData = workspacesRes?.ok ? await workspacesRes.json() as { workspaces?: Array<{ workspaceId: string; name: string }> } : null;
@@ -48,8 +47,6 @@ export default async function WorkspaceAuditLogPage(props: EqubRouteProps) {
       workspaceId={context.value.workspaceId}
       audience={context.value.audience}
       tenantRole={context.value.role}
-      canSwitch={hasContextChoice(resolution.value)}
-      switchLabel={destinationSwitchLabel(resolution.value)}
       pageTitle="Audit log"
     >
       <div className="ui-workflow edir-workflow">

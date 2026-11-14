@@ -31,8 +31,8 @@ export async function authorizeSelectedTenantContext(
       tenantName: metadata.name,
       product,
       audience: selectedWorkspace?.audience ?? (workspaces.every((workspace) => workspace.audience === "MEMBER") ? "MEMBER" : "ADMIN"),
-      ...(selectedWorkspace?.role ? { role: selectedWorkspace.role } : {}),
-      workspaces: workspaces.map(({ workspaceId, name, audience, status, role }) => ({ workspaceId, name, audience, status, ...(role ? { role } : {}) })),
+      role: selectedWorkspace?.role ?? "MEMBER",
+      workspaces: workspaces.map(({ workspaceId, name, audience, status, role }) => ({ workspaceId, name, audience, status, role })),
       ...(selectedWorkspace ? { workspaceId: selectedWorkspace.workspaceId, workspaceName: selectedWorkspace.name } : {}),
     };
   });

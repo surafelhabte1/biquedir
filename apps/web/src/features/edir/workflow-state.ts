@@ -9,8 +9,6 @@ export interface MemberWorkflowState {
   candidates: PersonCandidate[];
   searched: boolean;
   hasMore: boolean;
-  joinDate: string;
-  role: "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
 }
 export const initialMemberWorkflow: MemberWorkflowState = {
   step: "phone",
@@ -21,17 +19,13 @@ export const initialMemberWorkflow: MemberWorkflowState = {
   candidates: [],
   searched: false,
   hasMore: false,
-  joinDate: "",
-  role: "MEMBER",
 };
 export type MemberWorkflowEvent =
   | { type: "searchResults"; candidates: PersonCandidate[]; hasMore: boolean }
   | { type: "create" }
   | { type: "resolvedNew"; phone: string }
   | { type: "resolvedExisting"; phone: string; userId: string; name: string | null }
-  | { type: "joinDate"; joinDate: string }
-  | { type: "select"; person: PersonCandidate; joinDate?: string }
-  | { type: "role"; role: MemberWorkflowState["role"] }
+  | { type: "select"; person: PersonCandidate }
   | { type: "back" };
 export function memberWorkflow(
   state: MemberWorkflowState,
@@ -52,15 +46,10 @@ export function memberWorkflow(
       // No account for that number, so the officer fills in who they are.
       return { ...state, step: "create", phone: event.phone, resolvedUserId: null, person: null };
     case "resolvedExisting":
-      // The account already exists; only the joining date is still needed.
       return { ...state, step: "registration", phone: event.phone,
         resolvedUserId: event.userId, resolvedName: event.name, person: null };
-    case "joinDate":
-      return { ...state, joinDate: event.joinDate };
     case "select":
-      return { ...state, step: "registration", person: event.person, joinDate: event.joinDate ?? state.joinDate };
-    case "role":
-      return { ...state, role: event.role };
+      return { ...state, step: "registration", person: event.person };
     case "back":
       return { ...state, step: state.candidates.length > 0 ? "search" : "phone", person: null, resolvedUserId: null, resolvedName: null };
   }

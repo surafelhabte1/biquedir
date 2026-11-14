@@ -13,6 +13,7 @@ import { CycleExpenses } from "./cycle-expenses";
 import { CycleIncome } from "./cycle-income";
 import { CycleConfiguration, CycleRules } from "./cycle-configuration";
 import { CycleList } from "./cycle-list";
+import { EqubSettingsPage } from "./equb-settings";
 import { EqubDemoDashboard } from "./demo-dashboard";
 import { PayoutDraw } from "./payout-draw";
 import { SellForIncomeDialog } from "./sell-for-income-dialog";
@@ -321,24 +322,14 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         />
         </div>
       )}
-      {view === "configuration" && ((canConfigure && (isCreate || editingConfig)) ? (
-        <CycleConfiguration
-          key={cycle?.equbCycleId ?? "new"}
+      {view === "configuration" && (
+        <EqubSettingsPage
           path={`${base}/${selected.equbWorkspaceId}`}
-          cycle={cycle}
-          cycles={cycles.items}
-          canSubmit={can("EQUB_CYCLE_CONFIGURE")}
-          onSaved={saved => { setEditingConfig(false); router.push(href("cycles", saved.equbCycleId)); }}
-          onDirtyChange={setDraftChanged}
+          workspace={selected}
+          canEdit={canConfigure}
+          onWorkspaceUpdated={setSelected}
         />
-      ) : cycle ? (
-        <SectionCard>
-          {canConfigure && <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "1rem" }}><Button variant="secondary" onClick={() => setEditingConfig(true)}>Edit</Button></div>}
-          <CycleRules rules={cycle.snapshot.rules} />
-        </SectionCard>
-      ) : (
-        <EmptyState title="Setup unavailable">You don't have permission to configure cycles in this workspace.</EmptyState>
-      ))}
+      )}
       {view === "expenses" && (cycle ? (
         <CycleExpenses
           key={cycle.equbCycleId}

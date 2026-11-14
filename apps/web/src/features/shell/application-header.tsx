@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { SignOutButton } from "../auth/sign-out-button";
+import { ProfileDropdown } from "./profile-dropdown";
 import type { NavigationItem } from "./navigation";
 
 const ETHIOPIAN_WEEKDAYS = [
@@ -15,32 +15,10 @@ const ETHIOPIAN_WEEKDAYS = [
   "Kidame",
 ] as const;
 
-export function ApplicationHeader({ title, profileRole, profilePhone, profileAvailable, navigation, canSwitch, switchLabel = "Switch organization or product", switchTo, showMenuButton = true, onMenuClick }: { title: string; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; canSwitch: boolean; switchLabel?: string; switchTo?: { label: string; href: string }; showMenuButton?: boolean; onMenuClick: () => void }) {
+export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string } }) {
   const pathname = usePathname();
   const activeTitle = navigation.find((item) => pathname === item.href.split("?")[0])?.label ?? title;
   const [dateLabel, setDateLabel] = useState("");
-  const [profileOpen, setProfileOpen] = useState(false);
-  const profileMenuRef = useRef<HTMLDivElement>(null);
-  const profileButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!profileOpen) return;
-    function closeOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !profileMenuRef.current?.contains(event.target)) setProfileOpen(false);
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setProfileOpen(false);
-        profileButtonRef.current?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [profileOpen]);
 
   useEffect(() => {
     const formatter = new Intl.DateTimeFormat("en-ET-u-ca-ethiopic", {
@@ -78,32 +56,12 @@ export function ApplicationHeader({ title, profileRole, profilePhone, profileAva
         </div>
       </div>
       <div className="header-actions">
-        {switchTo && <a className="ui-button ui-button--secondary header-switch" href={switchTo.href}>{switchTo.label}</a>}
-        <div className="profile-menu" ref={profileMenuRef}>
-          <button
-            ref={profileButtonRef}
-            className="profile-menu-trigger"
-            type="button"
-            aria-label="Profile options"
-            aria-expanded={profileOpen}
-            aria-controls="profile-menu-panel"
-            title="Profile options"
-            onClick={() => setProfileOpen((open) => !open)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="12" cy="8" r="3.5" />
-              <path d="M5 20c.8-3.4 3.2-5.2 7-5.2s6.2 1.8 7 5.2" />
-            </svg>
-          </button>
-          {profileOpen && <div id="profile-menu-panel" className="profile-menu-panel" role="group" aria-label="Profile actions">
-            <div className="profile-menu-identity">
-              <span className="profile-menu-role">{profileRole}</span>
-              <span className="profile-menu-phone">{profileAvailable ? profilePhone ?? "Not set" : "Unavailable"}</span>
-            </div>
-            {canSwitch && <a href="/contexts" onClick={() => setProfileOpen(false)}>{switchLabel}</a>}
-            <div className="profile-menu-signout"><SignOutButton /></div>
-          </div>}
-        </div>
+        {switchTo && <a className="header-switch-link" href={switchTo.href}>{switchTo.label}</a>}
+        <ProfileDropdown
+          name={profileName}
+          phone={profileAvailable ? profilePhone : null}
+          role={profileRole}
+        />
       </div>
     </header>
   );

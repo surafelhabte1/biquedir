@@ -1,8 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
-  destinationSwitchLabel, hasContextChoice, productPath,
-  readTenantContext, readWorkspaceResolution, workspaceSwitchTarget,
+  productPath,
+  readTenantContext,
 } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
@@ -18,11 +18,6 @@ export default async function MySavingsPage({ params }: { params: Promise<{ tena
   // Officers manage savings from the cycle-scoped Savings page instead.
   if (context.value.audience !== "MEMBER") redirect(productPath(context.value.tenantId, "EQUB"));
 
-  const resolution = await readWorkspaceResolution(cookie);
-  if (resolution.kind === "unauthenticated") redirect("/login");
-  if (resolution.kind === "denied") return <AccessDenied />;
-  if (resolution.kind === "unavailable") return <ServiceUnavailable />;
-
   const response = await fetch(
     `${getApiOrigin()}/api/member-portal/${encodeURIComponent(context.value.tenantId)}/EQUB/savings`,
     { headers: { cookie }, cache: "no-store" },
@@ -36,10 +31,8 @@ export default async function MySavingsPage({ params }: { params: Promise<{ tena
       tenantName={context.value.workspaceName ?? context.value.tenantName}
       tenantId={context.value.tenantId}
       audience="MEMBER"
+      tenantRole={context.value.role}
       pageTitle="My Savings"
-      canSwitch={hasContextChoice(resolution.value)}
-      switchLabel={destinationSwitchLabel(resolution.value)}
-      switchTo={workspaceSwitchTarget(resolution.value, "EQUB")}
     >
       <MemberSavings tenantId={context.value.tenantId} cycles={payload.cycles ?? []} loadError={loadError} />
     </ContextLanding>

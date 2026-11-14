@@ -5,8 +5,8 @@ import { ApplicationHeader } from "./application-header";
 import { PrimaryNavigation } from "./primary-navigation";
 import type { NavigationItem } from "./navigation";
 
-export function ApplicationShell({ context, organization, profileRole = "", profilePhone = null, profileAvailable = false, canSwitch, switchLabel, switchTo, navigation, children, pageTitle = "Overview", showSidebar = true }: {
-  context: string; organization?: string; profileRole?: string; profilePhone?: string | null; profileAvailable?: boolean; canSwitch: boolean; switchLabel?: string; switchTo?: { label: string; href: string }; navigation: NavigationItem[]; children: React.ReactNode; pageTitle?: string; showSidebar?: boolean;
+export function ApplicationShell({ context, organization, profileName = null, profileRole = "", profilePhone = null, profileAvailable = false, navigation, children, pageTitle = "Overview", showSidebar = true, switchTo }: {
+  context: string; organization?: string; profileName?: string | null; profileRole?: string; profilePhone?: string | null; profileAvailable?: boolean; navigation: NavigationItem[]; children: React.ReactNode; pageTitle?: string; showSidebar?: boolean; switchTo?: { label: string; href: string } | undefined;
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -25,15 +25,14 @@ export function ApplicationShell({ context, organization, profileRole = "", prof
       <div className="application-main">
         <ApplicationHeader
           title={pageTitle || context}
+          profileName={profileName}
           profileRole={profileRole}
           profilePhone={profilePhone}
           profileAvailable={profileAvailable}
           navigation={navigation}
-          canSwitch={canSwitch}
-          switchLabel={switchLabel}
-          switchTo={switchTo}
           showMenuButton={showSidebar}
           onMenuClick={() => setMobileNavigationOpen(true)}
+          switchTo={switchTo}
         />
         <main id="main-content" className="application-content" tabIndex={-1}>
           {children}

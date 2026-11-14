@@ -8,8 +8,8 @@ import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "
 
 type Product = "EDIR" | "EQUB";
 type Tenant = { tenantId: string; name: string; tenantCode: string; canCreate: boolean };
-type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorName?: string; administratorPhone?: string; registrationRequest?: boolean };
-type RegistrationRequest = { id: string; name: string; description?: string; administratorName: string; administratorPhone: string; status: "PENDING"; submittedAt: string };
+type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorPhone?: string; registrationRequest?: boolean };
+type RegistrationRequest = { id: string; name: string; description?: string; administratorPhone: string; status: "PENDING"; submittedAt: string };
 type Directory = { tenants: Tenant[]; workspaces: Workspace[]; registrationRequests: RegistrationRequest[] };
 
 function parseDirectory(value: unknown): Directory {
@@ -87,9 +87,9 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         body: JSON.stringify(setup),
       });
       if (!response.ok) throw new Error(await readError(response));
-      const created = await response.json() as { administratorName?: string; administratorPhone?: string; name?: string };
+      const created = await response.json() as { administratorPhone?: string; name?: string };
       setDialogOpen(false);
-      setSuccess(`${created.name ?? product} created. ${created.administratorName ?? `The ${contactRole.toLowerCase()}`} can open Sign in → Set up your password with OTP and use ${created.administratorPhone ?? "their registered phone number"}.`);
+      setSuccess(`${created.name ?? product} created. The ${contactRole.toLowerCase()} can open Sign in → Set up your password with OTP and use ${created.administratorPhone ?? "their registered phone number"}.`);
       setPage(1);
       await load();
     } catch (cause) {
@@ -175,13 +175,13 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     ...directory.registrationRequests.map((request) => ({
       id: request.id, tenantId: "", tenantName: "", name: request.name, status: request.status,
       createdAt: request.submittedAt, description: request.description,
-      administratorName: request.administratorName, administratorPhone: request.administratorPhone,
+      administratorPhone: request.administratorPhone,
       registrationRequest: true,
     })),
   ];
   const matchingWorkspaces = tableRows.filter((workspace) => {
     const query = search.trim().toLocaleLowerCase();
-    const matchesSearch = !query || workspace.name.toLocaleLowerCase().includes(query) || workspace.administratorName?.toLocaleLowerCase().includes(query) || workspace.administratorPhone?.includes(query);
+    const matchesSearch = !query || workspace.name.toLocaleLowerCase().includes(query) || workspace.administratorPhone?.includes(query);
     return matchesSearch && (statusFilter === "ALL" || workspace.status === statusFilter) && (tenantFilter === "ALL" || workspace.tenantId === tenantFilter);
   }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const pageCount = Math.max(1, Math.ceil(matchingWorkspaces.length / pageSize));
@@ -215,7 +215,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           {tableRows.length ? (
             matchingWorkspaces.length ? <>
               <DirectoryTable caption={`${product} names`} pagination={{ currentPage: page, totalPages: pageCount, totalItems: matchingWorkspaces.length, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}>
-                <thead><tr><th scope="col">{product} name</th><th scope="col">{contactRole} name</th><th scope="col">{contactRole} phone</th><th scope="col">Code</th><th scope="col">Status</th><th scope="col">Submitted / created</th></tr></thead>
+                <thead><tr><th scope="col">{product} name</th><th scope="col">{contactRole} phone</th><th scope="col">Code</th><th scope="col">Status</th><th scope="col">Submitted / created</th></tr></thead>
                 <tbody>{visibleWorkspaces.map((workspace) => <tr
                   key={`${workspace.registrationRequest ? "request" : workspace.tenantId}:${workspace.id}`}
                   className="platform-workspace-row"
@@ -231,7 +231,6 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                   }}
                 >
                   <td><strong>{workspace.name}</strong></td>
-                  <td>{workspace.administratorName ?? "Not provided"}</td>
                   <td>{workspace.administratorPhone ?? "Not provided"}</td>
                   <td>{workspace.organizationCode ?? (workspace.registrationRequest ? "Awaiting approval" : "-")}</td>
                   <td><StatusBadge status={workspace.status} /></td>
@@ -267,7 +266,6 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         <dl className="ui-config-grid platform-workspace-details">
           <div><dt>{product} name</dt><dd>{selectedWorkspace.name}</dd></div>
           <div><dt>Code</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? "Assigned on approval" : "-")}</dd></div>
-          <div><dt>{contactRole} name</dt><dd>{selectedWorkspace.administratorName ?? "Not provided"}</dd></div>
           <div><dt>{contactRole} phone</dt><dd>{selectedWorkspace.administratorPhone ?? "Not provided"}</dd></div>
           <div><dt>Status</dt><dd><StatusBadge status={selectedWorkspace.status} /></dd></div>
           <div><dt>{selectedWorkspace.registrationRequest ? "Submitted" : "Created"}</dt><dd>{formatDate(selectedWorkspace.createdAt)}</dd></div>

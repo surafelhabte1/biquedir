@@ -1,12 +1,9 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import {
-  hasContextChoice, destinationSwitchLabel,
   readTenantContext,
   readMemberPortalDashboard,
-  readWorkspaceResolution,
   productPath,
-  workspaceSwitchTarget,
 } from "../../../../lib/workspace";
 import {
   AccessDenied,
@@ -44,10 +41,6 @@ export default async function ProductLanding({
     const extra = product === "equb" && typeof cycle === "string" ? `&cycle=${encodeURIComponent(cycle)}` : "";
     redirect(`${productPath(result.value.tenantId, product === "edir" ? "EDIR" : "EQUB")}?${queryKey}=${encodeURIComponent(result.value.workspaceId)}${extra}`);
   }
-  const discovery = await readWorkspaceResolution(cookie);
-  if (discovery.kind === "unauthenticated") redirect("/login");
-  if (discovery.kind === "denied") return <AccessDenied />;
-  if (discovery.kind === "unavailable") return <ServiceUnavailable />;
   const memberDashboard = result.value.audience === "MEMBER"
     ? await readMemberPortalDashboard(cookie, result.value.tenantId, product === "edir" ? "EDIR" : "EQUB")
     : null;
@@ -65,9 +58,6 @@ export default async function ProductLanding({
       tenantRole={result.value.role}
       workspaceId={result.value.workspaceId ?? requestedWorkspaceId}
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
-      canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
-      switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
-      switchTo={discovery.kind === "ok" ? workspaceSwitchTarget(discovery.value, product === "edir" ? "EDIR" : "EQUB") : undefined}
     >
       {memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} tenantId={result.value.tenantId} /> : product === "edir" ? (
         <EdirOverview

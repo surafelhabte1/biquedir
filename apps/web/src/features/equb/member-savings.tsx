@@ -191,7 +191,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
                   <td>{r.reviewNote ?? "-"}</td>
                   <td>
                     {r.status === "PENDING" && (
-                      <Button type="button" variant="ghost" disabled={pending} onClick={() => void withdraw(r.requestId)}>Withdraw</Button>
+                      <Button type="button" variant="secondary" disabled={pending} onClick={() => void withdraw(r.requestId)}>Withdraw</Button>
                     )}
                   </td>
                 </tr>
