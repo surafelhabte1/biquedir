@@ -8,7 +8,7 @@ import { hashPassword } from "better-auth/crypto";
 import { randomUUID } from "node:crypto";
 import twilio from "twilio";
 import { PlatformValidation } from "@biquedir/validation";
-import { Prisma, prisma } from "@biquedir/database";
+import { Prisma, prisma, setPlatformUserDiscoveryContext } from "@biquedir/database";
 import {
   registrationRules,
   utcDayStart,
@@ -139,7 +139,8 @@ async function candidates(
       .filter(Boolean)
       .join(" ") || "Member";
 
-    // Find tenant accesses for this user.
+    await setPlatformUserDiscoveryContext(tx, account.userId);
+
     const accesses = await tx.platformTenantAccess.findMany({
       where: { userId: account.userId, accessStatus: "ACTIVE" },
       select: {

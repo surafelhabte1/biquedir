@@ -322,13 +322,19 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         />
         </div>
       )}
-      {view === "configuration" && (
-        <EqubSettingsPage
-          path={`${base}/${selected.equbWorkspaceId}`}
-          workspace={selected}
-          canEdit={canConfigure}
-          onWorkspaceUpdated={setSelected}
-        />
+      {view === "configuration" && (isCreate
+        ? <CycleConfiguration
+            path={`${base}/${selected.equbWorkspaceId}`}
+            cycles={cycles.items}
+            canSubmit={canConfigure}
+            onSaved={(saved) => { router.push(equbPath(tenantId, "cycles", selected.equbWorkspaceId, saved.equbCycleId)); }}
+          />
+        : <EqubSettingsPage
+            path={`${base}/${selected.equbWorkspaceId}`}
+            workspace={selected}
+            canEdit={canConfigure}
+            onWorkspaceUpdated={setSelected}
+          />
       )}
       {view === "expenses" && (cycle ? (
         <CycleExpenses

@@ -30,12 +30,6 @@ export function Toast({
     return () => window.clearTimeout(timeout);
   }, [message]);
 
-  /*
-   * A modal dialog paints in the top layer, above everything positioned by
-   * z-index. A confirmation raised while a dialog is open was therefore drawn
-   * behind the backdrop and never seen. Showing the toast as a popover puts it
-   * in the top layer too, so it appears over the dialog that caused it.
-   */
   useEffect(() => {
     if (!visible) return;
     const box = boxRef.current;

@@ -124,6 +124,14 @@ export async function setOfficerRole(
 }
 
 export async function ensureEdirRoleCatalog(tx: TenantTransaction, tenantId: string) {
+  return ensureRoleCatalog(tx, tenantId, "EDIR");
+}
+
+export async function ensureEqubRoleCatalog(tx: TenantTransaction, tenantId: string) {
+  return ensureRoleCatalog(tx, tenantId, "EQUB");
+}
+
+async function ensureRoleCatalog(tx: TenantTransaction, tenantId: string, domain: "EDIR" | "EQUB") {
   const existing = await tx.platformRole.findMany({
     where: { tenantId, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
     select: { roleCode: true },
@@ -132,7 +140,7 @@ export async function ensureEdirRoleCatalog(tx: TenantTransaction, tenantId: str
   for (const role of OFFICER_ROLES) {
     if (!present.has(role)) {
       await tx.platformRole.create({
-        data: { tenantId, ownerScope: "TENANT", roleCode: role, name: role.charAt(0) + role.slice(1).toLowerCase(), domainScope: "EDIR" },
+        data: { tenantId, ownerScope: "TENANT", roleCode: role, name: role.charAt(0) + role.slice(1).toLowerCase(), domainScope: domain },
       });
     }
   }
