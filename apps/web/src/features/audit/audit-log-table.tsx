@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { DataTable, DirectoryToolbar, EmptyState, Pagination } from "../../components/ui";
+import { DataTable, EmptyState, Field, Input, Pagination, Select } from "../../components/ui";
 
 export type AuditLogEntry = {
   id: string;
@@ -65,18 +65,8 @@ function readSnapshot(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function withoutIpAddress(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutIpAddress);
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>)
-      .filter(([key]) => !["ipaddress", "ip", "remoteaddress"].includes(key.replaceAll(/[^a-z]/gi, "").toLocaleLowerCase()))
-      .map(([key, nested]) => [key, withoutIpAddress(nested)]),
-  );
-}
-
 function displaySnapshotValue(value: unknown) {
-  if (value === null || value === undefined || value === "") return "-";
+  if (value === null || value === undefined || value === "") return "Not set";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -159,14 +149,10 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [assignedMembersPageByEvent, setAssignedMembersPageByEvent] = useState<Record<string, number>>({});
   const pageSize = 10;
-  const safeEvents = useMemo(
-    () => events.map((event) => ({ ...event, details: withoutIpAddress(event.details) as Record<string, unknown> })),
-    [events],
-  );
-  const actions = useMemo(() => [...new Set(safeEvents.map((event) => event.action))].sort((left, right) => left.localeCompare(right)), [safeEvents]);
+  const actions = useMemo(() => [...new Set(events.map((event) => event.action))].sort((left, right) => left.localeCompare(right)), [events]);
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
-    return safeEvents.filter((event) => {
+    return events.filter((event) => {
       const matchesAction = !actionFilter || event.action === actionFilter;
       const matchesSearch = !term || [displayAction(event.action), readableTarget(event), event.performedByName, event.performedByRole, JSON.stringify(event.details)]
         .join(" ")
@@ -174,28 +160,13 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
         .includes(term);
       return matchesAction && matchesSearch;
     });
-  }, [safeEvents, query, actionFilter]);
+  }, [events, query, actionFilter]);
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return <section className="ui-card" data-slot="card">
     {error ? <EmptyState title="Audit history unavailable">Refresh the page or contact your administrator if this continues.</EmptyState> : events.length === 0 ? <EmptyState title="No audit events yet">Administrator actions will appear here as they are recorded.</EmptyState> : <>
-      <div className="edir-members-directory-toolbar"><DirectoryToolbar
-        search={query}
-        onSearchChange={(value) => { setQuery(value); setPage(1); setExpandedId(null); }}
-        searchPlaceholder="Search actions, administrators, or details"
-        filters={[{
-          id: "audit-action",
-          label: "Action",
-          value: actionFilter,
-          allValue: "",
-          allLabel: "All actions",
-          onChange: (value) => { setActionFilter(value); setPage(1); setExpandedId(null); },
-          options: actions.map((action) => ({ value: action, label: displayAction(action) })),
-        }]}
-        onClearFilters={() => { setActionFilter(""); setPage(1); setExpandedId(null); }}
-        idPrefix="audit-log-directory"
-      /></div>
+      <div className="admin-audit-filters"><div className="admin-audit-search"><Input aria-label="Search audit log" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); setExpandedId(null); }} placeholder="Search actions, administrators, or details" /></div><Field id="audit-action-filter" label="Filter by action"><Select value={actionFilter} onChange={(event) => { setActionFilter(event.target.value); setPage(1); setExpandedId(null); }}><option value="">All actions</option>{actions.map((action) => <option key={action} value={action}>{displayAction(action)}</option>)}</Select></Field></div>
       {filtered.length === 0 ? <EmptyState title="No matching events">Try changing the search or action filter.</EmptyState> : <>
         <DataTable caption="Administrator audit events">
           <thead><tr><th>Action</th><th>Performed by</th><th>Role</th><th>Performed at</th></tr></thead>
@@ -203,14 +174,6 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
             const expanded = expandedId === event.id;
             const before = readSnapshot(event.details.Before ?? event.details.before);
             const after = readSnapshot(event.details.After ?? event.details.after);
-            if (event.action === "EDIR_MEETING_SCHEDULED") {
-              for (const snapshot of [before, after]) {
-                if (!snapshot) continue;
-                for (const key of Object.keys(snapshot)) {
-                  if (key.toLocaleLowerCase() === "invitedmembers") delete snapshot[key];
-                }
-              }
-            }
             const isFinancialAmountUpdate = event.action === "EDIR_FINANCIAL_AMOUNT_SETTINGS_UPDATED";
             const amountChanges = isFinancialAmountUpdate ? financialAmountChanges(event.details) : null;
             const hiddenSettingFields = event.action === "EDIR_SETTING_UPDATED" ? ["Description", "Rule or setting details"] : [];
@@ -237,24 +200,21 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
                 return Object.entries(before).map(([key, value]) => ({ field: key, before: comparisonValue(key, value), after: isDelete ? "Deleted" : "Not recorded" }));
               }
               if (after && !before) {
-                return Object.entries(after).map(([key, value]) => ({ field: key, before: "-", after: comparisonValue(key, value) }));
+                return Object.entries(after).map(([key, value]) => ({ field: key, before: isCreate ? "Not present" : "Not captured", after: comparisonValue(key, value) }));
               }
               const entries = detailEntries.filter(([key]) => !["Action", "Record type", "performedByName", "performedByRole"].includes(key));
               const rows = entries.map(([key, value]) => ({
                 field: key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim(),
-                before: isCreate || !isDelete ? "-" : comparisonValue(key, value),
+                before: isCreate ? "Not present" : isDelete ? comparisonValue(key, value) : "Not captured",
                 after: isDelete ? "Deleted" : comparisonValue(key, value),
               }));
-              return rows.length ? rows : [{ field: "Record", before: "-", after: isDelete ? "Deleted" : readableTarget(event) }];
+              return rows.length ? rows : [{ field: "Record", before: isCreate ? "Not present" : "Not captured", after: isDelete ? "Deleted" : readableTarget(event) }];
             })();
             const comparisonFields = new Set([
               ...changedFields,
               ...fallbackComparison.map((row) => row.field),
             ].map(normalizeComparisonField));
-            const displayDetailEntries = detailEntries.filter(([key]) =>
-              !comparisonFields.has(normalizeComparisonField(key)) &&
-              !(event.action === "EDIR_MEETING_SCHEDULED" && key === "invitedMembers")
-            );
+            const displayDetailEntries = detailEntries.filter(([key]) => !comparisonFields.has(normalizeComparisonField(key)));
             const memberListKey = ["assignedMembers", "invitedMembers"].find((key) => Array.isArray(event.details[key]));
             const memberList = memberListKey && Array.isArray(event.details[memberListKey]) ? event.details[memberListKey] : [];
             const memberListTotalPages = Math.max(1, Math.ceil(memberList.length / 10));

@@ -1,17 +1,8 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import {
-  hasContextChoice, destinationSwitchLabel,
-  readTenantContext,
-  readWorkspaceResolution,
-} from "../../../../../lib/workspace";
-import {
-  AccessDenied,
-  ContextLanding,
-  ServiceUnavailable,
-} from "../../../../../features/workspace/context-view";
+import { readTenantContext, productPath } from "../../../../../lib/workspace";
+import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
 import { EdirOverview } from "../../../../../features/edir/overview";
-import { productPath } from "../../../../../lib/workspace";
 export default async function MembersPage({
   params,
   searchParams,
@@ -32,10 +23,6 @@ export default async function MembersPage({
     redirect(`${productPath(result.value.tenantId, "EDIR")}/members?edir=${encodeURIComponent(result.value.workspaceId)}`);
   }
   if (result.value.audience === "MEMBER") redirect(productPath(result.value.tenantId, "EDIR"));
-  const discovery = await readWorkspaceResolution(cookie);
-  if (discovery.kind === "unauthenticated") redirect("/login");
-  if (discovery.kind === "denied") return <AccessDenied />;
-  if (discovery.kind === "unavailable") return <ServiceUnavailable />;
   return (
     <ContextLanding
       title="EDIR"
@@ -44,8 +31,6 @@ export default async function MembersPage({
       workspaceId={result.value.workspaceId ?? workspaceId}
       audience={result.value.audience}
       tenantRole={result.value.role}
-      canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
-      switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
     >
       <EdirOverview
         tenantId={result.value.tenantId}

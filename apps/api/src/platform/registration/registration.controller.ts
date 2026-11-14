@@ -44,8 +44,7 @@ export class RegistrationController {
         productCode: request.product,
         workspaceName: request.name,
         description: request.description || null,
-        administratorName: request.administrator.name,
-        administratorPhone: request.administrator.phone,
+        administratorPhone: request.phone,
       },
       select: { registrationRequestId: true },
     });

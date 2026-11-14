@@ -5,15 +5,14 @@ import { RegistrationRequestSchema } from "../../../../../packages/validation/sr
 import { Button, Field, Input, Notice } from "../../components/ui";
 
 type Product = "EDIR" | "EQUB";
-type Values = { name: string; description: string; administratorName: string; administratorPhone: string };
+type Values = { name: string; description: string; phone: string };
 type FieldName = keyof Values;
 
-const emptyValues: Values = { name: "", description: "", administratorName: "", administratorPhone: "" };
+const emptyValues: Values = { name: "", description: "", phone: "" };
 const fieldForIssue: Record<string, FieldName> = {
   name: "name",
   description: "description",
-  "administrator.name": "administratorName",
-  "administrator.phone": "administratorPhone",
+  phone: "phone",
 };
 
 export function RegistrationForm() {
@@ -29,7 +28,7 @@ export function RegistrationForm() {
     product,
     name: current.name,
     ...(current.description.trim() ? { description: current.description } : {}),
-    administrator: { name: current.administratorName, phone: current.administratorPhone },
+    phone: current.phone,
   });
   function fieldError(field: FieldName) {
     if (!touched[field]) return undefined;
@@ -49,7 +48,7 @@ export function RegistrationForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const result = parse(values);
-    setTouched({ name: true, description: true, administratorName: true, administratorPhone: true });
+    setTouched({ name: true, description: true, phone: true });
     if (!result.success || pending) return;
 
     setPending(true);
@@ -101,11 +100,8 @@ export function RegistrationForm() {
           <Field id="registration-description" label="Description" optional error={fieldError("description")}>
             <Input name="description" maxLength={1000} value={values.description} disabled={pending} onChange={(event) => update("description", event.target.value)} onBlur={() => touch("description")} />
           </Field>
-          <Field id="registration-administrator-name" label={`${contactRole} name`} required error={fieldError("administratorName")}>
-            <Input name="administratorName" required maxLength={200} value={values.administratorName} disabled={pending} onChange={(event) => update("administratorName", event.target.value)} onBlur={() => touch("administratorName")} />
-          </Field>
-          <Field id="registration-administrator-phone" label={`${contactRole} phone number`} required hint="Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." error={fieldError("administratorPhone")}>
-            <Input name="administratorPhone" type="tel" inputMode="tel" required maxLength={13} value={values.administratorPhone} disabled={pending} onChange={(event) => update("administratorPhone", event.target.value)} onBlur={() => touch("administratorPhone")} />
+          <Field id="registration-phone" label={`${contactRole} phone number`} required hint="Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." error={fieldError("phone")}>
+            <Input name="phone" type="tel" inputMode="tel" required maxLength={13} value={values.phone} disabled={pending} onChange={(event) => update("phone", event.target.value)} onBlur={() => touch("phone")} />
           </Field>
           <Button type="submit" disabled={pending}>{pending ? "Submitting..." : `Submit ${product} request`}</Button>
         </form>

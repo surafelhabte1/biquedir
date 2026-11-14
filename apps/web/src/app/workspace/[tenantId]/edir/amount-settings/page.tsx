@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
 import { EdirContributionScheduleSettings, EdirFinancialAmountSettings, type FixedAmountSettings } from "../../../../../features/edir/financial-amount-settings";
-import { destinationSwitchLabel, hasContextChoice, productPath, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
+import { productPath, readTenantContext } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 
 const emptySettings: FixedAmountSettings = {
@@ -25,10 +25,6 @@ export default async function EdirAmountSettingsPage({ params, searchParams }: {
   if (context.kind === "unavailable") return <ServiceUnavailable />;
   if (context.value.audience !== "ADMIN") return <AccessDenied />;
   if (!requested && context.value.workspaceId) redirect(`${productPath(tenantId, "EDIR")}/amount-settings?edir=${encodeURIComponent(context.value.workspaceId)}`);
-  const resolution = await readWorkspaceResolution(cookie);
-  if (resolution.kind === "unauthenticated") redirect("/login");
-  if (resolution.kind === "denied") return <AccessDenied />;
-  if (resolution.kind === "unavailable") return <ServiceUnavailable />;
   const workspaceId = context.value.workspaceId;
   let initial = emptySettings;
   let loadError = false;
@@ -45,7 +41,7 @@ export default async function EdirAmountSettingsPage({ params, searchParams }: {
     if (!contributionsResponse?.ok) scheduleLoadError = true;
     else schedule = (await contributionsResponse.json() as { schedule?: typeof schedule }).schedule ?? null;
   }
-  return <ContextLanding title="EDIR" tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle="Amount settings">
+  return <ContextLanding title="EDIR" tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle="Amount settings">
     {workspaceId ? <><EdirContributionScheduleSettings tenantId={tenantId} workspaceId={workspaceId} initial={schedule} loadError={scheduleLoadError} />{loadError ? <p className="ui-muted" role="alert">We couldn't load EDIR amount settings. Refresh and try again.</p> : <EdirFinancialAmountSettings tenantId={tenantId} workspaceId={workspaceId} initial={initial} />}</> : <p className="ui-muted">Select an EDIR workspace to configure its amounts.</p>}
   </ContextLanding>;
 }

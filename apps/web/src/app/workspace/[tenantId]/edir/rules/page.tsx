@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
-import { destinationSwitchLabel, hasContextChoice, readMemberPortalDashboard, readTenantContext, productPath, readWorkspaceResolution } from "../../../../../lib/workspace";
+import { readMemberPortalDashboard, readTenantContext, productPath } from "../../../../../lib/workspace";
 import { BylawPage } from "../../../../../features/bylaws/bylaw-page";
 
 export default async function EdirRulesPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ edir?: string }> }) {
@@ -15,10 +15,6 @@ export default async function EdirRulesPage({ params, searchParams }: { params: 
   if (context.kind === "unavailable") return <ServiceUnavailable />;
   if (!workspaceId && context.value.workspaceId)
     redirect(`${productPath(context.value.tenantId, "EDIR")}/rules?edir=${encodeURIComponent(context.value.workspaceId)}`);
-  const resolution = await readWorkspaceResolution(cookie);
-  if (resolution.kind === "unauthenticated") redirect("/login");
-  if (resolution.kind === "denied") return <AccessDenied />;
-  if (resolution.kind === "unavailable") return <ServiceUnavailable />;
   const memberDashboard = context.value.audience === "MEMBER"
     ? await readMemberPortalDashboard(cookie, context.value.tenantId, "EDIR")
     : null;
@@ -30,11 +26,9 @@ export default async function EdirRulesPage({ params, searchParams }: { params: 
       workspaceId={context.value.workspaceId ?? undefined}
       audience={context.value.audience}
       tenantRole={context.value.role}
-      canSwitch={hasContextChoice(resolution.value)}
-      switchLabel={destinationSwitchLabel(resolution.value)}
     >
       {context.value.workspaceId ? (
-        <BylawPage tenantId={context.value.tenantId} product="edir" workspaceId={context.value.workspaceId} canManage={context.value.audience === "ADMIN"} />
+        <BylawPage tenantId={context.value.tenantId} product="edir" workspaceId={context.value.workspaceId} readOnly={context.value.audience === "MEMBER"} />
       ) : (
         <AccessDenied />
       )}

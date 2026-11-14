@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
-import type { Prisma, TenantTransaction } from "@biquedir/database";
+import type { TenantTransaction } from "@biquedir/database";
 
 /**
  * Offices belong to the organization, not to one product: the same chairperson,
@@ -10,187 +10,6 @@ import type { Prisma, TenantTransaction } from "@biquedir/database";
  * technical officer and is the one who sets the other two up.
  */
 export const OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
-
-/** EDIR administrators share the same authority regardless of office. */
-export const EDIR_ADMIN_PERMISSION_CODES = [
-  "EDIR_WORKSPACE_ACCESS",
-  "EDIR_WORKSPACE_READ",
-  "EDIR_MEMBERSHIP_READ",
-  "EDIR_FAMILY_READ",
-  "EDIR_BYLAW_READ",
-  "EDIR_WORKSPACE_CREATE",
-  "EDIR_RULES_CONFIGURE",
-  "EDIR_MEMBERSHIP_CREATE",
-  "EDIR_MEMBERSHIP_UPDATE",
-  "EDIR_FAMILY_MANAGE",
-  "EDIR_BYLAW_MANAGE",
-  "EDIR_CONTRIBUTION_READ",
-  "EDIR_CONTRIBUTION_CONFIGURE",
-  "EDIR_CONTRIBUTION_RECORD",
-  "EDIR_MEETING_READ",
-  "EDIR_MEETING_MANAGE",
-  "EDIR_GOVERNANCE_READ",
-  "EDIR_GOVERNANCE_MANAGE",
-  "PERSON_READ",
-  "PERSON_CREATE",
-] as const;
-
-const EDIR_MEMBER_PERMISSION_CODES = [
-  "EDIR_WORKSPACE_ACCESS",
-  "EDIR_WORKSPACE_READ",
-  "EDIR_BYLAW_READ",
-] as const;
-
-/**
- * Install the four membership role definitions for an EDIR tenant. This is
- * idempotent so it also repairs older tenants when an officer is assigned.
- */
-export async function ensureEdirRoleCatalog(tx: Prisma.TransactionClient, tenantId: string) {
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"EDIR_ROLE_CATALOG:" + tenantId}, 0))::text`;
-
-  const permissionRows = await tx.platformPermission.findMany({
-    where: { permissionCode: { in: [...EDIR_ADMIN_PERMISSION_CODES] } },
-    select: { permissionId: true, permissionCode: true },
-  });
-  const permissionIds = new Map(permissionRows.map(({ permissionId, permissionCode }) => [permissionCode, permissionId]));
-  const missing = EDIR_ADMIN_PERMISSION_CODES.filter((code) => !permissionIds.has(code));
-  if (missing.length) {
-    throw new ConflictException(`Required EDIR permissions are not installed: ${missing.join(", ")}. Contact your system administrator.`);
-  }
-
-  const definitions = [
-    { code: "EDIR_MEMBER", name: "EDIR Member", domainScope: "EDIR", permissions: EDIR_MEMBER_PERMISSION_CODES },
-    ...OFFICER_ROLES.map((code) => ({ code, name: code.charAt(0) + code.slice(1).toLocaleLowerCase(), domainScope: null, permissions: EDIR_ADMIN_PERMISSION_CODES })),
-  ] as const;
-
-  for (const definition of definitions) {
-    const role = await tx.platformRole.findFirst({
-      where: { tenantId, roleCode: definition.code },
-      select: { roleId: true },
-    });
-    const roleRow = role
-      ? await tx.platformRole.update({
-          where: { roleId: role.roleId },
-          data: { ownerScope: "TENANT", name: definition.name, domainScope: definition.domainScope, status: "ACTIVE" },
-          select: { roleId: true },
-        })
-      : await tx.platformRole.create({
-          data: { ownerScope: "TENANT", tenantId, roleCode: definition.code, name: definition.name, domainScope: definition.domainScope, status: "ACTIVE" },
-          select: { roleId: true },
-        });
-    const grantedIds = definition.permissions.map((code) => permissionIds.get(code)!);
-    await tx.platformRolePermission.createMany({
-      data: grantedIds.map((permissionId) => ({ roleId: roleRow.roleId, permissionId })),
-      skipDuplicates: true,
-    });
-    await tx.platformRolePermission.deleteMany({
-      where: { roleId: roleRow.roleId, permissionId: { notIn: grantedIds } },
-    });
-  }
-}
-
-/** Keep an existing member's platform grant aligned with their EDIR role. */
-export async function synchronizeEdirMembershipRole(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  workspaceId: string,
-  userId: string,
-  now = new Date(),
-) {
-  const membership = await tx.edirMembership.findFirst({
-    where: { tenantId, edirWorkspaceId: workspaceId, userId, currentStatus: "ACTIVE" },
-    select: { memberRole: true },
-  });
-  const memberRole = membership?.memberRole?.toUpperCase();
-  const access = await tx.platformTenantAccess.findFirst({
-    where: {
-      tenantId,
-      userId,
-      accessStatus: "ACTIVE",
-      effectiveFrom: { lte: now },
-      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-    },
-    select: { tenantAccessId: true },
-  });
-  if (!access) return;
-
-  const officerRoleRows = await tx.platformRole.findMany({
-    where: { tenantId, roleCode: { in: [...OFFICER_ROLES] } },
-    select: { roleId: true, roleCode: true },
-  });
-  const existingAssignments = await tx.platformRoleAssignment.findMany({
-    where: {
-      tenantId,
-      tenantAccessId: access.tenantAccessId,
-      userId,
-      roleId: { in: officerRoleRows.map((row) => row.roleId) },
-      effectiveFrom: { lte: now },
-      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-    },
-    select: { roleId: true, resourceType: true, resourceId: true, roleRef: { select: { roleCode: true } } },
-  });
-  const assignedOfficerRole = existingAssignments.find((assignment) =>
-    OFFICER_ROLES.includes(assignment.roleRef.roleCode.toUpperCase() as OfficerRole),
-  )?.roleRef.roleCode.toUpperCase();
-  const wantedRole = membership
-    ? (memberRole && OFFICER_ROLES.includes(memberRole as OfficerRole) ? memberRole : undefined)
-    : assignedOfficerRole;
-  if (!wantedRole) return;
-
-  await ensureEdirRoleCatalog(tx, tenantId);
-  const role = await tx.platformRole.findFirst({
-    where: { tenantId, roleCode: wantedRole, status: "ACTIVE" },
-    select: { roleId: true },
-  });
-  if (!role) return;
-
-  const assignments = await tx.platformRoleAssignment.findMany({
-    where: {
-      tenantId,
-      tenantAccessId: access.tenantAccessId,
-      userId,
-      roleId: { in: officerRoleRows.map((row) => row.roleId) },
-      effectiveFrom: { lte: now },
-      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-    },
-    select: { roleAssignmentId: true, roleId: true, resourceType: true, resourceId: true, domainScope: true },
-  });
-
-  for (const assignment of assignments) {
-    if (assignment.roleId === role.roleId) {
-      if (assignment.domainScope !== "EDIR" || assignment.resourceType !== "EDIR_WORKSPACE" || assignment.resourceId !== workspaceId) {
-        await tx.platformRoleAssignment.update({
-          where: { roleAssignmentId: assignment.roleAssignmentId },
-          data: { domainScope: "EDIR", resourceType: "EDIR_WORKSPACE", resourceId: workspaceId },
-        });
-      }
-    } else if (
-      assignment.resourceType === "EDIR_WORKSPACE" && assignment.resourceId === workspaceId
-    ) {
-      await tx.platformRoleAssignment.update({
-        where: { roleAssignmentId: assignment.roleAssignmentId },
-        data: { effectiveTo: now },
-      });
-    }
-  }
-
-  if (!assignments.some((assignment) =>
-    assignment.roleId === role.roleId &&
-    (assignment.resourceType === null || assignment.resourceType === "EDIR_WORKSPACE" && assignment.resourceId === workspaceId),
-  )) {
-    await tx.platformRoleAssignment.create({
-      data: {
-        tenantId,
-        userId,
-        tenantAccessId: access.tenantAccessId,
-        roleId: role.roleId,
-        domainScope: "EDIR",
-        resourceType: "EDIR_WORKSPACE",
-        resourceId: workspaceId,
-      },
-    });
-  }
-}
 
 export type OfficerRole = (typeof OFFICER_ROLES)[number];
 
@@ -240,14 +59,10 @@ export async function setOfficerRole(
   actor: string,
   userId: string,
   role: string | null,
-  product: "EDIR" | "EQUB" = "EQUB",
-  workspaceId?: string,
 ) {
   const wanted = (role ?? "").trim().toUpperCase();
   const wantsOffice = isOfficerRole(wanted);
   const now = new Date();
-
-  if (product === "EDIR") await ensureEdirRoleCatalog(tx, tenant);
 
   const access = await tx.platformTenantAccess.findFirst({
     where: { tenantId: tenant, userId, accessStatus: "ACTIVE" },
@@ -260,36 +75,13 @@ export async function setOfficerRole(
     );
   }
 
-  let officerRoles = await tx.platformRole.findMany({
+  const officerRoles = await tx.platformRole.findMany({
     where: { tenantId: tenant, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
     select: { roleId: true, roleCode: true },
   });
-  let target = wantsOffice
+  const target = wantsOffice
     ? officerRoles.find((row) => row.roleCode.toUpperCase() === wanted)
     : undefined;
-  if (wantsOffice && !target && product === "EQUB") {
-    const permissionsRole = officerRoles.find((row) => row.roleCode.toUpperCase() === "SECRETARY")
-      ?? officerRoles.find((row) => row.roleCode.toUpperCase() !== wanted);
-    if (!permissionsRole)
-      throw new ConflictException("The organization administrator role is not configured. Contact your platform administrator.");
-    const createdRole = await tx.platformRole.create({
-      data: {
-        ownerScope: "TENANT", tenantId: tenant, roleCode: wanted,
-        name: wanted.charAt(0) + wanted.slice(1).toLocaleLowerCase(), domainScope: null, status: "ACTIVE",
-      },
-      select: { roleId: true, roleCode: true },
-    });
-    const permissionGrants = await tx.platformRolePermission.findMany({
-      where: { roleId: permissionsRole.roleId }, select: { permissionId: true },
-    });
-    if (!permissionGrants.length)
-      throw new ConflictException("The organization administrator role has no permissions configured. Contact your platform administrator.");
-    await tx.platformRolePermission.createMany({
-      data: permissionGrants.map(({ permissionId }) => ({ roleId: createdRole.roleId, permissionId })), skipDuplicates: true,
-    });
-    target = createdRole;
-    officerRoles = [...officerRoles, createdRole];
-  }
   if (wantsOffice && !target)
     throw new ConflictException(`This organization has no ${wanted.toLowerCase()} role configured.`);
 
@@ -298,11 +90,8 @@ export async function setOfficerRole(
       tenantId: tenant,
       tenantAccessId: access.tenantAccessId,
       roleId: { in: officerRoles.map((row) => row.roleId) },
-      ...(product === "EDIR" && workspaceId
-        ? { OR: [{ resourceType: null }, { resourceType: "EDIR_WORKSPACE", resourceId: workspaceId }] }
-        : {}),
       effectiveFrom: { lte: now },
-      AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] }],
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
     },
     select: { roleAssignmentId: true, roleId: true },
   });
@@ -310,11 +99,9 @@ export async function setOfficerRole(
 
   // Nothing is changing unless an office is being given or taken away.
   const losing = officerRoles.filter((row) => held.some((h) => h.roleId === row.roleId));
-  if (product === "EQUB") {
-    if (target) await assertMayChangeOffice(tx, tenant, actor, target.roleCode.toUpperCase(), userId);
-    for (const row of losing)
-      await assertMayChangeOffice(tx, tenant, actor, row.roleCode.toUpperCase(), userId);
-  }
+  if (target) await assertMayChangeOffice(tx, tenant, actor, target.roleCode.toUpperCase(), userId);
+  for (const row of losing)
+    await assertMayChangeOffice(tx, tenant, actor, row.roleCode.toUpperCase(), userId);
 
   // One office at a time, so an earlier one is ended rather than left running.
   for (const row of held) {
@@ -327,16 +114,27 @@ export async function setOfficerRole(
     await tx.platformRoleAssignment.create({
       data: {
         tenantId: tenant,
-        ...(product === "EDIR" ? {
-          domainScope: "EDIR",
-          ...(workspaceId ? { resourceType: "EDIR_WORKSPACE", resourceId: workspaceId } : {}),
-        } : {}),
         userId: access.userId,
         tenantAccessId: access.tenantAccessId,
         roleId: target.roleId,
         assignedByUserId: actor,
       },
     });
+  }
+}
+
+export async function ensureEdirRoleCatalog(tx: TenantTransaction, tenantId: string) {
+  const existing = await tx.platformRole.findMany({
+    where: { tenantId, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
+    select: { roleCode: true },
+  });
+  const present = new Set(existing.map((r) => r.roleCode.toUpperCase()));
+  for (const role of OFFICER_ROLES) {
+    if (!present.has(role)) {
+      await tx.platformRole.create({
+        data: { tenantId, ownerScope: "TENANT", roleCode: role, name: role.charAt(0) + role.slice(1).toLowerCase(), domainScope: "EDIR" },
+      });
+    }
   }
 }
 

@@ -245,14 +245,13 @@ export function BylawPage({
   tenantId,
   product,
   workspaceId,
-  canManage: canManageProp,
+  readOnly = false,
 }: {
   tenantId: string;
   product: "equb" | "edir";
   workspaceId: string;
-  canManage?: boolean;
+  readOnly?: boolean;
 }) {
-  const canManage = canManageProp ?? product === "equb";
   const base = `/api/${product}/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/rules`;
   const isEdir = product === "edir";
 
@@ -304,7 +303,7 @@ export function BylawPage({
           if (g === gen.current) setVersions(r.versions ?? []);
         } catch {}
       } else {
-        setMode(canManage ? "create" : "view");
+        setMode("create");
       }
     } catch (e: unknown) {
       if (g !== gen.current) return;
@@ -312,7 +311,7 @@ export function BylawPage({
     } finally {
       if (g === gen.current) setLoaded(true);
     }
-  }, [base, canManage]);
+  }, [base]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -484,15 +483,15 @@ export function BylawPage({
       {/* ── Empty state ── */}
       {!current && mode !== "create" && (
         <SectionCard>
-          {canManage
-            ? <EmptyState title="No rules published"><Button onClick={() => setMode("create")}>Add rules</Button></EmptyState>
-            : <EmptyState title="No bylaws published">The EDIR administrator has not published bylaws yet.</EmptyState>}
+          <EmptyState title="No rules published">
+            {!readOnly && <Button onClick={() => setMode("create")}>Add rules</Button>}
+          </EmptyState>
         </SectionCard>
       )}
 
       {/* ── Create form ── */}
-      {canManage && mode === "create" && !current && (
-        <form className="rules-create-section" onSubmit={handlePublish} noValidate>
+      {mode === "create" && !current && !readOnly && (
+        <form onSubmit={handlePublish} noValidate>
           <SectionCard title="Add Rules">
             <fieldset disabled={busy} className="rules-form">
               <div className="rules-form-row">
@@ -538,8 +537,8 @@ export function BylawPage({
         <SectionCard
           title={display.title}
           actions={
-            isViewingCurrent
-            ? canManage && <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>
+            isViewingCurrent && !readOnly
+              ? <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>
               : undefined
           }
         >
@@ -595,7 +594,7 @@ export function BylawPage({
                     <div className="rules-doc-article-actions">
                       {ch === "modified" && <span className="rules-tag rules-tag--amended">Amended</span>}
                       {ch === "removed" && <span className="rules-tag rules-tag--removed">Removed</span>}
-                      {canManage && isViewingCurrent && (
+                      {isViewingCurrent && !readOnly && (
                         <Button variant="ghost" onClick={() => { setEditDraft(articleToDraft(article)); setEditingArticle(article); }}>Edit</Button>
                       )}
                     </div>
@@ -658,7 +657,7 @@ export function BylawPage({
       )}
 
       {/* ── Edit article dialog ── */}
-      {canManage && editingArticle && editDraft && (
+      {editingArticle && editDraft && (
         <Dialog title={`Edit አንቀጽ ${editDraft.number}: ${editingArticle.title}`} size="wide" onClose={() => { setEditingArticle(null); setEditDraft(null); }}>
           <form noValidate onSubmit={handleSaveEdit}>
             <fieldset disabled={busy}>
@@ -677,7 +676,7 @@ export function BylawPage({
       )}
 
       {/* ── Add article dialog ── */}
-      {canManage && addingArticle && addDraft && (
+      {addingArticle && addDraft && (
         <Dialog title={`Add አንቀጽ ${addDraft.number}`} size="wide" onClose={() => { setAddingArticle(false); setAddDraft(null); }}>
           <form noValidate onSubmit={handleAddArticle}>
             <fieldset disabled={busy}>
@@ -691,7 +690,7 @@ export function BylawPage({
       )}
 
       {/* ── Remove confirmation dialog ── */}
-      {canManage && removingArticle && (
+      {removingArticle && (
         <Dialog title="Remove article?" onClose={() => setRemovingArticle(null)}>
           <p>
             Remove <strong>አንቀጽ {removingArticle.articleNumber}: {removingArticle.title}</strong>?

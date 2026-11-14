@@ -4,7 +4,6 @@ import {
   readWorkspaceResolution,
   readWorkspaceAnalytics,
   tenantsForProduct,
-  workspaceSwitchTarget,
 } from "../../../lib/workspace";
 import { AccessDenied, ServiceUnavailable } from "../../../features/workspace/context-view";
 import { WorkspaceLanding } from "../../../features/workspace/workspace-landing";
@@ -31,7 +30,6 @@ export default async function WorkspaceLandingPage({ params }: { params: Promise
       product={product}
       tenants={tenants}
       analytics={analytics?.kind === "ok" ? analytics.value : undefined}
-      switchTo={workspaceSwitchTarget(resolution.value, product)}
     />
   );
 }

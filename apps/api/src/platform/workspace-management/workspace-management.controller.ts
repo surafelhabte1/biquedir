@@ -35,7 +35,6 @@ function workspaceContact(product: Product, value: unknown) {
   if (!parsed.success) return {};
   return {
     description: parsed.data.description,
-    administratorName: parsed.data.administrator?.name,
     administratorPhone: parsed.data.administrator?.phone,
   };
 }
@@ -134,7 +133,7 @@ export class PlatformWorkspaceManagementController {
       orderBy: { name: "asc" },
     });
     const tenants: { tenantId: string; name: string; tenantCode: string; canCreate: boolean; capacity: number | null; workspaceCount: number }[] = [];
-    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorName?: string; administratorPhone?: string }[] = [];
+    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorPhone?: string }[] = [];
 
     for (const tenant of tenantRows) {
       if (tenant.tenantType !== product || tenant.lifecycleStatus === "DECOMMISSIONED") continue;
@@ -175,7 +174,6 @@ export class PlatformWorkspaceManagementController {
         registrationRequestId: true,
         workspaceName: true,
         description: true,
-        administratorName: true,
         administratorPhone: true,
         submittedAt: true,
       },
@@ -188,7 +186,6 @@ export class PlatformWorkspaceManagementController {
         id: request.registrationRequestId,
         name: request.workspaceName,
         description: request.description ?? undefined,
-        administratorName: request.administratorName,
         administratorPhone: request.administratorPhone,
         status: "PENDING",
         submittedAt: request.submittedAt.toISOString(),

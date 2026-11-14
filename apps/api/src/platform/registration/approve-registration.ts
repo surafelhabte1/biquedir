@@ -5,15 +5,6 @@ import { registrationRules, utcDayStart } from "../../edir/rules/registration-ru
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 
 type Product = "EDIR" | "EQUB";
-type RequestDetails = {
-  registrationRequestId: string;
-  productCode: string;
-  workspaceName: string;
-  description: string | null;
-  administratorName: string;
-  administratorPhone: string;
-  status: string;
-};
 
 async function normalizedPhone(tx: Prisma.TransactionClient, phone: string) {
   const [row] = await tx.$queryRaw<{ normalized: string | null }[]>`
@@ -38,7 +29,14 @@ export async function approveRegistration(
 
   const request = await tx.platformRegistrationRequest.findUnique({
     where: { registrationRequestId },
-  }) as RequestDetails | null;
+  }) as {
+    registrationRequestId: string;
+    productCode: string;
+    workspaceName: string;
+    description: string | null;
+    administratorPhone: string;
+    status: string;
+  } | null;
   if (!request || request.status !== "PENDING") throw new ConflictException("This registration request has already been reviewed.");
   const loginPhone = await normalizedPhone(tx, request.administratorPhone);
 
@@ -61,17 +59,52 @@ export async function approveRegistration(
 
   const profile = {
     ...(request.description ? { description: request.description } : {}),
-    administrator: { name: request.administratorName, phone: loginPhone },
+    administrator: { phone: loginPhone },
   } satisfies Prisma.InputJsonValue;
 
-  // Free this pending registration's reserved EQUB name and phone inside the
-  // same transaction before creating its workspace. Rollback restores PENDING.
   await tx.platformRegistrationRequest.update({
     where: { registrationRequestId },
     data: { status: "APPROVED", reviewedAt: new Date(), reviewNotes: `Approved as ${tenantCode}.`, passwordHash: null },
   });
   if (product === "EQUB") {
     await tx.$queryRaw`SELECT set_config('app.equb_approval_request_id', ${registrationRequestId}, true)`;
+  }
+
+  // Find or create the secretary's platform account by phone.
+  const existing = await tx.platformUserAccount.findFirst({
+    where: { phone: loginPhone },
+    select: { userId: true, accountStatus: true },
+  });
+  if (existing && existing.accountStatus !== "ACTIVE")
+    throw new ConflictException(
+      "This number belongs to an account that is not active. Ask a platform administrator to review it.",
+    );
+  const secretary = existing
+    ? existing
+    : await tx.platformUserAccount.create({
+        data: {
+          phone: loginPhone,
+          loginIdentifier: loginPhone,
+          givenName: "",
+          accountStatus: "ACTIVE",
+        },
+        select: { userId: true },
+      });
+
+  // Grant tenant access.
+  const tenantAccess = await tx.platformTenantAccess.findFirst({
+    where: { tenantId, userId: secretary.userId },
+    select: { tenantAccessId: true },
+  });
+  if (!tenantAccess) {
+    await tx.platformTenantAccess.create({
+      data: {
+        tenantId,
+        userId: secretary.userId,
+        accessStatus: "ACTIVE",
+        grantedByUserId: actorUserId,
+      },
+    });
   }
 
   let workspaceId: string;
@@ -85,53 +118,7 @@ export async function approveRegistration(
     });
     workspaceId = workspace.edirWorkspaceId;
     workspaceCode = workspace.organizationCode;
-    // The registered administrator is also the EDIR secretary and belongs in
-    // the membership register from the moment the registration is approved.
-    const existing = await tx.platformUserAccount.findFirst({
-      where: { phone: loginPhone },
-      select: { userId: true, givenName: true, loginIdentifier: true, accountStatus: true },
-    });
-    if (existing && existing.accountStatus !== "ACTIVE")
-      throw new ConflictException(
-        "This number belongs to an account that is not active. Ask a platform administrator to review it.",
-      );
-    // Their name belongs to them, so registering an organization does not rewrite
-    // it; it only fills one in where the account has none.
-    const secretary = existing
-      ? await tx.platformUserAccount.update({
-          where: { userId: existing.userId },
-          data: {
-            ...(existing.givenName ? {} : { givenName: request.administratorName }),
-            ...(existing.loginIdentifier ? {} : { loginIdentifier: loginPhone }),
-          },
-          select: { userId: true },
-        })
-      : await tx.platformUserAccount.create({
-          data: {
-            givenName: request.administratorName,
-            phone: loginPhone,
-            loginIdentifier: loginPhone,
-            accountStatus: "ACTIVE",
-          },
-          select: { userId: true },
-        });
-    // EDIR membership rows are tenant-scoped. Link the secretary to the new
-    // tenant before inserting the membership so the database scope trigger can
-    // verify that this account belongs to the organization.
-    const tenantAccess = await tx.platformTenantAccess.findFirst({
-      where: { tenantId, userId: secretary.userId },
-      select: { tenantAccessId: true },
-    });
-    if (!tenantAccess) {
-      await tx.platformTenantAccess.create({
-        data: {
-          tenantId,
-          userId: secretary.userId,
-          accessStatus: "ACTIVE",
-          grantedByUserId: actorUserId,
-        },
-      });
-    }
+
     const membership = await tx.edirMembership.create({
       data: {
         tenantId,

@@ -10,7 +10,6 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
     profileOnly: true,
   };
 
-  // With a cycle open, the sidebar is scoped to that cycle's operations and setup.
   if (cycleId) {
     const link = (view: Parameters<typeof equbPath>[1], label: string, icon: NavigationItem["icon"], group?: string): NavigationItem =>
       ({ label, href: equbPath(tenantId, view, workspaceId, cycleId), icon, group });
@@ -29,7 +28,6 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
     ];
   }
 
-  // Fallback (no cycle selected): the EQUB sidebar is normally hidden here.
   return [
     { label: "Overview", href: equbPath(tenantId, "overview", workspaceId), icon: "dashboard" },
     { label: "Cycles", href: equbPath(tenantId, "cycles", workspaceId), icon: "calendar", group: "Operations" },

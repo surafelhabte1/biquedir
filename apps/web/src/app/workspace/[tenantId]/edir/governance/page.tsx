@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
 import { EdirGovernancePage, type GovernanceData } from "../../../../../features/edir/governance-page";
-import { destinationSwitchLabel, hasContextChoice, productPath, readTenantContext, readWorkspaceResolution } from "../../../../../lib/workspace";
+import { productPath, readTenantContext } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 
 export default async function GovernanceRoute({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ edir?: string; focusMeeting?: string }> }) {
@@ -16,10 +16,6 @@ export default async function GovernanceRoute({ params, searchParams }: { params
   if (context.kind === "unavailable") return <ServiceUnavailable />;
   const memberView = context.value.audience === "MEMBER";
   if (!memberView && !requested && context.value.workspaceId) redirect(`${productPath(context.value.tenantId, "EDIR")}/governance?edir=${encodeURIComponent(context.value.workspaceId)}`);
-  const resolution = await readWorkspaceResolution(cookie);
-  if (resolution.kind === "unauthenticated") redirect("/login");
-  if (resolution.kind === "denied") return <AccessDenied />;
-  if (resolution.kind === "unavailable") return <ServiceUnavailable />;
   let data: GovernanceData = { members: [], meetings: [], decisions: [], committees: [], officeHolders: [] };
   let actions = { manageMeetings: false, manageGovernance: false };
   let loadError = false;
@@ -43,7 +39,7 @@ export default async function GovernanceRoute({ params, searchParams }: { params
       actions = { manageMeetings: !!permissions.manageMeetings, manageGovernance: !!permissions.manageGovernance };
     }
   } else loadError = true;
-  return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={memberView ? "My meetings & decisions" : "Meetings & decisions"}>
+  return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle={memberView ? "My meetings & decisions" : "Meetings & decisions"}>
     <EdirGovernancePage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} actions={actions} initial={data} loadError={loadError} focusMeetingId={query.focusMeeting} />
   </ContextLanding>;
 }

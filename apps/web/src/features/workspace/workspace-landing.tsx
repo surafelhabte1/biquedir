@@ -25,11 +25,10 @@ type TenantAnalytics = {
 
 type Analytics = { product: Product; tenants: TenantAnalytics[] };
 
-export function WorkspaceLanding({ product, tenants, analytics, switchTo }: {
+export function WorkspaceLanding({ product, tenants, analytics }: {
   product: Product;
   tenants: Tenant[];
   analytics?: Analytics;
-  switchTo?: { label: string; href: string };
 }) {
   const stats = analytics?.tenants ?? [];
   const currency = stats.find(stat => stat.currency)?.currency ?? "ETB";
@@ -38,7 +37,7 @@ export function WorkspaceLanding({ product, tenants, analytics, switchTo }: {
   const totalActiveCycles = stats.reduce((sum, stat) => sum + (stat.activeCycles ?? 0), 0);
 
   return (
-    <ApplicationShell context={product} canSwitch={Boolean(switchTo)} switchTo={switchTo} showSidebar={false} navigation={[]} pageTitle={product}>
+    <ApplicationShell context={product} showSidebar={false} navigation={[]} pageTitle={product}>
       <div className="workspace-landing">
         <TenantGrid product={product} tenants={tenants} stats={stats} />
 

@@ -39,18 +39,18 @@ export function readWorkspaceResolution(cookie: string) {
   return request<WorkspaceResolution>("/api/platform/workspace-resolution", cookie);
 }
 
-export async function readCurrentProfile(cookie: string): Promise<{ phone: string | null; available: boolean }> {
+export async function readCurrentProfile(cookie: string): Promise<{ name: string | null; phone: string | null; available: boolean }> {
   try {
     const response = await fetch(`${getApiOrigin()}/api/platform/profile`, {
       headers: { cookie },
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
-    if (!response.ok) return { phone: null, available: false };
-    const value = await response.json() as { phone?: unknown };
-    return { phone: typeof value.phone === "string" ? value.phone : null, available: true };
+    if (!response.ok) return { name: null, phone: null, available: false };
+    const value = await response.json() as { name?: unknown; phone?: unknown };
+    return { name: typeof value.name === "string" ? value.name : null, phone: typeof value.phone === "string" ? value.phone : null, available: true };
   } catch {
-    return { phone: null, available: false };
+    return { name: null, phone: null, available: false };
   }
 }
 

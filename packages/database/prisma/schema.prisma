@@ -117,7 +117,7 @@ model PlatformRegistrationRequest {
   productCode           String    @map("product_code")
   workspaceName         String    @map("workspace_name")
   description           String?
-  administratorName     String    @map("administrator_name")
+  administratorName     String?   @map("administrator_name")
   administratorPhone    String    @map("administrator_phone")
   contactEmail          String?   @map("contact_email")
   passwordHash          String?   @map("password_hash")

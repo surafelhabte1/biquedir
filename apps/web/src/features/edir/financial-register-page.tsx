@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../workspace/context-view";
-import { destinationSwitchLabel, hasContextChoice, productPath, readTenantContext, readWorkspaceResolution } from "../../lib/workspace";
+import { productPath, readTenantContext } from "../../lib/workspace";
 import { getApiOrigin } from "../../lib/api-origin";
 import { EdirFinancialRegister, type RegisterData } from "./financial-register";
 
@@ -20,10 +20,6 @@ export async function EdirFinancialRegisterPage({ params, searchParams, directio
   if (context.kind === "unavailable") return <ServiceUnavailable />;
   if (context.value.audience !== "ADMIN") return <AccessDenied />;
   if (!requested && context.value.workspaceId) redirect(`${productPath(tenantId, "EDIR")}/${direction === "INCOME" ? "income" : "expenses"}?edir=${encodeURIComponent(context.value.workspaceId)}`);
-  const resolution = await readWorkspaceResolution(cookie);
-  if (resolution.kind === "unauthenticated") redirect("/login");
-  if (resolution.kind === "denied") return <AccessDenied />;
-  if (resolution.kind === "unavailable") return <ServiceUnavailable />;
   const workspaceId = context.value.workspaceId;
   let canManage = false;
   let initial: RegisterData = { direction, entries: [], total: "0.00", currency: "ETB" };
@@ -44,7 +40,7 @@ export async function EdirFinancialRegisterPage({ params, searchParams, directio
     }
   }
   const pageTitle = direction === "INCOME" ? "Income" : "Expenses";
-  return <ContextLanding title="EDIR" tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} canSwitch={hasContextChoice(resolution.value)} switchLabel={destinationSwitchLabel(resolution.value)} pageTitle={pageTitle}>
+  return <ContextLanding title="EDIR" tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle={pageTitle}>
     {error ? <p className="ui-muted" role="alert">We couldn't load the {pageTitle.toLowerCase()} register. Refresh the page and try again.</p> : workspaceId ? <EdirFinancialRegister key={`${workspaceId}-${direction}`} tenantId={tenantId} workspaceId={workspaceId} direction={direction} initial={initial} canManage={canManage} /> : <p className="ui-muted">Select an EDIR workspace to view its financial register.</p>}
   </ContextLanding>;
 }

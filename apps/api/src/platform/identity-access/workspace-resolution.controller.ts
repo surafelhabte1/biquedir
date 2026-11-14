@@ -25,6 +25,9 @@ export class WorkspaceResolutionController {
         select: {
           loginIdentifier: true,
           accountStatus: true,
+          givenName: true,
+          fatherName: true,
+          grandfatherName: true,
           authUser: { select: { username: true, displayUsername: true } },
         },
       }));
@@ -35,7 +38,8 @@ export class WorkspaceResolutionController {
       .find((value): value is string => !!value && /^\+?[\d\s().-]{7,22}$/.test(value)
         && value.replace(/\D/g, "").length >= 7 && value.replace(/\D/g, "").length <= 15)
       ?? null;
-    return { phone };
+    const name = [account.givenName, account.fatherName, account.grandfatherName].filter(Boolean).join(" ") || null;
+    return { name, phone };
   }
 
   @Get("workspace-resolution")

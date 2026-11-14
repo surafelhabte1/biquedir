@@ -1228,31 +1228,10 @@ try {
       }
     }
 
+    const officerPermissions = [...productTenantAdminPermissions, ...chairpersonPermissions];
     const operationalRoleDefinitions = [
-      {
-        code: "SECRETARY",
-        name: "Secretary",
-        permissions: [
-          ...permissions.filter(([code]) => code.startsWith(`${productCode}_`) || code === "PERSON_READ"),
-          ...productTenantAdminPermissions.filter(([code]) =>
-            code === "PERSON_CREATE" || code === "EDIR_MEMBERSHIP_CREATE"
-            || code === "EQUB_PARTICIPATION_CREATE" || code === "EQUB_SAVING_RECORD",
-          ),
-          ...chairpersonPermissions.filter(([code]) => code === "TENANT_SETTINGS_READ"),
-        ],
-      },
-      {
-        code: "COLLECTOR",
-        name: "Collector",
-        permissions: [
-          ...permissions.filter(([code]) =>
-            code === "PERSON_READ" || code === "EQUB_WORKSPACE_READ" || code === "EQUB_CYCLE_READ"
-            || code === "EQUB_PARTICIPATION_READ" || code === "EQUB_SAVING_READ",
-          ),
-          // Collecting savings is the Collector's core duty.
-          ...productTenantAdminPermissions.filter(([code]) => code === "EQUB_SAVING_RECORD"),
-        ],
-      },
+      { code: "SECRETARY", name: "Secretary", permissions: officerPermissions },
+      { code: "COLLECTOR", name: "Collector", permissions: officerPermissions },
     ] as const;
     for (const definition of operationalRoleDefinitions) {
       let operationalRole = await tx.platformRole.findFirst({
