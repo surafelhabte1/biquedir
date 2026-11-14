@@ -16,7 +16,6 @@ import {
   LoadingState,
   WorkspaceSetupFields,
   DirectoryToolbar,
-  DirectoryTable,
   Pagination,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
@@ -247,7 +246,7 @@ export function EdirWorkflow({
         && (memberStatusFilter === "ALL" || member.status === memberStatusFilter);
     });
     return (
-      <>
+      <section className="ui-card edir-members-register" data-slot="card">
         {!preview && <div className="platform-management-toolbar">
           <DirectoryToolbar
             search={memberSearch}
@@ -304,7 +303,7 @@ export function EdirWorkflow({
             </div>
           )}
         </div>
-      </>
+      </section>
     );
   }
   return (

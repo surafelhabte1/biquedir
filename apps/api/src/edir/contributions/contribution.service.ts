@@ -53,7 +53,10 @@ export class EdirContributionService {
           obligationIdentityRef: {
             include: {
               financepaymentallocationByObligationIdentityId: {
-                include: { paymentRef: { select: { paymentId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, status: true } } },
+                include: { paymentRef: { select: {
+                  paymentId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, status: true,
+                  financepaymentevidenceByPaymentId: { include: { fileRef: { select: { fileId: true, filename: true, mediaType: true } } } },
+                } } },
               },
             },
           },
@@ -62,7 +65,13 @@ export class EdirContributionService {
       const obligations = rows.map((row) => {
         const payments = row.obligationIdentityRef.financepaymentallocationByObligationIdentityId
           .filter((allocation) => paymentCounts(allocation.paymentRef.status))
-          .map((allocation) => ({ amount: allocation.allocatedAmount.toString(), paidAt: allocation.paymentRef.paidAt.toISOString(), method: allocation.paymentRef.paymentMethod, reference: allocation.paymentRef.externalReference }));
+          .map((allocation) => ({
+            amount: allocation.allocatedAmount.toString(),
+            paidAt: allocation.paymentRef.paidAt.toISOString(),
+            method: allocation.paymentRef.paymentMethod,
+            reference: allocation.paymentRef.externalReference,
+            evidence: allocation.paymentRef.financepaymentevidenceByPaymentId.flatMap((item) => item.fileRef ? [{ fileId: item.fileRef.fileId, filename: item.fileRef.filename, mediaType: item.fileRef.mediaType }] : []),
+          }));
         const allocated = payments.reduce((total, payment) => total.plus(payment.amount), new Prisma.Decimal(0));
         const amount = new Prisma.Decimal(row.amount);
         const person = row.edirMembershipRef.userRef;
@@ -310,6 +319,7 @@ export class EdirContributionService {
       await allocatePayment(tx, tenantId, paymentId, [
         { obligationIdentityId: obligation.obligationIdentityId, allocatedAmount: paymentAmount },
       ]);
+      if (parsed.data.evidenceFileId) await attachPaymentEvidence(tx, tenantId, paymentId, parsed.data.evidenceFileId, actor);
       const settled = outstanding.equals(paymentAmount);
       if (settled) await tx.edirContributionObligation.update({ where: { edirObligationId: obligation.edirObligationId }, data: { status: "PAID" } });
       if (obligation.obligationType === "PENALTY") await tx.edirPenalty.updateMany({ where: { tenantId, edirObligationId: obligation.edirObligationId }, data: { status: settled ? "PAID" : "PARTIALLY_PAID" } });
