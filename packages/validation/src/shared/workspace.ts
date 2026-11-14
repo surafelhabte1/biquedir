@@ -32,7 +32,7 @@ export const EthiopianPhoneSchema = z
   });
 
 export const WorkspaceAdministratorSchema = z.strictObject({
-  name,
+  name: name.or(z.literal("")),
   phone: EthiopianPhoneSchema,
 });
 

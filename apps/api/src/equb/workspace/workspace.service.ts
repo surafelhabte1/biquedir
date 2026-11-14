@@ -771,6 +771,19 @@ export class EqubWorkspaceService {
           },
         });
         await this.snapshot(tx, tenant, row.equbCycleId, 1, rules);
+
+        const ws = await tx.equbWorkspace.findUniqueOrThrow({ where: { equbWorkspaceId: workspaceId }, select: { profileJson: true } });
+        const profile = this.parse(EqubValidation.ProfileSchema, ws.profileJson);
+        const patch: Record<string, unknown> = {};
+        if (!profile.contributionAmount && rules.contributionAmount) patch.contributionAmount = rules.contributionAmount;
+        if (!profile.frequencyCode && rules.frequencyCode) patch.frequencyCode = rules.frequencyCode;
+        if (!profile.frequencyIntervalDays && rules.frequencyIntervalDays) patch.frequencyIntervalDays = rules.frequencyIntervalDays;
+        if (!profile.hospitalityContribution && rules.hospitalityContribution) patch.hospitalityContribution = rules.hospitalityContribution;
+        if (!profile.memberCapacity && rules.memberCapacity) patch.memberCapacity = rules.memberCapacity;
+        if (Object.keys(patch).length) {
+          await tx.equbWorkspace.update({ where: { equbWorkspaceId: workspaceId }, data: { profileJson: { ...(ws.profileJson as Record<string, unknown>), ...patch } as Prisma.InputJsonValue } });
+        }
+
         await this.audit(
           tx,
           tenant,

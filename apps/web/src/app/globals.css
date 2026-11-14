@@ -950,7 +950,7 @@ footer {
 }
 .ui-toast--error { border-left-color: var(--ui-error); }
 .ui-toast--error .ui-toast__indicator { background: var(--ui-error); }
-.ui-toast__message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-toast__message { min-width: 0; overflow-wrap: anywhere; }
 .ui-toast__indicator {
   display: grid;
   flex: 0 0 24px;
@@ -964,13 +964,13 @@ footer {
   font-weight: 700;
 }
 .ui-toast__dismiss {
-  flex-shrink: 0;
+  margin-left: auto;
   padding: 2px 6px;
   color: var(--ui-muted);
   background: transparent;
   border: 0;
   cursor: pointer;
-  font-size: 18px;
+  font-size: 22px;
   line-height: 1;
 }
 .ui-dialog {
