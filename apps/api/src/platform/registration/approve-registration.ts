@@ -2,7 +2,7 @@ import { ConflictException, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
-import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
+import { ensureEdirRoleCatalog, ensureEqubRoleCatalog } from "../roles/officer-roles.js";
 
 type Product = "EDIR" | "EQUB";
 
@@ -59,7 +59,7 @@ export async function approveRegistration(
 
   const profile = {
     ...(request.description ? { description: request.description } : {}),
-    administrator: { phone: loginPhone },
+    administrator: { name: "", phone: loginPhone },
   } satisfies Prisma.InputJsonValue;
 
   await tx.platformRegistrationRequest.update({
@@ -152,12 +152,35 @@ export async function approveRegistration(
       },
     });
   } else {
+    await ensureEqubRoleCatalog(tx, tenantId);
     const workspace = await tx.equbWorkspace.create({
       data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
       select: { equbWorkspaceId: true, organizationCode: true },
     });
     workspaceId = workspace.equbWorkspaceId;
     workspaceCode = workspace.organizationCode;
+
+    const secretaryRole = await tx.platformRole.findFirst({
+      where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },
+      select: { roleId: true },
+    });
+    if (secretaryRole) {
+      const access = await tx.platformTenantAccess.findFirst({
+        where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
+        select: { tenantAccessId: true },
+      });
+      if (access) {
+        await tx.platformRoleAssignment.create({
+          data: {
+            tenantId,
+            userId: secretary.userId,
+            tenantAccessId: access.tenantAccessId,
+            roleId: secretaryRole.roleId,
+            assignedByUserId: actorUserId,
+          },
+        });
+      }
+    }
   }
 
   await tx.auditAuditEvent.create({

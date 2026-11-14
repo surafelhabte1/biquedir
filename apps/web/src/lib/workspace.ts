@@ -142,5 +142,9 @@ export function automaticDestination(resolution: WorkspaceResolution): string | 
     if (!tenant || tenant.products.length !== 1) throw new Error("Invalid context response.");
     return productPath(tenant.tenantId, tenant.products[0]);
   }
+  if (resolution.state === "MULTIPLE_TENANTS") {
+    const products = availableProductTypes(resolution);
+    if (products.length === 1) return workspaceLandingPath(products[0]);
+  }
   return null;
 }
