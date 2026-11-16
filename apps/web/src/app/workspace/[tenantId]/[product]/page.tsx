@@ -41,16 +41,18 @@ export default async function ProductLanding({
     const extra = product === "equb" && typeof cycle === "string" ? `&cycle=${encodeURIComponent(cycle)}` : "";
     redirect(`${productPath(result.value.tenantId, product === "edir" ? "EDIR" : "EQUB")}?${queryKey}=${encodeURIComponent(result.value.workspaceId)}${extra}`);
   }
-  const memberDashboard = result.value.audience === "MEMBER"
-    ? await readMemberPortalDashboard(cookie, result.value.tenantId, product === "edir" ? "EDIR" : "EQUB")
+  const isEdirMember = result.value.audience === "MEMBER" && product === "edir";
+  const memberDashboard = isEdirMember
+    ? await readMemberPortalDashboard(cookie, result.value.tenantId, "EDIR")
     : null;
   if (memberDashboard?.kind === "unauthenticated") redirect("/login");
   if (memberDashboard?.kind === "denied") return <AccessDenied />;
   if (memberDashboard?.kind === "unavailable") return <ServiceUnavailable message="Your member dashboard is currently unavailable. Please try again shortly." />;
+  const equbView = product === "equb" && result.value.audience === "MEMBER" ? "savings" as const : undefined;
   return (
     <ContextLanding
       title={result.value.product}
-      tenantName={result.value.audience === "MEMBER" && memberDashboard?.kind === "ok"
+      tenantName={isEdirMember && memberDashboard?.kind === "ok"
         ? memberDashboard.value.memberName || memberDashboard.value.personName
         : result.value.workspaceName ?? result.value.tenantName}
       tenantId={result.value.tenantId}
@@ -59,6 +61,8 @@ export default async function ProductLanding({
       membershipRole={result.value.membershipRole}
       workspaceId={result.value.workspaceId ?? requestedWorkspaceId}
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
+      equbView={equbView}
+      memberUserId={result.value.audience === "MEMBER" ? result.value.userId : undefined}
     >
       {memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} tenantId={result.value.tenantId} /> : product === "edir" ? (
         <EdirOverview

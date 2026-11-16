@@ -34,7 +34,7 @@ function activityLabel(action: string, resourceType?: string) {
   const label = text.charAt(0).toUpperCase() + text.slice(1);
   return subject && !text.includes(subject) ? `${label} · ${subject}` : label;
 }
-export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus = "active", view = "overview" }: { tenantId: string; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; view?: EqubView }) {
+export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus = "active", view = "overview", memberUserId }: { tenantId: string; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; view?: EqubView; memberUserId?: string }) {
   const router = useRouter();
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces`;
   const [workspaces, setWorkspaces] = useState<Page<EqubWorkspace>>({ items: [] });
@@ -257,16 +257,19 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       </> : !error && <Notice>You don't have access to this cycle.</Notice> : (!can("EQUB_CYCLE_READ") ? <Notice>You don't have access to cycle records. Contact your administrator.</Notice> : cyclesFailed ? <Notice>Cycle records couldn't be loaded. Use Try again above to refresh this view.</Notice> : <CycleList cycles={cycles.items} selectedTab={cycleStatus} tabHref={tab => equbPath(tenantId, "cycles", selected.equbWorkspaceId, undefined, tab)} cycleHref={item => href("cycles", item.equbCycleId)} />))}
 
       {view === "participants" && (cycle && can("EQUB_PARTICIPATION_READ") ? <CycleParticipants key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} refresh={load} /> : <EmptyState title={cycle ? "Member access unavailable" : "Choose a cycle"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View cycles</a>}>{cycle ? "Contact your administrator for access to this cycle's members." : "Members belong to a cycle. Open a cycle from the cycle list to view its roster."}</EmptyState>)}
-      {view === "savings" && (cycle && can("EQUB_SAVING_READ") ? <CycleSavings key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} /> : <EmptyState title={cycle ? "Savings access unavailable" : "Choose a cycle"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View cycles</a>}>{cycle ? "Ask your administrator for access to this cycle's savings." : "Savings belong to a cycle. Open a cycle from the cycle list to track its savings."}</EmptyState>)}
+      {view === "savings" && (cycle && can("EQUB_SAVING_READ") ? <CycleSavings key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} memberUserId={memberUserId} /> : !cycle && can("EQUB_CYCLE_READ") && !cyclesFailed ? <CycleList cycles={cycles.items} selectedTab={cycleStatus} tabHref={tab => equbPath(tenantId, "savings", selected.equbWorkspaceId, undefined, tab)} cycleHref={item => equbPath(tenantId, "savings", selected.equbWorkspaceId, item.equbCycleId)} /> : <EmptyState title={cycle ? "Savings access unavailable" : "Choose a cycle"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View cycles</a>}>{cycle ? "Ask your administrator for access to this cycle's savings." : "Savings belong to a cycle. Open a cycle from the cycle list to track its savings."}</EmptyState>)}
       {/* Drawing a winner and handing over the pot are separate jobs, so the draw
           stands alone and the payout keeps the status, history and sign-off. */}
+      {view === "draw" && !cycle && selected && can("EQUB_CYCLE_READ") && !cyclesFailed && (
+        <CycleList cycles={cycles.items} selectedTab={cycleStatus} tabHref={tab => equbPath(tenantId, "draw", selected.equbWorkspaceId, undefined, tab)} cycleHref={item => equbPath(tenantId, "draw", selected.equbWorkspaceId, item.equbCycleId)} />
+      )}
       {view === "draw" && cycle && selected && (() => {
         return <div className="ui-stack">
           <PayoutDraw
             tenantId={tenantId}
             workspaceId={selected.equbWorkspaceId}
             cycleId={cycle.equbCycleId}
-            canManage={true}
+            canManage={can("EQUB_CYCLE_ACTIVATE")}
             onConfirmWinner={handleSpinnerConfirm}
             onSellForIncome={(round) => { setSellRound(round); setPickedBuyer(null); setShowSellForIncome(true); }}
             onSellTurn={(round) => { setSellRound(round); setShowSellDialog(true); }}
@@ -362,7 +365,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         </EmptyState>
       ))}
       {view === "rules" && selected?.equbWorkspaceId && (
-        <BylawPage tenantId={tenantId} product="equb" workspaceId={selected.equbWorkspaceId} />
+        <BylawPage tenantId={tenantId} product="equb" workspaceId={selected.equbWorkspaceId} readOnly={!canConfigure} />
       )}
       {view === "audit-log" && (
         <AuditLogTable events={auditEvents} error={auditError} />

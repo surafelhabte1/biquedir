@@ -43,6 +43,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfir
   const [winnerIndex, setWinnerIndex] = useState<number | null>(null);
   const [rotation, setRotation] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [confirmedWinner, setConfirmedWinner] = useState<{ position: EligiblePosition; round: number } | null>(null);
   const [listFilter, setListFilter] = useState("");
   const [sseWinner, setSseWinner] = useState<{ positionNumber: number; memberName: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -138,33 +139,6 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfir
       .finally(() => { if (active) setLoadingEligible(false); });
     return () => { active = false; };
   }, [base, selectedRound, refreshKey]);
-
-  // SSE live stream
-  useEffect(() => {
-    const url = `${base}/payouts/draw-stream`;
-    const es = new EventSource(url);
-    es.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.kind === "spinning" && data.round === selectedRound) {
-          setIsSpinning(true);
-          setSseWinner(null);
-          setWinnerIndex(null);
-        }
-        if (data.kind === "winner" && data.round === selectedRound) {
-          setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
-          setIsSpinning(false);
-          const idx = eligible.findIndex(p => p.positionNumber === data.positionNumber);
-          if (idx >= 0) setWinnerIndex(idx);
-        }
-        if (data.kind === "confirmed" && data.round === selectedRound) {
-          setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
-          setIsSpinning(false);
-        }
-      } catch {}
-    };
-    return () => es.close();
-  }, [base, selectedRound, eligible]);
 
   // Canvas draw
   const draw = useCallback(() => {
@@ -288,34 +262,49 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfir
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
   }, []);
 
-  const broadcast = useCallback((event: { kind: string; round: number; positionNumber?: number; memberName?: string }) => {
-    // Members watch the round's draw; a spin among buyers is not that draw.
+  const broadcast = useCallback((event: { kind: string; round?: number; positionNumber?: number; memberName?: string }) => {
     if (buyerEntries) return;
     equbRequest(`${base}/payouts/draw-broadcast`, { event }).catch(() => {});
   }, [base, buyerEntries]);
+
+  const animateWheel = useCallback((targetIndex: number, startRotation: number, onDone: () => void) => {
+    if (eligible.length <= 1) { onDone(); return; }
+    const segDeg = 360 / eligible.length;
+    const target = (360 - (targetIndex * segDeg + segDeg / 2) + (Math.random() - 0.5) * segDeg * 0.6 + 360) % 360;
+    const delta = (((target - startRotation) % 360) + 360) % 360;
+    const final = startRotation + (5 + Math.floor(Math.random() * 3)) * 360 + delta;
+    const t0 = performance.now();
+    const animate = (now: number) => {
+      const p = Math.min((now - t0) / SPIN_MS, 1);
+      setRotation(startRotation + (final - startRotation) * (1 - Math.pow(1 - p, 5)));
+      if (p < 1) animationRef.current = requestAnimationFrame(animate);
+      else { setRotation(final); onDone(); }
+    };
+    animationRef.current = requestAnimationFrame(animate);
+  }, [eligible]);
 
   const settle = async (index: number) => {
     setIsSpinning(false);
     setWinnerIndex(index);
     const winner = eligible[index];
-    if (winner && selectedRound) {
-      broadcast({ kind: "winner", round: selectedRound, positionNumber: winner.positionNumber, memberName: winner.memberName });
-      if (!buyerSpin) {
-        setSaving(true);
-        try {
-          await onConfirmWinner(winner, selectedRound);
-          setDrawnRounds(prev => {
-            const next = new Set([...prev, selectedRound]);
-            const nextAvailable = rounds.find(r => !next.has(r.roundNo));
-            setSelectedRound(nextAvailable?.roundNo ?? null);
-            return next;
-          });
-          reset();
-        } catch {
-          // Parent shows the error; winner stays on screen.
-        } finally { setSaving(false); }
-      }
+    if (winner && selectedRound && !buyerSpin) {
+      setSaving(true);
+      try {
+        await onConfirmWinner(winner, selectedRound);
+        setConfirmedWinner({ position: winner, round: selectedRound });
+        setDrawnRounds(prev => new Set([...prev, selectedRound]));
+      } catch {
+      } finally { setSaving(false); }
     }
+  };
+
+  const dismissWinner = () => {
+    const nextAvailable = rounds.find(r => !drawnRounds.has(r.roundNo));
+    const nextRound = nextAvailable?.roundNo ?? null;
+    setSelectedRound(nextRound);
+    if (nextRound) broadcast({ kind: "round-changed", round: nextRound });
+    setConfirmedWinner(null);
+    reset();
   };
 
   const spin = () => {
@@ -323,41 +312,80 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfir
     setWinnerIndex(null);
     setSseWinner(null);
 
-    // Only one eligible — skip the wheel and select directly.
+    const index = Math.floor(Math.random() * eligible.length);
+    const winner = eligible[index];
+
     if (eligible.length === 1) {
+      if (selectedRound && winner) broadcast({ kind: "draw-start", round: selectedRound, positionNumber: winner.positionNumber, memberName: winner.memberName });
       settle(0);
       return;
     }
 
-    if (selectedRound) {
-      broadcast({ kind: "spinning", round: selectedRound });
+    if (selectedRound && winner) {
+      broadcast({ kind: "draw-start", round: selectedRound, positionNumber: winner.positionNumber, memberName: winner.memberName });
     }
 
-    const index = Math.floor(Math.random() * eligible.length);
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const segDeg = 360 / eligible.length;
-    const target = (360 - (index * segDeg + segDeg / 2) + (Math.random() - 0.5) * segDeg * 0.6 + 360) % 360;
-    const start = rotation;
-    const delta = (((target - start) % 360) + 360) % 360;
-    const final = start + (reduceMotion ? 0 : (5 + Math.floor(Math.random() * 3)) * 360) + delta;
-
     if (reduceMotion) {
-      setRotation(final);
+      const segDeg = 360 / eligible.length;
+      const target = (360 - (index * segDeg + segDeg / 2) + 360) % 360;
+      setRotation(target);
       settle(index);
       return;
     }
 
     setIsSpinning(true);
-    const t0 = performance.now();
-    const animate = (now: number) => {
-      const p = Math.min((now - t0) / SPIN_MS, 1);
-      const eased = 1 - Math.pow(1 - p, 5);
-      setRotation(start + (final - start) * eased);
-      if (p < 1) animationRef.current = requestAnimationFrame(animate);
-      else { setRotation(final); settle(index); }
-    };
-    animationRef.current = requestAnimationFrame(animate);
+    animateWheel(index, rotation, () => settle(index));
   };
+
+  // SSE live stream — member runs the same spin animation in parallel with the officer
+  const rotationRef = useRef(rotation);
+  rotationRef.current = rotation;
+  useEffect(() => {
+    const url = `${base}/payouts/draw-stream`;
+    const es = new EventSource(url);
+    es.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.kind === "draw-start" && data.round === selectedRound && !canManage) {
+          const idx = eligible.findIndex(p => p.positionNumber === data.positionNumber);
+          if (idx >= 0) {
+            setWinnerIndex(null);
+            setSseWinner(null);
+            setIsSpinning(true);
+            if (eligible.length <= 1) {
+              setWinnerIndex(idx);
+              setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
+              setIsSpinning(false);
+            } else {
+              animateWheel(idx, rotationRef.current, () => {
+                setWinnerIndex(idx);
+                setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
+                setIsSpinning(false);
+              });
+            }
+          }
+        }
+        if (data.kind === "confirmed" && data.round === selectedRound) {
+          setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
+          setIsSpinning(false);
+        }
+        if (data.kind === "round-changed" && !canManage) {
+          setSelectedRound(data.round);
+          setRotation(0);
+          setWinnerIndex(null);
+          setSseWinner(null);
+        }
+        if (data.kind === "positions-changed") {
+          if (selectedRound !== null) {
+            equbRequest<EligiblePosition[]>(`${base}/payouts/eligible-positions?round=${selectedRound}`)
+              .then(setEligiblePositions).catch(() => {});
+          }
+        }
+      } catch {}
+    };
+    return () => es.close();
+  }, [base, selectedRound, eligible, canManage, animateWheel]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -386,7 +414,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfir
 
       <div className="draw-panel">
         <div className="draw-panel-head">
-          <Select
+          {canManage ? <Select
             value={selectedRound !== null ? String(selectedRound) : ""}
             disabled={isSpinning || !!buyerSpin}
             onChange={e => {
@@ -395,14 +423,33 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfir
               setRotation(0);
               setWinnerIndex(null);
               setSseWinner(null);
+              if (v && selectedRound !== v) broadcast({ kind: "round-changed", round: v });
             }}
           >
             {availableRounds.length === 0 && <option value="">No rounds available</option>}
             {availableRounds.map(r => (
               <option key={r.roundNo} value={r.roundNo}>{r.label}</option>
             ))}
-          </Select>
+          </Select> : <span className="draw-panel-round-label">{availableRounds.find(r => r.roundNo === selectedRound)?.label ?? (selectedRound ? `Round ${selectedRound}` : "Waiting for draw")}</span>}
         </div>
+
+        {!canManage && !isSpinning && !sseWinner && (
+          <div className="draw-panel-status">
+            <span className="draw-panel-status-dot" />
+            <span>Waiting for the draw to start...</span>
+          </div>
+        )}
+        {!canManage && isSpinning && (
+          <div className="draw-panel-status draw-panel-status--live">
+            <span className="draw-panel-status-dot draw-panel-status-dot--live" />
+            <span>Drawing in progress...</span>
+          </div>
+        )}
+        {!canManage && sseWinner && (
+          <div className="draw-panel-status draw-panel-status--winner">
+            <strong>Winner: Position #{sseWinner.positionNumber} — {sseWinner.memberName}</strong>
+          </div>
+        )}
 
         <div className="draw-panel-list">
           {eligible.length > 20 && (
@@ -456,12 +503,25 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, onConfir
         </Dialog>
       )}
 
-      {selected && selectedRound && canManage && !buyerSpin && saving && (
+      {selected && selectedRound && canManage && !buyerSpin && saving && !confirmedWinner && (
         <Dialog title="Saving winner..." busy onClose={() => {}}>
           <div className="draw-winner">
             <span className="draw-winner-position">{selected.positionNumber}</span>
             <strong className="draw-winner-name">{[selected.memberName, ...selected.coMemberNames].join(", ")}</strong>
             <span className="draw-winner-round">Round {selectedRound}</span>
+          </div>
+        </Dialog>
+      )}
+
+      {confirmedWinner && canManage && (
+        <Dialog title="Winner" onClose={dismissWinner}>
+          <div className="draw-winner">
+            <span className="draw-winner-position">{confirmedWinner.position.positionNumber}</span>
+            <strong className="draw-winner-name">{[confirmedWinner.position.memberName, ...confirmedWinner.position.coMemberNames].join(", ")}</strong>
+            <span className="draw-winner-round">Round {confirmedWinner.round}</span>
+          </div>
+          <div className="ui-dialog-footer">
+            <Button type="button" onClick={dismissWinner}>Continue</Button>
           </div>
         </Dialog>
       )}

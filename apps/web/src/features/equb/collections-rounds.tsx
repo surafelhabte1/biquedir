@@ -30,8 +30,8 @@ function memberStatus(member: EqubRoundMemberRow) {
 
 type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow };
 
-export function CollectionsRounds({ path, tenantId, canRecord }: {
-  path: string; tenantId: string; canRecord: boolean;
+export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cycleId }: {
+  path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
 }) {
   const [data, setData] = useState<EqubCollectionRounds>();
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -100,6 +100,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
     .map(round => ({
       ...round,
       members: round.members.filter(member => {
+        if (memberUserId && !canRecord && member.userId !== memberUserId) return false;
         if (term && !(
           (member.personName ?? "").toLowerCase().includes(term)
           || member.positions.some(p => String(p).includes(term))
@@ -121,12 +122,10 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
 
     <SectionCard>
       {!data ? !error && <LoadingState label="Loading saving records..." />
-        : !data.roundsGenerated ? <EmptyState title="No rounds opened yet" action={canRecord ? <Button disabled={pending} onClick={() => void addRound()}>Add round</Button> : undefined}>Add the first round to start collecting.</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title="No rounds opened yet" action={canRecord ? <Button disabled={pending} onClick={() => void addRound()}>Add round</Button> : undefined}>{canRecord ? "Add the first round to start collecting." : "No savings rounds have been opened for this cycle yet."}</EmptyState>
         : <>
-        <DirectoryToolbar
-          action={canRecord && (
-            <Button disabled={pending} onClick={() => void addRound()}>Add round</Button>
-          )}
+        {canRecord && <DirectoryToolbar
+          action={<Button disabled={pending} onClick={() => void addRound()}>Add round</Button>}
           search={search} onSearchChange={value => { setSearch(value); setPage(1); }}
           searchPlaceholder="Search member or position"
           filters={[{
@@ -140,7 +139,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
           }]}
           onClearFilters={() => { setSearch(""); setStatusFilter("ALL"); setPage(1); }}
           idPrefix="equb-rounds"
-        />
+        />}
         {!visible.length ? <EmptyState
           title="Nothing matches"
           action={<Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setPage(1); }}>Clear filters</Button>}
@@ -165,6 +164,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
               </div>
 
               {expanded && <div className="round-body">{round.members.length ? (() => {
+                const isMemberView = !!memberUserId && !canRecord;
                 const mSearch = (roundSearch[round.roundNo] ?? "").trim().toLowerCase();
                 const mFilter = roundStatusFilter[round.roundNo] ?? "ALL";
                 const filtered = round.members.filter(m => {
@@ -176,7 +176,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                   return true;
                 });
                 return <>
-                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem", flexWrap: "wrap" }}>
+                  {!isMemberView && <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem", flexWrap: "wrap" }}>
                     <Input
                       type="search" placeholder="Search member or position"
                       value={roundSearch[round.roundNo] ?? ""}
@@ -193,23 +193,23 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                       <option value="UNPAID">Unpaid</option>
                       <option value="IN_REVIEW">In review</option>
                     </Select>
-                  </div>
+                  </div>}
                   {!filtered.length ? <EmptyState title="No members match" action={<Button variant="secondary" onClick={() => { setRoundSearch(prev => ({ ...prev, [round.roundNo]: "" })); setRoundStatusFilter(prev => ({ ...prev, [round.roundNo]: "ALL" })); }}>Clear</Button>} />
                   : <DataTable caption={`Members in ${round.label}`}>
                     <thead><tr>
-                      <th scope="col">Name</th><th scope="col">Position</th><th scope="col">Expected</th>
+                      {!isMemberView && <th scope="col">Name</th>}<th scope="col">Position</th><th scope="col">Expected</th>
                       <th scope="col">Paid</th><th scope="col">Payment method</th><th scope="col">Status</th>
                       <th scope="col">Action</th>
                     </tr></thead>
                     <tbody>
                       {filtered.map(member => (
                         <tr key={member.userId}>
-                          <td>
+                          {!isMemberView && <td>
                             {member.personName ?? "Name unavailable"}
                             {!!member.coMemberNames.length && (
                               <span style={{ marginLeft: "0.35rem", fontSize: "0.75rem", padding: "1px 6px", borderRadius: "4px", background: "var(--ui-subtle, #f3f4f6)", color: "var(--ui-muted, #6b7280)", fontWeight: 500 }}>Shared</span>
                             )}
-                          </td>
+                          </td>}
                           <td>{member.positions.join(", ")}</td>
                           <td>{money(member.expectedAmount, member.currency)}</td>
                           <td>{money(member.paidAmount, member.currency)}</td>
@@ -230,6 +230,12 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
                               {member.hasPendingRequest ? "Review"
                                 : Number(member.outstandingAmount) > 0 ? "Record payment" : "Open"}
                             </Button>}
+                            {!canRecord && memberUserId && member.userId === memberUserId && Number(member.outstandingAmount) > 0 && !member.hasPendingRequest && (
+                              <Button type="button" variant="secondary" onClick={() => setTarget({ round, member })}>Report payment</Button>
+                            )}
+                            {!canRecord && memberUserId && member.userId === memberUserId && member.hasPendingRequest && (
+                              <StatusBadge status="IN_REVIEW" />
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -249,7 +255,7 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
     </SectionCard>
 
     {target && data && <RoundMemberDialog
-      path={path} tenantId={tenantId} canRecord={canRecord}
+      path={path} tenantId={tenantId} canRecord={canRecord} memberUserId={memberUserId} cycleId={cycleId}
       rounds={data.rounds} round={target.round} member={target.member}
       methods={data.paymentMethods} currency={data.currency}
       onClose={() => setTarget(undefined)}
@@ -299,12 +305,13 @@ export function CollectionsRounds({ path, tenantId, canRecord }: {
  * One member's money for one round. Records against every position they hold in the
  * round, and can spread a payment into later rounds for someone paying ahead.
  */
-function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, methods, currency, onClose, onSaved }: {
-  path: string; tenantId: string; canRecord: boolean;
+function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, methods, currency, onClose, onSaved }: {
+  path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
   rounds: EqubRoundGroup[]; round: EqubRoundGroup; member: EqubRoundMemberRow;
   methods: string[]; currency: string;
   onClose: () => void; onSaved: (message: string) => void;
 }) {
+  const isMemberSelf = !!memberUserId && member.userId === memberUserId && !canRecord;
   const [details, setDetails] = useState<EqubCollectionCellDetail[]>();
   const [action, setAction] = useState<"none" | "record" | "penalty">("none");
   const [method, setMethod] = useState("CASH");
@@ -422,6 +429,36 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
     });
   }
 
+  async function reportPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!cycleId) return;
+    const data = new FormData(event.currentTarget);
+    const amount = Number(String(data.get("amount") ?? "0"));
+    if (amount <= 0) { setError("Enter the amount you paid."); return; }
+    const allocations = member.obligationIds.map(id => ({ obligationId: id, amount: String(amount / member.obligationIds.length) }));
+    await run(async () => {
+      const memberPortalPath = `/api/member-portal/${encodeURIComponent(tenantId)}/EQUB/payment-requests`;
+      const response = await fetch(memberPortalPath, {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          cycleId,
+          paymentMethod: method,
+          paidAt: String(data.get("paidAt") ?? ""),
+          ...(String(data.get("externalReference") ?? "").trim() ? { externalReference: String(data.get("externalReference")).trim() } : {}),
+          ...(evidenceFileId ? { evidenceFileId } : {}),
+          ...(String(data.get("memberNote") ?? "").trim() ? { memberNote: String(data.get("memberNote")).trim() } : {}),
+          allocations,
+        }),
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(typeof err?.message === "string" ? err.message : "Could not submit payment report.");
+      }
+      onSaved("Payment sent for approval.");
+    });
+  }
+
   async function addPenalty(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -507,8 +544,44 @@ function RoundMemberDialog({ path, tenantId, canRecord, rounds, round, member, m
         )}
         <Button type="button" variant="ghost" onClick={() => { setAction("penalty"); setError(""); }}>Add penalty</Button>
       </div>}
+      {isMemberSelf && action === "none" && Number(member.outstandingAmount) > 0 && (
+        <div className="ui-actions" style={{ marginTop: "1.25rem" }}>
+          <Button type="button" variant="primary" onClick={() => { setAction("record"); setError(""); }}>Report payment</Button>
+        </div>
+      )}
 
-      {action === "record" && <form noValidate onSubmit={recordPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
+      {action === "record" && isMemberSelf && <form noValidate onSubmit={reportPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
+        <p className="ui-help">Your collector confirms this before it appears on your record.</p>
+        <Field id="round-amount" label={`Amount for ${round.label}`}>
+          <Input name="amount" type="number" min={0} step={0.01} value={roundAmount} onChange={e => setRoundAmount(e.target.value)} disabled={pending} autoFocus />
+        </Field>
+        <Field id="round-method" label="Payment method">
+          <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
+            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
+        </Field>
+        <Field required id="round-paid-at" label="When did you pay?">
+          <Input name="paidAt" type="date" required max={new Date().toISOString().slice(0, 10)} defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
+        </Field>
+        {isTransfer(method) && <>
+          <Field id="round-reference" label="Transaction ID">
+            <Input name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
+          </Field>
+          <EvidenceUpload
+            id="round-evidence" tenantId={tenantId} hint={evidenceHint(method)}
+            value={evidenceFileId} disabled={pending} onChange={setEvidenceFileId}
+          />
+        </>}
+        <Field id="round-note" label="Note (optional)">
+          <Input name="memberNote" maxLength={500} disabled={pending} />
+        </Field>
+        <div className="ui-dialog-footer">
+          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
+          <Button disabled={pending}>{pending ? "Sending..." : "Report payment"}</Button>
+        </div>
+      </form>}
+
+      {action === "record" && !isMemberSelf && <form noValidate onSubmit={recordPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
         <Field id="round-amount" label={`Saving for ${round.label}`}>
           <Input name="amount" type="number" min={0} step={0.01} value={roundAmount} onChange={e => setRoundAmount(e.target.value)} disabled={pending} autoFocus />
         </Field>

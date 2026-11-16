@@ -32,7 +32,7 @@ export default async function MySavingsPage({ params }: { params: Promise<{ tena
       tenantId={context.value.tenantId}
       audience="MEMBER"
       tenantRole={context.value.role}
-      pageTitle="My Savings"
+      pageTitle="Savings"
     >
       <MemberSavings tenantId={context.value.tenantId} cycles={payload.cycles ?? []} loadError={loadError} />
     </ContextLanding>

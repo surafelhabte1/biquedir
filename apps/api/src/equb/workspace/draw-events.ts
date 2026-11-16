@@ -3,8 +3,11 @@ import type { MessageEvent } from "@nestjs/common";
 
 export type DrawEvent =
   | { kind: "spinning"; cycleId: string; round: number }
+  | { kind: "draw-start"; cycleId: string; round: number; positionNumber: number; memberName: string }
   | { kind: "winner"; cycleId: string; round: number; positionNumber: number; memberName: string }
-  | { kind: "confirmed"; cycleId: string; round: number; positionNumber: number; memberName: string };
+  | { kind: "confirmed"; cycleId: string; round: number; positionNumber: number; memberName: string }
+  | { kind: "positions-changed"; cycleId: string }
+  | { kind: "round-changed"; cycleId: string; round: number };
 
 interface DrawEnvelope {
   tenantId: string;

@@ -104,7 +104,7 @@ export class PersonService {
     const now = new Date();
     const request = workspaceId
       ? { permissionCode, domainScope: "EDIR" as const, productCode: "EDIR" as const, resourceType: "EDIR_WORKSPACE", resourceId: workspaceId }
-      : { permissionCode, domainScope: "SHARED" as const };
+      : { permissionCode, domainScope: "EQUB" as const, productCode: "EQUB" as const };
     try {
       const resolved = await resolveAuthorizedRequest(
         headers,
@@ -301,6 +301,7 @@ export class PersonService {
       async (tx, actorId, authorizedTenantId) => {
         const parsed = PlatformValidation.CreatePersonSchema.safeParse(input);
         if (!parsed.success) throw new BadRequestException();
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
         const person = await tx.platformUserAccount
           .create({
             data: {
@@ -317,6 +318,7 @@ export class PersonService {
               throw new ConflictException("Person identifier already exists.");
             throw error;
           });
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${authorizedTenantId}, true)`;
         const tenantAccess = await tx.platformTenantAccess.findFirst({
           where: {
             tenantId: authorizedTenantId,
