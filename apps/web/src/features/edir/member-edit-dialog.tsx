@@ -9,6 +9,7 @@ import { EdirValidation } from "../../../../../packages/validation/src/index.js"
 type Values = {
   name: string;
   role: EdirContracts.Membership["role"];
+  status: "ACTIVE" | "INACTIVE";
   phone: string;
   alternatePhone: string;
   identityType: string;
@@ -19,11 +20,13 @@ type Values = {
 export function MemberEditDialog({
   tenantId,
   membership,
+  roleEditable,
   onCancel,
   onUpdated,
 }: {
   tenantId: string;
   membership: EdirContracts.Membership;
+  roleEditable: boolean;
   onCancel: () => void;
   onUpdated: (membership: EdirContracts.Membership) => void;
 }) {
@@ -31,6 +34,7 @@ export function MemberEditDialog({
     name: [membership.person.givenName, membership.person.fatherName, membership.person.grandfatherName]
       .filter(Boolean).join(" "),
     role: membership.role,
+    status: membership.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
     phone: membership.person.phone ?? "",
     alternatePhone: membership.person.alternatePhone ?? "",
     identityType: membership.person.identityType ?? "",
@@ -47,6 +51,7 @@ export function MemberEditDialog({
     const parsed = EdirValidation.MembershipUpdate.safeParse({
       name: values.name,
       role: values.role,
+      status: values.status,
       phone: values.phone || null,
       alternatePhone: values.alternatePhone || null,
       identityType: values.identityType || null,
@@ -111,18 +116,30 @@ export function MemberEditDialog({
             onChange={(event) => setValues((current) => ({ ...current, alternatePhone: event.target.value }))}
           />
         </Field>
-        <Field id="member-edit-role" label="Role" required error={errors.role}>
+        <Field id="member-edit-role" label="Role" required error={errors.role} hint={!roleEditable ? "Your own EDIR role is read-only." : undefined}>
           <Select
             name="role"
             required
             value={values.role}
-            disabled={busy}
+            disabled={busy || !roleEditable}
             onChange={(event) => setValues((current) => ({ ...current, role: event.target.value as Values["role"] }))}
           >
             <option value="SECRETARY">Secretary</option>
             <option value="COLLECTOR">Collector</option>
             <option value="CHAIRPERSON">Chairperson</option>
             <option value="MEMBER">Member</option>
+          </Select>
+        </Field>
+        <Field id="member-edit-status" label="EDIR account status" hint={!roleEditable ? "Your own EDIR account status is read-only." : undefined}>
+          <Select
+            name="status"
+            required
+            value={values.status}
+            disabled={busy || !roleEditable}
+            onChange={(event) => setValues((current) => ({ ...current, status: event.target.value as Values["status"] }))}
+          >
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
           </Select>
         </Field>
         <Field id="member-edit-identityType" label="Identifier type" optional error={errors.identityType}>
@@ -143,7 +160,7 @@ export function MemberEditDialog({
           />
         </Field>
       </div>
-      <p className="ui-help">Index, status and joining date are fixed membership records and cannot be changed here.</p>
+      <p className="ui-help">Index and joining date are fixed membership records and cannot be changed here.</p>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="ui-dialog-footer">
         <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>

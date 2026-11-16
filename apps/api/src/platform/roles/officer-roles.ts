@@ -59,6 +59,7 @@ export async function setOfficerRole(
   actor: string,
   userId: string,
   role: string | null,
+  options: { allowPeerChanges?: boolean } = {},
 ) {
   const wanted = (role ?? "").trim().toUpperCase();
   const wantsOffice = isOfficerRole(wanted);
@@ -99,9 +100,13 @@ export async function setOfficerRole(
 
   // Nothing is changing unless an office is being given or taken away.
   const losing = officerRoles.filter((row) => held.some((h) => h.roleId === row.roleId));
-  if (target) await assertMayChangeOffice(tx, tenant, actor, target.roleCode.toUpperCase(), userId);
-  for (const row of losing)
-    await assertMayChangeOffice(tx, tenant, actor, row.roleCode.toUpperCase(), userId);
+  if (actor === userId)
+    throw new ForbiddenException("An officer cannot change their own office; another administrator must do it.");
+  if (!options.allowPeerChanges) {
+    if (target) await assertMayChangeOffice(tx, tenant, actor, target.roleCode.toUpperCase(), userId);
+    for (const row of losing)
+      await assertMayChangeOffice(tx, tenant, actor, row.roleCode.toUpperCase(), userId);
+  }
 
   // One office at a time, so an earlier one is ended rather than left running.
   for (const row of held) {
@@ -129,6 +134,81 @@ export async function ensureEdirRoleCatalog(tx: TenantTransaction, tenantId: str
 
 export async function ensureEqubRoleCatalog(tx: TenantTransaction, tenantId: string) {
   return ensureRoleCatalog(tx, tenantId, "EQUB");
+}
+
+/** Ensure a demoted EDIR officer keeps the ordinary member workspace access. */
+export async function ensureEdirMemberWorkspaceAccess(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspaceId: string,
+  actor: string,
+  userId: string,
+) {
+  const access = await tx.platformTenantAccess.findFirst({
+    where: { tenantId, userId, accessStatus: "ACTIVE" },
+    select: { tenantAccessId: true },
+  });
+  if (!access) throw new ConflictException("This member has no active organization access.");
+
+  const existingRole = await tx.platformRole.findFirst({
+    where: { tenantId, roleCode: "EDIR_MEMBER" },
+    select: { roleId: true, status: true },
+  });
+  const role = existingRole
+    ? await tx.platformRole.update({
+        where: { roleId: existingRole.roleId },
+        data: { status: "ACTIVE", domainScope: "EDIR" },
+        select: { roleId: true },
+      })
+    : await tx.platformRole.create({
+        data: {
+          ownerScope: "TENANT",
+          tenantId,
+          roleCode: "EDIR_MEMBER",
+          name: "EDIR Member",
+          domainScope: "EDIR",
+          status: "ACTIVE",
+        },
+        select: { roleId: true },
+      });
+  const permissions = await tx.platformPermission.findMany({
+    where: { permissionCode: { in: ["EDIR_WORKSPACE_ACCESS", "EDIR_WORKSPACE_READ"] } },
+    select: { permissionId: true, permissionCode: true },
+  });
+  if (permissions.length !== 2) throw new ConflictException("EDIR member workspace permissions are not configured.");
+  await tx.platformRolePermission.createMany({
+    data: permissions.map(({ permissionId }) => ({ roleId: role.roleId, permissionId })),
+    skipDuplicates: true,
+  });
+
+  const activeAssignment = await tx.platformRoleAssignment.findFirst({
+    where: {
+      tenantId,
+      userId,
+      tenantAccessId: access.tenantAccessId,
+      roleId: role.roleId,
+      domainScope: "EDIR",
+      resourceType: "EDIR_WORKSPACE",
+      resourceId: workspaceId,
+      effectiveFrom: { lte: new Date() },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+    },
+    select: { roleAssignmentId: true },
+  });
+  if (!activeAssignment) {
+    await tx.platformRoleAssignment.create({
+      data: {
+        tenantId,
+        userId,
+        tenantAccessId: access.tenantAccessId,
+        roleId: role.roleId,
+        domainScope: "EDIR",
+        resourceType: "EDIR_WORKSPACE",
+        resourceId: workspaceId,
+        assignedByUserId: actor,
+      },
+    });
+  }
 }
 
 async function ensureRoleCatalog(tx: TenantTransaction, tenantId: string, domain: "EDIR" | "EQUB") {

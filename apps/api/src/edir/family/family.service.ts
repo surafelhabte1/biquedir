@@ -23,6 +23,7 @@ const fields = {
   effectiveFrom: true,
   effectiveTo: true,
   status: true,
+  lifeStatus: true,
   relatedUserRef: {
     select: {
       givenName: true,
@@ -43,6 +44,7 @@ function dto(
     effectiveFrom: date(row.effectiveFrom),
     effectiveTo: row.effectiveTo ? date(row.effectiveTo) : null,
     status: row.status,
+    lifeStatus: row.lifeStatus as "ALIVE" | "DECEASED",
     person: row.relatedUserRef,
   };
 }
@@ -132,11 +134,18 @@ async function personForFamilyName(
     throw new BadRequestException("Keep each part of the person's name within 200 characters.");
   const person = await tx.platformUserAccount.create({
     data: {
-      tenantId,
       givenName,
       fatherName,
       grandfatherName,
       accountStatus: "ACTIVE",
+    },
+  });
+  await tx.platformTenantAccess.create({
+    data: {
+      tenantId,
+      userId: person.userId,
+      accessStatus: "ACTIVE",
+      grantedByUserId: actor,
     },
   });
   await tx.auditAuditEvent.create({
@@ -516,18 +525,20 @@ export class EdirFamilyService {
           select: fields,
         });
         if (!row) throw new NotFoundException();
+        if (row.lifeStatus === "DECEASED" && parsed.data.status === "ALIVE")
+          throw new ConflictException("A deceased family member cannot be marked alive again.");
         if (row.status === "ENDED" || row.effectiveTo)
           throw new ConflictException("An ended relationship cannot change status. Extend it to create a new period.");
-        if (row.status === parsed.data.status)
-          throw new ConflictException(`Relationship is already ${parsed.data.status.toLowerCase()}.`);
-        await transition(
-          tx, tenantId, workspace, actor, row,
-          parsed.data.status === "SUSPENDED" ? "EDIR_FAMILY_SUSPENDED" : "EDIR_FAMILY_REACTIVATED",
-        );
+        if (row.lifeStatus === parsed.data.status)
+          throw new ConflictException(`Family member is already ${parsed.data.status.toLowerCase()}.`);
         const updated = await tx.edirRelationship.update({
           where: { edirRelationshipId: relationship },
-          data: { status: parsed.data.status },
+          data: { lifeStatus: parsed.data.status },
           select: fields,
+        });
+        await audit(tx, tenantId, actor, "EDIR_FAMILY_RELATIONSHIP", relationship, "EDIR_FAMILY_LIFE_STATUS_UPDATED", {
+          before: { "Life status": row.lifeStatus },
+          after: { "Life status": updated.lifeStatus },
         });
         return dto(updated);
       },

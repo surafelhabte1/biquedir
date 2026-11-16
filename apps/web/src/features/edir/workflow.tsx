@@ -541,6 +541,7 @@ export function EdirWorkflow({
                   <MemberEditDialog
                     tenantId={tenantId}
                     membership={detail}
+                    roleEditable={detail.roleEditable !== false}
                     onCancel={() => setEditingMemberDetails(false)}
                     onUpdated={(membership) => {
                       setDetail(membership);
@@ -560,7 +561,7 @@ export function EdirWorkflow({
                   </div>
                   <div>
                     <dt>Role</dt>
-                    <dd>{detail.role.charAt(0) + detail.role.slice(1).toLowerCase()}</dd>
+                    <dd>{detail.role ? detail.role.charAt(0) + detail.role.slice(1).toLowerCase() : "Role unavailable"}</dd>
                   </div>
                   <div>
                     <dt>Joining date</dt>
@@ -574,6 +575,7 @@ export function EdirWorkflow({
                   </div>
                   {actions.updateMembers && <>
                     <div><dt>Phone</dt><dd>{detail.person.phone || "Not provided"}</dd></div>
+                    <div><dt>Additional phone number</dt><dd>{detail.person.alternatePhone || "Not provided"}</dd></div>
                     <div><dt>Email</dt><dd>{detail.person.email || "Not provided"}</dd></div>
                     {actions.readFamily && <div><dt>Total family members</dt><dd>{familyCount ?? "Loading..."}</dd></div>}
                     <div><dt>Identifier</dt><dd>{detail.person.identityType && detail.person.identityValue ? `${detail.person.identityType}: ${detail.person.identityValue}` : "Not provided"}</dd></div>

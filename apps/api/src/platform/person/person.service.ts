@@ -42,7 +42,15 @@ export class PersonService {
     }
     // A member writes their name once; the account keeps it in three parts.
     const { name, identityType, identityValue, role: _role, ...contact } = parsed.data;
-    const personInput = { ...splitFullName(name), ...contact,
+    const nameParts = splitFullName(name);
+    // CreatePersonSchema treats absent name parts as omitted, not null. The
+    // shared splitter uses null for persistence-oriented callers, so strip
+    // those empty parts before validating this account-creation payload.
+    const personInput = {
+      givenName: nameParts.givenName,
+      ...(nameParts.fatherName ? { fatherName: nameParts.fatherName } : {}),
+      ...(nameParts.grandfatherName ? { grandfatherName: nameParts.grandfatherName } : {}),
+      ...contact,
       ...(identityType && identityValue ? { identityType, identityValue } : {}) };
 
     return (async () => {

@@ -18,6 +18,7 @@ export type Operation =
   | "familyDetail"
   | "familyCreate"
   | "familyStatus"
+  | "householdHeadStatus"
   | "familyEnd"
   | "bylaws"
   | "bylawDetail"
@@ -203,6 +204,10 @@ export async function requestEdir(
         path: `${family}/${encodeURIComponent(familyInput?.relationshipId ?? "")}/status`,
         method: "PATCH",
       },
+      householdHeadStatus: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(familyInput?.membershipId ?? "")}/household-head/status`,
+        method: "PATCH",
+      },
       familyEnd: {
         path: `${family}/${encodeURIComponent(familyInput?.relationshipId ?? "")}/end`,
         method: "POST",
@@ -234,7 +239,7 @@ export async function requestEdir(
                     ? governanceInput?.body
                   : ["reportDeathEvent", "benefitSupport", "benefitAssistance", "benefitDecision", "benefitFulfillment"].includes(operation)
                     ? operation === "reportDeathEvent" ? input : benefitInput?.body
-                  : operation === "familyCreate" || operation === "familyStatus" || operation === "familyEnd" || operation === "familyRequestDecision"
+                  : operation === "familyCreate" || operation === "familyStatus" || operation === "householdHeadStatus" || operation === "familyEnd" || operation === "familyRequestDecision"
                     ? familyInput?.body
                     : operation === "updateMember"
                       ? memberInput?.body
@@ -253,7 +258,7 @@ export async function requestEdir(
       ? validationMessage
       : operation.startsWith("customSetting") && validationMessage
       ? validationMessage
-      : operation.startsWith("family")
+      : operation.startsWith("family") || operation === "householdHeadStatus"
       ? "This relationship may overlap an existing period, have already ended, or be unavailable for this member. Refresh and check the family register."
       : operation === "establish"
         ? "Your organization's Edir workspace capacity is full. Refresh to use an existing Edir or contact your administrator."
@@ -278,6 +283,8 @@ export async function requestEdir(
                 ? "The close meeting endpoint is not available in the running API. Restart the API server and try again."
               : operation === "familyStatus"
                 ? "Family status updates are not available in the running API. Restart the API server and try again."
+              : operation === "householdHeadStatus"
+                ? "Household head status updates are not available in the running API. Restart the API server and try again."
               : operation === "register"
                 ? "The member details could not be found in this organization. Refresh and try again."
                 : "The requested record is unavailable."
@@ -298,7 +305,9 @@ export async function requestEdir(
                   ? "A draft already exists, this version has changed or is adopted, or the amendment date conflicts. Reload the recorded versions before continuing."
                   : operation === "reportDeathEvent" && validationMessage
                     ? validationMessage
-                  : operation === "closeMeeting" && validationMessage
+                : operation === "updateMember" && validationMessage
+                  ? validationMessage
+                : operation === "closeMeeting" && validationMessage
                     ? validationMessage
                   : operation === "register" && validationMessage
                     ? validationMessage

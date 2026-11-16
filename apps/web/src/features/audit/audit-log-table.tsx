@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { DataTable, EmptyState, Field, Input, Pagination, Select } from "../../components/ui";
+import { DataTable, DirectoryToolbar, EmptyState, Pagination } from "../../components/ui";
 
 export type AuditLogEntry = {
   id: string;
@@ -154,7 +154,7 @@ function displayDetailValue(key: string, value: unknown) {
 
 export function AuditLogTable({ events, error = false }: { events: AuditLogEntry[]; error?: boolean }) {
   const [query, setQuery] = useState("");
-  const [actionFilter, setActionFilter] = useState("");
+  const [actionFilter, setActionFilter] = useState("ALL");
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [assignedMembersPageByEvent, setAssignedMembersPageByEvent] = useState<Record<string, number>>({});
@@ -163,7 +163,7 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
     return events.filter((event) => {
-      const matchesAction = !actionFilter || event.action === actionFilter;
+      const matchesAction = actionFilter === "ALL" || event.action === actionFilter;
       const matchesSearch = !term || [displayAction(event.action), readableTarget(event), event.performedByName, event.performedByRole, JSON.stringify(event.details)]
         .join(" ")
         .toLocaleLowerCase()
@@ -176,7 +176,21 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
 
   return <section className="ui-card" data-slot="card">
     {error ? <EmptyState title="Audit history unavailable">Refresh the page or contact your administrator if this continues.</EmptyState> : events.length === 0 ? <EmptyState title="No audit events yet">Administrator actions will appear here as they are recorded.</EmptyState> : <>
-      <div className="admin-audit-filters"><div className="admin-audit-search"><Input aria-label="Search audit log" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); setExpandedId(null); }} placeholder="Search actions, administrators, or details" /></div><Field id="audit-action-filter" label="Filter by action"><Select value={actionFilter} onChange={(event) => { setActionFilter(event.target.value); setPage(1); setExpandedId(null); }}><option value="">All actions</option>{actions.map((action) => <option key={action} value={action}>{displayAction(action)}</option>)}</Select></Field></div>
+      <div className="platform-management-toolbar"><DirectoryToolbar
+        idPrefix="audit-log-directory"
+        search={query}
+        onSearchChange={(value) => { setQuery(value); setPage(1); setExpandedId(null); }}
+        searchPlaceholder="Search actions, administrators, or details"
+        filters={[{
+          id: "action",
+          label: "Action",
+          value: actionFilter,
+          onChange: (value) => { setActionFilter(value); setPage(1); setExpandedId(null); },
+          options: actions.map((action) => ({ value: action, label: displayAction(action) })),
+          allLabel: "All actions",
+        }]}
+        onClearFilters={() => { setActionFilter("ALL"); setPage(1); setExpandedId(null); }}
+      /></div>
       {filtered.length === 0 ? <EmptyState title="No matching events">Try changing the search or action filter.</EmptyState> : <>
         <DataTable caption="Administrator audit events">
           <thead><tr><th>Action</th><th>Performed by</th><th>Role</th><th>Performed at</th></tr></thead>

@@ -71,7 +71,7 @@ export class EdirFinancialRegisterService {
       } else {
         const support = await tx.edirBenefitFulfillment.findMany({
           where: { tenantId, fulfillmentType: "CASH", status: "COMPLETED", fulfilledAmount: { not: null }, benefitCaseRef: { is: { tenantId, edirWorkspaceId: workspace } } },
-          include: { benefitCaseRef: { select: { benefitType: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } } },
+          include: { evidenceFileRef: { select: { fileId: true, filename: true, mediaType: true } }, benefitCaseRef: { select: { benefitType: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } } },
         });
         for (const fulfillment of support) {
           const member = fulfillment.benefitCaseRef.edirMembershipRef;
@@ -80,12 +80,16 @@ export class EdirFinancialRegisterService {
             entryId: `SUPPORT-${fulfillment.benefitFulfillmentId}`,
             direction: "EXPENSE",
             category: "BENEFIT_SUPPORT",
-            description: `Cash support  -  #${member.memberNumber} ${memberName}  -  ${fulfillment.benefitCaseRef.benefitType.replaceAll("_", " ").toLowerCase()}`,
+            description: `${fulfillment.paymentMethod.replaceAll("_", " ").toLowerCase()} support  -  #${member.memberNumber} ${memberName}  -  ${fulfillment.benefitCaseRef.benefitType.replaceAll("_", " ").toLowerCase()}`,
             amount: fulfillment.fulfilledAmount!.toString(),
             occurredAt: (fulfillment.fulfilledAt ?? fulfillment.createdAt).toISOString(),
             recordedAt: fulfillment.createdAt.toISOString(),
             reference: fulfillment.reference,
             source: "BENEFIT_SUPPORT" as const,
+            paymentMethod: fulfillment.paymentMethod,
+            evidenceFileId: fulfillment.evidenceFileRef?.fileId ?? null,
+            evidenceFilename: fulfillment.evidenceFileRef?.filename ?? null,
+            evidenceMediaType: fulfillment.evidenceFileRef?.mediaType ?? null,
           });
         }
       }

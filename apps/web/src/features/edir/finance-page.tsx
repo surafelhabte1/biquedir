@@ -17,10 +17,11 @@ type FinancePage = {
   generatedCount?: number;
 };
 
-export async function EdirFinancePage({ params, searchParams, view }: {
+export async function EdirFinancePage({ params, searchParams, view, standalonePage }: {
   params: Promise<{ tenantId: string }>;
   searchParams: Promise<{ edir?: string; focusPaymentRequest?: string; focusObligation?: string }>;
   view: "contributions" | "obligations";
+  standalonePage?: "assigned-activities";
 }) {
   const { tenantId } = await params;
   const query = await searchParams;
@@ -63,8 +64,8 @@ export async function EdirFinancePage({ params, searchParams, view }: {
       }
     }
   } else loadError = true;
-  const title = view === "contributions" ? "Contributions" : "Obligations";
-  return <ContextLanding title="EDIR" tenantName={memberView ? initial.memberName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle={memberView ? `My ${title}` : title}>
-    <EdirContributions key={`${context.value.tenantId}:${context.value.workspaceId ?? "member"}:${view}`} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} canRecordContributions={canRecordContributions} initial={initial} loadError={loadError} view={view} focusPaymentRequestId={focusPaymentRequestId} focusObligationId={focusObligationId} />
+  const title = standalonePage === "assigned-activities" ? "Duty Rotation" : view === "contributions" ? "Contributions" : "Penalty Fee";
+  return <ContextLanding title="EDIR" tenantName={memberView ? initial.memberName : context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} membershipRole={context.value.membershipRole} pageTitle={memberView && standalonePage !== "assigned-activities" ? `My ${title}` : title}>
+    <EdirContributions key={`${context.value.tenantId}:${context.value.workspaceId ?? "member"}:${view}:${standalonePage ?? "register"}`} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} canRecordContributions={canRecordContributions} initial={initial} loadError={loadError} view={view} focusPaymentRequestId={focusPaymentRequestId} focusObligationId={focusObligationId} standalonePage={standalonePage} />
   </ContextLanding>;
 }

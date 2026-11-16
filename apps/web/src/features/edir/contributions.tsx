@@ -8,6 +8,7 @@ import { evidenceHint, isTransfer, paymentMethodLabel, paymentMethodOptions } fr
 import { validationMessage } from "../../components/ui/forms";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { PaymentEvidencePreview } from "./payment-evidence-preview";
+import { PaymentHistory } from "./payment-history";
 import { edirAction } from "./actions";
 
 type Interval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM";
@@ -22,7 +23,7 @@ type CustomAmount = { id: string; name: string; amount: string };
 type AmountSettings = { obligationAmounts: Record<string, string>; penaltyAmounts: Record<string, string>; customObligationAmounts?: CustomAmount[]; customPenaltyAmounts?: CustomAmount[] };
 type FinancePage = { schedule: { version: number; amount: string; currency: string; interval: Interval; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string } | null; schedules?: { workspaceId: string; workspaceName: string; amount: string; currency: string; interval: Interval; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string }[]; members: Member[]; obligations: Obligation[]; amountSettings?: AmountSettings; paymentRequests?: PaymentRequest[]; eventAssistance?: AssignedActivity[]; eventAssistanceLoadError?: boolean; generatedCount?: number };
 const intervalLabel: Record<Interval, string> = { WEEKLY: "Weekly", MONTHLY: "Monthly", QUARTERLY: "Quarterly", YEARLY: "Yearly", CUSTOM: "Custom" };
-const typeLabel: Record<string, string> = { REGULAR_CONTRIBUTION: "Regular contribution", PENALTY: "Penalty obligation", ACCIDENT: "Accident-related", DONATION: "Donation", EVENT: "Event", OTHER: "Other" };
+const typeLabel: Record<string, string> = { REGULAR_CONTRIBUTION: "Regular contribution", PENALTY: "Penalty Fee", ACCIDENT: "Accident-related", DONATION: "Donation", EVENT: "Event", OTHER: "Other" };
 function intervalName(interval: Interval, customDays?: number | null) { return interval === "CUSTOM" ? `Every ${customDays ?? 1} days` : intervalLabel[interval]; }
 function localToday() { return new Date().toISOString().slice(0, 10); }
 function formatETB(value: string) {
@@ -38,16 +39,11 @@ function paymentInputAmount(value?: string) {
 function PaymentRequestEvidencePreview({ tenantId, request }: { tenantId: string; request: PaymentRequest }) {
   return <PaymentEvidencePreview tenantId={tenantId} fileId={request.evidenceFileId} filename={request.evidenceFilename} mediaType={request.evidenceMediaType} />;
 }
-function ObligationPaymentEvidence({ tenantId, requests, payments }: { tenantId: string; requests: PaymentRequest[]; payments: Payment[] }) {
-  const requestFiles = requests.filter((request) => request.evidenceFileId);
-  const shownFileIds = new Set(requestFiles.map((request) => request.evidenceFileId));
-  const recordedFiles = payments.flatMap((payment) => (payment.evidence ?? [])
-    .filter((file) => !shownFileIds.has(file.fileId))
-    .map((file) => ({ file, caption: `${payment.method.replaceAll("_", " ")}  -  ${formatDate(payment.paidAt)}` })));
-  if (!requestFiles.length && !recordedFiles.length) return null;
-  return <section className="edir-obligation-detail-payments"><h3>Payment evidence</h3><div className="edir-evidence-preview-list">
-    {requestFiles.map((request) => <div key={`request-${request.requestId}`}><span className="edir-evidence-request-caption">{request.status.replaceAll("_", " ")}  -  {formatDate(request.submittedAt)}</span><PaymentRequestEvidencePreview tenantId={tenantId} request={request} /></div>)}
-    {recordedFiles.map(({ file, caption }) => <div key={`payment-${file.fileId}`}><span className="edir-evidence-request-caption">{caption}</span><PaymentEvidencePreview tenantId={tenantId} fileId={file.fileId} filename={file.filename} mediaType={file.mediaType} /></div>)}
+function ObligationPaymentEvidence({ tenantId, requests }: { tenantId: string; requests: PaymentRequest[] }) {
+  const pendingFiles = requests.filter((request) => request.status === "PENDING" && request.evidenceFileId);
+  if (!pendingFiles.length) return null;
+  return <section className="edir-obligation-detail-payments"><h3>Pending request evidence</h3><div className="edir-evidence-preview-list">
+    {pendingFiles.map((request) => <div key={`request-${request.requestId}`}><span className="edir-evidence-request-caption">Submitted {formatDate(request.submittedAt)}</span><PaymentRequestEvidencePreview tenantId={tenantId} request={request} /></div>)}
   </div></section>;
 }
 function paidDate(item: Obligation) {
@@ -58,10 +54,10 @@ function contributionDeadline(item: Obligation) {
   return item.collectionTime ? Date.parse(`${item.dueDate}T${item.collectionTime}:00+03:00`) : Number.NaN;
 }
 
-export function EdirContributions({ tenantId, workspaceId, memberView, canRecordContributions, initial, loadError, view = "contributions", focusPaymentRequestId, focusObligationId }: { tenantId: string; workspaceId?: string; memberView: boolean; canRecordContributions: boolean; initial: FinancePage; loadError: boolean; view?: "contributions" | "obligations"; focusPaymentRequestId?: string; focusObligationId?: string }) {
+export function EdirContributions({ tenantId, workspaceId, memberView, canRecordContributions, initial, loadError, view = "contributions", focusPaymentRequestId, focusObligationId, standalonePage }: { tenantId: string; workspaceId?: string; memberView: boolean; canRecordContributions: boolean; initial: FinancePage; loadError: boolean; view?: "contributions" | "obligations"; focusPaymentRequestId?: string; focusObligationId?: string; standalonePage?: "assigned-activities" }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
-  const [dialog, setDialog] = useState<"obligation" | "payment" | "member-payment-request" | "review-payment-request" | "assigned-activities" | "coordinator-assign" | "contribution-penalty" | null>(null);
+  const [dialog, setDialog] = useState<"obligation" | "payment" | "member-payment-request" | "review-payment-request" | "coordinator-assign" | "contribution-penalty" | null>(null);
   const [oneOffType, setOneOffType] = useState("PENALTY");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(loadError ? "We couldn't load the EDIR financial register. Refresh and try again." : "");
@@ -159,11 +155,18 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     return requests;
   }, [paymentRequests]);
   const pendingRequestFor = (item: Obligation) => pendingRequestsByObligation.get(item.obligationId)?.[0] ?? null;
-  const paymentStatusFor = (item: Obligation) => pendingRequestFor(item) ? "PENDING" : Number(item.outstandingAmount) > 0 ? "UNPAID" : "PAID";
+  const paymentStatusFor = (item: Obligation) => {
+    if (pendingRequestFor(item)) return "PENDING";
+    const outstanding = Number(item.outstandingAmount);
+    if (outstanding <= 0) return "PAID";
+    const paid = Number(item.allocatedAmount ?? Math.max(0, Number(item.amount) - outstanding));
+    return paid > 0 ? "PARTIAL" : "UNPAID";
+  };
+  const paymentStatusLabel = (status: string) => status === "PENDING" ? "Pending" : status === "PAID" ? "Paid" : status === "PARTIAL" ? "Partially paid" : "Unpaid";
   const isContributionPenaltyDue = (item: Obligation) => !memberView
     && canRecordContributions
     && item.type === "REGULAR_CONTRIBUTION"
-    && paymentStatusFor(item) === "UNPAID"
+    && ["UNPAID", "PARTIAL"].includes(paymentStatusFor(item))
     && Number.isFinite(contributionDeadline(item))
     && currentTime >= contributionDeadline(item);
   const selectedPendingRequest = selectedObligation ? pendingRequestFor(selectedObligation) : null;
@@ -245,6 +248,14 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
   const paymentObligation = openObligations.find((item) => item.obligationId === paymentObligationId) ?? null;
   const requestableObligations = openObligations.filter((item) => !pendingRequestFor(item));
   const requestObligation = requestableObligations.find((item) => item.obligationId === requestObligationId) ?? null;
+  const reviewPaymentObligation = selectedPaymentRequest
+    ? data.obligations.find((item) => item.obligationId === selectedPaymentRequest.obligationId) ?? null
+    : null;
+  const reviewRequestedAmount = Number(selectedPaymentRequest?.amount ?? 0);
+  const reviewOutstandingAmount = Number(reviewPaymentObligation?.outstandingAmount ?? 0);
+  const reviewPaidAmount = Number(reviewPaymentObligation?.allocatedAmount ?? 0);
+  const reviewAmountExceedsBalance = !reviewPaymentObligation || reviewRequestedAmount > reviewOutstandingAmount || reviewOutstandingAmount <= 0;
+  const reviewBalanceAfterApproval = Math.max(0, reviewOutstandingAmount - reviewRequestedAmount);
   const matchingMembers = useMemo(() => {
     const query = memberSearch.trim().toLocaleLowerCase();
     return data.members.filter((member) => {
@@ -274,8 +285,9 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     try {
       const result = await edirAction(tenantId, "createObligation", workspaceId, parsed.data);
       if (!result.ok) { setError(result.message); return; }
-      setDialog(null); setNotice(`One-time obligation recorded for ${selectedMemberships.length} member${selectedMemberships.length === 1 ? "" : "s"}.`); router.refresh();
-    } catch { setError("We couldn't record this obligation. Try again."); }
+      setNotice(`Penalty Fee recorded for ${selectedMemberships.length} member${selectedMemberships.length === 1 ? "" : "s"}.`);
+      setDialog(null); router.refresh();
+    } catch { setError("We couldn't record this Penalty Fee. Try again."); }
     finally { setBusy(false); }
   }
 
@@ -287,7 +299,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     const values = new FormData(form);
     const obligationId = String(values.get("obligationId"));
     const selected = openObligations.find((item) => item.obligationId === obligationId);
-    if (!selected) { setError("Choose an obligation with an outstanding balance."); return; }
+    if (!selected) { setError("Choose a record with an outstanding balance."); return; }
     const paidAtValue = String(values.get("paidAt"));
     const parsed = EdirValidation.ContributionPaymentCreate.safeParse({
       membershipId: selected.membershipId, obligationId, amount: String(values.get("amount")), currency: selected.currency,
@@ -299,7 +311,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     try {
       const result = await edirAction(tenantId, "recordContribution", workspaceId, parsed.data);
       if (!result.ok) { setError(result.message); return; }
-      setDialog(null); setPaymentObligationId(""); setNotice("Contribution payment recorded and allocated to the selected obligation."); router.refresh();
+      setDialog(null); setPaymentObligationId(""); setNotice(view === "contributions" ? "Contribution payment recorded." : "Penalty Fee payment recorded."); router.refresh();
     } catch { setError("We couldn't record this contribution. Try again."); }
     finally { setBusy(false); }
   }
@@ -387,7 +399,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       const payload = await response.json().catch(() => null) as { message?: string; assignedCount?: number } | null;
       if (!response.ok) throw new Error(payload?.message || "Members could not be assigned to this activity.");
       setNotice(`${payload?.assignedCount ?? selectedCoordinatorCandidates.length} members assigned to the activity.`);
-      setSelectedCoordinatorCandidates([]); setDialog("assigned-activities"); router.refresh();
+      setSelectedCoordinatorCandidates([]); setDialog(null); router.refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Members could not be assigned to this activity."); }
     finally { setBusy(false); }
   }
@@ -406,17 +418,21 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       {!memberView && <td className="edir-finance-member-cell"><strong>#{item.memberNumber}</strong><span>{item.memberName}</span></td>}
       {memberView && <td>{item.workspaceName}</td>}
       {!grouped && <><td><strong>{obligationTypeName(item.type, item.reason)}</strong></td><td>{formatDate(item.dueDate)}</td></>}<td>{formatETB(item.amount)}</td><td>{paidDate(item)}</td>
-      <td><span className={`edir-finance-status ${paymentStatus === "PAID" ? "is-paid" : "is-open"}`}>{paymentStatus === "PENDING" ? "Pending" : paymentStatus === "PAID" ? "Paid" : "Unpaid"}</span></td>
+      <td><span className={`edir-finance-status ${paymentStatus === "PAID" ? "is-paid" : paymentStatus === "PARTIAL" ? "is-partial" : "is-open"}`}>{paymentStatusLabel(paymentStatus)}</span></td>
     </tr>;
   }
 
   return <div className="edir-finance-page" aria-busy={busy}>
     {error && <Notice tone="error">{error}</Notice>}
     {notice && <Notice tone="success" onDismiss={() => setNotice("")}>{notice}</Notice>}
-    {dialog === "assigned-activities" && <Dialog title="Activities assigned to me" onClose={() => setDialog(null)} size="wide" className="edir-assigned-activities-dialog">{data.eventAssistanceLoadError && <p role="alert" className="ui-form-error">Assigned activities could not be loaded. Refresh the page and try again.</p>}<DataTable caption="Activities assigned to me"><thead><tr><th>EDIR</th><th>Affected household</th><th>Person affected</th><th>Activity</th><th>Role</th><th>Date and time</th><th>Note</th><th>Action</th></tr></thead><tbody>{(data.eventAssistance ?? []).slice((activityPage - 1) * activityPageSize, activityPage * activityPageSize).map((item) => <tr key={item.assignmentId}><td>{item.workspaceName}</td><td>{item.affectedHousehold}</td><td>{item.subjectName}</td><td>{item.activityType.replaceAll("_", " ").toLowerCase()}</td><td>{item.assignmentRole === "COORDINATOR" ? "Coordinator" : "Member"}</td><td>{item.scheduledDate ? new Date(item.scheduledDate).toLocaleString() : "-"}</td><td>{item.note || "-"}</td><td>{item.assignmentRole === "COORDINATOR" && <Button type="button" variant="secondary" onClick={() => { setCoordinatorAssignment(item); setCoordinatorCandidateQuery(""); setCoordinatorCandidatePage(1); setCoordinatorCandidateTotal(0); setCoordinatorCandidates([]); setSelectedCoordinatorCandidates([]); setDialog("coordinator-assign"); }}>Assign members</Button>}</td></tr>)}{!data.eventAssistanceLoadError && (data.eventAssistance ?? []).length === 0 && <tr><td colSpan={8}>No activities have been assigned to you.</td></tr>}</tbody></DataTable>{(data.eventAssistance ?? []).length > 0 && <Pagination currentPage={activityPage} totalPages={Math.max(1, Math.ceil((data.eventAssistance ?? []).length / activityPageSize))} totalItems={(data.eventAssistance ?? []).length} pageSize={activityPageSize} onPageChange={setActivityPage} onPageSizeChange={(size) => { setActivityPageSize(size); setActivityPage(1); }} />}</Dialog>}
-    {dialog === "coordinator-assign" && coordinatorAssignment && <Dialog title="Assign members to activity" description={`${coordinatorAssignment.activityType.replaceAll("_", " ").toLowerCase()}  -  ${coordinatorAssignment.affectedHousehold}`} size="wide" busy={busy || coordinatorCandidatesLoading} onClose={() => { if (!busy) setDialog("assigned-activities"); }}><form className="edir-coordinator-assignment" onSubmit={submitCoordinatorAssignments}>{error && <Notice tone="error">{error}</Notice>}<Field id="edir-coordinator-member-search" label="Search members"><Input id="edir-coordinator-member-search" type="search" value={coordinatorCandidateQuery} onChange={(event) => { setCoordinatorCandidateQuery(event.target.value); setCoordinatorCandidatePage(1); }} placeholder="Search by member name" /></Field><p className="ui-muted">{selectedCoordinatorCandidates.length} selected  -  These members will report under your coordinator assignment.</p><DataTable caption="Select members to assign under the coordinator"><thead><tr><th>Select</th><th>Member number</th><th>Member name</th><th>Status</th></tr></thead><tbody>{coordinatorCandidates.map((candidate) => <tr key={candidate.membershipId}><td><input type="checkbox" aria-label={`Assign ${candidate.memberName}`} disabled={candidate.assignmentStatus === "ASSIGNED"} checked={selectedCoordinatorCandidates.includes(candidate.membershipId)} onChange={(event) => setSelectedCoordinatorCandidates((current) => event.target.checked ? [...current, candidate.membershipId] : current.filter((id) => id !== candidate.membershipId))} /></td><td>{candidate.memberNumber}</td><td>{candidate.memberName}</td><td>{candidate.assignmentStatus === "ASSIGNED" ? "Assigned" : "Available"}</td></tr>)}{coordinatorCandidates.length === 0 && <tr><td colSpan={4}>{coordinatorCandidatesLoading ? "Loading members..." : "No eligible members found."}</td></tr>}</tbody></DataTable>{coordinatorCandidateTotal > 0 && <Pagination currentPage={coordinatorCandidatePage} totalPages={Math.max(1, Math.ceil(coordinatorCandidateTotal / 5))} totalItems={coordinatorCandidateTotal} pageSize={5} pageSizeOptions={[5]} onPageChange={setCoordinatorCandidatePage} onPageSizeChange={() => setCoordinatorCandidatePage(1)} />}<div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={busy} onClick={() => setDialog("assigned-activities")}>Cancel</Button><Button type="submit" disabled={busy || !selectedCoordinatorCandidates.length}>{busy ? "Assigning..." : "Assign selected members"}</Button></div></form></Dialog>}
-      <SectionCard title={view === "contributions" ? "Contribution register" : "Obligation register"} description={view === "contributions" ? "Scheduled contribution periods and payments." : "One-time charges and payment history."} actions={view === "obligations" ? memberView ? <Button type="button" variant="secondary" onClick={() => { setActivityPage(1); setDialog("assigned-activities"); }}>Activities assigned to me</Button> : canRecordContributions && <Button type="button" variant="secondary" disabled={!data.members.length} onClick={() => { setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setDialog("obligation"); }}>Add one-time obligation</Button> : undefined}>
-      {pageObligations.length === 0 ? <EmptyState title={view === "contributions" ? "No contributions recorded" : "No obligations recorded"}>{view === "contributions" ? "Scheduled contributions will appear as collection dates arrive." : "No one-time obligations have been recorded."}</EmptyState> : <>
+    {standalonePage === "assigned-activities" && <SectionCard title="Duty Rotation">
+      {data.eventAssistanceLoadError && <p role="alert" className="ui-form-error">Assigned activities could not be loaded. Refresh the page and try again.</p>}
+      <DataTable caption="Duty Rotation"><thead><tr><th>EDIR</th><th>Affected household</th><th>Person affected</th><th>Activity</th><th>Role</th><th>Date and time</th><th>Note</th><th>Action</th></tr></thead><tbody>{(data.eventAssistance ?? []).slice((activityPage - 1) * activityPageSize, activityPage * activityPageSize).map((item) => <tr key={item.assignmentId}><td>{item.workspaceName}</td><td>{item.affectedHousehold}</td><td>{item.subjectName}</td><td>{item.activityType.replaceAll("_", " ").toLowerCase()}</td><td>{item.assignmentRole === "COORDINATOR" ? "Coordinator" : "Member"}</td><td>{item.scheduledDate ? new Date(item.scheduledDate).toLocaleString() : "-"}</td><td>{item.note || "-"}</td><td>{item.assignmentRole === "COORDINATOR" && <Button type="button" variant="secondary" onClick={() => { setCoordinatorAssignment(item); setCoordinatorCandidateQuery(""); setCoordinatorCandidatePage(1); setCoordinatorCandidateTotal(0); setCoordinatorCandidates([]); setSelectedCoordinatorCandidates([]); setDialog("coordinator-assign"); }}>Assign members</Button>}</td></tr>)}{!data.eventAssistanceLoadError && (data.eventAssistance ?? []).length === 0 && <tr><td colSpan={8}>No activities have been assigned to you.</td></tr>}</tbody></DataTable>
+      {(data.eventAssistance ?? []).length > 0 && <Pagination currentPage={activityPage} totalPages={Math.max(1, Math.ceil((data.eventAssistance ?? []).length / activityPageSize))} totalItems={(data.eventAssistance ?? []).length} pageSize={activityPageSize} onPageChange={setActivityPage} onPageSizeChange={(size) => { setActivityPageSize(size); setActivityPage(1); }} />}
+    </SectionCard>}
+    {dialog === "coordinator-assign" && coordinatorAssignment && <Dialog title="Assign members to activity" description={`${coordinatorAssignment.activityType.replaceAll("_", " ").toLowerCase()}  -  ${coordinatorAssignment.affectedHousehold}`} size="wide" busy={busy || coordinatorCandidatesLoading} onClose={() => { if (!busy) setDialog(null); }}><form className="edir-coordinator-assignment" onSubmit={submitCoordinatorAssignments}>{error && <Notice tone="error">{error}</Notice>}<Field id="edir-coordinator-member-search" label="Search members"><Input id="edir-coordinator-member-search" type="search" value={coordinatorCandidateQuery} onChange={(event) => { setCoordinatorCandidateQuery(event.target.value); setCoordinatorCandidatePage(1); }} placeholder="Search by member name" /></Field><p className="ui-muted">{selectedCoordinatorCandidates.length} selected  -  These members will report under your coordinator assignment.</p><DataTable caption="Select members to assign under the coordinator"><thead><tr><th>Select</th><th>Member number</th><th>Member name</th><th>Status</th></tr></thead><tbody>{coordinatorCandidates.map((candidate) => <tr key={candidate.membershipId}><td><input type="checkbox" aria-label={`Assign ${candidate.memberName}`} disabled={candidate.assignmentStatus === "ASSIGNED"} checked={selectedCoordinatorCandidates.includes(candidate.membershipId)} onChange={(event) => setSelectedCoordinatorCandidates((current) => event.target.checked ? [...current, candidate.membershipId] : current.filter((id) => id !== candidate.membershipId))} /></td><td>{candidate.memberNumber}</td><td>{candidate.memberName}</td><td>{candidate.assignmentStatus === "ASSIGNED" ? "Assigned" : "Available"}</td></tr>)}{coordinatorCandidates.length === 0 && <tr><td colSpan={4}>{coordinatorCandidatesLoading ? "Loading members..." : "No eligible members found."}</td></tr>}</tbody></DataTable>{coordinatorCandidateTotal > 0 && <Pagination currentPage={coordinatorCandidatePage} totalPages={Math.max(1, Math.ceil(coordinatorCandidateTotal / 5))} totalItems={coordinatorCandidateTotal} pageSize={5} pageSizeOptions={[5]} onPageChange={setCoordinatorCandidatePage} onPageSizeChange={() => setCoordinatorCandidatePage(1)} />}<div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={busy} onClick={() => setDialog(null)}>Cancel</Button><Button type="submit" disabled={busy || !selectedCoordinatorCandidates.length}>{busy ? "Assigning..." : "Assign selected members"}</Button></div></form></Dialog>}
+      {!standalonePage && <SectionCard description={view === "contributions" ? "Scheduled contribution periods and payments." : "One-time fees and payment history."}>
+      {pageObligations.length === 0 ? <EmptyState title={view === "contributions" ? "No contributions recorded" : "No Penalty Fees recorded"}>{view === "contributions" ? "Scheduled contributions will appear as collection dates arrive." : "No one-time Penalty Fees have been recorded."}</EmptyState> : <>
       {view === "contributions" && !memberView ? (
         <div className="platform-management-toolbar">
           <DirectoryToolbar
@@ -433,32 +449,62 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
             onClearFilters={() => { setCollectedDateFilter("ALL"); setPage(1); }}
           />
         </div>
+      ) : view === "obligations" ? (
+        <div className="platform-management-toolbar">
+          <DirectoryToolbar
+            idPrefix="edir-obligation-directory"
+            search={search}
+            onSearchChange={(value) => { setSearch(value); setPage(1); }}
+            searchPlaceholder="Penalty Fee type, reason, or member"
+            filters={[{
+              id: "obligation-type",
+              label: "Penalty Fee type",
+              value: obligationTypeFilter,
+              onChange: (value) => { setObligationTypeFilter(value); setPage(1); },
+              options: [
+                { value: "PENALTY", label: "Rule violation penalty" },
+                { value: "ACCIDENT", label: "Accident-related cost" },
+                { value: "DONATION", label: "Donation" },
+                { value: "EVENT", label: "Event" },
+                { value: "OTHER", label: "Other" },
+                ...[...(data.amountSettings?.customPenaltyAmounts ?? []), ...(data.amountSettings?.customObligationAmounts ?? [])]
+                  .map((item) => ({ value: `CUSTOM:${item.id}`, label: item.name })),
+              ],
+              allLabel: "All Penalty Fee types",
+            }]}
+            action={!memberView && canRecordContributions ? <Button type="button" variant="secondary" disabled={!data.members.length} onClick={() => { setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setDialog("obligation"); }}>Add Penalty Fee</Button> : undefined}
+            onClearFilters={() => { setObligationTypeFilter("ALL"); setPage(1); }}
+          />
+        </div>
       ) : (
-        <div className="edir-finance-filters">
-          <Field id="edir-finance-search" label="Search">
-            <Input id="edir-finance-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={view === "obligations" ? "Obligation type, reason, or member" : "Member, type, or reason"} />
-          </Field>
-          {view === "obligations" ? (
-            <Field id="edir-obligation-type-filter" label="Obligation type">
-              <Select id="edir-obligation-type-filter" value={obligationTypeFilter} onChange={(event) => { setObligationTypeFilter(event.target.value); setPage(1); }}>
-                <option value="ALL">All obligation types</option><option value="PENALTY">Rule violation penalty</option><option value="ACCIDENT">Accident-related cost</option><option value="DONATION">Donation</option><option value="EVENT">Event</option><option value="OTHER">Other</option>
-                {[...(data.amountSettings?.customPenaltyAmounts ?? []), ...(data.amountSettings?.customObligationAmounts ?? [])].map((item) => <option key={item.id} value={`CUSTOM:${item.id}`}>{item.name}</option>)}
-              </Select>
-            </Field>
-          ) : (
-            <Field id="edir-finance-status" label="Payment status">
-              <Select id="edir-finance-status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
-                <option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="UNPAID">Unpaid</option><option value="PAID">Paid</option>
-              </Select>
-            </Field>
-          )}
+        <div className="platform-management-toolbar">
+          <DirectoryToolbar
+            idPrefix="edir-member-contribution-directory"
+            search={search}
+            onSearchChange={(value) => { setSearch(value); setPage(1); }}
+            searchPlaceholder="Member, type, or reason"
+            filters={[{
+              id: "payment-status",
+              label: "Payment status",
+              value: statusFilter,
+              onChange: (value) => { setStatusFilter(value); setPage(1); },
+              options: [
+                { value: "PENDING", label: "Pending" },
+                { value: "UNPAID", label: "Unpaid" },
+                { value: "PARTIAL", label: "Partially paid" },
+                { value: "PAID", label: "Paid" },
+              ],
+              allLabel: "All statuses",
+            }]}
+            onClearFilters={() => { setStatusFilter("ALL"); setPage(1); }}
+          />
         </div>
       )}
-        {view === "obligations" && memberView ? <DataTable caption="My EDIR obligation register">
-          <thead><tr><th>EDIR</th><th>Obligation type</th><th>Due date</th><th>Amount (ETB)</th><th>Paid date</th><th>Payment status</th></tr></thead>
+        {view === "obligations" && memberView ? <DataTable caption="My EDIR Penalty Fee register">
+          <thead><tr><th>EDIR</th><th>Penalty Fee type</th><th>Due date</th><th>Amount (ETB)</th><th>Paid date</th><th>Payment status</th></tr></thead>
           <tbody>{visible.map((item) => renderObligationRow(item))}</tbody>
-        </DataTable> : view === "obligations" ? <DataTable caption="EDIR obligation register">
-          <thead><tr><th>Obligation type</th><th>Reason</th><th>Due date</th></tr></thead>
+        </DataTable> : view === "obligations" ? <DataTable caption="EDIR Penalty Fee register">
+          <thead><tr><th>Penalty Fee type</th><th>Reason</th><th>Due date</th></tr></thead>
           <tbody>{visibleCategories.map((category) => {
             const expanded = expandedObligationCategory === category.id;
             const matchingCategoryMembers = category.members.filter((item) => {
@@ -477,9 +523,9 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
               {expanded && <tr className="edir-obligation-expanded-row"><td colSpan={3}><div className="edir-obligation-assigned-list">
                 <div className="edir-obligation-assigned-tools">
                   <Field id={`edir-category-member-search-${category.id}`} label="Search assigned members"><Input id={`edir-category-member-search-${category.id}`} type="search" value={categoryMemberSearch} onChange={(event) => { setCategoryMemberSearch(event.target.value); setCategoryMemberPage(1); }} placeholder="Search by name or member number" /></Field>
-                  <Field id={`edir-category-member-status-${category.id}`} label="Payment status"><Select id={`edir-category-member-status-${category.id}`} value={categoryMemberStatus} onChange={(event) => { setCategoryMemberStatus(event.target.value); setCategoryMemberPage(1); }}><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="UNPAID">Unpaid</option><option value="PAID">Paid</option></Select></Field>
+                  <Field id={`edir-category-member-status-${category.id}`} label="Payment status"><Select id={`edir-category-member-status-${category.id}`} value={categoryMemberStatus} onChange={(event) => { setCategoryMemberStatus(event.target.value); setCategoryMemberPage(1); }}><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="UNPAID">Unpaid</option><option value="PARTIAL">Partially paid</option><option value="PAID">Paid</option></Select></Field>
                 </div>
-                <DataTable caption="One-time obligation assignments by member">
+                <DataTable caption="Penalty Fee assignments by member">
                   <thead><tr><th>Member</th><th>Amount (ETB)</th><th>Paid date</th><th>Payment status</th><th>Action</th></tr></thead>
                   <tbody>{visibleCategoryMembers.map((item) => {
                   const unpaid = Number(item.outstandingAmount) > 0;
@@ -489,7 +535,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
                     <td className="edir-finance-member-cell"><strong>#{item.memberNumber}</strong><span>{item.memberName}</span></td>
                     <td>{formatETB(item.amount)}</td>
                     <td>{paidDate(item)}</td>
-                    <td><span className={`edir-finance-status ${paymentStatus === "PAID" ? "is-paid" : "is-open"}`}>{paymentStatus === "PENDING" ? "Pending" : paymentStatus === "PAID" ? "Paid" : "Unpaid"}</span></td>
+                    <td><span className={`edir-finance-status ${paymentStatus === "PAID" ? "is-paid" : paymentStatus === "PARTIAL" ? "is-partial" : "is-open"}`}>{paymentStatusLabel(paymentStatus)}</span></td>
                     <td>{!canRecordContributions ? "-" : pendingRequest ? <Button type="button" variant="secondary" onClick={(event) => { event.stopPropagation(); beginPaymentRequestReview(pendingRequest); }} onKeyDown={(event) => event.stopPropagation()}>Review</Button> : <Button type="button" variant="secondary" disabled={!unpaid} onClick={(event) => { event.stopPropagation(); setPaymentObligationId(item.obligationId); setSelectedObligation(null); setDialog("payment"); }} onKeyDown={(event) => event.stopPropagation()}>Record payment</Button>}</td>
                   </tr>;
                 })}{matchingCategoryMembers.length === 0 && <tr><td colSpan={5}>No assigned members match these filters.</td></tr>}</tbody>
@@ -519,7 +565,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
               {expanded && <tr className="edir-obligation-expanded-row"><td colSpan={3}><div className="edir-obligation-assigned-list">
                 <div className={`edir-obligation-assigned-tools ${!memberView && canRecordContributions ? "has-penalty-action" : ""}`}>
                   <Field id={`edir-contribution-member-search-${category.id}`} label="Search assigned members"><Input id={`edir-contribution-member-search-${category.id}`} type="search" value={categoryMemberSearch} onChange={(event) => { setCategoryMemberSearch(event.target.value); setCategoryMemberPage(1); }} placeholder="Search by name or member number" /></Field>
-                  <Field id={`edir-contribution-member-status-${category.id}`} label="Payment status"><Select id={`edir-contribution-member-status-${category.id}`} value={categoryMemberStatus} onChange={(event) => { setCategoryMemberStatus(event.target.value); setCategoryMemberPage(1); }}><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="UNPAID">Unpaid</option><option value="PAID">Paid</option></Select></Field>
+                  <Field id={`edir-contribution-member-status-${category.id}`} label="Payment status"><Select id={`edir-contribution-member-status-${category.id}`} value={categoryMemberStatus} onChange={(event) => { setCategoryMemberStatus(event.target.value); setCategoryMemberPage(1); }}><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="UNPAID">Unpaid</option><option value="PARTIAL">Partially paid</option><option value="PAID">Paid</option></Select></Field>
                   {!memberView && canRecordContributions && <Button className="edir-contribution-penalty-launch" type="button" variant="secondary" disabled={!category.members.some(isContributionPenaltyDue)} onClick={() => { setContributionPenaltyCategoryId(category.id); setSelectedContributionPenaltyMemberships([]); setContributionPenaltySearch(""); setContributionPenaltyPage(1); setContributionPenaltyError(""); setDialog("contribution-penalty"); }}>Penalize</Button>}
                 </div>
                 <DataTable caption={`${interval ?? "Scheduled"} contribution payments by member`}>
@@ -532,7 +578,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
                      <td className="edir-finance-member-cell"><strong>#{item.memberNumber}</strong><span>{item.memberName}</span></td>
                      <td>{formatETB(item.amount)}</td>
                      <td>{paidDate(item)}</td>
-                     <td><span className={`edir-finance-status ${paymentStatus === "PAID" ? "is-paid" : "is-open"}`}>{paymentStatus === "PENDING" ? "Pending" : paymentStatus === "PAID" ? "Paid" : "Unpaid"}</span></td>
+                     <td><span className={`edir-finance-status ${paymentStatus === "PAID" ? "is-paid" : paymentStatus === "PARTIAL" ? "is-partial" : "is-open"}`}>{paymentStatusLabel(paymentStatus)}</span></td>
                      <td>{pendingRequest ? <Button type="button" variant="secondary" onClick={(event) => { event.stopPropagation(); beginPaymentRequestReview(pendingRequest); }} onKeyDown={(event) => event.stopPropagation()}>Review</Button> : <Button type="button" variant="secondary" disabled={!unpaid} onClick={(event) => { event.stopPropagation(); setPaymentObligationId(item.obligationId); setSelectedObligation(null); setDialog("payment"); }} onKeyDown={(event) => event.stopPropagation()}>Record payment</Button>}</td>
                    </tr>;
                  })}{matchingCategoryMembers.length === 0 && <tr><td colSpan={5}>No assigned members match these filters.</td></tr>}</tbody>
@@ -542,13 +588,13 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
               </div></td></tr>}
             </Fragment>;
           })}</tbody>
-        </DataTable> : <DataTable caption="EDIR contribution obligations">
+        </DataTable> : <DataTable caption="EDIR contribution payments">
           <thead><tr>{!memberView && <th>Member</th>}{memberView && <th>EDIR</th>}<th>Contribution</th><th>Due date</th><th>Amount (ETB)</th><th>Paid date</th><th>Payment status</th></tr></thead>
           <tbody>{visible.map((item) => renderObligationRow(item))}</tbody>
         </DataTable>}
         <Pagination currentPage={page} totalPages={totalPages} totalItems={totalItems} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
       </>}
-    </SectionCard>
+    </SectionCard>}
     {dialog === "contribution-penalty" && contributionPenaltyCategory && <Dialog title="Penalize unpaid members" className="edir-penalty-dialog edir-contribution-penalty-dialog" busy={busy} onClose={() => { if (!busy) { setDialog(null); setSelectedContributionPenaltyMemberships([]); setContributionPenaltySearch(""); setContributionPenaltyCategoryId(null); } }} size="wide"><div className="edir-contribution-penalty-content">
       {contributionPenaltyError && <Notice tone="error">{contributionPenaltyError}</Notice>}
       {contributionPenaltyMembers.length === 0 ? <EmptyState title="No overdue unpaid members">There are no unpaid members eligible for a penalty in this contribution period.</EmptyState> : <>
@@ -564,25 +610,25 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
         </form>}
       </>}
     </div></Dialog>}
-    {selectedObligation && <Dialog title={obligationTypeName(selectedObligation.type, selectedObligation.reason)} description={memberView ? `${selectedObligation.workspaceName ?? "EDIR"}  -  #${selectedObligation.memberNumber}` : `#${selectedObligation.memberNumber}  -  ${selectedObligation.memberName}`} placement="right" onClose={() => setSelectedObligation(null)}><dl className="ui-config-grid edir-obligation-details"><div><dt>Reason</dt><dd>{selectedObligation.reason || "-"}</dd></div><div><dt>Due date</dt><dd>{formatDate(selectedObligation.dueDate)}</dd></div><div><dt>Amount (ETB)</dt><dd>{formatETB(selectedObligation.amount)}</dd></div><div><dt>Payment status</dt><dd>{paymentStatusFor(selectedObligation) === "PENDING" ? "Pending" : paymentStatusFor(selectedObligation) === "PAID" ? "Paid" : "Unpaid"}</dd></div>{selectedPendingRequest && <><div><dt>Amount submitted</dt><dd>{formatETB(selectedPendingRequest.amount)}</dd></div><div><dt>Payment method</dt><dd>{selectedPendingRequest.paymentMethod.replaceAll("_", " ")}</dd></div><div><dt>Date paid</dt><dd>{formatDate(selectedPendingRequest.paidAt)}</dd></div>{selectedPendingRequest.externalReference && <div><dt>Reference</dt><dd>{selectedPendingRequest.externalReference}</dd></div>}{selectedPendingRequest.memberNote && <div><dt>Member note</dt><dd>{selectedPendingRequest.memberNote}</dd></div>}</>}</dl><ObligationPaymentEvidence tenantId={tenantId} requests={paymentRequests.filter((request) => request.obligationId === selectedObligation.obligationId)} payments={selectedObligation.payments} />{selectedObligation.payments.length > 0 && <section className="edir-obligation-detail-payments"><h3>Payment history</h3><ul>{selectedObligation.payments.map((payment, index) => <li key={`${payment.paidAt}-${index}`}>{formatETB(payment.amount)}  -  {payment.method.replaceAll("_", " ")}  -  {formatDate(payment.paidAt)}</li>)}</ul></section>}{!memberView && canRecordContributions && selectedPendingRequest && <div className="ui-dialog-footer"><Button type="button" onClick={() => { setSelectedObligation(null); beginPaymentRequestReview(selectedPendingRequest); }}>Review payment</Button></div>}{!memberView && canRecordContributions && !selectedPendingRequest && Number(selectedObligation.outstandingAmount) > 0 && <div className="ui-dialog-footer"><Button type="button" onClick={() => { setPaymentObligationId(selectedObligation.obligationId); setSelectedObligation(null); setDialog("payment"); }}>Record payment</Button></div>}{memberView && requestableObligations.some((item) => item.obligationId === selectedObligation.obligationId) && <div className="ui-dialog-footer"><Button type="button" onClick={() => { setRequestObligationId(selectedObligation.obligationId); setDialog("member-payment-request"); }}>Submit payment request</Button></div>}</Dialog>}
-    {dialog === "member-payment-request" && <Dialog title="Submit payment request" description="Report a payment you have made. Your EDIR administrator will review it; your balance changes only after approval." busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><form className="edir-finance-form" onSubmit={submitMemberPaymentRequest}>
+    {selectedObligation && <Dialog title={view === "obligations" ? "Penalty Fee" : obligationTypeName(selectedObligation.type, selectedObligation.reason)} description={memberView ? `${selectedObligation.workspaceName ?? "EDIR"}  -  #${selectedObligation.memberNumber}` : `#${selectedObligation.memberNumber}  -  ${selectedObligation.memberName}`} placement="right" onClose={() => setSelectedObligation(null)}><dl className="ui-config-grid edir-obligation-details"><div><dt>{view === "obligations" ? "Penalty Fee type" : "Contribution type"}</dt><dd>{obligationTypeName(selectedObligation.type, selectedObligation.reason)}</dd></div><div><dt>Reason</dt><dd>{selectedObligation.reason || "-"}</dd></div><div><dt>Due date</dt><dd>{formatDate(selectedObligation.dueDate)}</dd></div><div><dt>Amount (ETB)</dt><dd>{formatETB(selectedObligation.amount)}</dd></div><div><dt>Payment status</dt><dd>{paymentStatusLabel(paymentStatusFor(selectedObligation))}</dd></div>{Number(selectedObligation.outstandingAmount) > 0 && <div><dt>Remaining amount</dt><dd>{formatETB(selectedObligation.outstandingAmount)}</dd></div>}{selectedPendingRequest && <><div><dt>Amount submitted</dt><dd>{formatETB(selectedPendingRequest.amount)}</dd></div><div><dt>Payment method</dt><dd>{selectedPendingRequest.paymentMethod.replaceAll("_", " ")}</dd></div><div><dt>Date paid</dt><dd>{formatDate(selectedPendingRequest.paidAt)}</dd></div>{selectedPendingRequest.externalReference && <div><dt>Reference</dt><dd>{selectedPendingRequest.externalReference}</dd></div>}{selectedPendingRequest.memberNote && <div><dt>Member note</dt><dd>{selectedPendingRequest.memberNote}</dd></div>}</>}</dl><ObligationPaymentEvidence tenantId={tenantId} requests={paymentRequests.filter((request) => request.obligationId === selectedObligation.obligationId)} /><PaymentHistory tenantId={tenantId} payments={selectedObligation.payments.map((payment) => ({ amount: payment.amount, currency: "ETB", date: payment.paidAt, method: payment.method, reference: payment.reference, evidence: payment.evidence }))} />{!memberView && canRecordContributions && selectedPendingRequest && <div className="ui-dialog-footer"><Button type="button" onClick={() => { setSelectedObligation(null); beginPaymentRequestReview(selectedPendingRequest); }}>Review payment</Button></div>}{!memberView && canRecordContributions && !selectedPendingRequest && Number(selectedObligation.outstandingAmount) > 0 && <div className="ui-dialog-footer"><Button type="button" onClick={() => { setPaymentObligationId(selectedObligation.obligationId); setSelectedObligation(null); setDialog("payment"); }}>Record payment</Button></div>}{memberView && requestableObligations.some((item) => item.obligationId === selectedObligation.obligationId) && <div className="ui-dialog-footer"><Button type="button" onClick={() => { setRequestObligationId(selectedObligation.obligationId); setDialog("member-payment-request"); }}>Submit payment request</Button></div>}</Dialog>}
+    {dialog === "member-payment-request" && <Dialog title="Submit payment request" description="Report a full or partial payment you have made. You can pay the remaining balance in later installments. Your EDIR administrator will review each request." busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><form className="edir-finance-form" onSubmit={submitMemberPaymentRequest}>
       {error && <div className="edir-finance-dialog-message"><Notice tone="error">{error}</Notice></div>}
       <input type="hidden" name="obligationId" value={requestObligationId} />
-      <div className="edir-member-request-obligation"><span>Outstanding obligation</span>{requestObligation ? <><strong>{typeLabel[requestObligation.type] ?? requestObligation.type}</strong><span>{requestObligation.workspaceName ?? "EDIR"}  -  Due {formatDate(requestObligation.dueDate)}</span><span>Outstanding balance: {formatETB(requestObligation.outstandingAmount)}</span></> : <span>This obligation is no longer available for a payment request. Close and refresh the page.</span>}</div>
-      <Field id="edir-member-payment-amount" label="Amount paid (ETB)" required><Input id="edir-member-payment-amount" name="amount" required inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" /></Field>
+      <div className="edir-member-request-obligation"><span>{view === "contributions" ? "Outstanding contribution" : "Outstanding Penalty Fee"}</span>{requestObligation ? <><strong>{typeLabel[requestObligation.type] ?? requestObligation.type}</strong><span>{requestObligation.workspaceName ?? "EDIR"}  -  Due {formatDate(requestObligation.dueDate)}</span><span>Outstanding balance: {formatETB(requestObligation.outstandingAmount)}</span></> : <span>This payment record is no longer available for a payment request. Close and refresh the page.</span>}</div>
+      <Field id="edir-member-payment-amount" label="Amount paid (ETB)" hint="Enter any amount up to the outstanding balance. You may pay the rest in another installment." required><Input id="edir-member-payment-amount" name="amount" required inputMode="decimal" max={requestObligation?.outstandingAmount} pattern="[0-9]+(\.[0-9]{1,4})?" /></Field>
       <Field id="edir-member-payment-method" label="Payment method" required><Select id="edir-member-payment-method" name="paymentMethod" value={requestPaymentMethod} onChange={(event) => setRequestPaymentMethod(event.target.value)}>{paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
       <Field id="edir-member-payment-paid-at" label="Date paid" required><Input id="edir-member-payment-paid-at" name="paidAt" type="datetime-local" required defaultValue={`${localToday()}T12:00`} /></Field>
       {/* Cash is handed over in person, so it carries neither a transaction id nor proof. */}
       {isTransfer(requestPaymentMethod) && <>
         <Field id="edir-member-payment-reference" label="Transaction ID"><Input id="edir-member-payment-reference" name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" /></Field>
-        <EvidenceUpload id="edir-member-payment-evidence" tenantId={tenantId} hint={evidenceHint(requestPaymentMethod)} required value={requestEvidenceFileId} disabled={busy} onChange={setRequestEvidenceFileId} />
+        <EvidenceUpload id="edir-member-payment-evidence" tenantId={tenantId} hint={evidenceHint(requestPaymentMethod)} value={requestEvidenceFileId} disabled={busy} onChange={setRequestEvidenceFileId} />
       </>}
       <Field id="edir-member-payment-note" label="Note" optional><Input id="edir-member-payment-note" name="memberNote" maxLength={1000} placeholder="Add details for the administrator" /></Field>
       <div className="edir-finance-dialog-actions"><Button type="submit" disabled={busy || !requestObligation}>{busy ? "Submitting..." : "Send payment request"}</Button></div>
     </form></Dialog>}
 
-    {dialog === "review-payment-request" && selectedPaymentRequest && <Dialog title="Review payment request" description={`${selectedPaymentRequest.memberName}  -  ${typeLabel[selectedPaymentRequest.type] ?? selectedPaymentRequest.type}  -  ${formatETB(selectedPaymentRequest.amount)}`} busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><div className="edir-finance-review">{error && <div className="edir-finance-dialog-message"><Notice tone="error">{error}</Notice></div>}<p><strong>Amount (ETB):</strong> {formatETB(selectedPaymentRequest.amount)}</p><p><strong>Payment method:</strong> {paymentMethodLabel(selectedPaymentRequest.paymentMethod)}</p><p><strong>Date paid:</strong> {formatDate(selectedPaymentRequest.paidAt)}</p>{selectedPaymentRequest.externalReference && <p><strong>Reference:</strong> {selectedPaymentRequest.externalReference}</p>}{selectedPaymentRequest.memberNote && <p><strong>Member note:</strong> {selectedPaymentRequest.memberNote}</p>}{selectedPaymentRequest.evidenceFileId && <p><strong>Evidence:</strong> <PaymentRequestEvidencePreview tenantId={tenantId} request={selectedPaymentRequest} /></p>}<Field id="edir-payment-request-review-note" label="Review note" optional><Input id="edir-payment-request-review-note" value={paymentRequestNote} maxLength={1000} onChange={(event) => setPaymentRequestNote(event.target.value)} placeholder="Add a note for the member" /></Field><div className="edir-finance-dialog-actions"><Button type="button" variant="secondary" disabled={busy} onClick={() => void reviewMemberPaymentRequest("REJECTED")}>Reject</Button><Button type="button" disabled={busy} onClick={() => void reviewMemberPaymentRequest("APPROVED")}>{busy ? "Saving..." : "Approve and record payment"}</Button></div></div></Dialog>}
-    {dialog === "obligation" && <Dialog title="Add one-time obligation" description="All active members are selected initially. Unselect members who should not receive this charge." busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><form className="edir-finance-form" onSubmit={createObligation}>{error && <Notice tone="error">{error}</Notice>}
+    {dialog === "review-payment-request" && selectedPaymentRequest && <Dialog title="Review payment request" description={`${selectedPaymentRequest.memberName}  -  ${typeLabel[selectedPaymentRequest.type] ?? selectedPaymentRequest.type}`} busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><div className="edir-finance-review">{error && <div className="edir-finance-dialog-message"><Notice tone="error">{error}</Notice></div>}<dl className="edir-payment-comparison"><div><dt>Obligation total</dt><dd>{reviewPaymentObligation ? formatETB(reviewPaymentObligation.amount) : "Unavailable"}</dd></div><div><dt>Paid so far</dt><dd>{reviewPaymentObligation ? formatETB(reviewPaidAmount.toFixed(2)) : "-"}</dd></div><div><dt>Balance before approval</dt><dd>{reviewPaymentObligation ? formatETB(reviewOutstandingAmount.toFixed(2)) : "-"}</dd></div><div className="edir-payment-comparison-request"><dt>Amount reported as paid</dt><dd>{formatETB(selectedPaymentRequest.amount)}</dd></div><div><dt>Balance after approval</dt><dd>{reviewPaymentObligation ? formatETB(reviewBalanceAfterApproval.toFixed(2)) : "-"}</dd></div></dl>{reviewAmountExceedsBalance && <Notice tone="error">The reported payment is greater than the current remaining balance. Do not approve it; reject the request or resolve the recorded balance first.</Notice>}<p><strong>Payment method:</strong> {paymentMethodLabel(selectedPaymentRequest.paymentMethod)}</p><p><strong>Date paid:</strong> {formatDate(selectedPaymentRequest.paidAt)}</p>{selectedPaymentRequest.externalReference && <p><strong>Reference:</strong> {selectedPaymentRequest.externalReference}</p>}{selectedPaymentRequest.memberNote && <p><strong>Member note:</strong> {selectedPaymentRequest.memberNote}</p>}{selectedPaymentRequest.evidenceFileId && <div className="edir-payment-review-evidence"><strong>Evidence</strong><PaymentRequestEvidencePreview tenantId={tenantId} request={selectedPaymentRequest} /></div>}<Field id="edir-payment-request-review-note" label="Review note" optional><Input id="edir-payment-request-review-note" value={paymentRequestNote} maxLength={1000} onChange={(event) => setPaymentRequestNote(event.target.value)} placeholder="Add a note for the member" /></Field><div className="edir-finance-dialog-actions"><Button type="button" variant="secondary" disabled={busy} onClick={() => void reviewMemberPaymentRequest("REJECTED")}>Reject</Button><Button type="button" disabled={busy || reviewAmountExceedsBalance} onClick={() => void reviewMemberPaymentRequest("APPROVED")}>{busy ? "Saving..." : "Approve and record payment"}</Button></div></div></Dialog>}
+    {dialog === "obligation" && <Dialog title="Add Penalty Fee" description="All active members are selected initially. Unselect members who should not receive this fee." busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><form className="edir-finance-form" onSubmit={createObligation}>{error && <Notice tone="error">{error}</Notice>}
       <fieldset className="edir-obligation-member-list"><legend>Members ({selectedMemberships.length.toLocaleString()} of {data.members.length.toLocaleString()} selected)</legend>
         <div className="edir-obligation-member-tools">
           <div className="edir-obligation-member-filters"><Field id="edir-obligation-member-search" label="Search members"><Input id="edir-obligation-member-search" type="search" value={memberSearch} onChange={(event) => { setMemberSearch(event.target.value); setMemberPage(1); }} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} autoComplete="off" placeholder="Search by name or member number" /></Field></div>
@@ -592,18 +638,18 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
         {matchingMembers.length === 0 ? <p className="ui-muted">No members match this search.</p> : <div className="edir-obligation-member-options">{visibleMembers.map((member) => <label key={member.membershipId}><input type="checkbox" checked={selectedMembershipSet.has(member.membershipId)} onChange={(event) => setSelectedMemberships((current) => event.target.checked ? [...current, member.membershipId] : current.filter((id) => id !== member.membershipId))} /> <span>{member.memberName} <small>#{member.memberNumber}</small></span></label>)}</div>}
         <div className="edir-obligation-member-footer"><Pagination currentPage={memberPage} totalPages={memberPages} totalItems={matchingMembers.length} pageSize={memberPageSize} pageSizeOptions={[5]} onPageChange={setMemberPage} onPageSizeChange={() => {}} /></div>
       </fieldset>
-      <Field id="edir-obligation-type" label="Obligation type" required><Select id="edir-obligation-type" name="type" value={oneOffType} onChange={(event) => setOneOffType(event.target.value)}><option value="PENALTY">Penalty obligation</option><option value="ACCIDENT">Accident-related cost</option><option value="DONATION">Donation</option><option value="EVENT">Event</option><option value="OTHER">Other obligation</option>{(data.amountSettings?.customObligationAmounts ?? []).map((item) => <option key={item.id} value={`CUSTOM_OBLIGATION:${item.id}`}>{item.name}</option>)}</Select></Field>
-      <Field id="edir-obligation-reason" label="Reason" required><Input id="edir-obligation-reason" name="reason" required minLength={3} maxLength={1000} placeholder="Describe why this obligation was recorded" /></Field>
+      <Field id="edir-obligation-type" label="Penalty Fee type" required><Select id="edir-obligation-type" name="type" value={oneOffType} onChange={(event) => setOneOffType(event.target.value)}><option value="PENALTY">Penalty Fee</option><option value="ACCIDENT">Accident-related cost</option><option value="DONATION">Donation</option><option value="EVENT">Event</option><option value="OTHER">Other fee</option>{(data.amountSettings?.customObligationAmounts ?? []).map((item) => <option key={item.id} value={`CUSTOM_OBLIGATION:${item.id}`}>{item.name}</option>)}</Select></Field>
+      <Field id="edir-obligation-reason" label="Reason" required><Input id="edir-obligation-reason" name="reason" required minLength={3} maxLength={1000} placeholder="Describe why this fee was recorded" /></Field>
       <Field id="edir-obligation-amount" label="Amount (ETB)" required><Input id="edir-obligation-amount" name="amount" required inputMode="decimal" value={fixedOneOffAmount} readOnly /></Field>
       <input type="hidden" name="currency" value="ETB" />
       <Field id="edir-obligation-date" label="Due date" required><Input id="edir-obligation-date" name="dueDate" type="date" required defaultValue={localToday()} /></Field>
-      {selectedMemberships.length === 0 && <p className="ui-muted">Select at least one member to record this obligation.</p>}
-      <div className="edir-finance-dialog-actions"><Button type="submit" disabled={busy || selectedMemberships.length === 0}>{busy ? "Saving..." : "Record obligation"}</Button></div>
+      {selectedMemberships.length === 0 && <p className="ui-muted">Select at least one member to record this fee.</p>}
+      <div className="edir-finance-dialog-actions"><Button type="submit" disabled={busy || selectedMemberships.length === 0}>{busy ? "Saving..." : "Record Penalty Fee"}</Button></div>
     </form></Dialog>}
-    {dialog === "payment" && <Dialog title="Record contribution payment" busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><form className="edir-finance-form" onSubmit={recordPayment}>{error && <Notice tone="error">{error}</Notice>}
+    {dialog === "payment" && <Dialog title={view === "contributions" ? "Record contribution payment" : "Record Penalty Fee payment"} busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><form className="edir-finance-form" onSubmit={recordPayment}>{error && <Notice tone="error">{error}</Notice>}
       <input type="hidden" name="obligationId" value={paymentObligationId} />
-      <div className="edir-member-request-obligation"><span>Outstanding obligation</span>{paymentObligation ? <><strong>{paymentObligation.memberName}  -  #{paymentObligation.memberNumber}</strong><span>{typeLabel[paymentObligation.type] ?? paymentObligation.type}  -  Due {formatDate(paymentObligation.dueDate)}</span><span>Outstanding balance: {formatETB(paymentObligation.outstandingAmount)}</span></> : <span>This obligation is no longer available. Close and refresh the page.</span>}</div>
-      <Field id="edir-payment-amount" label="Amount received (ETB)" required><Input id="edir-payment-amount" name="amount" required inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" defaultValue={paymentInputAmount(paymentObligation?.outstandingAmount)} /></Field>
+      <div className="edir-member-request-obligation"><span>{view === "contributions" ? "Outstanding contribution" : "Outstanding Penalty Fee"}</span>{paymentObligation ? <><strong>{paymentObligation.memberName}  -  #{paymentObligation.memberNumber}</strong><span>{typeLabel[paymentObligation.type] ?? paymentObligation.type}  -  Due {formatDate(paymentObligation.dueDate)}</span><span>Outstanding balance: {formatETB(paymentObligation.outstandingAmount)}</span></> : <span>This payment record is no longer available. Close and refresh the page.</span>}</div>
+      <Field id="edir-payment-amount" label="Amount received (ETB)" hint="Enter any amount up to the outstanding balance. You can record the rest later." required><Input id="edir-payment-amount" name="amount" required inputMode="decimal" max={paymentObligation?.outstandingAmount} pattern="[0-9]+(\.[0-9]{1,4})?" defaultValue={paymentInputAmount(paymentObligation?.outstandingAmount)} /></Field>
       <Field id="edir-payment-method" label="Payment method" required><Select id="edir-payment-method" name="paymentMethod" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
       <Field id="edir-payment-date" label="Received at" required><Input id="edir-payment-date" name="paidAt" type="datetime-local" required defaultValue={`${localToday()}T12:00`} /></Field>
       {isTransfer(paymentMethod) && <>

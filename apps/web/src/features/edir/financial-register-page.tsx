@@ -40,7 +40,7 @@ export async function EdirFinancialRegisterPage({ params, searchParams, directio
     }
   }
   const pageTitle = direction === "INCOME" ? "Income" : "Expenses";
-  return <ContextLanding title="EDIR" tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle={pageTitle}>
+  return <ContextLanding title="EDIR" tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} membershipRole={context.value.membershipRole} pageTitle={pageTitle}>
     {error ? <p className="ui-muted" role="alert">We couldn't load the {pageTitle.toLowerCase()} register. Refresh the page and try again.</p> : workspaceId ? <EdirFinancialRegister key={`${workspaceId}-${direction}`} tenantId={tenantId} workspaceId={workspaceId} direction={direction} initial={initial} canManage={canManage} /> : <p className="ui-muted">Select an EDIR workspace to view its financial register.</p>}
   </ContextLanding>;
 }

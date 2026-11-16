@@ -52,6 +52,8 @@ function EdirMemberOverview({ dashboard, tenantId }: { dashboard: Extract<Member
   const contributionSummary = hasSeparatedFinancialData ? dashboard.contributionSummary : [];
   const activeMemberships = dashboard.memberships.filter((item) => item.status === "ACTIVE").length;
   const householdMembers = dashboard.memberships.reduce((total, item) => total + item.familyCount, 0);
+  const aliveFamilyMembers = dashboard.memberships.reduce((total, item) => total + item.aliveFamilyCount, 0);
+  const deceasedFamilyMembers = dashboard.memberships.reduce((total, item) => total + item.deceasedFamilyCount, 0);
   const openBenefits = dashboard.memberships.reduce((total, item) => total + item.openBenefitCases, 0);
   const benefitCases = dashboard.memberships.flatMap((membership) => (membership.benefitCases ?? []).map((benefitCase) => ({ ...benefitCase, workspaceName: membership.workspaceName })));
   const benefitDetailsAvailable = dashboard.memberships.every((membership) => Array.isArray(membership.benefitCases));
@@ -64,12 +66,12 @@ function EdirMemberOverview({ dashboard, tenantId }: { dashboard: Extract<Member
   const otherObligationBalance = dashboard.otherObligationSummary?.outstandingAmount ?? "0";
 
   return <div className="demo-dashboard member-dashboard member-dashboard--edir">
-    {!hasSeparatedFinancialData && <Notice tone="error">Contribution and obligation totals are unavailable from the running API. Restart the API server and refresh this page.</Notice>}
+    {!hasSeparatedFinancialData && <Notice tone="error">Contribution and Penalty Fee totals are unavailable from the running API. Restart the API server and refresh this page.</Notice>}
     <section className="member-dashboard-metrics" aria-label="My EDIR summary">
       <article className="member-dashboard-metric member-dashboard-metric--blue"><span>Active memberships</span><strong>{activeMemberships.toLocaleString()}</strong><small>of {dashboard.memberships.length.toLocaleString()} total</small></article>
-      <article className="member-dashboard-metric member-dashboard-metric--violet"><span>Household members</span><strong>{householdMembers.toLocaleString()}</strong><small>Across your EDIR memberships</small></article>
+      <article className="member-dashboard-metric member-dashboard-metric--violet"><span>Household members</span><strong>{householdMembers.toLocaleString()}</strong><small>{aliveFamilyMembers.toLocaleString()} alive · {deceasedFamilyMembers.toLocaleString()} deceased</small></article>
       <article className={`member-dashboard-metric ${openContributions ? "member-dashboard-metric--amber" : "member-dashboard-metric--blue"}`}><span>Unpaid contributions</span><strong>{edirMoney(String(outstandingAmount))}</strong><small>{openContributions.toLocaleString()} unpaid contribution{openContributions === 1 ? "" : "s"}</small></article>
-      <article className={`member-dashboard-metric ${openOtherObligations ? "member-dashboard-metric--amber" : "member-dashboard-metric--blue"}`}><span>Unpaid obligations</span><strong>{edirMoney(otherObligationBalance)}</strong><small>{openOtherObligations.toLocaleString()} unpaid obligation{openOtherObligations === 1 ? "" : "s"}</small></article>
+      <article className={`member-dashboard-metric ${openOtherObligations ? "member-dashboard-metric--amber" : "member-dashboard-metric--blue"}`}><span>Unpaid Penalty Fees</span><strong>{edirMoney(otherObligationBalance)}</strong><small>{openOtherObligations.toLocaleString()} unpaid penalty fee{openOtherObligations === 1 ? "" : "s"}</small></article>
     </section>
 
     <div className="member-dashboard-grid member-dashboard-grid--overview">
@@ -79,7 +81,7 @@ function EdirMemberOverview({ dashboard, tenantId }: { dashboard: Extract<Member
         <div><span>Paid to date</span><strong>{edirMoney(String(paidAmount))}</strong></div>
         <div><span>Unpaid balance</span><strong>{edirMoney(String(outstandingAmount))}</strong></div>
         {nextDueDate && <div className="member-contribution-next"><span>Next due date</span><strong>{formatDate(nextDueDate)}</strong></div>}
-      </div> : <EmptyState title="No contribution obligations">Recorded contribution obligations will appear here.</EmptyState>}
+      </div> : <EmptyState title="No contributions recorded">Recorded contributions will appear here.</EmptyState>}
     </SectionCard>
 
     <SectionCard title="Open cases" description="Cases associated with your EDIR memberships.">
@@ -100,8 +102,8 @@ function EdirMemberOverview({ dashboard, tenantId }: { dashboard: Extract<Member
     </SectionCard>
     </div>
 
-    {otherObligationRecords.length > 0 && <SectionCard title="My one-time obligations" description="Financial obligations such as penalties, donations, and event-related payments.">
-      <DataTable caption="My other EDIR obligations"><thead><tr><th>EDIR</th><th>Obligation</th><th>Due date</th><th>Amount (ETB)</th><th>Payment status</th></tr></thead><tbody>{otherObligationRecords.map((item, index) => <tr key={`${item.workspaceName}-${item.dueDate}-${index}`}><td>{item.workspaceName}</td><td>{item.obligationType?.replaceAll("_", " ").toLowerCase()}</td><td>{formatDate(item.dueDate)}</td><td>{edirMoney(item.amount)}</td><td><StatusBadge status={Number(item.outstandingAmount) > 0 ? "SETUP" : "ACTIVE"} label={Number(item.outstandingAmount) > 0 ? "Unpaid" : "Paid"} /></td></tr>)}</tbody></DataTable>
+    {otherObligationRecords.length > 0 && <SectionCard title="My Penalty Fee" description="One-time EDIR fees, such as penalties, donations, and event-related charges.">
+      <DataTable caption="My EDIR penalty fees"><thead><tr><th>EDIR</th><th>Penalty Fee type</th><th>Due date</th><th>Amount (ETB)</th><th>Payment status</th></tr></thead><tbody>{otherObligationRecords.map((item, index) => <tr key={`${item.workspaceName}-${item.dueDate}-${index}`}><td>{item.workspaceName}</td><td>{item.obligationType?.replaceAll("_", " ").toLowerCase()}</td><td>{formatDate(item.dueDate)}</td><td>{edirMoney(item.amount)}</td><td><StatusBadge status={Number(item.outstandingAmount) > 0 ? "SETUP" : "ACTIVE"} label={Number(item.outstandingAmount) > 0 ? "Unpaid" : "Paid"} /></td></tr>)}</tbody></DataTable>
     </SectionCard>}
   </div>;
 }

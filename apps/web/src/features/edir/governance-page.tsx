@@ -47,6 +47,8 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
+  const [meetingTypeFilter, setMeetingTypeFilter] = useState("ALL");
+  const [meetingStatusFilter, setMeetingStatusFilter] = useState("ALL");
   const [attendanceSearch, setAttendanceSearch] = useState("");
   const [attendanceFilter, setAttendanceFilter] = useState("");
   const [meetingPage, setMeetingPage] = useState(1);
@@ -74,7 +76,13 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
             (!decision.workspaceName || decision.workspaceName === selected.workspaceName),
       )
     : [];
-  const visibleMeetings = useMemo(() => data.meetings.filter((meeting) => `${meeting.title} ${meeting.meetingType} ${meeting.location ?? ""}`.toLowerCase().includes(search.toLowerCase())), [data.meetings, search]);
+  const meetingTypeOptions = useMemo(() => [...new Set(data.meetings.map((meeting) => meeting.meetingType))].sort().map((type) => ({ value: type, label: type.replaceAll("_", " ") })), [data.meetings]);
+  const meetingStatusOptions = useMemo(() => [...new Set(data.meetings.map((meeting) => meeting.status))].sort().map((status) => ({ value: status, label: status.replaceAll("_", " ") })), [data.meetings]);
+  const visibleMeetings = useMemo(() => data.meetings.filter((meeting) =>
+    `${meeting.title} ${meeting.meetingType} ${meeting.location ?? ""}`.toLowerCase().includes(search.toLowerCase())
+    && (meetingTypeFilter === "ALL" || meeting.meetingType === meetingTypeFilter)
+    && (meetingStatusFilter === "ALL" || meeting.status === meetingStatusFilter),
+  ), [data.meetings, search, meetingTypeFilter, meetingStatusFilter]);
   const currentMeetingPage = Math.min(meetingPage, totalPages(visibleMeetings.length));
   const meetingMemberSet = useMemo(() => new Set(meetingMembers), [meetingMembers]);
   const matchingMeetingMembers = useMemo(() => {
@@ -158,6 +166,25 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
         onSearchChange={(value) => { setSearch(value); setMeetingPage(1); }}
         searchPlaceholder="Search meetings"
         idPrefix="edir-meeting-directory"
+        filters={[
+          {
+            id: "meeting-type",
+            label: "Type",
+            value: meetingTypeFilter,
+            onChange: (value) => { setMeetingTypeFilter(value); setMeetingPage(1); },
+            options: meetingTypeOptions,
+            allLabel: "All types",
+          },
+          {
+            id: "meeting-status",
+            label: "Status",
+            value: meetingStatusFilter,
+            onChange: (value) => { setMeetingStatusFilter(value); setMeetingPage(1); },
+            options: meetingStatusOptions,
+            allLabel: "All statuses",
+          },
+        ]}
+        onClearFilters={() => { setMeetingTypeFilter("ALL"); setMeetingStatusFilter("ALL"); setMeetingPage(1); }}
         action={!memberView && actions.manageMeetings && <Button onClick={() => { setMeetingStep(1); setFormError(""); setMeetingMembers([]); setMeetingMemberSearch(""); setMeetingMemberRole(""); setMeetingMemberPage(1); setDialog("meeting"); }}>Schedule meeting</Button>}
       /></div>
       <DataTable caption="EDIR meetings"><thead><tr><th>Meeting</th>{memberView && <th>EDIR</th>}<th>Type</th><th>Scheduled</th><th>Status</th></tr></thead><tbody>

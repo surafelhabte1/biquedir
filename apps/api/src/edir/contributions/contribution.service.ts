@@ -11,7 +11,8 @@ import {
   allocatePayment,
   attachPaymentEvidence,
   paymentCounts,
-  settledTotal,
+  paymentBalance,
+  validateInstallment,
 } from "../../finance/payment-recording.js";
 
 type Schedule = { amount: string; currency: string; interval: EdirContracts.ContributionInterval; customIntervalDays: number | null; firstDueDate: string; collectionTime: string };
@@ -159,25 +160,24 @@ export class EdirContributionService {
         return { requestId, status: "REJECTED" };
       }
       const allocations = request.obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId;
-      const paid = settledTotal(allocations);
-      const outstanding = new Prisma.Decimal(request.obligation.amount).minus(paid);
-      if (new Prisma.Decimal(request.amount).greaterThan(outstanding)) throw new ConflictException("The requested amount exceeds the remaining obligation balance. Review or reject this request and ask the member to resubmit the correct amount.");
+      const { outstanding } = paymentBalance(request.obligation.amount, allocations);
+      const paymentAmount = new Prisma.Decimal(request.amount);
+      const settled = validateInstallment(paymentAmount, outstanding, { paid: "This obligation is already fully paid.", exceeds: "The requested amount exceeds the remaining obligation balance. Review or reject this request and ask the member to resubmit the correct amount." });
       const paymentId = await recordPayment(tx, tenantId, {
         payerUserId: request.membership.userId,
-        amount: request.amount,
+        amount: paymentAmount,
         paymentMethod: request.paymentMethod,
         paidAt: request.paidAt,
         externalReference: request.externalReference,
         recordedByUserId: actor,
       });
       await allocatePayment(tx, tenantId, paymentId, [
-        { obligationIdentityId: request.obligation.obligationIdentityId, allocatedAmount: request.amount },
+        { obligationIdentityId: request.obligation.obligationIdentityId, allocatedAmount: paymentAmount },
       ]);
       // Evidence the member attached when reporting moves onto the recorded payment.
       if (request.evidenceFileId) {
         await attachPaymentEvidence(tx, tenantId, paymentId, request.evidenceFileId, actor);
       }
-      const settled = outstanding.equals(request.amount);
       if (settled) await tx.edirContributionObligation.update({ where: { edirObligationId: request.edirObligationId }, data: { status: "PAID" } });
       if (request.obligation.obligationType === "PENALTY") await tx.edirPenalty.updateMany({ where: { tenantId, edirObligationId: request.edirObligationId }, data: { status: settled ? "PAID" : "PARTIALLY_PAID" } });
       await tx.edirContributionPaymentRequest.update({ where: { requestId }, data: { status: "APPROVED", reviewedAt: now, reviewedByUserId: actor, reviewNote: parsed.data.reviewNote || null } });
@@ -298,13 +298,11 @@ export class EdirContributionService {
         include: { obligationIdentityRef: { include: { financepaymentallocationByObligationIdentityId: { include: { paymentRef: { select: { amount: true, status: true } } } } } } },
       });
       if (!obligation) throw new NotFoundException("The selected obligation is unavailable for this member.");
-      const allocated = obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId
-        .filter((item) => paymentCounts(item.paymentRef.status))
-        .reduce((sum, item) => sum.plus(item.allocatedAmount), new Prisma.Decimal(0));
-      const outstanding = new Prisma.Decimal(obligation.amount).minus(allocated);
+      const pendingRequest = await tx.edirContributionPaymentRequest.findFirst({ where: { tenantId, edirObligationId: obligation.edirObligationId, status: "PENDING" }, select: { requestId: true } });
+      if (pendingRequest) throw new ConflictException("Review the member's pending payment request before recording another payment.");
+      const { outstanding } = paymentBalance(obligation.amount, obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId);
       const paymentAmount = new Prisma.Decimal(parsed.data.amount);
-      if (outstanding.lessThanOrEqualTo(0)) throw new ConflictException("This obligation is already fully paid.");
-      if (paymentAmount.greaterThan(outstanding)) throw new ConflictException("Payment cannot exceed the obligation's outstanding balance.");
+      const settled = validateInstallment(paymentAmount, outstanding, { paid: "This obligation is already fully paid.", exceeds: "Payment cannot exceed the obligation's outstanding balance." });
       const member = await tx.edirMembership.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: parsed.data.membershipId }, select: { userId: true } });
       const paidAt = new Date(parsed.data.paidAt);
       const paymentId = await recordPayment(tx, tenantId, {
@@ -320,7 +318,6 @@ export class EdirContributionService {
         { obligationIdentityId: obligation.obligationIdentityId, allocatedAmount: paymentAmount },
       ]);
       if (parsed.data.evidenceFileId) await attachPaymentEvidence(tx, tenantId, paymentId, parsed.data.evidenceFileId, actor);
-      const settled = outstanding.equals(paymentAmount);
       if (settled) await tx.edirContributionObligation.update({ where: { edirObligationId: obligation.edirObligationId }, data: { status: "PAID" } });
       if (obligation.obligationType === "PENALTY") await tx.edirPenalty.updateMany({ where: { tenantId, edirObligationId: obligation.edirObligationId }, data: { status: settled ? "PAID" : "PARTIALLY_PAID" } });
       await audit(tx, tenantId, actor, "FINANCE_PAYMENT", paymentId, "EDIR_CONTRIBUTION_PAYMENT_RECORDED");

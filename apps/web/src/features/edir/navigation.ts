@@ -13,7 +13,7 @@ export function edirNavigation(
     { label: "Tenant settings", href: `/workspace/${encodeURIComponent(tenantId)}/edir/settings`, icon: "settings", group: "Administration", profileOnly: true },
     { label: "Members", href: `${path}/members${query}`, icon: "people", group: "Operations" },
     { label: "Contributions", href: `${path}/contributions${query}`, icon: "calendar", group: "Operations" },
-    { label: "Obligations", href: `${path}/obligations${query}`, icon: "payments", group: "Operations" },
+    { label: "Penalty Fee", href: `${path}/obligations${query}`, icon: "payments", group: "Operations" },
     { label: "Income", href: `${path}/income${query}`, icon: "income", group: "Finance" },
     { label: "Expenses", href: `${path}/expenses${query}`, icon: "expense", group: "Finance" },
     { label: "Amount settings", href: `${path}/amount-settings${query}`, icon: "amounts", group: "Finance" },
