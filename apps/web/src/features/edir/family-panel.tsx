@@ -30,13 +30,13 @@ type FamilyDraft = {
 };
 type CustomSupportType = { id: string; name: string; amount: string };
 const types = {
+  HEAD_OF_HOUSEHOLD: "Head of the household",
   SPOUSE: "Spouse",
   CHILD: "Child",
   FATHER: "Father",
   MOTHER: "Mother",
 };
 const label = (type: string) => types[type as keyof typeof types] ?? type;
-const statusLabel = (status: string) => status === "SUSPENDED" ? "Inactive" : undefined;
 export function FamilyPanel({
   tenantId,
   workspace,
@@ -62,6 +62,7 @@ export function FamilyPanel({
     [cursor, setCursor] = useState<string | undefined>();
   const [drafts, setDrafts] = useState<FamilyDraft[]>([]);
   const [customSupportTypes, setCustomSupportTypes] = useState<CustomSupportType[]>([]);
+  const [headLifeStatus, setHeadLifeStatus] = useState(membership.headLifeStatus);
   const [familyTablePage, setFamilyTablePage] = useState(1);
   const [familyPageSize, setFamilyPageSize] = useState(10);
   const [relationshipType, setRelationshipType] = useState("SPOUSE");
@@ -88,6 +89,9 @@ export function FamilyPanel({
       .catch(() => { if (current) setCustomSupportTypes([]); });
     return () => { current = false; };
   }, [tenantId, workspace.workspaceId]);
+  useEffect(() => {
+    setHeadLifeStatus(membership.headLifeStatus);
+  }, [membership.membershipId, membership.headLifeStatus]);
   const relationshipLabel = (type: string) => {
     if (type.startsWith("CUSTOM_SUPPORT:")) {
       const custom = customSupportTypes.find((item) => item.id === type.slice("CUSTOM_SUPPORT:".length));
@@ -160,13 +164,13 @@ export function FamilyPanel({
     return Object.keys(invalid).length ? null : new FormData(e.currentTarget);
   }
   async function run(
-    operation: "familyDetail" | "familyCreate" | "familyStatus" | "familyEnd" | "familyRequestDecision",
+    operation: "familyDetail" | "familyCreate" | "familyStatus" | "householdHeadStatus" | "familyEnd" | "familyRequestDecision",
     relationshipId?: string,
     body?: unknown,
     detailMode: "detail" | "end" = "detail",
   ) {
     if (lock.current) return;
-    if (operation === "familyStatus") {
+    if (operation === "familyStatus" || operation === "householdHeadStatus") {
       const parsed = EdirValidation.FamilyStatus.safeParse(body);
       if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
       body = parsed.data;
@@ -193,9 +197,12 @@ export function FamilyPanel({
       if (operation === "familyDetail") {
         setDetail(result.value as EdirContracts.FamilyDetail);
         setMode(detailMode);
-      } else if (operation === "familyStatus") {
+      } else if (operation === "familyStatus" || operation === "householdHeadStatus") {
         const status = (body as { status: string }).status;
-        setSuccess(`Family relationship ${(statusLabel(status) ?? status).toLowerCase()}.`);
+        if (operation === "householdHeadStatus") setHeadLifeStatus(status as "ALIVE" | "DECEASED");
+        setSuccess(operation === "householdHeadStatus"
+          ? `Head of the household marked ${status.toLowerCase()}.`
+          : `Family member marked ${status.toLowerCase()}.`);
         setRevision((value) => value + 1);
       } else if (operation === "familyRequestDecision") {
         const decision = (body as { decision: "APPROVED" | "REJECTED" }).decision;
@@ -226,7 +233,22 @@ export function FamilyPanel({
     }
   }
   const relationships = page?.relationships ?? [];
-  const visibleRelationships = relationships.slice(
+  const headOfHousehold: EdirContracts.FamilyRelationship & { isHeadOfHousehold: boolean } = {
+    relationshipId: "head-of-household",
+    membershipId: membership.membershipId,
+    relatedUserId: membership.userId,
+    relationshipType: "HEAD_OF_HOUSEHOLD",
+    effectiveFrom: membership.joinDate,
+    effectiveTo: null,
+    status: "ACTIVE",
+    lifeStatus: headLifeStatus,
+    person: membership.person,
+    isHeadOfHousehold: true,
+  };
+  const displayRelationships = cursor
+    ? relationships.map((relationship) => ({ ...relationship, isHeadOfHousehold: false }))
+    : [headOfHousehold, ...relationships.map((relationship) => ({ ...relationship, isHeadOfHousehold: false }))];
+  const visibleRelationships = displayRelationships.slice(
     (familyTablePage - 1) * familyPageSize,
     familyTablePage * familyPageSize,
   );
@@ -406,13 +428,9 @@ export function FamilyPanel({
             <LoadingState label="Loading family..." />
           ) : page ? (
             <>
-              {!page.relationships.length ? (
-                <EmptyState title="No family relationships recorded">
-                  Add a spouse, child, parent, or another related person to start this member's family register.
-                </EmptyState>
-              ) : (
+              {displayRelationships.length > 0 && (
                 <>
-                <DataTable caption="Family relationships">
+                <DataTable caption="Family / related persons">
                   <thead>
                     <tr>
                       <th>Related person</th>
@@ -425,12 +443,13 @@ export function FamilyPanel({
                     {visibleRelationships.map((row) => (
                       <tr
                         key={row.relationshipId}
-                        className="ui-family-row"
-                        tabIndex={0}
-                        role="button"
-                        aria-label={`View ${personName(row.person)} relationship details`}
-                        onClick={() => void run("familyDetail", row.relationshipId)}
+                        className={row.isHeadOfHousehold ? undefined : "ui-family-row"}
+                        tabIndex={row.isHeadOfHousehold ? undefined : 0}
+                        role={row.isHeadOfHousehold ? undefined : "button"}
+                        aria-label={row.isHeadOfHousehold ? undefined : `View ${personName(row.person)} relationship details`}
+                        onClick={row.isHeadOfHousehold ? undefined : () => void run("familyDetail", row.relationshipId)}
                         onKeyDown={(event) => {
+                          if (row.isHeadOfHousehold) return;
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
                             void run("familyDetail", row.relationshipId);
@@ -441,22 +460,20 @@ export function FamilyPanel({
                         <td data-label="Relationship">{relationshipLabel(row.relationshipType)}</td>
                         <td data-label="Recorded period">{formatDate(row.effectiveFrom)}<span className="ui-family-date-end">{row.effectiveTo ? ` to ${formatDate(row.effectiveTo)}` : " to present"}</span></td>
                         <td data-label="Status" onClick={(event) => event.stopPropagation()}>
-                          {row.status === "ENDED" ? (
-                            <StatusBadge status={row.status} label={statusLabel(row.status)} />
-                          ) : actions.manageFamily ? (
+                          {actions.manageFamily && row.lifeStatus !== "DECEASED" && (row.isHeadOfHousehold || row.status !== "ENDED") ? (
                             <Select
-                              aria-label={`Status for ${personName(row.person)}`}
-                              value={row.status}
+                              aria-label={`Life status for ${personName(row.person)}`}
+                              value={row.lifeStatus}
                               disabled={busy}
                               onClick={(event) => event.stopPropagation()}
                               onKeyDown={(event) => event.stopPropagation()}
-                              onChange={(event) => void run("familyStatus", row.relationshipId, { status: event.target.value })}
+                              onChange={(event) => void run(row.isHeadOfHousehold ? "householdHeadStatus" : "familyStatus", row.relationshipId, { status: event.target.value })}
                             >
-                              <option value="ACTIVE">Active</option>
-                              <option value="SUSPENDED">Inactive</option>
+                              <option value="ALIVE">Alive</option>
+                              <option value="DECEASED">Deceased</option>
                             </Select>
                           ) : (
-                            <StatusBadge status={row.status} label={statusLabel(row.status)} />
+                            <StatusBadge status={row.lifeStatus} />
                           )}
                         </td>
                       </tr>
@@ -465,8 +482,8 @@ export function FamilyPanel({
                 </DataTable>
                 <Pagination
                   currentPage={familyTablePage}
-                  totalPages={Math.max(1, Math.ceil(relationships.length / familyPageSize))}
-                  totalItems={relationships.length}
+                  totalPages={Math.max(1, Math.ceil(displayRelationships.length / familyPageSize))}
+                  totalItems={displayRelationships.length}
                   pageSize={familyPageSize}
                   pageSizeOptions={[5, 10, 20]}
                   onPageChange={setFamilyTablePage}
@@ -598,7 +615,7 @@ export function FamilyPanel({
             <div>
               <dt>Status</dt>
               <dd>
-                <StatusBadge status={detail.status} label={statusLabel(detail.status)} />
+                <StatusBadge status={detail.lifeStatus} />
               </dd>
             </div>
           </dl>

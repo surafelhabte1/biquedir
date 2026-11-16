@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "../shared/workspace.ts";
+import { InstallmentAmountSchema, PaymentMethodSchema, PaymentMethodValues, PaymentRecordingFields } from "../finance/index.ts";
 import { IdentifierTypeSchema } from "../platform/person.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 const workspaceName = z.string().trim().min(2).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
@@ -81,39 +82,21 @@ export const OneOffObligationCreate = z.strictObject({
   dueDate: z.iso.date(),
 });
 /** Cash is handed over in person; the two transfers cover every remote channel. */
-export const ContributionPaymentMethods = ["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"] as const;
-const contributionMethod = z.enum(ContributionPaymentMethods);
+export const ContributionPaymentMethods = PaymentMethodValues;
 export const ContributionPaymentCreate = z.strictObject({
+  ...PaymentRecordingFields,
   membershipId: z.uuid(),
   obligationId: z.uuid(),
-  amount: positiveMoney,
+  amount: InstallmentAmountSchema,
   currency: z.literal("ETB").default("ETB"),
-  paymentMethod: contributionMethod,
   paidAt: z.iso.datetime({ offset: true }),
-  externalReference: z.string().trim().max(200).optional().default(""),
-  evidenceFileId: z.uuid().optional(),
-}).superRefine((value, context) => {
-  if (value.paymentMethod !== "CASH" && !value.externalReference) {
-    context.addIssue({ code: "custom", path: ["externalReference"], message: "Enter the transaction id for a transfer." });
-  }
 });
 export const MemberPaymentRequestCreate = z.strictObject({
+  ...PaymentRecordingFields,
   obligationId: z.uuid(),
-  amount: positiveMoney,
-  paymentMethod: contributionMethod,
+  amount: InstallmentAmountSchema,
   paidAt: z.iso.datetime({ offset: true }),
-  externalReference: z.string().trim().max(200).optional().default(""),
   memberNote: z.string().trim().max(1000).optional().default(""),
-  evidenceFileId: z.uuid().optional(),
-}).superRefine((value, context) => {
-  if (value.paymentMethod === "CASH") return;
-  if (!value.externalReference) {
-    context.addIssue({ code: "custom", path: ["externalReference"], message: "Enter the transaction id for a transfer." });
-  }
-  // A member's own report needs proof; an officer recording in person does not.
-  if (!value.evidenceFileId) {
-    context.addIssue({ code: "custom", path: ["evidenceFileId"], message: "Attach your screenshot or confirmation paper." });
-  }
 });
 const optionalText = (max: number) => z.string().trim().max(max).optional().default("");
 export const MeetingSchedule = z.strictObject({
@@ -160,8 +143,10 @@ export const BenefitDeathEventCreate = z.strictObject({
   description: optionalText(2000),
 });
 export const BenefitSupportCreate = z.strictObject({
-  amount: positiveMoney,
+  ...PaymentRecordingFields,
+  amount: InstallmentAmountSchema,
   customSupportAmountId: z.uuid().optional(),
+  paymentMethod: PaymentMethodSchema.default("CASH"),
   currency: z.literal("ETB").default("ETB"),
   note: optionalText(1000),
 });
@@ -182,7 +167,7 @@ export const BenefitAssistanceCreate = z.strictObject({
 export const FinancialEntryCreate = z.strictObject({
   direction: z.enum(["INCOME", "EXPENSE"]),
   category: z.enum(["DONATION", "GRANT", "OTHER_INCOME", "BENEFIT_SUPPORT", "MEETING", "OPERATIONS", "OTHER_EXPENSE"]),
-  paymentMethod: z.enum(["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"]),
+  paymentMethod: PaymentMethodSchema,
   evidenceFileId: z.uuid().optional().nullable(),
   description: z.string().trim().min(2).max(500).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
   amount: positiveMoney,
@@ -258,6 +243,7 @@ export const MemberRegistrationCreate = MemberPersonCreate;
 export const MembershipUpdate = z.strictObject({
   name: text(200).optional(),
   role: MembershipRole.optional(),
+  status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
   phone: EthiopianPhoneSchema.nullable().optional(),
   alternatePhone: EthiopianPhoneSchema.nullable().optional(),
   email: z.email().nullable().optional(),
@@ -283,13 +269,16 @@ export const FamilyCreate = z.union([
   z.strictObject({ ...FamilyRelationshipFields, relatedPersonName: text(300) }),
 ]);
 export const FamilyEnd = z.strictObject({ effectiveTo: z.iso.date() });
-export const FamilyStatus = z.strictObject({ status: z.enum(["ACTIVE", "SUSPENDED"]) });
+export const FamilyStatus = z.strictObject({ status: z.enum(["ALIVE", "DECEASED"]) });
 export const FamilyList = MembershipList;
 export const FamilyRelationshipRequestCreate = z.strictObject({
   membershipId: z.uuid(),
   requests: z.array(z.strictObject({
     relatedPersonName: text(300),
-    relationshipType: z.enum(["SPOUSE", "CHILD", "FATHER", "MOTHER"]),
+    relationshipType: z.union([
+      z.enum(["SPOUSE", "CHILD", "FATHER", "MOTHER"]),
+      z.string().regex(/^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i),
+    ]),
     effectiveFrom: z.iso.date(),
   })).min(1).max(25),
 });

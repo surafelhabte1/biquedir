@@ -26,6 +26,7 @@ export default async function EdirRulesPage({ params, searchParams }: { params: 
       workspaceId={context.value.workspaceId ?? undefined}
       audience={context.value.audience}
       tenantRole={context.value.role}
+      membershipRole={context.value.membershipRole}
     >
       {context.value.workspaceId ? (
         <BylawPage tenantId={context.value.tenantId} product="edir" workspaceId={context.value.workspaceId} readOnly={context.value.audience === "MEMBER"} />

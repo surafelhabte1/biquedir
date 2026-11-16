@@ -119,12 +119,21 @@ async function candidates(
   tx: Prisma.TransactionClient,
   phone: string,
 ): Promise<Candidate[]> {
-  const { variants } = phoneValues(phone);
   const result: Candidate[] = [];
 
-  // Find all platform accounts matching this phone.
-  const accounts = await tx.platformUserAccount.findMany({
-    where: { phone: { in: variants }, accountStatus: "ACTIVE" },
+  // Credential setup has no authenticated platform user yet, so the normal
+  // account row policy intentionally hides phone searches. This narrowly scoped
+  // function returns only the matching UUID; all account and membership reads
+  // below happen after installing the usual user-discovery context.
+  const matches = await tx.$queryRaw<Array<{ user_id: string | null }>>`
+    SELECT platform.credential_setup_user_by_phone(${phone}) AS user_id
+  `;
+  const userId = matches[0]?.user_id;
+  if (!userId) return result;
+
+  await setPlatformUserDiscoveryContext(tx, userId);
+  const account = await tx.platformUserAccount.findFirst({
+    where: { userId, accountStatus: "ACTIVE" },
     select: {
       userId: true,
       givenName: true,
@@ -132,14 +141,12 @@ async function candidates(
       grandfatherName: true,
     },
   });
-  if (!accounts.length) return result;
+  if (!account) return result;
 
-  for (const account of accounts) {
+  {
     const name = [account.givenName, account.fatherName, account.grandfatherName]
       .filter(Boolean)
       .join(" ") || "Member";
-
-    await setPlatformUserDiscoveryContext(tx, account.userId);
 
     const accesses = await tx.platformTenantAccess.findMany({
       where: { userId: account.userId, accessStatus: "ACTIVE" },

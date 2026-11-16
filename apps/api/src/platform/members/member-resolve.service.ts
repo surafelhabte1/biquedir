@@ -51,19 +51,25 @@ type Row = {
 export class MemberResolveService {
   resolve(headers: Headers, tenantId: string, product: "EDIR" | "EQUB", input: unknown) {
     const now = new Date();
+    const body = input as { phone?: unknown; scopeId?: unknown };
+    const scopeId = typeof body?.scopeId === "string" && SharedValidation.UuidSchema.safeParse(body.scopeId).success
+      ? body.scopeId
+      : undefined;
+    if (product === "EDIR" && !scopeId) {
+      throw new BadRequestException("Choose an EDIR workspace before checking a member phone number.");
+    }
     const request = {
       permissionCode: product === "EDIR" ? "EDIR_MEMBERSHIP_CREATE" : "EQUB_PARTICIPATION_CREATE",
       domainScope: product,
       productCode: product,
       resourceType: `${product}_WORKSPACE`,
+      // EDIR creation permission is scoped to the selected EDIR. Without this
+      // resource ID a Secretary's workspace grant cannot authorize the lookup.
+      ...(product === "EDIR" && scopeId ? { resourceId: scopeId } : {}),
     } as const;
     return (async () => {
-      const body = input as { phone?: unknown; scopeId?: unknown };
       const parsed = SharedValidation.EthiopianPhoneSchema.safeParse(body?.phone);
       if (!parsed.success) throw new BadRequestException("Enter a valid Ethiopian mobile number.");
-      const scopeId = typeof body?.scopeId === "string" && SharedValidation.UuidSchema.safeParse(body.scopeId).success
-        ? body.scopeId
-        : undefined;
       try {
         const resolved = await resolveAuthorizedRequest(headers, tenantId, request, now);
         return await withTenantTransaction(resolved.tenant.tenantId, async (tx) => {

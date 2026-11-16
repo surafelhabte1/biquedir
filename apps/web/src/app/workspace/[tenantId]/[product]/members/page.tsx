@@ -31,6 +31,7 @@ export default async function MembersPage({
       workspaceId={result.value.workspaceId ?? workspaceId}
       audience={result.value.audience}
       tenantRole={result.value.role}
+      membershipRole={result.value.membershipRole}
     >
       <EdirOverview
         tenantId={result.value.tenantId}

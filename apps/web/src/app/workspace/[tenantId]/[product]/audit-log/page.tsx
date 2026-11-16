@@ -47,6 +47,7 @@ export default async function WorkspaceAuditLogPage(props: EqubRouteProps) {
       workspaceId={context.value.workspaceId}
       audience={context.value.audience}
       tenantRole={context.value.role}
+      membershipRole={context.value.membershipRole}
       pageTitle="Audit log"
     >
       <div className="ui-workflow edir-workflow">

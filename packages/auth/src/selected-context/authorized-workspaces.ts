@@ -1,5 +1,6 @@
 import { withTenantTransaction, type TenantTransaction } from "@biquedir/database";
 import type { ProductCode } from "@biquedir/contracts";
+import type { MembershipRole } from "@biquedir/contracts/edir";
 import { authorizeTenantOperation } from "../authorization/index.ts";
 import type { AuthenticatedTenantContext } from "../tenant-context/index.ts";
 import { AuthorizationDeniedError } from "../permissions/index.ts";
@@ -10,6 +11,7 @@ export interface AuthorizedProductWorkspace {
   status: string;
   audience: "ADMIN" | "MEMBER";
   role: string;
+  membershipRole?: MembershipRole;
 }
 
 function assignmentMatchesWorkspace(
@@ -53,10 +55,19 @@ export async function authorizedProductWorkspaces(
       },
       select: { domainScope: true, resourceType: true, resourceId: true, roleRef: { select: { roleCode: true, domainScope: true } } },
     });
+    const membershipRoles = product === "EDIR" && rows.length
+      ? await tx.edirMembership.findMany({
+        where: { tenantId: context.tenantId, userId: context.userId, edirWorkspaceId: { in: rows.map((row) => "edirWorkspaceId" in row ? row.edirWorkspaceId : row.equbWorkspaceId) } },
+        select: { edirWorkspaceId: true, memberRole: true, currentStatus: true },
+      })
+      : [];
+    const membershipByWorkspace = new Map(membershipRoles.map((membership) => [membership.edirWorkspaceId, membership]));
 
     const available: AuthorizedProductWorkspace[] = [];
     for (const row of rows) {
       const workspaceId = "edirWorkspaceId" in row ? row.edirWorkspaceId : row.equbWorkspaceId;
+      const membership = membershipByWorkspace.get(workspaceId);
+      if (product === "EDIR" && membership && membership.currentStatus !== "ACTIVE") continue;
       try {
         await authorizeTenantOperation(context, {
           permissionCode,
@@ -74,7 +85,8 @@ export async function authorizedProductWorkspaces(
         ? "MEMBER"
         : "ADMIN";
       const role = matchingAssignments.find(({ roleRef }) => roleRef.roleCode !== `${product}_MEMBER`)?.roleRef.roleCode ?? "MEMBER";
-      available.push({ workspaceId, name: row.name, status: row.status, audience, role });
+      const membershipRole = membership?.memberRole as MembershipRole | undefined;
+      available.push({ workspaceId, name: row.name, status: row.status, audience, role, ...(membershipRole ? { membershipRole } : {}) });
     }
     return available;
   };

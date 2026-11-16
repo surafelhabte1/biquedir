@@ -143,11 +143,27 @@ export class EdirWorkspaceService {
           },
         });
         const auditActorIds = [...new Set(rawEvents.map((event) => event.actorUserId).filter((id): id is string => !!id))];
-        const auditActors = auditActorIds.length ? await tx.edirMembership.findMany({
-          where: { tenantId, edirWorkspaceId: workspaceId, userId: { in: auditActorIds } },
-          select: { userId: true, memberRole: true },
+        // Old audit rows did not store a role snapshot. Recover officer roles from
+        // effective-dated role assignments; never use today's membership role for
+        // historical entries because that would rewrite the audit trail.
+        const historicalAssignments = auditActorIds.length && rawEvents.length ? await tx.platformRoleAssignment.findMany({
+          where: {
+            tenantId,
+            userId: { in: auditActorIds },
+            effectiveFrom: { lte: rawEvents[0]!.occurredAt },
+            roleRef: { roleCode: { in: ["SECRETARY", "CHAIRPERSON", "COLLECTOR", "EDIR_MEMBER"] } },
+          },
+          select: { userId: true, effectiveFrom: true, effectiveTo: true, roleRef: { select: { roleCode: true } } },
         }) : [];
-        const auditRoleByUserId = new Map(auditActors.map((actor) => [actor.userId, actor.memberRole]));
+        const roleLabelForCode = (roleCode: string | undefined) => {
+          if (!roleCode) return undefined;
+          const normalized = roleCode.replace(/^EDIR_/, "");
+          return normalized === "SECRETARY" ? "Secretary"
+            : normalized === "CHAIRPERSON" ? "Chairperson"
+            : normalized === "COLLECTOR" ? "Collector"
+            : normalized === "MEMBER" ? "Member"
+            : undefined;
+        };
         const attendanceSaveCounts = new Map<string, number>();
         const attendanceEventIndex = new Map<string, number>();
         const groupedEvents: typeof rawEvents = [];
@@ -360,14 +376,18 @@ export class EdirWorkspaceService {
             delete mergedDetails["Members excused"];
           }
           if (event.action === "EDIR_EVENT_CASH_SUPPORT_RECORDED") delete mergedDetails.Eligibility;
-          const role = event.actorUserId ? auditRoleByUserId.get(event.actorUserId) : undefined;
-          const roleLabel = role === "SECRETARY" ? "Secretary"
-            : role === "CHAIRPERSON" ? "Chairperson"
-            : role === "COLLECTOR" ? "Collector"
-            : role === "MEMBER" ? "Member"
-            : typeof details.performedByRole === "string" && !["Tenant Admin", "EDIR administrator"].includes(details.performedByRole)
-              ? details.performedByRole
-              : "Secretary";
+          const snapshotRole = typeof details.performedByRole === "string"
+            && !["Tenant Admin", "EDIR administrator"].includes(details.performedByRole)
+            ? details.performedByRole
+            : undefined;
+          const historicalRole = event.actorUserId
+            ? historicalAssignments.find((assignment) => assignment.userId === event.actorUserId
+                && assignment.effectiveFrom <= event.occurredAt
+                && (!assignment.effectiveTo || assignment.effectiveTo > event.occurredAt))
+            : undefined;
+          const roleLabel = snapshotRole
+            ?? roleLabelForCode(historicalRole?.roleRef.roleCode)
+            ?? "Member";
           return {
             id: event.auditEventId,
             action: event.action,

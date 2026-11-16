@@ -10,6 +10,9 @@ export interface EdirMemberDashboard {
     status: string;
     joinedAt: string;
     familyCount: number;
+    headLifeStatus: "ALIVE" | "DECEASED";
+    aliveFamilyCount: number;
+    deceasedFamilyCount: number;
     openBenefitCases: number;
     benefitCases?: {
       caseId: string;
@@ -60,9 +63,13 @@ export interface EdirMemberFamilyPage {
   memberName: string;
   memberships: {
     membershipId: string;
+    workspaceId: string;
     memberNumber: string;
+    registeredAt: string;
     workspaceName: string;
     status: string;
+    headLifeStatus: "ALIVE" | "DECEASED";
+    customSupportTypes: { id: string; name: string }[];
     familyMembers: {
       relationshipId: string;
       name: string;
@@ -70,6 +77,7 @@ export interface EdirMemberFamilyPage {
       effectiveFrom: string;
       effectiveTo: string | null;
       status: string;
+      lifeStatus: "ALIVE" | "DECEASED";
     }[];
     requests: {
       requestId: string;

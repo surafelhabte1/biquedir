@@ -25,7 +25,7 @@ export default async function TenantSettingsPage({ params }: { params: Promise<{
   } catch {
     return <ServiceUnavailable message="Tenant settings service is currently unreachable." />;
   }
-  return <ContextLanding title={context.value.product} tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId} audience={context.value.audience} tenantRole={context.value.role}>
+  return <ContextLanding title={context.value.product} tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={context.value.tenantId} workspaceId={context.value.workspaceId} audience={context.value.audience} tenantRole={context.value.role} membershipRole={context.value.membershipRole}>
     <TenantSettingsWorkflow initial={settings} />
   </ContextLanding>;
 }
