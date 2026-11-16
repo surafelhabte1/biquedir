@@ -3267,6 +3267,28 @@ a { color: var(--ui-primary); }
   gap: 0.5rem;
 }
 .draw-panel-foot button { width: 100%; }
+.draw-panel-round-label {
+  font-weight: 600; font-size: 0.95rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--ui-ink, #1f2937);
+}
+.draw-panel-status {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem; color: var(--ui-muted, #6b7280);
+  border-bottom: 1px solid var(--ui-border, #e5e7eb);
+}
+.draw-panel-status--live { color: var(--ui-primary, #087ea4); }
+.draw-panel-status--winner { color: var(--ui-ink, #1f2937); }
+.draw-panel-status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--ui-muted, #9ca3af); flex-shrink: 0;
+}
+.draw-panel-status-dot--live {
+  background: var(--ui-primary, #087ea4);
+  animation: draw-pulse 1.2s ease-in-out infinite;
+}
+@keyframes draw-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
 /* Winner dialog */
 .draw-winner {
