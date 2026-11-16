@@ -76,13 +76,21 @@ export function readWorkspaceAnalytics(cookie: string, product: ProductCode) {
   return request<WorkspaceAnalytics>(`/api/platform/workspace-analytics/${product.toLowerCase()}`, cookie);
 }
 
-// Cosmetic: the cycle's name for the sidebar context. Returns null on any failure.
-export async function readEqubCycleName(cookie: string, tenantId: string, workspaceId: string, cycleId: string): Promise<string | null> {
-  const result = await request<{ name: string }>(
+// Reads the cycle creation date used to identify the selected EQUB in the shell.
+export async function readEqubCyclePeriod(cookie: string, tenantId: string, workspaceId: string, cycleId: string): Promise<{ createdAt?: string; lifecycleStatus: string } | null> {
+  const result = await request<{ createdAt?: string; lifecycleStatus: string }>(
     `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`,
     cookie,
   );
-  return result.kind === "ok" ? result.value.name : null;
+  return result.kind === "ok" ? result.value : null;
+}
+
+export async function readCurrentEqubCycle(cookie: string, tenantId: string, workspaceId: string): Promise<{ equbCycleId: string; lifecycleStatus: string } | null> {
+  const result = await request<{ cycle: { equbCycleId: string; lifecycleStatus: string } | null }>(
+    `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/current-cycle`,
+    cookie,
+  );
+  return result.kind === "ok" ? result.value.cycle : null;
 }
 
 export function productPath(tenantId: string, product: "EDIR" | "EQUB") {

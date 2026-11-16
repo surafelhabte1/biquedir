@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 import type { TenantTransaction } from "@biquedir/database";
+import { administratorPermissions, type ProductDomain } from "./administrator-permissions.js";
 
 /**
  * Offices belong to the organization, not to one product: the same chairperson,
@@ -131,7 +132,33 @@ export async function ensureEqubRoleCatalog(tx: TenantTransaction, tenantId: str
   return ensureRoleCatalog(tx, tenantId, "EQUB");
 }
 
-async function ensureRoleCatalog(tx: TenantTransaction, tenantId: string, domain: "EDIR" | "EQUB") {
+/** Adds the product's standard officer permissions to the supplied tenant roles. */
+export async function ensureOfficerRolePermissions(
+  tx: TenantTransaction,
+  tenantId: string,
+  domain: ProductDomain,
+  roleIds: readonly string[],
+) {
+  if (!roleIds.length) return;
+  const requiredCodes = administratorPermissions[domain];
+  const permissions = await tx.platformPermission.findMany({
+    where: { permissionCode: { in: requiredCodes } },
+    select: { permissionId: true },
+  });
+  if (permissions.length !== requiredCodes.length) {
+    throw new ConflictException(
+      `Required ${domain} officer permissions are not installed. Contact the system administrator.`,
+    );
+  }
+  await tx.platformRolePermission.createMany({
+    data: roleIds.flatMap((roleId) =>
+      permissions.map(({ permissionId }) => ({ roleId, permissionId })),
+    ),
+    skipDuplicates: true,
+  });
+}
+
+async function ensureRoleCatalog(tx: TenantTransaction, tenantId: string, domain: ProductDomain) {
   const existing = await tx.platformRole.findMany({
     where: { tenantId, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
     select: { roleCode: true },
@@ -144,6 +171,12 @@ async function ensureRoleCatalog(tx: TenantTransaction, tenantId: string, domain
       });
     }
   }
+
+  const roles = await tx.platformRole.findMany({
+    where: { tenantId, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
+    select: { roleId: true },
+  });
+  await ensureOfficerRolePermissions(tx, tenantId, domain, roles.map(({ roleId }) => roleId));
 }
 
 /** Splits a written full name into the three parts an account stores. */

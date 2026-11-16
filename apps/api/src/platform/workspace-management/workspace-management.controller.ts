@@ -24,6 +24,7 @@ import { generateOrganizationCode } from "./workspace-code.js";
 import { approveRegistration } from "../registration/approve-registration.js";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
+import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 
 type Request = { headers: IncomingHttpHeaders };
 type Product = "EDIR" | "EQUB";
@@ -83,6 +84,9 @@ export class PlatformWorkspaceManagementController {
       ? await tx.edirWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } })
       : await tx.equbWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } });
     const id = product === "EDIR" ? (row as { edirWorkspaceId: string }).edirWorkspaceId : (row as { equbWorkspaceId: string }).equbWorkspaceId;
+    if (product === "EQUB") {
+      await seedWorkspaceFirstCycle(tx, tenantId, id, profile);
+    }
     if (product === "EDIR") {
       await ensureEdirRoleCatalog(tx, tenantId);
       await tx.edirRuleVersion.create({
@@ -458,25 +462,197 @@ export class PlatformWorkspaceManagementController {
       });
     }
 
-    const newTenantId = randomUUID();
-    const profileDetails = profile as { description?: string; administrator?: { phone?: string } };
-    const tenantCode = `${product}-PLATFORM-${newTenantId.toUpperCase()}`;
+    const profileDetails = profile as { description?: string; administrator?: { name?: string; phone?: string } };
+    const administratorPhone = profileDetails.administrator?.phone;
+    if (!administratorPhone) throw new BadRequestException("Enter the secretary's phone number.");
     return prisma.$transaction(async (tx) => {
-      const tenant = await tx.platformTenant.create({
+      // Use the same approval provisioning path as a submitted registration.
+      // This links the secretary's account, grants tenant access, assigns the
+      // officer role, creates the tenant/workspace and seeds the first EQUB cycle.
+      const registration = await tx.platformRegistrationRequest.create({
         data: {
-          tenantId: newTenantId,
-          tenantCode,
-          tenantType: product,
-          edirWorkspaceCapacity: product === "EDIR" ? 1 : null,
-          name,
+          productCode: product,
+          workspaceName: name,
           description: profileDetails.description ?? null,
-          contactInformation: profileDetails.administrator?.phone ?? null,
-          lifecycleStatus: "ACTIVE",
+          administratorName: profileDetails.administrator?.name || null,
+          administratorPhone,
         },
-        select: { tenantId: true, name: true, tenantCode: true },
+        select: { registrationRequestId: true },
       });
-      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)`;
-      return this.createWorkspaceInTenant(tx, actorUserId, product, tenant, name, profile);
+      return approveRegistration(tx, actorUserId, product, registration.registrationRequestId);
+    });
+  }
+
+  @Get(":product/tenants/:tenantId/cycles")
+  @Header("Cache-Control", "no-store")
+  async tenantCycles(@Req() request: Request, @Param("product") value: string, @Param("tenantId") tenantId: string) {
+    await this.actor(request);
+    if (this.product(value) !== "EQUB") throw new BadRequestException("Cycles apply only to EQUB.");
+    if (!this.validUuid(tenantId)) throw new BadRequestException("Invalid organization.");
+    return withTenantTransaction(tenantId, async (tx) => {
+      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; members: number; contributionAmount: string | null; currency: string | null; createdAt: Date }>>`
+        SELECT cy.equb_cycle_id AS "equbCycleId", cy.name, cy.lifecycle_status AS "lifecycleStatus",
+          cy.equb_workspace_id AS "equbWorkspaceId", w.name AS "workspaceName", cy.created_at AS "createdAt",
+          (SELECT count(*)::int FROM equb.cycle_participation cp WHERE cp.equb_cycle_id = cy.equb_cycle_id AND cp.current_status = 'ACTIVE') AS members,
+          s.contribution_amount::text AS "contributionAmount", s.currency
+        FROM equb.cycle cy
+        JOIN equb.workspace w ON w.equb_workspace_id = cy.equb_workspace_id
+        LEFT JOIN LATERAL (SELECT contribution_amount, currency FROM equb.cycle_rule_snapshot rs WHERE rs.equb_cycle_id = cy.equb_cycle_id ORDER BY version_no DESC LIMIT 1) s ON true
+        WHERE cy.tenant_id = ${tenantId}::uuid
+        ORDER BY cy.created_at DESC`;
+      return { cycles: cycles.map((c) => ({ ...c, createdAt: c.createdAt.toISOString() })) };
+    });
+  }
+
+  @Patch(":product/tenants/:tenantId/cycles/:cycleId/status")
+  @Header("Cache-Control", "no-store")
+  async setCycleStatus(
+    @Req() request: Request,
+    @Param("product") value: string,
+    @Param("tenantId") tenantId: string,
+    @Param("cycleId") cycleId: string,
+    @Body() body: unknown,
+  ) {
+    const actorUserId = await this.actor(request);
+    if (this.product(value) !== "EQUB") throw new BadRequestException("Cycles apply only to EQUB.");
+    if (!this.validUuid(tenantId) || !this.validUuid(cycleId)) throw new BadRequestException("Invalid cycle.");
+    const status = body && typeof body === "object" ? (body as Record<string, unknown>).status : undefined;
+    if (status !== "ACTIVE" && status !== "SUSPENDED") throw new BadRequestException("Status must be ACTIVE or SUSPENDED.");
+    return withTenantTransaction(tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenantId}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      const cycle = await tx.equbCycle.findFirst({ where: { tenantId, equbCycleId: cycleId }, select: { lifecycleStatus: true, equbWorkspaceId: true } });
+      if (!cycle) throw new NotFoundException("Cycle not found.");
+      if (status === "SUSPENDED" && cycle.lifecycleStatus !== "ACTIVE") throw new ConflictException("Only an active cycle can be suspended.");
+      if (status === "ACTIVE" && cycle.lifecycleStatus !== "SUSPENDED") throw new ConflictException("Only a suspended cycle can be resumed.");
+      await tx.equbCycle.update({ where: { equbCycleId: cycleId }, data: { lifecycleStatus: status } });
+      await tx.auditAuditEvent.create({
+        data: {
+          tenantId, actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
+          resourceType: "EQUB_CYCLE", resourceId: cycleId,
+          action: status === "SUSPENDED" ? "EQUB_CYCLE_SUSPENDED" : "EQUB_CYCLE_RESUMED", correlationId: randomUUID(),
+          contextJson: { workspaceId: cycle.equbWorkspaceId, priorStatus: cycle.lifecycleStatus },
+        },
+      });
+      return { cycleId, status };
+    });
+  }
+
+  @Get(":product/cycle-requests")
+  @Header("Cache-Control", "no-store")
+  async listCycleRequests(@Req() request: Request, @Param("product") value: string) {
+    await this.actor(request);
+    if (this.product(value) !== "EQUB") throw new BadRequestException("Cycle requests apply only to EQUB.");
+    const tenantRows = await prisma.platformTenant.findMany({
+      where: { tenantType: "EQUB", lifecycleStatus: "ACTIVE" },
+      select: { tenantId: true, name: true, tenantCode: true },
+      orderBy: { name: "asc" },
+    });
+    const requests: Array<{ id: string; tenantId: string; tenantName: string; workspaceId: string; workspaceName: string; requestedAt: string; predecessorCycleId?: string }> = [];
+    for (const tenant of tenantRows) {
+      const rows = await withTenantTransaction(tenant.tenantId, (tx) =>
+        tx.equbCycleRequest.findMany({
+          where: { tenantId: tenant.tenantId, status: "PENDING" },
+          orderBy: { requestedAt: "asc" },
+          select: { equbCycleRequestId: true, equbWorkspaceId: true, requestedAt: true, predecessorCycleId: true, equbWorkspaceRef: { select: { name: true } } },
+        }));
+      for (const row of rows) {
+        requests.push({
+          id: row.equbCycleRequestId, tenantId: tenant.tenantId, tenantName: tenant.name,
+          workspaceId: row.equbWorkspaceId, workspaceName: row.equbWorkspaceRef.name,
+          requestedAt: row.requestedAt.toISOString(), predecessorCycleId: row.predecessorCycleId ?? undefined,
+        });
+      }
+    }
+    return { requests };
+  }
+
+  @Post(":product/cycle-requests/:tenantId/:requestId/approve")
+  @Header("Cache-Control", "no-store")
+  async approveCycleRequest(
+    @Req() request: Request,
+    @Param("product") value: string,
+    @Param("tenantId") tenantId: string,
+    @Param("requestId") requestId: string,
+  ) {
+    const actorUserId = await this.actor(request);
+    if (this.product(value) !== "EQUB") throw new BadRequestException("Cycle requests apply only to EQUB.");
+    if (!this.validUuid(tenantId) || !this.validUuid(requestId)) throw new BadRequestException("Invalid request.");
+    return withTenantTransaction(tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT equb_cycle_request_id FROM equb.cycle_request WHERE tenant_id=${tenantId}::uuid AND equb_cycle_request_id=${requestId}::uuid FOR UPDATE`;
+      const req = await tx.equbCycleRequest.findFirst({ where: { tenantId, equbCycleRequestId: requestId } });
+      if (!req) throw new NotFoundException("Request not found.");
+      if (req.status !== "PENDING") throw new ConflictException("This request has already been reviewed.");
+      const open = await tx.equbCycle.findFirst({
+        where: { tenantId, equbWorkspaceId: req.equbWorkspaceId, lifecycleStatus: { notIn: ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"] } },
+        select: { equbCycleId: true },
+      });
+      if (open) throw new ConflictException("The workspace already has an unfinished cycle.");
+      // Carry the finished cycle's rules forward; the new roster starts empty.
+      const source = req.predecessorCycleId ?? (await tx.equbCycle.findFirst({ where: { tenantId, equbWorkspaceId: req.equbWorkspaceId }, orderBy: { createdAt: "desc" }, select: { equbCycleId: true } }))?.equbCycleId;
+      if (!source) throw new ConflictException("No previous cycle to copy rules from.");
+      const snapshot = await tx.equbCycleRuleSnapshot.findFirst({ where: { tenantId, equbCycleId: source }, orderBy: { versionNo: "desc" } });
+      if (!snapshot) throw new ConflictException("The previous cycle has no configuration to copy.");
+      const count = await tx.equbCycle.count({ where: { tenantId, equbWorkspaceId: req.equbWorkspaceId } });
+      const cycle = await tx.equbCycle.create({
+        data: { tenantId, equbWorkspaceId: req.equbWorkspaceId, name: `Cycle ${count + 1}`, lifecycleStatus: "READY", predecessorCycleId: source },
+      });
+      await tx.equbCycleRuleSnapshot.create({
+        data: {
+          tenantId, equbCycleId: cycle.equbCycleId, versionNo: 1,
+          contributionAmount: snapshot.contributionAmount, currency: snapshot.currency,
+          frequencyCode: snapshot.frequencyCode, expectedTurnCount: snapshot.expectedTurnCount,
+          selectionMethod: snapshot.selectionMethod, penaltyRules: snapshot.penaltyRules as Prisma.InputJsonValue,
+          rulePayload: snapshot.rulePayload as Prisma.InputJsonValue,
+        },
+      });
+      await tx.equbCycleRequest.update({
+        where: { equbCycleRequestId: requestId },
+        data: { status: "APPROVED", reviewedByUserId: actorUserId, reviewedAt: new Date(), createdCycleId: cycle.equbCycleId },
+      });
+      await tx.auditAuditEvent.create({
+        data: {
+          tenantId, actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
+          resourceType: "EQUB_CYCLE_REQUEST", resourceId: requestId,
+          action: "EQUB_CYCLE_REQUEST_APPROVED", correlationId: randomUUID(),
+          contextJson: { workspaceId: req.equbWorkspaceId, createdCycleId: cycle.equbCycleId, predecessorCycleId: source },
+        },
+      });
+      return { requestId, status: "APPROVED", createdCycleId: cycle.equbCycleId };
+    });
+  }
+
+  @Post(":product/cycle-requests/:tenantId/:requestId/reject")
+  @Header("Cache-Control", "no-store")
+  async rejectCycleRequest(
+    @Req() request: Request,
+    @Param("product") value: string,
+    @Param("tenantId") tenantId: string,
+    @Param("requestId") requestId: string,
+    @Body() body: unknown,
+  ) {
+    const actorUserId = await this.actor(request);
+    if (this.product(value) !== "EQUB") throw new BadRequestException("Cycle requests apply only to EQUB.");
+    if (!this.validUuid(tenantId) || !this.validUuid(requestId)) throw new BadRequestException("Invalid request.");
+    const note = body && typeof body === "object" ? String((body as Record<string, unknown>).reviewNote ?? "").trim() : "";
+    if (!note) throw new BadRequestException("Give a reason for rejecting the request.");
+    return withTenantTransaction(tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT equb_cycle_request_id FROM equb.cycle_request WHERE tenant_id=${tenantId}::uuid AND equb_cycle_request_id=${requestId}::uuid FOR UPDATE`;
+      const req = await tx.equbCycleRequest.findFirst({ where: { tenantId, equbCycleRequestId: requestId } });
+      if (!req) throw new NotFoundException("Request not found.");
+      if (req.status !== "PENDING") throw new ConflictException("This request has already been reviewed.");
+      await tx.equbCycleRequest.update({
+        where: { equbCycleRequestId: requestId },
+        data: { status: "REJECTED", reviewedByUserId: actorUserId, reviewedAt: new Date(), reviewNote: note.slice(0, 1000) },
+      });
+      await tx.auditAuditEvent.create({
+        data: {
+          tenantId, actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
+          resourceType: "EQUB_CYCLE_REQUEST", resourceId: requestId,
+          action: "EQUB_CYCLE_REQUEST_REJECTED", correlationId: randomUUID(),
+          contextJson: { workspaceId: req.equbWorkspaceId },
+        },
+      });
+      return { requestId, status: "REJECTED" };
     });
   }
 }

@@ -29,6 +29,10 @@ import {
 import type { AuthenticatedTenantContext } from "@biquedir/auth/tenant-context";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 import { assertFullySigned } from "../payout/signatures.service.js";
+import { seedWorkspaceFirstCycle } from "./seed-cycle.js";
+
+/** A cycle in any of these states is over; anything else is still "the current cycle". */
+export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
 
 type ParticipantPositionRow = {
   cycleParticipationId: string;
@@ -417,6 +421,10 @@ export class EqubWorkspaceService {
           row.equbWorkspaceId,
           "EQUB_WORKSPACE_CREATED",
         );
+        // A workspace is never empty: it opens with one draft cycle for the officer
+        // to set up. Any saving config already captured on the profile seeds it.
+        const firstCycleId = await seedWorkspaceFirstCycle(tx, tenant, row.equbWorkspaceId, value.profile);
+        await this.audit(tx, tenant, actor, "EQUB_CYCLE", firstCycleId, "EQUB_CYCLE_CREATED", { workspaceId: row.equbWorkspaceId, versionNo: 1, firstCycle: true });
         return this.workspace(row);
       },
     );
@@ -567,6 +575,7 @@ export class EqubWorkspaceService {
       equbCycleId: row.equbCycleId,
       name: row.name,
       lifecycleStatus: row.lifecycleStatus,
+      createdAt: row.createdAt.toISOString(),
       equbTemplateId: row.equbTemplateId ?? undefined,
       startsOn: row.startsOn?.toISOString().slice(0, 10),
       endsOn: row.endsOn?.toISOString().slice(0, 10),
@@ -623,6 +632,31 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_READ",
       workspaceId,
       (tx, tenant) => this.cycle(tx, tenant, workspaceId, cycleId),
+    );
+  }
+  /**
+   * The one cycle to land on: the running one if there is one, otherwise the one
+   * still being set up, otherwise the most recently finished. Null only before the
+   * first cycle exists. Picked newest-first within each group.
+   */
+  currentCycle(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const rows = await tx.equbCycle.findMany({
+          where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+          orderBy: { createdAt: "desc" },
+          select: { equbCycleId: true, lifecycleStatus: true },
+        });
+        const rank = (status: string) =>
+          ["ACTIVE", "SUSPENDED"].includes(status) ? 0 : status === "READY" ? 1 : 2;
+        const pick = rows.slice().sort((a, b) => rank(a.lifecycleStatus) - rank(b.lifecycleStatus))[0];
+        if (!pick) return { cycle: null };
+        return { cycle: await this.cycle(tx, tenant, workspaceId, pick.equbCycleId) };
+      },
     );
   }
   cycleOverview(
@@ -716,6 +750,158 @@ export class EqubWorkspaceService {
       },
     );
   }
+  /**
+   * Reads the close-out checklist for a cycle: how many rounds are drawn, how
+   * many paid out, and what contributions remain owed. Drives the one-at-a-time
+   * closing flow and the server-side guard in {@link finish}.
+   */
+  private async closeoutState(tx: TenantTransaction, tenant: string, cycleId: string, currency: string) {
+    const [positions, drawn, paid, outstanding] = await Promise.all([
+      tx.$queryRaw<Array<{ count: number }>>`
+        SELECT count(*)::int AS count FROM equb.cycle_participation
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND current_status = 'ACTIVE'`,
+      tx.$queryRaw<Array<{ count: number }>>`
+        SELECT count(DISTINCT period)::int AS count FROM equb.payout
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+          AND status NOT IN ('REVERSED','CANCELLED','VOID')`,
+      tx.$queryRaw<Array<{ count: number }>>`
+        SELECT count(DISTINCT p.period)::int AS count
+        FROM equb.payout p
+        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
+          AND p.status NOT IN ('REVERSED','CANCELLED','VOID')`,
+      tx.$queryRaw<Array<{ outstanding: string }>>`
+        WITH obligations AS (
+          SELECT s.amount,
+            COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
+          FROM equb.contribution_schedule_item s
+          JOIN finance.obligation_identity i ON i.obligation_identity_id = s.obligation_identity_id AND i.tenant_id = s.tenant_id
+          LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = i.obligation_identity_id AND a.tenant_id = s.tenant_id
+          LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = s.tenant_id
+          WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
+            AND s.status NOT IN ('CANCELLED','VOID')
+          GROUP BY s.equb_obligation_id, s.amount
+        )
+        SELECT COALESCE(sum(GREATEST(amount - collected, 0)),0)::text AS outstanding FROM obligations`,
+    ]);
+    const roundsTotal = positions[0]?.count ?? 0;
+    const roundsDrawn = drawn[0]?.count ?? 0;
+    const roundsPaid = paid[0]?.count ?? 0;
+    const outstandingAmount = outstanding[0]?.outstanding ?? "0";
+    const drawDone = roundsTotal > 0 && roundsDrawn >= roundsTotal;
+    const payoutDone = drawDone && roundsPaid >= roundsTotal;
+    const contributionsDone = Number(outstandingAmount) <= 0;
+    const nextStep = !drawDone ? "draw" as const : !payoutDone ? "payout" as const : !contributionsDone ? "contributions" as const : null;
+    return {
+      roundsTotal, roundsDrawn, roundsPaid, outstandingAmount, currency,
+      steps: {
+        draw: { done: drawDone, remaining: Math.max(0, roundsTotal - roundsDrawn) },
+        payout: { done: payoutDone, remaining: Math.max(0, roundsTotal - roundsPaid) },
+        contributions: { done: contributionsDone, outstandingAmount },
+      },
+      nextStep,
+      canFinish: roundsTotal > 0 && drawDone && payoutDone && contributionsDone,
+    };
+  }
+  closeout(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        return this.closeoutState(tx, tenant, cycleId, cycle.snapshot.rules.currency);
+      },
+    );
+  }
+  finish(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_ACTIVATE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        // Serialize against draws, payouts and payments racing the close.
+        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        if (cycle.lifecycleStatus !== "ACTIVE")
+          throw new ConflictException("Only an active cycle can be finished.");
+        const state = await this.closeoutState(tx, tenant, cycleId, cycle.snapshot.rules.currency);
+        if (!state.canFinish)
+          throw new ConflictException("Every round must be drawn and paid out, and all contributions settled, before finishing.");
+        await tx.equbCycle.update({
+          where: { equbCycleId: cycleId },
+          data: { lifecycleStatus: "COMPLETED", endsOn: cycle.endsOn ? undefined : new Date() },
+        });
+        await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_CYCLE_FINISHED", { workspaceId });
+        return this.cycle(tx, tenant, workspaceId, cycleId);
+      },
+    );
+  }
+  /** An officer asks the platform administrator to open the next cycle. Allowed only
+   *  once the current cycle is finished and no earlier request is still pending. */
+  requestNewCycle(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_CREATE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        const open = await tx.equbCycle.findFirst({
+          where: { tenantId: tenant, equbWorkspaceId: workspaceId, lifecycleStatus: { notIn: EQUB_FINISHED_STATUSES } },
+          select: { equbCycleId: true },
+        });
+        if (open) throw new ConflictException("Finish the current cycle before requesting a new one.");
+        const pending = await tx.equbCycleRequest.findFirst({
+          where: { tenantId: tenant, equbWorkspaceId: workspaceId, status: "PENDING" },
+          select: { equbCycleRequestId: true },
+        });
+        if (pending) throw new ConflictException("A request for this workspace is already awaiting approval.");
+        const predecessor = await tx.equbCycle.findFirst({
+          where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+          orderBy: { createdAt: "desc" },
+          select: { equbCycleId: true },
+        });
+        if (!predecessor) throw new ConflictException("There is no finished cycle to continue from.");
+        const row = await tx.equbCycleRequest.create({
+          data: { tenantId: tenant, equbWorkspaceId: workspaceId, predecessorCycleId: predecessor.equbCycleId, requestedByUserId: actor, status: "PENDING" },
+        });
+        await this.audit(tx, tenant, actor, "EQUB_CYCLE_REQUEST", row.equbCycleRequestId, "EQUB_CYCLE_REQUESTED", { workspaceId, predecessorCycleId: predecessor.equbCycleId });
+        return this.cycleRequestContract(row);
+      },
+    );
+  }
+  cycleRequests(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const rows = await tx.equbCycleRequest.findMany({
+          where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+          orderBy: { requestedAt: "desc" },
+          take: 20,
+        });
+        return { items: rows.map((row) => this.cycleRequestContract(row)) };
+      },
+    );
+  }
+  private cycleRequestContract(row: {
+    equbCycleRequestId: string; status: string; predecessorCycleId: string | null;
+    createdCycleId: string | null; reviewNote: string | null; requestedAt: Date; reviewedAt: Date | null;
+  }): EqubContracts.EqubCycleRequest {
+    return {
+      equbCycleRequestId: row.equbCycleRequestId,
+      status: row.status as EqubContracts.EqubCycleRequest["status"],
+      predecessorCycleId: row.predecessorCycleId ?? undefined,
+      createdCycleId: row.createdCycleId ?? undefined,
+      reviewNote: row.reviewNote ?? undefined,
+      requestedAt: row.requestedAt.toISOString(),
+      reviewedAt: row.reviewedAt?.toISOString(),
+    };
+  }
   createCycle(
     headers: Headers,
     tenantId: string,
@@ -729,6 +915,13 @@ export class EqubWorkspaceService {
       workspaceId,
       async (tx, tenant, actor, context) => {
         const value = this.parse(EqubValidation.CreateCycleSchema, input);
+        // One cycle runs at a time; the next is opened through the request → approval
+        // flow once this one is finished, never by a second direct create.
+        const open = await tx.equbCycle.findFirst({
+          where: { tenantId: tenant, equbWorkspaceId: workspaceId, lifecycleStatus: { notIn: EQUB_FINISHED_STATUSES } },
+          select: { equbCycleId: true },
+        });
+        if (open) throw new ConflictException("Finish the current cycle before opening a new one.");
         let rules = value.rules;
         if (value.templateId) {
           // Reading/reusing template data requires its independent read authority.
@@ -765,7 +958,7 @@ export class EqubWorkspaceService {
             equbWorkspaceId: workspaceId,
             name: value.name,
             equbTemplateId: value.templateId,
-            lifecycleStatus: "DRAFT",
+            lifecycleStatus: "READY",
             startsOn: value.startsOn ? new Date(value.startsOn) : undefined,
             endsOn: value.endsOn ? new Date(value.endsOn) : undefined,
           },
@@ -842,6 +1035,14 @@ export class EqubWorkspaceService {
         // version, so what applied during earlier rounds is preserved.
         if (["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(locked.lifecycleStatus))
           throw new ConflictException("A finished cycle can no longer be configured.");
+        if (value.startsOn && locked.lifecycleStatus !== "READY")
+          throw new ConflictException("The period start date can only be set before it begins.");
+        if (value.startsOn) {
+          await tx.equbCycle.update({
+            where: { equbCycleId: cycleId },
+            data: { startsOn: new Date(value.startsOn), name: value.startsOn },
+          });
+        }
         const version = locked.snapshot.versionNo + 1;
         await this.snapshot(tx, tenant, cycleId, version, value.rules);
         await this.audit(
@@ -1634,9 +1835,9 @@ export class EqubWorkspaceService {
         await this.cycle(tx, tenant, workspaceId, cycleId);
         await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-        if (!["DRAFT", "READY", "ACTIVE"].includes(cycle.lifecycleStatus))
+        if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
           throw new ConflictException(
-            "Members can only be added to draft, ready, or active cycles.",
+            "Members can only be added while a cycle is being set up or active.",
           );
         await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
         const person = await tx.platformUserAccount.findFirst({
@@ -1918,45 +2119,6 @@ export class EqubWorkspaceService {
             versionNo: cycle.snapshot.versionNo,
             positionCount: checked.positionCount,
           },
-        );
-        return this.cycle(tx, tenant, workspaceId, cycleId);
-      },
-    );
-  }
-  ready(
-    headers: Headers,
-    tenantId: string,
-    workspaceId: string,
-    cycleId: string,
-    input: unknown,
-  ) {
-    return this.operation(
-      headers,
-      tenantId,
-      "EQUB_CYCLE_CONFIGURE",
-      workspaceId,
-      async (tx, tenant, actor) => {
-        this.parse(EqubValidation.ReadyCycleSchema, input);
-        await this.cycle(tx, tenant, workspaceId, cycleId);
-        const result = await tx.equbCycle.updateMany({
-          where: {
-            tenantId: tenant,
-            equbWorkspaceId: workspaceId,
-            equbCycleId: cycleId,
-            lifecycleStatus: "DRAFT",
-          },
-          data: { lifecycleStatus: "READY" },
-        });
-        if (result.count !== 1)
-          throw new ConflictException("Only draft cycles can become ready.");
-        await this.audit(
-          tx,
-          tenant,
-          actor,
-          "EQUB_CYCLE",
-          cycleId,
-          "EQUB_CYCLE_READY",
-          { workspaceId },
         );
         return this.cycle(tx, tenant, workspaceId, cycleId);
       },
@@ -3878,6 +4040,31 @@ export class EqubWorkspaceService {
         where: { equbWorkspaceId: workspaceId },
         data: { profileJson: profile },
       });
+      // The setup page edits the workspace; the current unfinished cycle must run on
+      // those values, so re-snapshot its rules from the saved profile.
+      const current = await tx.equbCycle.findFirst({
+        where: { tenantId: tenant, equbWorkspaceId: workspaceId, lifecycleStatus: { in: ["READY", "ACTIVE"] } },
+        orderBy: { createdAt: "desc" },
+        select: { equbCycleId: true },
+      });
+      if (current) {
+        const cyc = await this.cycle(tx, tenant, workspaceId, current.equbCycleId);
+        const p = profile as Record<string, unknown>;
+        const freq = typeof p.frequencyCode === "string" && p.frequencyCode ? p.frequencyCode : cyc.snapshot.rules.frequencyCode;
+        const rules: Record<string, unknown> = { ...cyc.snapshot.rules, frequencyCode: freq };
+        if (typeof p.contributionAmount === "string" && Number(p.contributionAmount) > 0) rules.contributionAmount = p.contributionAmount;
+        if (freq === "CUSTOM") { const days = typeof p.frequencyIntervalDays === "number" ? p.frequencyIntervalDays : cyc.snapshot.rules.frequencyIntervalDays; if (days) rules.frequencyIntervalDays = days; }
+        else delete rules.frequencyIntervalDays;
+        if (typeof p.memberCapacity === "number") rules.memberCapacity = p.memberCapacity;
+        if (typeof p.hospitalityContribution === "string") rules.hospitalityContribution = p.hospitalityContribution;
+        if (typeof p.meetingDay === "string") rules.meetingDay = p.meetingDay;
+        if (typeof p.meetingTime === "string") rules.meetingTime = p.meetingTime;
+        if (typeof p.venue === "string") rules.venue = p.venue;
+        const reparsed = EqubValidation.RulesSchema.safeParse(rules);
+        if (reparsed.success && JSON.stringify(reparsed.data) !== JSON.stringify(cyc.snapshot.rules)) {
+          await this.snapshot(tx, tenant, current.equbCycleId, cyc.snapshot.versionNo + 1, reparsed.data);
+        }
+      }
       await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_PROFILE_UPDATED", parsed.data as Prisma.InputJsonObject);
       return this.workspace(await tx.equbWorkspace.findFirstOrThrow({ where: { equbWorkspaceId: workspaceId } }));
     });

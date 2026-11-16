@@ -1,6 +1,11 @@
 import type { EqubRules } from "../../../../../packages/contracts/src/equb/index.ts";
+import { formatDate } from "../../components/ui/format";
 
 export type EqubView = "overview" | "cycles" | "participants" | "savings" | "configuration" | "draw" | "payouts" | "expenses" | "income" | "audit-log" | "rules";
+export function equbCycleDate(createdAt?: string) {
+  return createdAt ? formatDate(createdAt) : "Date unavailable";
+}
+
 export function equbPath(tenantId: string, view: EqubView = "overview", workspaceId?: string, cycleId?: string, cycleStatus?: "active" | "finished") {
   const query = new URLSearchParams();
   if (workspaceId) query.set("equb", workspaceId);

@@ -15,7 +15,7 @@ const ETHIOPIAN_WEEKDAYS = [
   "Kidame",
 ] as const;
 
-export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string } }) {
+export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo, switchOrganizationHref }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string }; switchOrganizationHref?: string }) {
   const pathname = usePathname();
   const activeTitle = navigation.find((item) => pathname === item.href.split("?")[0])?.label ?? title;
   const [dateLabel, setDateLabel] = useState("");
@@ -61,6 +61,7 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
           name={profileName}
           phone={profileAvailable ? profilePhone : null}
           role={profileRole}
+          switchOrganizationHref={switchOrganizationHref}
         />
       </div>
     </header>

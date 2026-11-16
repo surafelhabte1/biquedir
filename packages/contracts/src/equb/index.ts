@@ -346,6 +346,7 @@ export interface EqubCycle {
   equbCycleId: string;
   name: string;
   lifecycleStatus: string;
+  createdAt?: string;
   equbTemplateId?: string;
   startsOn?: string;
   endsOn?: string;
@@ -361,6 +362,37 @@ export interface EqubCycleOverview {
   income: { count: number; amount: string; currency: string };
   reconciliation: { latestStatus?: string; discrepancyAmount?: string };
   recentActivities: { action: string; occurredAt: string; resourceType?: string }[];
+}
+
+/**
+ * The close-out checklist for an active cycle. The officer clears one step at a
+ * time; `nextStep` is the single action still open, and `canFinish` turns true
+ * only when every step is done.
+ */
+export interface EqubCycleCloseout {
+  roundsTotal: number;
+  roundsDrawn: number;
+  roundsPaid: number;
+  outstandingAmount: string;
+  currency: string;
+  steps: {
+    draw: { done: boolean; remaining: number };
+    payout: { done: boolean; remaining: number };
+    contributions: { done: boolean; outstandingAmount: string };
+  };
+  nextStep: "draw" | "payout" | "contributions" | null;
+  canFinish: boolean;
+}
+
+/** An officer's request for the platform administrator to open the next cycle. */
+export interface EqubCycleRequest {
+  equbCycleRequestId: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  predecessorCycleId?: string;
+  createdCycleId?: string;
+  reviewNote?: string;
+  requestedAt: string;
+  reviewedAt?: string;
 }
 
 // Payout and Spinner Types

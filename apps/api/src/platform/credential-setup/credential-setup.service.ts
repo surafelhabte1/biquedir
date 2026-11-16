@@ -13,6 +13,7 @@ import {
   registrationRules,
   utcDayStart,
 } from "../../edir/rules/registration-rules.js";
+import { ensureOfficerRolePermissions } from "../roles/officer-roles.js";
 
 const OTP_LIFETIME_MS = 10 * 60 * 1000;
 // Local/demo fallback used when SMS credentials are not configured.
@@ -226,52 +227,6 @@ async function candidates(
   }
   return result;
 }
-
-const administratorPermissions: Record<Product, string[]> = {
-  EDIR: [
-    "EDIR_WORKSPACE_ACCESS",
-    "EDIR_WORKSPACE_READ",
-    "EDIR_MEMBERSHIP_READ",
-    "EDIR_FAMILY_READ",
-    "EDIR_BYLAW_READ",
-    "EDIR_WORKSPACE_CREATE",
-    "EDIR_RULES_CONFIGURE",
-    "EDIR_MEMBERSHIP_CREATE",
-    "EDIR_MEMBERSHIP_UPDATE",
-    "EDIR_FAMILY_MANAGE",
-    "EDIR_BYLAW_MANAGE",
-    "EDIR_CONTRIBUTION_READ",
-    "EDIR_CONTRIBUTION_CONFIGURE",
-    "EDIR_CONTRIBUTION_RECORD",
-    "EDIR_MEETING_READ",
-    "EDIR_MEETING_MANAGE",
-    "EDIR_GOVERNANCE_READ",
-    "EDIR_GOVERNANCE_MANAGE",
-    "PERSON_READ",
-    "PERSON_CREATE",
-    "TENANT_SETTINGS_READ",
-    "TENANT_SETTINGS_UPDATE",
-  ],
-  EQUB: [
-    "EQUB_WORKSPACE_ACCESS",
-    "EQUB_WORKSPACE_READ",
-    "EQUB_TEMPLATE_READ",
-    "EQUB_CYCLE_READ",
-    "EQUB_PARTICIPATION_READ",
-    "EQUB_SAVING_READ",
-    "EQUB_WORKSPACE_CREATE",
-    "EQUB_TEMPLATE_CREATE",
-    "EQUB_CYCLE_CREATE",
-    "EQUB_CYCLE_CONFIGURE",
-    "EQUB_PARTICIPATION_CREATE",
-    "EQUB_CYCLE_ACTIVATE",
-    "EQUB_SAVING_RECORD",
-    "PERSON_READ",
-    "PERSON_CREATE",
-    "TENANT_SETTINGS_READ",
-    "TENANT_SETTINGS_UPDATE",
-  ],
-};
 
 export class CredentialSetupService {
   async requestOtp(input: unknown) {
@@ -575,27 +530,29 @@ export class CredentialSetupService {
                 },
                 select: { roleId: true },
               }));
-            const permissionCodes = isAdmin
-              ? administratorPermissions[entry.product]
-              : [
-                  `${entry.product}_WORKSPACE_ACCESS`,
-                  `${entry.product}_WORKSPACE_READ`,
-                ];
-            const permissions = await tx.platformPermission.findMany({
-              where: { permissionCode: { in: permissionCodes } },
-              select: { permissionId: true, permissionCode: true },
-            });
-            if (permissions.length !== permissionCodes.length)
-              throw new ConflictException(
-                "Required organization permissions are not installed. Contact the system administrator.",
-              );
-            await tx.platformRolePermission.createMany({
-              data: permissions.map(({ permissionId }) => ({
-                roleId: role.roleId,
-                permissionId,
-              })),
-              skipDuplicates: true,
-            });
+            if (isAdmin) {
+              await ensureOfficerRolePermissions(tx, entry.tenantId, entry.product, [role.roleId]);
+            } else {
+              const permissionCodes = [
+                `${entry.product}_WORKSPACE_ACCESS`,
+                `${entry.product}_WORKSPACE_READ`,
+              ];
+              const permissions = await tx.platformPermission.findMany({
+                where: { permissionCode: { in: permissionCodes } },
+                select: { permissionId: true, permissionCode: true },
+              });
+              if (permissions.length !== permissionCodes.length)
+                throw new ConflictException(
+                  "Required organization permissions are not installed. Contact the system administrator.",
+                );
+              await tx.platformRolePermission.createMany({
+                data: permissions.map(({ permissionId }) => ({
+                  roleId: role.roleId,
+                  permissionId,
+                })),
+                skipDuplicates: true,
+              });
+            }
             await tx.platformRoleAssignment.create({
               data: {
                 userId: account.userId,

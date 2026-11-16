@@ -44,22 +44,30 @@ function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
   onSaved?: (w: EqubWorkspace) => void;
 }) {
   const p = workspace.profile;
-  const [editing, setEditing] = useState(false);
+  const alreadySetUp = Boolean(p.contributionAmount && p.frequencyCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  // Land straight in edit mode when the equb isn't set up yet; otherwise show the summary.
+  const [editing, setEditing] = useState(!alreadySetUp);
+  const [amount, setAmount] = useState(p.contributionAmount ?? "");
   const [freqCode, setFreqCode] = useState(p.frequencyCode ?? "");
+  const [intervalDays, setIntervalDays] = useState(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : "");
+
+  // An equb cannot run without a saving amount and a frequency, so both are required.
+  const amountValid = amount.trim() !== "" && Number(amount) > 0;
+  const freqValid = freqCode.trim() !== "" && (freqCode !== "CUSTOM" || (intervalDays.trim() !== "" && Number(intervalDays) >= 1));
+  const canSave = amountValid && freqValid;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !canSave) return;
     const data = new FormData(event.currentTarget);
     const str = (key: string) => String(data.get(key) ?? "").trim();
-    const freq = str("frequencyCode");
     const body: Record<string, unknown> = {
-      contributionAmount: str("contributionAmount") || null,
-      frequencyCode: freq || null,
-      frequencyIntervalDays: freq === "CUSTOM" && str("frequencyIntervalDays") ? Number(str("frequencyIntervalDays")) : null,
+      contributionAmount: amount.trim(),
+      frequencyCode: freqCode,
+      frequencyIntervalDays: freqCode === "CUSTOM" ? Number(intervalDays) : null,
       hospitalityContribution: str("hospitalityContribution") || null,
       memberCapacity: str("memberCapacity") ? Number(str("memberCapacity")) : null,
       meetingDay: str("meetingDay") || null,
@@ -79,15 +87,34 @@ function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
     finally { setBusy(false); }
   }
 
+  if (!canEdit) {
+    return <SectionCard title="General settings">
+      <dl className="ui-config-grid">
+        <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
+        <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
+        <div><dt>Additional contribution</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
+        <div><dt>Max positions</dt><dd>{p.memberCapacity ?? "Not set"}</dd></div>
+        <div><dt>Meeting day</dt><dd>{p.meetingDay ? dayLabel(p.meetingDay) : "Not set"}</dd></div>
+        <div><dt>Meeting time</dt><dd>{p.meetingTime || "Not set"}</dd></div>
+        <div><dt>Venue</dt><dd>{p.venue || "Not set"}</dd></div>
+        <div><dt>Bank account</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
+      </dl>
+    </SectionCard>;
+  }
+
   return <>
-    <SectionCard title="General settings" actions={canEdit && <Button type="button" variant="secondary" onClick={() => setEditing(v => !v)}>{editing ? "Cancel" : "Edit"}</Button>}>
+    <SectionCard title="General settings" actions={!editing
+      ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
+      : alreadySetUp
+        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setError(""); setEditing(false); }}>Cancel</Button>
+        : undefined}>
       {error && <Notice tone="error">{error}</Notice>}
       {!editing ? (
         <dl className="ui-config-grid">
           <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
           <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
           {p.frequencyCode === "CUSTOM" && p.frequencyIntervalDays && <div><dt>Custom interval</dt><dd>{p.frequencyIntervalDays} days</dd></div>}
-          <div><dt>Additional contribution</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
+          <div><dt>Additional Expense</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
           <div><dt>Max positions</dt><dd>{p.memberCapacity ?? "Not set"}</dd></div>
           <div><dt>Meeting day</dt><dd>{p.meetingDay ? dayLabel(p.meetingDay) : "Not set"}</dd></div>
           <div><dt>Meeting time</dt><dd>{p.meetingTime || "Not set"}</dd></div>
@@ -97,57 +124,60 @@ function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
           <div><dt>Bank account</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
         </dl>
       ) : (
-        <form className="ui-form" onSubmit={submit}>
-          <fieldset disabled={busy}>
-            <div className="ui-form-grid">
-              <Field id="eq-contributionAmount" label="Saving per round (ETB)" optional>
-                <Input name="contributionAmount" type="number" min={0.01} max={100000} step={0.01} inputMode="decimal" defaultValue={p.contributionAmount ?? ""} />
+      <form className="ui-form" onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <div className="ui-form-grid">
+            <Field id="eq-contributionAmount" label="Saving per round (ETB)" required error={!amountValid && amount !== "" ? "Enter an amount greater than 0." : undefined}>
+              <Input name="contributionAmount" type="number" min={0.01} max={100000} step={0.01} inputMode="decimal" required value={amount} onChange={e => setAmount(e.target.value)} />
+            </Field>
+            <Field id="eq-frequencyCode" label="Saving frequency" required>
+              <Select name="frequencyCode" required value={freqCode} onChange={e => setFreqCode(e.target.value)}>
+                <option value="">Select frequency</option>
+                {FREQUENCIES.map(f => <option key={f.code} value={f.code}>{f.label}</option>)}
+              </Select>
+            </Field>
+            {freqCode === "CUSTOM" && (
+              <Field id="eq-frequencyIntervalDays" label="Custom interval (days)" required>
+                <Input name="frequencyIntervalDays" type="number" min={1} max={100000} step={1} required value={intervalDays} onChange={e => setIntervalDays(e.target.value)} />
               </Field>
-              <Field id="eq-frequencyCode" label="Saving frequency" optional>
-                <Select name="frequencyCode" value={freqCode} onChange={e => setFreqCode(e.target.value)}>
-                  <option value="">Not set</option>
-                  {FREQUENCIES.map(f => <option key={f.code} value={f.code}>{f.label}</option>)}
-                </Select>
-              </Field>
-              {freqCode === "CUSTOM" && (
-                <Field id="eq-frequencyIntervalDays" label="Custom interval (days)" optional>
-                  <Input name="frequencyIntervalDays" type="number" min={1} max={100000} step={1} defaultValue={p.frequencyIntervalDays ?? ""} />
-                </Field>
-              )}
-              <Field id="eq-hospitalityContribution" label="Additional contribution (ETB)" optional hint="Collected with each saving for running costs">
-                <Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={p.hospitalityContribution ?? ""} />
-              </Field>
-              <Field id="eq-memberCapacity" label="Max positions" optional>
-                <Input name="memberCapacity" type="number" min={1} max={100000} step={1} defaultValue={p.memberCapacity ?? ""} />
-              </Field>
-              <Field id="eq-meetingDay" label="Meeting day" optional>
-                <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
-                  <option value="">Not set</option>
-                  {DAYS.map(d => <option key={d} value={d}>{dayLabel(d)}</option>)}
-                </Select>
-              </Field>
-              <Field id="eq-meetingTime" label="Meeting time" optional>
-                <Input name="meetingTime" type="time" defaultValue={p.meetingTime ?? ""} />
-              </Field>
-              <Field id="eq-venue" label="Venue" optional>
-                <Input name="venue" maxLength={300} defaultValue={p.venue ?? ""} />
-              </Field>
-              <Field id="eq-paymentDeadlineHours" label="Payment deadline" optional hint="Hours before draw">
-                <Input name="paymentDeadlineHours" type="number" min={0} max={720} step={1} defaultValue={p.paymentDeadlineHours ?? ""} />
-              </Field>
-              <Field id="eq-guarantorRequired" label="Guarantor required" optional>
-                <Select name="guarantorRequired" defaultValue={p.guarantorRequired ? "true" : "false"}>
-                  <option value="false">No</option>
-                  <option value="true">Yes</option>
-                </Select>
-              </Field>
-              <Field id="eq-bankAccountInfo" label="Bank account" optional>
-                <Input name="bankAccountInfo" maxLength={500} defaultValue={p.bankAccountInfo ?? ""} placeholder="Joint account number" />
-              </Field>
-            </div>
-            <div className="ui-dialog-footer"><Button type="submit" disabled={busy}>{busy ? "Saving..." : "Save"}</Button></div>
-          </fieldset>
-        </form>
+            )}
+            <Field id="eq-hospitalityContribution" label="Additional Expense (ETB)" optional hint="Collected with each saving for running costs">
+              <Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={p.hospitalityContribution ?? ""} />
+            </Field>
+            <Field id="eq-memberCapacity" label="Max positions" optional>
+              <Input name="memberCapacity" type="number" min={1} max={100000} step={1} defaultValue={p.memberCapacity ?? ""} />
+            </Field>
+            <Field id="eq-meetingDay" label="Meeting day" optional>
+              <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
+                <option value="">Not set</option>
+                {DAYS.map(d => <option key={d} value={d}>{dayLabel(d)}</option>)}
+              </Select>
+            </Field>
+            <Field id="eq-meetingTime" label="Meeting time" optional>
+              <Input name="meetingTime" type="time" defaultValue={p.meetingTime ?? ""} />
+            </Field>
+            <Field id="eq-venue" label="Venue" optional>
+              <Input name="venue" maxLength={300} defaultValue={p.venue ?? ""} />
+            </Field>
+            <Field id="eq-paymentDeadlineHours" label="Payment deadline" optional hint="Hours before draw">
+              <Input name="paymentDeadlineHours" type="number" min={0} max={720} step={1} defaultValue={p.paymentDeadlineHours ?? ""} />
+            </Field>
+            <Field id="eq-guarantorRequired" label="Guarantor required" optional>
+              <Select name="guarantorRequired" defaultValue={p.guarantorRequired ? "true" : "false"}>
+                <option value="false">No</option>
+                <option value="true">Yes</option>
+              </Select>
+            </Field>
+            <Field id="eq-bankAccountInfo" label="Bank account" optional>
+              <Input name="bankAccountInfo" maxLength={500} defaultValue={p.bankAccountInfo ?? ""} placeholder="Joint account number" />
+            </Field>
+          </div>
+          <div className="ui-dialog-footer">
+            {!canSave && <span className="ui-help">Fill the required fields (marked *) to save.</span>}
+            <Button type="submit" disabled={busy || !canSave}>{busy ? "Saving..." : "Save"}</Button>
+          </div>
+        </fieldset>
+      </form>
       )}
     </SectionCard>
     {toast && <Toast message={toast} onDismiss={() => setToast("")} />}

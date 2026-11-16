@@ -59,6 +59,7 @@ model PlatformTenant {
   edirhistoricalregisterentryByTenantId     EdirHistoricalRegisterEntry[]     @relation("EdirHistoricalRegisterEntry_tenantId")
   equbworkspaceByTenantId                   EqubWorkspace[]                   @relation("EqubWorkspace_tenantId")
   equbtemplateByTenantId                    EqubTemplate[]                    @relation("EqubTemplate_tenantId")
+  equbcyclerequestByTenantId                EqubCycleRequest[]                @relation("EqubCycleRequest_tenantId")
   equbcycleByTenantId                       EqubCycle[]                       @relation("EqubCycle_tenantId")
   equbcyclerulesnapshotByTenantId           EqubCycleRuleSnapshot[]           @relation("EqubCycleRuleSnapshot_tenantId")
   equbcycleparticipationByTenantId          EqubCycleParticipation[]          @relation("EqubCycleParticipation_tenantId")
@@ -209,6 +210,7 @@ model PlatformUserAccount {
   equbcyclereconciliationByClosedByUserId           EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_closedByUserId")
   equbcycleexpenseByRecordedByUserId                EqubCycleExpense[]                @relation("EqubCycleExpense_recordedByUserId")
   equbcycleincomeByRecordedByUserId                 EqubCycleIncome[]                 @relation("EqubCycleIncome_recordedByUserId")
+  equbcyclerequestByRequestedByUserId               EqubCycleRequest[]                @relation("EqubCycleRequest_requestedByUserId")
   equbsavingrequestByReviewedByUserId               EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_reviewedByUserId")
   equbsavingpenaltyByCreatedByUserId                EqubSavingPenalty[]               @relation("EqubSavingPenalty_createdByUserId")
   equbsavingpenaltyByWaivedByUserId                 EqubSavingPenalty[]               @relation("EqubSavingPenalty_waivedByUserId")
@@ -1201,8 +1203,37 @@ model EqubWorkspace {
   equbtemplateByEqubWorkspaceId EqubTemplate[] @relation("EqubTemplate_equbWorkspaceId")
   equbcycleByEqubWorkspaceId    EqubCycle[]    @relation("EqubCycle_equbWorkspaceId")
 
+  equbcyclerequestByEqubWorkspaceId EqubCycleRequest[] @relation("EqubCycleRequest_equbWorkspaceId")
+
   @@unique([tenantId, equbWorkspaceId], map: "uq_equb_workspace_tenant")
   @@map("workspace")
+  @@schema("equb")
+}
+
+/**
+ * An officer's request for the platform administrator to open the next cycle in a
+ * workspace. Rules are copied from the finished predecessor; the new roster starts
+ * empty. One request is open (PENDING) at a time per workspace.
+ */
+model EqubCycleRequest {
+  equbCycleRequestId String              @id @default(dbgenerated("gen_random_uuid()")) @map("equb_cycle_request_id") @db.Uuid
+  tenantId           String              @map("tenant_id") @db.Uuid
+  equbWorkspaceId    String              @map("equb_workspace_id") @db.Uuid
+  predecessorCycleId String?             @map("predecessor_cycle_id") @db.Uuid
+  status             String              @default("PENDING")
+  requestedByUserId  String              @map("requested_by_user_id") @db.Uuid
+  reviewedByUserId   String?             @map("reviewed_by_user_id") @db.Uuid
+  reviewNote         String?             @map("review_note")
+  createdCycleId     String?             @map("created_cycle_id") @db.Uuid
+  requestedAt        DateTime            @default(now()) @map("requested_at") @db.Timestamptz(6)
+  reviewedAt         DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  tenantRef          PlatformTenant      @relation("EqubCycleRequest_tenantId", fields: [tenantId], references: [tenantId])
+  equbWorkspaceRef   EqubWorkspace       @relation("EqubCycleRequest_equbWorkspaceId", fields: [equbWorkspaceId], references: [equbWorkspaceId])
+  requestedByUserRef PlatformUserAccount @relation("EqubCycleRequest_requestedByUserId", fields: [requestedByUserId], references: [userId])
+
+  @@index([tenantId, equbWorkspaceId, status], map: "ix_equb_cycle_request_status")
+  @@index([status], map: "ix_equb_cycle_request_pending")
+  @@map("cycle_request")
   @@schema("equb")
 }
 
