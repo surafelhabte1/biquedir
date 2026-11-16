@@ -152,6 +152,14 @@ async function main() {
     const pa = await person("First"),
       pa2 = await person("Second"),
       pb = await person("Foreign", tb, b.cookie);
+    const draft = await cycle(rules, false);
+    await http(
+      `${draft.path}/participants`,
+      "POST",
+      { userId: pa.userId, participationNo: 2 },
+      201,
+    );
+    assert.equal((await http(draft.path)).lifecycleStatus, "DRAFT");
     const single = await cycle();
     for (const path of [
       `${single.path}/participants`,

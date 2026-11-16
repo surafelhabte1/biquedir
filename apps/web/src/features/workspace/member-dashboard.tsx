@@ -18,23 +18,25 @@ function meetingDateTime(value: string) {
 
 export function MemberDashboard({ dashboard, tenantId }: { dashboard: MemberPortalDashboard; tenantId: string }) {
   if (dashboard.product === "EDIR") return <EdirMemberOverview dashboard={dashboard} tenantId={tenantId} />;
-  const count = dashboard.participations.length;
-  const current = dashboard.participations.filter((participation) => participation.status === "ACTIVE").length;
+  const active = dashboard.participations.filter((p) => p.status === "ACTIVE");
+  const totalPaid = dashboard.contributions.reduce((sum, c) => sum + Number(c.amount), 0);
+  const totalDue = dashboard.contributions.filter(c => c.status !== "PAID").reduce((sum, c) => sum + Number(c.amount), 0);
+  const currency = dashboard.contributions[0]?.currency ?? "ETB";
 
   return <div className="ui-workflow member-dashboard member-dashboard--equb">
-    <PageHeader eyebrow="EQUB MEMBER PORTAL" title={`Welcome, ${dashboard.personName}`} description="Your EQUB participation, contribution schedule, and payout position." />
+    <PageHeader title={`Welcome, ${dashboard.personName}`} />
     <div className="member-dashboard-metrics">
-      <SummaryMetric label="EQUB participations" value={count.toLocaleString()} hint={`${current.toLocaleString()} active`} />
-      <SummaryMetric label="Contribution records" value={dashboard.contributions.length.toLocaleString()} hint="Scheduled for your cycles" />
-      <SummaryMetric label="Assigned turns" value={dashboard.participations.filter((item) => item.turnNumber !== null).length.toLocaleString()} hint="Across your cycles" />
+      <SummaryMetric label="Active positions" value={active.length.toLocaleString()} />
+      <SummaryMetric label="Total paid" value={money(String(totalPaid), currency)} />
+      <SummaryMetric label="Outstanding" value={money(String(totalDue), currency)} />
     </div>
 
     <div className="member-dashboard-grid">
-      <SectionCard title="My EQUB participations" description="Your current position and assigned payout turn in each cycle.">
-        {dashboard.participations.length ? <DataTable caption="My EQUB participations"><thead><tr><th>Cycle</th><th>Position</th><th>Payout turn</th><th>Status</th></tr></thead><tbody>{dashboard.participations.map((item) => <tr key={`${item.cycleName}-${item.positionNumber}`}><td>{item.cycleName}</td><td>{item.positionNumber}</td><td>{item.turnNumber ?? "Not assigned"}</td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No EQUB participations">Your administrator will add you to a cycle before your participation appears here.</EmptyState>}
+      <SectionCard title="My positions">
+        {active.length ? <DataTable caption="Positions"><thead><tr><th>Cycle</th><th>Position</th><th>Payout turn</th><th>Status</th></tr></thead><tbody>{active.map((item) => <tr key={`${item.cycleName}-${item.positionNumber}`}><td>{item.cycleName}</td><td>{item.positionNumber}</td><td>{item.turnNumber ?? "—"}</td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No active positions" />}
       </SectionCard>
-      <SectionCard title="My contributions" description="Your scheduled cycle contributions and their current status.">
-        {dashboard.contributions.length ? <DataTable caption="My EQUB contributions"><thead><tr><th>Cycle</th><th>Due date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{dashboard.contributions.map((item, index) => <tr key={`${item.cycleName}-${item.dueDate}-${index}`}><td>{item.cycleName}</td><td>{item.dueDate ? formatDate(item.dueDate) : "Not scheduled"}</td><td>{money(item.amount, item.currency)}</td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No contribution schedule">Scheduled contributions will appear when your cycle is configured.</EmptyState>}
+      <SectionCard title="Upcoming contributions">
+        {dashboard.contributions.length ? <DataTable caption="Contributions"><thead><tr><th>Cycle</th><th>Due</th><th>Amount</th><th>Status</th></tr></thead><tbody>{dashboard.contributions.slice(0, 10).map((item, index) => <tr key={`${item.cycleName}-${item.dueDate}-${index}`}><td>{item.cycleName}</td><td>{item.dueDate ? formatDate(item.dueDate) : "—"}</td><td>{money(item.amount, item.currency)}</td><td><StatusBadge status={item.status} /></td></tr>)}</tbody></DataTable> : <EmptyState title="No contributions scheduled" />}
       </SectionCard>
     </div>
   </div>;

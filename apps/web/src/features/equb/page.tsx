@@ -1,7 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { productPath, readMemberPortalDashboard, readTenantContext, readEqubCycleName } from "../../lib/workspace";
-import { MemberDashboard } from "../workspace/member-dashboard";
+import { productPath, readTenantContext, readEqubCycleName } from "../../lib/workspace";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../workspace/context-view";
 import type { EqubView } from "./presentation";
 
@@ -23,16 +22,11 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
     const route = view === "overview" ? productPath(result.value.tenantId, "EQUB") : `${productPath(result.value.tenantId, "EQUB")}/${view}`;
     redirect(`${route}?equb=${encodeURIComponent(result.value.workspaceId)}${typeof cycle === "string" ? `&cycle=${encodeURIComponent(cycle)}` : ""}`);
   }
+  let resolvedView: EqubView = view;
   if (result.value.audience === "MEMBER") {
-    if (view !== "overview") redirect(productPath(result.value.tenantId, "EQUB"));
-    const dashboard = await readMemberPortalDashboard(cookie, result.value.tenantId, "EQUB");
-    if (dashboard.kind === "unauthenticated") redirect("/login");
-    if (dashboard.kind === "denied") return <AccessDenied />;
-    if (dashboard.kind === "unavailable") return <ServiceUnavailable message="Your member dashboard is currently unavailable. Please try again shortly." />;
-    return <ContextLanding title="EQUB" tenantName={result.value.workspaceName ?? result.value.tenantName} tenantId={result.value.tenantId} audience="MEMBER"
-      tenantRole={result.value.role}>
-      <MemberDashboard dashboard={dashboard.value} tenantId={result.value.tenantId} />
-    </ContextLanding>;
+    const memberViews: EqubView[] = ["overview", "savings", "draw", "rules"];
+    if (!memberViews.includes(view)) redirect(productPath(result.value.tenantId, "EQUB"));
+    if (view === "overview") resolvedView = "savings";
   }
   const cycleName = typeof equb === "string" && typeof cycle === "string"
     ? await readEqubCycleName(cookie, result.value.tenantId, equb, cycle)
@@ -41,8 +35,9 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
     workspaceId={result.value.workspaceId ?? requestedWorkspaceId} cycleId={typeof cycle === "string" ? cycle : undefined}
     cycleName={cycleName ?? undefined}
     cycleStatus={cycleStatus === "finished" ? "finished" : "active"}
-    equbView={view}
+    equbView={resolvedView}
     audience={result.value.audience} tenantRole={result.value.role}
+    memberUserId={result.value.audience === "MEMBER" ? result.value.userId : undefined}
     />;
 
 }

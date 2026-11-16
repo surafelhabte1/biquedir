@@ -154,7 +154,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
         </Notice>}
 
         <div style={{ marginTop: "1.25rem" }}>
-          <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>My rounds</h4>
+          <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Rounds</h4>
           {cycle.rounds.length ? <DataTable caption={`Saving rounds for ${cycle.cycleName}`}>
             <thead><tr>
               <th scope="col">Round</th><th scope="col">Due</th><th scope="col">Expected</th>
@@ -175,7 +175,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
         </div>
 
         {!!cycle.requests.length && <div style={{ marginTop: "1.25rem" }}>
-          <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>My reported payments</h4>
+          <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Reported payments</h4>
           <DataTable caption="Reported payments">
             <thead><tr>
               <th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Rounds</th>

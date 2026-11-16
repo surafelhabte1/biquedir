@@ -294,7 +294,7 @@ export class EqubWorkspaceService {
       await Authorization.authorizeTenantOperation(
         context,
         permissionCode.startsWith("PERSON_")
-          ? { permissionCode, domainScope: "SHARED" }
+          ? { permissionCode, domainScope: "EQUB", productCode: "EQUB" }
           : {
               permissionCode,
               domainScope: "EQUB",
@@ -784,6 +784,29 @@ export class EqubWorkspaceService {
           await tx.equbWorkspace.update({ where: { equbWorkspaceId: workspaceId }, data: { profileJson: { ...(ws.profileJson as Record<string, unknown>), ...patch } as Prisma.InputJsonValue } });
         }
 
+        const participation = await tx.equbCycleParticipation.create({
+          data: {
+            tenantId: tenant,
+            equbCycleId: row.equbCycleId,
+            userId: actor,
+            participationNo: 1,
+            contributionFraction: 1,
+            currentStatus: "ACTIVE",
+          },
+          select: { cycleParticipationId: true },
+        });
+        await tx.equbParticipationHistory.create({
+          data: {
+            tenantId: tenant,
+            cycleParticipationId: participation.cycleParticipationId,
+            status: "ACTIVE",
+            positionNo: 1,
+            effectiveAt: new Date(),
+            changedByUserId: actor,
+            reason: "Auto-enrolled as cycle creator",
+          },
+        });
+
         await this.audit(
           tx,
           tenant,
@@ -915,7 +938,7 @@ export class EqubWorkspaceService {
         cp.contribution_fraction::text AS "contributionFraction",
         cp.current_status AS "currentStatus",
         cp.joined_at::text AS "joinedAt",
-        CASE WHEN ${canReadPerson}::boolean THEN concat_ws(' ', p.given_name, p.father_name, p.grandfather_name) END AS "personName",
+        CASE WHEN ${canReadPerson}::boolean THEN NULLIF(TRIM(concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)), '') END AS "personName",
         CASE WHEN ${canReadPerson}::boolean THEN p.phone END AS phone,
         CASE WHEN ${canReadPerson}::boolean THEN p.alternate_phone END AS "alternatePhone",
         CASE WHEN ${canReadPerson}::boolean THEN p.identity_type END AS "identityType",
@@ -1611,10 +1634,11 @@ export class EqubWorkspaceService {
         await this.cycle(tx, tenant, workspaceId, cycleId);
         await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-        if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
+        if (!["DRAFT", "READY", "ACTIVE"].includes(cycle.lifecycleStatus))
           throw new ConflictException(
-            "Members can only be added while the cycle is active or being set up.",
+            "Members can only be added to draft, ready, or active cycles.",
           );
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
         const person = await tx.platformUserAccount.findFirst({
           where: {
             userId: value.userId,
@@ -1622,6 +1646,7 @@ export class EqubWorkspaceService {
           },
           select: { userId: true, phone: true },
         });
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant}, true)`;
         if (!person) throw new NotFoundException();
         if (!person.phone) throw new BadRequestException("Add a valid phone number to this person's record before enrolling them.");
         const existingPositions = await tx.equbCycleParticipation.count({
