@@ -5,8 +5,8 @@ import { ApplicationHeader } from "./application-header";
 import { PrimaryNavigation } from "./primary-navigation";
 import type { NavigationItem } from "./navigation";
 
-export function ApplicationShell({ context, organization, profileName = null, profileRole = "", profilePhone = null, profileAvailable = false, navigation, children, pageTitle = "Overview", showSidebar = true, switchTo }: {
-  context: string; organization?: string; profileName?: string | null; profileRole?: string; profilePhone?: string | null; profileAvailable?: boolean; navigation: NavigationItem[]; children: React.ReactNode; pageTitle?: string; showSidebar?: boolean; switchTo?: { label: string; href: string } | undefined;
+export function ApplicationShell({ context, organization, profileName = null, profileRole = "", profilePhone = null, profileAvailable = false, navigation, children, pageTitle = "Overview", showSidebar = true, switchTo, switchOrganizationHref }: {
+  context: string; organization?: string; profileName?: string | null; profileRole?: string; profilePhone?: string | null; profileAvailable?: boolean; navigation: NavigationItem[]; children: React.ReactNode; pageTitle?: string; showSidebar?: boolean; switchTo?: { label: string; href: string } | undefined; switchOrganizationHref?: string;
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -33,6 +33,7 @@ export function ApplicationShell({ context, organization, profileName = null, pr
           showMenuButton={showSidebar}
           onMenuClick={() => setMobileNavigationOpen(true)}
           switchTo={switchTo}
+          switchOrganizationHref={switchOrganizationHref}
         />
         <main id="main-content" className="application-content" tabIndex={-1}>
           {children}

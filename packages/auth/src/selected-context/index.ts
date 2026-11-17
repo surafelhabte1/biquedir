@@ -29,6 +29,7 @@ export async function authorizeSelectedTenantContext(
     return {
       tenantId: metadata.tenantId,
       tenantName: metadata.name,
+      userId: tenant.userId,
       product,
       audience: selectedWorkspace?.audience ?? (workspaces.every((workspace) => workspace.audience === "MEMBER") ? "MEMBER" : "ADMIN"),
       role: selectedWorkspace?.role ?? "MEMBER",

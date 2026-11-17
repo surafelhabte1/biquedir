@@ -64,6 +64,33 @@ export class EqubWorkspaceController {
   ) {
     return this.service.createTemplate(fromNodeHeaders(r.headers), t, w, b);
   }
+  @Get(":workspaceId/current-cycle")
+  @Header("Cache-Control", "no-store")
+  currentCycle(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+  ) {
+    return this.service.currentCycle(fromNodeHeaders(r.headers), t, w);
+  }
+  @Get(":workspaceId/cycle-requests")
+  @Header("Cache-Control", "no-store")
+  cycleRequests(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+  ) {
+    return this.service.cycleRequests(fromNodeHeaders(r.headers), t, w);
+  }
+  @Post(":workspaceId/cycle-requests")
+  @Header("Cache-Control", "no-store")
+  requestNewCycle(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+  ) {
+    return this.service.requestNewCycle(fromNodeHeaders(r.headers), t, w);
+  }
   @Get(":workspaceId/cycles")
   @Header("Cache-Control", "no-store")
   cycles(
@@ -114,17 +141,6 @@ export class EqubWorkspaceController {
     @Body() b: unknown,
   ) {
     return this.service.configure(fromNodeHeaders(r.headers), t, w, c, b);
-  }
-  @Post(":workspaceId/cycles/:cycleId/ready")
-  @Header("Cache-Control", "no-store")
-  ready(
-    @Req() r: Request,
-    @Param("tenantId") t: string,
-    @Param("workspaceId") w: string,
-    @Param("cycleId") c: string,
-    @Body() b: unknown,
-  ) {
-    return this.service.ready(fromNodeHeaders(r.headers), t, w, c, b);
   }
   @Get(":workspaceId/cycles/:cycleId/participants")
   @Header("Cache-Control", "no-store")
@@ -330,7 +346,27 @@ export class EqubWorkspaceController {
   ) {
     return this.service.activate(fromNodeHeaders(r.headers), t, w, c, b);
   }
-  
+  @Get(":workspaceId/cycles/:cycleId/closeout")
+  @Header("Cache-Control", "no-store")
+  closeout(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.closeout(fromNodeHeaders(r.headers), t, w, c);
+  }
+  @Post(":workspaceId/cycles/:cycleId/finish")
+  @Header("Cache-Control", "no-store")
+  finish(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.finish(fromNodeHeaders(r.headers), t, w, c);
+  }
+
   // Payout endpoints
   @Get(":workspaceId/cycles/:cycleId/payouts/current")
   @Header("Cache-Control", "no-store")

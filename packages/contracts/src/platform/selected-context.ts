@@ -4,6 +4,7 @@ import type { MembershipRole } from "../edir/index.ts";
 export interface SelectedTenantContext {
   tenantId: string;
   tenantName: string;
+  userId: string;
   product: ProductCode;
   audience: "ADMIN" | "MEMBER";
   role: string;

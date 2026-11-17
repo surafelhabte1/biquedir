@@ -562,7 +562,7 @@ try {
           equbWorkspaceId: equbWorkspace.equbWorkspaceId,
           equbTemplateId: equbTemplate.equbTemplateId,
           name: cycleName,
-          lifecycleStatus: "DRAFT",
+          lifecycleStatus: "READY",
           startsOn: new Date("2024-01-01T00:00:00.000Z"),
         },
         select: { equbCycleId: true, lifecycleStatus: true },
@@ -585,7 +585,7 @@ try {
       const saved = latest?.rulePayload as Record<string, unknown> | null;
       if (
         latest
-        && equbCycle.lifecycleStatus === "DRAFT"
+        && equbCycle.lifecycleStatus === "READY"
         && (!saved || saved.penaltyType === undefined)
       ) {
         await tx.equbCycleRuleSnapshot.create({
@@ -603,9 +603,9 @@ try {
       }
     }
     if (!snapshot) {
-      if (equbCycle.lifecycleStatus !== "DRAFT") {
+      if (equbCycle.lifecycleStatus !== "READY") {
         throw new Error(
-          "The local demo EQUB cycle must be a draft before its initial rule snapshot is added.",
+          "The local demo EQUB cycle must be ready before its initial rule snapshot is added.",
         );
       }
       await tx.equbCycleRuleSnapshot.create({
@@ -657,13 +657,6 @@ try {
     // states so the matrix shows Paid, Partial, Missed and Pending cells, plus
     // a penalty and a member payment request waiting for approval.
     // ---------------------------------------------------------------------
-    if (equbCycle.lifecycleStatus === "DRAFT") {
-      await tx.equbCycle.update({
-        where: { equbCycleId: equbCycle.equbCycleId },
-        data: { lifecycleStatus: "READY" },
-      });
-      equbCycle = { ...equbCycle, lifecycleStatus: "READY" };
-    }
 
     const seededRounds = await tx.equbContributionScheduleItem.count({
       where: { tenantId: tenant.tenantId, equbCycleId: equbCycle.equbCycleId },

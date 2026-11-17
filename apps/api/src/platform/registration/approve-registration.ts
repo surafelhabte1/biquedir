@@ -2,7 +2,8 @@ import { ConflictException, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
-import { ensureEdirRoleCatalog, ensureEqubRoleCatalog } from "../roles/officer-roles.js";
+import { ensureEdirRoleCatalog, ensureEqubRoleCatalog, splitFullName } from "../roles/officer-roles.js";
+import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 
 type Product = "EDIR" | "EQUB";
 
@@ -34,6 +35,7 @@ export async function approveRegistration(
     productCode: string;
     workspaceName: string;
     description: string | null;
+    administratorName: string | null;
     administratorPhone: string;
     status: string;
   } | null;
@@ -59,7 +61,7 @@ export async function approveRegistration(
 
   const profile = {
     ...(request.description ? { description: request.description } : {}),
-    administrator: { name: "", phone: loginPhone },
+    administrator: { name: request.administratorName ?? "", phone: loginPhone },
   } satisfies Prisma.InputJsonValue;
 
   await tx.platformRegistrationRequest.update({
@@ -85,7 +87,7 @@ export async function approveRegistration(
         data: {
           phone: loginPhone,
           loginIdentifier: loginPhone,
-          givenName: "",
+          ...splitFullName(request.administratorName ?? ""),
           accountStatus: "ACTIVE",
         },
         select: { userId: true },
@@ -159,6 +161,7 @@ export async function approveRegistration(
     });
     workspaceId = workspace.equbWorkspaceId;
     workspaceCode = workspace.organizationCode;
+    await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile);
 
     const secretaryRole = await tx.platformRole.findFirst({
       where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },
