@@ -187,6 +187,34 @@ async function ensurePlatformUserAccount(
   name: string,
   userPassword: string | undefined,
 ) {
+  const demoPerson = people.find((person) => person.email === userEmail);
+  const fallbackGivenName = userEmail.split("@")[0] ?? "Unnamed";
+  const identity = demoPerson
+    ? { givenName: demoPerson.givenName, fatherName: demoPerson.fatherName }
+    : { givenName: fallbackGivenName };
+  const identityForExistingAccount = (account: {
+    userId: string;
+    loginIdentifier: string | null;
+    accountStatus: string;
+    givenName: string;
+    fatherName: string | null;
+  }) =>
+    demoPerson &&
+    account.givenName === fallbackGivenName &&
+    account.fatherName === null
+      ? adminPrisma.platformUserAccount.update({
+          where: { userId: account.userId },
+          data: identity,
+          select: {
+            userId: true,
+            loginIdentifier: true,
+            accountStatus: true,
+            givenName: true,
+            fatherName: true,
+          },
+        })
+      : account;
+
   let authUser = await prisma.authUser.findUnique({
     where: { email: userEmail },
     select: { id: true },
@@ -206,7 +234,13 @@ async function ensurePlatformUserAccount(
 
   let platformUser = await adminPrisma.platformUserAccount.findUnique({
     where: { authUserId: authUser.id },
-    select: { userId: true, loginIdentifier: true, accountStatus: true },
+    select: {
+      userId: true,
+      loginIdentifier: true,
+      accountStatus: true,
+      givenName: true,
+      fatherName: true,
+    },
   });
 
   if (platformUser && platformUser.loginIdentifier !== userEmail) {
@@ -217,11 +251,21 @@ async function ensurePlatformUserAccount(
   if (platformUser && platformUser.accountStatus !== "ACTIVE") {
     throw new Error(`The platform account for ${userEmail} is not active.`);
   }
+  if (platformUser) {
+    platformUser = await identityForExistingAccount(platformUser);
+  }
 
   if (!platformUser) {
     const existingAccount = await adminPrisma.platformUserAccount.findUnique({
       where: { loginIdentifier: userEmail },
-      select: { userId: true, authUserId: true, accountStatus: true },
+      select: {
+        userId: true,
+        authUserId: true,
+        accountStatus: true,
+        loginIdentifier: true,
+        givenName: true,
+        fatherName: true,
+      },
     });
 
     if (
@@ -239,17 +283,36 @@ async function ensurePlatformUserAccount(
     platformUser = existingAccount
       ? await adminPrisma.platformUserAccount.update({
           where: { userId: existingAccount.userId },
-          data: { authUserId: authUser.id },
-          select: { userId: true, loginIdentifier: true, accountStatus: true },
+          data: {
+            authUserId: authUser.id,
+            ...(demoPerson &&
+            existingAccount.givenName === fallbackGivenName &&
+            existingAccount.fatherName === null
+              ? identity
+              : {}),
+          },
+          select: {
+            userId: true,
+            loginIdentifier: true,
+            accountStatus: true,
+            givenName: true,
+            fatherName: true,
+          },
         })
       : await adminPrisma.platformUserAccount.create({
           data: {
-        authUserId: authUser.id,
-        loginIdentifier: userEmail,
-        email: userEmail,
-        givenName: userEmail.split("@")[0] ?? "Unnamed",
-      },
-          select: { userId: true, loginIdentifier: true, accountStatus: true },
+            authUserId: authUser.id,
+            loginIdentifier: userEmail,
+            email: userEmail,
+            ...identity,
+          },
+          select: {
+            userId: true,
+            loginIdentifier: true,
+            accountStatus: true,
+            givenName: true,
+            fatherName: true,
+          },
         });
   }
 
@@ -336,6 +399,24 @@ try {
     `;
 
     const now = new Date();
+    const ensureActiveTenantAccess = async (tenantId: string, userId: string) => {
+      const activeAccess = await tx.platformTenantAccess.findFirst({
+        where: {
+          userId,
+          tenantId,
+          accessStatus: "ACTIVE",
+          effectiveFrom: { lte: now },
+          OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+        },
+        select: { tenantAccessId: true },
+      });
+      if (!activeAccess) {
+        await tx.platformTenantAccess.create({
+          data: { userId, tenantId, accessStatus: "ACTIVE", effectiveFrom: now },
+          select: { tenantAccessId: true },
+        });
+      }
+    };
     let personRows: {
       userId: string;
       givenName: string;
@@ -353,7 +434,7 @@ try {
       });
       if (!row) {
         row = await tx.platformUserAccount.create({
-          data: { tenantId: tenant.tenantId, ...person },
+          data: { ...person },
           select: {
             userId: true,
             givenName: true,
@@ -379,6 +460,9 @@ try {
       });
     }
     const edirPersonRows = personRows;
+    for (const person of personRows) {
+      await ensureActiveTenantAccess(tenant.tenantId, person.userId);
+    }
 
     const edirWorkspaceName = "Local Demo EDIR";
     let edirWorkspace = await tx.edirWorkspace.findFirst({
@@ -497,6 +581,9 @@ try {
       });
     }
     const equbPersonRows = personRows;
+    for (const person of personRows) {
+      await ensureActiveTenantAccess(tenant.tenantId, person.userId);
+    }
 
     const equbWorkspaceName = "Local Demo EQUB";
     let equbWorkspace = await tx.equbWorkspace.findFirst({
@@ -843,6 +930,7 @@ try {
           userId: platformUser.userId,
           tenantId: tenant.tenantId,
           accessStatus: "ACTIVE",
+          effectiveFrom: now,
         },
         select: { tenantAccessId: true, userId: true },
       });
@@ -1051,6 +1139,7 @@ try {
           userId: tenantAdminUser.userId,
           tenantId: tenant.tenantId,
           accessStatus: "ACTIVE",
+          effectiveFrom: now,
         },
         select: { tenantAccessId: true },
       });
