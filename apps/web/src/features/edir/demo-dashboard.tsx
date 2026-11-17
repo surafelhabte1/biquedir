@@ -31,15 +31,18 @@ export function EdirDashboard({ dashboard, membersHref, contributionsHref, oblig
   const benefitCaseItems = dashboard.benefitCaseItems ?? [];
   const unpaidObligationItems = dashboard.unpaidObligationItems ?? [];
   const attentionCards = [
-    { label: "Payments awaiting review", count: dashboard.pendingPaymentReviews, tone: "blue", href: contributionsHref, items: paymentReviewItems.map((item) => ({ key: item.requestId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.type.replaceAll("_", " ")}  -  ${money(item.amount)}  -  Submitted ${formatDate(item.submittedAt)}`, href: withQuery(contributionsHref, "focusPaymentRequest", item.requestId) })) },
+    { label: "Payments awaiting review", count: dashboard.pendingPaymentReviews, tone: "blue", href: contributionsHref, items: paymentReviewItems.map((item) => {
+      const registerHref = item.type === "REGULAR_CONTRIBUTION" ? contributionsHref : obligationsHref;
+      return { key: item.requestId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.type.replaceAll("_", " ")}  -  ${money(item.amount)}  -  Submitted ${formatDate(item.submittedAt)}`, href: withQuery(registerHref, "focusPaymentRequest", item.requestId) };
+    }) },
     { label: "Family requests awaiting review", count: dashboard.pendingFamilyRequests, tone: "violet", href: membersHref, items: familyRequestItems.map((item) => ({ key: item.requestId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.relatedPersonName}  -  ${item.relationshipType.toLowerCase()}  -  Submitted ${formatDate(item.submittedAt)}`, href: withQuery(withQuery(membersHref, "focusMembership", item.membershipId), "focusFamilyRequest", item.requestId) })) },
     { label: "Open cases", count: dashboard.openBenefitCases, tone: "green", href: benefitsHref, items: benefitCaseItems.map((item) => ({ key: item.caseId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.subjectName}  -  ${item.benefitType.replaceAll("_", " ")}  -  Opened ${formatDate(item.openedAt)}`, href: item.eventId ? withQuery(benefitsHref, "focusEvent", item.eventId) : benefitsHref })) },
-    { label: "Unpaid obligations", count: dashboard.openObligations, tone: "amber", href: obligationsHref, items: unpaidObligationItems.map((item) => ({ key: item.obligationId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.type.replaceAll("_", " ")}  -  ${money(item.amount)}  -  Due ${formatDate(item.dueDate)}`, href: withQuery(obligationsHref, "focusObligation", item.obligationId) })) },
+    { label: "Unpaid Penalty Fees", count: dashboard.openObligations, tone: "amber", href: obligationsHref, items: unpaidObligationItems.map((item) => ({ key: item.obligationId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.type.replaceAll("_", " ")}  -  ${money(item.amount)}  -  Due ${formatDate(item.dueDate)}`, href: withQuery(obligationsHref, "focusObligation", item.obligationId) })) },
   ];
   const metrics = [
     { label: "Active members", value: dashboard.activeMembers, hint: `${dashboard.inactiveMembers.toLocaleString()} inactive`, tone: "blue" },
     { label: "Family requests to review", value: dashboard.pendingFamilyRequests, hint: "Awaiting your decision", tone: "violet" },
-    { label: "Unpaid obligations", value: dashboard.openObligations, hint: `${money(dashboard.outstandingAmount)} outstanding`, tone: "amber" },
+    { label: "Unpaid Penalty Fees", value: dashboard.openObligations, hint: `${money(dashboard.outstandingAmount)} outstanding`, tone: "amber" },
     { label: "Payments to review", value: dashboard.pendingPaymentReviews, hint: "Member submissions", tone: "blue" },
     { label: "Open cases", value: dashboard.openBenefitCases, hint: "Awaiting follow-up", tone: "green" },
   ];

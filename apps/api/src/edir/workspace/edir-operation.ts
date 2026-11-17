@@ -84,6 +84,12 @@ export async function edirOperation<T>(
         if (workspace.status === "SUSPENDED" && !permissionCode.endsWith("_READ")) {
           throw new ConflictException("This EDIR is suspended. Contact platform administration to reactivate it.");
         }
+        const inactiveMembership = await tx.edirMembership.findFirst({
+          where: { tenantId: resolved.tenant.tenantId, edirWorkspaceId: workspaceId, userId: resolved.tenant.userId, currentStatus: "INACTIVE" },
+          select: { edirMembershipId: true },
+        });
+        if (inactiveMembership)
+          throw new ForbiddenException("Your EDIR membership is inactive. Contact your EDIR administrator to reactivate it.");
       }
       return work(
         tx,
@@ -115,6 +121,23 @@ export async function ownedWorkspace(
   if (!value) throw new NotFoundException();
   return value;
 }
+export async function edirActorRoleLabel(
+  tx: TenantTransaction,
+  tenantId: string,
+  actor: string,
+  workspaceId: string,
+) {
+  const role = await tx.edirMembership.findFirst({
+    where: { tenantId, edirWorkspaceId: workspaceId, userId: actor },
+    select: { memberRole: true },
+  });
+  return role?.memberRole === "SECRETARY" ? "Secretary"
+    : role?.memberRole === "CHAIRPERSON" ? "Chairperson"
+    : role?.memberRole === "COLLECTOR" ? "Collector"
+    : role?.memberRole === "MEMBER" ? "Member"
+    : undefined;
+}
+
 export async function audit(
   tx: TenantTransaction,
   tenantId: string,
@@ -124,6 +147,11 @@ export async function audit(
   action: string,
   details: Prisma.InputJsonObject = {},
 ) {
+  const configuredWorkspace = await tx.$queryRaw<Array<{ workspaceId: string | null }>>`
+    SELECT NULLIF(current_setting('app.edir_workspace_id', true), '') AS "workspaceId"
+  `;
+  const workspaceId = configuredWorkspace[0]?.workspaceId;
+  const roleLabel = workspaceId ? await edirActorRoleLabel(tx, tenantId, actor, workspaceId) : undefined;
   await tx.auditAuditEvent.create({
     data: {
       tenantId,
@@ -134,7 +162,10 @@ export async function audit(
       resourceId,
       action,
       correlationId: randomUUID(),
-      contextJson: enrichAuditContext(details),
+      contextJson: enrichAuditContext({
+        ...details,
+        ...(roleLabel ? { performedByRole: roleLabel } : {}),
+      }),
     },
   });
 }

@@ -29,11 +29,12 @@ export async function authorizeSelectedTenantContext(
     return {
       tenantId: metadata.tenantId,
       tenantName: metadata.name,
+      userId: tenant.userId,
       product,
       audience: selectedWorkspace?.audience ?? (workspaces.every((workspace) => workspace.audience === "MEMBER") ? "MEMBER" : "ADMIN"),
       role: selectedWorkspace?.role ?? "MEMBER",
-      userId: tenant.userId,
-      workspaces: workspaces.map(({ workspaceId, name, audience, status, role }) => ({ workspaceId, name, audience, status, role })),
+      ...(selectedWorkspace?.membershipRole ? { membershipRole: selectedWorkspace.membershipRole } : {}),
+      workspaces: workspaces.map(({ workspaceId, name, audience, status, role, membershipRole }) => ({ workspaceId, name, audience, status, role, ...(membershipRole ? { membershipRole } : {}) })),
       ...(selectedWorkspace ? { workspaceId: selectedWorkspace.workspaceId, workspaceName: selectedWorkspace.name } : {}),
     };
   });

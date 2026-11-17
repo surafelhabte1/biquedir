@@ -31,7 +31,7 @@ export default async function BenefitsRoute({ params, searchParams }: Params) {
       if (!benefitsResponse.ok) throw new Error();
       initial = await benefitsResponse.json() as BenefitPageData;
     }
-    return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle={memberView ? "My events & support" : ""}><EdirBenefitsPage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} initial={initial} showOpenCases={query.showOpenCases === "true"} focusEventId={query.focusEvent} /></ContextLanding>;
+    return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} membershipRole={context.value.membershipRole} pageTitle={memberView ? "My events & support" : ""}><EdirBenefitsPage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} initial={initial} showOpenCases={query.showOpenCases === "true"} focusEventId={query.focusEvent} /></ContextLanding>;
   } catch {
     return <ServiceUnavailable message="Events and support information is currently unavailable. Please try again shortly." />;
   }

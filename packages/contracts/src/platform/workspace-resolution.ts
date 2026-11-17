@@ -8,4 +8,5 @@ export interface WorkspaceResolution {
   state: WorkspaceResolutionState;
   platformAvailable: boolean;
   tenants: { tenantId: string; name: string; products: ProductCode[]; role: string | null; isAdmin: boolean }[];
+  accessReason?: "EDIR_MEMBERSHIP_INACTIVE";
 }

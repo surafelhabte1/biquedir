@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState, type FormEvent } from "react";
-import { Button, DataTable, EmptyState, EvidenceUpload, Field, Input, Pagination, Select, Toast } from "../../components/ui";
+import { Button, DataTable, DirectoryToolbar, EmptyState, EvidenceUpload, Field, Input, Pagination, Select, Toast } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 import { validationMessage } from "../../components/ui/forms";
@@ -123,10 +123,19 @@ export function EdirFinancialRegister({ tenantId, workspaceId, direction, initia
   const title = direction === "INCOME" ? "Income" : "Expenses";
   return <div className="edir-ledger-page">
     <section className="edir-ledger-register">
-      <div className="edir-ledger-toolbar">
-        <div className="edir-ledger-filters">
-          <Field id="edir-ledger-month-filter" label="Filter by month"><Select id="edir-ledger-month-filter" value={monthFilter} onChange={(event) => { setMonthFilter(event.target.value); setMonthListPage(1); setExpandedMonth(null); }}><option value="ALL">All months</option>{monthlyEntries.map((group) => <option key={group.key} value={group.key}>{monthLabel(group.key)}</option>)}</Select></Field>
-        </div>
+      <div className="platform-management-toolbar">
+        <DirectoryToolbar
+          idPrefix="edir-ledger-directory"
+          filters={[{
+            id: "month",
+            label: "Month",
+            value: monthFilter,
+            onChange: (value) => { setMonthFilter(value); setMonthListPage(1); setExpandedMonth(null); },
+            options: monthlyEntries.map((group) => ({ value: group.key, label: monthLabel(group.key) })),
+            allLabel: "All months",
+          }]}
+          onClearFilters={() => { setMonthFilter("ALL"); setMonthListPage(1); setExpandedMonth(null); }}
+        />
         {canManage && <Button type="button" onClick={() => { setError(""); setPaymentMethod("CASH"); setEvidenceFileId(undefined); setDialogOpen(true); }}>Record {direction === "INCOME" ? "income" : "expense"}</Button>}
       </div>
       {error && <p className="edir-ledger-error" role="alert">{error}</p>}
@@ -146,10 +155,21 @@ export function EdirFinancialRegister({ tenantId, workspaceId, direction, initia
               <td><span className="edir-ledger-month-toggle"><span aria-hidden="true">{expanded ? "−" : "+"}</span><strong>{monthLabel(group.key)}</strong></span></td><td>{group.items.length.toLocaleString()} {direction === "INCOME" ? "income" : "expense"} records</td><td className="edir-ledger-amount">{amountLabel(group.total.toString())}</td>
             </tr>
             {expanded && <tr className="edir-ledger-expanded-row"><td colSpan={3}><div className="edir-ledger-month-details">
-              <div className="edir-ledger-filters">
-                <Field id={`edir-ledger-search-${group.key}`} label="Search records"><Input id={`edir-ledger-search-${group.key}`} type="search" value={detailSearch} placeholder="Description or reference" onChange={(event) => { setDetailSearch(event.target.value); setMonthPages((current) => ({ ...current, [group.key]: 1 })); }} /></Field>
-                <Field id={`edir-ledger-category-${group.key}`} label="Filter by category"><Select id={`edir-ledger-category-${group.key}`} value={detailCategory} onChange={(event) => { setDetailCategory(event.target.value); setMonthPages((current) => ({ ...current, [group.key]: 1 })); }}><option value="ALL">All categories</option>{groupCategories.map((category) => <option key={category} value={category}>{categoryLabel[category] ?? category.replaceAll("_", " ")}</option>)}</Select></Field>
-              </div>
+              <DirectoryToolbar
+                idPrefix={`edir-ledger-detail-${group.key}`}
+                search={detailSearch}
+                onSearchChange={(value) => { setDetailSearch(value); setMonthPages((current) => ({ ...current, [group.key]: 1 })); }}
+                searchPlaceholder="Description or reference"
+                filters={[{
+                  id: "category",
+                  label: "Category",
+                  value: detailCategory,
+                  onChange: (value) => { setDetailCategory(value); setMonthPages((current) => ({ ...current, [group.key]: 1 })); },
+                  options: groupCategories.map((category) => ({ value: category, label: categoryLabel[category] ?? category.replaceAll("_", " ") })),
+                  allLabel: "All categories",
+                }]}
+                onClearFilters={() => { setDetailCategory("ALL"); setMonthPages((current) => ({ ...current, [group.key]: 1 })); }}
+              />
               <DataTable caption={`${title} records for ${monthLabel(group.key)}`}><thead><tr><th>Date and time</th><th>Category</th><th>Description</th><th className="edir-ledger-amount">Amount (ETB)</th></tr></thead><tbody>{groupVisible.map((entry) => <tr key={entry.entryId} className="edir-ledger-row" tabIndex={0} role="button" aria-label={`View ${categoryLabel[entry.category] ?? entry.category} ${direction === "INCOME" ? "income" : "expense"} details`} onClick={() => setSelectedEntry(entry)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedEntry(entry); } }}>
                 <td>{dateTimeLabel(entry.occurredAt)}</td><td>{categoryLabel[entry.category] ?? entry.category.replaceAll("_", " ")}</td><td>{entry.description}</td><td className="edir-ledger-amount">{amountLabel(entry.amount)}</td>
               </tr>)}{groupVisible.length === 0 && <tr><td colSpan={4}>No records match this search and category.</td></tr>}</tbody></DataTable>

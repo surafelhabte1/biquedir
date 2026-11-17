@@ -72,6 +72,7 @@ export default async function ProductLanding({
       tenantId={result.value.tenantId}
       audience={result.value.audience}
       tenantRole={result.value.role}
+      membershipRole={result.value.membershipRole}
       workspaceId={result.value.workspaceId ?? requestedWorkspaceId}
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
       equbView={equbView}

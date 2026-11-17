@@ -14,10 +14,12 @@ export interface Workspace {
   profile?: { description?: string; administrator?: { name: string; phone: string } };
   rule: { version: number; effectiveFrom: string; status: string; payload: RegistrationRules } | null;
 }
+export type MembershipRole = "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
 export interface Membership {
-  membershipId: string; workspaceId: string; userId: string; memberNumber: string; status: string; joinDate: string;
+  membershipId: string; workspaceId: string; userId: string; memberNumber: string; status: string; joinDate: string; headLifeStatus: "ALIVE" | "DECEASED";
   canEdit?: boolean;
-  role: "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
+  roleEditable?: boolean;
+  role: MembershipRole;
   person: {
     givenName: string; fatherName: string | null; grandfatherName: string | null; phone?: string | null; alternatePhone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
   };
@@ -51,7 +53,7 @@ export interface AvailableActions {
 export type FamilyType = "SPOUSE" | "CHILD" | "FATHER" | "MOTHER";
 export interface FamilyRelationship {
   relationshipId: string; membershipId: string; relatedUserId: string; relationshipType: string;
-  effectiveFrom: string; effectiveTo: string | null; status: string;
+  effectiveFrom: string; effectiveTo: string | null; status: string; lifeStatus: "ALIVE" | "DECEASED";
   person: Membership["person"];
 }
 export interface FamilyPage { relationships: FamilyRelationship[]; hasMore: boolean; nextCursor: string | null; totalFamilyMembers: number }

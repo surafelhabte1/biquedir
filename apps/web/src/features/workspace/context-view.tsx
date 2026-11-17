@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { SignOutButton } from "../auth/sign-out-button";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
+import type { MembershipRole } from "../../../../../packages/contracts/src/edir/index.ts";
 import { availableProductTypes, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readWorkspaceResolution, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
 import { PublicFrame } from "../shell/public-frame";
 import { ApplicationShell } from "../shell/application-shell";
@@ -34,9 +35,10 @@ export function ServiceUnavailable({ message }: { message?: string } = {}) {
   );
 }
 
-export async function ContextLanding({ title, tenantName, tenantId, children, workspaceId, cycleId, cycleLabel, cycleStatus, equbView, audience, tenantRole, pageTitle, memberUserId }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleLabel?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; tenantRole?: string; pageTitle?: string; memberUserId?: string }) {
+export async function ContextLanding({ title, tenantName, tenantId, children, workspaceId, cycleId, cycleLabel, cycleStatus, equbView, audience, tenantRole, membershipRole, pageTitle, memberUserId }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleLabel?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; tenantRole?: string; membershipRole?: MembershipRole; pageTitle?: string; memberUserId?: string }) {
   const equbResolvedView: EqubView = equbView ?? "cycles";
-  const roleLabel = tenantRole === "CHAIRPERSON" ? "Chairperson" : tenantRole === "SECRETARY" ? "Secretary" : tenantRole === "COLLECTOR" ? "Collector" : "Member";
+  const displayedRole = membershipRole ?? tenantRole;
+  const roleLabel = displayedRole === "CHAIRPERSON" ? "Chairperson" : displayedRole === "SECRETARY" ? "Secretary" : displayedRole === "COLLECTOR" ? "Collector" : "Member";
   const profileRole = title === "Platform Administration" ? "Platform Administrator" : roleLabel;
   const cookie = (await headers()).get("cookie") ?? "";
   const [profile, memberDashboard, resolution, navCycle] = await Promise.all([
@@ -58,11 +60,11 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
   const navigation = title === "Platform Administration"
     ? platformNavigation
     : audience === "MEMBER"
-      ? memberNavigation(tenantId!, title, workspaceId, cycleId)
+      ? memberNavigation(tenantId!, title)
       : title === "EDIR"
         ? edirNavigation(tenantId!, workspaceId)
         : equbNavigation(tenantId!, workspaceId, navCycleId);
-  const showSidebar = title !== "EQUB" || Boolean(workspaceId);
+  const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(workspaceId);
   const sidebarContext = title === "EQUB" && cycleLabel ? cycleLabel : title;
   const switchTo = resolution?.kind === "ok" ? workspaceSwitchTarget(resolution.value, title === "EDIR" ? "EDIR" : "EQUB") : undefined;
   const switchOrganizationHref = title === "Platform Administration" ? undefined : workspaceLandingPath(title);
@@ -71,7 +73,7 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
     : audience === "MEMBER" && memberDashboard?.kind === "ok"
       ? memberDashboard.value.memberName || memberDashboard.value.personName
       : tenantName;
-  const resolvedPageTitle = pageTitle ?? (title === "EQUB" || title === "EDIR" && children ? "" : "Overview");
+  const resolvedPageTitle = pageTitle ?? (audience === "MEMBER" ? "My Overview" : title === "EQUB" || title === "EDIR" && children ? "" : "Overview");
   return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
@@ -79,7 +81,10 @@ const WORKSPACE_LABEL: Record<"EDIR" | "EQUB", string> = { EDIR: "EDIR", EQUB: "
 
 export function ContextSelector({ resolution }: { resolution: WorkspaceResolution }) {
   if (resolution.state === "NO_ACCESS") {
-    return <PublicFrame><section className="card"><h1>No workspace access</h1><p className="intro">You're signed in, but no workspace is available to you. Contact your administrator for access.</p><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
+    const message = resolution.accessReason === "EDIR_MEMBERSHIP_INACTIVE"
+      ? "Your EDIR account is inactive, so access to this EDIR is disabled. Contact your EDIR administrator to reactivate it."
+      : "You're signed in, but no workspace is available to you. Contact your administrator for access.";
+    return <PublicFrame><section className="card"><h1>No workspace access</h1><p className="intro">{message}</p><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
   }
   const products = availableProductTypes(resolution);
   return <PublicFrame><section className="card destination-card"><h1>Choose a workspace</h1>

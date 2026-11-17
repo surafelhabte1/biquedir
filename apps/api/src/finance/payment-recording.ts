@@ -31,6 +31,23 @@ export function settledTotal(
     .reduce((total, allocation) => total.plus(allocation.allocatedAmount), new Prisma.Decimal(0));
 }
 
+/** Computes the total already applied and the remaining amount for installments. */
+export function paymentBalance(
+  total: Prisma.Decimal | string,
+  allocations: Array<{ allocatedAmount: Prisma.Decimal | string; paymentRef: { status: string } }>,
+) {
+  const paid = settledTotal(allocations);
+  const outstanding = Prisma.Decimal.max(new Prisma.Decimal(0), new Prisma.Decimal(total).minus(paid));
+  return { paid, outstanding };
+}
+
+/** Validates one installment and reports whether it clears the remaining balance. */
+export function validateInstallment(amount: Prisma.Decimal, outstanding: Prisma.Decimal, messages?: { paid?: string; exceeds?: string }) {
+  if (outstanding.lessThanOrEqualTo(0)) throw new ConflictException(messages?.paid ?? "This obligation is already fully paid.");
+  if (amount.greaterThan(outstanding)) throw new ConflictException(messages?.exceeds ?? "Payment cannot exceed the outstanding balance.");
+  return outstanding.equals(amount);
+}
+
 export interface RecordedPayment {
   payerUserId?: string | null;
   amount: Prisma.Decimal | string;

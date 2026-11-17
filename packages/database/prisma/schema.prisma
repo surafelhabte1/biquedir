@@ -648,6 +648,7 @@ model EdirMembership {
   userId                                        String                           @map("user_id") @db.Uuid
   memberNumber                                  String                           @map("member_number")
   currentStatus                                 String                           @map("current_status")
+  headLifeStatus                               String                           @default("ALIVE") @map("head_life_status") @db.VarChar(16)
   memberRole                                    String                           @default("MEMBER") @map("member_role") @db.VarChar(24)
   joinDate                                      DateTime                         @map("join_date") @db.Date
   exitDate                                      DateTime?                        @map("exit_date") @db.Date
@@ -709,6 +710,7 @@ model EdirRelationship {
   effectiveFrom                           DateTime                  @map("effective_from") @db.Date
   effectiveTo                             DateTime?                 @map("effective_to") @db.Date
   status                                  String                    @default("ACTIVE")
+  lifeStatus                              String                    @default("ALIVE") @map("life_status") @db.VarChar(16)
   verifiedByUserId                        String?                   @map("verified_by_user_id") @db.Uuid
   verifiedAt                              DateTime?                 @map("verified_at") @db.Timestamptz(6)
   createdAt                               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -1156,6 +1158,8 @@ model EdirBenefitFulfillment {
   benefitCaseId        String              @map("benefit_case_id") @db.Uuid
   benefitApprovalId    String              @map("benefit_approval_id") @db.Uuid
   fulfillmentType      String              @map("fulfillment_type")
+  paymentMethod        String              @default("CASH") @map("payment_method") @db.VarChar(24)
+  evidenceFileId       String?             @map("evidence_file_id") @db.Uuid
   fulfilledAmount      Decimal?            @map("fulfilled_amount") @db.Decimal(19, 4)
   fulfilledValueJson   Json?               @map("fulfilled_value_json") @db.JsonB
   currency             String?             @default("ETB") @db.Char(3)
@@ -1166,6 +1170,7 @@ model EdirBenefitFulfillment {
   tenantRef            PlatformTenant      @relation("EdirBenefitFulfillment_tenantId", fields: [tenantId], references: [tenantId])
   benefitCaseRef       EdirBenefitCase     @relation("EdirBenefitFulfillment_benefitCaseId", fields: [benefitCaseId], references: [benefitCaseId])
   benefitApprovalRef   EdirBenefitApproval @relation("EdirBenefitFulfillment_benefitApprovalId", fields: [benefitApprovalId], references: [benefitApprovalId])
+  evidenceFileRef      RecordsFileObject?   @relation("EdirBenefitFulfillment_evidenceFileId", fields: [evidenceFileId], references: [fileId])
 
   @@map("benefit_fulfillment")
   @@schema("edir")
@@ -1818,6 +1823,7 @@ model RecordsFileObject {
   equbsavingrequestByEvidenceFileId         EqubSavingPaymentRequest[]  @relation("EqubSavingPaymentRequest_evidenceFileId")
   edirpaymentrequestByEvidenceFileId        EdirContributionPaymentRequest[] @relation("EdirContributionPaymentRequest_evidenceFileId")
   edirfinancialentryByEvidenceFileId        EdirFinancialEntry[]             @relation("EdirFinancialEntry_evidenceFileId")
+  edirbenefitfulfillmentByEvidenceFileId    EdirBenefitFulfillment[]         @relation("EdirBenefitFulfillment_evidenceFileId")
 
   @@unique([tenantId, objectKey])
   @@map("file_object")

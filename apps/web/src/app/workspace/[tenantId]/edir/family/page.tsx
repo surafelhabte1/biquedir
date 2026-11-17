@@ -23,6 +23,7 @@ export default async function EdiMemberFamilyRoute({ params }: { params: Promise
     tenantId={context.value.tenantId}
     audience="MEMBER"
     tenantRole={context.value.role}
+    membershipRole={context.value.membershipRole}
     pageTitle="My Family"
   >
     <MemberFamilyPage tenantId={context.value.tenantId} initialData={family.value} />

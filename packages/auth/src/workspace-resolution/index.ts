@@ -49,7 +49,13 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
     const products: ("EDIR" | "EQUB")[] = [];
     if (edir.length) products.push("EDIR");
     if (equb.length) products.push("EQUB");
-    if (!products.length) return undefined;
+    if (!products.length) {
+      const inactiveEdirMembership = await withTenantTransaction(access.tenantId, tx => tx.edirMembership.findFirst({
+        where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "INACTIVE" },
+        select: { edirMembershipId: true },
+      }));
+      return inactiveEdirMembership ? { access, products, inactiveEdirMembership: true } : undefined;
+    }
     // Recheck lifecycle before returning; discovery never grants durable authority.
     const active = await withTenantTransaction(access.tenantId, tx => tx.platformTenant.findFirst({
       where: { tenantId: access.tenantId, lifecycleStatus: "ACTIVE" }, select: { tenantId: true } }));
@@ -57,9 +63,12 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
   }));
 
   const tenants: WorkspaceResolution["tenants"] = [];
+  let inactiveEdirMembership = false;
   for (const checked of checks) {
     if (!checked) continue;
+    inactiveEdirMembership ||= checked.inactiveEdirMembership === true;
     const { access, products } = checked;
+    if (!products.length) continue;
     const existing = tenants.find(tenant => tenant.tenantId === access.tenantId);
     if (existing) existing.products = [...new Set([...existing.products, ...products])];
     else {
@@ -74,5 +83,10 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
     : platformAvailable ? "PLATFORM_ONLY" : tenants.length > 1 ? "MULTIPLE_TENANTS"
     : tenants.length === 1 ? (tenants[0]!.products.length > 1 ? "SINGLE_TENANT_MULTIPLE_PRODUCTS" : "SINGLE_TENANT_SINGLE_PRODUCT")
     : "NO_ACCESS";
-  return { state, platformAvailable, tenants };
+  return {
+    state,
+    platformAvailable,
+    tenants,
+    ...(state === "NO_ACCESS" && inactiveEdirMembership ? { accessReason: "EDIR_MEMBERSHIP_INACTIVE" as const } : {}),
+  };
 }

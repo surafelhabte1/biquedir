@@ -387,6 +387,19 @@ export class EdirController {
       body,
     );
   }
+  @Patch(":workspaceId/memberships/:membershipId/household-head/status")
+  @Header("Cache-Control", "no-store")
+  householdHeadLifeStatus(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Body() body: unknown,
+  ) {
+    return this.members.updateHouseholdHeadLifeStatus(
+      fromNodeHeaders(req.headers), tenant, workspace, membership, body,
+    );
+  }
   @Delete(":workspaceId/memberships/:membershipId")
   @Header("Cache-Control", "no-store")
   deactivateMember(

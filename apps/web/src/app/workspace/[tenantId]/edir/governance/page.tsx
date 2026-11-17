@@ -39,7 +39,7 @@ export default async function GovernanceRoute({ params, searchParams }: { params
       actions = { manageMeetings: !!permissions.manageMeetings, manageGovernance: !!permissions.manageGovernance };
     }
   } else loadError = true;
-  return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} pageTitle={memberView ? "My meetings & decisions" : "Meetings & decisions"}>
+  return <ContextLanding title="EDIR" tenantName={memberView ? undefined : context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} membershipRole={context.value.membershipRole} pageTitle={memberView ? "My meetings & decisions" : "Meetings & decisions"}>
     <EdirGovernancePage tenantId={tenantId} workspaceId={context.value.workspaceId ?? undefined} memberView={memberView} actions={actions} initial={data} loadError={loadError} focusMeetingId={query.focusMeeting} />
   </ContextLanding>;
 }
