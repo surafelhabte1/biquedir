@@ -13,21 +13,22 @@ import {
   ownedWorkspace,
   audit,
 } from "../workspace/edir-operation.js";
+import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 
 const fields = {
   edirRelationshipId: true,
   edirMembershipId: true,
-  relatedPersonId: true,
+  relatedUserId: true,
   relationshipType: true,
   effectiveFrom: true,
   effectiveTo: true,
   status: true,
-  relatedPersonRef: {
+  lifeStatus: true,
+  relatedUserRef: {
     select: {
       givenName: true,
       fatherName: true,
       grandfatherName: true,
-      displayName: true,
     },
   },
 } as const;
@@ -38,12 +39,13 @@ function dto(
   return {
     relationshipId: row.edirRelationshipId,
     membershipId: row.edirMembershipId,
-    relatedPersonId: row.relatedPersonId,
+    relatedUserId: row.relatedUserId,
     relationshipType: row.relationshipType,
     effectiveFrom: date(row.effectiveFrom),
     effectiveTo: row.effectiveTo ? date(row.effectiveTo) : null,
     status: row.status,
-    person: row.relatedPersonRef,
+    lifeStatus: row.lifeStatus as "ALIVE" | "DECEASED",
+    person: row.relatedUserRef,
   };
 }
 async function member(
@@ -97,22 +99,28 @@ async function personForFamilyName(
     tx,
   );
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_FAMILY_PERSON:${tenantId}:${normalized.toLocaleLowerCase()}`}, 0))::text`;
-  const matches = await tx.$queryRaw<{ person_id: string; status: string }[]>`
-    SELECT person_id, status
-    FROM platform.person
-    WHERE tenant_id = ${tenantId}::uuid
-      AND lower(regexp_replace(btrim(coalesce(nullif(display_name, ''), concat_ws(' ', given_name, father_name, grandfather_name))), '[[:space:]]+', ' ', 'g')) = lower(${normalized})
-    ORDER BY created_at, person_id
+  const matches = await tx.$queryRaw<{ user_id: string; status: string }[]>`
+    SELECT ua.user_id, ua.account_status AS status
+    FROM platform.user_account ua
+    JOIN platform.tenant_access ta
+      ON ta.user_id = ua.user_id
+     AND ta.tenant_id = ${tenantId}::uuid
+     AND ta.access_status = 'ACTIVE'
+    WHERE lower(regexp_replace(btrim(concat_ws(' ', ua.given_name, ua.father_name, ua.grandfather_name)), '[[:space:]]+', ' ', 'g')) = lower(${normalized})
+    ORDER BY ua.created_at, ua.user_id
     LIMIT 2
-    FOR UPDATE
+    FOR UPDATE OF ua
   `;
   if (matches.length > 1)
     throw new ConflictException("More than one person has this name. Ask your administrator to resolve the matching records.");
   if (matches.length === 1) {
     if (matches[0]!.status !== "ACTIVE")
       throw new ConflictException("The person with this name is inactive. Ask your administrator to review the person record.");
-    const existing = await tx.platformPerson.findFirst({
-      where: { tenantId, personId: matches[0]!.person_id },
+    const existing = await tx.platformUserAccount.findFirst({
+      where: {
+        userId: matches[0]!.user_id,
+        platformtenantaccessByUserId: { some: { tenantId, accessStatus: "ACTIVE" } },
+      },
     });
     if (!existing) throw new NotFoundException();
     return existing;
@@ -124,14 +132,20 @@ async function personForFamilyName(
   const grandfatherName = parts.slice(2).join(" ") || null;
   if (givenName.length > 200 || (fatherName?.length ?? 0) > 200 || (grandfatherName?.length ?? 0) > 200)
     throw new BadRequestException("Keep each part of the person's name within 200 characters.");
-  const person = await tx.platformPerson.create({
+  const person = await tx.platformUserAccount.create({
     data: {
-      tenantId,
       givenName,
       fatherName,
       grandfatherName,
-      displayName: normalized,
-      status: "ACTIVE",
+      accountStatus: "ACTIVE",
+    },
+  });
+  await tx.platformTenantAccess.create({
+    data: {
+      tenantId,
+      userId: person.userId,
+      accessStatus: "ACTIVE",
+      grantedByUserId: actor,
     },
   });
   await tx.auditAuditEvent.create({
@@ -141,7 +155,7 @@ async function personForFamilyName(
       effectiveActorUserId: actor,
       domain: "SHARED",
       resourceType: "PERSON",
-      resourceId: person.personId,
+      resourceId: person.userId,
       action: "PERSON_CREATED",
       correlationId: randomUUID(),
       contextJson: { source: "EDIR_FAMILY_RELATIONSHIP" },
@@ -214,8 +228,8 @@ export class EdirFamilyService {
             edirMembershipId: membership,
             status: { in: ["ACTIVE", "SUSPENDED"] },
           },
-          distinct: ["relatedPersonId"],
-          select: { relatedPersonId: true },
+          distinct: ["relatedUserId"],
+          select: { relatedUserId: true },
         });
         const relationships = rows.slice(0, parsed.data.limit).map(dto);
         return {
@@ -299,27 +313,38 @@ export class EdirFamilyService {
           membership,
           true,
         );
+        if (parsed.data.relationshipType.startsWith("CUSTOM_SUPPORT:")) {
+          const customSupportId = parsed.data.relationshipType.slice("CUSTOM_SUPPORT:".length);
+          if (!currentEdirFinancialAmountSettings(ws.profileJson).customSupportAmounts.some((item) => item.id === customSupportId))
+            throw new BadRequestException("Choose a custom family relationship configured in EDIR Amount settings.");
+        }
         if (ws.status !== "ACTIVE" || owner.currentStatus !== "ACTIVE")
           throw new ConflictException(
             "Membership is not open for family registration.",
           );
         const effectiveFrom = inputDate(parsed.data.effectiveFrom, now);
-        const person = "relatedPersonId" in parsed.data
-          ? await tx.platformPerson.findFirst({ where: { tenantId, personId: parsed.data.relatedPersonId } })
+        const person = "relatedUserId" in parsed.data
+          // The account is global; belonging to this organization is an access row.
+          ? await tx.platformUserAccount.findFirst({
+              where: {
+                userId: parsed.data.relatedUserId,
+                platformtenantaccessByUserId: { some: { tenantId, accessStatus: "ACTIVE" } },
+              },
+            })
           : await personForFamilyName(tx, tenantId, workspace, actor, parsed.data.relatedPersonName, now, context);
         if (!person) throw new NotFoundException();
-        if (person.personId === owner.personId)
+        if (person.userId === owner.userId)
           throw new BadRequestException(
             "A member cannot be related to themselves.",
           );
-        if (person.status !== "ACTIVE")
+        if (person.accountStatus !== "ACTIVE")
           throw new ConflictException("Related person is not active.");
         if (
           await tx.edirRelationship.findFirst({
             where: {
               tenantId,
               edirMembershipId: membership,
-              relatedPersonId: person.personId,
+              relatedUserId: person.userId,
               relationshipType: parsed.data.relationshipType,
               OR: [
                 { effectiveTo: null },
@@ -337,7 +362,7 @@ export class EdirFamilyService {
             tenantId,
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
-            relatedPersonId: person.personId,
+            relatedUserId: person.userId,
             relationshipType: parsed.data.relationshipType,
             effectiveFrom,
             status: "ACTIVE",
@@ -365,7 +390,7 @@ export class EdirFamilyService {
         select: {
           requestId: true,
           edirMembershipId: true,
-          requesterPersonId: true,
+          requesterUserId: true,
           relatedPersonName: true,
           relationshipType: true,
           effectiveFrom: true,
@@ -379,7 +404,7 @@ export class EdirFamilyService {
         requests: requests.map((request) => ({
           requestId: request.requestId,
           membershipId: request.edirMembershipId,
-          requesterPersonId: request.requesterPersonId,
+          requesterUserId: request.requesterUserId,
           relatedPersonName: request.relatedPersonName,
           relationshipType: request.relationshipType,
           effectiveFrom: date(request.effectiveFrom),
@@ -413,13 +438,13 @@ export class EdirFamilyService {
       if (parsed.data.decision === "APPROVED") {
         if (ws.status !== "ACTIVE" || owner.currentStatus !== "ACTIVE") throw new ConflictException("This EDIR membership is not active.");
         const person = await personForFamilyName(tx, tenantId, workspace, actor, request.relatedPersonName, now, context);
-        if (person.personId === owner.personId) throw new BadRequestException("A member cannot be related to themselves.");
-        if (person.status !== "ACTIVE") throw new ConflictException("The proposed family member is not active.");
+        if (person.userId === owner.userId) throw new BadRequestException("A member cannot be related to themselves.");
+        if (person.accountStatus !== "ACTIVE") throw new ConflictException("The proposed family member is not active.");
         if (await tx.edirRelationship.findFirst({
           where: {
             tenantId,
             edirMembershipId: membership,
-            relatedPersonId: person.personId,
+            relatedUserId: person.userId,
             relationshipType: request.relationshipType,
             OR: [{ effectiveTo: null }, { effectiveTo: { gte: request.effectiveFrom } }],
           },
@@ -431,7 +456,7 @@ export class EdirFamilyService {
             tenantId,
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
-            relatedPersonId: person.personId,
+            relatedUserId: person.userId,
             relationshipType: request.relationshipType,
             effectiveFrom: request.effectiveFrom,
             status: "ACTIVE",
@@ -453,6 +478,13 @@ export class EdirFamilyService {
         },
         select: { requestId: true, status: true, reviewedAt: true, reviewNote: true },
       });
+      const householdHead = await tx.platformUserAccount.findFirst({
+        where: { userId: owner.userId },
+        select: { givenName: true, fatherName: true, grandfatherName: true },
+      });
+      const householdHeadName = householdHead
+        ? [householdHead.givenName, householdHead.fatherName, householdHead.grandfatherName].filter(Boolean).join(" ")
+        : null;
       await audit(
         tx,
         tenantId,
@@ -460,6 +492,12 @@ export class EdirFamilyService {
         "EDIR_FAMILY_RELATIONSHIP_REQUEST",
         requestId,
         parsed.data.decision === "APPROVED" ? "EDIR_FAMILY_REQUEST_APPROVED" : "EDIR_FAMILY_REQUEST_REJECTED",
+        {
+          "Household head": householdHeadName,
+          "Member index": owner.memberNumber,
+          "Requested family member": request.relatedPersonName,
+          Relationship: request.relationshipType,
+        },
       );
       return { requestId: updated.requestId, status: updated.status, reviewedAt: updated.reviewedAt?.toISOString() ?? null, reviewNote: updated.reviewNote };
     });
@@ -487,18 +525,20 @@ export class EdirFamilyService {
           select: fields,
         });
         if (!row) throw new NotFoundException();
+        if (row.lifeStatus === "DECEASED" && parsed.data.status === "ALIVE")
+          throw new ConflictException("A deceased family member cannot be marked alive again.");
         if (row.status === "ENDED" || row.effectiveTo)
           throw new ConflictException("An ended relationship cannot change status. Extend it to create a new period.");
-        if (row.status === parsed.data.status)
-          throw new ConflictException(`Relationship is already ${parsed.data.status.toLowerCase()}.`);
-        await transition(
-          tx, tenantId, workspace, actor, row,
-          parsed.data.status === "SUSPENDED" ? "EDIR_FAMILY_SUSPENDED" : "EDIR_FAMILY_REACTIVATED",
-        );
+        if (row.lifeStatus === parsed.data.status)
+          throw new ConflictException(`Family member is already ${parsed.data.status.toLowerCase()}.`);
         const updated = await tx.edirRelationship.update({
           where: { edirRelationshipId: relationship },
-          data: { status: parsed.data.status },
+          data: { lifeStatus: parsed.data.status },
           select: fields,
+        });
+        await audit(tx, tenantId, actor, "EDIR_FAMILY_RELATIONSHIP", relationship, "EDIR_FAMILY_LIFE_STATUS_UPDATED", {
+          before: { "Life status": row.lifeStatus },
+          after: { "Life status": updated.lifeStatus },
         });
         return dto(updated);
       },

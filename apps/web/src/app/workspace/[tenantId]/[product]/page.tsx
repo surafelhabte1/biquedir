@@ -1,12 +1,10 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import {
-  hasContextChoice, destinationSwitchLabel,
   readTenantContext,
   readMemberPortalDashboard,
-  readWorkspaceResolution,
+  readCurrentEqubCycle,
   productPath,
-  workspaceSwitchTarget,
 } from "../../../../lib/workspace";
 import {
   AccessDenied,
@@ -44,31 +42,43 @@ export default async function ProductLanding({
     const extra = product === "equb" && typeof cycle === "string" ? `&cycle=${encodeURIComponent(cycle)}` : "";
     redirect(`${productPath(result.value.tenantId, product === "edir" ? "EDIR" : "EQUB")}?${queryKey}=${encodeURIComponent(result.value.workspaceId)}${extra}`);
   }
-  const discovery = await readWorkspaceResolution(cookie);
-  if (discovery.kind === "unauthenticated") redirect("/login");
-  if (discovery.kind === "denied") return <AccessDenied />;
-  if (discovery.kind === "unavailable") return <ServiceUnavailable />;
-  const memberDashboard = result.value.audience === "MEMBER"
-    ? await readMemberPortalDashboard(cookie, result.value.tenantId, product === "edir" ? "EDIR" : "EQUB")
+  // Single-cycle landing: drop straight into the one current cycle instead of a list.
+  // Officers land on Setup while it is still a draft, otherwise its overview; members watch savings.
+  const equbWorkspaceId = requestedWorkspaceId ?? result.value.workspaceId;
+  if (product === "equb" && equbWorkspaceId && typeof cycle !== "string") {
+    const current = await readCurrentEqubCycle(cookie, result.value.tenantId, equbWorkspaceId);
+    if (current) {
+      const isMember = result.value.audience === "MEMBER";
+      // Status decides: a READY cycle is still being set up → Setup; once activated → the cycle.
+      const inSetup = current.lifecycleStatus === "READY";
+      const view = isMember ? "savings" : inSetup ? "configuration" : "cycles";
+      redirect(`${productPath(result.value.tenantId, "EQUB")}/${view}?equb=${encodeURIComponent(equbWorkspaceId)}&cycle=${encodeURIComponent(current.equbCycleId)}`);
+    }
+  }
+  const isEdirMember = result.value.audience === "MEMBER" && product === "edir";
+  const memberDashboard = isEdirMember
+    ? await readMemberPortalDashboard(cookie, result.value.tenantId, "EDIR")
     : null;
   if (memberDashboard?.kind === "unauthenticated") redirect("/login");
   if (memberDashboard?.kind === "denied") return <AccessDenied />;
   if (memberDashboard?.kind === "unavailable") return <ServiceUnavailable message="Your member dashboard is currently unavailable. Please try again shortly." />;
+  const equbView = product === "equb" && result.value.audience === "MEMBER" ? "savings" as const : undefined;
   return (
     <ContextLanding
       title={result.value.product}
-      tenantName={result.value.audience === "MEMBER" && memberDashboard?.kind === "ok"
+      tenantName={isEdirMember && memberDashboard?.kind === "ok"
         ? memberDashboard.value.memberName || memberDashboard.value.personName
         : result.value.workspaceName ?? result.value.tenantName}
       tenantId={result.value.tenantId}
       audience={result.value.audience}
+      tenantRole={result.value.role}
+      membershipRole={result.value.membershipRole}
       workspaceId={result.value.workspaceId ?? requestedWorkspaceId}
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
-      canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
-      switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
-      switchTo={discovery.kind === "ok" ? workspaceSwitchTarget(discovery.value, product === "edir" ? "EDIR" : "EQUB") : undefined}
+      equbView={equbView}
+      memberUserId={result.value.audience === "MEMBER" ? result.value.userId : undefined}
     >
-      {memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} /> : product === "edir" ? (
+      {memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} tenantId={result.value.tenantId} /> : product === "edir" ? (
         <EdirOverview
           tenantId={result.value.tenantId}
           cookie={cookie}

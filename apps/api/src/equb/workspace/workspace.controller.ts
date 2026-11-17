@@ -5,14 +5,17 @@ import {
   Get,
   Header,
   Param,
+  Patch,
   Post,
   Put,
   Query,
   Req,
+  Sse,
 } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 import { EqubWorkspaceService } from "./workspace.service.js";
+import { drawStream, emitDrawEvent, type DrawEvent } from "./draw-events.js";
 type Request = { headers: IncomingHttpHeaders };
 @Controller("api/equb/tenants/:tenantId/workspaces")
 export class EqubWorkspaceController {
@@ -36,6 +39,11 @@ export class EqubWorkspaceController {
   ) {
     return this.service.read(fromNodeHeaders(r.headers), t, w);
   }
+  @Get(":workspaceId/audit-events")
+  @Header("Cache-Control", "no-store")
+  auditEvents(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string) {
+    return this.service.auditEvents(fromNodeHeaders(r.headers), t, w);
+  }
   @Get(":workspaceId/templates")
   @Header("Cache-Control", "no-store")
   templates(
@@ -55,6 +63,33 @@ export class EqubWorkspaceController {
     @Body() b: unknown,
   ) {
     return this.service.createTemplate(fromNodeHeaders(r.headers), t, w, b);
+  }
+  @Get(":workspaceId/current-cycle")
+  @Header("Cache-Control", "no-store")
+  currentCycle(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+  ) {
+    return this.service.currentCycle(fromNodeHeaders(r.headers), t, w);
+  }
+  @Get(":workspaceId/cycle-requests")
+  @Header("Cache-Control", "no-store")
+  cycleRequests(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+  ) {
+    return this.service.cycleRequests(fromNodeHeaders(r.headers), t, w);
+  }
+  @Post(":workspaceId/cycle-requests")
+  @Header("Cache-Control", "no-store")
+  requestNewCycle(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+  ) {
+    return this.service.requestNewCycle(fromNodeHeaders(r.headers), t, w);
   }
   @Get(":workspaceId/cycles")
   @Header("Cache-Control", "no-store")
@@ -106,17 +141,6 @@ export class EqubWorkspaceController {
     @Body() b: unknown,
   ) {
     return this.service.configure(fromNodeHeaders(r.headers), t, w, c, b);
-  }
-  @Post(":workspaceId/cycles/:cycleId/ready")
-  @Header("Cache-Control", "no-store")
-  ready(
-    @Req() r: Request,
-    @Param("tenantId") t: string,
-    @Param("workspaceId") w: string,
-    @Param("cycleId") c: string,
-    @Body() b: unknown,
-  ) {
-    return this.service.ready(fromNodeHeaders(r.headers), t, w, c, b);
   }
   @Get(":workspaceId/cycles/:cycleId/participants")
   @Header("Cache-Control", "no-store")
@@ -191,6 +215,41 @@ export class EqubWorkspaceController {
   ) {
     return this.service.updateParticipantPosition(fromNodeHeaders(r.headers), t, w, c, p, b);
   }
+  @Put(":workspaceId/cycles/:cycleId/participants/:participationId/positions")
+  @Header("Cache-Control", "no-store")
+  setPositionCount(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.setPositionCount(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
+  @Put(":workspaceId/cycles/:cycleId/participants/:participationId/reactivate")
+  @Header("Cache-Control", "no-store")
+  reactivateParticipant(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+  ) {
+    return this.service.reactivateParticipant(fromNodeHeaders(r.headers), t, w, c, p);
+  }
+  @Put(":workspaceId/cycles/:cycleId/participants/:participationId/shares")
+  @Header("Cache-Control", "no-store")
+  setPositionShares(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.setPositionShares(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
   @Put(":workspaceId/cycles/:cycleId/participants/:participationId/profile")
   @Header("Cache-Control", "no-store")
   updateParticipantProfile(
@@ -237,9 +296,9 @@ export class EqubWorkspaceController {
   ) {
     return this.service.updateParticipantFraction(fromNodeHeaders(r.headers), t, w, c, p, b);
   }
-  @Post(":workspaceId/cycles/:cycleId/participants/:participationId/co-participants")
+  @Post(":workspaceId/cycles/:cycleId/participants/:participationId/share-holders")
   @Header("Cache-Control", "no-store")
-  addCoParticipant(
+  addShareHolder(
     @Req() r: Request,
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
@@ -247,19 +306,19 @@ export class EqubWorkspaceController {
     @Param("participationId") p: string,
     @Body() b: unknown,
   ) {
-    return this.service.addCoParticipant(fromNodeHeaders(r.headers), t, w, c, p, b);
+    return this.service.addShareHolder(fromNodeHeaders(r.headers), t, w, c, p, b);
   }
-  @Delete(":workspaceId/cycles/:cycleId/participants/:participationId/co-participants/:coParticipationId")
+  @Delete(":workspaceId/cycles/:cycleId/participants/:participationId/share-holders/:shareHolderId")
   @Header("Cache-Control", "no-store")
-  removeCoParticipant(
+  removeShareHolder(
     @Req() r: Request,
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
     @Param("participationId") p: string,
-    @Param("coParticipationId") cp: string,
+    @Param("shareHolderId") cp: string,
   ) {
-    return this.service.removeCoParticipant(fromNodeHeaders(r.headers), t, w, c, p, cp);
+    return this.service.removeShareHolder(fromNodeHeaders(r.headers), t, w, c, p, cp);
   }
   @Get(":workspaceId/cycles/:cycleId/activation-readiness")
   @Header("Cache-Control", "no-store")
@@ -287,7 +346,27 @@ export class EqubWorkspaceController {
   ) {
     return this.service.activate(fromNodeHeaders(r.headers), t, w, c, b);
   }
-  
+  @Get(":workspaceId/cycles/:cycleId/closeout")
+  @Header("Cache-Control", "no-store")
+  closeout(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.closeout(fromNodeHeaders(r.headers), t, w, c);
+  }
+  @Post(":workspaceId/cycles/:cycleId/finish")
+  @Header("Cache-Control", "no-store")
+  finish(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.finish(fromNodeHeaders(r.headers), t, w, c);
+  }
+
   // Payout endpoints
   @Get(":workspaceId/cycles/:cycleId/payouts/current")
   @Header("Cache-Control", "no-store")
@@ -319,20 +398,53 @@ export class EqubWorkspaceController {
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
+    @Query("round") round?: string,
   ) {
-    return this.service.eligiblePositions(fromNodeHeaders(r.headers), t, w, c);
+    return this.service.eligiblePositions(fromNodeHeaders(r.headers), t, w, c, round ? Number(round) : undefined);
   }
   
   @Post(":workspaceId/cycles/:cycleId/payouts/select-winner")
   @Header("Cache-Control", "no-store")
-  selectWinner(
+  async selectWinner(
     @Req() r: Request,
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
     @Body() b: unknown,
   ) {
-    return this.service.selectWinner(fromNodeHeaders(r.headers), t, w, c, b);
+    const result = await this.service.selectWinner(fromNodeHeaders(r.headers), t, w, c, b);
+    const body = b as { positionNumber?: number; memberId?: string; round?: number };
+    if (result && body.positionNumber) {
+      emitDrawEvent(t, w, {
+        kind: "confirmed",
+        cycleId: c,
+        round: body.round ?? 0,
+        positionNumber: body.positionNumber,
+        memberName: (result as any).winner?.memberName ?? "",
+      });
+    }
+    return result;
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/payouts/draw-broadcast")
+  @Header("Cache-Control", "no-store")
+  drawBroadcast(
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: { event: DrawEvent },
+  ) {
+    emitDrawEvent(t, w, { ...b.event, cycleId: c });
+    return { ok: true };
+  }
+
+  @Sse(":workspaceId/cycles/:cycleId/payouts/draw-stream")
+  drawStream(
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return drawStream(t, w, c);
   }
   
   @Post(":workspaceId/cycles/:cycleId/payouts/authorize")
@@ -413,8 +525,9 @@ export class EqubWorkspaceController {
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
+    @Query("round") round?: string,
   ) {
-    return this.service.getAvailablePositions(fromNodeHeaders(r.headers), t, w, c);
+    return this.service.getAvailablePositions(fromNodeHeaders(r.headers), t, w, c, round);
   }
 
   @Get(":workspaceId/cycles/:cycleId/turn-transfers")
@@ -426,6 +539,46 @@ export class EqubWorkspaceController {
     @Param("cycleId") c: string,
   ) {
     return this.service.getTurnTransfers(fromNodeHeaders(r.headers), t, w, c);
+  }
+
+  // ============================================================================
+  // BUY REQUEST ENDPOINTS
+  // ============================================================================
+
+  @Get(":workspaceId/cycles/:cycleId/payouts/buy-requests")
+  @Header("Cache-Control", "no-store")
+  listBuyRequests(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Query("round") round?: string,
+  ) {
+    return this.service.listBuyRequests(fromNodeHeaders(r.headers), t, w, c, round ? Number(round) : undefined);
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/payouts/buy-requests")
+  @Header("Cache-Control", "no-store")
+  registerBuyRequest(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.registerBuyRequest(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+
+  @Post(":workspaceId/cycles/:cycleId/payouts/buy-requests/:requestId/cancel")
+  @Header("Cache-Control", "no-store")
+  cancelBuyRequest(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("requestId") requestId: string,
+  ) {
+    return this.service.cancelBuyRequest(fromNodeHeaders(r.headers), t, w, c, requestId);
   }
 
   // ============================================================================
@@ -507,5 +660,30 @@ export class EqubWorkspaceController {
       fromNodeHeaders(request.headers), tenantId, workspaceId, cycleId,
       expenseId,
     );
+  }
+
+  // ============================================================================
+  // WORKSPACE SETTINGS ENDPOINTS
+  // ============================================================================
+
+  @Get(":workspaceId/financial-amount-settings")
+  @Header("Cache-Control", "no-store")
+  getFinancialAmountSettings(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string) {
+    return this.service.getFinancialAmountSettings(fromNodeHeaders(r.headers), t, w);
+  }
+  @Patch(":workspaceId/financial-amount-settings")
+  @Header("Cache-Control", "no-store")
+  saveFinancialAmountSettings(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {
+    return this.service.saveFinancialAmountSettings(fromNodeHeaders(r.headers), t, w, b);
+  }
+  @Delete(":workspaceId/financial-amount-settings/custom/:group/:customId")
+  @Header("Cache-Control", "no-store")
+  deleteFinancialCustomAmount(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Param("group") g: string, @Param("customId") cid: string) {
+    return this.service.deleteFinancialCustomAmount(fromNodeHeaders(r.headers), t, w, g, cid);
+  }
+  @Patch(":workspaceId/profile")
+  @Header("Cache-Control", "no-store")
+  updateWorkspaceProfile(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string, @Body() b: unknown) {
+    return this.service.updateWorkspaceProfile(fromNodeHeaders(r.headers), t, w, b);
   }
 }

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -19,6 +20,9 @@ import { EdirBylawService } from "../bylaws/bylaw.service.js";
 import { EdirCustomSettingsService } from "../settings/custom-settings.service.js";
 import { EdirContributionService } from "../contributions/contribution.service.js";
 import { EdirGovernanceService } from "../governance/governance.service.js";
+import { EdirBenefitService } from "../benefits/benefit.service.js";
+import { EdirFinancialRegisterService } from "../finance/financial-register.service.js";
+import { EdirFinancialAmountSettingsService } from "../settings/financial-amount-settings.service.js";
 type Request = { headers: IncomingHttpHeaders };
 @Controller("api/edir/tenants/:tenantId/workspaces")
 export class EdirController {
@@ -29,6 +33,69 @@ export class EdirController {
   private readonly settings = new EdirCustomSettingsService();
   private readonly contributions = new EdirContributionService();
   private readonly governance = new EdirGovernanceService();
+  private readonly benefits = new EdirBenefitService();
+  private readonly financialRegister = new EdirFinancialRegisterService();
+  private readonly financialAmountSettings = new EdirFinancialAmountSettingsService();
+  @Get(":workspaceId/financial-amount-settings")
+  @Header("Cache-Control", "no-store")
+  financialAmountSettingsGet(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.financialAmountSettings.get(fromNodeHeaders(req.headers), tenant, workspace);
+  }
+  @Patch(":workspaceId/financial-amount-settings")
+  @Header("Cache-Control", "no-store")
+  financialAmountSettingsSave(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.financialAmountSettings.save(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Delete(":workspaceId/financial-amount-settings/custom/:group/:customId")
+  @Header("Cache-Control", "no-store")
+  financialAmountCustomTypeDelete(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("group") group: string, @Param("customId") customId: string) {
+    return this.financialAmountSettings.deleteCustom(fromNodeHeaders(req.headers), tenant, workspace, group, customId);
+  }
+  @Get(":workspaceId/dashboard")
+  @Header("Cache-Control", "no-store")
+  dashboard(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.workspaces.dashboard(fromNodeHeaders(req.headers), tenant, workspace);
+  }
+  @Get(":workspaceId/benefit-members")
+  @Header("Cache-Control", "no-store")
+  benefitMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Query() query: unknown) {
+    return this.benefits.searchMembers(fromNodeHeaders(req.headers), tenant, workspace, query);
+  }
+  @Get(":workspaceId/audit-events")
+  @Header("Cache-Control", "no-store")
+  auditEvents(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.workspaces.auditEvents(fromNodeHeaders(req.headers), tenant, workspace);
+  }
+  @Get(":workspaceId/benefits")
+  @Header("Cache-Control", "no-store")
+  benefitsList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.benefits.list(fromNodeHeaders(req.headers), tenant, workspace);
+  }
+  @Post(":workspaceId/death-events")
+  @Header("Cache-Control", "no-store")
+  reportDeathEvent(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.benefits.report(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Post(":workspaceId/death-events/:eventId/support")
+  @Header("Cache-Control", "no-store")
+  deathEventSupport(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
+    return this.benefits.support(fromNodeHeaders(req.headers), tenant, workspace, eventId, body);
+  }
+  @Post(":workspaceId/death-events/:eventId/assistance")
+  @Header("Cache-Control", "no-store")
+  deathEventAssistance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
+    return this.benefits.assignAssistance(fromNodeHeaders(req.headers), tenant, workspace, eventId, body);
+  }
+  @Patch(":workspaceId/benefit-cases/:caseId/decision")
+  @Header("Cache-Control", "no-store")
+  benefitDecision(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("caseId") caseId: string, @Body() body: unknown) {
+    return this.benefits.decide(fromNodeHeaders(req.headers), tenant, workspace, caseId, body);
+  }
+  @Post(":workspaceId/benefit-cases/:caseId/fulfillments")
+  @Header("Cache-Control", "no-store")
+  benefitFulfillment(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("caseId") caseId: string, @Body() body: unknown) {
+    return this.benefits.fulfill(fromNodeHeaders(req.headers), tenant, workspace, caseId, body);
+  }
   @Get(":workspaceId/meetings")
   @Header("Cache-Control", "no-store")
   meetings(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
@@ -48,6 +115,11 @@ export class EdirController {
   @Header("Cache-Control", "no-store")
   meetingAttendance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {
     return this.governance.recordAttendance(fromNodeHeaders(req.headers), tenant, workspace, meetingId, body);
+  }
+  @Patch(":workspaceId/meetings/:meetingId/close")
+  @Header("Cache-Control", "no-store")
+  closeMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string) {
+    return this.governance.closeMeeting(fromNodeHeaders(req.headers), tenant, workspace, meetingId);
   }
   @Get(":workspaceId/governance")
   @Header("Cache-Control", "no-store")
@@ -79,6 +151,17 @@ export class EdirController {
   contributionList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
     return this.contributions.list(fromNodeHeaders(req.headers), tenant, workspace);
   }
+  @Get(":workspaceId/financial-register/:direction")
+  @Header("Cache-Control", "no-store")
+  financialRegisterList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("direction") direction: string) {
+    if (direction !== "income" && direction !== "expenses") throw new BadRequestException();
+    return this.financialRegister.list(fromNodeHeaders(req.headers), tenant, workspace, direction === "income" ? "INCOME" : "EXPENSE");
+  }
+  @Post(":workspaceId/financial-register")
+  @Header("Cache-Control", "no-store")
+  financialRegisterCreate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.financialRegister.create(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
   @Post(":workspaceId/contribution-schedule")
   @Header("Cache-Control", "no-store")
   contributionSchedule(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
@@ -104,10 +187,20 @@ export class EdirController {
   customSettingsList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
     return this.settings.list(fromNodeHeaders(req.headers), tenant, workspace);
   }
+  @Get(":workspaceId/custom-settings/:settingId/versions")
+  @Header("Cache-Control", "no-store")
+  customSettingVersions(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("settingId") settingId: string) {
+    return this.settings.history(fromNodeHeaders(req.headers), tenant, workspace, settingId);
+  }
   @Post(":workspaceId/custom-settings")
   @Header("Cache-Control", "no-store")
   customSettingsCreate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.settings.create(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Post(":workspaceId/custom-settings/import")
+  @Header("Cache-Control", "no-store")
+  customSettingsImport(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.settings.import(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
   @Patch(":workspaceId/custom-settings/:settingId")
   @Header("Cache-Control", "no-store")
@@ -225,21 +318,6 @@ export class EdirController {
   ) {
     return this.workspaces.create(fromNodeHeaders(req.headers), tenant, body);
   }
-  @Post(":workspaceId/rules")
-  @Header("Cache-Control", "no-store")
-  configure(
-    @Req() req: Request,
-    @Param("tenantId") tenant: string,
-    @Param("workspaceId") workspace: string,
-    @Body() body: unknown,
-  ) {
-    return this.workspaces.configure(
-      fromNodeHeaders(req.headers),
-      tenant,
-      workspace,
-      body,
-    );
-  }
   @Get(":workspaceId/memberships")
   @Header("Cache-Control", "no-store")
   memberships(
@@ -312,6 +390,19 @@ export class EdirController {
       workspace,
       membership,
       body,
+    );
+  }
+  @Patch(":workspaceId/memberships/:membershipId/household-head/status")
+  @Header("Cache-Control", "no-store")
+  householdHeadLifeStatus(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Body() body: unknown,
+  ) {
+    return this.members.updateHouseholdHeadLifeStatus(
+      fromNodeHeaders(req.headers), tenant, workspace, membership, body,
     );
   }
   @Delete(":workspaceId/memberships/:membershipId")

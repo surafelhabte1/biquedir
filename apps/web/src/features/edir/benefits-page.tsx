@@ -1,0 +1,266 @@
+"use client";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { Button } from "../../components/ui/button";
+import { Field } from "../../components/ui/field";
+import { Dialog } from "../../components/ui/dialog";
+import { Input } from "../../components/ui/input";
+import { Select } from "../../components/ui/select";
+import { DataTable } from "../../components/ui/table";
+import { Pagination } from "../../components/ui/pagination";
+import { DirectoryToolbar } from "../../components/ui/directory";
+import { validationMessage } from "../../components/ui/forms";
+import { EvidenceUpload } from "../../components/ui/evidence-upload";
+import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { evidenceHint, isTransfer, paymentMethodOptions } from "../../lib/payment-methods";
+import { manageEdirBenefits } from "./benefits-actions";
+import { PaymentHistory } from "./payment-history";
+
+type PersonChoice = { userId: string; name: string; relationship: string; reviewed?: boolean };
+type Membership = { membershipId: string; memberNumber: string; memberName: string; workspaceName: string; people: PersonChoice[] };
+type EventRow = { eventId: string; membershipId: string | null; memberNumber: string; memberName?: string; workspaceName?: string; subjectName: string; dateOfDeath: string | null; description?: string | null; reportedAt: string; status: string };
+type BenefitCase = { caseId: string; eventId: string | null; membershipId: string; memberNumber: string; memberName?: string; workspaceName?: string; subjectName: string; relationship?: string; benefitType: string; eligibilityStatus: string; status: string; openedAt: string; paidAmount?: string; remainingAmount?: string; approval: { decision: string; amount: string | null; currency: string; note?: string | null } | null; fulfillments: { type: string; amount: string | null; currency: string; date: string | null; status: string; reference: string | null; paymentMethod?: string; evidence?: { fileId: string; filename: string; mediaType: string } | null }[] };
+type EventAssistance = { eventId: string; assignmentId: string; membershipId: string; memberNumber: string; memberName?: string; workspaceName?: string; subjectName?: string; dateOfDeath?: string | null; activityType: string; assignmentRole?: "COORDINATOR" | "MEMBER"; coordinatorName?: string | null; scheduledDate: string | null; note: string | null; status: string };
+export type BenefitPageData = { memberships: Membership[]; events: EventRow[]; cases: BenefitCase[]; eventAssistance?: EventAssistance[]; amountSettings?: { supportAmounts: Record<string, string>; customSupportAmounts?: { id: string; name: string; amount: string }[] } };
+
+function detailLabel(value: string) {
+  return value.replaceAll("_", " ").toLocaleLowerCase().split(" ").map((word) => word ? word[0]!.toLocaleUpperCase() + word.slice(1) : word).join(" ");
+}
+
+function detailAmount(amount: string, currency: string) {
+  const value = Number(amount);
+  return `${Number.isFinite(value) ? value.toLocaleString("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : amount} ${currency}`;
+}
+
+function defaultActivityDateTime() {
+  const date = new Date(Date.now() + 60 * 60 * 1000);
+  date.setMinutes(Math.ceil(date.getMinutes() / 5) * 5, 0, 0);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function localActivityDateTimeNow() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+export function EdirBenefitsPage({ tenantId, workspaceId, memberView, initial, showOpenCases = false, focusEventId }: { tenantId: string; workspaceId?: string; memberView: boolean; initial: BenefitPageData; showOpenCases?: boolean; focusEventId?: string }) {
+  const [data, setData] = useState(initial);
+  const [selectedMemberKey, setSelectedMemberKey] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"report" | "support" | "obligation" | null>(null);
+  const [membershipId, setMembershipId] = useState(initial.memberships[0]?.membershipId ?? "");
+  const [subjectUserId, setSubjectUserId] = useState(initial.memberships[0]?.people[0]?.userId ?? "");
+  const [dateOfDeath, setDateOfDeath] = useState("");
+  const [description, setDescription] = useState("");
+  const [supportNote, setSupportNote] = useState("");
+  const [supportPaymentAmount, setSupportPaymentAmount] = useState("");
+  const [supportPaymentMethod, setSupportPaymentMethod] = useState("CASH");
+  const [supportReference, setSupportReference] = useState("");
+  const [supportEvidenceFileId, setSupportEvidenceFileId] = useState<string>();
+  const [activityType, setActivityType] = useState("COOKING");
+  const [activityDate, setActivityDate] = useState(defaultActivityDateTime);
+  const [activityNote, setActivityNote] = useState("");
+  const [selectedObligationMembers, setSelectedObligationMembers] = useState<Set<string>>(new Set());
+  const [activityRoles, setActivityRoles] = useState<Record<string, "COORDINATOR" | "MEMBER">>({});
+  const [memberSearch, setMemberSearch] = useState("");
+  const [memberSelectionPage, setMemberSelectionPage] = useState(1);
+  const [memberMatches, setMemberMatches] = useState(initial.memberships.slice(0, 5));
+  const [memberMatchCount, setMemberMatchCount] = useState(initial.memberships.length);
+  const [memberSearchLoading, setMemberSearchLoading] = useState(false);
+  const [memberSearchError, setMemberSearchError] = useState("");
+  const [eventSearch, setEventSearch] = useState("");
+  const [eventFilter, setEventFilter] = useState("ALL");
+  const [error, setError] = useState("");
+  const [busy, startTransition] = useTransition();
+  const selectedMembership = data.memberships.find((item) => item.membershipId === membershipId);
+  const eventGroups = Array.from(data.events.reduce((groups, event) => {
+    const key = event.membershipId ?? event.eventId;
+    const group = groups.get(key) ?? { key, membershipId: event.membershipId, memberNumber: event.memberNumber, memberName: event.memberName ?? event.workspaceName ?? "EDIR member", events: [] as EventRow[] };
+    group.events.push(event);
+    groups.set(key, group);
+    return groups;
+  }, new Map<string, { key: string; membershipId: string | null; memberNumber: string; memberName: string; events: EventRow[] }>() ).values());
+  const selectedGroup = eventGroups.find((group) => group.key === selectedMemberKey) ?? null;
+  const people = selectedMembership?.people ?? [];
+  useEffect(() => {
+    if (!focusEventId) return;
+    const event = initial.events.find((item) => item.eventId === focusEventId);
+    if (!event) return;
+    setSelectedMemberKey(event.membershipId ?? event.eventId);
+    setSelectedEventRowId(event.eventId);
+  // Dashboard links open the matching event detail panel.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusEventId, initial.events]);
+  useEffect(() => {
+    if (memberView || (dialog !== "report" && dialog !== "obligation") || !workspaceId) return;
+    let current = true;
+    const timer = setTimeout(async () => {
+      setMemberSearchLoading(true);
+      setMemberSearchError("");
+      const result = await manageEdirBenefits(tenantId, workspaceId, "benefitMembers", { q: memberSearch, page: memberSelectionPage });
+      if (!current) return;
+      if (result.ok) {
+        const response = result.value as { memberships: Membership[]; total: number };
+        setMemberMatches(response.memberships);
+        setMemberMatchCount(response.total);
+        setData((current) => ({ ...current, memberships: [...current.memberships.filter((member) => !response.memberships.some((match) => match.membershipId === member.membershipId)), ...response.memberships] }));
+        if (dialog === "report" && !memberSearch.trim() && memberSelectionPage === 1 && response.memberships[0]) {
+          setMembershipId(response.memberships[0].membershipId);
+          setSubjectUserId(response.memberships[0].people[0]?.userId ?? "");
+        }
+      } else setMemberSearchError(result.message);
+      setMemberSearchLoading(false);
+    }, 250);
+    return () => { current = false; clearTimeout(timer); };
+  }, [dialog, memberSearch, memberSelectionPage, memberView, tenantId, workspaceId]);
+  const [eventPage, setEventPage] = useState(1);
+  const [selectedEventRowId, setSelectedEventRowId] = useState<string | null>(null);
+  const [pageSize, setPageSize] = useState(10);
+  const pages = <T,>(items: T[], page: number) => items.slice((page - 1) * pageSize, page * pageSize);
+  const selectedPanelEvent = selectedGroup?.events.find((event) => event.eventId === selectedEventRowId) ?? selectedGroup?.events[0] ?? null;
+  const selectedPanelCases = selectedPanelEvent ? data.cases.filter((item) => item.eventId === selectedPanelEvent.eventId) : [];
+  const affectedRelationship = selectedPanelEvent?.membershipId
+    ? data.memberships.find((item) => item.membershipId === selectedPanelEvent.membershipId)?.people.find((person) => person.name === selectedPanelEvent.subjectName)?.relationship ?? "HEAD_OF_HOUSEHOLD"
+    : "HEAD_OF_HOUSEHOLD";
+  const relationshipCustomSupport = affectedRelationship.startsWith("CUSTOM_SUPPORT:")
+    ? data.amountSettings?.customSupportAmounts?.find((item) => item.id === affectedRelationship.slice("CUSTOM_SUPPORT:".length))
+    : undefined;
+  const configuredSupportAmount = relationshipCustomSupport?.amount ?? data.amountSettings?.supportAmounts[affectedRelationship] ?? "";
+  const relationshipSupportLabel = relationshipCustomSupport?.name ?? detailLabel(affectedRelationship);
+  const hasAnyConfiguredSupportAmount = Number(configuredSupportAmount) > 0;
+  const selectedPanelAssistance = selectedPanelEvent ? (data.eventAssistance ?? []).filter((item) => item.eventId === selectedPanelEvent.eventId) : [];
+  const selectedSupportCase = selectedPanelCases.find((item) => item.approval?.decision === "APPROVED");
+  const supportTotalAmount = selectedSupportCase?.approval?.amount ?? configuredSupportAmount;
+  const supportPaidAmount = Number(selectedSupportCase?.paidAmount ?? selectedSupportCase?.fulfillments.reduce((total, payment) => total + Number(payment.amount ?? 0), 0) ?? 0);
+  const supportRemainingAmount = Math.max(0, Number(selectedSupportCase?.remainingAmount ?? (Number(supportTotalAmount || 0) - supportPaidAmount)));
+  const supportAlreadyRecorded = supportRemainingAmount <= 0;
+  const assignableMembers = memberMatches.filter((item) => item.membershipId !== selectedPanelEvent?.membershipId);
+  const filteredEventGroups = eventGroups.filter((group) => {
+    const matchesSearch = `${group.memberName} ${group.memberNumber} ${group.events.map((event) => `${event.subjectName} ${event.description ?? ""}`).join(" ")}`.toLocaleLowerCase().includes(eventSearch.trim().toLocaleLowerCase());
+    const matchesFilter = eventFilter === "ALL" || (eventFilter === "MULTIPLE" ? group.events.length > 1 : group.events.length === 1);
+    return matchesSearch && matchesFilter;
+  });
+  const filteredOpenCases = data.cases.filter((item) => item.status === "OPEN" && `${item.memberName ?? ""} ${item.workspaceName ?? ""} ${item.memberNumber} ${item.subjectName} ${item.benefitType}`.toLocaleLowerCase().includes(eventSearch.trim().toLocaleLowerCase()) && (eventFilter === "ALL" || item.benefitType === eventFilter));
+  const eventFilterOptions = showOpenCases
+    ? [...new Set(data.cases.filter((item) => item.status === "OPEN").map((item) => item.benefitType))].sort()
+    : ["ONE", "MULTIPLE"];
+  const refresh = () => window.location.reload();
+  function submitReport(event: FormEvent) {
+    event.preventDefault(); setError("");
+    const parsed = EdirValidation.BenefitDeathEventCreate.safeParse({ membershipId, subjectUserId, dateOfDeath, description });
+    if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
+    startTransition(async () => {
+      const result = workspaceId ? await manageEdirBenefits(tenantId, workspaceId, "reportDeathEvent", parsed.data) : { ok: false as const, message: "Choose an EDIR workspace." };
+      if (!result.ok) { setError(result.message); return; }
+      const created = result.value as { eventId: string; caseId: string; status: string };
+      const household = [...memberMatches, ...data.memberships].find((item) => item.membershipId === membershipId);
+      const affectedPerson = household?.people.find((person) => person.userId === subjectUserId);
+      const reportedAt = new Date().toISOString();
+      const newEvent: EventRow = { eventId: created.eventId, membershipId, memberNumber: household?.memberNumber ?? "-", memberName: household?.memberName, workspaceName: household?.workspaceName, subjectName: affectedPerson?.name ?? "EDIR member", dateOfDeath, description: description.trim() || null, reportedAt, status: "REPORTED" };
+      const newCase: BenefitCase = { caseId: created.caseId, eventId: created.eventId, membershipId, memberNumber: newEvent.memberNumber, memberName: household?.memberName, workspaceName: household?.workspaceName, subjectName: newEvent.subjectName, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: created.status, openedAt: reportedAt, approval: null, fulfillments: [] };
+      setData((current) => ({ ...current, events: [newEvent, ...current.events], cases: [newCase, ...current.cases] }));
+      setSelectedMemberKey(membershipId);
+      setSelectedEventRowId(created.eventId);
+      setEventPage(1);
+      setDialog(null); setDateOfDeath(""); setDescription("");
+    });
+  }
+  function submitSupport(event: FormEvent) {
+    event.preventDefault();
+    if (!workspaceId || !selectedPanelEvent) return;
+    setError("");
+    const selectedSupportId = relationshipCustomSupport?.id;
+    const parsed = EdirValidation.BenefitSupportCreate.safeParse({ amount: supportPaymentAmount, ...(selectedSupportId ? { customSupportAmountId: selectedSupportId } : {}), paymentMethod: supportPaymentMethod, externalReference: supportReference, ...(supportEvidenceFileId ? { evidenceFileId: supportEvidenceFileId } : {}), note: supportNote });
+    if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
+    startTransition(async () => {
+      const result = await manageEdirBenefits(tenantId, workspaceId, "benefitSupport", { eventId: selectedPanelEvent.eventId, body: parsed.data });
+      if (!result.ok) { setError(result.message); return; }
+      setDialog(null); setSupportNote(""); setSupportPaymentMethod("CASH"); setSupportReference(""); setSupportEvidenceFileId(undefined); refresh();
+    });
+  }
+  function submitEventAssistance(event: FormEvent) {
+    event.preventDefault();
+    if (!workspaceId || !selectedPanelEvent || !selectedObligationMembers.size) return;
+    const assignments = [...selectedObligationMembers].map((membershipId) => ({ membershipId, role: activityRoles[membershipId] }));
+    setError("");
+    const parsed = EdirValidation.BenefitAssistanceCreate.safeParse({ assignments, activityType, scheduledDate: activityDate ? new Date(activityDate).toISOString() : "", note: activityNote });
+    if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
+    startTransition(async () => {
+      const result = await manageEdirBenefits(tenantId, workspaceId, "benefitAssistance", { eventId: selectedPanelEvent.eventId, body: parsed.data });
+      if (!result.ok) { setError(result.message); return; }
+      setDialog(null); setSelectedObligationMembers(new Set()); setActivityRoles({}); setActivityType("COOKING"); setActivityDate(defaultActivityDateTime()); setActivityNote(""); refresh();
+    });
+  }
+  const onMembershipChange = (value: string) => {
+    setMembershipId(value);
+    const member = [...memberMatches, ...data.memberships].find((item) => item.membershipId === value);
+    setSubjectUserId(member?.people.find((person) => !person.reviewed)?.userId ?? "");
+  };
+
+  return <main className="edir-finance-page">
+    {showOpenCases && <h2 className="edir-open-cases-title">Open benefit cases</h2>}
+    <section className="ui-card edir-events-card">
+      <div className="edir-members-directory-toolbar"><DirectoryToolbar
+        search={eventSearch}
+        onSearchChange={(value) => { setEventSearch(value); setEventPage(1); }}
+        searchPlaceholder={showOpenCases ? "Search by member or person affected" : "Search by member name or number"}
+        filters={[{
+          id: showOpenCases ? "support-type" : "family-event-count",
+          label: showOpenCases ? "Support type" : "Family events",
+          value: eventFilter,
+          onChange: (value) => { setEventFilter(value); setEventPage(1); },
+          allLabel: showOpenCases ? "All support types" : "All event counts",
+          options: eventFilterOptions.map((option) => ({ value: option, label: showOpenCases ? detailLabel(option) : option === "ONE" ? "One event" : "Multiple events" })),
+        }]}
+        idPrefix="edir-events-directory"
+        action={!memberView && <Button disabled={!data.memberships.length} onClick={() => { setError(""); setDescription(""); setMemberSearch(""); setMemberSelectionPage(1); setMemberMatches(initial.memberships.slice(0, 5)); setMemberMatchCount(initial.memberships.length); setDialog("report"); }}>Record member event</Button>}
+      /></div>
+      <section className="edir-finance-section">{showOpenCases ? <><DataTable caption="Open benefit cases"><thead><tr><th>Member</th><th>Member number</th><th>Person affected</th><th>Support type</th><th>Opened</th><th>Status</th></tr></thead><tbody>{pages(filteredOpenCases, eventPage).map((benefitCase) => { const event = benefitCase.eventId ? data.events.find((item) => item.eventId === benefitCase.eventId) : undefined; const key = benefitCase.membershipId ?? event?.membershipId ?? benefitCase.eventId ?? benefitCase.caseId; return <tr key={benefitCase.caseId} aria-selected={selectedPanelEvent?.eventId === benefitCase.eventId} onClick={() => { if (!event) return; setSelectedMemberKey(event.membershipId ?? event.eventId); setSelectedEventRowId(event.eventId); }} onKeyDown={(keyEvent) => { if ((keyEvent.key === "Enter" || keyEvent.key === " ") && event) { keyEvent.preventDefault(); setSelectedMemberKey(event.membershipId ?? event.eventId); setSelectedEventRowId(event.eventId); } }} tabIndex={event ? 0 : undefined} className={event ? "edir-benefit-row" : undefined}><td>{benefitCase.memberName ?? benefitCase.workspaceName ?? "EDIR member"}</td><td>{benefitCase.memberNumber}</td><td>{benefitCase.subjectName}</td><td>{benefitCase.benefitType.replaceAll("_", " ")}</td><td>{new Date(benefitCase.openedAt).toLocaleDateString()}</td><td>{benefitCase.status.replaceAll("_", " ")}</td></tr>; })}{filteredOpenCases.length === 0 && <tr><td colSpan={6}>{eventSearch ? "No open cases match your search." : "No open benefit cases."}</td></tr>}</tbody></DataTable><Pagination currentPage={eventPage} totalPages={Math.max(1, Math.ceil(filteredOpenCases.length / pageSize))} totalItems={filteredOpenCases.length} pageSize={pageSize} onPageChange={setEventPage} onPageSizeChange={(size) => { setPageSize(size); setEventPage(1); }} /></> : <><DataTable caption="EDIR events by member"><thead><tr><th>Member</th><th>Member number</th><th>Family events</th><th>Latest event</th></tr></thead><tbody>{pages(filteredEventGroups, eventPage).map((group) => { const latest = group.events[0]!; return <tr key={group.key} aria-selected={selectedMemberKey === group.key} onClick={() => { setSelectedMemberKey(group.key); setSelectedEventRowId(null); }} onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter" || keyEvent.key === " ") { keyEvent.preventDefault(); setSelectedMemberKey(group.key); setSelectedEventRowId(null); } }} tabIndex={0} className="edir-benefit-row"><td>{group.memberName}</td><td>{group.memberNumber}</td><td>{group.events.length}</td><td>{new Date(latest.reportedAt).toLocaleDateString()}</td></tr>; })}{filteredEventGroups.length === 0 && <tr><td colSpan={4}>{eventSearch ? "No members match your search." : "No death events recorded."}</td></tr>}</tbody></DataTable><Pagination currentPage={eventPage} totalPages={Math.max(1, Math.ceil(filteredEventGroups.length / pageSize))} totalItems={filteredEventGroups.length} pageSize={pageSize} onPageChange={setEventPage} onPageSizeChange={(size) => { setPageSize(size); setEventPage(1); }} /></>}</section>
+    </section>
+    {selectedGroup && <Dialog title={selectedGroup.memberName} description={`${selectedGroup.memberNumber} - ${selectedGroup.events.length} family event${selectedGroup.events.length === 1 ? "" : "s"}`} placement="right" size="wide" onClose={() => { setSelectedMemberKey(null); setSelectedEventRowId(null); }}>
+      {selectedPanelEvent && <>
+        <section className="edir-selected-event-detail">
+          <h3>{selectedPanelEvent.subjectName}</h3>
+          <dl className="ui-config-grid platform-workspace-details">
+            <div><dt>Date of death</dt><dd>{selectedPanelEvent.dateOfDeath ?? "-"}</dd></div>
+            <div><dt>Reported</dt><dd>{new Date(selectedPanelEvent.reportedAt).toLocaleString()}</dd></div>
+            <div className="platform-workspace-detail-description"><dt>Description</dt><dd>{selectedPanelEvent.description || "No description provided."}</dd></div>
+          </dl>
+          <h4>Support cases</h4>
+          {!memberView && <div className="edir-event-action-buttons"><Button disabled={busy || supportAlreadyRecorded || (!selectedSupportCase && !hasAnyConfiguredSupportAmount)} onClick={() => { setError(""); setSupportNote(""); setSupportPaymentAmount((selectedSupportCase ? supportRemainingAmount : Number(configuredSupportAmount)).toString()); setSupportPaymentMethod("CASH"); setSupportReference(""); setSupportEvidenceFileId(undefined); setDialog("support"); }}>{supportAlreadyRecorded ? "Support paid" : selectedSupportCase ? "Record next payment" : "Support"}</Button><Button variant="secondary" onClick={() => { setError(""); setMemberSearch(""); setMemberSelectionPage(1); setMemberMatches(initial.memberships.slice(0, 5)); setMemberMatchCount(initial.memberships.length); setSelectedObligationMembers(new Set()); setActivityRoles({}); setActivityDate(defaultActivityDateTime()); setDialog("obligation"); }}>Assign obligation</Button></div>}
+          {selectedPanelCases.length === 0 ? <p>No support case is linked to this event.</p> : selectedPanelCases.map((item) => <article className="edir-event-support-case-details" key={item.caseId}>
+            <strong>{item.benefitType.replaceAll("_", " ")}</strong>
+            <dl className="ui-config-grid platform-workspace-details">
+              {item.approval?.amount && <div><dt>Approved support</dt><dd>{item.approval.amount} {item.approval.currency}</dd></div>}
+              {item.approval?.amount && <div><dt>Paid to date</dt><dd>{item.paidAmount ?? item.fulfillments.reduce((total, payment) => total + Number(payment.amount ?? 0), 0).toFixed(2)} {item.approval.currency}</dd></div>}
+              {item.approval?.amount && <div><dt>Remaining amount</dt><dd>{item.remainingAmount ?? Math.max(0, Number(item.approval.amount) - Number(item.paidAmount ?? 0)).toFixed(2)} {item.approval.currency}</dd></div>}
+              {item.approval?.note && <div><dt>Support note</dt><dd>{item.approval.note}</dd></div>}
+            </dl>
+            <PaymentHistory tenantId={tenantId} payments={item.fulfillments.map((fulfillment) => ({
+              amount: fulfillment.amount,
+              currency: fulfillment.currency,
+              date: fulfillment.date,
+              method: fulfillment.paymentMethod ?? fulfillment.type,
+              reference: fulfillment.reference,
+              evidence: fulfillment.evidence ? [fulfillment.evidence] : [],
+            }))} />
+          </article>)}
+          {selectedPanelAssistance.length > 0 && <><h4>Assigned activities</h4><DataTable caption="Members assigned to help with this event"><thead><tr><th>Member</th><th>Role</th><th>Activity</th><th>Date and time</th><th>Note</th></tr></thead><tbody>{selectedPanelAssistance.map((item) => <tr key={item.assignmentId}><td>#{item.memberNumber} {item.memberName}</td><td>{item.assignmentRole === "COORDINATOR" ? "Coordinator" : item.coordinatorName ? `Member  -  ${item.coordinatorName}` : "Member"}</td><td>{item.activityType.replaceAll("_", " ").toLowerCase()}</td><td>{item.scheduledDate ? new Date(item.scheduledDate).toLocaleString() : "-"}</td><td>{item.note || "-"}</td></tr>)}</tbody></DataTable></>}
+        </section>
+        <section className="edir-household-events-table">
+          <h4>Family events</h4>
+          <DataTable caption={`${selectedGroup.memberName} family events`}>
+            <thead><tr><th>Person affected</th><th>Date of death</th><th>Reported</th><th>Support cases</th></tr></thead>
+            <tbody>{selectedGroup.events.map((event) => {
+              const linkedCases = data.cases.filter((item) => item.eventId === event.eventId).length;
+              return <tr key={event.eventId} aria-selected={selectedPanelEvent.eventId === event.eventId} tabIndex={0} className="edir-benefit-row" onClick={() => setSelectedEventRowId(event.eventId)} onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter" || keyEvent.key === " ") { keyEvent.preventDefault(); setSelectedEventRowId(event.eventId); } }}>
+                <td>{event.subjectName}</td><td>{event.dateOfDeath ?? "-"}</td><td>{new Date(event.reportedAt).toLocaleDateString()}</td><td>{linkedCases}</td>
+              </tr>;
+            })}</tbody>
+          </DataTable>
+        </section>
+      </>}
+    </Dialog>}
+    {dialog === "report" && <Dialog title={memberView ? "Report a death" : "Record member event"} size="wide" busy={busy} onClose={() => setDialog(null)}><form className="ui-form" onSubmit={submitReport}>{memberView ? <label>EDIR membership<Select required value={membershipId} onChange={(e) => onMembershipChange(e.target.value)}>{data.memberships.map((item) => <option key={item.membershipId} value={item.membershipId}>{item.workspaceName}  -  {item.memberNumber}</option>)}</Select></label> : <section className="edir-event-member-picker"><label htmlFor="edir-event-member-search">Search members</label><Input id="edir-event-member-search" type="search" placeholder="Search by member name or number" value={memberSearch} onChange={(e) => { setMemberSearch(e.target.value); setMemberSelectionPage(1); }} /><DataTable caption="Choose an EDIR member"><thead><tr><th>Member number</th><th>Member name</th></tr></thead><tbody>{memberMatches.map((item) => <tr key={item.membershipId} className="edir-benefit-row" aria-selected={membershipId === item.membershipId} onClick={() => onMembershipChange(item.membershipId)} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onMembershipChange(item.membershipId); } }}><td>{item.memberNumber}</td><td>{item.memberName}</td></tr>)}{memberMatches.length === 0 && <tr><td colSpan={2}>{memberSearchLoading ? "Searching members..." : "No matching members."}</td></tr>}</tbody></DataTable>{memberSearchError && <p role="alert" className="ui-form-error">{memberSearchError}</p>}<Pagination currentPage={memberSelectionPage} totalPages={Math.max(1, Math.ceil(memberMatchCount / 5))} totalItems={memberMatchCount} pageSize={5} pageSizeOptions={[5]} onPageChange={setMemberSelectionPage} onPageSizeChange={() => setMemberSelectionPage(1)} /></section>}<label>Person affected<Select required value={subjectUserId} onChange={(e) => setSubjectUserId(e.target.value)}>{people.map((person) => <option key={person.userId} value={person.userId} disabled={person.reviewed}>{person.name} ({person.relationship.replaceAll("_", " ")}){person.reviewed ? "  -  supported" : ""}</option>)}</Select></label><label>Date of death<Input required type="date" max={new Date().toISOString().slice(0, 10)} value={dateOfDeath} onChange={(e) => setDateOfDeath(e.target.value)} /></label><label>Description (optional)<textarea rows={4} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Add relevant details about the event." /></label><small>{description.length}/2,000 characters</small>{error && <p role="alert" className="ui-form-error">{error}</p>}<div className="ui-dialog-footer"><Button type="button" variant="secondary" onClick={() => setDialog(null)}>Cancel</Button><Button type="submit" disabled={busy || !membershipId || !subjectUserId}>{busy ? "Submitting..." : memberView ? "Submit report" : "Record event and send Tirumba"}</Button></div></form></Dialog>}
+    {dialog === "support" && selectedPanelEvent && <Dialog title={`Record support payment for ${selectedPanelEvent.subjectName}`} description={`Support total ${detailAmount(supportTotalAmount, "ETB")} · Remaining ${detailAmount(supportRemainingAmount.toFixed(2), "ETB")}`} busy={busy} onClose={() => !busy && setDialog(null)}><form className="ui-form" onSubmit={submitSupport}><Field id="edir-support-type" label="Support type"><Input id="edir-support-type" value={`${relationshipSupportLabel} support`} readOnly /></Field><label>Payment amount (ETB)<Input required min="0.01" max={supportRemainingAmount} step="0.01" type="number" value={supportPaymentAmount} onChange={(event) => setSupportPaymentAmount(event.target.value)} /></label><label>Payment method<Select value={supportPaymentMethod} onChange={(e) => { setSupportPaymentMethod(e.target.value); setSupportReference(""); setSupportEvidenceFileId(undefined); }}>{paymentMethodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select></label>{isTransfer(supportPaymentMethod) && <><label>Transaction ID (optional)<Input maxLength={200} value={supportReference} onChange={(e) => setSupportReference(e.target.value)} /></label><EvidenceUpload id="edir-support-evidence" tenantId={tenantId} label="Transaction document" hint={evidenceHint(supportPaymentMethod)} value={supportEvidenceFileId} onChange={(fileId) => setSupportEvidenceFileId(fileId)} disabled={busy} /></>}<label>Note<textarea rows={3} maxLength={1000} value={supportNote} onChange={(e) => setSupportNote(e.target.value)} /></label>{error && <p role="alert" className="ui-form-error">{error}</p>}<div className="ui-dialog-footer"><Button type="button" variant="secondary" onClick={() => setDialog(null)}>Cancel</Button><Button type="submit" disabled={busy || !supportPaymentAmount || supportRemainingAmount <= 0}>{busy ? "Saving..." : "Record payment"}</Button></div></form></Dialog>}
+    {dialog === "obligation" && selectedPanelEvent && <Dialog title="Assign member activities" description={`Choose members to help the household of ${selectedPanelEvent.subjectName}. The affected household is excluded.`} size="wide" className="edir-event-assistance-dialog" busy={busy} onClose={() => !busy && setDialog(null)}><form className="ui-form" onSubmit={submitEventAssistance}><div className="edir-event-assistance-schedule"><label>Activity<Select required value={activityType} onChange={(e) => setActivityType(e.target.value)}><option value="COOKING">Cooking</option><option value="SERVING">Serving</option><option value="CLEANUP">Cleanup</option><option value="TRANSPORT">Transportation</option><option value="SETUP">Setup</option><option value="OTHER">Other</option></Select></label><label>Activity date and time<Input required type="datetime-local" min={localActivityDateTimeNow()} value={activityDate} onChange={(e) => setActivityDate(e.target.value)} /></label></div>{activityType === "OTHER" && <label>Describe activity<Input required maxLength={500} value={activityNote} onChange={(e) => setActivityNote(e.target.value)} /></label>}<div className="edir-event-member-picker"><label htmlFor="event-obligation-search">Search members</label><Input id="event-obligation-search" type="search" placeholder="Search by member name or number" value={memberSearch} onChange={(e) => { setMemberSearch(e.target.value); setMemberSelectionPage(1); }} /><DataTable caption="Select members for event activities"><thead><tr><th>Select</th><th>Member number</th><th>Member name</th><th>Role</th></tr></thead><tbody>{assignableMembers.map((item) => <tr key={item.membershipId}><td><input type="checkbox" aria-label={`Assign ${item.memberName}`} checked={selectedObligationMembers.has(item.membershipId)} onChange={(e) => setSelectedObligationMembers((current) => { const next = new Set(current); if (e.target.checked) next.add(item.membershipId); else next.delete(item.membershipId); return next; })} /></td><td>{item.memberNumber}</td><td>{item.memberName}</td><td><fieldset className="edir-event-role-selector" aria-label={`Role for ${item.memberName}`}><label><input type="radio" name={`activity-role-${item.membershipId}`} value="MEMBER" checked={activityRoles[item.membershipId] === "MEMBER"} onChange={() => setActivityRoles((current) => ({ ...current, [item.membershipId]: "MEMBER" }))} /><span>Member</span></label><label><input type="radio" name={`activity-role-${item.membershipId}`} value="COORDINATOR" checked={activityRoles[item.membershipId] === "COORDINATOR"} onChange={() => setActivityRoles((current) => ({ ...current, [item.membershipId]: "COORDINATOR" }))} /><span>Coordinator</span></label></fieldset></td></tr>)}{assignableMembers.length === 0 && <tr><td colSpan={4}>{memberSearchLoading ? "Searching members..." : "No eligible members found."}</td></tr>}</tbody></DataTable>{memberSearchError && <p role="alert" className="ui-form-error">{memberSearchError}</p>}<Pagination currentPage={memberSelectionPage} totalPages={Math.max(1, Math.ceil(memberMatchCount / 5))} totalItems={memberMatchCount} pageSize={5} pageSizeOptions={[5]} onPageChange={setMemberSelectionPage} onPageSizeChange={() => setMemberSelectionPage(1)} /></div>{activityType !== "OTHER" && <label className="edir-event-assistance-note">Activity note (optional)<textarea rows={4} maxLength={500} value={activityNote} onChange={(e) => setActivityNote(e.target.value)} /></label>}{error && <p role="alert" className="ui-form-error">{error}</p>}<div className="ui-dialog-footer"><Button type="button" variant="secondary" onClick={() => setDialog(null)}>Cancel</Button><Button type="submit" disabled={busy || !selectedObligationMembers.size || Array.from(selectedObligationMembers).some((id) => !activityRoles[id])}>{busy ? "Assigning..." : "Assign activity"}</Button></div></form></Dialog>}
+  </main>;
+}

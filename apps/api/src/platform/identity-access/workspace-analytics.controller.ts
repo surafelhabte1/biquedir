@@ -39,7 +39,7 @@ export class WorkspaceAnalyticsController {
       const stats = await withTenantTransaction(tenant.tenantId, async tx => {
         if (product === "EQUB") {
           const [members] = await tx.$queryRaw<Array<{ c: number }>>`
-            SELECT count(DISTINCT person_id)::int AS c
+            SELECT count(DISTINCT user_id)::int AS c
             FROM equb.cycle_participation
             WHERE tenant_id = ${tenant.tenantId}::uuid AND current_status = 'ACTIVE'`;
           const [contributions] = await tx.$queryRaw<Array<{ total: string }>>`

@@ -32,7 +32,7 @@ export function ConfigurePasswordForm({ phone, token }: { phone: string; token: 
         <PasswordInput id="confirm-password" name="confirmPassword" autoComplete="new-password" required minLength={8} maxLength={128} value={confirmation} disabled={pending} onChange={(event) => setConfirmation(event.target.value)} />
       </Field>
       {error && <Notice tone="error">{error}</Notice>}
-      <Button type="submit" disabled={pending}>{pending ? "Saving password…" : "Save password"}</Button>
+      <Button type="submit" disabled={pending}>{pending ? "Saving password..." : "Save password"}</Button>
     </form>
   );
 }

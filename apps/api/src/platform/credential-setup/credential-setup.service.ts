@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ConflictException,
   Logger,
@@ -8,29 +8,31 @@ import { hashPassword } from "better-auth/crypto";
 import { randomUUID } from "node:crypto";
 import twilio from "twilio";
 import { PlatformValidation } from "@biquedir/validation";
-import { Prisma, prisma } from "@biquedir/database";
+import { Prisma, prisma, setPlatformUserDiscoveryContext } from "@biquedir/database";
 import {
   registrationRules,
   utcDayStart,
 } from "../../edir/rules/registration-rules.js";
+import { ensureOfficerRolePermissions } from "../roles/officer-roles.js";
 
 const OTP_LIFETIME_MS = 10 * 60 * 1000;
+// Local/demo fallback used when SMS credentials are not configured.
+const DEMO_OTP = "123456";
 const logger = new Logger("CredentialSetupService");
 type Product = "EDIR" | "EQUB";
 type Candidate = {
   tenantId: string;
   product: Product;
   workspaceId: string;
-  admin: boolean;
-  personId?: string;
+  roleCode?: string;
+  userId?: string;
   name: string;
 };
 type WorkspaceCandidates = {
   tenantId: string;
   product: Product;
   workspaceId: string;
-  admins: string[];
-  people: Map<string, string>;
+  adminRoles: string[];
 };
 
 async function requestTwilioVerification(
@@ -85,6 +87,22 @@ async function requestTwilioVerification(
   }
 }
 
+function isTwilioConfigured() {
+  return Boolean(
+    process.env.TWILIO_ACCOUNT_SID &&
+      process.env.TWILIO_AUTH_TOKEN &&
+      process.env.TWILIO_VERIFY_SERVICE_SID,
+  );
+}
+
+function assertOtpProviderConfigured(useTwilio: boolean) {
+  if (!useTwilio && process.env.NODE_ENV === "production") {
+    throw new ServiceUnavailableException(
+      "Phone verification is not configured. Contact support.",
+    );
+  }
+}
+
 function phoneValues(phone: string) {
   const digits = phone.replace(/\D/g, "");
   const international = digits.startsWith("0")
@@ -98,195 +116,124 @@ function phoneValues(phone: string) {
   };
 }
 
-function profileAdministrator(value: Prisma.JsonValue): {
-  name?: string;
-  phone?: string;
-} {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const administrator = (value as Record<string, unknown>).administrator;
-  if (
-    !administrator ||
-    typeof administrator !== "object" ||
-    Array.isArray(administrator)
-  )
-    return {};
-  const record = administrator as Record<string, unknown>;
-  return {
-    ...(typeof record.name === "string" ? { name: record.name } : {}),
-    ...(typeof record.phone === "string" ? { phone: record.phone } : {}),
-  };
-}
-
 async function candidates(
   tx: Prisma.TransactionClient,
   phone: string,
 ): Promise<Candidate[]> {
-  const { variants } = phoneValues(phone);
-  const tenants = await tx.platformTenant.findMany({
-    where: { lifecycleStatus: "ACTIVE", tenantType: { in: ["EDIR", "EQUB"] } },
-    select: { tenantId: true, tenantType: true },
-  });
   const result: Candidate[] = [];
-  for (const tenant of tenants) {
-    const product = tenant.tenantType as Product;
-    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)`;
-    const workspaces =
-      product === "EDIR"
-        ? await tx.edirWorkspace.findMany({
-            where: {
-              tenantId: tenant.tenantId,
-              status: { not: "DECOMMISSIONED" },
-            },
-            select: { edirWorkspaceId: true, status: true, profileJson: true },
-          })
-        : await tx.equbWorkspace.findMany({
-            where: {
-              tenantId: tenant.tenantId,
-              status: { not: "DECOMMISSIONED" },
-            },
-            select: { equbWorkspaceId: true, status: true, profileJson: true },
-          });
-    for (const workspace of workspaces) {
-      const workspaceId =
-        product === "EDIR"
-          ? (workspace as { edirWorkspaceId: string }).edirWorkspaceId
-          : (workspace as { equbWorkspaceId: string }).equbWorkspaceId;
-      const administrator = profileAdministrator(workspace.profileJson);
-      if (
-        administrator.phone &&
-        phoneValues(administrator.phone).e164 === phoneValues(phone).e164 &&
-        administrator.name
-      ) {
-        result.push({
-          tenantId: tenant.tenantId,
-          product,
-          workspaceId,
-          admin: true,
-          name: administrator.name,
-        });
-      }
-    }
 
-    if (product === "EDIR") {
-      const memberships = await tx.edirMembership.findMany({
-        where: {
-          tenantId: tenant.tenantId,
-          currentStatus: "ACTIVE",
-          edirWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
-          personRef: { is: { status: "ACTIVE", phone: { in: variants } } },
-        },
-        select: {
-          personId: true,
-          edirWorkspaceId: true,
-          personRef: {
-            select: {
-              givenName: true,
-              fatherName: true,
-              grandfatherName: true,
-              displayName: true,
+  // Credential setup has no authenticated platform user yet, so the normal
+  // account row policy intentionally hides phone searches. This narrowly scoped
+  // function returns only the matching UUID; all account and membership reads
+  // below happen after installing the usual user-discovery context.
+  const matches = await tx.$queryRaw<Array<{ user_id: string | null }>>`
+    SELECT platform.credential_setup_user_by_phone(${phone}) AS user_id
+  `;
+  const userId = matches[0]?.user_id;
+  if (!userId) return result;
+
+  await setPlatformUserDiscoveryContext(tx, userId);
+  const account = await tx.platformUserAccount.findFirst({
+    where: { userId, accountStatus: "ACTIVE" },
+    select: {
+      userId: true,
+      givenName: true,
+      fatherName: true,
+      grandfatherName: true,
+    },
+  });
+  if (!account) return result;
+
+  {
+    const name = [account.givenName, account.fatherName, account.grandfatherName]
+      .filter(Boolean)
+      .join(" ") || "Member";
+
+    const accesses = await tx.platformTenantAccess.findMany({
+      where: { userId: account.userId, accessStatus: "ACTIVE" },
+      select: {
+        tenantId: true,
+        tenantRef: { select: { tenantType: true, lifecycleStatus: true } },
+      },
+    });
+
+    for (const access of accesses) {
+      if (access.tenantRef.lifecycleStatus !== "ACTIVE") continue;
+      const product = access.tenantRef.tenantType as Product;
+      if (product !== "EDIR" && product !== "EQUB") continue;
+
+      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${access.tenantId}, true)`;
+
+      if (product === "EDIR") {
+        const memberships = await tx.edirMembership.findMany({
+          where: {
+            tenantId: access.tenantId,
+            userId: account.userId,
+            currentStatus: "ACTIVE",
+            edirWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
+          },
+          select: { edirWorkspaceId: true, memberRole: true },
+        });
+        for (const membership of memberships) {
+          result.push({
+            tenantId: access.tenantId,
+            product,
+            workspaceId: membership.edirWorkspaceId,
+            ...(membership.memberRole !== "MEMBER" ? { roleCode: membership.memberRole } : {}),
+            userId: account.userId,
+            name,
+          });
+        }
+      } else {
+        const participations = await tx.equbCycleParticipation.findMany({
+          where: {
+            tenantId: access.tenantId,
+            userId: account.userId,
+            currentStatus: "ACTIVE",
+            equbCycleRef: {
+              equbWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
             },
           },
-        },
-      });
-      for (const membership of memberships) {
-        const person = membership.personRef;
-        result.push({
-          tenantId: tenant.tenantId,
-          product,
-          workspaceId: membership.edirWorkspaceId,
-          admin: false,
-          personId: membership.personId,
-          name:
-            person.displayName ||
-            [person.givenName, person.fatherName, person.grandfatherName]
-              .filter(Boolean)
-              .join(" "),
+          select: { equbCycleRef: { select: { equbWorkspaceId: true } } },
         });
-      }
-    } else {
-      const participations = await tx.equbCycleParticipation.findMany({
-        where: {
-          tenantId: tenant.tenantId,
-          currentStatus: "ACTIVE",
-          equbCycleRef: {
-            equbWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
-          },
-          personRef: { is: { status: "ACTIVE", phone: { in: variants } } },
-        },
-        select: {
-          personId: true,
-          equbCycleRef: { select: { equbWorkspaceId: true } },
-          personRef: {
-            select: {
-              givenName: true,
-              fatherName: true,
-              grandfatherName: true,
-              displayName: true,
-            },
-          },
-        },
-      });
-      for (const participation of participations) {
-        const person = participation.personRef;
-        result.push({
-          tenantId: tenant.tenantId,
-          product,
-          workspaceId: participation.equbCycleRef.equbWorkspaceId,
-          admin: false,
-          personId: participation.personId,
-          name:
-            person.displayName ||
-            [person.givenName, person.fatherName, person.grandfatherName]
-              .filter(Boolean)
-              .join(" "),
+        // EQUB officers may not have a cycle participation yet.
+        // Check workspace-level access via tenant access + officer membership.
+        const workspaces = await tx.equbWorkspace.findMany({
+          where: { tenantId: access.tenantId, status: { not: "DECOMMISSIONED" } },
+          select: { equbWorkspaceId: true },
         });
+        const participationWorkspaceIds = new Set(
+          participations.map((p) => p.equbCycleRef.equbWorkspaceId),
+        );
+        // Check if user is an officer in this tenant.
+        const officerAssignment = await tx.platformRoleAssignment.findFirst({
+          where: {
+            userId: account.userId,
+            tenantId: access.tenantId,
+            roleRef: { roleCode: { in: ["CHAIRPERSON", "SECRETARY", "COLLECTOR"] }, status: "ACTIVE" },
+            effectiveFrom: { lte: new Date() },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+          },
+          select: { roleRef: { select: { roleCode: true } } },
+        });
+
+        for (const workspace of workspaces) {
+          if (participationWorkspaceIds.has(workspace.equbWorkspaceId) || officerAssignment) {
+            result.push({
+              tenantId: access.tenantId,
+              product,
+              workspaceId: workspace.equbWorkspaceId,
+              ...(officerAssignment ? { roleCode: officerAssignment.roleRef.roleCode } : {}),
+              userId: account.userId,
+              name,
+            });
+          }
+        }
       }
     }
   }
   return result;
 }
-
-const administratorPermissions: Record<Product, string[]> = {
-  EDIR: [
-    "EDIR_WORKSPACE_ACCESS",
-    "EDIR_WORKSPACE_READ",
-    "EDIR_MEMBERSHIP_READ",
-    "EDIR_FAMILY_READ",
-    "EDIR_BYLAW_READ",
-    "EDIR_WORKSPACE_CREATE",
-    "EDIR_RULES_CONFIGURE",
-    "EDIR_MEMBERSHIP_CREATE",
-    "EDIR_MEMBERSHIP_UPDATE",
-    "EDIR_FAMILY_MANAGE",
-    "EDIR_BYLAW_MANAGE",
-    "EDIR_CONTRIBUTION_READ",
-    "EDIR_CONTRIBUTION_CONFIGURE",
-    "EDIR_CONTRIBUTION_RECORD",
-    "EDIR_MEETING_READ",
-    "EDIR_MEETING_MANAGE",
-    "EDIR_GOVERNANCE_READ",
-    "EDIR_GOVERNANCE_MANAGE",
-    "PERSON_READ",
-    "PERSON_CREATE",
-  ],
-  EQUB: [
-    "EQUB_WORKSPACE_ACCESS",
-    "EQUB_WORKSPACE_READ",
-    "EQUB_TEMPLATE_READ",
-    "EQUB_CYCLE_READ",
-    "EQUB_PARTICIPATION_READ",
-    "EQUB_SAVING_READ",
-    "EQUB_WORKSPACE_CREATE",
-    "EQUB_TEMPLATE_CREATE",
-    "EQUB_CYCLE_CREATE",
-    "EQUB_CYCLE_CONFIGURE",
-    "EQUB_PARTICIPATION_CREATE",
-    "EQUB_CYCLE_ACTIVATE",
-    "EQUB_SAVING_RECORD",
-    "PERSON_READ",
-    "PERSON_CREATE",
-  ],
-};
 
 export class CredentialSetupService {
   async requestOtp(input: unknown) {
@@ -295,14 +242,18 @@ export class CredentialSetupService {
     if (!parsed.success)
       throw new BadRequestException("Enter a valid registered phone number.");
     const { e164 } = phoneValues(parsed.data.phone);
-    const sent = await requestTwilioVerification(e164);
-    if (sent.status !== "pending") {
-      logger.error(
-        `Twilio Verify returned unexpected send status: ${sent.status}.`,
-      );
-      throw new ServiceUnavailableException(
-        "The OTP could not be sent. Please try again.",
-      );
+    const useTwilio = isTwilioConfigured();
+    assertOtpProviderConfigured(useTwilio);
+    if (useTwilio) {
+      const sent = await requestTwilioVerification(e164);
+      if (sent.status !== "pending") {
+        logger.error(
+          `Twilio Verify returned unexpected send status: ${sent.status}.`,
+        );
+        throw new ServiceUnavailableException(
+          "The OTP could not be sent. Please try again.",
+        );
+      }
     }
 
     const identifier = `credential-setup:${e164}`;
@@ -314,7 +265,11 @@ export class CredentialSetupService {
         expiresAt: new Date(Date.now() + OTP_LIFETIME_MS),
       },
     });
-    return { sent: true, expiresInSeconds: OTP_LIFETIME_MS / 1000 };
+    return {
+      sent: true,
+      demo: !useTwilio,
+      expiresInSeconds: OTP_LIFETIME_MS / 1000,
+    };
   }
 
   async verifyOtp(input: unknown) {
@@ -343,8 +298,14 @@ export class CredentialSetupService {
       throw new BadRequestException(
         "No active organization administrator or member is registered with this phone number.",
       );
-    const checked = await requestTwilioVerification(e164, parsed.data.code);
-    if (checked.status !== "approved") {
+    const useTwilio = isTwilioConfigured();
+    assertOtpProviderConfigured(useTwilio);
+    if (useTwilio) {
+      const checked = await requestTwilioVerification(e164, parsed.data.code);
+      if (checked.status !== "approved") {
+        throw new BadRequestException("The OTP is incorrect or has expired.");
+      }
+    } else if (parsed.data.code !== DEMO_OTP) {
       throw new BadRequestException("The OTP is incorrect or has expired.");
     }
 
@@ -415,14 +376,41 @@ export class CredentialSetupService {
             password: credentials,
           },
         });
-        const account = await tx.platformUserAccount.create({
-          data: {
-            authUserId: authUser.id,
-            loginIdentifier: e164,
-            accountStatus: "ACTIVE",
-          },
-          select: { userId: true },
-        });
+        const candidateUserIds = [...new Set(eligible.flatMap((entry) => entry.userId ? [entry.userId] : []))];
+        const existingAccount = candidateUserIds.length
+          ? await tx.platformUserAccount.findFirst({
+              where: { userId: { in: candidateUserIds } },
+              select: { userId: true, authUserId: true },
+            })
+          : await tx.platformUserAccount.findFirst({
+              where: { OR: [{ loginIdentifier: e164 }, { phone: e164 }] },
+              select: { userId: true, authUserId: true },
+            });
+        if (existingAccount?.authUserId)
+          throw new ConflictException(
+            "An account already exists for this phone number. Sign in instead.",
+          );
+        const account = existingAccount
+          ? await tx.platformUserAccount.update({
+              where: { userId: existingAccount.userId },
+              data: {
+                authUserId: authUser.id,
+                loginIdentifier: e164,
+                phone: e164,
+                accountStatus: "ACTIVE",
+              },
+              select: { userId: true },
+            })
+          : await tx.platformUserAccount.create({
+              data: {
+                authUserId: authUser.id,
+                loginIdentifier: e164,
+                phone: e164,
+                givenName: "",
+                accountStatus: "ACTIVE",
+              },
+              select: { userId: true },
+            });
 
         const groups = new Map<string, WorkspaceCandidates>();
         for (const entry of eligible) {
@@ -433,13 +421,11 @@ export class CredentialSetupService {
               tenantId: entry.tenantId,
               product: entry.product,
               workspaceId: entry.workspaceId,
-              admins: [],
-              people: new Map(),
+              adminRoles: [],
             };
             groups.set(groupKey, group);
           }
-          if (entry.admin) group.admins.push(entry.name);
-          else if (entry.personId) group.people.set(entry.personId, entry.name);
+          if (entry.roleCode) group.adminRoles.push(entry.roleCode);
         }
 
         const byTenant = new Map<string, WorkspaceCandidates[]>();
@@ -449,28 +435,21 @@ export class CredentialSetupService {
             group,
           ]);
         for (const [tenantId, relatedGroups] of byTenant) {
-          const personIds = [
-            ...new Set(
-              relatedGroups.flatMap((candidate) => [
-                ...candidate.people.keys(),
-              ]),
-            ),
-          ];
-          if (personIds.length > 1)
-            throw new ConflictException(
-              "This phone is linked to multiple people in one organization. Ask the organization administrator to review the records.",
-            );
           await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
-          const access = await tx.platformTenantAccess.create({
+          const existingAccess = await tx.platformTenantAccess.findFirst({
+            where: { userId: account.userId, tenantId, accessStatus: "ACTIVE" },
+            select: { tenantAccessId: true },
+          });
+          const access = existingAccess ?? await tx.platformTenantAccess.create({
             data: {
               userId: account.userId,
               tenantId,
-              personId: personIds[0] ?? null,
             },
             select: { tenantAccessId: true },
           });
           for (const entry of relatedGroups) {
-            const isAdmin = entry.admins.length > 0;
+            const adminRoleCode = entry.adminRoles[0];
+            const isAdmin = Boolean(adminRoleCode);
             if (isAdmin && entry.product === "EDIR") {
               const workspace = await tx.edirWorkspace.findFirst({
                 where: { tenantId, edirWorkspaceId: entry.workspaceId },
@@ -538,9 +517,7 @@ export class CredentialSetupService {
                 });
               }
             }
-            const roleCode = isAdmin
-              ? "TENANT_ADMIN"
-              : `${entry.product}_MEMBER`;
+            const roleCode = adminRoleCode ?? `${entry.product}_MEMBER`;
             const existingRole = await tx.platformRole.findFirst({
               where: { tenantId: entry.tenantId, roleCode },
               select: { roleId: true },
@@ -552,33 +529,37 @@ export class CredentialSetupService {
                   ownerScope: "TENANT",
                   tenantId: entry.tenantId,
                   roleCode,
-                  name: isAdmin ? "Tenant Admin" : `${entry.product} Member`,
+                  name: isAdmin
+                    ? roleCode.charAt(0) + roleCode.slice(1).toLowerCase()
+                    : `${entry.product} Member`,
                   domainScope: isAdmin ? null : entry.product,
                   status: "ACTIVE",
                 },
                 select: { roleId: true },
               }));
-            const permissionCodes = isAdmin
-              ? administratorPermissions[entry.product]
-              : [
-                  `${entry.product}_WORKSPACE_ACCESS`,
-                  `${entry.product}_WORKSPACE_READ`,
-                ];
-            const permissions = await tx.platformPermission.findMany({
-              where: { permissionCode: { in: permissionCodes } },
-              select: { permissionId: true, permissionCode: true },
-            });
-            if (permissions.length !== permissionCodes.length)
-              throw new ConflictException(
-                "Required organization permissions are not installed. Contact the system administrator.",
-              );
-            await tx.platformRolePermission.createMany({
-              data: permissions.map(({ permissionId }) => ({
-                roleId: role.roleId,
-                permissionId,
-              })),
-              skipDuplicates: true,
-            });
+            if (isAdmin) {
+              await ensureOfficerRolePermissions(tx, entry.tenantId, entry.product, [role.roleId]);
+            } else {
+              const permissionCodes = [
+                `${entry.product}_WORKSPACE_ACCESS`,
+                `${entry.product}_WORKSPACE_READ`,
+              ];
+              const permissions = await tx.platformPermission.findMany({
+                where: { permissionCode: { in: permissionCodes } },
+                select: { permissionId: true, permissionCode: true },
+              });
+              if (permissions.length !== permissionCodes.length)
+                throw new ConflictException(
+                  "Required organization permissions are not installed. Contact the system administrator.",
+                );
+              await tx.platformRolePermission.createMany({
+                data: permissions.map(({ permissionId }) => ({
+                  roleId: role.roleId,
+                  permissionId,
+                })),
+                skipDuplicates: true,
+              });
+            }
             await tx.platformRoleAssignment.create({
               data: {
                 userId: account.userId,

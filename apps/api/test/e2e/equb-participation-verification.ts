@@ -152,6 +152,14 @@ async function main() {
     const pa = await person("First"),
       pa2 = await person("Second"),
       pb = await person("Foreign", tb, b.cookie);
+    const draft = await cycle(rules, false);
+    await http(
+      `${draft.path}/participants`,
+      "POST",
+      { userId: pa.userId, participationNo: 2 },
+      201,
+    );
+    assert.equal((await http(draft.path)).lifecycleStatus, "DRAFT");
     const single = await cycle();
     for (const path of [
       `${single.path}/participants`,
@@ -184,7 +192,7 @@ async function main() {
     await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1 },
+      { userId: pa.userId, participationNo: 1 },
       403,
     );
     await role("EQUB_PARTICIPATION_CREATE", "ACTIVE");
@@ -200,7 +208,7 @@ async function main() {
     await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1 },
+      { userId: pa.userId, participationNo: 1 },
       403,
     );
     await fixture.scope(ta, async () => {
@@ -225,11 +233,11 @@ async function main() {
       (await http(`${single.path}/activation-readiness`)).ready,
       false,
     );
-    for (const personId of [pb.personId, randomUUID()])
+    for (const userId of [pb.userId, randomUUID()])
       await http(
         `${single.path}/participants`,
         "POST",
-        { personId, participationNo: 1 },
+        { userId, participationNo: 1 },
         404,
       );
     await http(
@@ -247,37 +255,37 @@ async function main() {
     await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 0 },
+      { userId: pa.userId, participationNo: 0 },
       400,
     );
     await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1, tenantId: tb },
+      { userId: pa.userId, participationNo: 1, tenantId: tb },
       400,
     );
     const enrolled = await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1 },
+      { userId: pa.userId, participationNo: 1 },
       201,
     );
     await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 2 },
+      { userId: pa.userId, participationNo: 2 },
       409,
     );
     await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa2.personId, participationNo: 1 },
+      { userId: pa2.userId, participationNo: 1 },
       409,
     );
     await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa2.personId, participationNo: 2 },
+      { userId: pa2.userId, participationNo: 2 },
       201,
     );
     await http(
@@ -302,8 +310,8 @@ async function main() {
         await http(
           `${single.path}/participants/${enrolled.cycleParticipationId}`,
         )
-      ).personId,
-      pa.personId,
+      ).userId,
+      pa.userId,
     );
     assert.equal(
       (await http(`${single.path}/activation-readiness`)).ready,
@@ -317,7 +325,7 @@ async function main() {
     await http(
       `${single.path}/participants`,
       "POST",
-      { personId: pa2.personId, participationNo: 2 },
+      { userId: pa2.userId, participationNo: 2 },
       409,
     );
     await http(`${single.path}/configuration`, "POST", { rules }, 409);
@@ -329,20 +337,20 @@ async function main() {
       await http(
         `${multi.path}/participants`,
         "POST",
-        { personId: pa.personId, participationNo },
+        { userId: pa.userId, participationNo },
         201,
       );
     const multiRoster = await http(`${multi.path}/participants`);
     assert.equal(multiRoster.items.length, 3, "Every position is a separate roster row.");
     assert.equal(new Set(multiRoster.items.map((row: { cycleParticipationId: string }) => row.cycleParticipationId)).size, 3);
     assert(multiRoster.items.every((row: { personName: string; expectedContributions: string; recordedContributions: string; outstandingAmount: string; payoutStatus: string }) => row.personName === "First" && Number(row.expectedContributions) === 0 && Number(row.recordedContributions) === 0 && Number(row.outstandingAmount) === 0 && row.payoutStatus === "NOT_SCHEDULED"));
-    const sameMemberPositions = multiRoster.items.filter((row: { personId: string }) => row.personId === pa.personId);
+    const sameMemberPositions = multiRoster.items.filter((row: { userId: string }) => row.userId === pa.userId);
     assert.equal(sameMemberPositions.length, 3, "One member may hold multiple positions when cycle rules allow it.");
     assert.deepEqual(await http(`${multi.path}/participants/${sameMemberPositions[0].cycleParticipationId}/contributions`), []);
     await http(
       `${multi.path}/participants`,
       "POST",
-      { personId: pa2.personId, participationNo: 4 },
+      { userId: pa2.userId, participationNo: 4 },
       409,
     );
     assert.equal(
@@ -374,19 +382,19 @@ async function main() {
     await http(
       `${invalid.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1 },
+      { userId: pa.userId, participationNo: 1 },
       201,
     );
     await withTenantTransaction(ta, (tx) =>
-      tx.platformPerson.update({
-        where: { personId: pa.personId },
+      tx.platformUserAccount.update({
+        where: { userId: pa.userId },
         data: { status: "INACTIVE" },
       }),
     );
     await http(`${invalid.path}/activate`, "POST", {}, 409);
     await withTenantTransaction(ta, (tx) =>
-      tx.platformPerson.update({
-        where: { personId: pa.personId },
+      tx.platformUserAccount.update({
+        where: { userId: pa.userId },
         data: { status: "ACTIVE" },
       }),
     );
@@ -423,13 +431,13 @@ async function main() {
     await http(
       `${over.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1 },
+      { userId: pa.userId, participationNo: 1 },
       201,
     );
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "INSERT INTO equb.cycle_participation(tenant_id,equb_cycle_id,person_id,participation_no,current_status) VALUES($1,$2,$3,2,'ACTIVE')",
-        [ta, over.c.equbCycleId, pa2.personId],
+        "INSERT INTO equb.cycle_participation(tenant_id,equb_cycle_id,user_id,participation_no,current_status) VALUES($1,$2,$3,2,'ACTIVE')",
+        [ta, over.c.equbCycleId, pa2.userId],
       );
     });
     await http(`${over.path}/activate`, "POST", {}, 409);
@@ -437,25 +445,25 @@ async function main() {
     await http(
       `${prohibited.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1 },
+      { userId: pa.userId, participationNo: 1 },
       201,
     );
     await fixture.scope(ta, async () => {
       await fixture.admin.query(
-        "INSERT INTO equb.cycle_participation(tenant_id,equb_cycle_id,person_id,participation_no,current_status) VALUES($1,$2,$3,2,'ACTIVE')",
-        [ta, prohibited.c.equbCycleId, pa.personId],
+        "INSERT INTO equb.cycle_participation(tenant_id,equb_cycle_id,user_id,participation_no,current_status) VALUES($1,$2,$3,2,'ACTIVE')",
+        [ta, prohibited.c.equbCycleId, pa.userId],
       );
     });
     await http(`${prohibited.path}/activate`, "POST", {}, 409);
     const race = await cycle({ ...rules, memberCapacity: 1 });
     const enrollStatuses = await Promise.all(
-      [pa.personId, pa2.personId].map(
-        async (personId, i) =>
+      [pa.userId, pa2.userId].map(
+        async (userId, i) =>
           (
             await fetch(`${await app.getUrl()}${race.path}/participants`, {
               method: "POST",
               headers: { cookie: a.cookie, "content-type": "application/json" },
-              body: JSON.stringify({ personId, participationNo: i + 1 }),
+              body: JSON.stringify({ userId, participationNo: i + 1 }),
             })
           ).status,
       ),
@@ -467,7 +475,7 @@ async function main() {
           data: {
             tenantId: ta,
             equbCycleId: otherCycle.c.equbCycleId,
-            personId: pb.personId,
+            userId: pb.userId,
             participationNo: 1,
             currentStatus: "ACTIVE",
           },
@@ -480,7 +488,7 @@ async function main() {
           data: {
             tenantId: tb,
             equbCycleId: otherCycle.c.equbCycleId,
-            personId: pb.personId,
+            userId: pb.userId,
             participationNo: 1,
             currentStatus: "ACTIVE",
           },
@@ -514,7 +522,7 @@ async function main() {
     await http(
       `${rollback.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1 },
+      { userId: pa.userId, participationNo: 1 },
       500,
     );
     await fixture.admin.query(
@@ -535,7 +543,7 @@ async function main() {
     await http(
       `${rollback.path}/participants`,
       "POST",
-      { personId: pa.personId, participationNo: 1 },
+      { userId: pa.userId, participationNo: 1 },
       201,
     );
     await fixture.admin.query(
@@ -566,7 +574,6 @@ async function main() {
         await tx.equbContributionScheduleItem.count(),
         await tx.financePayment.count(),
         await tx.financeObligationIdentity.count(),
-        await tx.equbSession.count(),
         await tx.equbSelectionResult.count(),
         await tx.equbTurnAssignment.count(),
         await tx.equbPayoutAuthorization.count(),
@@ -594,7 +601,7 @@ async function main() {
           "equb.cycle",
           "equb.template",
           "equb.workspace",
-          "platform.person",
+          "platform.user_account",
         ])
           await fixture.admin.query(`DELETE FROM ${table} WHERE tenant_id=$1`, [
             tenant,

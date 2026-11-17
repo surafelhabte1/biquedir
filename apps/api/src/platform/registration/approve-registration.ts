@@ -2,25 +2,15 @@ import { ConflictException, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
+import { ensureEdirRoleCatalog, ensureEqubRoleCatalog, splitFullName } from "../roles/officer-roles.js";
+import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 
 type Product = "EDIR" | "EQUB";
-type RequestDetails = {
-  registrationRequestId: string;
-  productCode: string;
-  workspaceName: string;
-  description: string | null;
-  administratorName: string;
-  administratorPhone: string;
-  status: string;
-};
 
-function normalizedPhone(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  return digits.startsWith("0") ? `+251${digits.slice(1)}` : `+${digits}`;
-}
-
-function phoneUsername(phone: string) {
-  return normalizedPhone(phone).replace(/\D/g, "");
+async function normalizedPhone(tx: Prisma.TransactionClient, phone: string) {
+  const [row] = await tx.$queryRaw<{ normalized: string | null }[]>`
+    SELECT platform.normalize_phone(${phone}) AS normalized`;
+  return row?.normalized ?? phone;
 }
 
 export async function approveRegistration(
@@ -40,13 +30,17 @@ export async function approveRegistration(
 
   const request = await tx.platformRegistrationRequest.findUnique({
     where: { registrationRequestId },
-  }) as RequestDetails | null;
+  }) as {
+    registrationRequestId: string;
+    productCode: string;
+    workspaceName: string;
+    description: string | null;
+    administratorName: string | null;
+    administratorPhone: string;
+    status: string;
+  } | null;
   if (!request || request.status !== "PENDING") throw new ConflictException("This registration request has already been reviewed.");
-  const username = phoneUsername(request.administratorPhone);
-  const loginPhone = normalizedPhone(request.administratorPhone);
-  const duplicate = await tx.authUser.findFirst({ where: { username }, select: { id: true } });
-  const duplicatePlatformAccount = await tx.platformUserAccount.findUnique({ where: { loginIdentifier: loginPhone }, select: { userId: true } });
-  if (duplicate || duplicatePlatformAccount) throw new ConflictException("An account already uses this phone number.");
+  const loginPhone = await normalizedPhone(tx, request.administratorPhone);
 
   const tenantId = randomUUID();
   const tenantCode = `${product}-REG-${registrationRequestId.toUpperCase()}`;
@@ -67,11 +61,9 @@ export async function approveRegistration(
 
   const profile = {
     ...(request.description ? { description: request.description } : {}),
-    administrator: { name: request.administratorName, phone: loginPhone },
+    administrator: { name: request.administratorName ?? "", phone: loginPhone },
   } satisfies Prisma.InputJsonValue;
 
-  // Free this pending registration's reserved EQUB name and phone inside the
-  // same transaction before creating its workspace. Rollback restores PENDING.
   await tx.platformRegistrationRequest.update({
     where: { registrationRequestId },
     data: { status: "APPROVED", reviewedAt: new Date(), reviewNotes: `Approved as ${tenantCode}.`, passwordHash: null },
@@ -80,24 +72,76 @@ export async function approveRegistration(
     await tx.$queryRaw`SELECT set_config('app.equb_approval_request_id', ${registrationRequestId}, true)`;
   }
 
+  // Find or create the secretary's platform account by phone.
+  const existing = await tx.platformUserAccount.findFirst({
+    where: { phone: loginPhone },
+    select: { userId: true, accountStatus: true },
+  });
+  if (existing && existing.accountStatus !== "ACTIVE")
+    throw new ConflictException(
+      "This number belongs to an account that is not active. Ask a platform administrator to review it.",
+    );
+  const secretary = existing
+    ? existing
+    : await tx.platformUserAccount.create({
+        data: {
+          phone: loginPhone,
+          loginIdentifier: loginPhone,
+          ...splitFullName(request.administratorName ?? ""),
+          accountStatus: "ACTIVE",
+        },
+        select: { userId: true },
+      });
+
+  // Grant tenant access.
+  const tenantAccess = await tx.platformTenantAccess.findFirst({
+    where: { tenantId, userId: secretary.userId },
+    select: { tenantAccessId: true },
+  });
+  if (!tenantAccess) {
+    await tx.platformTenantAccess.create({
+      data: {
+        tenantId,
+        userId: secretary.userId,
+        accessStatus: "ACTIVE",
+        grantedByUserId: actorUserId,
+      },
+    });
+  }
+
   let workspaceId: string;
   let workspaceCode: string;
   if (product === "EDIR") {
+    await ensureEdirRoleCatalog(tx, tenantId);
     await tx.$queryRaw`SELECT set_config('app.edir_approval_request_id', ${registrationRequestId}, true)`;
-    let workspace;
-    try {
-      workspace = await tx.edirWorkspace.create({
-        data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
-        select: { edirWorkspaceId: true, organizationCode: true },
-      });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException("This EDIR name or administrator phone number is already in use. Delete or reject the duplicate request and ask the organization to register again.");
-      }
-      throw error;
-    }
+    const workspace = await tx.edirWorkspace.create({
+      data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile, lastMemberNumber: 1n },
+      select: { edirWorkspaceId: true, organizationCode: true },
+    });
     workspaceId = workspace.edirWorkspaceId;
     workspaceCode = workspace.organizationCode;
+
+    const membership = await tx.edirMembership.create({
+      data: {
+        tenantId,
+        edirWorkspaceId: workspaceId,
+        userId: secretary.userId,
+        memberNumber: "1",
+        currentStatus: "ACTIVE",
+        memberRole: "SECRETARY",
+        joinDate: utcDayStart(new Date()),
+      },
+      select: { edirMembershipId: true },
+    });
+    await tx.edirMembershipHistory.create({
+      data: {
+        tenantId,
+        edirMembershipId: membership.edirMembershipId,
+        status: "ACTIVE",
+        effectiveFrom: utcDayStart(new Date()),
+        changedByUserId: actorUserId,
+      },
+    });
     await tx.edirRuleVersion.create({
       data: {
         tenantId,
@@ -110,20 +154,36 @@ export async function approveRegistration(
       },
     });
   } else {
-    let workspace;
-    try {
-      workspace = await tx.equbWorkspace.create({
-        data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
-        select: { equbWorkspaceId: true, organizationCode: true },
-      });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException("An EQUB with this name or administrator phone number already exists.");
-      }
-      throw error;
-    }
+    await ensureEqubRoleCatalog(tx, tenantId);
+    const workspace = await tx.equbWorkspace.create({
+      data: { tenantId, name: request.workspaceName, status: "ACTIVE", profileJson: profile },
+      select: { equbWorkspaceId: true, organizationCode: true },
+    });
     workspaceId = workspace.equbWorkspaceId;
     workspaceCode = workspace.organizationCode;
+    await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile);
+
+    const secretaryRole = await tx.platformRole.findFirst({
+      where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },
+      select: { roleId: true },
+    });
+    if (secretaryRole) {
+      const access = await tx.platformTenantAccess.findFirst({
+        where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
+        select: { tenantAccessId: true },
+      });
+      if (access) {
+        await tx.platformRoleAssignment.create({
+          data: {
+            tenantId,
+            userId: secretary.userId,
+            tenantAccessId: access.tenantAccessId,
+            roleId: secretaryRole.roleId,
+            assignedByUserId: actorUserId,
+          },
+        });
+      }
+    }
   }
 
   await tx.auditAuditEvent.create({

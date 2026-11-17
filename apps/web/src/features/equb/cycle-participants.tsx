@@ -1,13 +1,32 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubContributionHistoryItem, EqubCoParticipant } from "../../../../../packages/contracts/src/equb/index";
+import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubContributionHistoryItem, EqubShareHolder } from "../../../../../packages/contracts/src/equb/index";
 import type { PersonIdentity } from "../../../../../packages/contracts/src/platform/person";
+import { PlatformValidation } from "../../../../../packages/validation/src/index.js";
 import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState, Field, Input, Select, DirectoryTable, DirectoryToolbar } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 import { formErrors } from "../../components/ui/forms";
-import { PersonPicker, personName } from "../person/person-picker";
 import { equbRequest } from "./request";
+
+/** One account per human is keyed on the phone number, so adding a member starts
+    by asking what that number already is. */
+type MemberResolution = {
+  status: "IN_TENANT" | "ACCOUNT_ELSEWHERE" | "NEW";
+  phone: string;
+  /** Already holds a position in this cycle, which makes adding a dead end. */
+  alreadyEnrolled?: boolean;
+  enrolledLabel?: string | null;
+  user?: {
+    userId: string;
+    givenName: string | null;
+    fatherName: string | null;
+    grandfatherName: string | null;
+    phone: string | null;
+    alternatePhone: string | null;
+    email: string | null;
+  };
+};
 
 export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refresh }: {
   tenantId: string; workspaceId: string; cycle: EqubCycle; actions: string[]; refresh: () => Promise<void>;
@@ -29,9 +48,15 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [coPickerOpen, setCoPickerOpen] = useState(false);
   const [pendingCoShare, setPendingCoShare] = useState("");
-  const [coParticipants, setCoParticipants] = useState<{ personId: string; personName: string; fraction: number }[]>([]);
+  const [pendingCoName, setPendingCoName] = useState("");
+  /** What the typed number turned out to be: the first step of adding a member. */
+  const [resolved, setResolved] = useState<MemberResolution>();
+  const [pickedPositions, setPickedPositions] = useState<number[]>([]);
+  const [editCoMembers, setEditCoMembers] = useState<{ personName: string; fraction: number }[]>([]);
+  const [shareHolders, setShareHolders] = useState<{ personName: string; fraction: number }[]>([]);
   const [hasCoMember, setHasCoMember] = useState(false);
   const [editHasCoMember, setEditHasCoMember] = useState(false);
+  const [savingChoice, setSavingChoice] = useState("1");
   const [positionCount, setPositionCount] = useState(1);
   const [holderShare, setHolderShare] = useState("1");
   const lock = useRef(false);
@@ -56,51 +81,79 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
 
   useEffect(() => { void run(() => load()); }, [path, cycle.lifecycleStatus, pageNumber, pageSize, appliedSearch, statusFilter, payoutFilter]);
 
-  async function personRequest<T>(url: string, body: unknown): Promise<T> {
-    if (lock.current) throw new Error("An action is already pending.");
-    lock.current = true; setPending(true); setDialogError("");
-    try { return await equbRequest<T>(url, body); }
-    catch (e) { setDialogError(e instanceof Error ? e.message : "We couldn't load this person."); throw e; }
-    finally { lock.current = false; setPending(false); }
-  }
 
   function close() {
-    setModal(false); setErrors({}); setDialogError(""); setCoParticipants([]);
-    setCoPickerOpen(false); setPendingCoShare(""); setHasCoMember(false);
+    setModal(false); setErrors({}); setDialogError(""); setShareHolders([]);
+    setCoPickerOpen(false); setPendingCoShare(""); setPendingCoName(""); setHasCoMember(false);
+    setSavingChoice("1"); setResolved(undefined); setPickedPositions([]);
     setPositionCount(1); setHolderShare("1");
   }
 
   // Register a brand-new member (create the Person) and enroll them in one step, auto-assigning the next position.
+  /** Step one: find out whether this number already has an account. */
+  async function lookupPhone(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget, invalid = formErrors(form); setErrors(invalid);
+    if (Object.keys(invalid).length) return;
+    const phone = String(new FormData(form).get("phone") ?? "").trim();
+    await run(async () => {
+      const result = await equbRequest<MemberResolution>(
+        `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/equb`,
+        { phone, scopeId: cycle.equbCycleId },
+      );
+      setResolved(result);
+    }, true);
+  }
+
   async function registerMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget, invalid = formErrors(form); setErrors(invalid);
     if (Object.keys(invalid).length) { form.querySelector<HTMLElement>(`#${Object.keys(invalid)[0]}`)?.focus(); return; }
     const data = new FormData(form);
+    const needed = hasCoMember ? 1 : positionCount;
+    if (pickedPositions.length !== needed) {
+      setErrors({ "register-positions": needed === 1
+        ? "Choose a position for this member."
+        : `Choose ${needed} positions for this member.` });
+      return;
+    }
     const fullName = String(data.get("name") ?? "").trim();
     const parts = fullName.split(/\s+/).filter(Boolean);
     const [givenName, fatherName, grandfatherName] = [parts[0], parts[1], parts.slice(2).join(" ") || undefined];
     const phone = String(data.get("phone") ?? "").trim();
-    const email = String(data.get("email") ?? "").trim();
+    const alternatePhone = String(data.get("alternatePhone") ?? "").trim();
+    const identityType = String(data.get("identityType") ?? "").trim();
+    const identityValue = String(data.get("identityValue") ?? "").trim();
+    if (Boolean(identityType) !== Boolean(identityValue)) {
+      setErrors({ "register-identityValue": "Give both the identifier type and its value, or neither." });
+      return;
+    }
     const role = String(data.get("role") ?? "Member").trim();
-    const positionRaw = String(data.get("participationNo") ?? "").trim();
     await run(async () => {
-      const person = await equbRequest<PersonIdentity>(persons, {
-        givenName, ...(fatherName ? { fatherName } : {}), ...(grandfatherName ? { grandfatherName } : {}),
-        ...(phone ? { phone } : {}), ...(email ? { email } : {}),
-      });
+      // An existing account is referenced rather than created again: creating it
+      // would collide with the one-account-per-number rule and stop here.
+      const person = resolved?.user
+        ? { userId: resolved.user.userId }
+        : await equbRequest<PersonIdentity>(persons, {
+            givenName, ...(fatherName ? { fatherName } : {}), ...(grandfatherName ? { grandfatherName } : {}),
+            ...(phone ? { phone } : {}), ...(alternatePhone ? { alternatePhone } : {}),
+            ...(identityType && identityValue ? { identityType, identityValue } : {}),
+          });
       const enrolled = await equbRequest<EqubParticipation>(`${path}/participants`, {
-        personId: person.personId,
-        ...(!hasCoMember && positionRaw ? { participationNo: Number(positionRaw) } : {}),
+        userId: person.userId,
+        ...(pickedPositions.length
+          ? { participationNos: [...pickedPositions].sort((a, b) => a - b) }
+          : {}),
         positionCount: hasCoMember ? 1 : positionCount,
         contributionFraction: hasCoMember ? Number(holderShare) : 1,
-        ...(coParticipants.length ? { coParticipants: coParticipants.map(c => ({ personId: c.personId, contributionFraction: c.fraction })) } : {}),
+        ...(shareHolders.length ? { shareHolders: shareHolders.map(c => ({ name: c.personName, contributionFraction: c.fraction })) } : {}),
       });
       if (role && role !== "Member") {
-        await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, { name: fullName, phone, email, role }, "PUT");
+        await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, { name: fullName, phone, ...(alternatePhone ? { alternatePhone } : {}), role }, "PUT");
       }
       close(); setSuccess("Member registered and enrolled in this cycle."); await load();
     }, true);
   }
-  function closePositionDialog() { setDialogMode(undefined); setActivePosition(undefined); setContributionHistory(undefined); setDialogError(""); setErrors({}); setCoPickerOpen(false); setPendingCoShare(""); setEditHasCoMember(false); }
+  function closePositionDialog() { setDialogMode(undefined); setActivePosition(undefined); setContributionHistory(undefined); setDialogError(""); setErrors({}); setCoPickerOpen(false); setPendingCoShare(""); setPendingCoName(""); setEditHasCoMember(false); setEditCoMembers([]); }
 
   async function openDetails(position: EqubParticipation) {
     setActivePosition(position);
@@ -116,17 +169,6 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     }
   }
 
-  async function changePosition(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget, invalid = formErrors(form); setErrors(invalid);
-    if (Object.keys(invalid).length || !activePosition) return;
-    const data = new FormData(form);
-    await run(async () => {
-      await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/position`, { participationNo: Number(data.get("participationNo")) }, "PUT");
-      closePositionDialog(); setSuccess("Participation position updated."); await load();
-    }, true);
-  }
-
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget, invalid = formErrors(form); setErrors(invalid);
@@ -134,20 +176,52 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     const data = new FormData(form);
     const name = String(data.get("name") ?? "").trim();
     const phone = String(data.get("phone") ?? "").trim();
-    const email = String(data.get("email") ?? "").trim();
+    const alternatePhone = String(data.get("alternatePhone") ?? "").trim();
     const role = String(data.get("role") ?? "").trim();
-    const savingAmountRaw = String(data.get("savingAmount") ?? "").trim();
-    const savingAmount = savingAmountRaw ? Number(savingAmountRaw) : undefined;
     await run(async () => {
       await equbRequest(
         `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/profile`,
-        { name, phone, email, role },
+        {
+          name, phone, alternatePhone, role,
+          identityType: String(data.get("identityType") ?? "").trim(),
+          identityValue: String(data.get("identityValue") ?? "").trim(),
+        },
         "PUT"
       );
-      if (canEdit && savingAmount !== undefined && savingAmount !== (activePosition.contributionFraction ?? 1)) {
+      const wantedPosition = Number(String(data.get("participationNo") ?? "").trim());
+      if (canEdit && wantedPosition && !ownPositions(activePosition).includes(wantedPosition)) {
         await equbRequest(
-          `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/fraction`,
-          { contributionFraction: savingAmount },
+          `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/position`,
+          { participationNo: wantedPosition },
+          "PUT"
+        );
+      }
+      const heldNow = heldPositionCount(activePosition);
+      const wasShared = (activePosition.contributionFraction ?? 1) !== 1
+        || (activePosition.shareHolders ?? []).length > 0;
+      if (canEdit && editHasCoMember) {
+        // The holder's share and every share holder go together, so neither waits on
+        // the other to leave room.
+        await equbRequest(
+          `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/shares`,
+          {
+            contributionFraction: Number(holderShare || 1),
+            shareHolders: editCoMembers.map(co => ({ name: co.personName, contributionFraction: co.fraction })),
+          },
+          "PUT"
+        );
+      } else if (canEdit && wasShared) {
+        // Leaving a shared position means taking it in full again.
+        await equbRequest(
+          `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/shares`,
+          { contributionFraction: 1, shareHolders: [] },
+          "PUT"
+        );
+      }
+      if (canEdit && !editHasCoMember && positionCount !== heldNow) {
+        await equbRequest(
+          `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/positions`,
+          { positionCount },
           "PUT"
         );
       }
@@ -155,33 +229,23 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     }, true);
   }
 
+  async function reactivate() {
+    if (!activePosition) return;
+    await run(async () => {
+      await equbRequest(
+        `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/reactivate`,
+        {},
+        "PUT",
+      );
+      closePositionDialog(); setSuccess("Member activated."); await load();
+    }, true);
+  }
+
   async function deactivate() {
     if (!activePosition) return;
     await run(async () => {
       await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}`, undefined, "DELETE");
-      closePositionDialog(); setSuccess("Member position deactivated."); await load();
-    }, true);
-  }
-
-  async function addCoParticipant(coPersonId: string, coPersonName: string, fraction: number) {
-    if (!activePosition) return;
-    await run(async () => {
-      await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/co-participants`, { personId: coPersonId, contributionFraction: fraction });
-      setActivePosition(prev => prev ? {
-        ...prev,
-        coParticipants: [...(prev.coParticipants ?? []), { coParticipationId: "", personId: coPersonId, contributionFraction: fraction, currentStatus: "ACTIVE", personName: coPersonName }],
-      } : prev);
-      setCoPickerOpen(false);
-      setSuccess("Co-participant added."); await load();
-    }, true);
-  }
-
-  async function removeCoParticipant(coParticipationId: string) {
-    if (!activePosition) return;
-    await run(async () => {
-      await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/co-participants/${encodeURIComponent(coParticipationId)}`, undefined, "DELETE");
-      setActivePosition(prev => prev ? { ...prev, coParticipants: prev.coParticipants?.filter(c => c.coParticipationId !== coParticipationId) } : prev);
-      setSuccess("Co-participant removed."); await load();
+      closePositionDialog(); setSuccess("Member deactivated."); await load();
     }, true);
   }
 
@@ -191,32 +255,119 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const canEnroll = cycle.lifecycleStatus === "READY" && hasEnrollPermission;
   const canEdit = hasEnrollPermission && !isCycleFinished;
   // One full saving earns one position, so a member saving N full savings takes N positions.
-  const positionCountOptions = [1, 2, 3, 4, 5].map(n => ({
-    value: String(n),
-    label: n === 1 ? "1 position (one full saving)" : `${n} positions (${n} full savings)`,
-  }));
-  // A share is a portion of a single position; shares on a position must total one.
-  const shareOptions = [
-    { value: "0.5", label: "1/2" },
-    { value: "0.3333", label: "1/3" },
-    { value: "0.6667", label: "2/3" },
-    { value: "0.25", label: "1/4" },
-    { value: "0.75", label: "3/4" },
-    { value: "0.2", label: "1/5" },
-    { value: "0.125", label: "1/8" },
+  const savingOptions = [
+    { value: "1", label: "1 full saving" },
+    { value: "2", label: "Double" },
+    { value: "3", label: "Triple" },
+    { value: "custom", label: "Custom" },
+    { value: "shared", label: "Shared with others" },
   ];
-  const SHARE_TOLERANCE = 0.01;
-  const assignedShare = (hasCoMember ? Number(holderShare) : 1)
-    + coParticipants.reduce((total, co) => total + co.fraction, 0);
-  const remainingShare = 1 - assignedShare;
-  const sharesComplete = Math.abs(remainingShare) <= SHARE_TOLERANCE;
-  function formatShare(v: number): string {
-    const named: Array<[number, string]> = [
-      [1, "full"], [0.5, "1/2"], [0.3333, "1/3"], [0.6667, "2/3"],
-      [0.25, "1/4"], [0.75, "3/4"], [0.2, "1/5"], [0.125, "1/8"],
-    ];
-    const match = named.find(([amount]) => Math.abs(v - amount) < 0.005);
-    return match ? match[1] : String(v);
+
+  /** Which of the three controls the saving select is currently showing. */
+  function savingChoiceOf(count: number, shared: boolean) {
+    if (shared) return "shared";
+    return count > 3 ? "custom" : String(count);
+  }
+
+  /** The saving choice decides both how many positions are taken and whether the
+      position is split, so one control sets both instead of a separate checkbox. */
+  function chooseSaving(value: string, forEdit = false) {
+    const setShared = forEdit ? setEditHasCoMember : setHasCoMember;
+    if (value === "shared") {
+      setShared(true);
+      setSavingChoice("shared");
+      setPositionCount(1);
+      setHolderShare("0.5");
+      return;
+    }
+    setShared(false);
+    setShareHolders([]);
+    setCoPickerOpen(false);
+    setPendingCoShare("");
+    setHolderShare("1");
+    setSavingChoice(value);
+    setPickedPositions([]);
+    // Custom keeps its own number; the named choices set it directly.
+    if (value !== "custom") setPositionCount(Number(value));
+    else setPositionCount(current => (current > 3 ? current : 4));
+  }
+  // A share is a portion of a single position; shares on a position must total one.
+  /** One full saving, counted in the ten-thousandths a share is stored in. */
+  const SHARE_PARTS = 10000;
+  const toParts = (value: string | number) => Math.round(Number(value || 0) * SHARE_PARTS);
+  const fromParts = (parts: number) => (parts / SHARE_PARTS).toFixed(4);
+
+  /** What is left of the position, exact to the last place it can hold. */
+  function remainingParts(holder: string | number, others: Array<{ fraction: number }>) {
+    return SHARE_PARTS - toParts(holder) - others.reduce((total, row) => total + toParts(row.fraction), 0);
+  }
+
+  const leftParts = hasCoMember ? remainingParts(holderShare, shareHolders) : 0;
+  const remainingShare = leftParts / SHARE_PARTS;
+  // Exactly one full saving, not near enough to it.
+  const sharesComplete = leftParts === 0;
+
+  /** Shares read the same way everywhere they appear: as the decimal stored. */
+  const formatShare = (value: number) => Number(value).toFixed(2);
+
+  /** Starts the edit dialog from the member's real saving and positions. */
+  function openEdit(row: EqubParticipation) {
+    const shared = (row.shareHolders ?? []).length > 0 || (row.contributionFraction ?? 1) !== 1;
+    const held = heldPositionCount(row);
+    setEditHasCoMember(shared);
+    setPositionCount(held);
+    setSavingChoice(savingChoiceOf(held, shared));
+    setHolderShare(String(row.contributionFraction ?? 1));
+    setDialogMode("edit");
+  }
+
+  /** Every position number this member holds, not just the one being edited. */
+  function ownPositions(row: EqubParticipation) {
+    return (row.positions ?? String(row.participationNo))
+      .split(",")
+      .map(part => Number(part.trim()))
+      .filter(Boolean);
+  }
+
+  /** Maps every position number in the cycle to the member holding it. */
+  function positionHolders() {
+    const held = new Map<number, { name: string; userId: string }>();
+    for (const row of roster?.items ?? []) {
+      if (row.currentStatus !== "ACTIVE") continue;
+      for (const part of (row.positions ?? String(row.participationNo)).split(",")) {
+        const no = Number(part.trim());
+        if (no) held.set(no, { name: row.personName ?? "another member", userId: row.userId });
+      }
+    }
+    return held;
+  }
+
+  /** A member holds one or more positions, listed as the numbers they own. */
+  const resolvedName = [resolved?.user?.givenName, resolved?.user?.fatherName, resolved?.user?.grandfatherName]
+    .filter(Boolean).join(" ") || resolved?.phone || "This member";
+
+  /** A shared position must make exactly one full saving before it can be saved. */
+  const editSharesComplete = !editHasCoMember
+    || remainingParts(holderShare, editCoMembers) === 0;
+
+  /** Already in this cycle, as reported when the number was resolved. */
+  const alreadyInCycle = resolved?.alreadyEnrolled ? resolved : undefined;
+
+  function heldPositionCount(row: EqubParticipation) {
+    return row.positions ? row.positions.split(",").filter(part => part.trim()).length : 1;
+  }
+
+  function positionsLabel(row: EqubParticipation) {
+    const held = row.positions ?? String(row.participationNo);
+    const shared = (row.shareHolders?.length ?? 0) > 0 || (row.contributionFraction ?? 1) !== 1;
+    return shared ? `${held} (shared)` : held;
+  }
+
+  /** What this member puts in each round: a full share, several, or part of one. */
+  function savingLabel(row: EqubParticipation) {
+    const perShare = Number(cycle.snapshot.rules.contributionAmount || 0);
+    const share = row.contributionFraction ?? 1;
+    return amount(String(perShare * heldPositionCount(row) * share), row.currency);
   }
 
   function amount(value?: string, currency = cycle.snapshot.rules.currency) {
@@ -226,23 +377,27 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   return <div aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
-    <SectionCard title="Cycle members" description="Each row is a membership position in this cycle. Click any row to view full details." actions={canAddMember && <Button disabled={pending} onClick={() => { setDialogError(""); setModal(true); }}>Add member</Button>}>
+    <SectionCard>
       {!roster ? !error && <LoadingState label="Loading member positions..." /> : null}
       {roster && <>
-        <DirectoryToolbar search={search} onSearchChange={value => { setSearch(value); setPageNumber(1); }} searchPlaceholder="Search members, phone, or position" filters={[
-          { id: "position-status", label: "Position status", value: statusFilter, onChange: value => { setStatusFilter(value); setPageNumber(1); }, options: [{ value: "ACTIVE", label: "Active" }, { value: "WITHDRAWN", label: "Withdrawn" }] },
+        <DirectoryToolbar
+          action={canAddMember && (
+            <Button disabled={pending} onClick={() => { setDialogError(""); setModal(true); }}>Add member</Button>
+          )}
+          search={search} onSearchChange={value => { setSearch(value); setPageNumber(1); }} searchPlaceholder="Search members, phone, or position" filters={[
+          { id: "position-status", label: "Member status", value: statusFilter, onChange: value => { setStatusFilter(value); setPageNumber(1); }, options: [{ value: "ACTIVE", label: "Active" }, { value: "INACTIVE", label: "Inactive" }] },
           { id: "payout-status", label: "Payout status", value: payoutFilter, onChange: value => { setPayoutFilter(value); setPageNumber(1); }, options: [{ value: "NOT_SCHEDULED", label: "Not scheduled" }, { value: "ORDER_ASSIGNED", label: "Order assigned" }, { value: "AUTHORIZED", label: "Authorized" }, { value: "PARTIALLY_PAID", label: "Partially paid" }, { value: "PAID", label: "Paid" }] },
         ]} onClearFilters={() => { setSearch(""); setStatusFilter("ALL"); setPayoutFilter("ALL"); setPageNumber(1); }} idPrefix="equb-participants" />
         {roster.items.length > 0 ? <DirectoryTable caption="Cycle member positions" pagination={{ currentPage: pageNumber, totalPages: Math.max(1, Math.ceil(roster.totalItems / pageSize)), totalItems: roster.totalItems, pageSize, onPageChange: setPageNumber, onPageSizeChange: size => { setPageSize(size); setPageNumber(1); } }}>
           <thead>
             <tr>
               <th scope="col">Full name</th>
+              <th scope="col">Positions</th>
               <th scope="col">Phone</th>
               <th scope="col">Role</th>
-              <th scope="col">Positions</th>
-              <th scope="col">Expected contribution</th>
+              <th scope="col">Saving</th>
               <th scope="col">Status</th>
-              <th scope="col">Actions</th>
+              <th scope="col">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -253,28 +408,14 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 style={{ cursor: "pointer" }}
               >
                 <td>{row.personName ?? (actions.includes("PERSON_READ") ? "Name unavailable" : "Restricted")}</td>
+                <td>{positionsLabel(row)}</td>
                 <td>{row.phone ?? (actions.includes("PERSON_READ") ? "Not provided" : "Restricted")}</td>
                 <td>{row.role ?? "Member"}</td>
-                <td>
-                  {row.positions ?? row.participationNo}
-                  {row.contributionFraction !== undefined && row.contributionFraction !== 1 && (
-                    <span style={{ marginLeft: "0.4em", fontSize: "0.8em", color: "var(--ui-muted, #6b7280)" }}>{formatShare(row.contributionFraction)}</span>
-                  )}
-                  {row.coParticipants && row.coParticipants.length > 0 && (
-                    <span style={{ marginLeft: "0.4em", fontSize: "0.8em", color: "var(--ui-muted, #6b7280)" }}>+{row.coParticipants.length} co</span>
-                  )}
-                </td>
-                <td>{amount(row.expectedContributions, row.currency)}</td>
+                <td>{savingLabel(row)}</td>
                 <td><StatusBadge status={row.currentStatus} /></td>
                 <td>
                   <div className="ui-actions" onClick={e => e.stopPropagation()}>
-                    <Button type="button" variant="ghost" onClick={() => { setActivePosition(row); setEditHasCoMember((row.coParticipants ?? []).length > 0); setDialogMode("edit"); }}>Edit</Button>
-                    {canEnroll && row.currentStatus === "ACTIVE" && (
-                      <>
-                        <Button type="button" variant="ghost" onClick={() => { setActivePosition(row); setDialogMode("position"); }}>Change position</Button>
-                        <Button type="button" variant="ghost" onClick={() => { setActivePosition(row); setDialogMode("deactivate"); }}>Deactivate</Button>
-                      </>
-                    )}
+                    <Button type="button" variant="secondary" onClick={() => { setActivePosition(row); openEdit(row); }}>Edit</Button>
                   </div>
                 </td>
               </tr>
@@ -284,91 +425,204 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
       </>}
       {cycle.lifecycleStatus === "ACTIVE" && <Notice>This cycle is active. Ordinary member setup is closed.</Notice>}
     </SectionCard>
-    {modal && <Dialog title="Add member" description={cycle.name} busy={pending} onClose={close}>
+    {modal && !resolved && <Dialog title="Add member" busy={pending} onClose={close}>
+      {dialogError && <Notice tone="error">{dialogError}</Notice>}
+      {/* A member is one account, keyed on their number, so that is asked first. */}
+      <form noValidate onSubmit={lookupPhone}>
+        <Field required id="lookup-phone" label="Phone number" error={errors["lookup-phone"]}>
+          <Input placeholder="+251911223344" name="phone" type="tel" required minLength={5} maxLength={64} disabled={pending} autoFocus />
+        </Field>
+        <div className="ui-dialog-footer">
+          <Button disabled={pending}>{pending ? "Checking..." : "Next"}</Button>
+        </div>
+      </form>
+    </Dialog>}
+    {modal && resolved && alreadyInCycle && <Dialog title="Already in this cycle" busy={pending} onClose={close}>
+      <Notice tone="info">
+        {resolvedName} already holds {alreadyInCycle.enrolledLabel ?? "a position"} in
+        this cycle. To change how much they save, edit their saving instead.
+      </Notice>
+      <div className="ui-dialog-footer">
+        <Button type="button" variant="secondary" onClick={() => { setResolved(undefined); setDialogError(""); }}>Back</Button>
+      </div>
+    </Dialog>}
+    {modal && resolved && !alreadyInCycle && <Dialog title="Add member" busy={pending} onClose={close}>
       {dialogError && <Notice tone="error">{dialogError}</Notice>}
       <form noValidate data-member-register onSubmit={registerMember}>
-        <p className="ui-help">Register a new member and enroll them into this cycle.</p>
-        <Field id="register-name" label="Full name" hint="e.g. Dawit Bekele Tadesse" error={errors["register-name"]}><Input name="name" required minLength={2} maxLength={200} disabled={pending} autoFocus /></Field>
-        <Field id="register-phone" label="Phone number" hint="E.g. +251911223344" optional error={errors["register-phone"]}><Input name="phone" type="tel" maxLength={64} disabled={pending} /></Field>
-        <Field id="register-email" label="Email address" optional error={errors["register-email"]}><Input name="email" type="email" maxLength={254} disabled={pending} /></Field>
-        <Field id="register-role" label="Role"><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">Member</option><option value="Collector">Collector</option><option value="Secretary">Secretary</option><option value="Chairperson">Chairperson</option></Select></Field>
-        {!hasCoMember && <Field id="register-positions" label="Positions" hint="One full saving earns one position.">
-          <Select name="positionCount" value={String(positionCount)} onChange={e => setPositionCount(Number(e.target.value))} disabled={pending}>
-            {positionCountOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </Select>
-        </Field>}
-        {!hasCoMember && positionCount === 1 && (
-          <Field id="register-position" label="Position number" hint="Leave blank to auto-assign." optional error={errors["register-position"]}>
-            <Input name="participationNo" type="number" min={1} max={100000} disabled={pending} />
-          </Field>
+        {resolved.status === "IN_TENANT" && (
+          <Notice tone="info">
+            {resolvedName} is a member of this organization but not of this cycle.
+            Their details are kept as they are.
+          </Notice>
         )}
-        {!hasCoMember ? (
-          <div className="ui-field" data-slot="field">
-            <label htmlFor="register-has-co-member" style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0, cursor: "pointer" }}>
-              <input id="register-has-co-member" type="checkbox" checked={hasCoMember} onChange={() => { setHasCoMember(true); setPositionCount(1); setHolderShare("0.5"); }} disabled={pending} />
-              <span>Shares one position with others</span>
-            </label>
-          </div>
-        ) : (
-          <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-              <h4 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600 }}>One shared position</h4>
-              <Button type="button" variant="ghost" disabled={pending} onClick={() => { setHasCoMember(false); setCoParticipants([]); setCoPickerOpen(false); setPendingCoShare(""); setHolderShare("1"); }}>Remove</Button>
-            </div>
-            <Field id="register-holder-share" label="This member's share">
-              <Select value={holderShare} onChange={e => setHolderShare(e.target.value)} disabled={pending}>
-                {shareOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {resolved.status === "ACCOUNT_ELSEWHERE" && (
+          <Notice tone="info">
+            {resolvedName} already has an account on {resolved.phone}. Adding them
+            here links that same account, so they keep one record across organizations.
+          </Notice>
+        )}
+        {resolved.status === "NEW" ? <>
+          <Field required id="register-name" label="Full name" error={errors["register-name"]}><Input placeholder="Dawit Bekele Tadesse" name="name" required minLength={2} maxLength={200} disabled={pending} autoFocus /></Field>
+          <Field required id="register-phone" label="Phone number" error={errors["register-phone"]}><Input name="phone" type="tel" required minLength={5} maxLength={64} defaultValue={resolved.phone} disabled={pending} /></Field>
+          <Field id="register-alternate-phone" label="Additional phone number" optional error={errors["register-alternate-phone"]}><Input name="alternatePhone" type="tel" maxLength={64} disabled={pending} /></Field>
+        <Field id="register-role" label="Role"><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">Member</option><option value="Collector">Collector</option><option value="Secretary">Secretary</option><option value="Chairperson">Chairperson</option></Select></Field>
+          <div className="ui-form-grid">
+            <Field id="register-identityType" label="Identifier type" optional>
+              <Select name="identityType" defaultValue="" disabled={pending}>
+                <option value="">None</option>
+                {PlatformValidation.IdentifierTypeSchema.options.map(type => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
               </Select>
             </Field>
-            {coParticipants.length > 0 && <div style={{ marginBottom: "0.5rem" }}>
-              {coParticipants.map((co, i) => <div key={co.personId} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.4rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
-                <span style={{ flex: 1 }}>{co.personName}</span>
-                <Select value={String(co.fraction)} onChange={e => setCoParticipants(prev => prev.map((c, j) => j === i ? { ...c, fraction: Number(e.target.value) } : c))} disabled={pending}>
-                  {shareOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </Select>
-                <Button type="button" variant="ghost" disabled={pending} onClick={() => setCoParticipants(prev => prev.filter((_, j) => j !== i))}>Remove</Button>
+            <Field id="register-identityValue" label="Identifier value" optional error={errors["register-identityValue"]}>
+              <Input name="identityValue" minLength={1} maxLength={200} disabled={pending} />
+            </Field>
+          </div>
+        </> : <input type="hidden" name="phone" value={resolved.phone} />}
+        <Field required id="register-saving" label="Saving amount" hint="One full saving takes one position.">
+          <Select name="saving" value={savingChoiceOf(positionCount, hasCoMember)} onChange={e => chooseSaving(e.target.value)} disabled={pending}>
+            {savingOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
+        </Field>
+        {!hasCoMember && savingChoice === "custom" && (
+          <Field id="register-saving-count" label="How many full savings">
+            <Input
+              type="number" min={1} max={20} value={String(positionCount)} disabled={pending}
+              onChange={e => setPositionCount(Math.max(1, Number(e.target.value) || 1))}
+            />
+          </Field>
+        )}
+        {hasCoMember && (
+          <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
+            <Field id="register-holder-share" label="This member's share" hint="A full saving is 1.00.">
+              <Input
+                type="number" min={0.0001} max={1} step={0.01} value={holderShare} disabled={pending}
+                onChange={e => setHolderShare(e.target.value)}
+              />
+            </Field>
+            {shareHolders.length > 0 && <div style={{ marginBottom: "0.5rem" }}>
+              {shareHolders.map((co, i) => <div key={`${co.personName}-${i}`} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.4rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
+                {/* minWidth 0 keeps the name on one line instead of one letter per row. */}
+                <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {co.personName}
+                </span>
+                <Input
+                  type="number" min={0.0001} max={1} step={0.01} value={String(co.fraction)}
+                  disabled={pending} style={{ flex: "0 0 5.5rem", width: "5.5rem" }}
+                  onChange={e => setShareHolders(prev => prev.map((c, j) => j === i ? { ...c, fraction: Number(e.target.value) } : c))}
+                />
+                <Button type="button" variant="ghost" disabled={pending} style={{ flex: "0 0 auto" }}
+                  onClick={() => setShareHolders(prev => prev.filter((_, j) => j !== i))}>Remove</Button>
               </div>)}
             </div>}
             {coPickerOpen ? <div style={{ padding: "0.75rem", background: "var(--ui-surface, #fff)", borderRadius: "0.4rem", border: "1px solid var(--ui-border, #e5e7eb)" }}>
-              <Field id="enroll-co-share" label="Their share">
-                <Select value={pendingCoShare} onChange={e => setPendingCoShare(e.target.value)} disabled={pending}>
-                  {shareOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </Select>
+              <Field id="enroll-share-holder-name" label="Share holder name">
+                <Input value={pendingCoName} maxLength={200} disabled={pending} autoFocus
+                  onChange={e => setPendingCoName(e.target.value)} />
               </Field>
-              {pendingCoShare && <PersonPicker tenantId={tenantId} canRead={actions.includes("PERSON_READ")} canCreate={false} busy={pending} request={personRequest} onSelected={p => { setCoParticipants(prev => [...prev, { personId: p.personId, personName: personName(p), fraction: Number(pendingCoShare) }]); setCoPickerOpen(false); setPendingCoShare(""); }} />}
-              <Button type="button" variant="ghost" disabled={pending} onClick={() => { setCoPickerOpen(false); setPendingCoShare(""); }}>Cancel</Button>
-            </div> : remainingShare > SHARE_TOLERANCE && (
-              <Button type="button" variant="ghost" disabled={pending} onClick={() => { setPendingCoShare(String(Number(remainingShare.toFixed(4)))); setCoPickerOpen(true); }}>+ Add co-member</Button>
+              <Field id="enroll-share-holder-share" label="Their share"
+                hint={`${fromParts(leftParts)} of this position is free.`}>
+                <Input
+                  type="number" min={0.0001} max={1} step={0.01} value={pendingCoShare} disabled={pending}
+                  onChange={e => setPendingCoShare(e.target.value)}
+                />
+              </Field>
+              <div className="ui-actions">
+                <Button type="button" variant="secondary" disabled={pending || pendingCoName.trim().length < 2}
+                  onClick={() => {
+                    setShareHolders(prev => [...prev, { personName: pendingCoName.trim(), fraction: Number(pendingCoShare) }]);
+                    setCoPickerOpen(false); setPendingCoName(""); setPendingCoShare("");
+                  }}>Add</Button>
+                <Button type="button" variant="ghost" disabled={pending} onClick={() => { setCoPickerOpen(false); setPendingCoName(""); setPendingCoShare(""); }}>Cancel</Button>
+              </div>
+            </div> : leftParts > 0 && (
+              <Button type="button" variant="ghost" disabled={pending} onClick={() => { setPendingCoShare(fromParts(leftParts)); setCoPickerOpen(true); }}>+ Add share holder</Button>
             )}
             <p className="ui-help" style={{ margin: "0.5rem 0 0 0", color: sharesComplete ? undefined : "var(--ui-error, #b91c1c)" }}>
               {sharesComplete
                 ? "Shares add up to one full saving."
-                : remainingShare > 0
-                  ? `${formatShare(Number(remainingShare.toFixed(4)))} of the position is still unassigned.`
-                  : "The shares add up to more than one full saving."}
+                : leftParts > 0
+                  ? `${fromParts(leftParts)} of this position is still unassigned.`
+                  : `The shares add up to ${fromParts(SHARE_PARTS - leftParts)}; they must add up to 1.0000.`}
             </p>
           </div>
         )}
-        <div className="ui-dialog-footer"><Button disabled={pending || (hasCoMember && !sharesComplete)}>{pending ? "Registering..." : "Register member"}</Button></div>
+        {/* A shared position is still one position and still needs its number,
+            so this stays whichever way the saving is made. */}
+        {(() => {
+          const held = positionHolders();
+          const capacity = Math.max(cycle.snapshot.rules.memberCapacity ?? 0, held.size + positionCount);
+          const slots = Array.from({ length: capacity }, (_, i) => i + 1);
+          const full = pickedPositions.length >= positionCount;
+          return <Field
+            required
+            id="register-positions"
+            label={positionCount === 1 ? "Position" : `Positions (choose ${positionCount})`}
+            error={errors["register-positions"]}
+            hint={full
+              ? positionCount === 1 ? "Position chosen." : `All ${positionCount} positions chosen.`
+              : `Choose ${positionCount - pickedPositions.length} more.`}
+          >
+            <div style={{
+              display: "flex", gap: "0.35rem", overflowX: "auto", padding: "0.25rem 0",
+              scrollbarWidth: "thin",
+            }}>
+              {slots.map(no => {
+                const holder = held.get(no);
+                const chosen = pickedPositions.includes(no);
+                // A slot someone else holds is not on offer; once the saving is
+                // covered the rest close until a choice is given back.
+                const disabled = pending || !!holder || (!chosen && full);
+                return <label
+                  key={no}
+                  title={holder ? `Held by ${holder.name}` : chosen ? "Chosen" : "Free"}
+                  style={{
+                    flex: "0 0 auto", display: "flex", flexDirection: "column", alignItems: "center",
+                    gap: "0.15rem", minWidth: "2.6rem", padding: "0.3rem 0.1rem",
+                    border: `1px solid ${chosen ? "var(--ui-primary, #0f766e)" : "var(--ui-border, #e5e7eb)"}`,
+                    borderRadius: "0.35rem",
+                    background: chosen ? "var(--ui-primary, #0f766e)" : holder ? "var(--ui-surface-muted, #f9fafb)" : "transparent",
+                    color: chosen ? "var(--ui-on-primary, #fff)" : holder ? "var(--ui-muted, #6b7280)" : undefined,
+                    cursor: disabled ? "not-allowed" : "pointer",
+                    opacity: holder ? 0.65 : 1,
+                  }}
+                >
+                  <input
+                    type="checkbox" checked={chosen} disabled={disabled}
+                    style={{ margin: 0 }}
+                    onChange={() => setPickedPositions(prev => prev.includes(no)
+                      ? prev.filter(n => n !== no)
+                      : [...prev, no])}
+                  />
+                  <span style={{ fontSize: "0.8rem" }}>{no}</span>
+                </label>;
+              })}
+            </div>
+          </Field>;
+        })()}
+        <div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={pending} onClick={() => { setResolved(undefined); setDialogError(""); }}>Back</Button><Button disabled={pending || (hasCoMember && !sharesComplete)}>{pending ? "Adding..." : resolved.status === "NEW" ? "Register member" : alreadyInCycle ? "Add another position" : "Add to this cycle"}</Button></div>
       </form>
     </Dialog>}
-    {dialogMode === "details" && activePosition && <Dialog title={activePosition.personName ?? "Member details"} description={activePosition.phone ?? (activePosition.email ?? "Member profile")} onClose={closePositionDialog}>
+    {dialogMode === "details" && activePosition && <Dialog title={activePosition.personName ?? "Member details"} placement="right" onClose={closePositionDialog}>
       <dl className="ui-config-grid">
         <div><dt>Full name</dt><dd>{activePosition.personName ?? (actions.includes("PERSON_READ") ? "Name unavailable" : "Restricted")}</dd></div>
         <div><dt>Phone</dt><dd>{activePosition.phone ?? (actions.includes("PERSON_READ") ? "Not provided" : "Restricted")}</dd></div>
-        <div><dt>Email</dt><dd>{activePosition.email ?? (actions.includes("PERSON_READ") ? "Not provided" : "Restricted")}</dd></div>
+        {activePosition.alternatePhone && (
+          <div><dt>Additional phone</dt><dd>{activePosition.alternatePhone}</dd></div>
+        )}
         <div><dt>Role</dt><dd>{activePosition.role ?? "Member"}</dd></div>
         <div><dt>Assigned positions</dt><dd>{activePosition.positions ?? activePosition.participationNo}</dd></div>
         <div><dt>Share of position</dt><dd>{formatShare(activePosition.contributionFraction ?? 1)}</dd></div>
-        {activePosition.coParticipants && activePosition.coParticipants.length > 0 && (
-          <div style={{ gridColumn: "1 / -1" }}><dt>Co-participants</dt><dd>
-            {activePosition.coParticipants.map(co => (
-              <div key={co.coParticipationId}>{co.personName ?? co.personId} · {formatShare(Number(co.contributionFraction))}</div>
+        {activePosition.shareHolders && activePosition.shareHolders.length > 0 && (
+          <div style={{ gridColumn: "1 / -1" }}><dt>Share holders</dt><dd>
+            {activePosition.shareHolders.map(co => (
+              <div key={co.shareHolderId}>{co.personName ?? "Share holder"}  -  {formatShare(Number(co.contributionFraction))}</div>
             ))}
           </dd></div>
         )}
         <div><dt>Enrollment date</dt><dd>{activePosition.joinedAt ? formatDate(activePosition.joinedAt) : "Unavailable"}</dd></div>
-        <div><dt>Position status</dt><dd><StatusBadge status={activePosition.currentStatus} /></dd></div>
+        <div><dt>Member status</dt><dd><StatusBadge status={activePosition.currentStatus} /></dd></div>
         <div><dt>Turn / Winning round</dt><dd>{activePosition.turnNo ? `Round ${activePosition.turnNo}` : "Not assigned"}</dd></div>
         <div><dt>Expected contributions</dt><dd>{amount(activePosition.expectedContributions, activePosition.currency)}</dd></div>
         <div><dt>Recorded contributions</dt><dd>{amount(activePosition.recordedContributions, activePosition.currency)}</dd></div>
@@ -400,7 +654,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                   <td><StatusBadge status={item.status} /></td>
                   <td>
                     {item.payments.length ? item.payments.map((p, i) => (
-                      <div key={`${p.paidAt}-${i}`}>{amount(p.amount, item.currency)} · ${p.method} · ${p.status}</div>
+                      <div key={`${p.paidAt}-${i}`}>{amount(p.amount, item.currency)}  -  ${p.method}  -  ${p.status}</div>
                     )) : "No payments"}
                   </td>
                 </tr>
@@ -412,34 +666,21 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         )}
       </div>
 
-      <div style={{ marginTop: "1.5rem" }}>
-        <p className="ui-eyebrow" style={{ marginBottom: "0.5rem" }}>Actions</p>
-        <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-          <Button type="button" variant="primary" onClick={() => { setEditHasCoMember((activePosition.coParticipants ?? []).length > 0); setDialogMode("edit"); }}>Edit profile</Button>
-          {canEnroll && activePosition.currentStatus === "ACTIVE" && (
-            <>
-              <Button type="button" variant="ghost" onClick={() => setDialogMode("position")}>Change position</Button>
-              <Button type="button" variant="ghost" onClick={() => setDialogMode("deactivate")}>Deactivate</Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="ui-dialog-footer" style={{ marginTop: "1rem" }}>
-        <Button variant="secondary" onClick={closePositionDialog}>Close</Button>
+      <div className="ui-dialog-footer">
+        <Button type="button" variant="primary" onClick={() => { openEdit(activePosition); }}>Edit</Button>
       </div>
     </Dialog>}
-    {dialogMode === "edit" && activePosition && <Dialog title="Edit member profile" description={activePosition.personName ?? "Member"} busy={pending} onClose={closePositionDialog}>
+    {dialogMode === "edit" && activePosition && <Dialog title={activePosition.personName ?? "Edit member"} placement="right" busy={pending} onClose={closePositionDialog}>
       {dialogError && <Notice tone="error">{dialogError}</Notice>}
       <form noValidate onSubmit={saveProfile}>
-        <Field id="edit-participant-name" label="Full name" error={errors["name"]}>
+        <Field required id="edit-participant-name" label="Full name" error={errors["name"]}>
           <Input name="name" defaultValue={activePosition.personName ?? ""} required disabled={pending} autoFocus />
         </Field>
-        <Field id="edit-participant-phone" label="Phone number" hint="E.g. +251911223344" error={errors["phone"]}>
-          <Input name="phone" defaultValue={activePosition.phone ?? ""} disabled={pending} />
+        <Field required id="edit-participant-phone" label="Phone number" error={errors["phone"]}>
+          <Input placeholder="+251911223344" name="phone" type="tel" required minLength={5} maxLength={64} defaultValue={activePosition.phone ?? ""} disabled={pending} />
         </Field>
-        <Field id="edit-participant-email" label="Email address" hint="E.g. member@example.com" error={errors["email"]}>
-          <Input name="email" type="email" defaultValue={activePosition.email ?? ""} disabled={pending} />
+        <Field id="edit-participant-alternate-phone" label="Additional phone number" optional error={errors["alternatePhone"]}>
+          <Input name="alternatePhone" type="tel" maxLength={64} defaultValue={activePosition.alternatePhone ?? ""} disabled={pending} />
         </Field>
         <Field id="edit-participant-role" label="Role" hint="Tenant role assigned to this member">
           <Select name="role" defaultValue={activePosition.role ?? "Member"} disabled={pending}>
@@ -449,77 +690,166 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             <option value="Chairperson">Chairperson</option>
           </Select>
         </Field>
-        <Field
-          id="edit-saving-amount" label="This member's share of the position"
-          hint={(activePosition.coParticipants ?? []).length
-            ? "Shares on a position must add up to one full saving."
-            : "A position with no co-members is held in full."}
-        >
+        <div className="ui-form-grid">
+          <Field id="edit-identityType" label="Identifier type" optional>
+            <Select name="identityType" defaultValue={activePosition.identityType ?? ""} disabled={pending}>
+              <option value="">None</option>
+              {PlatformValidation.IdentifierTypeSchema.options.map(type => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="edit-identityValue" label="Identifier value" optional error={errors["identityValue"]}>
+            <Input name="identityValue" maxLength={200} defaultValue={activePosition.identityValue ?? ""} disabled={pending} />
+          </Field>
+        </div>
+        <Field required id="edit-saving" label="Saving amount" hint="One full saving takes one position.">
           <Select
-            name="savingAmount"
-            defaultValue={String(activePosition.contributionFraction ?? 1)}
-            disabled={pending || !canEdit || !(activePosition.coParticipants ?? []).length}
+            name="saving"
+            value={savingChoiceOf(positionCount, editHasCoMember)}
+            onChange={e => chooseSaving(e.target.value, true)}
+            disabled={pending || !canEdit}
           >
-            <option value="1">full</option>
-            {shareOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {savingOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
-        {!editHasCoMember ? (
-          <div className="ui-field" data-slot="field">
-            <label htmlFor="edit-has-co-member" style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: 0, cursor: canEdit ? "pointer" : "not-allowed", opacity: canEdit ? 1 : 0.6 }}>
-              <input id="edit-has-co-member" type="checkbox" checked={editHasCoMember} onChange={() => setEditHasCoMember(true)} disabled={pending || !canEdit} />
-              <span>Has co-member(s) sharing this position</span>
-            </label>
-          </div>
-        ) : (
-          <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-              <h4 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600 }}>Members sharing this position</h4>
-              {canEdit && activePosition.currentStatus === "ACTIVE" && (activePosition.coParticipants ?? []).length === 0 && (
-                <Button type="button" variant="ghost" disabled={pending} onClick={() => { setEditHasCoMember(false); setCoPickerOpen(false); setPendingCoShare(""); }}>Remove</Button>
-              )}
-            </div>
-            {(activePosition.coParticipants ?? []).length > 0 ? (
-              <div style={{ marginBottom: "0.5rem" }}>
-                {(activePosition.coParticipants ?? []).map((co: EqubCoParticipant) => (
-                  <div key={co.coParticipationId} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.4rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
-                    <span style={{ flex: 1 }}>{co.personName ?? co.personId}</span>
-                    <span style={{ fontSize: "0.85rem", color: "var(--ui-muted, #6b7280)" }}>Takes {formatShare(Number(co.contributionFraction))}</span>
-                    {canEdit && activePosition.currentStatus === "ACTIVE" && (
-                      <Button type="button" variant="ghost" disabled={pending} onClick={() => void removeCoParticipant(co.coParticipationId)}>Remove</Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : <p style={{ fontSize: "0.85rem", color: "var(--ui-muted, #6b7280)", margin: "0 0 0.5rem 0" }}>No co-member yet. Add one below.</p>}
-            {canEdit && activePosition.currentStatus === "ACTIVE" && (
-              coPickerOpen ? <div style={{ marginTop: "0.5rem", padding: "0.75rem", background: "var(--ui-surface, #fff)", borderRadius: "0.4rem", border: "1px solid var(--ui-border, #e5e7eb)" }}>
-                <Field id="co-member-share" label="Their share">
-                  <Select value={pendingCoShare} onChange={e => setPendingCoShare(e.target.value)} disabled={pending}>
-                    {shareOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </Select>
-                </Field>
-                {pendingCoShare && (
-                  <PersonPicker tenantId={tenantId} canRead={actions.includes("PERSON_READ")} canCreate={false} busy={pending} request={personRequest} onSelected={p => { void addCoParticipant(p.personId, personName(p), Number(pendingCoShare)); setPendingCoShare(""); }} />
-                )}
-                <Button type="button" variant="ghost" disabled={pending} onClick={() => { setCoPickerOpen(false); setPendingCoShare(""); }}>Cancel</Button>
-              </div> : <Button type="button" variant="ghost" disabled={pending} onClick={() => { setPendingCoShare("0.5"); setCoPickerOpen(true); }}>+ Add co-member</Button>
-            )}
-          </div>
+        {!editHasCoMember && savingChoice === "custom" && (
+          <Field id="edit-saving-count" label="How many full savings">
+            <Input
+              type="number" min={1} max={20} value={String(positionCount)} disabled={pending || !canEdit}
+              onChange={e => setPositionCount(Math.max(1, Number(e.target.value) || 1))}
+            />
+          </Field>
         )}
+        {(() => {
+          const held = positionHolders();
+          const mine = ownPositions(activePosition);
+          const capacity = Math.max(held.size, ...mine);
+          const slots = Array.from({ length: capacity }, (_, i) => i + 1);
+          return <Field
+            id="edit-position"
+            label={mine.length > 1 ? "Positions" : "Position"}
+            hint="Choosing a position another member holds swaps the two."
+          >
+            <Select
+              name="participationNo"
+              defaultValue={String(activePosition.participationNo)}
+              disabled={pending || !canEdit}
+            >
+              {slots.map(no => {
+                const holder = held.get(no);
+                return <option key={no} value={no}>
+                  {mine.includes(no) ? `${no} (current)` : holder ? `${no} - ${holder.name} (swap)` : `${no} - not taken`}
+                </option>;
+              })}
+            </Select>
+          </Field>;
+        })()}
+        {editHasCoMember && (() => {
+          // Shares are decimals of one full saving, counted exactly.
+          const leftHere = remainingParts(holderShare, editCoMembers);
+          const free = leftHere / SHARE_PARTS;
+          const complete = leftHere === 0;
+          return <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
+            <Field id="edit-holder-share" label="This member's share" hint="A full saving is 1.00.">
+              <Input
+                name="savingAmount" type="number" min={0.01} max={1} step={0.01}
+                value={holderShare} disabled={pending || !canEdit}
+                onChange={e => setHolderShare(e.target.value)}
+              />
+            </Field>
+
+            {editCoMembers.length > 0 && <div style={{ marginBottom: "0.5rem" }}>
+              {editCoMembers.map((co, index) => (
+                <div key={`${co.personName}-${index}`} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.4rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
+                  {/* minWidth 0 stops the name being squeezed to one letter per line
+                      by the share box and the button beside it. */}
+                  <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {co.personName}
+                  </span>
+                  <Input
+                    type="number" min={0.01} max={1} step={0.01} value={String(co.fraction)}
+                    disabled={pending || !canEdit}
+                    style={{ flex: "0 0 5.5rem", width: "5.5rem" }}
+                    onChange={e => setEditCoMembers(prev => prev.map((row, i) =>
+                      i === index ? { ...row, fraction: Number(e.target.value) } : row))}
+                  />
+                  {canEdit && (
+                    <Button type="button" variant="ghost" disabled={pending}
+                      style={{ flex: "0 0 auto" }}
+                      onClick={() => setEditCoMembers(prev => prev.filter((_, i) => i !== index))}>Remove</Button>
+                  )}
+                </div>
+              ))}
+            </div>}
+
+            {canEdit && (coPickerOpen ? <div style={{ marginTop: "0.5rem", padding: "0.75rem", background: "var(--ui-surface, #fff)", borderRadius: "0.4rem", border: "1px solid var(--ui-border, #e5e7eb)" }}>
+              <Field id="share-holder-name" label="Share holder name">
+                <Input value={pendingCoName} maxLength={200} disabled={pending} autoFocus
+                  onChange={e => setPendingCoName(e.target.value)} />
+              </Field>
+              <Field id="share-holder-share" label="Their share" hint={`${free.toFixed(2)} of this position is free.`}>
+                <Input
+                  type="number" min={0.01} max={1} step={0.01} value={pendingCoShare} disabled={pending}
+                  onChange={e => setPendingCoShare(e.target.value)} />
+              </Field>
+              <div className="ui-actions">
+                <Button type="button" variant="secondary"
+                  disabled={pending || pendingCoName.trim().length < 2 || !(Number(pendingCoShare) > 0)}
+                  onClick={() => {
+                    setEditCoMembers(prev => [...prev, { personName: pendingCoName.trim(), fraction: Number(pendingCoShare) }]);
+                    setCoPickerOpen(false); setPendingCoName(""); setPendingCoShare("");
+                  }}>Add</Button>
+                <Button type="button" variant="ghost" disabled={pending}
+                  onClick={() => { setCoPickerOpen(false); setPendingCoName(""); setPendingCoShare(""); }}>Cancel</Button>
+              </div>
+            </div> : (
+              <Button type="button" variant="ghost" disabled={pending}
+                onClick={() => {
+                  setPendingCoShare(free > 0 ? free.toFixed(2) : "");
+                  setCoPickerOpen(true);
+                }}>+ Add share holder</Button>
+            ))}
+
+            {/* Nothing is sent until the shares make exactly one full saving. */}
+            <p className="ui-help" style={{ margin: "0.5rem 0 0 0", color: complete ? undefined : "var(--ui-error, #b91c1c)" }}>
+              {complete
+                ? "Shares add up to one full saving."
+                : free > 0
+                  ? `${free.toFixed(2)} of this position is still unassigned.`
+                  : `The shares add up to ${(1 - free).toFixed(2)}; they must add up to 1.00.`}
+            </p>
+          </div>;
+        })()}
+        {/* Left of, and above, Save: reachable but never the easy misclick.
+            Deactivating is destructive, so only that way round is coloured. */}
+        {canEnroll && (activePosition.currentStatus === "ACTIVE" || activePosition.currentStatus === "INACTIVE") && (() => {
+          const isActive = activePosition.currentStatus === "ACTIVE";
+          return <div style={{ display: "flex", marginTop: "1.25rem" }}>
+            <Button
+              type="button" variant="ghost" disabled={pending}
+              style={isActive ? { color: "var(--ui-error, #b91c1c)" } : undefined}
+              onClick={() => isActive ? setDialogMode("deactivate") : void reactivate()}
+            >
+              {isActive ? "Deactivate member" : "Activate member"}
+            </Button>
+          </div>;
+        })()}
         <div className="ui-dialog-footer">
-          <Button variant="secondary" disabled={pending} onClick={closePositionDialog}>Cancel</Button>
-          <Button disabled={pending}>{pending ? "Saving..." : "Save changes"}</Button>
+          <Button disabled={pending || !editSharesComplete}>{pending ? "Saving..." : "Save changes"}</Button>
         </div>
       </form>
     </Dialog>}
-    {dialogMode === "position" && activePosition && <Dialog title="Update assigned position" description={activePosition.personName ?? "Member"} busy={pending} onClose={closePositionDialog}>
+    {dialogMode === "deactivate" && activePosition && <Dialog title="Deactivate this member?" busy={pending} onClose={closePositionDialog}>
       {dialogError && <Notice tone="error">{dialogError}</Notice>}
-      <form noValidate onSubmit={changePosition}><Field id="updated-position-number" label="Assigned position" hint="Position numbers must be unique within this cycle." error={errors["updated-position-number"]}><Input name="participationNo" type="number" required min={1} max={100000} defaultValue={activePosition.participationNo} disabled={pending} autoFocus /></Field><div className="ui-dialog-footer"><Button disabled={pending}>{pending ? "Saving..." : "Save position"}</Button></div></form>
-    </Dialog>}
-    {dialogMode === "deactivate" && activePosition && <Dialog title="Deactivate this position?" description={`${activePosition.personName ?? "Member"} · Position ${activePosition.participationNo}`} busy={pending} onClose={closePositionDialog}>
-      {dialogError && <Notice tone="error">{dialogError}</Notice>}
-      <p>The position will be retained in the cycle history and marked withdrawn. This is only allowed before activation and when it has no financial records.</p><div className="ui-dialog-footer"><Button variant="secondary" disabled={pending} onClick={closePositionDialog}>Cancel</Button><Button disabled={pending} onClick={() => void deactivate()}>{pending ? "Deactivating..." : "Deactivate position"}</Button></div>
+      <dl className="ui-config-grid">
+        <div><dt>Member</dt><dd>{activePosition.personName ?? "Member"}</dd></div>
+        <div><dt>Positions</dt><dd>{activePosition.positions ?? activePosition.participationNo}</dd></div>
+      </dl>
+      <p>Savings and payouts already recorded are kept. The member stops taking part on all of their positions until they are activated again.</p>
+      <div className="ui-dialog-footer">
+        <Button disabled={pending} onClick={() => void deactivate()}>{pending ? "Deactivating..." : "Deactivate"}</Button>
+      </div>
     </Dialog>}
   </div>;
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put, Query, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Param, Post, Put, Query, Req } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 import { EqubSavingsService } from "./savings.service.js";
@@ -33,6 +33,17 @@ export class EqubSavingsController {
     return this.service.memberDetail(fromNodeHeaders(r.headers), t, w, c, p);
   }
 
+  @Get("rounds")
+  @Header("Cache-Control", "no-store")
+  rounds(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.rounds(fromNodeHeaders(r.headers), t, w, c);
+  }
+
   @Get("matrix")
   @Header("Cache-Control", "no-store")
   matrix(
@@ -58,7 +69,7 @@ export class EqubSavingsController {
 
   @Post("obligations/:obligationId/penalties")
   @Header("Cache-Control", "no-store")
-  addPenalty(
+  addPenaltyLegacy(
     @Req() r: Request,
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
@@ -66,7 +77,19 @@ export class EqubSavingsController {
     @Param("obligationId") o: string,
     @Body() b: unknown,
   ) {
-    return this.service.addPenalty(fromNodeHeaders(r.headers), t, w, c, o, b);
+    return this.service.addPenaltyForObligation(fromNodeHeaders(r.headers), t, w, c, o, b);
+  }
+
+  @Post("penalties")
+  @Header("Cache-Control", "no-store")
+  addPenalty(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.addPenalty(fromNodeHeaders(r.headers), t, w, c, b);
   }
 
   @Put("penalties/:penaltyId/waive")
@@ -113,6 +136,18 @@ export class EqubSavingsController {
     @Param("cycleId") c: string,
   ) {
     return this.service.generateSchedule(fromNodeHeaders(r.headers), t, w, c);
+  }
+
+  @Delete("rounds/:roundNo")
+  @Header("Cache-Control", "no-store")
+  removeRound(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("roundNo") roundNo: string,
+  ) {
+    return this.service.removeRound(fromNodeHeaders(r.headers), t, w, c, roundNo);
   }
 
   @Post("payments")

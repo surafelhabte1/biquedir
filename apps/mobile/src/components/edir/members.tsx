@@ -140,7 +140,7 @@ function MemberCard({
           disableTranslation
           style={[styles.memberDetails, { color: colors.onSurfaceVariant }]}
         >
-          Member #{member.memberNumber} · Joined{" "}
+          Member #{member.memberNumber}  -  Joined{" "}
           {new Date(`${member.joinDate}T00:00:00`).toLocaleDateString()}
         </Text>
         <Text

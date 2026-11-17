@@ -1,9 +1,8 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { hasContextChoice, destinationSwitchLabel, productPath, readMemberPortalDashboard, readTenantContext, readWorkspaceResolution, workspaceSwitchTarget, readEqubCycleName } from "../../lib/workspace";
-import { MemberDashboard } from "../workspace/member-dashboard";
+import { productPath, readTenantContext, readEqubCyclePeriod, readCurrentEqubCycle } from "../../lib/workspace";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../workspace/context-view";
-import type { EqubView } from "./presentation";
+import { equbCycleDate, type EqubView } from "./presentation";
 
 export type EqubRouteProps = {
   params: Promise<{ tenantId: string; product: string }>;
@@ -23,29 +22,31 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
     const route = view === "overview" ? productPath(result.value.tenantId, "EQUB") : `${productPath(result.value.tenantId, "EQUB")}/${view}`;
     redirect(`${route}?equb=${encodeURIComponent(result.value.workspaceId)}${typeof cycle === "string" ? `&cycle=${encodeURIComponent(cycle)}` : ""}`);
   }
-  const discovery = await readWorkspaceResolution(cookie);
-  if (discovery.kind === "unauthenticated") redirect("/login");
-  if (discovery.kind === "denied") return <AccessDenied />;
-  if (discovery.kind === "unavailable") return <ServiceUnavailable message="The backend API is unreachable. Please ensure the API is running on port 3002 (pnpm dev:api)." />;
-  if (result.value.audience === "MEMBER") {
-    if (view !== "overview") redirect(productPath(result.value.tenantId, "EQUB"));
-    const dashboard = await readMemberPortalDashboard(cookie, result.value.tenantId, "EQUB");
-    if (dashboard.kind === "unauthenticated") redirect("/login");
-    if (dashboard.kind === "denied") return <AccessDenied />;
-    if (dashboard.kind === "unavailable") return <ServiceUnavailable message="Your member dashboard is currently unavailable. Please try again shortly." />;
-    return <ContextLanding title="EQUB" tenantName={result.value.workspaceName ?? result.value.tenantName} tenantId={result.value.tenantId} audience="MEMBER"
-      canSwitch={hasContextChoice(discovery.value)} switchLabel={destinationSwitchLabel(discovery.value)} switchTo={workspaceSwitchTarget(discovery.value, "EQUB")}>
-      <MemberDashboard dashboard={dashboard.value} />
-    </ContextLanding>;
+  if (view === "configuration" && requestedWorkspaceId && typeof cycle !== "string") {
+    const current = await readCurrentEqubCycle(cookie, result.value.tenantId, requestedWorkspaceId);
+    if (current) {
+      const target = ["READY", "ACTIVE"].includes(current.lifecycleStatus)
+        ? `${productPath(result.value.tenantId, "EQUB")}/configuration`
+        : productPath(result.value.tenantId, "EQUB");
+      redirect(`${target}?equb=${encodeURIComponent(requestedWorkspaceId)}&cycle=${encodeURIComponent(current.equbCycleId)}`);
+    }
   }
-  const cycleName = typeof equb === "string" && typeof cycle === "string"
-    ? await readEqubCycleName(cookie, result.value.tenantId, equb, cycle)
+  let resolvedView: EqubView = view;
+  if (result.value.audience === "MEMBER") {
+    const memberViews: EqubView[] = ["overview", "savings", "draw", "rules"];
+    if (!memberViews.includes(view)) redirect(productPath(result.value.tenantId, "EQUB"));
+    if (view === "overview") resolvedView = "savings";
+  }
+  const selectedCycle = typeof equb === "string" && typeof cycle === "string"
+    ? await readEqubCyclePeriod(cookie, result.value.tenantId, equb, cycle)
     : null;
   return <ContextLanding title="EQUB" tenantName={result.value.workspaceName ?? result.value.tenantName} tenantId={result.value.tenantId}
     workspaceId={result.value.workspaceId ?? requestedWorkspaceId} cycleId={typeof cycle === "string" ? cycle : undefined}
-    cycleName={cycleName ?? undefined}
+    cycleLabel={selectedCycle ? equbCycleDate(selectedCycle.createdAt) : undefined}
     cycleStatus={cycleStatus === "finished" ? "finished" : "active"}
-    equbView={view} canSwitch={discovery.kind === "ok" && hasContextChoice(discovery.value)}
-    switchLabel={discovery.kind === "ok" ? destinationSwitchLabel(discovery.value) : undefined}
-    switchTo={discovery.kind === "ok" ? workspaceSwitchTarget(discovery.value, "EQUB") : undefined} />;
+    equbView={resolvedView}
+    audience={result.value.audience} tenantRole={result.value.role}
+    memberUserId={result.value.audience === "MEMBER" ? result.value.userId : undefined}
+    />;
+
 }

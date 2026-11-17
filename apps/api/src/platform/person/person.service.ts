@@ -14,22 +14,22 @@ import {
 } from "@biquedir/database";
 import { EdirValidation, PlatformValidation, SharedValidation } from "@biquedir/validation";
 import type { PersonIdentity, PersonLookupResult } from "@biquedir/contracts";
+import { splitFullName } from "../roles/officer-roles.js";
 import {
   AuthenticationRequiredError,
   resolveAuthorizedRequest,
 } from "../identity-access/authenticated-request.js";
 
 const personFields = {
-  personId: true,
+  userId: true,
   givenName: true,
   fatherName: true,
   grandfatherName: true,
-  displayName: true,
   phone: true,
   email: true,
   identityType: true,
   identityValue: true,
-  status: true,
+  accountStatus: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -40,31 +40,49 @@ export class PersonService {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.issues[0]?.message ?? "Complete all required member details.");
     }
+    // A member writes their name once; the account keeps it in three parts.
+    const { name, identityType, identityValue, role: _role, ...contact } = parsed.data;
+    const nameParts = splitFullName(name);
+    // CreatePersonSchema treats absent name parts as omitted, not null. The
+    // shared splitter uses null for persistence-oriented callers, so strip
+    // those empty parts before validating this account-creation payload.
+    const personInput = {
+      givenName: nameParts.givenName,
+      ...(nameParts.fatherName ? { fatherName: nameParts.fatherName } : {}),
+      ...(nameParts.grandfatherName ? { grandfatherName: nameParts.grandfatherName } : {}),
+      ...contact,
+      ...(identityType && identityValue ? { identityType, identityValue } : {}) };
+
     return (async () => {
+      // Matching on an identifier only makes sense when one was given. Where it
+      // was not, the unique phone index is what keeps a human to one account.
+      if (!identityType || !identityValue)
+        return this.create(headers, tenantId, personInput, workspaceId);
+
       let matches: PersonLookupResult;
       try {
         matches = await this.lookup(headers, tenantId, {
-          identityType: parsed.data.identityType,
-          identityValue: parsed.data.identityValue,
+          identityType,
+          identityValue,
           limit: 1,
         }, workspaceId);
       } catch (error) {
         // Person creation remains available to callers who do not have read
         // authority. The unique database index still rejects a duplicate.
-        if (error instanceof ForbiddenException) return this.create(headers, tenantId, parsed.data, workspaceId);
+        if (error instanceof ForbiddenException) return this.create(headers, tenantId, personInput, workspaceId);
         throw error;
       }
       const match = matches.candidates[0];
-      if (!match) return this.create(headers, tenantId, parsed.data, workspaceId);
+      if (!match) return this.create(headers, tenantId, personInput, workspaceId);
 
-      const existing = await this.retrieve(headers, tenantId, match.personId, workspaceId);
+      const existing = await this.retrieve(headers, tenantId, match.userId, workspaceId);
       const sameDetails = existing.status === "ACTIVE"
-        && existing.givenName === parsed.data.givenName
-        && existing.fatherName === parsed.data.fatherName
-        && existing.grandfatherName === parsed.data.grandfatherName
-        && existing.phone === parsed.data.phone
-        && existing.identityType === parsed.data.identityType
-        && existing.identityValue === parsed.data.identityValue;
+        && existing.givenName === personInput.givenName
+        && (existing.fatherName ?? null) === personInput.fatherName
+        && (existing.grandfatherName ?? null) === personInput.grandfatherName
+        && existing.phone === personInput.phone
+        && existing.identityType === identityType
+        && existing.identityValue === identityValue;
       if (!sameDetails) {
         throw new ConflictException("This identifier is already attached to a person with different details. Check the identifier or ask your administrator to review the existing record.");
       }
@@ -86,7 +104,7 @@ export class PersonService {
     const now = new Date();
     const request = workspaceId
       ? { permissionCode, domainScope: "EDIR" as const, productCode: "EDIR" as const, resourceType: "EDIR_WORKSPACE", resourceId: workspaceId }
-      : { permissionCode, domainScope: "SHARED" as const };
+      : { permissionCode, domainScope: "EQUB" as const, productCode: "EQUB" as const };
     try {
       const resolved = await resolveAuthorizedRequest(
         headers,
@@ -142,7 +160,7 @@ export class PersonService {
   async retrieve(
     headers: Headers,
     tenantId: string,
-    personId: string,
+    userId: string,
     workspaceId?: string,
   ): Promise<PersonIdentity> {
     return this.operation(
@@ -150,10 +168,14 @@ export class PersonService {
       tenantId,
       "PERSON_READ",
       async (tx, _actor, authorizedTenantId) => {
-        if (!SharedValidation.UuidSchema.safeParse(personId).success)
+        if (!SharedValidation.UuidSchema.safeParse(userId).success)
           throw new BadRequestException();
-        const person = await tx.platformPerson.findFirst({
-          where: { tenantId: authorizedTenantId, personId, ...(workspaceId ? { edirmembershipByPersonId: { some: { edirWorkspaceId: workspaceId } } } : {}) },
+        const person = await tx.platformUserAccount.findFirst({
+          where: {
+            userId,
+            platformtenantaccessByUserId: { some: { tenantId: authorizedTenantId, accessStatus: "ACTIVE" } },
+            ...(workspaceId ? { edirMembershipByUserId: { some: { edirWorkspaceId: workspaceId } } } : {}),
+          },
           select: personFields,
         });
         if (!person) throw new NotFoundException();
@@ -184,7 +206,7 @@ export class PersonService {
         const parsed = PlatformValidation.PersonLookupSchema.safeParse(input);
         if (!parsed.success) throw new BadRequestException();
         const value = parsed.data;
-        const conditions: Prisma.PlatformPersonWhereInput[] = [];
+        const conditions: Prisma.PlatformUserAccountWhereInput[] = [];
         if (value.name) {
           const literalName = value.name.replace(/[\\%_]/g, "\\$&");
           conditions.push({
@@ -192,7 +214,6 @@ export class PersonService {
               "givenName",
               "fatherName",
               "grandfatherName",
-              "displayName",
             ].map((field) => ({
               [field]: { contains: literalName, mode: "insensitive" },
             })),
@@ -225,43 +246,41 @@ export class PersonService {
         if (value.identityType && value.identityValue) {
           // SQL normalization also covers legacy records containing surrounding spaces.
           const matches = await tx.$queryRaw<
-            { person_id: string }[]
-          >`SELECT person_id FROM platform.person WHERE tenant_id=${authorizedTenantId}::uuid AND btrim(identity_type, ' ')=${value.identityType} AND btrim(identity_value, ' ')=${value.identityValue} LIMIT 21`;
+            { user_id: string }[]
+          >`SELECT ua.user_id FROM platform.user_account ua JOIN platform.tenant_access ta ON ta.user_id = ua.user_id AND ta.tenant_id=${authorizedTenantId}::uuid AND ta.access_status='ACTIVE' WHERE btrim(ua.identity_type, ' ')=${value.identityType} AND btrim(ua.identity_value, ' ')=${value.identityValue} LIMIT 21`;
           conditions.push({
-            personId: { in: matches.map((row) => row.person_id) },
+            userId: { in: matches.map((row) => row.user_id) },
           });
         }
-        const rows = await tx.platformPerson.findMany({
+        const rows = await tx.platformUserAccount.findMany({
           where: {
-            tenantId: authorizedTenantId,
+            platformtenantaccessByUserId: { some: { tenantId: authorizedTenantId, accessStatus: "ACTIVE" } },
             ...(workspaceId
               ? {
-                  edirmembershipByPersonId: excludeWorkspaceId
+                  edirMembershipByUserId: excludeWorkspaceId
                     ? { none: { edirWorkspaceId: workspaceId } }
                     : { some: { edirWorkspaceId: workspaceId } },
                 }
               : {}),
             AND: conditions,
           },
-          orderBy: { personId: "asc" },
+          orderBy: { userId: "asc" },
           take: value.limit + 1,
           select: {
-            personId: true,
+            userId: true,
             givenName: true,
             fatherName: true,
             grandfatherName: true,
-            displayName: true,
           },
         });
         return {
           candidates: rows
             .slice(0, value.limit)
             .map((row) => ({
-              personId: row.personId,
+              userId: row.userId,
               givenName: row.givenName,
               fatherName: row.fatherName ?? undefined,
               grandfatherName: row.grandfatherName ?? undefined,
-              displayName: row.displayName ?? undefined,
             })),
           hasMore: rows.length > value.limit,
         };
@@ -282,12 +301,12 @@ export class PersonService {
       async (tx, actorId, authorizedTenantId) => {
         const parsed = PlatformValidation.CreatePersonSchema.safeParse(input);
         if (!parsed.success) throw new BadRequestException();
-        const person = await tx.platformPerson
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
+        const person = await tx.platformUserAccount
           .create({
             data: {
               ...parsed.data,
-              tenantId: authorizedTenantId,
-              status: "ACTIVE",
+              accountStatus: "ACTIVE",
             },
             select: personFields,
           })
@@ -299,6 +318,26 @@ export class PersonService {
               throw new ConflictException("Person identifier already exists.");
             throw error;
           });
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${authorizedTenantId}, true)`;
+        const tenantAccess = await tx.platformTenantAccess.findFirst({
+          where: {
+            tenantId: authorizedTenantId,
+            userId: person.userId,
+            accessStatus: "ACTIVE",
+            effectiveTo: null,
+          },
+          select: { tenantAccessId: true },
+        });
+        if (!tenantAccess) {
+          await tx.platformTenantAccess.create({
+            data: {
+              tenantId: authorizedTenantId,
+              userId: person.userId,
+              accessStatus: "ACTIVE",
+              grantedByUserId: actorId,
+            },
+          });
+        }
         await tx.auditAuditEvent.create({
           data: {
             tenantId: authorizedTenantId,
@@ -306,7 +345,7 @@ export class PersonService {
             effectiveActorUserId: actorId,
             domain: "SHARED",
             resourceType: "PERSON",
-            resourceId: person.personId,
+            resourceId: person.userId,
             action: "PERSON_CREATED",
             correlationId: randomUUID(),
             contextJson: {},
@@ -318,13 +357,13 @@ export class PersonService {
   }
 
   private identity(
-    person: Prisma.PlatformPersonGetPayload<{ select: typeof personFields }>,
+    person: Prisma.PlatformUserAccountGetPayload<{ select: typeof personFields }>,
   ): PersonIdentity {
     return {
       ...person,
+      status: person.accountStatus,
       fatherName: person.fatherName ?? undefined,
       grandfatherName: person.grandfatherName ?? undefined,
-      displayName: person.displayName ?? undefined,
       phone: person.phone ?? undefined,
       email: person.email ?? undefined,
       identityType: person.identityType ?? undefined,

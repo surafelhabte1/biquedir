@@ -28,6 +28,8 @@ export interface EqubRules {
   payoutConditions?: string;
   hospitalityContribution?: string;
   cycleCompletionRules?: string;
+  /** What a member pays the equb to take a round without a draw. */
+  roundSalePrice?: string;
 }
 export interface EqubWorkspace {
   equbWorkspaceId: string;
@@ -35,17 +37,37 @@ export interface EqubWorkspace {
   organizationCode?: string;
   status: string;
   profile: {
+    contributionAmount?: string;
+    frequencyCode?: string;
+    frequencyIntervalDays?: number;
+    hospitalityContribution?: string;
+    memberCapacity?: number;
     venue?: string;
     sessionSchedule?: string;
     description?: string;
     administrator?: { name: string; phone: string };
+    meetingDay?: string;
+    meetingTime?: string;
+    paymentDeadlineHours?: number;
+    guarantorRequired?: boolean;
+    consecutiveMissLimit?: number;
+    bankAccountInfo?: string;
   };
   allowedActions?: string[];
 }
+export type EqubPenaltyReason = "LATE_PAYMENT" | "MISSED_ROUND" | "PARTIAL_PAYMENT" | "ABSENCE" | "OTHER";
+export type EqubFeeType = "REGISTRATION" | "ROUND_SALE" | "OTHER";
+export interface EqubFinancialAmountSettings {
+  penaltyAmounts: Record<EqubPenaltyReason, string>;
+  feeAmounts: Record<EqubFeeType, string>;
+  customPenaltyAmounts: { id: string; name: string; amount: string }[];
+  customFeeAmounts: { id: string; name: string; amount: string }[];
+}
 export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }
-export interface EqubCoParticipant {
-  coParticipationId: string;
-  personId: string;
+export interface EqubShareHolder {
+  shareHolderId: string;
+  /** Only present when the share holder also has a person record. */
+  userId?: string | null;
   contributionFraction: number;
   currentStatus: string;
   personName?: string;
@@ -53,12 +75,15 @@ export interface EqubCoParticipant {
 }
 export interface EqubParticipation {
   cycleParticipationId: string;
-  personId: string;
+  userId: string;
   participationNo: number;
   contributionFraction?: number;
   currentStatus: string;
   personName?: string;
   phone?: string;
+  alternatePhone?: string;
+  identityType?: string;
+  identityValue?: string;
   role?: string;
   positions?: string;
   email?: string;
@@ -69,7 +94,7 @@ export interface EqubParticipation {
   outstandingAmount?: string;
   currency?: string;
   payoutStatus?: string;
-  coParticipants?: EqubCoParticipant[];
+  shareHolders?: EqubShareHolder[];
 }
 /** One round's saving obligation for a single position. */
 export interface EqubSavingRound {
@@ -114,7 +139,7 @@ export interface EqubCollectionCell {
 }
 export interface EqubCollectionRow {
   cycleParticipationId: string;
-  personId: string;
+  userId: string;
   personName?: string;
   phone?: string;
   participationNo: number;
@@ -159,11 +184,57 @@ export interface EqubCollectionCellDetail {
   currency: string;
   status: string;
   payments: EqubSavingPayment[];
+  /** Reported by a member and waiting on an officer's decision. */
+  pendingRequests: EqubSavingRequest[];
   penalties: EqubSavingPenalty[];
   paymentMethods: string[];
   suggestedPenalty?: string;
   graceDays?: number;
   isOverdue: boolean;
+}
+/**
+ * One member's standing for one round. A member holding several positions appears
+ * once with every position listed, and a shared position is represented by its
+ * holder with share holders named alongside.
+ */
+export interface EqubRoundMemberRow {
+  userId: string;
+  personName?: string | null;
+  cycleParticipationIds: string[];
+  positions: number[];
+  coMemberNames: string[];
+  obligationIds: string[];
+  expectedAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  penaltyOutstanding: string;
+  currency: string;
+  paymentMethod?: string | null;
+  status: string;
+  hasPendingRequest: boolean;
+}
+export interface EqubRoundGroup {
+  roundNo: number;
+  dueDate?: string | null;
+  /** Month name for a monthly cycle, otherwise the due date. */
+  label: string;
+  isCurrent: boolean;
+  /** The newest round, with every member still unpaid and nothing awaiting approval. */
+  canRemove: boolean;
+  expectedAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  memberCount: number;
+  settledCount: number;
+  members: EqubRoundMemberRow[];
+}
+export interface EqubCollectionRounds {
+  rounds: EqubRoundGroup[];
+  savingPerRound: string;
+  currency: string;
+  roundsGenerated: boolean;
+  paymentMethods: string[];
+  suggestedPenalty?: string;
 }
 export interface EqubSavingPaymentAllocation {
   obligationId: string;
@@ -178,7 +249,7 @@ export interface EqubSavingPayment {
   paidAt: string;
   externalReference?: string | null;
   status: string;
-  payerPersonId?: string | null;
+  payerUserId?: string | null;
   payerName?: string | null;
   recordedByName?: string | null;
   allocations: EqubSavingPaymentAllocation[];
@@ -188,7 +259,7 @@ export interface EqubSavingPayment {
 /** A position's savings standing, used for the admin member list. */
 export interface EqubSavingMemberRow {
   cycleParticipationId: string;
-  personId: string;
+  userId: string;
   personName?: string;
   phone?: string;
   participationNo: number;
@@ -218,7 +289,7 @@ export interface EqubSavingRequest {
   requestId: string;
   cycleParticipationId: string;
   participationNo: number;
-  submittedByPersonId: string;
+  submittedByUserId: string;
   submittedByName?: string | null;
   amount: string;
   currency: string;
@@ -250,7 +321,7 @@ export interface EqubMemberSavings {
   rounds: EqubSavingRound[];
   payments: EqubSavingPayment[];
   requests: EqubSavingRequest[];
-  coMembers: EqubCoParticipant[];
+  coMembers: EqubShareHolder[];
   paymentMethods: string[];
 }
 export interface EqubParticipantPage {
@@ -275,6 +346,7 @@ export interface EqubCycle {
   equbCycleId: string;
   name: string;
   lifecycleStatus: string;
+  createdAt?: string;
   equbTemplateId?: string;
   startsOn?: string;
   endsOn?: string;
@@ -292,17 +364,61 @@ export interface EqubCycleOverview {
   recentActivities: { action: string; occurredAt: string; resourceType?: string }[];
 }
 
+/**
+ * The close-out checklist for an active cycle. The officer clears one step at a
+ * time; `nextStep` is the single action still open, and `canFinish` turns true
+ * only when every step is done.
+ */
+export interface EqubCycleCloseout {
+  roundsTotal: number;
+  roundsDrawn: number;
+  roundsPaid: number;
+  outstandingAmount: string;
+  currency: string;
+  steps: {
+    draw: { done: boolean; remaining: number };
+    payout: { done: boolean; remaining: number };
+    contributions: { done: boolean; outstandingAmount: string };
+  };
+  nextStep: "draw" | "payout" | "contributions" | null;
+  canFinish: boolean;
+}
+
+/** An officer's request for the platform administrator to open the next cycle. */
+export interface EqubCycleRequest {
+  equbCycleRequestId: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  predecessorCycleId?: string;
+  createdCycleId?: string;
+  reviewNote?: string;
+  requestedAt: string;
+  reviewedAt?: string;
+}
+
 // Payout and Spinner Types
 export type PayoutStatus = "NO_WINNER" | "SELECTED" | "AUTHORIZED" | "FULFILLED" | "REJECTED";
 export type SelectionMethod = "RANDOM_DRAW" | "AGREED_ORDER" | "ROTATION";
 export type PaymentMethod = "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
 
+/** Why a position was held out of a draw; absent when it took part. */
+export type DrawExclusionReason =
+  | "UNPAID" | "ALREADY_WON" | "INACTIVE" | "WANTS_LAST_ROUND" | "PAYOUT_UNFULFILLED"
+  /** The position has no saving record for the round, so nothing shows it paid. */
+  | "NOT_BILLED"
+  /** The shares on the position do not add up to one full saving. */
+  | "SHARES_INCOMPLETE";
 export interface EligiblePosition {
+  cycleParticipationId: string;
   positionNumber: number;
   memberId: string;
   memberName: string;
+  /** The other holders of a shared position; empty when one member holds it alone. */
+  coMemberNames: string[];
   isEligible: boolean;
-  reason?: string;
+  reason?: DrawExclusionReason;
+  /** Owed on the round being drawn, which is the justification for UNPAID. */
+  outstandingAmount: string;
+  drawRound: number | null;
 }
 
 export interface PayoutWinner {
@@ -331,6 +447,69 @@ export interface PayoutFulfillment {
   notes?: string;
 }
 
+/** How the round's recipient was decided. */
+export type PayoutDecision = "DRAWN" | "SOLD" | "TRANSFERRED";
+export interface PayoutDisbursement {
+  fulfillmentId: string;
+  amount: string;
+  paidAt: string;
+  paymentMethod: string;
+  reference?: string | null;
+  evidence?: string | null;
+  recordedBy?: string | null;
+}
+export interface PayoutSignatureSlot {
+  role: "WINNER" | "CHAIRPERSON" | "SECRETARY" | "COLLECTOR";
+  /** The person who holds this slot, or null when nobody does. */
+  label?: string | null;
+  /** False when no one holds the role, which is why the slot cannot be signed. */
+  assigned: boolean;
+  signed: boolean;
+  signedAt?: string | null;
+  codeIssued: boolean;
+}
+/** One row of the payout table: a round, its recipient and the money. */
+export interface PayoutRow {
+  payoutId: string;
+  period: number;
+  decision: PayoutDecision;
+  status: string;
+  winnerPosition?: number | null;
+  winnerName?: string | null;
+  /** The other holders when the winning position is shared. */
+  winnerCoNames: string[];
+  /** Set when the turn moved between members, shown as from and to in the detail. */
+  transferredFromName?: string | null;
+  transferredToName?: string | null;
+  potAmount: string;
+  collectedAmount: string;
+  paidAmount: string;
+  outstandingAmount: string;
+  currency: string;
+  signedCount: number;
+  decidedAt?: string | null;
+  finished: boolean;
+}
+export interface PayoutTable {
+  rows: PayoutRow[];
+  currency: string;
+  savingPerRound: string;
+  positions: number;
+}
+/** One holder's part of the pot on a shared position. */
+export interface PayoutHolderShare {
+  name: string;
+  fraction: string;
+  amount: string;
+}
+export interface PayoutDetail extends PayoutRow {
+  /** How the pot divides between the holders; a single entry when the position is not shared. */
+  holders: PayoutHolderShare[];
+  selectionMethod?: string | null;
+  decidedBy?: string | null;
+  signatures: PayoutSignatureSlot[];
+  disbursements: PayoutDisbursement[];
+}
 export interface CurrentPayout {
   cycleId: string;
   period: number;

@@ -22,7 +22,7 @@ export function SignOutButton() {
   return (
     <>
       <Button variant="ghost" onClick={signOut} disabled={pending}>
-        {pending ? "Signing out…" : "Sign out"}
+        {pending ? "Signing out..." : "Sign out"}
       </Button>
       {error && <p className="error" role="alert">
         {error}

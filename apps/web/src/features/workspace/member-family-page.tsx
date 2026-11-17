@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { EdirMemberFamilyPage as FamilyPageData } from "../../../../../packages/contracts/src/platform/member-portal.ts";
-import { Button, DataTable, DirectorySearchBar, EmptyState, Field, Input, Notice, Pagination, SectionCard, Select, StatusBadge } from "../../components/ui";
+import { Button, DataTable, DirectoryToolbar, EmptyState, Field, Input, Notice, Pagination, Select, StatusBadge } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 
@@ -18,7 +18,7 @@ const relationshipTypes = [
   ["FATHER", "Father"],
   ["MOTHER", "Mother"],
 ] as const;
-const statusLabel = (status: string) => status === "SUSPENDED" ? "Inactive" : undefined;
+const householdRelationshipLabel = "Head of the household";
 
 export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; initialData: FamilyPageData }) {
   const [data, setData] = useState(initialData);
@@ -32,18 +32,51 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const familyRows = data.memberships.flatMap((membership) => membership.familyMembers.map((familyMember) => ({
-    ...familyMember,
-    workspaceName: membership.workspaceName,
-    memberNumber: membership.memberNumber,
-  })));
+  const familyRows = data.memberships.flatMap((membership) => [
+    {
+      relationshipId: `household-${membership.membershipId}`,
+      name: data.personName || data.memberName,
+      relationshipType: "HEAD_OF_HOUSEHOLD",
+      effectiveFrom: membership.registeredAt,
+      status: membership.headLifeStatus,
+      workspaceName: membership.workspaceName,
+      memberNumber: membership.memberNumber,
+      customSupportTypes: membership.customSupportTypes ?? [],
+    },
+    ...membership.familyMembers.map((familyMember) => ({
+      ...familyMember,
+      status: familyMember.lifeStatus,
+      workspaceName: membership.workspaceName,
+      memberNumber: membership.memberNumber,
+      customSupportTypes: membership.customSupportTypes ?? [],
+    })),
+    ...membership.requests.map((request) => ({
+      relationshipId: request.requestId,
+      name: request.relatedPersonName,
+      relationshipType: request.relationshipType,
+      effectiveFrom: request.effectiveFrom,
+      status: request.status,
+      workspaceName: membership.workspaceName,
+      memberNumber: membership.memberNumber,
+      customSupportTypes: membership.customSupportTypes ?? [],
+    })),
+  ]);
+  const selectedMembership = data.memberships.find((membership) => membership.membershipId === membershipId);
+  const customSupportTypes = selectedMembership?.customSupportTypes ?? [];
+  function relationshipLabel(value: string, customTypes: { id: string; name: string }[] = customSupportTypes) {
+    if (value === "HEAD_OF_HOUSEHOLD") return householdRelationshipLabel;
+    if (value.startsWith("CUSTOM_SUPPORT:")) {
+      return customTypes.find((item) => item.id === value.slice("CUSTOM_SUPPORT:".length))?.name ?? "Custom relationship";
+    }
+    return relationshipTypes.find(([type]) => type === value)?.[1] ?? value;
+  }
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const matchingFamilyRows = familyRows.filter((row) =>
     !normalizedSearch
     || row.name.toLocaleLowerCase().includes(normalizedSearch)
     || row.workspaceName.toLocaleLowerCase().includes(normalizedSearch)
     || row.memberNumber.toLocaleLowerCase().includes(normalizedSearch)
-    || (relationshipTypes.find(([value]) => value === row.relationshipType)?.[1] ?? row.relationshipType).toLocaleLowerCase().includes(normalizedSearch),
+    || relationshipLabel(row.relationshipType, row.customSupportTypes).toLocaleLowerCase().includes(normalizedSearch),
   );
   const totalPages = Math.max(1, Math.ceil(matchingFamilyRows.length / pageSize));
   const visibleFamilyRows = matchingFamilyRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -106,45 +139,41 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
     {error && <Notice tone="error">{error}</Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
     {data.memberships.length ? <>
-      <div className="member-family-toolbar">
-        <DirectorySearchBar value={search} onChange={(value) => { setSearch(value); setCurrentPage(1); }} placeholder="Search family members" />
-        <Button type="button" onClick={() => { setError(""); setDialogOpen(true); }}>Add family member</Button>
-      </div>
-      {visibleFamilyRows.length ? <DataTable caption="Family members">
+      <section className="ui-card edir-members-register member-family-register">
+        <div className="platform-management-toolbar member-family-toolbar">
+          <DirectoryToolbar
+            idPrefix="member-family-directory"
+            search={search}
+            onSearchChange={(value) => { setSearch(value); setCurrentPage(1); }}
+            searchPlaceholder="Search family members"
+            action={<Button type="button" onClick={() => { setError(""); setDialogOpen(true); }}>Add family member</Button>}
+          />
+        </div>
+      {visibleFamilyRows.length ? <DataTable caption="Family members and pending requests">
         <thead><tr><th>EDIR</th><th>Family member</th><th>Relationship</th><th>Effective from</th><th>Status</th></tr></thead>
         <tbody>{visibleFamilyRows.map((row) => <tr key={row.relationshipId}>
           <td>{row.workspaceName}<small className="member-family-index">Index {row.memberNumber}</small></td>
           <td>{row.name}</td>
-          <td>{relationshipTypes.find(([value]) => value === row.relationshipType)?.[1] ?? row.relationshipType}</td>
+          <td>{relationshipLabel(row.relationshipType, row.customSupportTypes)}</td>
           <td>{formatDate(row.effectiveFrom)}</td>
-          <td><StatusBadge status={row.status} label={statusLabel(row.status)} /></td>
+          <td><StatusBadge status={row.status} /></td>
         </tr>)}</tbody>
       </DataTable> : <EmptyState title={familyRows.length ? "No matching family members" : "No family members recorded"}>
         {familyRows.length ? "Try another name, EDIR, or relationship." : "Use Add family member to submit a request to your EDIR administrator."}
       </EmptyState>}
       {matchingFamilyRows.length > 0 && <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={matchingFamilyRows.length} pageSize={pageSize} pageSizeOptions={[5, 10, 20, 50]} onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} />}
-
-      <SectionCard title="My family requests" description="Track the review status of requests sent to your EDIR administrator.">
-        {data.memberships.some((membership) => membership.requests.length > 0) ? data.memberships.map((membership) => membership.requests.length > 0 && <section className="member-family-membership" key={membership.membershipId}>
-          <h3>{membership.workspaceName}<span>Index {membership.memberNumber}</span></h3>
-          <DataTable caption={`${membership.workspaceName} family requests`}>
-            <thead><tr><th>Name</th><th>Relationship</th><th>Submitted</th><th>Status</th><th>Review note</th></tr></thead>
-            <tbody>{membership.requests.map((request) => <tr key={request.requestId}>
-              <td>{request.relatedPersonName}</td>
-              <td>{relationshipTypes.find(([value]) => value === request.relationshipType)?.[1] ?? request.relationshipType}</td>
-              <td>{formatDate(request.submittedAt)}</td>
-              <td><StatusBadge status={request.status} /></td>
-              <td>{request.reviewNote || "—"}</td>
-            </tr>)}</tbody>
-          </DataTable>
-        </section>) : <EmptyState title="No family requests">Requests you submit will appear here.</EmptyState>}
-      </SectionCard>
+      </section>
 
       {dialogOpen && <Dialog title="Request family members" description="Submit one or more requests to your EDIR administrator. Approved relationships are added to your family register." size="wide" busy={busy} onClose={() => setDialogOpen(false)}>
         <form className="member-family-request-form" noValidate onSubmit={(event) => void submit(event)}>
           {data.memberships.length > 1 && <Field id="member-family-membership" label="EDIR membership" required>
-            <Select value={membershipId} onChange={(event) => setMembershipId(event.target.value)} disabled={busy}>
-              {data.memberships.map((membership) => <option key={membership.membershipId} value={membership.membershipId}>{membership.workspaceName} · Index {membership.memberNumber}</option>)}
+            <Select value={membershipId} onChange={(event) => {
+              const nextId = event.target.value;
+              const nextCustomTypes = data.memberships.find((membership) => membership.membershipId === nextId)?.customSupportTypes ?? [];
+              setMembershipId(nextId);
+              setDrafts((current) => current.map((draft) => draft.relationshipType.startsWith("CUSTOM_SUPPORT:") && !nextCustomTypes.some((item) => `CUSTOM_SUPPORT:${item.id}` === draft.relationshipType) ? { ...draft, relationshipType: "SPOUSE" } : draft));
+            }} disabled={busy}>
+              {data.memberships.map((membership) => <option key={membership.membershipId} value={membership.membershipId}>{membership.workspaceName}  -  Index {membership.memberNumber}</option>)}
             </Select>
           </Field>}
           <div className="member-family-request-rows">
@@ -155,6 +184,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
               <Field id={`member-family-type-${draft.key}`} label="Relationship" required>
                 <Select value={draft.relationshipType} onChange={(event) => updateDraft(draft.key, { relationshipType: event.target.value })} disabled={busy}>
                   {relationshipTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  {customSupportTypes.map((item) => <option key={item.id} value={`CUSTOM_SUPPORT:${item.id}`}>{item.name}</option>)}
                 </Select>
               </Field>
               <Field id={`member-family-date-${draft.key}`} label="Effective from" required>

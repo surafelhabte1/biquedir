@@ -631,10 +631,9 @@ async function main() {
         1,
       );
       for (const count of [
-        await tx.platformPerson.count(),
+        await tx.platformUserAccount.count(),
         await tx.equbCycleParticipation.count(),
         await tx.equbContributionScheduleItem.count(),
-        await tx.equbSession.count(),
         await tx.equbSelectionResult.count(),
         await tx.equbTurnAssignment.count(),
         await tx.equbPayoutAuthorization.count(),

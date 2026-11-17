@@ -7,18 +7,19 @@
     "start": "node ../../tools/scripts/run.mjs start web",
     "build": "node ../../tools/scripts/run.mjs build web",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types tests/session-verification.mjs && node --experimental-strip-types tests/workspace-verification.mjs && node --experimental-strip-types tests/edir-verification.mjs && node --experimental-strip-types tests/ui-workflow-verification.mjs && node --experimental-strip-types tests/equb-ui-verification.mjs"
+    "test": "node --experimental-strip-types tests/session-verification.mjs && node --experimental-strip-types tests/workspace-verification.mjs && node --experimental-strip-types tests/edir-verification.mjs && node --experimental-strip-types tests/rules-csv-verification.mjs && node --experimental-strip-types tests/ui-workflow-verification.mjs && node --experimental-strip-types tests/equb-ui-verification.mjs"
   },
   "dependencies": {
+    "better-auth": "1.7.7",
+    "exceljs": "^4.4.0",
     "next": "16.3.8",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "better-auth": "1.7.7"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
   }
 }

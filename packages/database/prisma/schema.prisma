@@ -27,7 +27,6 @@ model PlatformTenant {
   createdAt                                 DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                                 DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
   platformtenantsettingsByTenantId          PlatformTenantSettings?           @relation("PlatformTenantSettings_tenantId")
-  platformpersonByTenantId                  PlatformPerson[]                  @relation("PlatformPerson_tenantId")
   platformtenantaccessByTenantId            PlatformTenantAccess[]            @relation("PlatformTenantAccess_tenantId")
   platformroleByTenantId                    PlatformRole[]                    @relation("PlatformRole_tenantId")
   platformroleassignmentByTenantId          PlatformRoleAssignment[]          @relation("PlatformRoleAssignment_tenantId")
@@ -50,6 +49,8 @@ model PlatformTenant {
   edircommitteeByTenantId                   EdirCommittee[]                   @relation("EdirCommittee_tenantId")
   edirofficeholderassignmentByTenantId      EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_tenantId")
   edirdeatheventByTenantId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_tenantId")
+  edireventassistanceByTenantId              EdirEventAssistanceAssignment[]   @relation("EdirEventAssistanceAssignment_tenantId")
+  edircontributionreminderByTenantId          EdirContributionReminder[]       @relation("EdirContributionReminder_tenantId")
   edirtirumbaeventByTenantId                EdirTirumbaEvent[]                @relation("EdirTirumbaEvent_tenantId")
   edirbenefitruleByTenantId                 EdirBenefitRule[]                 @relation("EdirBenefitRule_tenantId")
   edirbenefitcaseByTenantId                 EdirBenefitCase[]                 @relation("EdirBenefitCase_tenantId")
@@ -58,17 +59,17 @@ model PlatformTenant {
   edirhistoricalregisterentryByTenantId     EdirHistoricalRegisterEntry[]     @relation("EdirHistoricalRegisterEntry_tenantId")
   equbworkspaceByTenantId                   EqubWorkspace[]                   @relation("EqubWorkspace_tenantId")
   equbtemplateByTenantId                    EqubTemplate[]                    @relation("EqubTemplate_tenantId")
+  equbcyclerequestByTenantId                EqubCycleRequest[]                @relation("EqubCycleRequest_tenantId")
   equbcycleByTenantId                       EqubCycle[]                       @relation("EqubCycle_tenantId")
   equbcyclerulesnapshotByTenantId           EqubCycleRuleSnapshot[]           @relation("EqubCycleRuleSnapshot_tenantId")
   equbcycleparticipationByTenantId          EqubCycleParticipation[]          @relation("EqubCycleParticipation_tenantId")
-  equbcyclecoparticipationByTenantId        EqubCycleCoParticipation[]        @relation("EqubCycleCoParticipation_tenantId")
+  equbShareHoldersByTenantId        EqubPositionShareHolder[]        @relation("EqubPositionShareHolder_tenantId")
   equbsavingpaymentrequestByTenantId        EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_tenantId")
   equbsavingpenaltyByTenantId               EqubSavingPenalty[]               @relation("EqubSavingPenalty_tenantId")
+  equbdrawparticipantByTenantId             EqubDrawParticipant[]             @relation("EqubDrawParticipant_tenantId")
+  equbpayoutsignatureByTenantId             EqubPayoutSignature[]             @relation("EqubPayoutSignature_tenantId")
   equbparticipationhistoryByTenantId        EqubParticipationHistory[]        @relation("EqubParticipationHistory_tenantId")
   equbcontributionscheduleitemByTenantId    EqubContributionScheduleItem[]    @relation("EqubContributionScheduleItem_tenantId")
-  equbsessionByTenantId                     EqubSession[]                     @relation("EqubSession_tenantId")
-  equbattendanceByTenantId                  EqubAttendance[]                  @relation("EqubAttendance_tenantId")
-  equbhospitalitycontributionByTenantId     EqubHospitalityContribution[]     @relation("EqubHospitalityContribution_tenantId")
   equbselectionresultByTenantId             EqubSelectionResult[]             @relation("EqubSelectionResult_tenantId")
   equbturnassignmentByTenantId              EqubTurnAssignment[]              @relation("EqubTurnAssignment_tenantId")
   equbpayoutauthorizationByTenantId         EqubPayoutAuthorization[]         @relation("EqubPayoutAuthorization_tenantId")
@@ -104,6 +105,9 @@ model PlatformTenant {
   auditauditeventByTenantId                 AuditAuditEvent[]                 @relation("AuditAuditEvent_tenantId")
   audittrusteventByTenantId                 AuditTrustEvent[]                 @relation("AuditTrustEvent_tenantId")
   auditauditaccessrecordByTenantId          AuditAuditAccessRecord[]          @relation("AuditAuditAccessRecord_tenantId")
+  bylawDocuments                            PlatformBylawDocument[]           @relation("PlatformBylawDocument_tenantId")
+  bylawVersions                             PlatformBylawVersion[]            @relation("PlatformBylawVersion_tenantId")
+  bylawArticles                             PlatformBylawArticle[]            @relation("PlatformBylawArticle_tenantId")
 
   @@map("tenant")
   @@schema("platform")
@@ -114,7 +118,7 @@ model PlatformRegistrationRequest {
   productCode           String    @map("product_code")
   workspaceName         String    @map("workspace_name")
   description           String?
-  administratorName     String    @map("administrator_name")
+  administratorName     String?   @map("administrator_name")
   administratorPhone    String    @map("administrator_phone")
   contactEmail          String?   @map("contact_email")
   passwordHash          String?   @map("password_hash")
@@ -138,48 +142,40 @@ model PlatformTenantSettings {
   @@schema("platform")
 }
 
-model PlatformPerson {
-  personId                              String                        @id @default(dbgenerated("gen_random_uuid()")) @map("person_id") @db.Uuid
-  tenantId                              String                        @map("tenant_id") @db.Uuid
-  givenName                             String                        @map("given_name")
-  fatherName                            String?                       @map("father_name")
-  grandfatherName                       String?                       @map("grandfather_name")
-  displayName                           String?                       @map("display_name")
-  phone                                 String?
-  email                                 String?
-  identityType                          String?                       @map("identity_type")
-  identityValue                         String?                       @map("identity_value")
-  status                                String                        @default("ACTIVE")
-  createdAt                             DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                             DateTime                      @default(now()) @map("updated_at") @db.Timestamptz(6)
-  tenantRef                             PlatformTenant                @relation("PlatformPerson_tenantId", fields: [tenantId], references: [tenantId])
-  edirmembershipByPersonId              EdirMembership[]              @relation("EdirMembership_personId")
-  edirrelationshipByRelatedPersonId     EdirRelationship[]            @relation("EdirRelationship_relatedPersonId")
-  edirofficeholderassignmentByPersonId  EdirOfficeHolderAssignment[]  @relation("EdirOfficeHolderAssignment_personId")
-  edirdeatheventBySubjectPersonId       EdirDeathEvent[]              @relation("EdirDeathEvent_subjectPersonId")
-  equbcycleparticipationByPersonId      EqubCycleParticipation[]      @relation("EqubCycleParticipation_personId")
-  equbcyclecoparticipationByPersonId    EqubCycleCoParticipation[]    @relation("EqubCycleCoParticipation_personId")
-  equbsavingrequestBySubmittedByPersonId EqubSavingPaymentRequest[]   @relation("EqubSavingPaymentRequest_submittedByPersonId")
-  financepaymentByPayerPersonId         FinancePayment[]              @relation("FinancePayment_payerPersonId")
-  commsrecipientsnapshotByPersonId      CommsRecipientSnapshot[]      @relation("CommsRecipientSnapshot_personId")
-  commsnotificationpreferenceByPersonId CommsNotificationPreference[] @relation("CommsNotificationPreference_personId")
-  platformtenantaccessByPersonId        PlatformTenantAccess[]        @relation("PlatformTenantAccess_personId")
-
-  @@index([tenantId, givenName, fatherName], map: "ix_person_tenant_name")
-  @@map("person")
-  @@schema("platform")
-}
 
 model PlatformUserAccount {
   bylawCreated                                      EdirBylawVersion[]                @relation("BylawCreator")
   bylawAdopted                                      EdirBylawVersion[]                @relation("BylawAdopter")
   bylawHistory                                      EdirBylawHistory[]                @relation("BylawHistoryActor")
+  bylawDocumentsCreated                             PlatformBylawDocument[]           @relation("PlatformBylawDocument_createdByUserId")
+  bylawVersionsCreated                              PlatformBylawVersion[]            @relation("PlatformBylawVersion_createdByUserId")
   contributionScheduleCreated                       EdirContributionSchedule[]        @relation("EdirContributionSchedule_creator")
   edirContributionPaymentRequestsReviewed           EdirContributionPaymentRequest[]  @relation("EdirContributionPaymentRequest_reviewer")
   familyHistory                                     EdirRelationshipHistory[]         @relation("EdirRelationshipHistory_actorUserId")
   userId                                            String                            @id @default(dbgenerated("gen_random_uuid()")) @map("user_id") @db.Uuid
   authUserId                                        String?                           @unique @map("auth_user_id") @db.Uuid
-  loginIdentifier                                   String                            @unique @map("login_identifier")
+  /** Phone (E.164) or email used to sign in; null for a member who cannot yet. */
+  loginIdentifier                                   String?                           @unique @map("login_identifier")
+  /** Identity lives on the account: the same human in every organization. */
+  givenName                                         String                            @map("given_name")
+  fatherName                                        String?                           @map("father_name")
+  grandfatherName                                   String?                           @map("grandfather_name")
+  phone                                             String?
+  alternatePhone                                    String?                           @map("alternate_phone")
+  email                                             String?
+  identityType                                      String?                           @map("identity_type")
+  identityValue                                     String?                           @map("identity_value")
+  /** Memberships and records that refer to this human. */
+  edirMembershipByUserId                            EdirMembership[]                  @relation("EdirMembership_userId")
+  edirRelationshipByRelatedUserId                   EdirRelationship[]                @relation("EdirRelationship_relatedUserId")
+  edirOfficeHolderByUserId                          EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_userId")
+  edirDeathEventBySubjectUserId                     EdirDeathEvent[]                  @relation("EdirDeathEvent_subjectUserId")
+  equbCycleParticipationByUserId                    EqubCycleParticipation[]          @relation("EqubCycleParticipation_userId")
+  equbPositionShareHolderByUserId                  EqubPositionShareHolder[]        @relation("EqubPositionShareHolder_userId")
+  equbPayoutSignatureBySignatoryUserId              EqubPayoutSignature[]             @relation("EqubPayoutSignature_signatoryUserId")
+  equbSavingRequestBySubmittedByUserId              EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_submittedByUserId")
+  financePaymentByPayerUserId                       FinancePayment[]                  @relation("FinancePayment_payerUserId")
+  commsRecipientSnapshotByUserId                    CommsRecipientSnapshot[]          @relation("CommsRecipientSnapshot_userId")
   passwordHash                                      String?                           @map("password_hash")
   accountStatus                                     String                            @default("ACTIVE") @map("account_status")
   lastLoginAt                                       DateTime?                         @map("last_login_at") @db.Timestamptz(6)
@@ -204,6 +200,7 @@ model PlatformUserAccount {
   edirofficeholderassignmentByAppointedByUserId     EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_appointedByUserId")
   edirdeatheventByReportedByUserId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_reportedByUserId")
   edirdeatheventByVerifiedByUserId                  EdirDeathEvent[]                  @relation("EdirDeathEvent_verifiedByUserId")
+  edireventassistanceByAssignedByUserId             EdirEventAssistanceAssignment[] @relation("EdirEventAssistanceAssignment_assignedByUserId")
   edirtirumbaeventByCreatedByUserId                 EdirTirumbaEvent[]                @relation("EdirTirumbaEvent_createdByUserId")
   edirbenefitapprovalByApproverUserId               EdirBenefitApproval[]             @relation("EdirBenefitApproval_approverUserId")
   equbparticipationhistoryByChangedByUserId         EqubParticipationHistory[]        @relation("EqubParticipationHistory_changedByUserId")
@@ -213,9 +210,11 @@ model PlatformUserAccount {
   equbcyclereconciliationByClosedByUserId           EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_closedByUserId")
   equbcycleexpenseByRecordedByUserId                EqubCycleExpense[]                @relation("EqubCycleExpense_recordedByUserId")
   equbcycleincomeByRecordedByUserId                 EqubCycleIncome[]                 @relation("EqubCycleIncome_recordedByUserId")
+  equbcyclerequestByRequestedByUserId               EqubCycleRequest[]                @relation("EqubCycleRequest_requestedByUserId")
   equbsavingrequestByReviewedByUserId               EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_reviewedByUserId")
   equbsavingpenaltyByCreatedByUserId                EqubSavingPenalty[]               @relation("EqubSavingPenalty_createdByUserId")
   equbsavingpenaltyByWaivedByUserId                 EqubSavingPenalty[]               @relation("EqubSavingPenalty_waivedByUserId")
+  equbpayoutsignatureBySignedByUserId               EqubPayoutSignature[]             @relation("EqubPayoutSignature_signedByUserId")
   financepaymentByRecordedByUserId                  FinancePayment[]                  @relation("FinancePayment_recordedByUserId")
   financepaymentevidenceByCapturedByUserId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_capturedByUserId")
   financecollectionreconciliationByResolvedByUserId FinanceCollectionReconciliation[] @relation("FinanceCollectionReconciliation_resolvedByUserId")
@@ -241,7 +240,6 @@ model PlatformTenantAccess {
   tenantAccessId                         String                   @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_access_id") @db.Uuid
   userId                                 String                   @map("user_id") @db.Uuid
   tenantId                               String                   @map("tenant_id") @db.Uuid
-  personId                               String?                  @map("person_id") @db.Uuid
   accessStatus                           String                   @default("ACTIVE") @map("access_status")
   effectiveFrom                          DateTime                 @default(now()) @map("effective_from") @db.Timestamptz(6)
   effectiveTo                            DateTime?                @map("effective_to") @db.Timestamptz(6)
@@ -251,7 +249,6 @@ model PlatformTenantAccess {
   createdAt                              DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
   userRef                                PlatformUserAccount      @relation("PlatformTenantAccess_userId", fields: [userId], references: [userId])
   tenantRef                              PlatformTenant           @relation("PlatformTenantAccess_tenantId", fields: [tenantId], references: [tenantId])
-  personRef                              PlatformPerson?          @relation("PlatformTenantAccess_personId", fields: [personId], references: [personId])
   grantedByUserRef                       PlatformUserAccount?     @relation("PlatformTenantAccess_grantedByUserId", fields: [grantedByUserId], references: [userId])
   revokedByUserRef                       PlatformUserAccount?     @relation("PlatformTenantAccess_revokedByUserId", fields: [revokedByUserId], references: [userId])
   platformroleassignmentByTenantAccessId PlatformRoleAssignment[] @relation("PlatformRoleAssignment_tenantAccessId")
@@ -406,17 +403,75 @@ model FinanceCollectionReference {
   domain                                                 String
   collectionType                                         String                            @map("collection_type")
   edirMeetingId                                          String?                           @map("edir_meeting_id") @db.Uuid
-  equbSessionId                                          String?                           @map("equb_session_id") @db.Uuid
   occurredAt                                             DateTime?                         @map("occurred_at") @db.Timestamptz(6)
   status                                                 String                            @default("OPEN")
   createdAt                                              DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
   tenantRef                                              PlatformTenant                    @relation("FinanceCollectionReference_tenantId", fields: [tenantId], references: [tenantId])
   edirMeetingRef                                         EdirMeeting?                      @relation("FinanceCollectionReference_edirMeetingId", fields: [edirMeetingId], references: [edirMeetingId])
-  equbSessionRef                                         EqubSession?                      @relation("FinanceCollectionReference_equbSessionId", fields: [equbSessionId], references: [equbSessionId])
   financecollectionreconciliationByCollectionReferenceId FinanceCollectionReconciliation[] @relation("FinanceCollectionReconciliation_collectionReferenceId")
 
   @@map("collection_reference")
   @@schema("finance")
+}
+
+model PlatformBylawDocument {
+  bylawDocumentId  String                  @id @default(dbgenerated("gen_random_uuid()")) @map("bylaw_document_id") @db.Uuid
+  tenantId         String                  @map("tenant_id") @db.Uuid
+  product          String
+  workspaceId      String                  @map("workspace_id") @db.Uuid
+  title            String
+  activeVersionId  String?                 @map("active_version_id") @db.Uuid
+  createdByUserId  String                  @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef        PlatformTenant          @relation("PlatformBylawDocument_tenantId", fields: [tenantId], references: [tenantId])
+  createdByUser    PlatformUserAccount     @relation("PlatformBylawDocument_createdByUserId", fields: [createdByUserId], references: [userId])
+  activeVersion    PlatformBylawVersion?   @relation("PlatformBylawDocument_activeVersionId", fields: [activeVersionId], references: [bylawVersionId])
+  versions         PlatformBylawVersion[]  @relation("PlatformBylawVersion_documentId")
+
+  @@unique([tenantId, product, workspaceId], map: "uq_bylaw_document_workspace")
+  @@map("bylaw_document")
+  @@schema("platform")
+}
+
+model PlatformBylawVersion {
+  bylawVersionId   String                  @id @default(dbgenerated("gen_random_uuid()")) @map("bylaw_version_id") @db.Uuid
+  bylawDocumentId  String                  @map("bylaw_document_id") @db.Uuid
+  tenantId         String                  @map("tenant_id") @db.Uuid
+  versionNumber    Int                     @map("version_number")
+  status           String                  @default("ACTIVE")
+  effectiveFrom    DateTime?               @map("effective_from") @db.Date
+  preamble         Json?                   @db.JsonB
+  createdByUserId  String                  @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef        PlatformTenant          @relation("PlatformBylawVersion_tenantId", fields: [tenantId], references: [tenantId])
+  document         PlatformBylawDocument   @relation("PlatformBylawVersion_documentId", fields: [bylawDocumentId], references: [bylawDocumentId])
+  createdByUser    PlatformUserAccount     @relation("PlatformBylawVersion_createdByUserId", fields: [createdByUserId], references: [userId])
+  activeForDocument PlatformBylawDocument[] @relation("PlatformBylawDocument_activeVersionId")
+  articles         PlatformBylawArticle[]  @relation("PlatformBylawArticle_versionId")
+
+  @@unique([bylawDocumentId, versionNumber], map: "uq_bylaw_version_number")
+  @@index([bylawDocumentId, status], map: "ix_bylaw_version_document")
+  @@map("bylaw_version")
+  @@schema("platform")
+}
+
+model PlatformBylawArticle {
+  bylawArticleId  String               @id @default(dbgenerated("gen_random_uuid()")) @map("bylaw_article_id") @db.Uuid
+  bylawVersionId  String               @map("bylaw_version_id") @db.Uuid
+  tenantId        String               @map("tenant_id") @db.Uuid
+  articleNumber   String               @map("article_number")
+  title           String
+  body            Json                 @default("{}") @db.JsonB
+  sortOrder       Int                  @default(0) @map("sort_order")
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  tenantRef       PlatformTenant       @relation("PlatformBylawArticle_tenantId", fields: [tenantId], references: [tenantId])
+  version         PlatformBylawVersion @relation("PlatformBylawArticle_versionId", fields: [bylawVersionId], references: [bylawVersionId])
+
+  @@index([bylawVersionId, sortOrder], map: "ix_bylaw_article_version")
+  @@map("bylaw_article")
+  @@schema("platform")
 }
 
 model EdirWorkspace {
@@ -444,11 +499,35 @@ model EdirWorkspace {
   edirofficeholderassignmentByEdirWorkspaceId  EdirOfficeHolderAssignment[]     @relation("EdirOfficeHolderAssignment_edirWorkspaceId")
   edirdeatheventByEdirWorkspaceId              EdirDeathEvent[]                 @relation("EdirDeathEvent_edirWorkspaceId")
   edirbenefitcaseByEdirWorkspaceId             EdirBenefitCase[]                @relation("EdirBenefitCase_edirWorkspaceId")
+  edireventassistanceByEdirWorkspaceId         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceAssignment_edirWorkspaceId")
   edirhistoricalregisterentryByEdirWorkspaceId EdirHistoricalRegisterEntry[]    @relation("EdirHistoricalRegisterEntry_edirWorkspaceId")
+  financialEntries                             EdirFinancialEntry[]
 
   @@unique([tenantId, edirWorkspaceId])
   @@index([tenantId, status], map: "ix_edir_workspace_tenant")
   @@map("workspace")
+  @@schema("edir")
+}
+
+model EdirFinancialEntry {
+  entryId         String        @id @default(dbgenerated("gen_random_uuid()")) @map("entry_id") @db.Uuid
+  tenantId        String        @map("tenant_id") @db.Uuid
+  edirWorkspaceId String        @map("edir_workspace_id") @db.Uuid
+  direction       String        @db.VarChar(10)
+  category        String        @db.VarChar(40)
+  description     String        @db.VarChar(500)
+  amount          Decimal       @db.Decimal(19, 4)
+  occurredAt      DateTime      @map("occurred_at") @db.Timestamptz(6)
+  reference       String?       @db.VarChar(200)
+  paymentMethod   String        @default("CASH") @map("payment_method") @db.VarChar(30)
+  evidenceFileId  String?       @map("evidence_file_id") @db.Uuid
+  recordedByUserId String       @map("recorded_by_user_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  workspace       EdirWorkspace @relation(fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId], onDelete: Cascade)
+  evidenceFile    RecordsFileObject? @relation("EdirFinancialEntry_evidenceFileId", fields: [evidenceFileId], references: [fileId])
+
+  @@index([tenantId, edirWorkspaceId, direction, occurredAt(sort: Desc)], map: "ix_edir_financial_entry_register")
+  @@map("financial_entry")
   @@schema("edir")
 }
 
@@ -457,7 +536,7 @@ model EdirCustomSetting {
   tenantId        String        @map("tenant_id") @db.Uuid
   edirWorkspaceId String        @map("edir_workspace_id") @db.Uuid
   name            String        @db.VarChar(160)
-  sequenceNo      Int           @map("sequence_no")
+  sequenceNo      String        @map("sequence_no") @db.VarChar(32)
   description     String?       @db.VarChar(1000)
   value           String        @db.VarChar(5000)
   revision        Int           @default(1)
@@ -466,12 +545,31 @@ model EdirCustomSetting {
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
   workspace       EdirWorkspace @relation(fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId], onDelete: Cascade)
+  versions        EdirCustomSettingVersion[] @relation("EdirCustomSettingVersion_setting")
 
   @@unique([tenantId, edirWorkspaceId, settingId])
-  @@unique([tenantId, edirWorkspaceId, name])
-  @@unique([tenantId, edirWorkspaceId, sequenceNo])
   @@index([tenantId, edirWorkspaceId, updatedAt(sort: Desc)], map: "ix_edir_custom_setting_workspace")
   @@map("custom_setting")
+  @@schema("edir")
+}
+
+model EdirCustomSettingVersion {
+  versionId       String          @id @default(dbgenerated("gen_random_uuid()")) @map("version_id") @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  edirWorkspaceId String          @map("edir_workspace_id") @db.Uuid
+  settingId       String          @map("setting_id") @db.Uuid
+  versionNo       Int             @map("version_no")
+  sequenceNo      String          @map("sequence_no") @db.VarChar(32)
+  name            String          @db.VarChar(160)
+  description     String?         @db.VarChar(1000)
+  value           String          @db.VarChar(5000)
+  changedByUserId String          @map("changed_by_user_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  setting         EdirCustomSetting @relation("EdirCustomSettingVersion_setting", fields: [tenantId, edirWorkspaceId, settingId], references: [tenantId, edirWorkspaceId, settingId], onDelete: Cascade)
+
+  @@unique([tenantId, edirWorkspaceId, settingId, versionNo])
+  @@index([tenantId, edirWorkspaceId, settingId, createdAt(sort: Desc)], map: "ix_edir_custom_setting_version_history")
+  @@map("custom_setting_version")
   @@schema("edir")
 }
 
@@ -547,16 +645,18 @@ model EdirMembership {
   edirMembershipId                              String                           @id @default(dbgenerated("gen_random_uuid()")) @map("edir_membership_id") @db.Uuid
   tenantId                                      String                           @map("tenant_id") @db.Uuid
   edirWorkspaceId                               String                           @map("edir_workspace_id") @db.Uuid
-  personId                                      String                           @map("person_id") @db.Uuid
+  userId                                        String                           @map("user_id") @db.Uuid
   memberNumber                                  String                           @map("member_number")
   currentStatus                                 String                           @map("current_status")
+  headLifeStatus                               String                           @default("ALIVE") @map("head_life_status") @db.VarChar(16)
+  memberRole                                    String                           @default("MEMBER") @map("member_role") @db.VarChar(24)
   joinDate                                      DateTime                         @map("join_date") @db.Date
   exitDate                                      DateTime?                        @map("exit_date") @db.Date
   createdAt                                     DateTime                         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                                     DateTime                         @default(now()) @map("updated_at") @db.Timestamptz(6)
   tenantRef                                     PlatformTenant                   @relation("EdirMembership_tenantId", fields: [tenantId], references: [tenantId])
   edirWorkspaceRef                              EdirWorkspace                    @relation("EdirMembership_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
-  personRef                                     PlatformPerson                   @relation("EdirMembership_personId", fields: [personId], references: [personId])
+  userRef                                       PlatformUserAccount              @relation("EdirMembership_userId", fields: [userId], references: [userId])
   edirmembershiphistoryByEdirMembershipId       EdirMembershipHistory[]          @relation("EdirMembershipHistory_edirMembershipId")
   edirrelationshipByEdirMembershipId            EdirRelationship[]               @relation("EdirRelationship_edirMembershipId")
   edircontributionobligationByEdirMembershipId  EdirContributionObligation[]     @relation("EdirContributionObligation_edirMembershipId")
@@ -566,12 +666,14 @@ model EdirMembership {
   edirattendanceByEdirMembershipId              EdirAttendance[]                 @relation("EdirAttendance_edirMembershipId")
   edirofficeholderassignmentByEdirMembershipId  EdirOfficeHolderAssignment[]     @relation("EdirOfficeHolderAssignment_edirMembershipId")
   edirdeatheventBySubjectMembershipId           EdirDeathEvent[]                 @relation("EdirDeathEvent_subjectMembershipId")
+  edireventassistanceByEdirMembershipId         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceAssignment_edirMembershipId")
+  coordinatedEventAssistanceAssignments         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceCoordinatorMembership")
   edirbenefitcaseByEdirMembershipId             EdirBenefitCase[]                @relation("EdirBenefitCase_edirMembershipId")
   edirhistoricalregisterentryByEdirMembershipId EdirHistoricalRegisterEntry[]    @relation("EdirHistoricalRegisterEntry_edirMembershipId")
 
   @@unique([edirWorkspaceId, memberNumber])
-  @@unique([edirWorkspaceId, personId])
-  @@index([tenantId, personId], map: "ix_edir_membership_person")
+  @@unique([edirWorkspaceId, userId])
+  @@index([tenantId, userId], map: "ix_edir_membership_person")
   @@map("membership")
   @@schema("edir")
 }
@@ -601,25 +703,26 @@ model EdirRelationship {
   tenantId                                String                    @map("tenant_id") @db.Uuid
   edirWorkspaceId                         String                    @map("edir_workspace_id") @db.Uuid
   edirMembershipId                        String                    @map("edir_membership_id") @db.Uuid
-  relatedPersonId                         String                    @map("related_person_id") @db.Uuid
+  relatedUserId                           String                    @map("related_user_id") @db.Uuid
   relationshipType                        String                    @map("relationship_type")
   eligibilityCategory                     String?                   @map("eligibility_category")
   registeredAt                            DateTime                  @default(now()) @map("registered_at") @db.Timestamptz(6)
   effectiveFrom                           DateTime                  @map("effective_from") @db.Date
   effectiveTo                             DateTime?                 @map("effective_to") @db.Date
   status                                  String                    @default("ACTIVE")
+  lifeStatus                              String                    @default("ALIVE") @map("life_status") @db.VarChar(16)
   verifiedByUserId                        String?                   @map("verified_by_user_id") @db.Uuid
   verifiedAt                              DateTime?                 @map("verified_at") @db.Timestamptz(6)
   createdAt                               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
   tenantRef                               PlatformTenant            @relation("EdirRelationship_tenantId", fields: [tenantId], references: [tenantId])
   edirWorkspaceRef                        EdirWorkspace             @relation("EdirRelationship_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
   edirMembershipRef                       EdirMembership            @relation("EdirRelationship_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
-  relatedPersonRef                        PlatformPerson            @relation("EdirRelationship_relatedPersonId", fields: [relatedPersonId], references: [personId])
+  relatedUserRef                          PlatformUserAccount       @relation("EdirRelationship_relatedUserId", fields: [relatedUserId], references: [userId])
   verifiedByUserRef                       PlatformUserAccount?      @relation("EdirRelationship_verifiedByUserId", fields: [verifiedByUserId], references: [userId])
   edirbenefitcaseByEligibleRelationshipId EdirBenefitCase[]         @relation("EdirBenefitCase_eligibleRelationshipId")
 
   @@unique([tenantId, edirWorkspaceId, edirRelationshipId], map: "uq_relationship_tenant_workspace")
-  @@index([edirMembershipId, relatedPersonId, effectiveFrom, effectiveTo], map: "ix_edir_relationship_event_lookup")
+  @@index([edirMembershipId, relatedUserId, effectiveFrom, effectiveTo], map: "ix_edir_relationship_event_lookup")
   @@map("relationship")
   @@schema("edir")
 }
@@ -647,7 +750,7 @@ model EdirFamilyRelationshipRequest {
   tenantId          String    @map("tenant_id") @db.Uuid
   edirWorkspaceId   String    @map("edir_workspace_id") @db.Uuid
   edirMembershipId  String    @map("edir_membership_id") @db.Uuid
-  requesterPersonId String    @map("requester_person_id") @db.Uuid
+  requesterUserId   String    @map("requester_user_id") @db.Uuid
   relatedPersonName String    @map("related_person_name")
   relationshipType  String    @map("relationship_type")
   effectiveFrom     DateTime  @map("effective_from") @db.Date
@@ -735,20 +838,39 @@ model EdirContributionSchedule {
   amount          Decimal                      @db.Decimal(19, 4)
   currency        String                       @default("ETB") @db.Char(3)
   interval        String
+  customIntervalDays Int?                     @map("custom_interval_days")
   effectiveFrom   DateTime                     @map("effective_from") @db.Date
   effectiveTo     DateTime?                    @map("effective_to") @db.Date
   firstDueDate    DateTime                     @map("first_due_date") @db.Date
+  collectionTime  String                       @default("09:00") @map("collection_time") @db.VarChar(5)
   status          String                       @default("ACTIVE")
   createdByUserId String                       @map("created_by_user_id") @db.Uuid
   createdAt       DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
   workspace       EdirWorkspace                @relation(fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId], onDelete: Cascade)
   creator         PlatformUserAccount          @relation("EdirContributionSchedule_creator", fields: [createdByUserId], references: [userId])
   obligations     EdirContributionObligation[]
+  reminders       EdirContributionReminder[]
 
   @@unique([tenantId, edirWorkspaceId, scheduleId])
   @@unique([tenantId, edirWorkspaceId, versionNo])
   @@index([tenantId, edirWorkspaceId, effectiveFrom, effectiveTo], map: "ix_edir_contribution_schedule_effective")
   @@map("contribution_schedule")
+  @@schema("edir")
+}
+
+model EdirContributionReminder {
+  reminderId      String                   @id @default(dbgenerated("gen_random_uuid()")) @map("reminder_id") @db.Uuid
+  tenantId        String                   @map("tenant_id") @db.Uuid
+  edirWorkspaceId String                   @map("edir_workspace_id") @db.Uuid
+  scheduleId      String                   @map("schedule_id") @db.Uuid
+  periodStart     DateTime                 @map("period_start") @db.Date
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef       PlatformTenant           @relation("EdirContributionReminder_tenantId", fields: [tenantId], references: [tenantId])
+  scheduleRef     EdirContributionSchedule @relation(fields: [tenantId, edirWorkspaceId, scheduleId], references: [tenantId, edirWorkspaceId, scheduleId], onDelete: Cascade)
+
+  @@unique([tenantId, scheduleId, periodStart], map: "uq_edir_contribution_reminder_period")
+  @@index([tenantId, edirWorkspaceId, periodStart], map: "ix_edir_contribution_reminder_workspace")
+  @@map("contribution_reminder")
   @@schema("edir")
 }
 
@@ -875,7 +997,7 @@ model EdirOfficeHolderAssignment {
   committeeId              String?              @map("committee_id") @db.Uuid
   officeCode               String               @map("office_code")
   edirMembershipId         String?              @map("edir_membership_id") @db.Uuid
-  personId                 String?              @map("person_id") @db.Uuid
+  userId                   String?              @map("user_id") @db.Uuid
   effectiveFrom            DateTime             @map("effective_from") @db.Date
   effectiveTo              DateTime?            @map("effective_to") @db.Date
   appointedByUserId        String?              @map("appointed_by_user_id") @db.Uuid
@@ -884,7 +1006,7 @@ model EdirOfficeHolderAssignment {
   edirWorkspaceRef         EdirWorkspace        @relation("EdirOfficeHolderAssignment_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
   committeeRef             EdirCommittee?       @relation("EdirOfficeHolderAssignment_committeeId", fields: [committeeId], references: [committeeId])
   edirMembershipRef        EdirMembership?      @relation("EdirOfficeHolderAssignment_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
-  personRef                PlatformPerson?      @relation("EdirOfficeHolderAssignment_personId", fields: [personId], references: [personId])
+  userRef                  PlatformUserAccount? @relation("EdirOfficeHolderAssignment_userId", fields: [userId], references: [userId])
   appointedByUserRef       PlatformUserAccount? @relation("EdirOfficeHolderAssignment_appointedByUserId", fields: [appointedByUserId], references: [userId])
 
   @@map("office_holder_assignment")
@@ -896,8 +1018,9 @@ model EdirDeathEvent {
   tenantId                       String               @map("tenant_id") @db.Uuid
   edirWorkspaceId                String               @map("edir_workspace_id") @db.Uuid
   subjectMembershipId            String?              @map("subject_membership_id") @db.Uuid
-  subjectPersonId                String?              @map("subject_person_id") @db.Uuid
+  subjectUserId                  String?              @map("subject_user_id") @db.Uuid
   dateOfDeath                    DateTime?            @map("date_of_death") @db.Date
+  description                    String?              @db.Text
   reportedAt                     DateTime             @default(now()) @map("reported_at") @db.Timestamptz(6)
   reportedByUserId               String?              @map("reported_by_user_id") @db.Uuid
   verifiedAt                     DateTime?            @map("verified_at") @db.Timestamptz(6)
@@ -907,13 +1030,43 @@ model EdirDeathEvent {
   tenantRef                      PlatformTenant       @relation("EdirDeathEvent_tenantId", fields: [tenantId], references: [tenantId])
   edirWorkspaceRef               EdirWorkspace        @relation("EdirDeathEvent_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
   subjectMembershipRef           EdirMembership?      @relation("EdirDeathEvent_subjectMembershipId", fields: [subjectMembershipId], references: [edirMembershipId])
-  subjectPersonRef               PlatformPerson?      @relation("EdirDeathEvent_subjectPersonId", fields: [subjectPersonId], references: [personId])
+  subjectUserRef                 PlatformUserAccount? @relation("EdirDeathEvent_subjectUserId", fields: [subjectUserId], references: [userId])
   reportedByUserRef              PlatformUserAccount? @relation("EdirDeathEvent_reportedByUserId", fields: [reportedByUserId], references: [userId])
   verifiedByUserRef              PlatformUserAccount? @relation("EdirDeathEvent_verifiedByUserId", fields: [verifiedByUserId], references: [userId])
   edirtirumbaeventByDeathEventId EdirTirumbaEvent[]   @relation("EdirTirumbaEvent_deathEventId")
   edirbenefitcaseByDeathEventId  EdirBenefitCase[]    @relation("EdirBenefitCase_deathEventId")
+  eventAssistanceAssignments    EdirEventAssistanceAssignment[] @relation("EdirEventAssistanceAssignment_deathEventId")
 
   @@map("death_event")
+  @@schema("edir")
+}
+
+model EdirEventAssistanceAssignment {
+  assignmentId     String             @id @default(dbgenerated("gen_random_uuid()")) @map("assignment_id") @db.Uuid
+  tenantId         String             @map("tenant_id") @db.Uuid
+  edirWorkspaceId  String             @map("edir_workspace_id") @db.Uuid
+  deathEventId     String             @map("death_event_id") @db.Uuid
+  edirMembershipId String             @map("edir_membership_id") @db.Uuid
+  assignmentRole   String             @default("MEMBER") @map("assignment_role") @db.VarChar(24)
+  coordinatorMembershipId String?      @map("coordinator_membership_id") @db.Uuid
+  activityType     String             @map("activity_type")
+  scheduledDate    DateTime?          @map("scheduled_date") @db.Timestamptz(6)
+  note             String?
+  status           String             @default("ASSIGNED")
+  assignedByUserId String?            @map("assigned_by_user_id") @db.Uuid
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef        PlatformTenant     @relation("EdirEventAssistanceAssignment_tenantId", fields: [tenantId], references: [tenantId])
+  workspaceRef     EdirWorkspace      @relation("EdirEventAssistanceAssignment_edirWorkspaceId", fields: [tenantId, edirWorkspaceId], references: [tenantId, edirWorkspaceId])
+  eventRef         EdirDeathEvent     @relation("EdirEventAssistanceAssignment_deathEventId", fields: [deathEventId], references: [deathEventId])
+  membershipRef    EdirMembership     @relation("EdirEventAssistanceAssignment_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  coordinatorMembershipRef EdirMembership? @relation("EdirEventAssistanceCoordinatorMembership", fields: [coordinatorMembershipId], references: [edirMembershipId])
+  assignedByRef    PlatformUserAccount? @relation("EdirEventAssistanceAssignment_assignedByUserId", fields: [assignedByUserId], references: [userId])
+
+  @@index([tenantId, deathEventId], map: "ix_edir_event_assistance_event")
+  @@index([tenantId, edirMembershipId, status], map: "ix_edir_event_assistance_member")
+  @@index([tenantId, edirWorkspaceId, deathEventId, activityType, coordinatorMembershipId], map: "ix_edir_event_assistance_coordinator")
+  @@unique([deathEventId, edirMembershipId, activityType], map: "uq_edir_event_assistance_member_activity")
+  @@map("event_assistance_assignment")
   @@schema("edir")
 }
 
@@ -1005,6 +1158,8 @@ model EdirBenefitFulfillment {
   benefitCaseId        String              @map("benefit_case_id") @db.Uuid
   benefitApprovalId    String              @map("benefit_approval_id") @db.Uuid
   fulfillmentType      String              @map("fulfillment_type")
+  paymentMethod        String              @default("CASH") @map("payment_method") @db.VarChar(24)
+  evidenceFileId       String?             @map("evidence_file_id") @db.Uuid
   fulfilledAmount      Decimal?            @map("fulfilled_amount") @db.Decimal(19, 4)
   fulfilledValueJson   Json?               @map("fulfilled_value_json") @db.JsonB
   currency             String?             @default("ETB") @db.Char(3)
@@ -1015,6 +1170,7 @@ model EdirBenefitFulfillment {
   tenantRef            PlatformTenant      @relation("EdirBenefitFulfillment_tenantId", fields: [tenantId], references: [tenantId])
   benefitCaseRef       EdirBenefitCase     @relation("EdirBenefitFulfillment_benefitCaseId", fields: [benefitCaseId], references: [benefitCaseId])
   benefitApprovalRef   EdirBenefitApproval @relation("EdirBenefitFulfillment_benefitApprovalId", fields: [benefitApprovalId], references: [benefitApprovalId])
+  evidenceFileRef      RecordsFileObject?   @relation("EdirBenefitFulfillment_evidenceFileId", fields: [evidenceFileId], references: [fileId])
 
   @@map("benefit_fulfillment")
   @@schema("edir")
@@ -1052,8 +1208,37 @@ model EqubWorkspace {
   equbtemplateByEqubWorkspaceId EqubTemplate[] @relation("EqubTemplate_equbWorkspaceId")
   equbcycleByEqubWorkspaceId    EqubCycle[]    @relation("EqubCycle_equbWorkspaceId")
 
+  equbcyclerequestByEqubWorkspaceId EqubCycleRequest[] @relation("EqubCycleRequest_equbWorkspaceId")
+
   @@unique([tenantId, equbWorkspaceId], map: "uq_equb_workspace_tenant")
   @@map("workspace")
+  @@schema("equb")
+}
+
+/**
+ * An officer's request for the platform administrator to open the next cycle in a
+ * workspace. Rules are copied from the finished predecessor; the new roster starts
+ * empty. One request is open (PENDING) at a time per workspace.
+ */
+model EqubCycleRequest {
+  equbCycleRequestId String              @id @default(dbgenerated("gen_random_uuid()")) @map("equb_cycle_request_id") @db.Uuid
+  tenantId           String              @map("tenant_id") @db.Uuid
+  equbWorkspaceId    String              @map("equb_workspace_id") @db.Uuid
+  predecessorCycleId String?             @map("predecessor_cycle_id") @db.Uuid
+  status             String              @default("PENDING")
+  requestedByUserId  String              @map("requested_by_user_id") @db.Uuid
+  reviewedByUserId   String?             @map("reviewed_by_user_id") @db.Uuid
+  reviewNote         String?             @map("review_note")
+  createdCycleId     String?             @map("created_cycle_id") @db.Uuid
+  requestedAt        DateTime            @default(now()) @map("requested_at") @db.Timestamptz(6)
+  reviewedAt         DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  tenantRef          PlatformTenant      @relation("EqubCycleRequest_tenantId", fields: [tenantId], references: [tenantId])
+  equbWorkspaceRef   EqubWorkspace       @relation("EqubCycleRequest_equbWorkspaceId", fields: [equbWorkspaceId], references: [equbWorkspaceId])
+  requestedByUserRef PlatformUserAccount @relation("EqubCycleRequest_requestedByUserId", fields: [requestedByUserId], references: [userId])
+
+  @@index([tenantId, equbWorkspaceId, status], map: "ix_equb_cycle_request_status")
+  @@index([status], map: "ix_equb_cycle_request_pending")
+  @@map("cycle_request")
   @@schema("equb")
 }
 
@@ -1095,11 +1280,10 @@ model EqubCycle {
   equbcycleByPredecessorCycleId             EqubCycle[]                    @relation("EqubCycle_predecessorCycleId")
   equbcyclerulesnapshotByEqubCycleId        EqubCycleRuleSnapshot[]        @relation("EqubCycleRuleSnapshot_equbCycleId")
   equbcycleparticipationByEqubCycleId       EqubCycleParticipation[]       @relation("EqubCycleParticipation_equbCycleId")
-  equbcyclecoparticipationByEqubCycleId     EqubCycleCoParticipation[]     @relation("EqubCycleCoParticipation_equbCycleId")
+  equbShareHoldersByEqubCycleId     EqubPositionShareHolder[]     @relation("EqubPositionShareHolder_equbCycleId")
   equbsavingpaymentrequestByEqubCycleId     EqubSavingPaymentRequest[]     @relation("EqubSavingPaymentRequest_equbCycleId")
   equbsavingpenaltyByEqubCycleId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_equbCycleId")
   equbcontributionscheduleitemByEqubCycleId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_equbCycleId")
-  equbsessionByEqubCycleId                  EqubSession[]                  @relation("EqubSession_equbCycleId")
   equbselectionresultByEqubCycleId          EqubSelectionResult[]          @relation("EqubSelectionResult_equbCycleId")
   equbturnassignmentByEqubCycleId           EqubTurnAssignment[]           @relation("EqubTurnAssignment_equbCycleId")
   equbpayoutauthorizationByEqubCycleId      EqubPayoutAuthorization[]      @relation("EqubPayoutAuthorization_equbCycleId")
@@ -1138,7 +1322,7 @@ model EqubCycleParticipation {
   cycleParticipationId                               String                         @id @default(dbgenerated("gen_random_uuid()")) @map("cycle_participation_id") @db.Uuid
   tenantId                                           String                         @map("tenant_id") @db.Uuid
   equbCycleId                                        String                         @map("equb_cycle_id") @db.Uuid
-  personId                                           String                         @map("person_id") @db.Uuid
+  userId                                             String                         @map("user_id") @db.Uuid
   participationNo                                    Int                            @map("participation_no")
   contributionFraction                               Decimal                        @default(1) @map("contribution_fraction") @db.Decimal(8, 4)
   currentStatus                                      String                         @map("current_status")
@@ -1146,21 +1330,67 @@ model EqubCycleParticipation {
   createdAt                                          DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
   tenantRef                                          PlatformTenant                 @relation("EqubCycleParticipation_tenantId", fields: [tenantId], references: [tenantId])
   equbCycleRef                                       EqubCycle                      @relation("EqubCycleParticipation_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
-  personRef                                          PlatformPerson                 @relation("EqubCycleParticipation_personId", fields: [personId], references: [personId])
+  userRef                                            PlatformUserAccount            @relation("EqubCycleParticipation_userId", fields: [userId], references: [userId])
   equbparticipationhistoryByCycleParticipationId     EqubParticipationHistory[]     @relation("EqubParticipationHistory_cycleParticipationId")
   equbcontributionscheduleitemByCycleParticipationId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_cycleParticipationId")
-  equbattendanceByCycleParticipationId               EqubAttendance[]               @relation("EqubAttendance_cycleParticipationId")
-  equbhospitalitycontributionByCycleParticipationId  EqubHospitalityContribution[]  @relation("EqubHospitalityContribution_cycleParticipationId")
   equbselectionresultBySelectedParticipationId       EqubSelectionResult[]          @relation("EqubSelectionResult_selectedParticipationId")
   equbturnassignmentByCycleParticipationId           EqubTurnAssignment[]           @relation("EqubTurnAssignment_cycleParticipationId")
   equbpayoutauthorizationByCycleParticipationId      EqubPayoutAuthorization[]      @relation("EqubPayoutAuthorization_cycleParticipationId")
-  equbcyclecoparticipationByPrimaryParticipationId   EqubCycleCoParticipation[]     @relation("EqubCycleCoParticipation_primaryParticipationId")
+  equbShareHoldersByPrimaryParticipationId   EqubPositionShareHolder[]     @relation("EqubPositionShareHolder_primaryParticipationId")
   equbsavingpaymentrequestByCycleParticipationId     EqubSavingPaymentRequest[]     @relation("EqubSavingPaymentRequest_cycleParticipationId")
   equbsavingpenaltyByCycleParticipationId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_cycleParticipationId")
+  equbdrawparticipantByCycleParticipationId          EqubDrawParticipant[]          @relation("EqubDrawParticipant_cycleParticipationId")
 
   @@unique([equbCycleId, participationNo])
-  @@index([equbCycleId, personId], map: "ix_equb_participation_person")
+  @@index([equbCycleId, userId], map: "ix_equb_participation_person")
   @@map("cycle_participation")
+  @@schema("equb")
+}
+
+/**
+ * payoutId has no relation field because equb.payout is not modelled in Prisma;
+ * the foreign key is enforced in the database.
+ */
+model EqubPayoutSignature {
+  payoutSignatureId String               @id @default(dbgenerated("gen_random_uuid()")) @map("payout_signature_id") @db.Uuid
+  tenantId          String               @map("tenant_id") @db.Uuid
+  payoutId          String               @map("payout_id") @db.Uuid
+  role              String
+  signatoryLabel    String?              @map("signatory_label")
+  /** Set for the WINNER slot, which belongs to a member rather than a tenant role. */
+  signatoryUserId   String?              @map("signatory_user_id") @db.Uuid
+  codeHash          String               @map("code_hash")
+  codeExpiresAt     DateTime             @map("code_expires_at") @db.Timestamptz(6)
+  attempts          Int                  @default(0)
+  signedAt          DateTime?            @map("signed_at") @db.Timestamptz(6)
+  signedByUserId    String?              @map("signed_by_user_id") @db.Uuid
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef         PlatformTenant       @relation("EqubPayoutSignature_tenantId", fields: [tenantId], references: [tenantId])
+  signedByUserRef   PlatformUserAccount? @relation("EqubPayoutSignature_signedByUserId", fields: [signedByUserId], references: [userId])
+  signatoryUserRef   PlatformUserAccount? @relation("EqubPayoutSignature_signatoryUserId", fields: [signatoryUserId], references: [userId])
+
+  @@unique([payoutId, role], map: "uq_equb_payout_signature_role")
+  @@index([payoutId, signedAt], map: "ix_equb_payout_signature_payout")
+  @@map("payout_signature")
+  @@schema("equb")
+}
+
+model EqubDrawParticipant {
+  drawParticipantId    String                 @id @default(dbgenerated("gen_random_uuid()")) @map("draw_participant_id") @db.Uuid
+  tenantId             String                 @map("tenant_id") @db.Uuid
+  selectionResultId    String                 @map("selection_result_id") @db.Uuid
+  cycleParticipationId String                 @map("cycle_participation_id") @db.Uuid
+  included             Boolean
+  exclusionReason      String?                @map("exclusion_reason")
+  outstandingAmount    Decimal                @default(0) @map("outstanding_amount") @db.Decimal(19, 4)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef            PlatformTenant         @relation("EqubDrawParticipant_tenantId", fields: [tenantId], references: [tenantId])
+  selectionResultRef   EqubSelectionResult    @relation("EqubDrawParticipant_selectionResultId", fields: [selectionResultId], references: [selectionResultId], onDelete: Cascade)
+  participationRef     EqubCycleParticipation @relation("EqubDrawParticipant_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+
+  @@unique([selectionResultId, cycleParticipationId], map: "uq_equb_draw_participant")
+  @@index([selectionResultId, included], map: "ix_equb_draw_participant_result")
+  @@map("draw_participant")
   @@schema("equb")
 }
 
@@ -1200,7 +1430,7 @@ model EqubSavingPaymentRequest {
   tenantId             String                 @map("tenant_id") @db.Uuid
   equbCycleId          String                 @map("equb_cycle_id") @db.Uuid
   cycleParticipationId String                 @map("cycle_participation_id") @db.Uuid
-  submittedByPersonId  String                 @map("submitted_by_person_id") @db.Uuid
+  submittedByUserId    String                 @map("submitted_by_user_id") @db.Uuid
   amount               Decimal                @db.Decimal(19, 4)
   currency             String                 @default("ETB") @db.Char(3)
   paymentMethod        String                 @map("payment_method")
@@ -1219,7 +1449,7 @@ model EqubSavingPaymentRequest {
   tenantRef            PlatformTenant         @relation("EqubSavingPaymentRequest_tenantId", fields: [tenantId], references: [tenantId])
   equbCycleRef         EqubCycle              @relation("EqubSavingPaymentRequest_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
   participationRef     EqubCycleParticipation @relation("EqubSavingPaymentRequest_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
-  submittedByPersonRef PlatformPerson         @relation("EqubSavingPaymentRequest_submittedByPersonId", fields: [submittedByPersonId], references: [personId])
+  submittedByUserRef   PlatformUserAccount    @relation("EqubSavingPaymentRequest_submittedByUserId", fields: [submittedByUserId], references: [userId])
   reviewedByUserRef    PlatformUserAccount?   @relation("EqubSavingPaymentRequest_reviewedByUserId", fields: [reviewedByUserId], references: [userId])
   approvedPaymentRef   FinancePayment?        @relation("EqubSavingPaymentRequest_approvedPaymentId", fields: [approvedPaymentId], references: [paymentId])
   evidenceFileRef      RecordsFileObject?     @relation("EqubSavingPaymentRequest_evidenceFileId", fields: [evidenceFileId], references: [fileId])
@@ -1230,24 +1460,26 @@ model EqubSavingPaymentRequest {
   @@schema("equb")
 }
 
-model EqubCycleCoParticipation {
-  coParticipationId      String                 @id @default(dbgenerated("gen_random_uuid()")) @map("co_participation_id") @db.Uuid
+model EqubPositionShareHolder {
+  shareHolderId      String                 @id @default(dbgenerated("gen_random_uuid()")) @map("share_holder_id") @db.Uuid
   tenantId               String                 @map("tenant_id") @db.Uuid
   equbCycleId            String                 @map("equb_cycle_id") @db.Uuid
   primaryParticipationId String                 @map("primary_participation_id") @db.Uuid
-  personId               String                 @map("person_id") @db.Uuid
+  /** Only set when the share holder also has a person record; a name alone is enough. */
+  userId                 String?                @map("user_id") @db.Uuid
+  personName             String?                @map("person_name")
   contributionFraction   Decimal                @map("contribution_fraction") @db.Decimal(8, 4)
   currentStatus          String                 @default("ACTIVE") @map("current_status")
   joinedAt               DateTime               @default(now()) @map("joined_at") @db.Timestamptz(6)
   createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  tenantRef              PlatformTenant         @relation("EqubCycleCoParticipation_tenantId", fields: [tenantId], references: [tenantId])
-  equbCycleRef           EqubCycle              @relation("EqubCycleCoParticipation_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
-  primaryRef             EqubCycleParticipation @relation("EqubCycleCoParticipation_primaryParticipationId", fields: [primaryParticipationId], references: [cycleParticipationId])
-  personRef              PlatformPerson         @relation("EqubCycleCoParticipation_personId", fields: [personId], references: [personId])
+  tenantRef              PlatformTenant         @relation("EqubPositionShareHolder_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef           EqubCycle              @relation("EqubPositionShareHolder_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  primaryRef             EqubCycleParticipation @relation("EqubPositionShareHolder_primaryParticipationId", fields: [primaryParticipationId], references: [cycleParticipationId])
+  userRef                PlatformUserAccount?   @relation("EqubPositionShareHolder_userId", fields: [userId], references: [userId])
 
-  @@index([primaryParticipationId], map: "ix_equb_co_participation_primary")
-  @@index([equbCycleId, personId], map: "ix_equb_co_participation_cycle_person")
-  @@map("cycle_co_participation")
+  @@index([primaryParticipationId], map: "ix_equb_share_holder_position")
+  @@index([equbCycleId, userId], map: "ix_equb_share_holder_cycle_user")
+  @@map("position_share_holder")
   @@schema("equb")
 }
 
@@ -1292,67 +1524,11 @@ model EqubContributionScheduleItem {
   @@schema("equb")
 }
 
-model EqubSession {
-  equbSessionId                              String                        @id @default(dbgenerated("gen_random_uuid()")) @map("equb_session_id") @db.Uuid
-  tenantId                                   String                        @map("tenant_id") @db.Uuid
-  equbCycleId                                String                        @map("equb_cycle_id") @db.Uuid
-  sequenceNo                                 Int                           @map("sequence_no")
-  scheduledAt                                DateTime?                     @map("scheduled_at") @db.Timestamptz(6)
-  heldAt                                     DateTime?                     @map("held_at") @db.Timestamptz(6)
-  status                                     String
-  notes                                      String?
-  createdAt                                  DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
-  tenantRef                                  PlatformTenant                @relation("EqubSession_tenantId", fields: [tenantId], references: [tenantId])
-  equbCycleRef                               EqubCycle                     @relation("EqubSession_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
-  equbattendanceByEqubSessionId              EqubAttendance[]              @relation("EqubAttendance_equbSessionId")
-  equbhospitalitycontributionByEqubSessionId EqubHospitalityContribution[] @relation("EqubHospitalityContribution_equbSessionId")
-  equbselectionresultByEqubSessionId         EqubSelectionResult[]         @relation("EqubSelectionResult_equbSessionId")
-  financecollectionreferenceByEqubSessionId  FinanceCollectionReference[]  @relation("FinanceCollectionReference_equbSessionId")
-
-  @@unique([equbCycleId, sequenceNo])
-  @@map("session")
-  @@schema("equb")
-}
-
-model EqubAttendance {
-  equbAttendanceId      String                 @id @default(dbgenerated("gen_random_uuid()")) @map("equb_attendance_id") @db.Uuid
-  tenantId              String                 @map("tenant_id") @db.Uuid
-  equbSessionId         String                 @map("equb_session_id") @db.Uuid
-  cycleParticipationId  String                 @map("cycle_participation_id") @db.Uuid
-  attendanceStatus      String                 @map("attendance_status")
-  recordedAt            DateTime               @default(now()) @map("recorded_at") @db.Timestamptz(6)
-  tenantRef             PlatformTenant         @relation("EqubAttendance_tenantId", fields: [tenantId], references: [tenantId])
-  equbSessionRef        EqubSession            @relation("EqubAttendance_equbSessionId", fields: [equbSessionId], references: [equbSessionId])
-  cycleParticipationRef EqubCycleParticipation @relation("EqubAttendance_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
-
-  @@unique([equbSessionId, cycleParticipationId])
-  @@map("attendance")
-  @@schema("equb")
-}
-
-model EqubHospitalityContribution {
-  hospitalityContributionId String                 @id @default(dbgenerated("gen_random_uuid()")) @map("hospitality_contribution_id") @db.Uuid
-  tenantId                  String                 @map("tenant_id") @db.Uuid
-  equbSessionId             String                 @map("equb_session_id") @db.Uuid
-  cycleParticipationId      String                 @map("cycle_participation_id") @db.Uuid
-  expectedAmount            Decimal?               @map("expected_amount") @db.Decimal(19, 4)
-  recordedAmount            Decimal?               @map("recorded_amount") @db.Decimal(19, 4)
-  currency                  String                 @default("ETB") @db.Char(3)
-  status                    String
-  createdAt                 DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  tenantRef                 PlatformTenant         @relation("EqubHospitalityContribution_tenantId", fields: [tenantId], references: [tenantId])
-  equbSessionRef            EqubSession            @relation("EqubHospitalityContribution_equbSessionId", fields: [equbSessionId], references: [equbSessionId])
-  cycleParticipationRef     EqubCycleParticipation @relation("EqubHospitalityContribution_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
-
-  @@map("hospitality_contribution")
-  @@schema("equb")
-}
 
 model EqubSelectionResult {
   selectionResultId                                  String                 @id @default(dbgenerated("gen_random_uuid()")) @map("selection_result_id") @db.Uuid
   tenantId                                           String                 @map("tenant_id") @db.Uuid
   equbCycleId                                        String                 @map("equb_cycle_id") @db.Uuid
-  equbSessionId                                      String?                @map("equb_session_id") @db.Uuid
   selectionMethod                                    String                 @map("selection_method")
   selectedParticipationId                            String                 @map("selected_participation_id") @db.Uuid
   selectedTurnNo                                     Int?                   @map("selected_turn_no")
@@ -1363,13 +1539,13 @@ model EqubSelectionResult {
   correctionOfSelectionResultId                      String?                @map("correction_of_selection_result_id") @db.Uuid
   tenantRef                                          PlatformTenant         @relation("EqubSelectionResult_tenantId", fields: [tenantId], references: [tenantId])
   equbCycleRef                                       EqubCycle              @relation("EqubSelectionResult_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
-  equbSessionRef                                     EqubSession?           @relation("EqubSelectionResult_equbSessionId", fields: [equbSessionId], references: [equbSessionId])
   selectedParticipationRef                           EqubCycleParticipation @relation("EqubSelectionResult_selectedParticipationId", fields: [selectedParticipationId], references: [cycleParticipationId])
   recordedByUserRef                                  PlatformUserAccount?   @relation("EqubSelectionResult_recordedByUserId", fields: [recordedByUserId], references: [userId])
   approvedByUserRef                                  PlatformUserAccount?   @relation("EqubSelectionResult_approvedByUserId", fields: [approvedByUserId], references: [userId])
   correctionOfSelectionResultRef                     EqubSelectionResult?   @relation("EqubSelectionResult_correctionOfSelectionResultId", fields: [correctionOfSelectionResultId], references: [selectionResultId])
   equbselectionresultByCorrectionOfSelectionResultId EqubSelectionResult[]  @relation("EqubSelectionResult_correctionOfSelectionResultId")
   equbturnassignmentBySelectionResultId              EqubTurnAssignment[]   @relation("EqubTurnAssignment_selectionResultId")
+  equbdrawparticipantBySelectionResultId             EqubDrawParticipant[]  @relation("EqubDrawParticipant_selectionResultId")
 
   @@map("selection_result")
   @@schema("equb")
@@ -1517,7 +1693,7 @@ model EqubCycleIncome {
 model FinancePayment {
   paymentId                           String                     @id @default(dbgenerated("gen_random_uuid()")) @map("payment_id") @db.Uuid
   tenantId                            String                     @map("tenant_id") @db.Uuid
-  payerPersonId                       String?                    @map("payer_person_id") @db.Uuid
+  payerUserId                         String?                    @map("payer_user_id") @db.Uuid
   amount                              Decimal                    @db.Decimal(19, 4)
   currency                            String                     @default("ETB") @db.Char(3)
   paymentMethod                       String                     @map("payment_method")
@@ -1527,7 +1703,7 @@ model FinancePayment {
   recordedByUserId                    String?                    @map("recorded_by_user_id") @db.Uuid
   createdAt                           DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
   tenantRef                           PlatformTenant             @relation("FinancePayment_tenantId", fields: [tenantId], references: [tenantId])
-  payerPersonRef                      PlatformPerson?            @relation("FinancePayment_payerPersonId", fields: [payerPersonId], references: [personId])
+  payerUserRef                        PlatformUserAccount?       @relation("FinancePayment_payerUserId", fields: [payerUserId], references: [userId])
   recordedByUserRef                   PlatformUserAccount?       @relation("FinancePayment_recordedByUserId", fields: [recordedByUserId], references: [userId])
   financepaymentallocationByPaymentId FinancePaymentAllocation[] @relation("FinancePaymentAllocation_paymentId")
   financepaymentevidenceByPaymentId   FinancePaymentEvidence[]   @relation("FinancePaymentEvidence_paymentId")
@@ -1646,6 +1822,8 @@ model RecordsFileObject {
   financepaymentevidenceByFileId            FinancePaymentEvidence[]    @relation("FinancePaymentEvidence_fileId")
   equbsavingrequestByEvidenceFileId         EqubSavingPaymentRequest[]  @relation("EqubSavingPaymentRequest_evidenceFileId")
   edirpaymentrequestByEvidenceFileId        EdirContributionPaymentRequest[] @relation("EdirContributionPaymentRequest_evidenceFileId")
+  edirfinancialentryByEvidenceFileId        EdirFinancialEntry[]             @relation("EdirFinancialEntry_evidenceFileId")
+  edirbenefitfulfillmentByEvidenceFileId    EdirBenefitFulfillment[]         @relation("EdirBenefitFulfillment_evidenceFileId")
 
   @@unique([tenantId, objectKey])
   @@map("file_object")
@@ -1694,13 +1872,13 @@ model CommsRecipientSnapshot {
   recipientSnapshotId                       String                  @id @default(dbgenerated("gen_random_uuid()")) @map("recipient_snapshot_id") @db.Uuid
   tenantId                                  String                  @map("tenant_id") @db.Uuid
   communicationEventId                      String                  @map("communication_event_id") @db.Uuid
-  personId                                  String?                 @map("person_id") @db.Uuid
+  userId                                    String?                 @map("user_id") @db.Uuid
   addressValue                              String                  @map("address_value")
   recipientRoleContext                      String?                 @map("recipient_role_context")
   createdAt                                 DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
   tenantRef                                 PlatformTenant          @relation("CommsRecipientSnapshot_tenantId", fields: [tenantId], references: [tenantId])
   communicationEventRef                     CommsCommunicationEvent @relation("CommsRecipientSnapshot_communicationEventId", fields: [communicationEventId], references: [communicationEventId])
-  personRef                                 PlatformPerson?         @relation("CommsRecipientSnapshot_personId", fields: [personId], references: [personId])
+  userRef                                   PlatformUserAccount?    @relation("CommsRecipientSnapshot_userId", fields: [userId], references: [userId])
   commsdeliveryattemptByRecipientSnapshotId CommsDeliveryAttempt[]  @relation("CommsDeliveryAttempt_recipientSnapshotId")
   commsacknowledgementByRecipientSnapshotId CommsAcknowledgement[]  @relation("CommsAcknowledgement_recipientSnapshotId")
 
@@ -1748,7 +1926,6 @@ model CommsAcknowledgement {
 model CommsNotificationPreference {
   notificationPreferenceId String               @id @default(dbgenerated("gen_random_uuid()")) @map("notification_preference_id") @db.Uuid
   tenantId                 String               @map("tenant_id") @db.Uuid
-  personId                 String?              @map("person_id") @db.Uuid
   userId                   String?              @map("user_id") @db.Uuid
   scope                    String
   channel                  String
@@ -1756,7 +1933,6 @@ model CommsNotificationPreference {
   createdAt                DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
   tenantRef                PlatformTenant       @relation("CommsNotificationPreference_tenantId", fields: [tenantId], references: [tenantId])
-  personRef                PlatformPerson?      @relation("CommsNotificationPreference_personId", fields: [personId], references: [personId])
   userRef                  PlatformUserAccount? @relation("CommsNotificationPreference_userId", fields: [userId], references: [userId])
 
   @@map("notification_preference")

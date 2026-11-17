@@ -39,18 +39,18 @@ export function readWorkspaceResolution(cookie: string) {
   return request<WorkspaceResolution>("/api/platform/workspace-resolution", cookie);
 }
 
-export async function readCurrentProfile(cookie: string): Promise<{ phone: string | null; available: boolean }> {
+export async function readCurrentProfile(cookie: string): Promise<{ name: string | null; phone: string | null; available: boolean }> {
   try {
     const response = await fetch(`${getApiOrigin()}/api/platform/profile`, {
       headers: { cookie },
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
-    if (!response.ok) return { phone: null, available: false };
-    const value = await response.json() as { phone?: unknown };
-    return { phone: typeof value.phone === "string" ? value.phone : null, available: true };
+    if (!response.ok) return { name: null, phone: null, available: false };
+    const value = await response.json() as { name?: unknown; phone?: unknown };
+    return { name: typeof value.name === "string" ? value.name : null, phone: typeof value.phone === "string" ? value.phone : null, available: true };
   } catch {
-    return { phone: null, available: false };
+    return { name: null, phone: null, available: false };
   }
 }
 
@@ -76,13 +76,21 @@ export function readWorkspaceAnalytics(cookie: string, product: ProductCode) {
   return request<WorkspaceAnalytics>(`/api/platform/workspace-analytics/${product.toLowerCase()}`, cookie);
 }
 
-// Cosmetic: the cycle's name for the sidebar context. Returns null on any failure.
-export async function readEqubCycleName(cookie: string, tenantId: string, workspaceId: string, cycleId: string): Promise<string | null> {
-  const result = await request<{ name: string }>(
+// Reads the cycle creation date used to identify the selected EQUB in the shell.
+export async function readEqubCyclePeriod(cookie: string, tenantId: string, workspaceId: string, cycleId: string): Promise<{ createdAt?: string; lifecycleStatus: string } | null> {
+  const result = await request<{ createdAt?: string; lifecycleStatus: string }>(
     `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`,
     cookie,
   );
-  return result.kind === "ok" ? result.value.name : null;
+  return result.kind === "ok" ? result.value : null;
+}
+
+export async function readCurrentEqubCycle(cookie: string, tenantId: string, workspaceId: string): Promise<{ equbCycleId: string; lifecycleStatus: string } | null> {
+  const result = await request<{ cycle: { equbCycleId: string; lifecycleStatus: string } | null }>(
+    `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/current-cycle`,
+    cookie,
+  );
+  return result.kind === "ok" ? result.value.cycle : null;
 }
 
 export function productPath(tenantId: string, product: "EDIR" | "EQUB") {
@@ -141,6 +149,10 @@ export function automaticDestination(resolution: WorkspaceResolution): string | 
     const tenant = resolution.tenants[0];
     if (!tenant || tenant.products.length !== 1) throw new Error("Invalid context response.");
     return productPath(tenant.tenantId, tenant.products[0]);
+  }
+  if (resolution.state === "MULTIPLE_TENANTS") {
+    const products = availableProductTypes(resolution);
+    if (products.length === 1) return workspaceLandingPath(products[0]);
   }
   return null;
 }

@@ -96,17 +96,20 @@ export function DirectoryToolbar({
   filters,
   onClearFilters,
   idPrefix,
+  action,
 }: {
-  search: string;
-  onSearchChange: (value: string) => void;
+  search?: string;
+  onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
-  filters: DirectorySelectFilter[];
+  filters?: DirectorySelectFilter[];
   onClearFilters?: () => void;
   idPrefix?: string;
+  action?: ReactNode;
 }) {
   return <div className="ui-directory-toolbar" data-slot="toolbar">
-    <DirectorySearchBar value={search} onChange={onSearchChange} placeholder={searchPlaceholder ?? "Search"} />
-    <DirectoryFilterOptions filters={filters} onClear={onClearFilters} idPrefix={idPrefix} />
+    {filters && filters.length > 0 && <DirectoryFilterOptions filters={filters} onClear={onClearFilters} idPrefix={idPrefix} />}
+    {search !== undefined && onSearchChange && <DirectorySearchBar value={search} onChange={onSearchChange} placeholder={searchPlaceholder ?? "Search"} />}
+    {action && <div className="ui-directory-toolbar-action">{action}</div>}
   </div>;
 }
 

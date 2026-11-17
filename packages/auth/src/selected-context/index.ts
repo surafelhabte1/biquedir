@@ -1,4 +1,4 @@
-import { prisma, withTenantTransaction } from "@biquedir/database";
+import { prisma, withAuthUserTransaction, withTenantTransaction } from "@biquedir/database";
 import type { SelectedTenantContext, SelectedPlatformContext, ProductCode } from "@biquedir/contracts";
 import { resolveAuthenticatedTenantContext } from "../tenant-context/index.ts";
 import { hasPlatformEntryAuthority } from "../authorization/index.ts";
@@ -29,9 +29,12 @@ export async function authorizeSelectedTenantContext(
     return {
       tenantId: metadata.tenantId,
       tenantName: metadata.name,
+      userId: tenant.userId,
       product,
       audience: selectedWorkspace?.audience ?? (workspaces.every((workspace) => workspace.audience === "MEMBER") ? "MEMBER" : "ADMIN"),
-      workspaces: workspaces.map(({ workspaceId, name, audience, status }) => ({ workspaceId, name, audience, status })),
+      role: selectedWorkspace?.role ?? "MEMBER",
+      ...(selectedWorkspace?.membershipRole ? { membershipRole: selectedWorkspace.membershipRole } : {}),
+      workspaces: workspaces.map(({ workspaceId, name, audience, status, role, membershipRole }) => ({ workspaceId, name, audience, status, role, ...(membershipRole ? { membershipRole } : {}) })),
       ...(selectedWorkspace ? { workspaceId: selectedWorkspace.workspaceId, workspaceName: selectedWorkspace.name } : {}),
     };
   });
@@ -41,10 +44,11 @@ export async function authorizeSelectedPlatformContext(
   authUserId: string,
   now: Date = new Date(),
 ): Promise<SelectedPlatformContext> {
-  const user = await prisma.platformUserAccount.findUnique({
-    where: { authUserId },
-    select: { userId: true, accountStatus: true },
-  });
+  const user = await withAuthUserTransaction(authUserId, (tx) =>
+    tx.platformUserAccount.findUnique({
+      where: { authUserId },
+      select: { userId: true, accountStatus: true },
+    }));
   if (!user || user.accountStatus !== "ACTIVE" || !(await hasPlatformEntryAuthority(user.userId, now))) {
     throw new AuthorizationDeniedError();
   }

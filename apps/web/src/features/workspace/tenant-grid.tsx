@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SearchField } from "../../components/ui";
+import { money } from "../../components/ui/format";
 import { productPath } from "../../lib/workspace";
 
 type Product = "EDIR" | "EQUB";
@@ -25,17 +26,15 @@ type TenantAnalytics = {
 
 const ROLE_LABEL: Record<string, string> = { TENANT_ADMIN: "Admin", CHAIRPERSON: "Chairperson", SECRETARY: "Secretary", COLLECTOR: "Collector" };
 
-function roleLabel(role: string | null) {
+function roleLabel(role: string | null, product: Product) {
   if (!role) return null;
+  if (product === "EDIR" && role === "TENANT_ADMIN") return "Secretary";
+  if (role.includes("MEMBER")) return "Member";
   return ROLE_LABEL[role] ?? role.charAt(0) + role.slice(1).toLowerCase();
 }
 
-function money(amount: string, currency: string) {
-  return new Intl.NumberFormat("en-ET", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(amount));
-}
-
 function enterHref(tenant: Tenant, product: Product) {
-  return product === "EQUB" ? `/workspace/${encodeURIComponent(tenant.tenantId)}/equb/cycles` : productPath(tenant.tenantId, "EDIR");
+  return productPath(tenant.tenantId, product);
 }
 
 export function TenantGrid({ product, tenants, stats }: { product: Product; tenants: Tenant[]; stats: TenantAnalytics[] }) {
@@ -53,7 +52,7 @@ export function TenantGrid({ product, tenants, stats }: { product: Product; tena
         <ul className="card-grid">
           {visible.map(tenant => {
             const stat = statsById.get(tenant.tenantId);
-            const role = roleLabel(tenant.role);
+            const role = roleLabel(tenant.role, product);
             return (
               <li key={tenant.tenantId}>
                 <a className="entity-card" href={enterHref(tenant, product)}>
@@ -61,7 +60,7 @@ export function TenantGrid({ product, tenants, stats }: { product: Product; tena
                     <span className="entity-avatar" aria-hidden="true">{tenant.name.trim().charAt(0).toUpperCase() || "?"}</span>
                     <span className="entity-card-titles">
                       <span className="entity-card-name">{tenant.name}</span>
-                      <span className="entity-card-sub">{tenant.isAdmin && role ? <span className="entity-card-tag">{role}</span> : "Member"}</span>
+                      <span className="entity-card-sub">{role && role !== "Member" ? <span className="entity-card-tag">{role}</span> : null}</span>
                     </span>
                   </span>
                   {stat && (

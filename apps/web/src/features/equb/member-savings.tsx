@@ -137,7 +137,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
       return <SectionCard
         key={cycle.cycleParticipationId}
         title={cycle.cycleName}
-        description={`Position ${String(cycle.participationNo).padStart(2, "0")}`}
+        description={`Position ${cycle.participationNo}`}
         actions={cycle.rounds.some(r => Number(r.outstandingAmount) > 0) && (
           <Button disabled={pending} onClick={() => { setActive(cycle); setPicked({}); setError(""); }}>Report a payment</Button>
         )}
@@ -154,7 +154,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
         </Notice>}
 
         <div style={{ marginTop: "1.25rem" }}>
-          <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>My rounds</h4>
+          <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Rounds</h4>
           {cycle.rounds.length ? <DataTable caption={`Saving rounds for ${cycle.cycleName}`}>
             <thead><tr>
               <th scope="col">Round</th><th scope="col">Due</th><th scope="col">Expected</th>
@@ -163,8 +163,8 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
             <tbody>
               {cycle.rounds.map(r => (
                 <tr key={r.obligationId}>
-                  <td>{r.roundNo ?? "—"}</td>
-                  <td>{r.dueDate ? formatDate(r.dueDate) : "—"}</td>
+                  <td>{r.roundNo ?? "-"}</td>
+                  <td>{r.dueDate ? formatDate(r.dueDate) : "-"}</td>
                   <td>{money(r.expectedAmount, r.currency)}</td>
                   <td>{money(r.paidAmount, r.currency)}</td>
                   <td><StatusBadge status={r.status} /></td>
@@ -175,7 +175,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
         </div>
 
         {!!cycle.requests.length && <div style={{ marginTop: "1.25rem" }}>
-          <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>My reported payments</h4>
+          <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Reported payments</h4>
           <DataTable caption="Reported payments">
             <thead><tr>
               <th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Rounds</th>
@@ -188,10 +188,10 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
                   <td>{money(r.amount, r.currency)}</td>
                   <td>{r.allocations.map(a => a.roundNo ?? "?").join(", ")}</td>
                   <td><StatusBadge status={r.status} /></td>
-                  <td>{r.reviewNote ?? "—"}</td>
+                  <td>{r.reviewNote ?? "-"}</td>
                   <td>
                     {r.status === "PENDING" && (
-                      <Button type="button" variant="ghost" disabled={pending} onClick={() => void withdraw(r.requestId)}>Withdraw</Button>
+                      <Button type="button" variant="secondary" disabled={pending} onClick={() => void withdraw(r.requestId)}>Withdraw</Button>
                     )}
                   </td>
                 </tr>
@@ -211,13 +211,13 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
             {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
-        <Field id="my-paid-at" label="When did you pay?">
+        <Field required id="my-paid-at" label="When did you pay?">
           <Input name="paidAt" type="date" required max={new Date().toISOString().slice(0, 10)} defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
         </Field>
         {/* Cash is handed over in person, so it needs neither a transaction id nor proof. */}
         {isTransfer(method) && <>
           <Field id="my-reference" label="Transaction ID">
-            <Input name="externalReference" required maxLength={200} disabled={pending} />
+            <Input name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
           </Field>
           <EvidenceUpload
             id="my-evidence" tenantId={tenantId} hint={evidenceHint(method)} required
@@ -232,7 +232,7 @@ export function MemberSavings({ tenantId, cycles, loadError }: {
           </div>
           {unpaid.length ? unpaid.map(r => (
             <div key={r.obligationId} style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.35rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
-              <span style={{ flex: 1 }}>Round {r.roundNo ?? "—"} · {money(r.outstandingAmount, r.currency)} left</span>
+              <span style={{ flex: 1 }}>Round {r.roundNo ?? "-"}  -  {money(r.outstandingAmount, r.currency)} left</span>
               <Input
                 type="number" min={0} step={0.01} max={Number(r.outstandingAmount)} placeholder="0"
                 value={picked[r.obligationId] ?? ""} disabled={pending}

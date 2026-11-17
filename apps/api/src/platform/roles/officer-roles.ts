@@ -1,0 +1,270 @@
+import { ConflictException, ForbiddenException } from "@nestjs/common";
+import type { TenantTransaction } from "@biquedir/database";
+import { administratorPermissions, type ProductDomain } from "./administrator-permissions.js";
+
+/**
+ * Offices belong to the organization, not to one product: the same chairperson,
+ * secretary and collector serve its EDIR and its EQUB. The rules lived inside the
+ * EQUB service, which left EDIR with no way to appoint anyone at all.
+ *
+ * There is no separate administrator: the secretary is the organization's
+ * technical officer and is the one who sets the other two up.
+ */
+export const OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
+
+export type OfficerRole = (typeof OFFICER_ROLES)[number];
+
+export function isOfficerRole(value: string | null | undefined): value is OfficerRole {
+  return OFFICER_ROLES.includes((value ?? "").trim().toUpperCase() as OfficerRole);
+}
+
+/**
+ * An office may only be changed by one of the other two officers. Nobody may
+ * appoint or remove themselves from their own office, so a holder can neither
+ * entrench themselves nor resign the duty unilaterally.
+ */
+async function assertMayChangeOffice(
+  tx: TenantTransaction,
+  tenant: string,
+  actor: string,
+  targetRole: string,
+  targetUserId: string,
+) {
+  const held = await tx.$queryRaw<Array<{ roleCode: string }>>`
+    SELECT r.role_code AS "roleCode"
+      FROM platform.role_assignment ra
+      JOIN platform.role r ON r.role_id = ra.role_id
+     WHERE ra.tenant_id = ${tenant}::uuid AND ra.user_id = ${actor}::uuid
+       AND r.role_code = ANY(${[...OFFICER_ROLES]}::text[])
+       AND ra.effective_from <= NOW()
+       AND (ra.effective_to IS NULL OR ra.effective_to > NOW())`;
+  const mine = new Set(held.map((row) => row.roleCode.toUpperCase()));
+  if (!mine.size)
+    throw new ForbiddenException("Only the chairperson, secretary or collector can change who holds an office.");
+  if (actor === targetUserId)
+    throw new ForbiddenException("An officer cannot change their own office; one of the other two must do it.");
+  if (mine.has(targetRole))
+    throw new ForbiddenException(`The ${targetRole.toLowerCase()} cannot appoint or remove another ${targetRole.toLowerCase()}.`);
+}
+
+/**
+ * Puts a member in an office, or takes them out of one. An office hangs off the
+ * member's access to this organization and role_assignment.user_id cannot be
+ * null, so a member with no access genuinely cannot hold one: that is reported
+ * rather than passed over. Only officer assignments are touched, so a membership
+ * role such as EQUB_MEMBER survives being made secretary.
+ */
+export async function setOfficerRole(
+  tx: TenantTransaction,
+  tenant: string,
+  actor: string,
+  userId: string,
+  role: string | null,
+  options: { allowPeerChanges?: boolean } = {},
+) {
+  const wanted = (role ?? "").trim().toUpperCase();
+  const wantsOffice = isOfficerRole(wanted);
+  const now = new Date();
+
+  const access = await tx.platformTenantAccess.findFirst({
+    where: { tenantId: tenant, userId, accessStatus: "ACTIVE" },
+    select: { tenantAccessId: true, userId: true },
+  });
+  if (!access) {
+    if (!wantsOffice) return;
+    throw new ConflictException(
+      "This member has no account in this organization yet, so they cannot hold a role. Give them access first.",
+    );
+  }
+
+  const officerRoles = await tx.platformRole.findMany({
+    where: { tenantId: tenant, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
+    select: { roleId: true, roleCode: true },
+  });
+  const target = wantsOffice
+    ? officerRoles.find((row) => row.roleCode.toUpperCase() === wanted)
+    : undefined;
+  if (wantsOffice && !target)
+    throw new ConflictException(`This organization has no ${wanted.toLowerCase()} role configured.`);
+
+  const held = await tx.platformRoleAssignment.findMany({
+    where: {
+      tenantId: tenant,
+      tenantAccessId: access.tenantAccessId,
+      roleId: { in: officerRoles.map((row) => row.roleId) },
+      effectiveFrom: { lte: now },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+    },
+    select: { roleAssignmentId: true, roleId: true },
+  });
+  if (target && held.some((row) => row.roleId === target.roleId)) return;
+
+  // Nothing is changing unless an office is being given or taken away.
+  const losing = officerRoles.filter((row) => held.some((h) => h.roleId === row.roleId));
+  if (actor === userId)
+    throw new ForbiddenException("An officer cannot change their own office; another administrator must do it.");
+  if (!options.allowPeerChanges) {
+    if (target) await assertMayChangeOffice(tx, tenant, actor, target.roleCode.toUpperCase(), userId);
+    for (const row of losing)
+      await assertMayChangeOffice(tx, tenant, actor, row.roleCode.toUpperCase(), userId);
+  }
+
+  // One office at a time, so an earlier one is ended rather than left running.
+  for (const row of held) {
+    await tx.platformRoleAssignment.update({
+      where: { roleAssignmentId: row.roleAssignmentId },
+      data: { effectiveTo: now },
+    });
+  }
+  if (target) {
+    await tx.platformRoleAssignment.create({
+      data: {
+        tenantId: tenant,
+        userId: access.userId,
+        tenantAccessId: access.tenantAccessId,
+        roleId: target.roleId,
+        assignedByUserId: actor,
+      },
+    });
+  }
+}
+
+export async function ensureEdirRoleCatalog(tx: TenantTransaction, tenantId: string) {
+  return ensureRoleCatalog(tx, tenantId, "EDIR");
+}
+
+export async function ensureEqubRoleCatalog(tx: TenantTransaction, tenantId: string) {
+  return ensureRoleCatalog(tx, tenantId, "EQUB");
+}
+
+/** Adds the product's standard officer permissions to the supplied tenant roles. */
+export async function ensureOfficerRolePermissions(
+  tx: TenantTransaction,
+  tenantId: string,
+  domain: ProductDomain,
+  roleIds: readonly string[],
+) {
+  if (!roleIds.length) return;
+  const requiredCodes = administratorPermissions[domain];
+  const permissions = await tx.platformPermission.findMany({
+    where: { permissionCode: { in: requiredCodes } },
+    select: { permissionId: true },
+  });
+  if (permissions.length !== requiredCodes.length) {
+    throw new ConflictException(
+      `Required ${domain} officer permissions are not installed. Contact the system administrator.`,
+    );
+  }
+  await tx.platformRolePermission.createMany({
+    data: roleIds.flatMap((roleId) =>
+      permissions.map(({ permissionId }) => ({ roleId, permissionId })),
+    ),
+    skipDuplicates: true,
+  });
+}
+
+/** Ensure a demoted EDIR officer keeps the ordinary member workspace access. */
+export async function ensureEdirMemberWorkspaceAccess(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspaceId: string,
+  actor: string,
+  userId: string,
+) {
+  const access = await tx.platformTenantAccess.findFirst({
+    where: { tenantId, userId, accessStatus: "ACTIVE" },
+    select: { tenantAccessId: true },
+  });
+  if (!access) throw new ConflictException("This member has no active organization access.");
+
+  const existingRole = await tx.platformRole.findFirst({
+    where: { tenantId, roleCode: "EDIR_MEMBER" },
+    select: { roleId: true, status: true },
+  });
+  const role = existingRole
+    ? await tx.platformRole.update({
+        where: { roleId: existingRole.roleId },
+        data: { status: "ACTIVE", domainScope: "EDIR" },
+        select: { roleId: true },
+      })
+    : await tx.platformRole.create({
+        data: {
+          ownerScope: "TENANT",
+          tenantId,
+          roleCode: "EDIR_MEMBER",
+          name: "EDIR Member",
+          domainScope: "EDIR",
+          status: "ACTIVE",
+        },
+        select: { roleId: true },
+      });
+  const permissions = await tx.platformPermission.findMany({
+    where: { permissionCode: { in: ["EDIR_WORKSPACE_ACCESS", "EDIR_WORKSPACE_READ"] } },
+    select: { permissionId: true, permissionCode: true },
+  });
+  if (permissions.length !== 2) throw new ConflictException("EDIR member workspace permissions are not configured.");
+  await tx.platformRolePermission.createMany({
+    data: permissions.map(({ permissionId }) => ({ roleId: role.roleId, permissionId })),
+    skipDuplicates: true,
+  });
+
+  const activeAssignment = await tx.platformRoleAssignment.findFirst({
+    where: {
+      tenantId,
+      userId,
+      tenantAccessId: access.tenantAccessId,
+      roleId: role.roleId,
+      domainScope: "EDIR",
+      resourceType: "EDIR_WORKSPACE",
+      resourceId: workspaceId,
+      effectiveFrom: { lte: new Date() },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+    },
+    select: { roleAssignmentId: true },
+  });
+  if (!activeAssignment) {
+    await tx.platformRoleAssignment.create({
+      data: {
+        tenantId,
+        userId,
+        tenantAccessId: access.tenantAccessId,
+        roleId: role.roleId,
+        domainScope: "EDIR",
+        resourceType: "EDIR_WORKSPACE",
+        resourceId: workspaceId,
+        assignedByUserId: actor,
+      },
+    });
+  }
+}
+
+async function ensureRoleCatalog(tx: TenantTransaction, tenantId: string, domain: ProductDomain) {
+  const existing = await tx.platformRole.findMany({
+    where: { tenantId, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
+    select: { roleCode: true },
+  });
+  const present = new Set(existing.map((r) => r.roleCode.toUpperCase()));
+  for (const role of OFFICER_ROLES) {
+    if (!present.has(role)) {
+      await tx.platformRole.create({
+        data: { tenantId, ownerScope: "TENANT", roleCode: role, name: role.charAt(0) + role.slice(1).toLowerCase(), domainScope: domain },
+      });
+    }
+  }
+
+  const roles = await tx.platformRole.findMany({
+    where: { tenantId, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
+    select: { roleId: true },
+  });
+  await ensureOfficerRolePermissions(tx, tenantId, domain, roles.map(({ roleId }) => roleId));
+}
+
+/** Splits a written full name into the three parts an account stores. */
+export function splitFullName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  return {
+    givenName: parts[0] ?? "",
+    fatherName: parts[1] ?? null,
+    grandfatherName: parts.slice(2).join(" ") || null,
+  };
+}

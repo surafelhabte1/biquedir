@@ -14,14 +14,33 @@ export interface Workspace {
   profile?: { description?: string; administrator?: { name: string; phone: string } };
   rule: { version: number; effectiveFrom: string; status: string; payload: RegistrationRules } | null;
 }
+export type MembershipRole = "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
 export interface Membership {
-  membershipId: string; workspaceId: string; personId: string; memberNumber: string; status: string; joinDate: string;
+  membershipId: string; workspaceId: string; userId: string; memberNumber: string; status: string; joinDate: string; headLifeStatus: "ALIVE" | "DECEASED";
+  canEdit?: boolean;
+  roleEditable?: boolean;
+  role: MembershipRole;
   person: {
-    givenName: string; fatherName: string | null; grandfatherName: string | null; displayName: string | null;
-    phone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
+    givenName: string; fatherName: string | null; grandfatherName: string | null; phone?: string | null; alternatePhone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
   };
 }
 export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
+export interface Dashboard {
+  activeMembers: number;
+  inactiveMembers: number;
+  familyMembers: number;
+  openObligations: number;
+  outstandingAmount: string;
+  pendingPaymentReviews: number;
+  pendingFamilyRequests: number;
+  openBenefitCases: number;
+  paymentReviewItems: { requestId: string; memberNumber: string; memberName: string; type: string; amount: string; submittedAt: string }[];
+  familyRequestItems: { requestId: string; membershipId: string; memberNumber: string; memberName: string; relatedPersonName: string; relationshipType: string; submittedAt: string }[];
+  benefitCaseItems: { caseId: string; eventId: string | null; membershipId: string; memberNumber: string; memberName: string; subjectName: string; benefitType: string; openedAt: string }[];
+  unpaidObligationItems: { obligationId: string; memberNumber: string; memberName: string; type: string; amount: string; dueDate: string }[];
+  upcomingMeetings: { meetingId: string; title: string; meetingType: string; scheduledAt: string }[];
+  recentMembers: { membershipId: string; memberNumber: string; name: string; role: Membership["role"]; joinedAt: string }[];
+}
 /** Presentation hints only: never substitute for fresh operation authorization. */
 export interface AvailableActions {
   readBylaws: boolean; manageBylaws: boolean;
@@ -33,8 +52,8 @@ export interface AvailableActions {
 }
 export type FamilyType = "SPOUSE" | "CHILD" | "FATHER" | "MOTHER";
 export interface FamilyRelationship {
-  relationshipId: string; membershipId: string; relatedPersonId: string; relationshipType: string;
-  effectiveFrom: string; effectiveTo: string | null; status: string;
+  relationshipId: string; membershipId: string; relatedUserId: string; relationshipType: string;
+  effectiveFrom: string; effectiveTo: string | null; status: string; lifeStatus: "ALIVE" | "DECEASED";
   person: Membership["person"];
 }
 export interface FamilyPage { relationships: FamilyRelationship[]; hasMore: boolean; nextCursor: string | null; totalFamilyMembers: number }
@@ -44,7 +63,7 @@ export interface FamilyDetail extends FamilyRelationship {
 export interface FamilyRelationshipRequest {
   requestId: string;
   membershipId: string;
-  requesterPersonId: string;
+  requesterUserId: string;
   relatedPersonName: string;
   relationshipType: FamilyType;
   effectiveFrom: string;
@@ -69,14 +88,16 @@ export interface BylawDetail extends BylawSummary {
   history: { action: string; revision: number; actorUserId: string; recordedAt: string }[];
   historyHasMore: boolean;
 }
-export type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
+export type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM";
 export interface ContributionSchedule {
   version: number;
   amount: string;
   currency: string;
   interval: ContributionInterval;
+  customIntervalDays: number | null;
   effectiveFrom: string;
   firstDueDate?: string;
+  collectionTime: string;
 }
 export interface FinancialEntry {
   obligationId: string;

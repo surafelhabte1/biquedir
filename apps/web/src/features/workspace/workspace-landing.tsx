@@ -1,5 +1,6 @@
 import { ApplicationShell } from "../shell/application-shell";
 import { SummaryMetric } from "../../components/ui";
+import { money } from "../../components/ui/format";
 import { TenantBars } from "./tenant-bars";
 import { TenantGrid } from "./tenant-grid";
 
@@ -24,15 +25,11 @@ type TenantAnalytics = {
 
 type Analytics = { product: Product; tenants: TenantAnalytics[] };
 
-function money(amount: string, currency: string) {
-  return new Intl.NumberFormat("en-ET", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(amount));
-}
-
-export function WorkspaceLanding({ product, tenants, analytics, switchTo }: {
+export function WorkspaceLanding({ product, tenants, analytics, profile }: {
   product: Product;
   tenants: Tenant[];
   analytics?: Analytics;
-  switchTo?: { label: string; href: string };
+  profile?: { name: string | null; phone: string | null; available: boolean };
 }) {
   const stats = analytics?.tenants ?? [];
   const currency = stats.find(stat => stat.currency)?.currency ?? "ETB";
@@ -41,7 +38,8 @@ export function WorkspaceLanding({ product, tenants, analytics, switchTo }: {
   const totalActiveCycles = stats.reduce((sum, stat) => sum + (stat.activeCycles ?? 0), 0);
 
   return (
-    <ApplicationShell context={product} canSwitch={Boolean(switchTo)} switchTo={switchTo} showSidebar={false} navigation={[]} pageTitle={product}>
+    <ApplicationShell context={product} showSidebar={false} navigation={[]} pageTitle={product}
+      profileName={profile?.name ?? null} profilePhone={profile?.phone ?? null} profileAvailable={profile?.available ?? false}>
       <div className="workspace-landing">
         <TenantGrid product={product} tenants={tenants} stats={stats} />
 

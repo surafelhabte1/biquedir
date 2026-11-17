@@ -1,0 +1,342 @@
+"use client";
+import { useState, type FormEvent } from "react";
+import type { EqubFinancialAmountSettings, EqubWorkspace } from "../../../../../packages/contracts/src/equb/index";
+import { Button, Field, Input, Select, SectionCard, Notice, Toast } from "../../components/ui";
+import { equbRequest } from "./request";
+
+type CustomAmount = { id: string; name: string; amount: string };
+type CustomGroup = "penalty" | "fee";
+type AmountSection = "penalties" | "fees";
+
+const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
+const dayLabel = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
+const etb = (v: string) => v ? `ETB ${Number(v).toLocaleString("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "Not set";
+
+const FREQUENCIES = [
+  { code: "WEEKLY", label: "Weekly" },
+  { code: "BIWEEKLY", label: "Every 2 weeks" },
+  { code: "TRIWEEKLY", label: "Every 3 weeks" },
+  { code: "MONTHLY", label: "Monthly" },
+  { code: "BIMONTHLY", label: "Every 2 months" },
+  { code: "QUARTERLY", label: "Every 3 months" },
+  { code: "CUSTOM", label: "Custom interval" },
+];
+const frequencyLabel = (code: string) => FREQUENCIES.find(f => f.code === code)?.label ?? code;
+
+const penaltyFields = [
+  { key: "LATE_PAYMENT", label: "Late payment" },
+  { key: "MISSED_ROUND", label: "Missed round" },
+  { key: "PARTIAL_PAYMENT", label: "Partial payment" },
+  { key: "ABSENCE", label: "Absence from draw" },
+  { key: "OTHER", label: "Other" },
+] as const;
+
+const feeFields = [
+  { key: "REGISTRATION", label: "Registration fee" },
+  { key: "ROUND_SALE", label: "Round sale price" },
+  { key: "OTHER", label: "Other" },
+] as const;
+
+/* ── General Settings ─────────────────────────────────────── */
+
+function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
+  path: string; workspace: EqubWorkspace; canEdit?: boolean;
+  onSaved?: (w: EqubWorkspace) => void;
+}) {
+  const p = workspace.profile;
+  const alreadySetUp = Boolean(p.contributionAmount && p.frequencyCode);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  // Land straight in edit mode when the equb isn't set up yet; otherwise show the summary.
+  const [editing, setEditing] = useState(!alreadySetUp);
+  const [amount, setAmount] = useState(p.contributionAmount ?? "");
+  const [freqCode, setFreqCode] = useState(p.frequencyCode ?? "");
+  const [intervalDays, setIntervalDays] = useState(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : "");
+
+  // An equb cannot run without a saving amount and a frequency, so both are required.
+  const amountValid = amount.trim() !== "" && Number(amount) > 0;
+  const freqValid = freqCode.trim() !== "" && (freqCode !== "CUSTOM" || (intervalDays.trim() !== "" && Number(intervalDays) >= 1));
+  const canSave = amountValid && freqValid;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !canSave) return;
+    const data = new FormData(event.currentTarget);
+    const str = (key: string) => String(data.get(key) ?? "").trim();
+    const body: Record<string, unknown> = {
+      contributionAmount: amount.trim(),
+      frequencyCode: freqCode,
+      frequencyIntervalDays: freqCode === "CUSTOM" ? Number(intervalDays) : null,
+      hospitalityContribution: str("hospitalityContribution") || null,
+      memberCapacity: str("memberCapacity") ? Number(str("memberCapacity")) : null,
+      meetingDay: str("meetingDay") || null,
+      meetingTime: str("meetingTime") || null,
+      venue: str("venue") || null,
+      paymentDeadlineHours: str("paymentDeadlineHours") ? Number(str("paymentDeadlineHours")) : null,
+      bankAccountInfo: str("bankAccountInfo") || null,
+      guarantorRequired: data.get("guarantorRequired") === "true",
+    };
+    setBusy(true); setError("");
+    try {
+      const saved = await equbRequest<EqubWorkspace>(`${path}/profile`, body, "PATCH");
+      onSaved?.(saved);
+      setEditing(false);
+      setToast("Settings saved.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save."); }
+    finally { setBusy(false); }
+  }
+
+  if (!canEdit) {
+    return <SectionCard title="General settings">
+      <dl className="ui-config-grid">
+        <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
+        <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
+        <div><dt>Additional contribution</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
+        <div><dt>Max positions</dt><dd>{p.memberCapacity ?? "Not set"}</dd></div>
+        <div><dt>Meeting day</dt><dd>{p.meetingDay ? dayLabel(p.meetingDay) : "Not set"}</dd></div>
+        <div><dt>Meeting time</dt><dd>{p.meetingTime || "Not set"}</dd></div>
+        <div><dt>Venue</dt><dd>{p.venue || "Not set"}</dd></div>
+        <div><dt>Bank account</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
+      </dl>
+    </SectionCard>;
+  }
+
+  return <>
+    <SectionCard title="General settings" actions={!editing
+      ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
+      : alreadySetUp
+        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setError(""); setEditing(false); }}>Cancel</Button>
+        : undefined}>
+      {error && <Notice tone="error">{error}</Notice>}
+      {!editing ? (
+        <dl className="ui-config-grid">
+          <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
+          <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
+          {p.frequencyCode === "CUSTOM" && p.frequencyIntervalDays && <div><dt>Custom interval</dt><dd>{p.frequencyIntervalDays} days</dd></div>}
+          <div><dt>Additional Expense</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
+          <div><dt>Max positions</dt><dd>{p.memberCapacity ?? "Not set"}</dd></div>
+          <div><dt>Meeting day</dt><dd>{p.meetingDay ? dayLabel(p.meetingDay) : "Not set"}</dd></div>
+          <div><dt>Meeting time</dt><dd>{p.meetingTime || "Not set"}</dd></div>
+          <div><dt>Venue</dt><dd>{p.venue || "Not set"}</dd></div>
+          <div><dt>Payment deadline</dt><dd>{p.paymentDeadlineHours != null ? `${p.paymentDeadlineHours} hours before draw` : "Not set"}</dd></div>
+          <div><dt>Guarantor required</dt><dd>{p.guarantorRequired != null ? (p.guarantorRequired ? "Yes" : "No") : "Not set"}</dd></div>
+          <div><dt>Bank account</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
+        </dl>
+      ) : (
+      <form className="ui-form" onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <div className="ui-form-grid">
+            <Field id="eq-contributionAmount" label="Saving per round (ETB)" required error={!amountValid && amount !== "" ? "Enter an amount greater than 0." : undefined}>
+              <Input name="contributionAmount" type="number" min={0.01} max={100000} step={0.01} inputMode="decimal" required value={amount} onChange={e => setAmount(e.target.value)} />
+            </Field>
+            <Field id="eq-frequencyCode" label="Saving frequency" required>
+              <Select name="frequencyCode" required value={freqCode} onChange={e => setFreqCode(e.target.value)}>
+                <option value="">Select frequency</option>
+                {FREQUENCIES.map(f => <option key={f.code} value={f.code}>{f.label}</option>)}
+              </Select>
+            </Field>
+            {freqCode === "CUSTOM" && (
+              <Field id="eq-frequencyIntervalDays" label="Custom interval (days)" required>
+                <Input name="frequencyIntervalDays" type="number" min={1} max={100000} step={1} required value={intervalDays} onChange={e => setIntervalDays(e.target.value)} />
+              </Field>
+            )}
+            <Field id="eq-hospitalityContribution" label="Additional Expense (ETB)" optional hint="Collected with each saving for running costs">
+              <Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={p.hospitalityContribution ?? ""} />
+            </Field>
+            <Field id="eq-memberCapacity" label="Max positions" optional>
+              <Input name="memberCapacity" type="number" min={1} max={100000} step={1} defaultValue={p.memberCapacity ?? ""} />
+            </Field>
+            <Field id="eq-meetingDay" label="Meeting day" optional>
+              <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
+                <option value="">Not set</option>
+                {DAYS.map(d => <option key={d} value={d}>{dayLabel(d)}</option>)}
+              </Select>
+            </Field>
+            <Field id="eq-meetingTime" label="Meeting time" optional>
+              <Input name="meetingTime" type="time" defaultValue={p.meetingTime ?? ""} />
+            </Field>
+            <Field id="eq-venue" label="Venue" optional>
+              <Input name="venue" maxLength={300} defaultValue={p.venue ?? ""} />
+            </Field>
+            <Field id="eq-paymentDeadlineHours" label="Payment deadline" optional hint="Hours before draw">
+              <Input name="paymentDeadlineHours" type="number" min={0} max={720} step={1} defaultValue={p.paymentDeadlineHours ?? ""} />
+            </Field>
+            <Field id="eq-guarantorRequired" label="Guarantor required" optional>
+              <Select name="guarantorRequired" defaultValue={p.guarantorRequired ? "true" : "false"}>
+                <option value="false">No</option>
+                <option value="true">Yes</option>
+              </Select>
+            </Field>
+            <Field id="eq-bankAccountInfo" label="Bank account" optional>
+              <Input name="bankAccountInfo" maxLength={500} defaultValue={p.bankAccountInfo ?? ""} placeholder="Joint account number" />
+            </Field>
+          </div>
+          <div className="ui-dialog-footer">
+            {!canSave && <span className="ui-help">Fill the required fields (marked *) to save.</span>}
+            <Button type="submit" disabled={busy || !canSave}>{busy ? "Saving..." : "Save"}</Button>
+          </div>
+        </fieldset>
+      </form>
+      )}
+    </SectionCard>
+    {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
+  </>;
+}
+
+/* ── Financial Amount Settings ─────────────────────────────── */
+
+function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
+  path: string; initial: EqubFinancialAmountSettings; canEdit?: boolean;
+  onSaved?: (a: EqubFinancialAmountSettings) => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [toast, setToast] = useState("");
+  const [editing, setEditing] = useState<Record<string, boolean>>({});
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const [customPenalties, setCustomPenalties] = useState(initial.customPenaltyAmounts ?? []);
+  const [customFees, setCustomFees] = useState(initial.customFeeAmounts ?? []);
+
+  function updateCustom(group: CustomGroup, id: string, field: "name" | "amount", value: string) {
+    const update = (items: CustomAmount[]) => items.map(item => item.id === id ? { ...item, [field]: value } : item);
+    if (group === "penalty") setCustomPenalties(update);
+    else setCustomFees(update);
+    const section: AmountSection = group === "penalty" ? "penalties" : "fees";
+    setDirty(c => ({ ...c, [section]: true }));
+  }
+
+  function addCustom(group: CustomGroup) {
+    const item = { id: crypto.randomUUID(), name: "", amount: "" };
+    if (group === "penalty") setCustomPenalties(items => [...items, item]);
+    else setCustomFees(items => [...items, item]);
+    const section: AmountSection = group === "penalty" ? "penalties" : "fees";
+    setEditing(c => ({ ...c, [section]: true }));
+    setDirty(c => ({ ...c, [section]: true }));
+  }
+
+  function removeCustom(group: CustomGroup, id: string) {
+    if (group === "penalty") setCustomPenalties(items => items.filter(i => i.id !== id));
+    else setCustomFees(items => items.filter(i => i.id !== id));
+  }
+
+  async function requestSave(event: FormEvent<HTMLFormElement>, section: AmountSection) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const values = new FormData(form);
+    const payload = section === "penalties" ? {
+      section,
+      penaltyAmounts: Object.fromEntries(penaltyFields.map(f => [f.key, String(values.get(`penaltyAmounts.${f.key}`) ?? "")])),
+      customPenaltyAmounts: customPenalties,
+    } : {
+      section,
+      feeAmounts: Object.fromEntries(feeFields.map(f => [f.key, String(values.get(`feeAmounts.${f.key}`) ?? "")])),
+      customFeeAmounts: customFees,
+    };
+    setBusy(section); setErrors(c => ({ ...c, [section]: "" }));
+    try {
+      const saved = await equbRequest<EqubFinancialAmountSettings>(`${path}/financial-amount-settings`, payload, "PATCH");
+      onSaved?.(saved);
+      setEditing(c => ({ ...c, [section]: false }));
+      setDirty(c => ({ ...c, [section]: false }));
+      setToast(`${section.charAt(0).toUpperCase() + section.slice(1)} amounts saved.`);
+    } catch (e) {
+      setErrors(c => ({ ...c, [section]: e instanceof Error ? e.message : "Could not save." }));
+    } finally { setBusy(null); }
+  }
+
+  async function confirmDelete(group: CustomGroup, id: string, name: string) {
+    const section: AmountSection = group === "penalty" ? "penalties" : "fees";
+    setBusy(section); setErrors(c => ({ ...c, [section]: "" }));
+    try {
+      await equbRequest(`${path}/financial-amount-settings/custom/${group}/${id}`, undefined, "DELETE");
+      removeCustom(group, id);
+      setToast(`${name || "Custom type"} deleted.`);
+    } catch (e) {
+      setErrors(c => ({ ...c, [section]: e instanceof Error ? e.message : "Could not delete." }));
+    } finally { setBusy(null); }
+  }
+
+  const sections: { title: string; section: AmountSection; group: CustomGroup;
+    fields: readonly { key: string; label: string }[];
+    amountKey: string; customItems: CustomAmount[] }[] = [
+    { title: "Penalty amounts", section: "penalties", group: "penalty", fields: penaltyFields, amountKey: "penaltyAmounts", customItems: customPenalties },
+    { title: "Fee amounts", section: "fees", group: "fee", fields: feeFields, amountKey: "feeAmounts", customItems: customFees },
+  ];
+
+  return <>
+    {sections.map(({ title, section, group, fields, amountKey, customItems }) => {
+      const isEditing = !!editing[section];
+      return <form key={section} className="ui-form" onChange={() => setDirty(c => ({ ...c, [section]: true }))} onSubmit={e => requestSave(e, section)}>
+        <SectionCard title={title} actions={canEdit && <div style={{ display: "flex", gap: "0.5rem" }}>
+          {isEditing && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => { setEditing(c => ({ ...c, [section]: false })); setDirty(c => ({ ...c, [section]: false })); }}>Cancel</Button>}
+          <Button type="button" disabled={!!busy} onClick={e => {
+            if (isEditing) e.currentTarget.form?.requestSubmit();
+            else { setDirty(c => ({ ...c, [section]: false })); setEditing(c => ({ ...c, [section]: true })); }
+          }}>{isEditing ? "Save" : "Edit"}</Button>
+          {canEdit && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => addCustom(group)}>Add custom type</Button>}
+        </div>}>
+          {!isEditing ? (
+            <dl className="ui-config-grid">
+              {fields.map(field => {
+                const val = (initial as any)[amountKey]?.[field.key] ?? "";
+                return <div key={field.key}><dt>{field.label}</dt><dd>{etb(val)}</dd></div>;
+              })}
+              {customItems.map(item => (
+                <div key={item.id}><dt>{item.name || "Custom"}</dt><dd>{etb(item.amount)}</dd></div>
+              ))}
+            </dl>
+          ) : (
+            <div className="edir-amount-setting-list">
+              {fields.map(field => {
+                const id = `eq-amount-${amountKey}-${field.key}`;
+                const defaultVal = (initial as any)[amountKey]?.[field.key] ?? "";
+                return <div className="edir-amount-setting-row edir-standard-amount-row" key={field.key}>
+                  <strong>{field.label}</strong>
+                  <Input id={id} name={`${amountKey}.${field.key}`} type="number" min="0.01" step="0.01" defaultValue={defaultVal} placeholder="0.00" />
+                </div>;
+              })}
+              {customItems.length > 0 && <div className="edir-custom-amount-list">
+                {customItems.map(item => (
+                  <div className="edir-amount-setting-row edir-standard-amount-row edir-custom-amount-row" key={item.id}>
+                    <Input id={`eq-custom-${group}-${item.id}-name`} required minLength={2} maxLength={100} value={item.name} onChange={e => updateCustom(group, item.id, "name", e.target.value)} placeholder="Type name" />
+                    <Input id={`eq-custom-${group}-${item.id}-amount`} type="number" min="0.01" step="0.01" value={item.amount} onChange={e => updateCustom(group, item.id, "amount", e.target.value)} placeholder="0.00" />
+                    <Button type="button" variant="ghost" onClick={() => void confirmDelete(group, item.id, item.name)}>Remove</Button>
+                  </div>
+                ))}
+              </div>}
+            </div>
+          )}
+          {errors[section] && <Notice tone="error">{errors[section]}</Notice>}
+        </SectionCard>
+      </form>;
+    })}
+    {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
+  </>;
+}
+
+/* ── Combined Settings Page ────────────────────────────────── */
+
+export function EqubSettingsPage({ path, workspace, canEdit = true, onWorkspaceUpdated }: {
+  path: string; workspace: EqubWorkspace; canEdit?: boolean;
+  onWorkspaceUpdated?: (w: EqubWorkspace) => void;
+}) {
+  const [amounts, setAmounts] = useState<EqubFinancialAmountSettings | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  if (!loaded) {
+    setLoaded(true);
+    equbRequest<EqubFinancialAmountSettings>(`${path}/financial-amount-settings`)
+      .then(setAmounts)
+      .catch(() => setLoadError(true));
+  }
+
+  return <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+    <GeneralSettings key={JSON.stringify(workspace.profile)} path={path} workspace={workspace} canEdit={canEdit} onSaved={onWorkspaceUpdated} />
+    {loadError && <Notice tone="error">Could not load financial amount settings.</Notice>}
+    {amounts && <FinancialSettings path={path} initial={amounts} canEdit={canEdit} onSaved={setAmounts} />}
+  </div>;
+}

@@ -10,7 +10,17 @@ export interface EdirMemberDashboard {
     status: string;
     joinedAt: string;
     familyCount: number;
+    headLifeStatus: "ALIVE" | "DECEASED";
+    aliveFamilyCount: number;
+    deceasedFamilyCount: number;
     openBenefitCases: number;
+    benefitCases?: {
+      caseId: string;
+      eventId: string | null;
+      subjectName: string;
+      benefitType: string;
+      openedAt: string;
+    }[];
   }[];
   contributionSummary: {
     currency: string;
@@ -22,7 +32,16 @@ export interface EdirMemberDashboard {
     outstandingAmount: string;
     nextDueDate: string | null;
   }[];
-  contributions: { dueDate: string; amount: string; paidAmount: string; outstandingAmount: string; currency: string; status: string; workspaceName: string }[];
+  otherObligationSummary?: { openCount: number; outstandingAmount: string };
+  contributions: { dueDate: string; createdAt: string; amount: string; paidAmount: string; outstandingAmount: string; currency: string; status: string; workspaceName: string; obligationType?: string }[];
+  upcomingMeetings: {
+    meetingId: string;
+    workspaceName: string;
+    title: string;
+    meetingType: string;
+    scheduledAt: string;
+    location: string | null;
+  }[];
 }
 
 export interface EqubMemberDashboard {
@@ -44,9 +63,13 @@ export interface EdirMemberFamilyPage {
   memberName: string;
   memberships: {
     membershipId: string;
+    workspaceId: string;
     memberNumber: string;
+    registeredAt: string;
     workspaceName: string;
     status: string;
+    headLifeStatus: "ALIVE" | "DECEASED";
+    customSupportTypes: { id: string; name: string }[];
     familyMembers: {
       relationshipId: string;
       name: string;
@@ -54,6 +77,7 @@ export interface EdirMemberFamilyPage {
       effectiveFrom: string;
       effectiveTo: string | null;
       status: string;
+      lifeStatus: "ALIVE" | "DECEASED";
     }[];
     requests: {
       requestId: string;

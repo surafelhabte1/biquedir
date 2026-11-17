@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import {
   readWorkspaceResolution,
   readWorkspaceAnalytics,
+  readCurrentProfile,
   tenantsForProduct,
-  workspaceSwitchTarget,
 } from "../../../lib/workspace";
 import { AccessDenied, ServiceUnavailable } from "../../../features/workspace/context-view";
 import { WorkspaceLanding } from "../../../features/workspace/workspace-landing";
@@ -22,16 +22,17 @@ export default async function WorkspaceLandingPage({ params }: { params: Promise
   const tenants = tenantsForProduct(resolution.value, product);
   if (!tenants.length) return <AccessDenied />;
 
-  const analytics = tenants.some(tenant => tenant.isAdmin)
-    ? await readWorkspaceAnalytics(cookie, product)
-    : undefined;
+  const [analytics, profile] = await Promise.all([
+    tenants.some(tenant => tenant.isAdmin) ? readWorkspaceAnalytics(cookie, product) : Promise.resolve(undefined),
+    readCurrentProfile(cookie),
+  ]);
 
   return (
     <WorkspaceLanding
       product={product}
       tenants={tenants}
       analytics={analytics?.kind === "ok" ? analytics.value : undefined}
-      switchTo={workspaceSwitchTarget(resolution.value, product)}
+      profile={profile}
     />
   );
 }

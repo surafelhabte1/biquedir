@@ -5,7 +5,7 @@ import { Button, Field, Input, EmptyState, Notice } from "../../components/ui";
 import { formErrors } from "../../components/ui/forms";
 
 export function personName(person: PersonCandidate) {
-  return person.displayName ?? [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
+  return [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
 }
 // The caller owns the domain relationship established after Person selection.
 export function PersonPicker({ tenantId, canRead, canCreate, busy, request, onSelected }: {
@@ -24,9 +24,9 @@ export function PersonPicker({ tenantId, canRead, canCreate, busy, request, onSe
   return step === "search" ? <>
     {canRead && <form noValidate data-person-find onSubmit={event => {
       const data = validated(event); if (data) void request<PersonLookupResult>(`${persons}/lookup`, { name: String(data.get("name")).trim(), limit: 20 }).then(setResult).catch(() => {});
-    }}><div className="ui-search-row"><Field id="person-search" label="Find a person" hint="Search names already recorded for your organization." error={errors["person-search"]}><Input name="name" type="search" required minLength={2} maxLength={200} disabled={busy} autoFocus /></Field><Button disabled={busy}>{busy ? "Searching..." : "Search"}</Button></div></form>}
+    }}><div className="ui-search-row"><Field required id="person-search" label="Find a person" hint="Search names already recorded for your organization." error={errors["person-search"]}><Input name="name" type="search" required minLength={2} maxLength={200} disabled={busy} autoFocus /></Field><Button disabled={busy}>{busy ? "Searching..." : "Search"}</Button></div></form>}
     {result && !result.candidates.length && <EmptyState title="No matching people">Try another name, or create a person if they are not yet recorded.</EmptyState>}
-    {!!result?.candidates.length && <><p className="ui-help">Choose the correct person. A matching name alone does not confirm identity.</p><ul className="ui-candidates">{result.candidates.map(person => <li key={person.personId}><strong>{personName(person)}</strong><Button variant="secondary" disabled={busy} aria-label={`Select ${personName(person)}`} onClick={() => onSelected(person)}>Select</Button></li>)}</ul></>}
+    {!!result?.candidates.length && <><p className="ui-help">Choose the correct person. A matching name alone does not confirm identity.</p><ul className="ui-candidates">{result.candidates.map(person => <li key={person.userId}><strong>{personName(person)}</strong><Button variant="secondary" disabled={busy} aria-label={`Select ${personName(person)}`} onClick={() => onSelected(person)}>Select</Button></li>)}</ul></>}
     {result?.hasMore && <Notice>More matches are available. Refine the name to narrow your search.</Notice>}
     {canCreate && <div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => { setErrors({}); setStep("create"); }}>Create new person</Button></div>}
   </> : <form noValidate data-person-create onSubmit={event => {

@@ -2,47 +2,41 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, Field, Input, Notice, Select } from "../../components/ui";
-import { Dialog } from "../../components/ui/dialog";
 import { edirAction } from "./actions";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 
 type Values = {
-  givenName: string;
-  fatherName: string;
-  grandfatherName: string;
+  name: string;
+  role: EdirContracts.Membership["role"];
+  status: "ACTIVE" | "INACTIVE";
   phone: string;
+  alternatePhone: string;
   identityType: string;
   identityValue: string;
 };
 
-const fields: { key: keyof Values; label: string; maxLength: number }[] = [
-  { key: "givenName", label: "Given name", maxLength: 200 },
-  { key: "fatherName", label: "Father name", maxLength: 200 },
-  { key: "grandfatherName", label: "Grandfather name", maxLength: 200 },
-  { key: "phone", label: "Phone", maxLength: 16 },
-  { key: "identityType", label: "Identifier type", maxLength: 100 },
-  { key: "identityValue", label: "Identifier value", maxLength: 200 },
-];
 
 export function MemberEditDialog({
   tenantId,
-  workspace,
   membership,
-  onClose,
+  roleEditable,
+  onCancel,
   onUpdated,
 }: {
   tenantId: string;
-  workspace: EdirContracts.Workspace;
   membership: EdirContracts.Membership;
-  onClose: () => void;
+  roleEditable: boolean;
+  onCancel: () => void;
   onUpdated: (membership: EdirContracts.Membership) => void;
 }) {
   const [values, setValues] = useState<Values>({
-    givenName: membership.person.givenName,
-    fatherName: membership.person.fatherName ?? "",
-    grandfatherName: membership.person.grandfatherName ?? "",
+    name: [membership.person.givenName, membership.person.fatherName, membership.person.grandfatherName]
+      .filter(Boolean).join(" "),
+    role: membership.role,
+    status: membership.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
     phone: membership.person.phone ?? "",
+    alternatePhone: membership.person.alternatePhone ?? "",
     identityType: membership.person.identityType ?? "",
     identityValue: membership.person.identityValue ?? "",
   });
@@ -52,13 +46,16 @@ export function MemberEditDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Email is left out rather than sent empty: an officer cannot see it, and an
+    // address a platform administrator recorded must survive this save.
     const parsed = EdirValidation.MembershipUpdate.safeParse({
-      givenName: values.givenName,
-      fatherName: values.fatherName,
-      grandfatherName: values.grandfatherName,
-      phone: values.phone,
-      identityType: values.identityType,
-      identityValue: values.identityValue,
+      name: values.name,
+      role: values.role,
+      status: values.status,
+      phone: values.phone || null,
+      alternatePhone: values.alternatePhone || null,
+      identityType: values.identityType || null,
+      identityValue: values.identityValue || null,
     });
     if (!parsed.success) {
       const nextErrors: Partial<Record<keyof Values, string>> = {};
@@ -77,7 +74,7 @@ export function MemberEditDialog({
     setError("");
     setBusy(true);
     try {
-      const result = await edirAction(tenantId, "updateMember", workspace.workspaceId, {
+      const result = await edirAction(tenantId, "updateMember", membership.workspaceId, {
         membershipId: membership.membershipId,
         body: parsed.data,
       });
@@ -94,41 +91,81 @@ export function MemberEditDialog({
   }
 
   return (
-    <Dialog title="Update member" description={workspace.name} busy={busy} onClose={onClose}>
+    <form className="ui-form edir-member-edit-form" noValidate onSubmit={(event) => void submit(event)}>
+      <h3>Edit member information</h3>
+      <div className="ui-form-grid">
+        <Field required id="member-edit-name" label="Full name" error={errors.name}>
+          <Input
+            name="name" placeholder="Dawit Bekele Tadesse" required minLength={2} maxLength={200}
+            value={values.name} disabled={busy}
+            onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))}
+          />
+        </Field>
+        <Field required id="member-edit-phone" label="Phone number" error={errors.phone}>
+          <Input
+            name="phone" type="tel" placeholder="+251911223344" required maxLength={64}
+            value={values.phone} disabled={busy}
+            onChange={(event) => setValues((current) => ({ ...current, phone: event.target.value }))}
+          />
+        </Field>
+        <Field id="member-edit-alternatePhone" label="Additional phone number" optional
+          error={errors.alternatePhone}>
+          <Input
+            name="alternatePhone" type="tel" maxLength={64}
+            value={values.alternatePhone} disabled={busy}
+            onChange={(event) => setValues((current) => ({ ...current, alternatePhone: event.target.value }))}
+          />
+        </Field>
+        <Field id="member-edit-role" label="Role" required error={errors.role} hint={!roleEditable ? "Your own EDIR role is read-only." : undefined}>
+          <Select
+            name="role"
+            required
+            value={values.role}
+            disabled={busy || !roleEditable}
+            onChange={(event) => setValues((current) => ({ ...current, role: event.target.value as Values["role"] }))}
+          >
+            <option value="SECRETARY">Secretary</option>
+            <option value="COLLECTOR">Collector</option>
+            <option value="CHAIRPERSON">Chairperson</option>
+            <option value="MEMBER">Member</option>
+          </Select>
+        </Field>
+        <Field id="member-edit-status" label="EDIR account status" hint={!roleEditable ? "Your own EDIR account status is read-only." : undefined}>
+          <Select
+            name="status"
+            required
+            value={values.status}
+            disabled={busy || !roleEditable}
+            onChange={(event) => setValues((current) => ({ ...current, status: event.target.value as Values["status"] }))}
+          >
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </Select>
+        </Field>
+        <Field id="member-edit-identityType" label="Identifier type" optional error={errors.identityType}>
+          <Select
+            name="identityType"
+            value={values.identityType}
+            disabled={busy}
+            onChange={(event) => setValues((current) => ({ ...current, identityType: event.target.value }))}
+          >
+            <option value="">No identifier</option>
+            {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
+          </Select>
+        </Field>
+        <Field id="member-edit-identityValue" label="Identifier value" optional error={errors.identityValue}>
+          <Input
+            name="identityValue" maxLength={200} value={values.identityValue} disabled={busy}
+            onChange={(event) => setValues((current) => ({ ...current, identityValue: event.target.value }))}
+          />
+        </Field>
+      </div>
+      <p className="ui-help">Index and joining date are fixed membership records and cannot be changed here.</p>
       {error && <Notice tone="error">{error}</Notice>}
-      <form noValidate onSubmit={(event) => void submit(event)}>
-        <div className="ui-form-grid">
-          {fields.map(({ key, label, maxLength }) => (
-            <Field key={key} id={`member-edit-${key}`} label={label} required error={errors[key]}>
-              {key === "identityType" ? <Select
-                name={key}
-                required
-                value={values[key]}
-                disabled={busy}
-                onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}
-              >
-                <option value="" disabled>Select identifier type</option>
-                {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
-              </Select> : <Input
-                  name={key}
-                  type={key === "phone" ? "tel" : "text"}
-                  required
-                  minLength={key === "phone" ? undefined : 1}
-                  maxLength={maxLength}
-                  value={values[key]}
-                  disabled={busy}
-                  autoFocus={key === "givenName"}
-                  onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}
-                />}
-            </Field>
-          ))}
-        </div>
-        <p className="ui-help">Member number, joining date, and membership status are preserved.</p>
-        <div className="ui-dialog-footer">
-          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={busy}>{busy ? "Saving..." : "Save changes"}</Button>
-        </div>
-      </form>
-    </Dialog>
+      <div className="ui-dialog-footer">
+        <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
+        <Button type="submit" disabled={busy}>{busy ? "Saving..." : "Save changes"}</Button>
+      </div>
+    </form>
   );
 }

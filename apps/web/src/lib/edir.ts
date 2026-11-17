@@ -18,6 +18,7 @@ export type Operation =
   | "familyDetail"
   | "familyCreate"
   | "familyStatus"
+  | "householdHeadStatus"
   | "familyEnd"
   | "bylaws"
   | "bylawDetail"
@@ -25,10 +26,17 @@ export type Operation =
   | "bylawDraft"
   | "bylawAdopt"
   | "customSettings"
+  | "customSettingHistory"
   | "customSettingCreate"
   | "customSettingUpdate"
   | "customSettingDelete"
+  | "customSettingImport"
   | "contributions"
+  | "financialRegister"
+  | "financialEntry"
+  | "financialAmountSettings"
+  | "saveFinancialAmountSettings"
+  | "deleteFinancialCustomAmount"
   | "configureContributionSchedule"
   | "createObligation"
   | "recordContribution"
@@ -36,11 +44,19 @@ export type Operation =
   | "meetings"
   | "scheduleMeeting"
   | "meetingAttendance"
+  | "closeMeeting"
   | "governance"
   | "governanceDecision"
   | "governanceCommittee"
   | "governanceOfficeHolder"
-  | "governanceEndOfficeHolder";
+  | "governanceEndOfficeHolder"
+  | "benefits"
+  | "benefitMembers"
+  | "reportDeathEvent"
+  | "benefitSupport"
+  | "benefitAssistance"
+  | "benefitDecision"
+  | "benefitFulfillment";
 export type ActionResult<T = unknown> =
   | { ok: true; value: T }
   | { ok: false; message: string };
@@ -80,6 +96,10 @@ export async function requestEdir(
     const settingInput = input as { settingId?: string; body?: unknown } | null;
     const paymentRequestInput = input as { requestId?: string; body?: unknown } | null;
     const governanceInput = input as { meetingId?: string; assignmentId?: string; body?: unknown } | null;
+    const benefitInput = input as { caseId?: string; eventId?: string; body?: unknown } | null;
+    const benefitMemberQuery = input as { q?: string; page?: number } | null;
+    const financialRegisterInput = input as { direction?: "income" | "expenses" } | null;
+    const financialCustomAmountInput = input as { group?: string; id?: string } | null;
     const bylaws = `${prefix}/${encodeURIComponent(workspace)}/bylaws`;
     const settings = `${prefix}/${encodeURIComponent(workspace)}/custom-settings`;
     const meetings = `${prefix}/${encodeURIComponent(workspace)}/meetings`;
@@ -87,6 +107,11 @@ export async function requestEdir(
     const family = `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(familyInput?.membershipId ?? "")}/family`;
     const routes: Record<Operation, { path: string; method: string }> = {
       contributions: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions`, method: "GET" },
+      financialRegister: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-register/${financialRegisterInput?.direction === "expenses" ? "expenses" : "income"}`, method: "GET" },
+      financialEntry: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-register`, method: "POST" },
+      financialAmountSettings: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings`, method: "GET" },
+      saveFinancialAmountSettings: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings`, method: "PATCH" },
+      deleteFinancialCustomAmount: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings/custom/${encodeURIComponent(financialCustomAmountInput?.group ?? "")}/${encodeURIComponent(financialCustomAmountInput?.id ?? "")}`, method: "DELETE" },
       configureContributionSchedule: { path: `${prefix}/${encodeURIComponent(workspace)}/contribution-schedule`, method: "POST" },
       createObligation: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations`, method: "POST" },
       recordContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/payments`, method: "POST" },
@@ -94,15 +119,25 @@ export async function requestEdir(
       meetings: { path: meetings, method: "GET" },
       scheduleMeeting: { path: meetings, method: "POST" },
       meetingAttendance: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/attendance`, method: "POST" },
+      closeMeeting: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/close`, method: "PATCH" },
       governance: { path: governance, method: "GET" },
       governanceDecision: { path: `${governance}/decisions`, method: "POST" },
       governanceCommittee: { path: `${governance}/committees`, method: "POST" },
       governanceOfficeHolder: { path: `${governance}/office-holders`, method: "POST" },
       governanceEndOfficeHolder: { path: `${governance}/office-holders/${encodeURIComponent(governanceInput?.assignmentId ?? "")}/end`, method: "PATCH" },
+      benefits: { path: `${prefix}/${encodeURIComponent(workspace)}/benefits`, method: "GET" },
+      benefitMembers: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-members?q=${encodeURIComponent(benefitMemberQuery?.q ?? "")}&page=${encodeURIComponent(String(benefitMemberQuery?.page ?? 1))}`, method: "GET" },
+      reportDeathEvent: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events`, method: "POST" },
+      benefitSupport: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/support`, method: "POST" },
+      benefitAssistance: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/assistance`, method: "POST" },
+      benefitDecision: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-cases/${encodeURIComponent(benefitInput?.caseId ?? "")}/decision`, method: "PATCH" },
+      benefitFulfillment: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-cases/${encodeURIComponent(benefitInput?.caseId ?? "")}/fulfillments`, method: "POST" },
       customSettings: { path: settings, method: "GET" },
+      customSettingHistory: { path: `${settings}/${encodeURIComponent(settingInput?.settingId ?? "")}/versions`, method: "GET" },
       customSettingCreate: { path: settings, method: "POST" },
       customSettingUpdate: { path: `${settings}/${encodeURIComponent(settingInput?.settingId ?? "")}`, method: "PATCH" },
       customSettingDelete: { path: `${settings}/${encodeURIComponent(settingInput?.settingId ?? "")}`, method: "DELETE" },
+      customSettingImport: { path: `${settings}/import`, method: "POST" },
       bylaws: {
         path: `${bylaws}?limit=20${bylawInput?.before ? `&before=${encodeURIComponent(bylawInput.before)}` : ""}`,
         method: "GET",
@@ -169,6 +204,10 @@ export async function requestEdir(
         path: `${family}/${encodeURIComponent(familyInput?.relationshipId ?? "")}/status`,
         method: "PATCH",
       },
+      householdHeadStatus: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(familyInput?.membershipId ?? "")}/household-head/status`,
+        method: "PATCH",
+      },
       familyEnd: {
         path: `${family}/${encodeURIComponent(familyInput?.relationshipId ?? "")}/end`,
         method: "POST",
@@ -191,14 +230,16 @@ export async function requestEdir(
                 operation.startsWith("bylaw")
                   ? bylawInput?.body
                   : operation.startsWith("customSetting")
-                    ? operation === "customSettingCreate" ? input : settingInput?.body
+                    ? operation === "customSettingCreate" || operation === "customSettingImport" ? input : settingInput?.body
                   : operation === "reviewPaymentRequest"
                     ? paymentRequestInput?.body
                   : operation === "scheduleMeeting"
                     ? input
-                  : ["meetingAttendance", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
+                  : ["meetingAttendance", "closeMeeting", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
                     ? governanceInput?.body
-                  : operation === "familyCreate" || operation === "familyStatus" || operation === "familyEnd" || operation === "familyRequestDecision"
+                  : ["reportDeathEvent", "benefitSupport", "benefitAssistance", "benefitDecision", "benefitFulfillment"].includes(operation)
+                    ? operation === "reportDeathEvent" ? input : benefitInput?.body
+                  : operation === "familyCreate" || operation === "familyStatus" || operation === "householdHeadStatus" || operation === "familyEnd" || operation === "familyRequestDecision"
                     ? familyInput?.body
                     : operation === "updateMember"
                       ? memberInput?.body
@@ -213,11 +254,11 @@ export async function requestEdir(
     const validationMessage = typeof responseBody?.message === "string" && responseBody.message !== "Bad Request"
       ? responseBody.message
       : undefined;
-    const conflict = ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest"].includes(operation) && validationMessage
+    const conflict = ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
       ? validationMessage
       : operation.startsWith("customSetting") && validationMessage
       ? validationMessage
-      : operation.startsWith("family")
+      : operation.startsWith("family") || operation === "householdHeadStatus"
       ? "This relationship may overlap an existing period, have already ended, or be unavailable for this member. Refresh and check the family register."
       : operation === "establish"
         ? "Your organization's Edir workspace capacity is full. Refresh to use an existing Edir or contact your administrator."
@@ -238,24 +279,36 @@ export async function requestEdir(
           : response.status === 404
             ? operation === "memberPerson"
               ? "The member creation endpoint is not available in the running API. Restart the API server and try again."
+              : operation === "closeMeeting"
+                ? "The close meeting endpoint is not available in the running API. Restart the API server and try again."
               : operation === "familyStatus"
                 ? "Family status updates are not available in the running API. Restart the API server and try again."
+              : operation === "householdHeadStatus"
+                ? "Household head status updates are not available in the running API. Restart the API server and try again."
               : operation === "register"
                 ? "The member details could not be found in this organization. Refresh and try again."
                 : "The requested record is unavailable."
             : response.status === 400
               ? operation.startsWith("customSetting") && validationMessage
                 ? validationMessage
-                : ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest"].includes(operation) && validationMessage
+                : ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "establish" && validationMessage
                 ? validationMessage
                 : operation === "updateMember" && validationMessage
                   ? validationMessage
+                : operation === "scheduleMeeting" && validationMessage
+                  ? validationMessage
                 : "Check the required fields and dates."
               : response.status === 409
                 ? operation.startsWith("bylaw")
                   ? "A draft already exists, this version has changed or is adopted, or the amendment date conflicts. Reload the recorded versions before continuing."
+                  : operation === "reportDeathEvent" && validationMessage
+                    ? validationMessage
+                : operation === "updateMember" && validationMessage
+                  ? validationMessage
+                : operation === "closeMeeting" && validationMessage
+                    ? validationMessage
                   : operation === "register" && validationMessage
                     ? validationMessage
                   : operation.startsWith("family") && validationMessage

@@ -1,6 +1,7 @@
 import {
   assertTenantId,
   prisma,
+  withAuthUserTransaction,
   withTenantTransaction,
 } from "@biquedir/database";
 
@@ -9,7 +10,6 @@ export interface AuthenticatedTenantContext {
   userId: string;
   tenantAccessId: string;
   tenantId: string;
-  personId: string | null;
 }
 
 export class TenantContextResolutionError extends Error {
@@ -44,8 +44,8 @@ export async function resolveAuthenticatedTenantContext(
    * PlatformUserAccount is the global BIQUEDIR platform identity.
    * It is intentionally resolved before tenant scope is established.
    */
-  const platformUser =
-    await prisma.platformUserAccount.findUnique({
+  const platformUser = await withAuthUserTransaction(authUserId, (tx) =>
+    tx.platformUserAccount.findUnique({
       where: {
         authUserId,
       },
@@ -53,7 +53,7 @@ export async function resolveAuthenticatedTenantContext(
         userId: true,
         accountStatus: true,
       },
-    });
+    }));
 
   if (
     !platformUser ||
@@ -100,7 +100,6 @@ export async function resolveAuthenticatedTenantContext(
           select: {
             tenantAccessId: true,
             tenantId: true,
-            personId: true,
           },
         }),
     );
@@ -116,6 +115,5 @@ export async function resolveAuthenticatedTenantContext(
     userId: platformUser.userId,
     tenantAccessId: tenantAccess.tenantAccessId,
     tenantId: tenantAccess.tenantId,
-    personId: tenantAccess.personId,
   };
 }
