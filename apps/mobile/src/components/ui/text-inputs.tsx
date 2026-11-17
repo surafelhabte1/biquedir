@@ -321,6 +321,10 @@ export const TextArea = (props: TextInputPropsType) => {
         maxLength={maxLength}
         multiline
         numberOfLines={numberOfLines}
+        outlineStyle={{
+          height: autoHeight,
+          ...(StyleSheet.flatten(props.outlineStyle) || {}),
+        }}
         onContentSizeChange={(event) => {
           setAutoHeight(
             Math.max(
@@ -335,6 +339,10 @@ export const TextArea = (props: TextInputPropsType) => {
           ...(StyleSheet.flatten(style) || {}),
         }}
         contentStyle={{
+          height: Math.max(
+            TEXTAREA_LINE_HEIGHT,
+            autoHeight - TEXTAREA_LABEL_SPACE,
+          ),
           textAlignVertical: "top",
           ...(StyleSheet.flatten(contentStyle) || {}),
         }}
@@ -345,7 +353,7 @@ export const TextArea = (props: TextInputPropsType) => {
           fontSize: scale(11),
           fontFamily: "PlusJakartaSans",
           color: overLimit ? colors.error : colors.onSurfaceVariant,
-          marginTop: 2,
+          marginTop: 10,
         }}
       >
         {maxLength
