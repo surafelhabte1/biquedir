@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "../shared/workspace.js";
+import { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "../shared/workspace.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 const workspaceName = z.string().trim().min(2).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 export const WorkspaceProfileSchema = z.strictObject({

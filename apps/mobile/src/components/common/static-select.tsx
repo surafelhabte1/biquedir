@@ -1,5 +1,5 @@
 import { Select } from "@/src/components/ui/select";
-import { MenuItemtype } from "@/src/components/common/menu";
+import { MenuItemtype, MenuSearchConfig } from "@/src/components/common/menu";
 
 export type StaticSelectOption = { value: string; label: string };
 
@@ -11,6 +11,7 @@ type StaticSelectProps = {
   value?: string;
   onChangeText?: (value: string) => void;
   errorMessage?: string;
+  menuSearch?: MenuSearchConfig;
 };
 
 // Controlled single-select over a fixed list of options (e.g. an enum),
@@ -24,6 +25,7 @@ export const StaticSelect = ({
   value,
   onChangeText,
   errorMessage,
+  menuSearch,
 }: StaticSelectProps) => {
   const selected = options.find((option) => option.value === value);
 
@@ -41,6 +43,7 @@ export const StaticSelect = ({
       data={menuItems}
       headerTitle={headerTitle ?? label}
       errorMessage={errorMessage}
+      menuSearch={menuSearch}
     />
   );
 };

@@ -27,6 +27,7 @@ export const Index = ({
   search,
   showCloseIcon = false,
   style,
+  trigger = "press",
 }: {
   items: MenuItemtype[];
   headerTitle: string;
@@ -36,6 +37,7 @@ export const Index = ({
   search?: MenuSearchConfig;
   showCloseIcon?: boolean;
   style?: ViewStyle;
+  trigger?: "press" | "longPress";
 }) => {
   const { setModalProps } = useModalStore();
 
@@ -123,14 +125,17 @@ export const Index = ({
     ],
   );
 
+  const openMenu = () => {
+    setModalProps((prev: ModalPropsType) => ({
+      ...modalValues,
+      show: true,
+    }));
+  };
+
   return (
     <TouchableOpacity
-      onPress={() => {
-        setModalProps((prev: ModalPropsType) => ({
-          ...modalValues,
-          show: true,
-        }));
-      }}
+      onPress={trigger === "press" ? openMenu : undefined}
+      onLongPress={trigger === "longPress" ? openMenu : undefined}
       disabled={disabled}
       style={[
         {

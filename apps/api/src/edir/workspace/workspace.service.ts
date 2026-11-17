@@ -107,7 +107,8 @@ export class EdirWorkspaceService {
         const authorized = await authorizedProductWorkspaces(context, "EDIR", "EDIR_WORKSPACE_READ", now, tx);
         const ids = authorized.map(({ workspaceId }) => workspaceId);
         const serverDate = now.toISOString().slice(0, 10);
-        if (!ids.length) return { workspaces: [], hasMore: false, serverDate };
+        const serverNow = now.toISOString();
+        if (!ids.length) return { workspaces: [], hasMore: false, serverDate, serverNow };
         const rows = await tx.edirWorkspace.findMany({
           where: { tenantId, edirWorkspaceId: { in: ids } },
           orderBy: [{ createdAt: "desc" }, { edirWorkspaceId: "asc" }],
@@ -139,7 +140,7 @@ export class EdirWorkspaceService {
               : null,
           });
         }
-        return { workspaces, hasMore: rows.length > 20, serverDate };
+        return { workspaces, hasMore: rows.length > 20, serverDate, serverNow };
       }),
     ).catch((error: unknown) => {
       if (error instanceof AuthenticationRequiredError) throw new UnauthorizedException();

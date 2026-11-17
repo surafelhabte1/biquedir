@@ -85,6 +85,24 @@ export class EdirGovernanceService {
     });
   }
 
+  closeMeeting(headers: Headers, tenant: string, workspace: string, meetingId: string) {
+    return edirOperation(headers, tenant, "EDIR_MEETING_MANAGE", workspace, async (tx, actor, tenantId) => {
+      if (!SharedValidation.UuidSchema.safeParse(meetingId).success) throw new BadRequestException();
+      const meeting = await tx.edirMeeting.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, edirMeetingId: meetingId },
+      });
+      if (!meeting) throw new NotFoundException("Meeting not found in this EDIR.");
+      if (meeting.status === "CLOSED") throw new ConflictException("This meeting is already closed.");
+
+      await tx.edirMeeting.update({
+        where: { edirMeetingId: meetingId },
+        data: { status: "CLOSED" },
+      });
+      await audit(tx, tenantId, actor, "EDIR_MEETING", meetingId, "EDIR_MEETING_CLOSED");
+      return { meetingId, status: "CLOSED" };
+    });
+  }
+
   recordAttendance(headers: Headers, tenant: string, workspace: string, meetingId: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_MEETING_MANAGE", workspace, async (tx, actor, tenantId, now) => {
       if (!SharedValidation.UuidSchema.safeParse(meetingId).success) throw new BadRequestException();
@@ -92,6 +110,7 @@ export class EdirGovernanceService {
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Select attendance for at least one member.");
       const meeting = await tx.edirMeeting.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMeetingId: meetingId } });
       if (!meeting) throw new NotFoundException("Meeting not found in this EDIR.");
+      if (meeting.status === "CLOSED") throw new ConflictException("Attendance cannot be changed after the meeting is closed.");
       const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", edirMembershipId: { in: parsed.data.attendance.map((row) => row.membershipId) } }, select: { edirMembershipId: true } });
       if (members.length !== parsed.data.attendance.length) throw new NotFoundException("One or more members are not active in this EDIR.");
       for (const entry of parsed.data.attendance) {
