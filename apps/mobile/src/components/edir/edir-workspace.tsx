@@ -1,10 +1,10 @@
 import { Index as Header } from "@/src/components/common/header";
+import { getWorkspaceHeaderActions } from "@/src/components/common/workspace-header-actions";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { router } from "expo-router";
 import {
-  ArrowLeftRight,
   CalendarDays,
   Landmark,
   LayoutGridCircles,
@@ -16,9 +16,9 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { loadEdirData } from "./data";
-import { Governance } from "./governance";
+import { Governance } from "./governance/governance";
 import { Members } from "./members";
-import { Meetings } from "./meetings";
+import { Meetings } from "./meeting/meetings";
 import { Overview } from "./overview";
 
 type EdirTab = {
@@ -68,15 +68,6 @@ const tabs = (
   }
   return routes;
 };
-
-function switchProductAction(color: string) {
-  return {
-    icon: <ArrowLeftRight size={20} color={color} />,
-    onPress: () => router.replace("/contexts"),
-    animated: false,
-    accessibilityLabel: "Switch product",
-  };
-}
 
 function WorkspaceError({
   isFetching,
@@ -147,7 +138,10 @@ function HomeFallback() {
       <Header
         title="BIQUEDIR"
         showBackIcon={false}
-        actions={[switchProductAction(colors.onPrimary)]}
+        actions={getWorkspaceHeaderActions({
+          selectedTab: "overview",
+          color: colors.onPrimary,
+        })}
       />
       <View style={styles.center}>
         <Text
@@ -179,13 +173,31 @@ function EdirWorkspace() {
     enabled: Boolean(tenantId),
     retry: false,
   });
+  const routes = data
+    ? tabs(colors.primary, data.actions, data.workspace?.status === "ACTIVE")
+    : [];
+  const index = Math.max(
+    0,
+    routes.findIndex((route) => route.key === activeTab),
+  );
+  const selectedTab = routes[index]?.key ?? "overview";
+  const headerActions = getWorkspaceHeaderActions({
+    selectedTab,
+    color: colors.onPrimary,
+    onAddMember: data?.actions?.register
+      ? () => router.push("/edir/add-member")
+      : undefined,
+    onScheduleMeeting: data?.actions?.manageMeetings
+      ? () => router.push("/edir/meeting-form")
+      : undefined,
+  });
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
         title={tenant?.name ?? "EDIR"}
         showBackIcon={false}
-        actions={[switchProductAction(colors.onPrimary)]}
+        actions={headerActions}
       />
       {isLoading ? (
         <View style={styles.center}>
@@ -203,63 +215,41 @@ function EdirWorkspace() {
           onRetry={() => void refetch()}
         />
       ) : data ? (
-        (() => {
-          const routes = tabs(
-            colors.primary,
-            data.actions,
-            data.workspace?.status === "ACTIVE",
-          );
-          const index = Math.max(
-            0,
-            routes.findIndex((route) => route.key === activeTab),
-          );
-          return (
-            <BottomNavigation
-              navigationState={{ index, routes }}
-              onIndexChange={(nextIndex) =>
-                setActiveTab(routes[nextIndex]?.key ?? "overview")
-              }
-              renderScene={({ route: selectedRoute }) => {
-                if (selectedRoute.key === "members") {
-                  return (
-                    <Members
-                      data={data}
-                      tenantId={tenantId!}
-                      onAddMember={() => {
-                        router.push("/edir/add-member");
-                      }}
-                    />
-                  );
-                }
-                if (selectedRoute.key === "meetings" && data.workspace) {
-                  return (
-                    <Meetings
-                      tenantId={tenantId!}
-                      workspaceId={data.workspace.workspaceId}
-                      canManage={data.actions?.manageMeetings === true}
-                    />
-                  );
-                }
-                if (selectedRoute.key === "governance" && data.workspace) {
-                  return (
-                    <Governance
-                      tenantId={tenantId!}
-                      workspaceId={data.workspace.workspaceId}
-                      canManage={data.actions?.manageGovernance === true}
-                    />
-                  );
-                }
-                return <Overview data={data} />;
-              }}
-              activeColor={colors.primary}
-              inactiveColor={colors.onSurfaceVariant}
-              barStyle={{ backgroundColor: colors.surface }}
-              sceneAnimationEnabled={false}
-              labeled
-              shifting={false}
-            />
-          );
-        })()
+        <BottomNavigation
+          navigationState={{ index, routes }}
+          onIndexChange={(nextIndex) =>
+            setActiveTab(routes[nextIndex]?.key ?? "overview")
+          }
+          renderScene={({ route: selectedRoute }) => {
+            if (selectedRoute.key === "members") {
+              return <Members data={data} tenantId={tenantId!} />;
+            }
+            if (selectedRoute.key === "meetings" && data.workspace) {
+              return (
+                <Meetings
+                  tenantId={tenantId!}
+                  workspaceId={data.workspace.workspaceId}
+                />
+              );
+            }
+            if (selectedRoute.key === "governance" && data.workspace) {
+              return (
+                <Governance
+                  tenantId={tenantId!}
+                  workspaceId={data.workspace.workspaceId}
+                  canManage={data.actions?.manageGovernance === true}
+                />
+              );
+            }
+            return <Overview data={data} />;
+          }}
+          activeColor={colors.primary}
+          inactiveColor={colors.onSurfaceVariant}
+          barStyle={{ backgroundColor: colors.surface }}
+          sceneAnimationEnabled={false}
+          labeled
+          shifting={false}
+        />
       ) : (
         <NoOrganizationSelected />
       )}

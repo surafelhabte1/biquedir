@@ -1,14 +1,14 @@
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import { useConfirmationModalStore, useModalStore } from "@/src/store/modal.store";
+import {
+  useConfirmationModalStore,
+  useModalStore,
+} from "@/src/store/modal.store";
 import { Text } from "@/src/components/ui/text";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, Card, Divider, useTheme } from "react-native-paper";
 import Toast from "@/src/utils/toast";
-import {
-  endOfficeHolder,
-  type GovernanceData,
-} from "./data";
+import { endOfficeHolder, type GovernanceData } from "../data";
 import { useQueryClient } from "@tanstack/react-query";
 
 export type GovernanceSectionData =
@@ -96,66 +96,89 @@ export function GovernanceSection({
       <Card.Title title={title} />
       <Card.Content style={styles.content}>
         {section.kind === "decisions" ? (
-          section.data.length ? section.data.map((decision) => (
-            <View key={decision.decisionId} style={styles.item}>
-              <Text disableTranslation variant="titleSmall">
-                {decision.decisionType}
-              </Text>
-              <Text disableTranslation>{decision.decisionText}</Text>
-              <Text
-                disableTranslation
-                variant="bodySmall"
-                style={{ color: colors.onSurfaceVariant }}
-              >
-                {decision.meetingTitle ?? "General"} · Effective {dateLabel(decision.effectiveDate)}
-              </Text>
-              <Divider style={styles.divider} />
-            </View>
-          )) : <Text disableTranslation>No decisions recorded.</Text>
+          section.data.length ? (
+            section.data.map((decision) => (
+              <View key={decision.decisionId} style={styles.item}>
+                <Text disableTranslation variant="titleSmall">
+                  {decision.decisionType}
+                </Text>
+                <Text disableTranslation>{decision.decisionText}</Text>
+                <Text
+                  disableTranslation
+                  variant="bodySmall"
+                  style={{ color: colors.onSurfaceVariant }}
+                >
+                  {decision.meetingTitle ?? "General"} · Effective{" "}
+                  {dateLabel(decision.effectiveDate)}
+                </Text>
+                <Divider style={styles.divider} />
+              </View>
+            ))
+          ) : (
+            <Text disableTranslation>No decisions recorded.</Text>
+          )
         ) : null}
         {section.kind === "committees" ? (
-          section.data.length ? section.data.map((committee) => (
-            <View key={committee.committeeId} style={styles.item}>
-              <Text disableTranslation variant="titleSmall">{committee.name}</Text>
-              <Text
-                disableTranslation
-                variant="bodySmall"
-                style={{ color: colors.onSurfaceVariant }}
-              >
-                {committee.status} · {dateLabel(committee.effectiveFrom)} – {dateLabel(committee.effectiveTo)}
-              </Text>
-              <Divider style={styles.divider} />
-            </View>
-          )) : <Text disableTranslation>No committees recorded.</Text>
+          section.data.length ? (
+            section.data.map((committee) => (
+              <View key={committee.committeeId} style={styles.item}>
+                <Text disableTranslation variant="titleSmall">
+                  {committee.name}
+                </Text>
+                <Text
+                  disableTranslation
+                  variant="bodySmall"
+                  style={{ color: colors.onSurfaceVariant }}
+                >
+                  {committee.status} · {dateLabel(committee.effectiveFrom)} –{" "}
+                  {dateLabel(committee.effectiveTo)}
+                </Text>
+                <Divider style={styles.divider} />
+              </View>
+            ))
+          ) : (
+            <Text disableTranslation>No committees recorded.</Text>
+          )
         ) : null}
         {section.kind === "officeHolders" ? (
-          section.data.length ? section.data.map((holder) => (
-            <View key={holder.assignmentId} style={styles.item}>
-              <Text disableTranslation variant="titleSmall">{holder.officeCode}</Text>
-              <Text disableTranslation>
-                {holder.memberName}{holder.memberNumber ? ` · ${holder.memberNumber}` : ""}
-              </Text>
-              <Text
-                disableTranslation
-                variant="bodySmall"
-                style={{ color: colors.onSurfaceVariant }}
-              >
-                {holder.committeeName ?? "No committee"} · {dateLabel(holder.effectiveFrom)} – {dateLabel(holder.effectiveTo)}
-              </Text>
-              {canManage && !holder.effectiveTo ? (
-                <Button
-                  mode="outlined"
-                  onPress={() => confirmEnd(holder.assignmentId, holder.officeCode)}
-                  disabled={Boolean(endingId)}
-                  loading={endingId === holder.assignmentId}
-                  style={styles.endButton}
+          section.data.length ? (
+            section.data.map((holder) => (
+              <View key={holder.assignmentId} style={styles.item}>
+                <Text disableTranslation variant="titleSmall">
+                  {holder.officeCode}
+                </Text>
+                <Text disableTranslation>
+                  {holder.memberName}
+                  {holder.memberNumber ? ` · ${holder.memberNumber}` : ""}
+                </Text>
+                <Text
+                  disableTranslation
+                  variant="bodySmall"
+                  style={{ color: colors.onSurfaceVariant }}
                 >
-                  End appointment
-                </Button>
-              ) : null}
-              <Divider style={styles.divider} />
-            </View>
-          )) : <Text disableTranslation>No office holders recorded.</Text>
+                  {holder.committeeName ?? "No committee"} ·{" "}
+                  {dateLabel(holder.effectiveFrom)} –{" "}
+                  {dateLabel(holder.effectiveTo)}
+                </Text>
+                {canManage && !holder.effectiveTo ? (
+                  <Button
+                    mode="outlined"
+                    onPress={() =>
+                      confirmEnd(holder.assignmentId, holder.officeCode)
+                    }
+                    disabled={Boolean(endingId)}
+                    loading={endingId === holder.assignmentId}
+                    style={styles.endButton}
+                  >
+                    End appointment
+                  </Button>
+                ) : null}
+                <Divider style={styles.divider} />
+              </View>
+            ))
+          ) : (
+            <Text disableTranslation>No office holders recorded.</Text>
+          )
         ) : null}
       </Card.Content>
     </Card>

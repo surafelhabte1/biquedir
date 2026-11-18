@@ -18,7 +18,7 @@ import {
   loadEdirData,
   loadMeetingData,
   recordMeetingAttendance,
-} from "./data";
+} from "../data";
 import { MeetingDetail } from "./meeting-detail";
 
 function errorText(error: unknown) {
@@ -57,7 +57,9 @@ export function MeetingDetailScreen() {
     retry: false,
   });
   const meetingData = meetingsQuery.data;
-  const meeting = meetingData?.meetings.find((item) => item.meetingId === meetingId);
+  const meeting = meetingData?.meetings.find(
+    (item) => item.meetingId === meetingId,
+  );
   const isLoading =
     workspaceQuery.isLoading ||
     (Boolean(workspaceId && canReadMeetings) && meetingsQuery.isLoading);

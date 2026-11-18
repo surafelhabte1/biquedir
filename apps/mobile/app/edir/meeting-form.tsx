@@ -1,3 +1,3 @@
-import { MeetingFormScreen } from "@/src/components/edir/meeting-form";
+import { MeetingFormScreen } from "@/src/components/edir/meeting/meeting-form";
 
 export default MeetingFormScreen;

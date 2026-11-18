@@ -15,10 +15,10 @@ import { useState } from "react";
 import { View } from "react-native";
 import { ActivityIndicator } from "react-native-paper";
 import { z } from "zod";
-import { loadMeetingData, createGovernanceDecision } from "./data";
-import { DateField } from "./date-field";
+import { loadMeetingData, createGovernanceDecision } from "../data";
+import { DateField } from "../date-field";
 import { Text } from "@/src/components/ui/text";
-import { GovernanceDecisionCreate } from "../../../../../packages/validation/src/edir";
+import { GovernanceDecisionCreate } from "../../../../../../packages/validation/src/edir";
 
 type DecisionValues = {
   meetingId: string;
