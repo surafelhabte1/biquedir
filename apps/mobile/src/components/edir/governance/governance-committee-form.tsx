@@ -10,9 +10,9 @@ import Toast from "@/src/utils/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { createCommittee } from "./data";
-import { DateField } from "./date-field";
-import { CommitteeCreate } from "../../../../../packages/validation/src/edir";
+import { createCommittee } from "../data";
+import { DateField } from "../date-field";
+import { CommitteeCreate } from "../../../../../../packages/validation/src/edir";
 
 type CommitteeValues = { name: string; effectiveFrom: string };
 

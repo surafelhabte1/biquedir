@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator } from "react-native-paper";
 import { StyleSheet, View } from "react-native";
-import { loadEdirData } from "./data";
+import { loadEdirData } from "../data";
 import { GovernanceCommitteeForm } from "./governance-committee-form";
 import { GovernanceDecisionForm } from "./governance-decision-form";
 import { GovernanceOfficeForm } from "./governance-office-form";
@@ -24,7 +24,11 @@ export function GovernanceFormScreen() {
   const workspaceId = data?.workspace?.workspaceId;
 
   if (isLoading) {
-    return <View style={styles.center}><ActivityIndicator /></View>;
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator />
+      </View>
+    );
   }
 
   if (!tenantId || error || !workspaceId || !data?.actions?.manageGovernance) {
@@ -50,7 +54,9 @@ export function GovernanceFormScreen() {
   }
 
   const kind: FormKind | null =
-    form === "decision" || form === "committee" || form === "office" ? form : null;
+    form === "decision" || form === "committee" || form === "office"
+      ? form
+      : null;
 
   if (kind === "decision") {
     return (
@@ -62,7 +68,9 @@ export function GovernanceFormScreen() {
     );
   }
   if (kind === "committee") {
-    return <GovernanceCommitteeForm tenantId={tenantId} workspaceId={workspaceId} />;
+    return (
+      <GovernanceCommitteeForm tenantId={tenantId} workspaceId={workspaceId} />
+    );
   }
   if (kind === "office") {
     return (
@@ -90,5 +98,11 @@ export function GovernanceFormScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12, padding: 24 },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+  },
 });

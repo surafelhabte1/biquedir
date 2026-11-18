@@ -3,7 +3,7 @@ import { Text } from "@/src/components/ui/text";
 import { CalendarDays, ChevronRight } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import { EdirMeeting } from "./data";
+import { EdirMeeting } from "../data";
 
 function dateLabel(value: string | null) {
   if (!value) return "Not set";
@@ -32,7 +32,10 @@ export function MeetingCard({
         <CalendarDays size={20} color={colors.primary} />
       </View>
       <View style={styles.details}>
-        <Text disableTranslation style={[styles.title, { color: colors.onSurface }]}>
+        <Text
+          disableTranslation
+          style={[styles.title, { color: colors.onSurface }]}
+        >
           {meeting.title}
         </Text>
         <Text

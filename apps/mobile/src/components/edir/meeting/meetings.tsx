@@ -6,19 +6,17 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Button, useTheme } from "react-native-paper";
-import { loadMeetingData, type EdirMeeting } from "./data";
+import { loadMeetingData, type EdirMeeting } from "../data";
 import { MeetingCard } from "./meeting-card";
-import { CalendarDays, CalendarPlus, Search, X } from "lucide-react-native";
+import { CalendarDays, Search, X } from "lucide-react-native";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 
 export function Meetings({
   tenantId,
   workspaceId,
-  canManage,
 }: {
   tenantId: string;
   workspaceId: string;
-  canManage: boolean;
 }) {
   const { colors } = useTheme();
   const [search, setSearch] = useState("");
@@ -120,35 +118,19 @@ export function Meetings({
         contentContainerStyle={styles.listContent}
         header={
           <View style={styles.heading}>
-            <View style={styles.titleRow}>
-              <View style={styles.titleContent}>
-                <Text
-                  disableTranslation
-                  style={[styles.title, { color: colors.onSurface }]}
-                >
-                  Meetings
-                </Text>
-                <Text
-                  disableTranslation
-                  style={[styles.subtitle, { color: colors.onSurfaceVariant }]}
-                >
-                  Browse and manage your scheduled meetings
-                </Text>
-              </View>
-              {canManage ? (
-                <Button
-                  mode="contained"
-                  onPress={() => router.push("/edir/meeting-form")}
-                  style={styles.scheduleButton}
-                  contentStyle={styles.scheduleButtonContent}
-                  labelStyle={styles.scheduleButtonLabel}
-                  icon={() => (
-                    <CalendarPlus size={18} color={colors.onPrimary} />
-                  )}
-                >
-                  Schedule
-                </Button>
-              ) : null}
+            <View style={styles.titleContent}>
+              <Text
+                disableTranslation
+                style={[styles.title, { color: colors.onSurface }]}
+              >
+                Meetings
+              </Text>
+              <Text
+                disableTranslation
+                style={[styles.subtitle, { color: colors.onSurfaceVariant }]}
+              >
+                Browse and manage your scheduled meetings
+              </Text>
             </View>
             <View style={styles.searchRow}>
               <View style={styles.searchInput}>
@@ -258,24 +240,9 @@ const styles = StyleSheet.create({
     gap: 16,
     marginBottom: 8,
   },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  titleIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  titleContent: { flex: 1, gap: 4, paddingTop: 1 },
+  titleContent: { gap: 4, paddingTop: 1 },
   title: { fontSize: 21, fontFamily: "PlusJakartaSansSemiBold" },
   subtitle: { fontSize: 12, lineHeight: 17 },
-  scheduleButton: { borderRadius: 10, marginTop: 2 },
-  scheduleButtonContent: { minHeight: 40, paddingHorizontal: 4 },
-  scheduleButtonLabel: { fontSize: 12, fontWeight: "600" },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   searchInput: { flex: 1 },
   search: { marginTop: 0, marginBottom: 0 },

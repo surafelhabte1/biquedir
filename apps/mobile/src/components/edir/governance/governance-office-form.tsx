@@ -19,10 +19,10 @@ import {
   assignOfficeHolder,
   loadGovernanceData,
   loadMembershipPage,
-} from "./data";
-import { DateField } from "./date-field";
+} from "../data";
+import { DateField } from "../date-field";
 import { Text } from "@/src/components/ui/text";
-import { OfficeHolderAssign } from "../../../../../packages/validation/src/edir";
+import { OfficeHolderAssign } from "../../../../../../packages/validation/src/edir";
 
 type OfficeHolderValues = {
   committeeId: string;

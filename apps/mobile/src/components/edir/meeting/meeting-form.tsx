@@ -15,12 +15,12 @@ import { Index as Header } from "@/src/components/common/header";
 import { ActivityIndicator } from "react-native-paper";
 import { View } from "react-native";
 import Toast from "@/src/utils/toast";
-import { loadEdirData, scheduleMeeting } from "./data";
-import { DateTimeField } from "./date-time-field";
-import { CheckboxField } from "./checkbox-field";
+import { loadEdirData, scheduleMeeting } from "../data";
+import { DateTimeField } from "../date-time-field";
+import { CheckboxField } from "../checkbox-field";
 import { Text } from "@/src/components/ui/text";
 import { useState } from "react";
-import { MeetingSchedule } from "../../../../../packages/validation/src/edir";
+import { MeetingSchedule } from "../../../../../../packages/validation/src/edir";
 
 type MeetingFormValues = {
   title: string;
@@ -237,10 +237,7 @@ export function MeetingFormScreen() {
     <FormWrapper<MeetingFormValues>
       headerTitle="Schedule EDIR meeting"
       defaultValues={defaultValues}
-      schema={meetingScheduleSchema(
-        data.serverNow,
-        data.serverNowReceivedAt,
-      )}
+      schema={meetingScheduleSchema(data.serverNow, data.serverNowReceivedAt)}
       fields={fields}
       buttonTitle="Schedule meeting"
       cancelButtonTitle="Cancel"

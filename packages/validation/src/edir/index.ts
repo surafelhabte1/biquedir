@@ -542,6 +542,9 @@ export const MembershipUpdate = z
 export const MembershipList = z.strictObject({
   limit: z.coerce.number().int().min(1).max(20).default(20),
   after: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+}).refine((value) => !(value.after && value.page), {
+  message: "Choose either cursor or page pagination.",
 });
 export const AvailableActionsQuery = z.strictObject({
   workspaceId: z.uuid().optional(),

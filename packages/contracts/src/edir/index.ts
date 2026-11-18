@@ -24,7 +24,14 @@ export interface Membership {
     givenName: string; fatherName: string | null; grandfatherName: string | null; phone?: string | null; alternatePhone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
   };
 }
-export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
+export interface MembershipPage {
+  memberships: Membership[];
+  hasMore: boolean;
+  nextCursor: string | null;
+  totalCount?: number;
+  page?: number;
+  pageSize?: number;
+}
 export interface Dashboard {
   activeMembers: number;
   inactiveMembers: number;

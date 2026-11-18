@@ -5,9 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { ActivityIndicator, Button } from "react-native-paper";
 import { StyleSheet, View } from "react-native";
-import {
-  loadGovernanceData,
-} from "./data";
+import { loadGovernanceData } from "../data";
 import {
   GovernanceSection,
   type GovernanceSectionData,
@@ -35,13 +33,19 @@ export function Governance({
   });
 
   if (isLoading) {
-    return <View style={styles.center}><ActivityIndicator /></View>;
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator />
+      </View>
+    );
   }
   if (isError || !data) {
     return (
       <View style={styles.center}>
         <Text disableTranslation>
-          {error instanceof Error ? error.message : "Governance records could not be loaded."}
+          {error instanceof Error
+            ? error.message
+            : "Governance records could not be loaded."}
         </Text>
         <Button mode="outlined" onPress={() => void refetch()}>
           Try again
@@ -65,7 +69,9 @@ export function Governance({
       contentContainerStyle={styles.listContent}
       header={
         <View style={styles.heading}>
-          <Text disableTranslation variant="titleLarge">Governance</Text>
+          <Text disableTranslation variant="titleLarge">
+            Governance
+          </Text>
           {canManage ? (
             <View style={styles.actionPicker}>
               <StaticSelect
@@ -74,7 +80,11 @@ export function Governance({
                 value=""
                 options={governanceActions}
                 onChangeText={(form) => {
-                  if (form === "decision" || form === "committee" || form === "office") {
+                  if (
+                    form === "decision" ||
+                    form === "committee" ||
+                    form === "office"
+                  ) {
                     router.push({
                       pathname: "/edir/governance-form",
                       params: { form },
@@ -99,7 +109,13 @@ export function Governance({
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12, padding: 24 },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+    padding: 24,
+  },
   listContent: { padding: 16, paddingBottom: 24 },
   heading: {
     flexDirection: "row",

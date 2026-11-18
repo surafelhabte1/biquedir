@@ -9,7 +9,7 @@ import {
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, Card, useTheme } from "react-native-paper";
-import type { EdirMeeting, MeetingData, MeetingMember } from "./data";
+import type { EdirMeeting, MeetingData, MeetingMember } from "../data";
 import { MeetingAttendanceRow } from "./meeting-attendance-row";
 
 function dateLabel(value: string | null) {
