@@ -30,6 +30,7 @@ const config: NextConfig = {
       { source: "/api/registration-requests/login-status", destination: `${apiOrigin.origin}/api/registration-requests/login-status` },
       { source: "/api/registration-requests", destination: `${apiOrigin.origin}/api/registration-requests` },
       { source: "/api/platform/workspaces/:path*", destination: `${apiOrigin.origin}/api/platform/workspaces/:path*` },
+      { source: "/api/platform/subscription-plans/:path*", destination: `${apiOrigin.origin}/api/platform/subscription-plans/:path*` },
       { source: "/api/member-portal/:path*", destination: `${apiOrigin.origin}/api/member-portal/:path*` },
       { source: "/api/equb/:path*", destination: `${apiOrigin.origin}/api/equb/:path*` },
       { source: "/api/edir/:path*", destination: `${apiOrigin.origin}/api/edir/:path*` },

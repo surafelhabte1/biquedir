@@ -43,13 +43,11 @@ export const ContributionSchedule = z.strictObject({
 const amountMap = <T extends string>(keys: readonly T[]) => z.strictObject(Object.fromEntries(keys.map((key) => [key, positiveMoney])) as Record<T, typeof positiveMoney>);
 export const EdirFixedAmountSettings = z.strictObject({
   contributionAmount: positiveMoney,
-  obligationAmounts: amountMap(["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"] as const),
-  penaltyAmounts: amountMap(["RULE_VIOLATION", "MEETING_ABSENCE", "LATE_CONTRIBUTION", "OTHER"] as const),
+  obligationAmounts: amountMap(["PENALTY", "ACCIDENT", "DONATION", "EVENT"] as const),
+  penaltyAmounts: amountMap(["MEETING_ABSENCE", "LATE_CONTRIBUTION"] as const),
   supportAmounts: amountMap(["HEAD_OF_HOUSEHOLD", "SPOUSE", "CHILD", "FATHER", "MOTHER"] as const),
   customObligationAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100)
     .refine(items => new Set(items.map(item => item.id)).size === items.length, "Custom obligation type IDs must be unique."),
-  customPenaltyAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100)
-    .refine(items => new Set(items.map(item => item.id)).size === items.length, "Custom penalty type IDs must be unique."),
   customSupportAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100)
     .refine(items => new Set(items.map(item => item.id)).size === items.length, "Custom support relationship IDs must be unique."),
 });
@@ -57,13 +55,12 @@ export const EdirFixedAmountSettingsSectionUpdate = z.discriminatedUnion("sectio
   z.strictObject({ section: z.literal("contribution"), contributionAmount: positiveMoney }),
   z.strictObject({
     section: z.literal("obligations"),
-    obligationAmounts: amountMap(["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"] as const),
+    obligationAmounts: amountMap(["PENALTY", "ACCIDENT", "DONATION", "EVENT"] as const),
     customObligationAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100),
   }),
   z.strictObject({
     section: z.literal("penalties"),
-    penaltyAmounts: amountMap(["RULE_VIOLATION", "MEETING_ABSENCE", "LATE_CONTRIBUTION", "OTHER"] as const),
-    customPenaltyAmounts: z.array(z.strictObject({ id: z.uuid(), name: z.string().trim().min(2).max(100), amount: positiveMoney })).max(100),
+    penaltyAmounts: amountMap(["MEETING_ABSENCE", "LATE_CONTRIBUTION"] as const),
   }),
   z.strictObject({
     section: z.literal("support"),
@@ -75,7 +72,7 @@ export const OneOffObligationCreate = z.strictObject({
   membershipIds: z.array(z.uuid()).min(1).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
   type: z.enum(["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"]),
   customAmountId: z.uuid().optional(),
-  customAmountGroup: z.enum(["OBLIGATION", "PENALTY"]).optional(),
+  customAmountGroup: z.literal("OBLIGATION").optional(),
   reason: z.string().trim().min(3).max(1000).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
   amount: positiveMoney,
   currency: z.literal("ETB").default("ETB"),
@@ -210,6 +207,35 @@ export const MembershipCreate = z.strictObject({
   userId: z.uuid(),
   joinDate: z.iso.date().optional(),
   role: MembershipRole.optional(),
+});
+const HouseholdImportFamilyMember = z.strictObject({
+  name: text(300),
+  relationshipType: z.string().trim().min(1).max(120),
+  effectiveFrom: z.iso.date().optional(),
+});
+export const MembershipImport = z.strictObject({
+  households: z.array(z.strictObject({
+    householdKey: text(80),
+    name: text(200),
+    phone: EthiopianPhoneSchema,
+    role: MembershipRole.default("MEMBER"),
+    joinDate: z.iso.date().optional(),
+    familyMembers: z.array(HouseholdImportFamilyMember).default([]),
+  })).min(1).max(200),
+}).superRefine((value, context) => {
+  const keys = new Set<string>();
+  const phones = new Set<string>();
+  value.households.forEach((household, index) => {
+    const key = household.householdKey.trim().toLocaleLowerCase();
+    const phone = household.phone.replace(/\D/g, "");
+    if (keys.has(key)) context.addIssue({ code: "custom", path: ["households", index, "householdKey"], message: "Household IDs must be unique." });
+    if (phones.has(phone)) context.addIssue({ code: "custom", path: ["households", index, "phone"], message: "A phone number can appear only once in the import." });
+    keys.add(key);
+    phones.add(phone);
+  });
+  if (value.households.reduce((total, household) => total + household.familyMembers.length, 0) > 1000) {
+    context.addIssue({ code: "custom", path: ["households"], message: "Import at most 1,000 family members at a time." });
+  }
 });
 /** Kept as a name callers already use; the kinds themselves are platform-level. */
 export const MemberIdentifierTypeSchema = IdentifierTypeSchema;

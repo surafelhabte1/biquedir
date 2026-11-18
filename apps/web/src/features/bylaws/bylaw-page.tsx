@@ -536,38 +536,28 @@ export function BylawPage({
       {current && mode === "view" && display && (
         <SectionCard
           title={display.title}
-          actions={
-            isViewingCurrent && !readOnly
-              ? <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>
-              : undefined
-          }
+          actions={<div className="rules-header-actions">
+            {versions.length > 1 ? (
+              <div className="rules-version-field">
+                <Select
+                  id="rules-version"
+                  aria-label="Version"
+                  value={selectedVersionId ?? ""}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => void switchVersion(e.target.value)}
+                >
+                  {versions.map((v, i) => (
+                    <option key={v.versionId} value={v.versionId}>{versionLabel(v, i)}</option>
+                  ))}
+                </Select>
+              </div>
+            ) : versions.length === 1 ? (
+              <p className="rules-version-single">Version 1 — Effective {fmtDate(display.effectiveFrom)}</p>
+            ) : null}
+            {isViewingCurrent && !readOnly && (
+              <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>
+            )}
+          </div>}
         >
-          {/* Version dropdown */}
-          {versions.length > 1 && (
-            <div className="rules-version-bar">
-              <Select
-                id="rules-version"
-                value={selectedVersionId ?? ""}
-                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => void switchVersion(e.target.value)}
-              >
-                {versions.map((v, i) => (
-                  <option key={v.versionId} value={v.versionId}>{versionLabel(v, i)}</option>
-                ))}
-              </Select>
-            </div>
-          )}
-
-          {versions.length === 1 && (
-            <p className="rules-version-single">Version 1 — Effective {fmtDate(display.effectiveFrom)}</p>
-          )}
-
-          {!isViewingCurrent && (
-            <Notice tone="info">
-              Viewing Version {viewingVersion?.versionNumber}.{" "}
-              <button type="button" className="rules-link-btn" onClick={() => void switchVersion(current.versionId)}>Back to current</button>
-            </Notice>
-          )}
-
           {/* Preamble */}
           {display.preamble != null && parsePreamble(display.preamble) && (
             <div className="rules-preamble">

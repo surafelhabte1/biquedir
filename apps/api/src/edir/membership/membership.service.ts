@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
+import { Authorization } from "@biquedir/auth";
 import { EdirValidation, SharedValidation } from "@biquedir/validation";
 import type { EdirContracts } from "@biquedir/contracts";
 import {
@@ -13,10 +14,13 @@ import {
   audit,
 } from "../workspace/edir-operation.js";
 import {
+  ensureBaselineRegistrationRules,
   effectiveRules,
   assertRegistrationRules,
 } from "../rules/registration-rules.js";
 import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "../../platform/roles/officer-roles.js";
+import { personForFamilyName } from "../family/family.service.js";
+import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -65,6 +69,117 @@ function dto(
   };
 }
 export class EdirMembershipService {
+  importHouseholds(headers: Headers, tenant: string, workspace: string, body: unknown) {
+    return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_CREATE", workspace, async (tx, actor, tenantId, now, context) => {
+      const parsed = EdirValidation.MembershipImport.safeParse(body);
+      if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the household workbook and try again.");
+      await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+      const ws = await ownedWorkspace(tx, tenantId, workspace);
+      if (ws.status !== "ACTIVE") throw new ConflictException("Workspace is not operational.");
+      const recoveredRule = await ensureBaselineRegistrationRules(tx, tenantId, workspace, ws.createdAt, actor);
+      if (recoveredRule) await audit(tx, tenantId, actor, "EDIR_RULE_VERSION", recoveredRule.edirRuleVersionId, "EDIR_INITIAL_RULES_ESTABLISHED", {
+        source: "LEGACY_WORKSPACE_RULE_RECOVERY", effectiveFrom: recoveredRule.effectiveFrom.toISOString().slice(0, 10),
+      });
+      if (parsed.data.households.some((household) => household.familyMembers.length)) {
+        await Authorization.authorizeTenantOperation(context, {
+          permissionCode: "EDIR_FAMILY_MANAGE", domainScope: "EDIR", productCode: "EDIR", resourceType: "EDIR_WORKSPACE", resourceId: workspace,
+        }, now, tx);
+      }
+      const settings = currentEdirFinancialAmountSettings(ws.profileJson);
+      const imported: Array<{ householdKey: string; membershipId: string; memberNumber: string; name: string; familyMemberCount: number }> = [];
+      let lastMemberNumber = ws.lastMemberNumber;
+
+      for (const [index, household] of parsed.data.households.entries()) {
+        const rowNumber = index + 2;
+        const joinDate = household.joinDate
+          ? new Date(`${household.joinDate}T00:00:00.000Z`)
+          : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+        if (joinDate > now) throw new BadRequestException(`Workbook row ${rowNumber}: joining date cannot be in the future.`);
+        const currentRule = await effectiveRules(tx, tenantId, workspace, now);
+        if (!currentRule) throw new ConflictException(`Workbook row ${rowNumber}: no registration rule version is active today. Check the EDIR's registration settings.`);
+        assertRegistrationRules(currentRule.rulePayload);
+
+        const found = await tx.$queryRaw<Array<{ user_id: string; in_tenant: boolean; given_name: string | null; father_name: string | null; grandfather_name: string | null }>>`
+          SELECT user_id, in_tenant, given_name, father_name, grandfather_name
+          FROM platform.resolve_member_by_phone(${household.phone}, ${tenantId}::uuid)
+        `;
+        let userId = found[0]?.user_id;
+        if (found[0]) {
+          const existingName = [found[0].given_name, found[0].father_name, found[0].grandfather_name].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+          if (existingName !== household.name.replace(/\s+/g, " ").trim().toLocaleLowerCase())
+            throw new ConflictException(`Workbook row ${rowNumber}: phone belongs to "${[found[0].given_name, found[0].father_name, found[0].grandfather_name].filter(Boolean).join(" ")}". Check the household head name before importing.`);
+          if (!found[0].in_tenant) {
+            await tx.platformTenantAccess.create({ data: { tenantId, userId: found[0].user_id, accessStatus: "ACTIVE", grantedByUserId: actor } });
+          }
+          const account = await tx.platformUserAccount.findUnique({ where: { userId: found[0].user_id }, select: { accountStatus: true } });
+          if (!account || account.accountStatus !== "ACTIVE") throw new ConflictException(`Workbook row ${rowNumber}: the account for this phone is inactive.`);
+        } else {
+          await Authorization.authorizeTenantOperation(context, {
+            permissionCode: "PERSON_CREATE", domainScope: "EDIR", productCode: "EDIR", resourceType: "EDIR_WORKSPACE", resourceId: workspace,
+          }, now, tx);
+          const names = splitFullName(household.name);
+          await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
+          try {
+            const person = await tx.platformUserAccount.create({
+              data: { ...names, phone: household.phone, accountStatus: "ACTIVE" },
+              select: { userId: true },
+            });
+            userId = person.userId;
+          } finally {
+            await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+          }
+          await tx.platformTenantAccess.create({ data: { tenantId, userId: userId!, accessStatus: "ACTIVE", grantedByUserId: actor } });
+        }
+
+        if (!userId) throw new NotFoundException();
+        const headUserId = userId;
+        if (await tx.edirMembership.findFirst({ where: { tenantId, edirWorkspaceId: workspace, userId: headUserId }, select: { edirMembershipId: true } }))
+          throw new ConflictException(`Workbook row ${rowNumber}: ${household.name} is already registered in this EDIR.`);
+        if (lastMemberNumber === 9223372036854775807n) throw new ConflictException("Workspace member-number sequence exhausted.");
+        const allocated = await tx.edirWorkspace.update({ where: { edirWorkspaceId: workspace }, data: { lastMemberNumber: { increment: 1n } }, select: { lastMemberNumber: true } });
+        lastMemberNumber = allocated.lastMemberNumber;
+        const membership = await tx.edirMembership.create({
+          data: { tenantId, edirWorkspaceId: workspace, userId: headUserId, memberNumber: allocated.lastMemberNumber.toString(), memberRole: household.role, currentStatus: "ACTIVE", joinDate },
+          select: { edirMembershipId: true, memberNumber: true },
+        });
+        await tx.edirMembershipHistory.create({ data: { tenantId, edirMembershipId: membership.edirMembershipId, status: "ACTIVE", effectiveFrom: joinDate, changedByUserId: actor } });
+        await setOfficerRole(tx, tenantId, actor, headUserId, household.role, { allowPeerChanges: true });
+        if (household.role === "MEMBER") await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, headUserId);
+        await audit(tx, tenantId, actor, "EDIR_MEMBERSHIP", membership.edirMembershipId, "EDIR_MEMBERSHIP_REGISTERED", {
+          source: "XLSX_HOUSEHOLD_IMPORT", householdKey: household.householdKey, memberName: household.name, memberNumber: membership.memberNumber, role: household.role,
+        });
+
+        for (const [familyIndex, relative] of household.familyMembers.entries()) {
+          const familyRow = rowNumber;
+          const relationshipType = relative.relationshipType.trim();
+          const validStandard = ["SPOUSE", "CHILD", "FATHER", "MOTHER"].includes(relationshipType.toUpperCase());
+          const support = settings.customSupportAmounts.find((item) => item.name.trim().toLocaleLowerCase() === relationshipType.toLocaleLowerCase());
+          const resolvedType = validStandard ? relationshipType.toUpperCase() : support ? `CUSTOM_SUPPORT:${support.id}` : relationshipType;
+          if (!validStandard && !support) throw new BadRequestException(`Workbook row ${familyRow}: family member ${familyIndex + 1} has an unknown relationship type "${relationshipType}".`);
+          const effectiveFrom = relative.effectiveFrom ? new Date(`${relative.effectiveFrom}T00:00:00.000Z`) : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+          if (effectiveFrom > now) throw new BadRequestException(`Workbook row ${familyRow}: family effective date cannot be in the future.`);
+          const person = await personForFamilyName(tx, tenantId, workspace, actor, relative.name, now, context);
+          if (person.userId === headUserId) throw new BadRequestException(`Workbook row ${familyRow}: the head of the household cannot be listed as their own family member.`);
+          if (person.accountStatus !== "ACTIVE") throw new ConflictException(`Workbook row ${familyRow}: family member "${relative.name}" is inactive.`);
+          const overlap = await tx.edirRelationship.findFirst({ where: {
+            tenantId, edirWorkspaceId: workspace, edirMembershipId: membership.edirMembershipId, relatedUserId: person.userId, relationshipType: resolvedType,
+            OR: [{ effectiveTo: null }, { effectiveTo: { gte: effectiveFrom } }],
+          }, select: { edirRelationshipId: true } });
+          if (overlap) throw new ConflictException(`Workbook row ${familyRow}: "${relative.name}" already has an overlapping ${relationshipType.toLocaleLowerCase()} relationship for this household.`);
+          const relationship = await tx.edirRelationship.create({ data: {
+            tenantId, edirWorkspaceId: workspace, edirMembershipId: membership.edirMembershipId, relatedUserId: person.userId, relationshipType: resolvedType, effectiveFrom, status: "ACTIVE",
+          }, select: { edirRelationshipId: true } });
+          await tx.edirRelationshipHistory.create({ data: { tenantId, edirWorkspaceId: workspace, edirRelationshipId: relationship.edirRelationshipId, status: "ACTIVE", effectiveFrom, actorUserId: actor } });
+          await audit(tx, tenantId, actor, "EDIR_FAMILY_RELATIONSHIP", relationship.edirRelationshipId, "EDIR_FAMILY_ESTABLISHED", {
+            source: "XLSX_HOUSEHOLD_IMPORT", householdHead: household.name, memberNumber: membership.memberNumber, relatedPersonName: relative.name, relationshipType: resolvedType, effectiveFrom: effectiveFrom.toISOString().slice(0, 10),
+          });
+        }
+        imported.push({ householdKey: household.householdKey, membershipId: membership.edirMembershipId, memberNumber: membership.memberNumber, name: household.name, familyMemberCount: household.familyMembers.length });
+      }
+      return { imported, totalMembers: imported.length, totalFamilyMembers: imported.reduce((total, item) => total + item.familyMemberCount, 0) };
+    });
+  }
+
   list(headers: Headers, tenant: string, workspace: string, query: unknown) {
     return edirOperation(
       headers,
@@ -570,6 +685,10 @@ export class EdirMembershipService {
         const ws = await ownedWorkspace(tx, tenantId, workspace);
         if (ws.status !== "ACTIVE")
           throw new ConflictException("Workspace is not operational.");
+        const recoveredRule = await ensureBaselineRegistrationRules(tx, tenantId, workspace, ws.createdAt, actor);
+        if (recoveredRule) await audit(tx, tenantId, actor, "EDIR_RULE_VERSION", recoveredRule.edirRuleVersionId, "EDIR_INITIAL_RULES_ESTABLISHED", {
+          source: "LEGACY_WORKSPACE_RULE_RECOVERY", effectiveFrom: recoveredRule.effectiveFrom.toISOString().slice(0, 10),
+        });
         const joinDate = parsed.data.joinDate
           ? new Date(`${parsed.data.joinDate}T00:00:00.000Z`)
           : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
@@ -578,18 +697,11 @@ export class EdirMembershipService {
             "Joining date cannot be in the future.",
           );
         const currentRule = await effectiveRules(tx, tenantId, workspace, now);
-        const joiningRule = await effectiveRules(
-          tx,
-          tenantId,
-          workspace,
-          joinDate,
-        );
-        if (!currentRule || !joiningRule)
+        if (!currentRule)
           throw new ConflictException(
-            "An effective registration rule version is required.",
+            "No registration rule version is active today. Check the EDIR's registration settings.",
           );
         assertRegistrationRules(currentRule.rulePayload);
-        assertRegistrationRules(joiningRule.rulePayload);
         const person = await tx.platformUserAccount.findFirst({
           where: {
             userId: parsed.data.userId,

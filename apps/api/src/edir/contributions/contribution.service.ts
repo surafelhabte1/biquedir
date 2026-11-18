@@ -138,7 +138,7 @@ export class EdirContributionService {
       const request = await tx.edirContributionPaymentRequest.findFirst({
         where: { tenantId, edirWorkspaceId: workspace, requestId },
         include: {
-          membership: { select: { userId: true } },
+          membership: { select: { userId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
           obligation: {
             include: {
               obligationIdentityRef: {
@@ -181,7 +181,19 @@ export class EdirContributionService {
       if (settled) await tx.edirContributionObligation.update({ where: { edirObligationId: request.edirObligationId }, data: { status: "PAID" } });
       if (request.obligation.obligationType === "PENALTY") await tx.edirPenalty.updateMany({ where: { tenantId, edirObligationId: request.edirObligationId }, data: { status: settled ? "PAID" : "PARTIALLY_PAID" } });
       await tx.edirContributionPaymentRequest.update({ where: { requestId }, data: { status: "APPROVED", reviewedAt: now, reviewedByUserId: actor, reviewNote: parsed.data.reviewNote || null } });
-      await audit(tx, tenantId, actor, "EDIR_PAYMENT_REQUEST", requestId, "EDIR_PAYMENT_REQUEST_APPROVED");
+      const memberName = [request.membership.userRef.givenName, request.membership.userRef.fatherName, request.membership.userRef.grandfatherName].filter(Boolean).join(" ");
+      await audit(tx, tenantId, actor, "EDIR_PAYMENT_REQUEST", requestId, "EDIR_PAYMENT_REQUEST_APPROVED", {
+        Member: memberName,
+        "Member index": request.membership.memberNumber,
+        "Payment type": request.obligation.obligationType.replaceAll("_", " "),
+        Obligation: request.obligation.reason || request.obligation.obligationType.replaceAll("_", " "),
+        Amount: `${paymentAmount.toFixed(2)} ${request.currency}`,
+        "Total obligation": `${request.obligation.amount.toFixed(2)} ${request.obligation.currency}`,
+        "Payment status": settled ? "Paid" : "Partially paid",
+        "Remaining amount": `${outstanding.minus(paymentAmount).toFixed(2)} ${request.currency}`,
+        "Payment method": request.paymentMethod,
+        "Paid at": request.paidAt.toISOString(),
+      });
       return { requestId, status: "APPROVED", paymentId: paymentId, settled };
     });
   }
@@ -223,6 +235,68 @@ export class EdirContributionService {
     });
   }
 
+  generateNext(headers: Headers, tenant: string, workspace: string) {
+    return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_CONFIGURE", workspace, async (tx, actor, tenantId, now) => {
+      await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
+      if (workspaceRow.status !== "ACTIVE") throw new ConflictException("Only an active EDIR can generate contributions.");
+
+      const today = utcDayStart(now);
+      const scheduleRow = await tx.edirContributionSchedule.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
+        orderBy: { versionNo: "desc" },
+      });
+      if (!scheduleRow) throw new ConflictException("There is no active contribution schedule to generate from.");
+      const schedule = scheduleValue(scheduleRow);
+      const anchor = utcDayStart(new Date(`${schedule.firstDueDate}T00:00:00.000Z`));
+      const endExclusive = scheduleRow.effectiveTo ? utcDayStart(scheduleRow.effectiveTo) : null;
+      const previouslyGenerated = await tx.edirContributionObligation.findMany({
+        where: { tenantId, edirContributionScheduleId: scheduleRow.scheduleId, obligationType: "REGULAR_CONTRIBUTION", periodStart: { gte: today } },
+        select: { periodStart: true },
+      });
+      const generatedPeriods = new Set(previouslyGenerated.map((row) => dateText(row.periodStart)).filter((value): value is string => !!value));
+      let nextPeriod: { start: Date; end: Date } | null = null;
+      for (let ordinal = 0; ordinal < 2400; ordinal++) {
+        const start = addInterval(anchor, ordinal, schedule.interval, schedule.customIntervalDays);
+        if (start > today && (!endExclusive || start < endExclusive) && !generatedPeriods.has(dateText(start)!)) {
+          const nextStart = addInterval(anchor, ordinal + 1, schedule.interval, schedule.customIntervalDays);
+          nextPeriod = { start, end: new Date(nextStart.getTime() - 86_400_000) };
+          break;
+        }
+      }
+      if (!nextPeriod) throw new ConflictException("This contribution schedule has no upcoming collection date.");
+
+      const memberships = await tx.edirMembership.findMany({
+        where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", joinDate: { lte: nextPeriod.start } },
+        select: { edirMembershipId: true, joinDate: true },
+      });
+      if (!memberships.length) throw new ConflictException("There are no active members eligible for the next contribution date.");
+      const eligible = memberships.filter((member) => utcDayStart(member.joinDate) <= nextPeriod!.start);
+      if (!eligible.length) throw new ConflictException("The next contribution date has already been generated for all eligible members.");
+      const rules = await tx.edirRuleVersion.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: nextPeriod.start } }, orderBy: { effectiveFrom: "asc" } });
+      const rule = rules.filter((candidate) => !candidate.effectiveTo || candidate.effectiveTo > nextPeriod!.start).at(-1);
+      if (!rule) throw new ConflictException("No registration rule version covers the next contribution date.");
+
+      const intervalDescription = schedule.interval === "CUSTOM" ? `every ${schedule.customIntervalDays} days` : schedule.interval.toLowerCase();
+      const obligations = eligible.map((member) => ({
+        edirObligationId: randomUUID(), obligationIdentityId: randomUUID(), tenantId, edirWorkspaceId: workspace,
+        edirMembershipId: member.edirMembershipId, edirRuleVersionId: rule.edirRuleVersionId, edirContributionScheduleId: scheduleRow.scheduleId,
+        obligationType: "REGULAR_CONTRIBUTION", reason: `Scheduled ${intervalDescription} contribution`, periodStart: nextPeriod!.start,
+        periodEnd: nextPeriod!.end, dueDate: nextPeriod!.start, amount: new Prisma.Decimal(schedule.amount), currency: schedule.currency,
+        status: "OPEN", createdAt: now,
+      }));
+      for (let offset = 0; offset < obligations.length; offset += 500) {
+        const batch = obligations.slice(offset, offset + 500);
+        await tx.financeObligationIdentity.createMany({ data: batch.map((row) => ({ obligationIdentityId: row.obligationIdentityId, tenantId, domain: "EDIR", obligationType: "REGULAR_CONTRIBUTION", status: "ACTIVE", createdAt: now })) });
+        await tx.edirContributionObligation.createMany({ data: batch });
+      }
+      await audit(tx, tenantId, actor, "EDIR_WORKSPACE", workspace, "EDIR_RECURRING_CONTRIBUTIONS_GENERATED", {
+        generation: "MANUAL_EARLY", periodStart: dateText(nextPeriod.start), periodEnd: dateText(nextPeriod.end), createdCount: obligations.length,
+      });
+      return { createdCount: obligations.length, periodStart: dateText(nextPeriod.start), periodEnd: dateText(nextPeriod.end) };
+    });
+  }
+
   createOneOff(headers: Headers, tenant: string, workspace: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now) => {
       const parsed = EdirValidation.OneOffObligationCreate.safeParse(body);
@@ -234,16 +308,22 @@ export class EdirContributionService {
       let obligationReason = parsed.data.reason;
       if (parsed.data.customAmountId) {
         const customGroup = parsed.data.customAmountGroup;
-        const customRows = customGroup === "PENALTY" ? amountSettings.customPenaltyAmounts : amountSettings.customObligationAmounts;
-        if ((customGroup === "PENALTY") !== (parsed.data.type === "PENALTY")) throw new BadRequestException("The selected custom amount type does not match the obligation category.");
+        if (customGroup !== "OBLIGATION" || parsed.data.type === "PENALTY") throw new BadRequestException("The selected custom amount type does not match the obligation category.");
+        const customRows = amountSettings.customObligationAmounts;
         const custom = customRows.find((item) => item.id === parsed.data.customAmountId);
         if (!custom) throw new ConflictException("That custom amount type is no longer configured. Refresh and select it again.");
         configuredAmount = custom.amount;
         obligationReason = `${custom.name}: ${parsed.data.reason}`;
       } else {
         if (parsed.data.customAmountGroup) throw new BadRequestException("Choose a custom amount type.");
-        configuredAmount = parsed.data.type === "PENALTY"
-          ? amountSettings.penaltyAmounts[/absen/i.test(parsed.data.reason) ? "MEETING_ABSENCE" : /late payment penalty/i.test(parsed.data.reason) ? "LATE_CONTRIBUTION" : "RULE_VIOLATION"]
+        configuredAmount = parsed.data.type === "OTHER"
+          ? parsed.data.amount
+          : parsed.data.type === "PENALTY"
+          ? /absen/i.test(parsed.data.reason)
+            ? amountSettings.penaltyAmounts.MEETING_ABSENCE
+            : /late payment penalty/i.test(parsed.data.reason)
+              ? amountSettings.penaltyAmounts.LATE_CONTRIBUTION
+              : amountSettings.obligationAmounts.PENALTY
           : amountSettings.obligationAmounts[parsed.data.type];
       }
       if (!configuredAmount || Number(configuredAmount) <= 0) throw new ConflictException("Configure a fixed amount for this obligation or penalty type in EDIR Amount settings before recording it.");
@@ -303,7 +383,7 @@ export class EdirContributionService {
       const { outstanding } = paymentBalance(obligation.amount, obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId);
       const paymentAmount = new Prisma.Decimal(parsed.data.amount);
       const settled = validateInstallment(paymentAmount, outstanding, { paid: "This obligation is already fully paid.", exceeds: "Payment cannot exceed the obligation's outstanding balance." });
-      const member = await tx.edirMembership.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: parsed.data.membershipId }, select: { userId: true } });
+      const member = await tx.edirMembership.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: parsed.data.membershipId }, select: { userId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       const paidAt = new Date(parsed.data.paidAt);
       const paymentId = await recordPayment(tx, tenantId, {
         payerUserId: member.userId,
@@ -320,7 +400,25 @@ export class EdirContributionService {
       if (parsed.data.evidenceFileId) await attachPaymentEvidence(tx, tenantId, paymentId, parsed.data.evidenceFileId, actor);
       if (settled) await tx.edirContributionObligation.update({ where: { edirObligationId: obligation.edirObligationId }, data: { status: "PAID" } });
       if (obligation.obligationType === "PENALTY") await tx.edirPenalty.updateMany({ where: { tenantId, edirObligationId: obligation.edirObligationId }, data: { status: settled ? "PAID" : "PARTIALLY_PAID" } });
-      await audit(tx, tenantId, actor, "FINANCE_PAYMENT", paymentId, "EDIR_CONTRIBUTION_PAYMENT_RECORDED");
+      const memberName = [member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" ");
+      const paymentAction = obligation.obligationType === "PENALTY"
+        ? "EDIR_PENALTY_FEE_PAYMENT_RECORDED"
+        : obligation.obligationType === "REGULAR_CONTRIBUTION"
+          ? "EDIR_CONTRIBUTION_PAYMENT_RECORDED"
+          : "EDIR_OBLIGATION_PAYMENT_RECORDED";
+      await audit(tx, tenantId, actor, "FINANCE_PAYMENT", paymentId, paymentAction, {
+        Member: memberName,
+        "Member index": member.memberNumber,
+        "Payment type": obligation.obligationType.replaceAll("_", " "),
+        Obligation: obligation.reason || obligation.obligationType.replaceAll("_", " "),
+        Amount: `${paymentAmount.toFixed(2)} ${obligation.currency}`,
+        "Total obligation": `${obligation.amount.toFixed(2)} ${obligation.currency}`,
+        "Payment status": settled ? "Paid" : "Partially paid",
+        "Remaining amount": `${outstanding.minus(paymentAmount).toFixed(2)} ${obligation.currency}`,
+        "Payment method": parsed.data.paymentMethod,
+        "Paid at": paidAt.toISOString(),
+        "External reference": parsed.data.externalReference || null,
+      });
       return { paymentId, obligationId: obligation.edirObligationId, amount: paymentAmount.toString(), paidAt: paidAt.toISOString(), settled };
     });
   }
@@ -356,14 +454,21 @@ export class EdirContributionService {
       if (!periods.length || !memberships.length) continue;
       const periodStarts = periods.map(({ start }) => start);
       const existing = await tx.edirContributionObligation.findMany({
-        where: { tenantId, edirContributionScheduleId: version.scheduleId, obligationType: "REGULAR_CONTRIBUTION", periodStart: { in: periodStarts }, edirMembershipId: { in: memberships.map((member) => member.edirMembershipId) } },
-        select: { edirMembershipId: true, periodStart: true },
+        where: { tenantId, edirContributionScheduleId: version.scheduleId, obligationType: "REGULAR_CONTRIBUTION", periodStart: { in: periodStarts } },
+        select: { edirMembershipId: true, periodStart: true, createdAt: true },
       });
       const existingKeys = new Set(existing.map((row) => `${row.edirMembershipId}:${dateText(row.periodStart)}`));
+      // An early admin generation reserves that collection date for the whole
+      // schedule period. The due-date scheduler must not fill it with a second
+      // batch, including members who were not eligible at early-generation time.
+      const earlyGeneratedPeriods = new Set(existing
+        .filter((row) => row.periodStart && row.createdAt < row.periodStart)
+        .map((row) => dateText(row.periodStart)!));
       const identities: { obligationIdentityId: string; tenantId: string; domain: string; obligationType: string; status: string; createdAt: Date }[] = [];
       const obligations: { edirObligationId: string; obligationIdentityId: string; tenantId: string; edirWorkspaceId: string; edirMembershipId: string; edirRuleVersionId: string; edirContributionScheduleId: string; obligationType: string; reason: string; periodStart: Date; periodEnd: Date; dueDate: Date; amount: Prisma.Decimal; currency: string; status: string; createdAt: Date }[] = [];
       for (const member of memberships) {
         for (const period of periods) {
+          if (earlyGeneratedPeriods.has(dateText(period.start)!)) continue;
           if (utcDayStart(member.joinDate) > period.start || existingKeys.has(`${member.edirMembershipId}:${dateText(period.start)}`)) continue;
           const rule = rules.filter((candidate) => candidate.effectiveFrom <= period.start && (!candidate.effectiveTo || candidate.effectiveTo > period.start)).at(-1);
           if (!rule) continue;

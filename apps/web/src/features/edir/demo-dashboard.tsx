@@ -14,6 +14,13 @@ function money(value: string) {
   return `ETB ${Number.isFinite(amount) ? amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}`;
 }
 
+function financialMonth(value: string) {
+  const date = new Date(`${value}-01T00:00:00.000Z`);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(date)
+    : value;
+}
+
 const roleLabel = (role: string) => role === "MEMBER" ? "Member" : role.charAt(0) + role.slice(1).toLowerCase();
 const withQuery = (href: string, key: string, value: string) => `${href}${href.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(value)}`;
 
@@ -25,6 +32,9 @@ export function EdirDashboard({ dashboard, membersHref, contributionsHref, oblig
   benefitsHref: string;
   governanceHref: string;
 }) {
+  const monthlyFinancialTotals = dashboard.monthlyFinancialTotals ?? [];
+  const largestMonthlyTotal = Math.max(1, ...monthlyFinancialTotals.flatMap((item) => [Number(item.income) || 0, Number(item.expenses) || 0]));
+  const availableCapital = (Number(dashboard.yearIncomeTotal) || 0) - (Number(dashboard.yearExpenseTotal) || 0);
   // Handle an API process that has not yet restarted onto the current dashboard contract.
   const paymentReviewItems = dashboard.paymentReviewItems ?? [];
   const familyRequestItems = dashboard.familyRequestItems ?? [];
@@ -65,6 +75,29 @@ export function EdirDashboard({ dashboard, membersHref, contributionsHref, oblig
       </div>
     </section>
 
+    <SectionCard title="Monthly cash flow">
+      <div className="edir-financial-chart-summary">
+        <div className="edir-financial-year-totals">
+          <div className="edir-financial-year-total edir-financial-year-total--income"><span>Year income</span><strong>{money(dashboard.yearIncomeTotal ?? "0")}</strong></div>
+          <div className="edir-financial-year-total edir-financial-year-total--expense"><span>Year expenses</span><strong>{money(dashboard.yearExpenseTotal ?? "0")}</strong></div>
+          <div className={`edir-financial-year-total edir-financial-year-total--capital${availableCapital < 0 ? " is-negative" : ""}`}><span>Available capital (year to date)</span><strong>{money(availableCapital.toFixed(2))}</strong></div>
+        </div>
+      </div>
+      {monthlyFinancialTotals.length ? <div className="edir-financial-chart-grid" role="list" aria-label="Monthly income and expenses">
+        {monthlyFinancialTotals.map((item) => {
+          const income = Number(item.income) || 0;
+          const expenses = Number(item.expenses) || 0;
+          const incomeFill = income === 0 ? 0 : Math.max(2, income / largestMonthlyTotal * 100);
+          const expenseFill = expenses === 0 ? 0 : Math.max(2, expenses / largestMonthlyTotal * 100);
+          return <article className="edir-financial-month-card" role="listitem" key={item.month} aria-label={`${financialMonth(item.month)}: income ${money(item.income)}, expenses ${money(item.expenses)}`}>
+            <h3>{financialMonth(item.month)}</h3>
+            <div className="edir-financial-series-row"><span>Income</span><div className="edir-financial-series-track" aria-hidden="true"><i className="edir-financial-series-bar edir-financial-series-bar--income" style={{ width: `${incomeFill}%` }} /></div><strong>{money(item.income)}</strong></div>
+            <div className="edir-financial-series-row"><span>Expenses</span><div className="edir-financial-series-track" aria-hidden="true"><i className="edir-financial-series-bar edir-financial-series-bar--expense" style={{ width: `${expenseFill}%` }} /></div><strong>{money(item.expenses)}</strong></div>
+          </article>;
+        })}
+      </div> : <EmptyState title="No financial records">Monthly income and expenses will appear here when recorded.</EmptyState>}
+    </SectionCard>
+
     <div className="edir-dashboard-lower-grid">
       <SectionCard title="Upcoming meetings" description="The next scheduled meetings for this EDIR." actions={<a className="edir-dashboard-link" href={governanceHref}>View schedule <span aria-hidden="true">→</span></a>}>
         {dashboard.upcomingMeetings.length ? <DataTable caption="Upcoming EDIR meetings">
@@ -84,5 +117,6 @@ export function EdirDashboard({ dashboard, membersHref, contributionsHref, oblig
         </DataTable></div> : <EmptyState title="No members recorded">Members will appear here after registration.</EmptyState>}
       </SectionCard>
     </div>
+
   </div>;
 }

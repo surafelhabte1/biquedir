@@ -37,6 +37,7 @@ const resourceLabels: Record<string, string> = {
   EQUB_SAVING: "EQUB saving",
   EQUB_TEMPLATE: "EQUB template",
   EDIR_WORKSPACE: "EDIR workspace",
+  BYLAW_DOCUMENT: "Bylaws document",
   EQUB_WORKSPACE: "EQUB workspace",
 };
 
@@ -52,7 +53,7 @@ function displayAction(action: string) {
 function readableTarget(event: AuditLogEntry) {
   if (event.resourceName?.trim()) return event.resourceName;
   const details = event.details;
-  for (const key of ["memberName", "subjectName", "personName", "title", "name", "workspaceName", "settingName", "cycleName"]) {
+  for (const key of ["memberName", "subjectName", "personName", "articleTitle", "title", "name", "workspaceName", "settingName", "cycleName"]) {
     const value = details[key];
     if (typeof value === "string" && value.trim()) return value;
   }
@@ -77,6 +78,25 @@ function displayBeforeValue(value: unknown) {
 }
 
 function comparisonValue(key: string, value: unknown) {
+  if (key.toLocaleLowerCase() === "body" && value && typeof value === "object" && !Array.isArray(value)) {
+    const body = value as Record<string, unknown>;
+    if (typeof body.plainText === "string") return body.plainText || "-";
+    if (Array.isArray(body.subArticles)) {
+      return body.subArticles.map((item) => {
+        if (!item || typeof item !== "object") return "";
+        const sub = item as Record<string, unknown>;
+        const lines = [`${String(sub.number ?? "").trim()}  ${String(sub.text ?? "").trim()}`.trim()];
+        if (Array.isArray(sub.points)) {
+          for (const point of sub.points) {
+            if (!point || typeof point !== "object") continue;
+            const entry = point as Record<string, unknown>;
+            lines.push(`   ${String(entry.letter ?? "").trim()}) ${String(entry.text ?? "").trim()}`);
+          }
+        }
+        return lines.filter(Boolean).join("\n");
+      }).filter(Boolean).join("\n\n") || "-";
+    }
+  }
   if (Array.isArray(value)) {
     return value.map((item) => item && typeof item === "object" && "memberName" in item
       ? `#${String(item.memberNumber)} ${String(item.memberName)}`
@@ -213,7 +233,7 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
                 after: comparisonValue(key, after[key]),
               }));
               const action = event.action.toLocaleUpperCase();
-              const isCreate = /(CREATED|RECORDED|OPENED|SCHEDULED|ASSIGNED|SUBMITTED|REPORTED)/.test(action);
+              const isCreate = /(CREATED|RECORDED|OPENED|SCHEDULED|ASSIGNED|SUBMITTED|REPORTED|ADDED)/.test(action);
               const isDelete = /(DELETED|REMOVED|CANCELLED)/.test(action);
               const previousValue = event.details.previousValue ?? event.details.priorStatus;
               const nextValue = event.details.newValue ?? event.details.status;
@@ -254,13 +274,13 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
                 {changedFields.length > 0 && before && after && <section className="admin-audit-comparison">
                   <DataTable caption="Before and after values">
                     <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
-                    <tbody>{changedFields.map((field) => <tr key={field}><th scope="row">{field}</th><td>{displayBeforeValue(before[field])}</td><td>{displaySnapshotValue(after[field])}</td></tr>)}</tbody>
+                  <tbody>{changedFields.map((field) => <tr key={field}><th scope="row">{field.toLocaleLowerCase() === "body" ? "Article text" : field}</th><td className="admin-audit-comparison-text">{displayBeforeValue(comparisonValue(field, before[field]))}</td><td className="admin-audit-comparison-text">{comparisonValue(field, after[field])}</td></tr>)}</tbody>
                   </DataTable>
                 </section>}
                 {!isFinancialAmountUpdate && changedFields.length === 0 && fallbackComparison.length > 0 && <section className="admin-audit-comparison">
                   <DataTable caption="Before and after values">
                     <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
-                    <tbody>{fallbackComparison.map((row) => <tr key={row.field}><th scope="row">{row.field}</th><td>{displayBeforeValue(row.before)}</td><td>{row.after}</td></tr>)}</tbody>
+                    <tbody>{fallbackComparison.map((row) => <tr key={row.field}><th scope="row">{row.field.toLocaleLowerCase() === "body" ? "Article text" : row.field}</th><td className="admin-audit-comparison-text">{displayBeforeValue(row.before)}</td><td className="admin-audit-comparison-text">{row.after}</td></tr>)}</tbody>
                   </DataTable>
                 </section>}
                 {amountChanges && <section className="admin-audit-comparison">

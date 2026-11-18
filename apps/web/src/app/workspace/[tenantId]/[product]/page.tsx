@@ -62,7 +62,6 @@ export default async function ProductLanding({
       workspaceId={result.value.workspaceId ?? requestedWorkspaceId}
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
       equbView={equbView}
-      memberUserId={result.value.audience === "MEMBER" ? result.value.userId : undefined}
     >
       {memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} tenantId={result.value.tenantId} /> : product === "edir" ? (
         <EdirOverview

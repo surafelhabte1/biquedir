@@ -32,6 +32,7 @@ export class EdirWorkspaceService {
           unpaidObligationRows,
           meetings,
           recentMembers,
+          financialRows,
         ] = await Promise.all([
           tx.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } }),
           tx.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: { not: "ACTIVE" } } }),
@@ -39,7 +40,7 @@ export class EdirWorkspaceService {
           tx.edirContributionPaymentRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, status: "PENDING" }, orderBy: [{ submittedAt: "asc" }, { requestId: "asc" }], include: { membership: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, obligation: { select: { obligationType: true } } } }),
           tx.edirFamilyRelationshipRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, status: "PENDING" }, orderBy: [{ submittedAt: "asc" }, { requestId: "asc" }], select: { requestId: true, edirMembershipId: true, relatedPersonName: true, relationshipType: true, submittedAt: true } }),
           tx.edirBenefitCase.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, status: "OPEN" }, orderBy: [{ openedAt: "asc" }, { benefitCaseId: "asc" }], include: { edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, deathEventRef: { include: { subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }),
-          tx.edirContributionObligation.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, status: "OPEN" }, orderBy: [{ dueDate: "asc" }, { edirObligationId: "asc" }], include: { edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, obligationIdentityRef: { include: { financepaymentallocationByObligationIdentityId: { include: { paymentRef: { select: { status: true } } } } } } } }),
+          tx.edirContributionObligation.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, status: "OPEN", obligationType: { not: "REGULAR_CONTRIBUTION" } }, orderBy: [{ dueDate: "asc" }, { edirObligationId: "asc" }], include: { edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, obligationIdentityRef: { include: { financepaymentallocationByObligationIdentityId: { include: { paymentRef: { select: { status: true } } } } } } } }),
           tx.edirMeeting.findMany({
             where: { tenantId, edirWorkspaceId: workspaceId, status: "SCHEDULED", scheduledAt: { gte: now } },
             orderBy: { scheduledAt: "asc" },
@@ -58,6 +59,58 @@ export class EdirWorkspaceService {
               userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } },
             },
           }),
+          tx.$queryRaw<Array<{ month: string; income: Prisma.Decimal; expenses: Prisma.Decimal; year_income: Prisma.Decimal; year_expenses: Prisma.Decimal }>>`
+            WITH records AS (
+              SELECT direction, amount, occurred_at
+              FROM edir.financial_entry
+              WHERE tenant_id = ${tenantId}::uuid AND edir_workspace_id = ${workspaceId}::uuid
+              UNION ALL
+              SELECT 'INCOME'::text, allocation.allocated_amount, payment.paid_at
+              FROM finance.payment_allocation allocation
+              JOIN finance.payment payment ON payment.payment_id = allocation.payment_id
+              JOIN finance.obligation_identity identity ON identity.obligation_identity_id = allocation.obligation_identity_id
+              JOIN edir.contribution_obligation obligation ON obligation.obligation_identity_id = identity.obligation_identity_id
+              WHERE obligation.tenant_id = ${tenantId}::uuid
+                AND obligation.edir_workspace_id = ${workspaceId}::uuid
+                AND payment.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+              UNION ALL
+              SELECT 'EXPENSE'::text, fulfillment.fulfilled_amount, COALESCE(fulfillment.fulfilled_at, fulfillment.created_at)
+              FROM edir.benefit_fulfillment fulfillment
+              JOIN edir.benefit_case benefit_case ON benefit_case.benefit_case_id = fulfillment.benefit_case_id
+              WHERE benefit_case.tenant_id = ${tenantId}::uuid
+                AND benefit_case.edir_workspace_id = ${workspaceId}::uuid
+                AND fulfillment.fulfillment_type = 'CASH'
+                AND fulfillment.status = 'COMPLETED'
+                AND fulfillment.fulfilled_amount IS NOT NULL
+            ), month_totals AS (
+              SELECT date_trunc('month', occurred_at AT TIME ZONE 'Africa/Addis_Ababa') AS month_start,
+                COALESCE(SUM(amount) FILTER (WHERE direction = 'INCOME'), 0) AS income,
+                COALESCE(SUM(amount) FILTER (WHERE direction = 'EXPENSE'), 0) AS expenses
+              FROM records
+              WHERE occurred_at >= date_trunc('year', ${now}::timestamptz AT TIME ZONE 'Africa/Addis_Ababa') AT TIME ZONE 'Africa/Addis_Ababa'
+              GROUP BY 1
+            ), year_totals AS (
+              SELECT COALESCE(SUM(amount) FILTER (WHERE direction = 'INCOME'), 0) AS income,
+                COALESCE(SUM(amount) FILTER (WHERE direction = 'EXPENSE'), 0) AS expenses
+              FROM records
+              WHERE occurred_at >= date_trunc('year', ${now}::timestamptz AT TIME ZONE 'Africa/Addis_Ababa') AT TIME ZONE 'Africa/Addis_Ababa'
+            ), months AS (
+              SELECT generate_series(
+                date_trunc('year', ${now}::timestamptz AT TIME ZONE 'Africa/Addis_Ababa'),
+                date_trunc('month', ${now}::timestamptz AT TIME ZONE 'Africa/Addis_Ababa'),
+                INTERVAL '1 month'
+              ) AS month_start
+            )
+            SELECT to_char(months.month_start, 'YYYY-MM') AS month,
+              COALESCE(month_totals.income, 0) AS income,
+              COALESCE(month_totals.expenses, 0) AS expenses,
+              year_totals.income AS year_income,
+              year_totals.expenses AS year_expenses
+            FROM months
+            LEFT JOIN month_totals ON month_totals.month_start = months.month_start
+            CROSS JOIN year_totals
+            ORDER BY months.month_start DESC
+          `,
         ]);
         const familyMemberIds = [...new Set(pendingFamilyRequestRows.map((request) => request.edirMembershipId))];
         const familyMemberRows = familyMemberIds.length ? await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: { in: familyMemberIds } }, select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [];
@@ -92,6 +145,13 @@ export class EdirWorkspaceService {
             role: membership.memberRole as EdirContracts.Membership["role"],
             joinedAt: membership.createdAt.toISOString(),
           })),
+          monthlyFinancialTotals: financialRows.map((row) => ({
+            month: row.month,
+            income: row.income.toFixed(2),
+            expenses: row.expenses.toFixed(2),
+          })),
+          yearIncomeTotal: financialRows[0]?.year_income.toFixed(2) ?? "0.00",
+          yearExpenseTotal: financialRows[0]?.year_expenses.toFixed(2) ?? "0.00",
         } satisfies EdirContracts.Dashboard;
       },
     );
@@ -279,7 +339,7 @@ export class EdirWorkspaceService {
           officeHolderIds.length ? tx.edirOfficeHolderAssignment.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, officeHolderAssignmentId: { in: officeHolderIds } }, select: { officeHolderAssignmentId: true, officeCode: true, effectiveFrom: true, effectiveTo: true, committeeRef: { select: { name: true } }, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
           benefitCaseIds.length ? tx.edirBenefitCase.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, benefitCaseId: { in: benefitCaseIds } }, select: { benefitCaseId: true, benefitType: true, eligibilityStatus: true, status: true, openedAt: true, closedAt: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }) : [],
           scheduleIds.length ? tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, scheduleId: { in: scheduleIds } }, select: { scheduleId: true, amount: true, interval: true, customIntervalDays: true, firstDueDate: true, collectionTime: true, effectiveFrom: true, effectiveTo: true, status: true } }) : [],
-          paymentRequestIds.length ? tx.edirContributionPaymentRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, requestId: { in: paymentRequestIds } }, select: { requestId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, memberNote: true, status: true, submittedAt: true, reviewNote: true, membership: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, obligation: { select: { obligationType: true, reason: true, dueDate: true } } } }) : [],
+          paymentRequestIds.length ? tx.edirContributionPaymentRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, requestId: { in: paymentRequestIds } }, select: { requestId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, memberNote: true, status: true, submittedAt: true, reviewNote: true, membership: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, obligation: { select: { obligationType: true, reason: true, dueDate: true, amount: true, currency: true } } } }) : [],
           paymentIds.length ? tx.financePayment.findMany({ where: { tenantId, paymentId: { in: paymentIds } }, select: { paymentId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, status: true, payerUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
           familyRelationshipIds.length ? tx.edirRelationship.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirRelationshipId: { in: familyRelationshipIds } }, select: { edirRelationshipId: true, relationshipType: true, effectiveFrom: true, effectiveTo: true, status: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
           familyRequestIds.length ? tx.edirFamilyRelationshipRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, requestId: { in: familyRequestIds } }, select: { requestId: true, relatedPersonName: true, relationshipType: true, effectiveFrom: true, status: true, submittedAt: true, reviewedAt: true, reviewNote: true } }) : [],
@@ -338,12 +398,12 @@ export class EdirWorkspaceService {
         for (const request of paymentRequests) {
           const memberName = nameOf(request.membership.userRef);
           names.set(request.requestId, `Payment request  -  #${request.membership.memberNumber} ${memberName}`);
-          recordDetails.set(request.requestId, { "Member": memberName, "Member index": request.membership.memberNumber, "Obligation": request.obligation.reason || request.obligation.obligationType, "Amount": `${request.amount.toString()} ${request.currency}`, "Payment method": request.paymentMethod, "Member-reported paid at": request.paidAt.toISOString(), "External reference": request.externalReference, "Member note": request.memberNote, "Status": request.status, "Submitted at": request.submittedAt.toISOString(), "Review note": request.reviewNote });
+          recordDetails.set(request.requestId, { "Member": memberName, "Member index": request.membership.memberNumber, "Obligation": request.obligation.reason || request.obligation.obligationType, "Amount": `${request.amount.toString()} ${request.currency}`, "Total obligation": `${request.obligation.amount.toString()} ${request.obligation.currency}`, "Payment method": request.paymentMethod, "Member-reported paid at": request.paidAt.toISOString(), "External reference": request.externalReference, "Member note": request.memberNote, "Status": request.status, "Submitted at": request.submittedAt.toISOString(), "Review note": request.reviewNote });
         }
         for (const payment of payments) {
           const payerName = nameOf(payment.payerUserRef);
           names.set(payment.paymentId, payerName ? `Payment from ${payerName}` : "Recorded payment");
-          recordDetails.set(payment.paymentId, { "Payer": payerName, "Amount": `${payment.amount.toString()} ${payment.currency}`, "Payment method": payment.paymentMethod, "Paid at": payment.paidAt.toISOString(), "External reference": payment.externalReference, "Status": payment.status });
+          recordDetails.set(payment.paymentId, { "Member": payerName, "Amount": `${payment.amount.toString()} ${payment.currency}`, "Payment method": payment.paymentMethod, "Paid at": payment.paidAt.toISOString(), "External reference": payment.externalReference, "Status": payment.status });
         }
         for (const relationship of familyRelationships) {
           const memberName = nameOf(relationship.edirMembershipRef.userRef);

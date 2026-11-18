@@ -68,6 +68,72 @@ type ContributionHistoryRow = {
 };
 
 export class EqubWorkspaceService {
+  dashboard(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(headers, tenantId, "EQUB_WORKSPACE_READ", workspaceId, async (tx, tenant) => {
+      const rows = await tx.$queryRaw<Array<{ month: string; income: Prisma.Decimal; expenses: Prisma.Decimal; year_income: Prisma.Decimal; year_expenses: Prisma.Decimal }>>`
+        WITH records AS (
+          SELECT 'INCOME'::text AS direction, ci.amount, COALESCE(ci.received_at, ci.created_at) AS occurred_at
+          FROM equb.cycle_income ci
+          JOIN equb.cycle c ON c.equb_cycle_id = ci.equb_cycle_id AND c.tenant_id = ci.tenant_id
+          WHERE ci.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
+          UNION ALL
+          SELECT 'INCOME'::text, a.allocated_amount, p.paid_at
+          FROM finance.payment_allocation a
+          JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = a.tenant_id
+          JOIN equb.contribution_schedule_item s ON s.obligation_identity_id = a.obligation_identity_id AND s.tenant_id = a.tenant_id
+          JOIN equb.cycle c ON c.equb_cycle_id = s.equb_cycle_id AND c.tenant_id = s.tenant_id
+          WHERE a.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
+            AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+          UNION ALL
+          SELECT 'INCOME'::text, a.allocated_amount, p.paid_at
+          FROM finance.payment_allocation a
+          JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = a.tenant_id
+          JOIN equb.saving_penalty penalty ON penalty.obligation_identity_id = a.obligation_identity_id AND penalty.tenant_id = a.tenant_id
+          JOIN equb.cycle c ON c.equb_cycle_id = penalty.equb_cycle_id AND c.tenant_id = penalty.tenant_id
+          WHERE a.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
+            AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+          UNION ALL
+          SELECT 'EXPENSE'::text, e.amount, e.incurred_at
+          FROM equb.cycle_expense e
+          JOIN equb.cycle c ON c.equb_cycle_id = e.equb_cycle_id AND c.tenant_id = e.tenant_id
+          WHERE e.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
+        ), month_totals AS (
+          SELECT date_trunc('month', occurred_at AT TIME ZONE 'Africa/Addis_Ababa') AS month_start,
+            COALESCE(SUM(amount) FILTER (WHERE direction = 'INCOME'), 0) AS income,
+            COALESCE(SUM(amount) FILTER (WHERE direction = 'EXPENSE'), 0) AS expenses
+          FROM records
+          WHERE occurred_at >= date_trunc('year', now() AT TIME ZONE 'Africa/Addis_Ababa') AT TIME ZONE 'Africa/Addis_Ababa'
+          GROUP BY 1
+        ), year_totals AS (
+          SELECT COALESCE(SUM(amount) FILTER (WHERE direction = 'INCOME'), 0) AS income,
+            COALESCE(SUM(amount) FILTER (WHERE direction = 'EXPENSE'), 0) AS expenses
+          FROM records
+          WHERE occurred_at >= date_trunc('year', now() AT TIME ZONE 'Africa/Addis_Ababa') AT TIME ZONE 'Africa/Addis_Ababa'
+        ), months AS (
+          SELECT generate_series(
+            date_trunc('year', now() AT TIME ZONE 'Africa/Addis_Ababa'),
+            date_trunc('month', now() AT TIME ZONE 'Africa/Addis_Ababa'),
+            INTERVAL '1 month'
+          ) AS month_start
+        )
+        SELECT to_char(months.month_start, 'YYYY-MM') AS month,
+          COALESCE(month_totals.income, 0) AS income,
+          COALESCE(month_totals.expenses, 0) AS expenses,
+          year_totals.income AS year_income,
+          year_totals.expenses AS year_expenses
+        FROM months
+        LEFT JOIN month_totals ON month_totals.month_start = months.month_start
+        CROSS JOIN year_totals
+        ORDER BY months.month_start DESC
+      `;
+      return {
+        monthlyFinancialTotals: rows.map((row) => ({ month: row.month, income: row.income.toFixed(2), expenses: row.expenses.toFixed(2) })),
+        yearIncomeTotal: rows[0]?.year_income.toFixed(2) ?? "0.00",
+        yearExpenseTotal: rows[0]?.year_expenses.toFixed(2) ?? "0.00",
+      };
+    });
+  }
+
   auditEvents(headers: Headers, tenantId: string, workspaceId: string) {
     return this.operation(headers, tenantId, "EQUB_WORKSPACE_READ", workspaceId, async (tx, tenant, actor, context) => {
       const now = new Date();
@@ -250,7 +316,7 @@ export class EqubWorkspaceService {
       throw new BadRequestException("Invalid EQUB configuration.");
     return result.data;
   }
-  private audit(
+  private async audit(
     tx: TenantTransaction,
     tenantId: string,
     actor: string,
@@ -259,6 +325,10 @@ export class EqubWorkspaceService {
     action: string,
     contextJson: Prisma.InputJsonObject = {},
   ) {
+    const configuredWorkspace = await tx.$queryRaw<Array<{ workspaceId: string | null }>>`
+      SELECT NULLIF(current_setting('app.equb_workspace_id', true), '') AS "workspaceId"
+    `;
+    const workspaceId = configuredWorkspace[0]?.workspaceId;
     return tx.auditAuditEvent.create({
       data: {
         tenantId,
@@ -269,7 +339,10 @@ export class EqubWorkspaceService {
         resourceId,
         action,
         correlationId: randomUUID(),
-        contextJson: enrichAuditContext(contextJson),
+        contextJson: enrichAuditContext({
+          ...(workspaceId ? { workspaceId } : {}),
+          ...contextJson,
+        }),
       },
     });
   }

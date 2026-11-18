@@ -44,6 +44,11 @@ export class EqubWorkspaceController {
   auditEvents(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string) {
     return this.service.auditEvents(fromNodeHeaders(r.headers), t, w);
   }
+  @Get(":workspaceId/dashboard")
+  @Header("Cache-Control", "no-store")
+  dashboard(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string) {
+    return this.service.dashboard(fromNodeHeaders(r.headers), t, w);
+  }
   @Get(":workspaceId/templates")
   @Header("Cache-Control", "no-store")
   templates(

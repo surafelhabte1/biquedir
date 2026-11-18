@@ -24,6 +24,11 @@ import { AuditLogTable, type AuditLogEntry } from "../audit/audit-log-table";
 import { BylawPage } from "../bylaws/bylaw-page";
 
 type Page<T> = { items: T[]; nextCursor?: string; canCreateWorkspace?: boolean };
+type EqubDashboardData = {
+  monthlyFinancialTotals: { month: string; income: string; expenses: string }[];
+  yearIncomeTotal: string;
+  yearExpenseTotal: string;
+};
 function activityDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en-ET", { dateStyle: "medium", timeStyle: "short" }).format(date);
@@ -61,6 +66,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   const [drawRefresh, setDrawRefresh] = useState(0);
   const [auditEvents, setAuditEvents] = useState<AuditLogEntry[]>([]);
   const [auditError, setAuditError] = useState(false);
+  const [dashboard, setDashboard] = useState<EqubDashboardData>();
   
   const lock = useRef(false), generation = useRef(0);
   const actions = selected?.allowedActions ?? [];
@@ -74,7 +80,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   }
   async function load() {
     const current = ++generation.current;
-    setLoaded(false); setSelected(undefined); setCycle(undefined); setCycleOverview(undefined); setCyclesFailed(false); setEditingConfig(false);
+    setLoaded(false); setSelected(undefined); setCycle(undefined); setCycleOverview(undefined); setDashboard(undefined); setCyclesFailed(false); setEditingConfig(false);
     const collection = await equbRequest<Page<EqubWorkspace>>(base);
     if (current !== generation.current) return;
     setWorkspaces(collection);
@@ -85,6 +91,13 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     if (current !== generation.current) return;
     setSelected(workspace);
     const available = workspace.allowedActions ?? [], path = `${base}/${encodeURIComponent(id)}`;
+    if (view === "overview") {
+      const summary = await equbRequest<EqubDashboardData>(`${path}/dashboard`);
+      if (current !== generation.current) return;
+      setDashboard(summary);
+      setLoaded(true);
+      return;
+    }
     const results = await Promise.allSettled([
       available.includes("EQUB_CYCLE_READ") ? equbRequest<Page<EqubCycle>>(`${path}/cycles`) : Promise.resolve({ items: [] } as Page<EqubCycle>),
       cycleId && available.includes("EQUB_CYCLE_READ") ? equbRequest<EqubCycle>(`${path}/cycles/${encodeURIComponent(cycleId)}`) : Promise.resolve(undefined),
@@ -97,10 +110,6 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     setLoaded(true);
   }
   useEffect(() => {
-    if (view === "overview") {
-      setLoaded(true);
-      return () => { generation.current++; };
-    }
     let active = true;
     setPending(true); setError("");
     void load().catch(e => { if (active) setError(e instanceof Error ? e.message : "EQUB service unavailable."); })
@@ -157,7 +166,12 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     }
   }, [view, selected?.equbWorkspaceId, base]);
 
-  if (view === "overview") return <div className="ui-workflow equb-workspace"><EqubDemoDashboard /></div>;
+  if (view === "overview") return <div className="ui-workflow equb-workspace" aria-busy={pending}>
+    {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(load)}>Try again</Button></Notice>}
+    {!loaded && !error && <LoadingState label="Loading EQUB overview..." />}
+    {loaded && !selected && !error && <EmptyState title="No EQUB workspace">Establish an EQUB workspace to view its financial summary.</EmptyState>}
+    {dashboard && <EqubDemoDashboard dashboard={dashboard} />}
+  </div>;
   
   // Payout handlers
   const handleSpinnerConfirm = async (position: EligiblePosition, round: number) => {

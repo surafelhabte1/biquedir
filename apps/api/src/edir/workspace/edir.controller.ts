@@ -162,6 +162,11 @@ export class EdirController {
   contributionSchedule(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.contributions.configure(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
+  @Post(":workspaceId/contributions/generate-next")
+  @Header("Cache-Control", "no-store")
+  contributionGenerateNext(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.contributions.generateNext(fromNodeHeaders(req.headers), tenant, workspace);
+  }
   @Post(":workspaceId/obligations")
   @Header("Cache-Control", "no-store")
   obligationCreate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
@@ -369,6 +374,16 @@ export class EdirController {
       workspace,
       body,
     );
+  }
+  @Post(":workspaceId/memberships/import")
+  @Header("Cache-Control", "no-store")
+  importHouseholds(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Body() body: unknown,
+  ) {
+    return this.members.importHouseholds(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
   @Patch(":workspaceId/memberships/:membershipId")
   @Header("Cache-Control", "no-store")

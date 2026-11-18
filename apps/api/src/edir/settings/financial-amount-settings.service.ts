@@ -5,11 +5,10 @@ import { audit, edirOperation, ownedWorkspace } from "../workspace/edir-operatio
 
 const emptySettings = {
   contributionAmount: "",
-  obligationAmounts: { PENALTY: "", ACCIDENT: "", DONATION: "", EVENT: "", OTHER: "" },
-  penaltyAmounts: { RULE_VIOLATION: "", MEETING_ABSENCE: "", LATE_CONTRIBUTION: "", OTHER: "" },
+  obligationAmounts: { PENALTY: "", ACCIDENT: "", DONATION: "", EVENT: "" },
+  penaltyAmounts: { MEETING_ABSENCE: "", LATE_CONTRIBUTION: "" },
   supportAmounts: { HEAD_OF_HOUSEHOLD: "", SPOUSE: "", CHILD: "", FATHER: "", MOTHER: "" },
   customObligationAmounts: [] as { id: string; name: string; amount: string }[],
-  customPenaltyAmounts: [] as { id: string; name: string; amount: string }[],
   customSupportAmounts: [] as { id: string; name: string; amount: string }[],
 };
 const profileKey = "financialAmountSettings";
@@ -20,13 +19,19 @@ export function currentEdirFinancialAmountSettings(profileJson: Prisma.JsonValue
   if (!value || typeof value !== "object" || Array.isArray(value)) return emptySettings;
   const saved = value as unknown as Partial<typeof emptySettings>;
   return {
-    ...emptySettings,
-    ...saved,
-    obligationAmounts: { ...emptySettings.obligationAmounts, ...saved.obligationAmounts },
-    penaltyAmounts: { ...emptySettings.penaltyAmounts, ...saved.penaltyAmounts },
+    contributionAmount: typeof saved.contributionAmount === "string" ? saved.contributionAmount : emptySettings.contributionAmount,
+    obligationAmounts: {
+      PENALTY: saved.obligationAmounts?.PENALTY ?? emptySettings.obligationAmounts.PENALTY,
+      ACCIDENT: saved.obligationAmounts?.ACCIDENT ?? emptySettings.obligationAmounts.ACCIDENT,
+      DONATION: saved.obligationAmounts?.DONATION ?? emptySettings.obligationAmounts.DONATION,
+      EVENT: saved.obligationAmounts?.EVENT ?? emptySettings.obligationAmounts.EVENT,
+    },
+    penaltyAmounts: {
+      MEETING_ABSENCE: saved.penaltyAmounts?.MEETING_ABSENCE ?? emptySettings.penaltyAmounts.MEETING_ABSENCE,
+      LATE_CONTRIBUTION: saved.penaltyAmounts?.LATE_CONTRIBUTION ?? emptySettings.penaltyAmounts.LATE_CONTRIBUTION,
+    },
     supportAmounts: { ...emptySettings.supportAmounts, ...saved.supportAmounts },
     customObligationAmounts: Array.isArray(saved.customObligationAmounts) ? saved.customObligationAmounts : [],
-    customPenaltyAmounts: Array.isArray(saved.customPenaltyAmounts) ? saved.customPenaltyAmounts : [],
     customSupportAmounts: Array.isArray(saved.customSupportAmounts) ? saved.customSupportAmounts : [],
   };
 }
@@ -53,7 +58,6 @@ export class EdirFinancialAmountSettingsService {
       }
       if (parsed.data.section === "penalties") {
         after.penaltyAmounts = parsed.data.penaltyAmounts;
-        after.customPenaltyAmounts = parsed.data.customPenaltyAmounts;
       }
       if (parsed.data.section === "support") {
         after.supportAmounts = parsed.data.supportAmounts;
@@ -78,7 +82,6 @@ export class EdirFinancialAmountSettingsService {
   deleteCustom(headers: Headers, tenant: string, workspace: string, group: string, customId: string) {
     if (!/^[0-9a-f-]{36}$/i.test(customId)) throw new BadRequestException("Choose a valid custom amount type.");
     const settingsKey = group === "obligation" ? "customObligationAmounts"
-      : group === "penalty" ? "customPenaltyAmounts"
       : group === "support" ? "customSupportAmounts"
       : null;
     if (!settingsKey) throw new BadRequestException("Choose a valid custom amount section.");

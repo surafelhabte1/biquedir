@@ -125,7 +125,10 @@ export class MemberPortalService {
               COALESCE(SUM(amount), 0)::text AS "scheduledAmount",
               COALESCE(SUM(paid_amount), 0)::text AS "paidAmount",
               COALESCE(SUM(GREATEST(amount - paid_amount, 0)), 0)::text AS "outstandingAmount",
-              (MIN(due_date) FILTER (WHERE GREATEST(amount - paid_amount, 0) > 0))::text AS "nextDueDate"
+              (MIN(due_date) FILTER (
+                WHERE GREATEST(amount - paid_amount, 0) > 0
+                  AND due_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date
+              ))::text AS "nextDueDate"
             FROM obligation_payments
             WHERE obligation_type = 'REGULAR_CONTRIBUTION'
             GROUP BY currency ORDER BY currency

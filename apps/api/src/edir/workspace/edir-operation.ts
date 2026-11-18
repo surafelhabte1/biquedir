@@ -163,6 +163,7 @@ export async function audit(
       action,
       correlationId: randomUUID(),
       contextJson: enrichAuditContext({
+        ...(workspaceId ? { workspaceId } : {}),
         ...details,
         ...(roleLabel ? { performedByRole: roleLabel } : {}),
       }),

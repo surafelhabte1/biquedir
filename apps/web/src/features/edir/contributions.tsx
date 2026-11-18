@@ -20,12 +20,22 @@ type PaymentRequest = { requestId: string; obligationId: string; membershipId?: 
 type AssignedActivity = { assignmentId: string; workspaceName: string; memberNumber?: string; memberName?: string; affectedHousehold: string; subjectName: string; activityType: string; assignmentRole?: "COORDINATOR" | "MEMBER"; coordinatorMembershipId?: string | null; scheduledDate: string | null; note: string | null; status: string };
 type CoordinatorCandidate = { membershipId: string; memberNumber: string; memberName: string; assignmentStatus: "ASSIGNED" | "AVAILABLE" };
 type CustomAmount = { id: string; name: string; amount: string };
-type AmountSettings = { obligationAmounts: Record<string, string>; penaltyAmounts: Record<string, string>; customObligationAmounts?: CustomAmount[]; customPenaltyAmounts?: CustomAmount[] };
+type AmountSettings = { obligationAmounts: Record<string, string>; penaltyAmounts: Record<string, string>; customObligationAmounts?: CustomAmount[] };
 type FinancePage = { schedule: { version: number; amount: string; currency: string; interval: Interval; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string } | null; schedules?: { workspaceId: string; workspaceName: string; amount: string; currency: string; interval: Interval; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string }[]; members: Member[]; obligations: Obligation[]; amountSettings?: AmountSettings; paymentRequests?: PaymentRequest[]; eventAssistance?: AssignedActivity[]; eventAssistanceLoadError?: boolean; generatedCount?: number };
 const intervalLabel: Record<Interval, string> = { WEEKLY: "Weekly", MONTHLY: "Monthly", QUARTERLY: "Quarterly", YEARLY: "Yearly", CUSTOM: "Custom" };
 const typeLabel: Record<string, string> = { REGULAR_CONTRIBUTION: "Regular contribution", PENALTY: "Penalty Fee", ACCIDENT: "Accident-related", DONATION: "Donation", EVENT: "Event", OTHER: "Other" };
 function intervalName(interval: Interval, customDays?: number | null) { return interval === "CUSTOM" ? `Every ${customDays ?? 1} days` : intervalLabel[interval]; }
-function localToday() { return new Date().toISOString().slice(0, 10); }
+function localToday() {
+  const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "00";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+function ethiopiaDateTimeInputValue(value = new Date()) {
+  const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(value);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "00";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+function ethiopiaDateTimeIso(value: string) { return value ? new Date(`${value}:00+03:00`).toISOString() : ""; }
 function formatETB(value: string) {
   const amount = Number(value);
   return `ETB ${Number.isFinite(amount) ? new Intl.NumberFormat("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount) : value}`;
@@ -59,6 +69,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
   const [data, setData] = useState(initial);
   const [dialog, setDialog] = useState<"obligation" | "payment" | "member-payment-request" | "review-payment-request" | "coordinator-assign" | "contribution-penalty" | null>(null);
   const [oneOffType, setOneOffType] = useState("PENALTY");
+  const [otherFeeAmount, setOtherFeeAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(loadError ? "We couldn't load the EDIR financial register. Refresh and try again." : "");
   const [notice, setNotice] = useState(initial.generatedCount ? `${initial.generatedCount} scheduled contribution obligation${initial.generatedCount === 1 ? " was" : "s were"} generated.` : "");
@@ -176,7 +187,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
   const fixedOneOffAmount = selectedCustomObligation?.amount ?? data.amountSettings?.obligationAmounts[oneOffType] ?? "";
   const latePenaltyAmount = data.amountSettings?.penaltyAmounts.LATE_CONTRIBUTION ?? "";
   const obligationTypeName = (type: string, reason: string | null) => {
-    const custom = [...(data.amountSettings?.customObligationAmounts ?? []), ...(data.amountSettings?.customPenaltyAmounts ?? [])]
+    const custom = [...(data.amountSettings?.customObligationAmounts ?? [])]
       .find((item) => reason?.startsWith(`${item.name}: `));
     return custom?.name ?? typeLabel[type] ?? type;
   };
@@ -197,7 +208,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       : statusFilter === "ALL" || statusFilter === paymentStatus;
     const matchesCollectedDate = view !== "contributions" || memberView || collectedDateFilter === "ALL" || collectedDate === collectedDateFilter;
     const customFilter = obligationTypeFilter.startsWith("CUSTOM:")
-      ? [...(data.amountSettings?.customObligationAmounts ?? []), ...(data.amountSettings?.customPenaltyAmounts ?? [])].find((custom) => custom.id === obligationTypeFilter.slice("CUSTOM:".length))
+      ? [...(data.amountSettings?.customObligationAmounts ?? [])].find((custom) => custom.id === obligationTypeFilter.slice("CUSTOM:".length))
       : undefined;
     const matchesType = view !== "obligations" || obligationTypeFilter === "ALL" || (customFilter ? item.reason?.startsWith(`${customFilter.name}: `) : item.type === obligationTypeFilter);
     const matchesSearch = !search || text.includes(search.toLowerCase());
@@ -303,7 +314,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     const paidAtValue = String(values.get("paidAt"));
     const parsed = EdirValidation.ContributionPaymentCreate.safeParse({
       membershipId: selected.membershipId, obligationId, amount: String(values.get("amount")), currency: selected.currency,
-      paymentMethod, paidAt: paidAtValue ? new Date(paidAtValue).toISOString() : "", externalReference: String(values.get("externalReference") ?? "").trim(),
+      paymentMethod, paidAt: ethiopiaDateTimeIso(paidAtValue), externalReference: String(values.get("externalReference") ?? "").trim(),
       ...(evidenceFileId ? { evidenceFileId } : {}),
     });
     if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
@@ -355,7 +366,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           obligationId: String(values.get("obligationId")), amount: String(values.get("amount")),
-          paymentMethod: requestPaymentMethod, paidAt: new Date(String(values.get("paidAt"))).toISOString(),
+          paymentMethod: requestPaymentMethod, paidAt: ethiopiaDateTimeIso(String(values.get("paidAt"))),
           externalReference: String(values.get("externalReference") ?? "").trim(), memberNote: String(values.get("memberNote") ?? "").trim(),
           ...(requestEvidenceFileId ? { evidenceFileId: requestEvidenceFileId } : {}),
         }),
@@ -410,6 +421,20 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     setDialog("review-payment-request");
   }
 
+  async function generateNextContribution() {
+    if (!workspaceId || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await edirAction(tenantId, "generateNextContribution", workspaceId, {});
+      if (!result.ok) { setError(result.message); return; }
+      const generated = result.value as { createdCount?: number; periodStart?: string | null };
+      const dueDate = generated.periodStart ? formatDate(generated.periodStart) : "the next collection date";
+      setNotice(`${generated.createdCount ?? 0} member contribution${generated.createdCount === 1 ? " was" : "s were"} generated for ${dueDate}.`);
+      router.refresh();
+    } catch { setError("We couldn't generate the next contribution period. Try again."); }
+    finally { setBusy(false); }
+  }
+
   function renderObligationRow(item: Obligation, grouped = false) {
     const selected = selectedObligation?.obligationId === item.obligationId;
     const pendingRequest = pendingRequestFor(item);
@@ -432,7 +457,33 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     </SectionCard>}
     {dialog === "coordinator-assign" && coordinatorAssignment && <Dialog title="Assign members to activity" description={`${coordinatorAssignment.activityType.replaceAll("_", " ").toLowerCase()}  -  ${coordinatorAssignment.affectedHousehold}`} size="wide" busy={busy || coordinatorCandidatesLoading} onClose={() => { if (!busy) setDialog(null); }}><form className="edir-coordinator-assignment" onSubmit={submitCoordinatorAssignments}>{error && <Notice tone="error">{error}</Notice>}<Field id="edir-coordinator-member-search" label="Search members"><Input id="edir-coordinator-member-search" type="search" value={coordinatorCandidateQuery} onChange={(event) => { setCoordinatorCandidateQuery(event.target.value); setCoordinatorCandidatePage(1); }} placeholder="Search by member name" /></Field><p className="ui-muted">{selectedCoordinatorCandidates.length} selected  -  These members will report under your coordinator assignment.</p><DataTable caption="Select members to assign under the coordinator"><thead><tr><th>Select</th><th>Member number</th><th>Member name</th><th>Status</th></tr></thead><tbody>{coordinatorCandidates.map((candidate) => <tr key={candidate.membershipId}><td><input type="checkbox" aria-label={`Assign ${candidate.memberName}`} disabled={candidate.assignmentStatus === "ASSIGNED"} checked={selectedCoordinatorCandidates.includes(candidate.membershipId)} onChange={(event) => setSelectedCoordinatorCandidates((current) => event.target.checked ? [...current, candidate.membershipId] : current.filter((id) => id !== candidate.membershipId))} /></td><td>{candidate.memberNumber}</td><td>{candidate.memberName}</td><td>{candidate.assignmentStatus === "ASSIGNED" ? "Assigned" : "Available"}</td></tr>)}{coordinatorCandidates.length === 0 && <tr><td colSpan={4}>{coordinatorCandidatesLoading ? "Loading members..." : "No eligible members found."}</td></tr>}</tbody></DataTable>{coordinatorCandidateTotal > 0 && <Pagination currentPage={coordinatorCandidatePage} totalPages={Math.max(1, Math.ceil(coordinatorCandidateTotal / 5))} totalItems={coordinatorCandidateTotal} pageSize={5} pageSizeOptions={[5]} onPageChange={setCoordinatorCandidatePage} onPageSizeChange={() => setCoordinatorCandidatePage(1)} />}<div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={busy} onClick={() => setDialog(null)}>Cancel</Button><Button type="submit" disabled={busy || !selectedCoordinatorCandidates.length}>{busy ? "Assigning..." : "Assign selected members"}</Button></div></form></Dialog>}
       {!standalonePage && <SectionCard description={view === "contributions" ? "Scheduled contribution periods and payments." : "One-time fees and payment history."}>
-      {pageObligations.length === 0 ? <EmptyState title={view === "contributions" ? "No contributions recorded" : "No Penalty Fees recorded"}>{view === "contributions" ? "Scheduled contributions will appear as collection dates arrive." : "No one-time Penalty Fees have been recorded."}</EmptyState> : <>
+      {pageObligations.length === 0 ? <>
+        {view === "contributions" && !memberView && <div className="platform-management-toolbar"><DirectoryToolbar idPrefix="edir-contribution-directory" filters={[{ id: "collected-date", label: "Collected date", value: collectedDateFilter, onChange: (value) => { setCollectedDateFilter(value); setPage(1); }, allValue: "ALL", allLabel: "All collected dates", options: collectedDateOptions.map(([date, label]) => ({ value: date, label })) }]} onClearFilters={() => { setCollectedDateFilter("ALL"); setPage(1); }} action={canRecordContributions ? <Button type="button" variant="primary" disabled={busy} onClick={generateNextContribution}>{busy ? "Generating..." : "Generate next contribution early"}</Button> : undefined} /></div>}
+        {view === "obligations" && !memberView && <div className="platform-management-toolbar"><DirectoryToolbar
+          idPrefix="edir-obligation-directory"
+          search={search}
+          onSearchChange={(value) => { setSearch(value); setPage(1); }}
+          searchPlaceholder="Penalty Fee type, reason, or member"
+          filters={[{
+            id: "obligation-type",
+            label: "Penalty Fee type",
+            value: obligationTypeFilter,
+            onChange: (value) => { setObligationTypeFilter(value); setPage(1); },
+            options: [
+              { value: "PENALTY", label: "Penalty Fee" },
+              { value: "ACCIDENT", label: "Accident-related" },
+              { value: "DONATION", label: "Donation" },
+              { value: "EVENT", label: "Event" },
+              { value: "OTHER", label: "Other Fee" },
+              ...(data.amountSettings?.customObligationAmounts ?? []).map((item) => ({ value: `CUSTOM:${item.id}`, label: item.name })),
+            ],
+            allLabel: "All Penalty Fee types",
+          }]}
+          action={canRecordContributions ? <Button type="button" variant="secondary" disabled={!data.members.length} onClick={() => { setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setDialog("obligation"); }}>Add Penalty Fee</Button> : undefined}
+          onClearFilters={() => { setObligationTypeFilter("ALL"); setPage(1); }}
+        /></div>}
+        <EmptyState title={view === "contributions" ? "No contributions recorded" : "No Penalty Fees recorded"}>{view === "contributions" ? "Scheduled contributions will appear as collection dates arrive." : "No one-time Penalty Fees have been recorded."}</EmptyState>
+      </> : <>
       {view === "contributions" && !memberView ? (
         <div className="platform-management-toolbar">
           <DirectoryToolbar
@@ -447,6 +498,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
               options: collectedDateOptions.map(([date, label]) => ({ value: date, label })),
             }]}
             onClearFilters={() => { setCollectedDateFilter("ALL"); setPage(1); }}
+            action={canRecordContributions ? <Button type="button" variant="primary" disabled={busy} onClick={generateNextContribution}>{busy ? "Generating..." : "Generate next contribution early"}</Button> : undefined}
           />
         </div>
       ) : view === "obligations" ? (
@@ -462,12 +514,12 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
               value: obligationTypeFilter,
               onChange: (value) => { setObligationTypeFilter(value); setPage(1); },
               options: [
-                { value: "PENALTY", label: "Rule violation penalty" },
+                { value: "PENALTY", label: "Penalty Fee" },
                 { value: "ACCIDENT", label: "Accident-related cost" },
                 { value: "DONATION", label: "Donation" },
                 { value: "EVENT", label: "Event" },
                 { value: "OTHER", label: "Other" },
-                ...[...(data.amountSettings?.customPenaltyAmounts ?? []), ...(data.amountSettings?.customObligationAmounts ?? [])]
+                ...[...(data.amountSettings?.customObligationAmounts ?? [])]
                   .map((item) => ({ value: `CUSTOM:${item.id}`, label: item.name })),
               ],
               allLabel: "All Penalty Fee types",
@@ -617,7 +669,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       <div className="edir-member-request-obligation"><span>{view === "contributions" ? "Outstanding contribution" : "Outstanding Penalty Fee"}</span>{requestObligation ? <><strong>{typeLabel[requestObligation.type] ?? requestObligation.type}</strong><span>{requestObligation.workspaceName ?? "EDIR"}  -  Due {formatDate(requestObligation.dueDate)}</span><span>Outstanding balance: {formatETB(requestObligation.outstandingAmount)}</span></> : <span>This payment record is no longer available for a payment request. Close and refresh the page.</span>}</div>
       <Field id="edir-member-payment-amount" label="Amount paid (ETB)" hint="Enter any amount up to the outstanding balance. You may pay the rest in another installment." required><Input id="edir-member-payment-amount" name="amount" required inputMode="decimal" max={requestObligation?.outstandingAmount} pattern="[0-9]+(\.[0-9]{1,4})?" /></Field>
       <Field id="edir-member-payment-method" label="Payment method" required><Select id="edir-member-payment-method" name="paymentMethod" value={requestPaymentMethod} onChange={(event) => setRequestPaymentMethod(event.target.value)}>{paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
-      <Field id="edir-member-payment-paid-at" label="Date paid" required><Input id="edir-member-payment-paid-at" name="paidAt" type="datetime-local" required defaultValue={`${localToday()}T12:00`} /></Field>
+      <Field id="edir-member-payment-paid-at" label="Date paid" required><Input id="edir-member-payment-paid-at" name="paidAt" type="datetime-local" required defaultValue={ethiopiaDateTimeInputValue()} /></Field>
       {/* Cash is handed over in person, so it carries neither a transaction id nor proof. */}
       {isTransfer(requestPaymentMethod) && <>
         <Field id="edir-member-payment-reference" label="Transaction ID"><Input id="edir-member-payment-reference" name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" /></Field>
@@ -640,7 +692,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       </fieldset>
       <Field id="edir-obligation-type" label="Penalty Fee type" required><Select id="edir-obligation-type" name="type" value={oneOffType} onChange={(event) => setOneOffType(event.target.value)}><option value="PENALTY">Penalty Fee</option><option value="ACCIDENT">Accident-related cost</option><option value="DONATION">Donation</option><option value="EVENT">Event</option><option value="OTHER">Other fee</option>{(data.amountSettings?.customObligationAmounts ?? []).map((item) => <option key={item.id} value={`CUSTOM_OBLIGATION:${item.id}`}>{item.name}</option>)}</Select></Field>
       <Field id="edir-obligation-reason" label="Reason" required><Input id="edir-obligation-reason" name="reason" required minLength={3} maxLength={1000} placeholder="Describe why this fee was recorded" /></Field>
-      <Field id="edir-obligation-amount" label="Amount (ETB)" required><Input id="edir-obligation-amount" name="amount" required inputMode="decimal" value={fixedOneOffAmount} readOnly /></Field>
+      <Field id="edir-obligation-amount" label="Amount (ETB)" required><Input id="edir-obligation-amount" name="amount" required inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" value={oneOffType === "OTHER" && !selectedCustomObligation ? otherFeeAmount : fixedOneOffAmount} onChange={(event) => setOtherFeeAmount(event.target.value)} readOnly={oneOffType !== "OTHER" || !!selectedCustomObligation} /></Field>
       <input type="hidden" name="currency" value="ETB" />
       <Field id="edir-obligation-date" label="Due date" required><Input id="edir-obligation-date" name="dueDate" type="date" required defaultValue={localToday()} /></Field>
       {selectedMemberships.length === 0 && <p className="ui-muted">Select at least one member to record this fee.</p>}
@@ -651,7 +703,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       <div className="edir-member-request-obligation"><span>{view === "contributions" ? "Outstanding contribution" : "Outstanding Penalty Fee"}</span>{paymentObligation ? <><strong>{paymentObligation.memberName}  -  #{paymentObligation.memberNumber}</strong><span>{typeLabel[paymentObligation.type] ?? paymentObligation.type}  -  Due {formatDate(paymentObligation.dueDate)}</span><span>Outstanding balance: {formatETB(paymentObligation.outstandingAmount)}</span></> : <span>This payment record is no longer available. Close and refresh the page.</span>}</div>
       <Field id="edir-payment-amount" label="Amount received (ETB)" hint="Enter any amount up to the outstanding balance. You can record the rest later." required><Input id="edir-payment-amount" name="amount" required inputMode="decimal" max={paymentObligation?.outstandingAmount} pattern="[0-9]+(\.[0-9]{1,4})?" defaultValue={paymentInputAmount(paymentObligation?.outstandingAmount)} /></Field>
       <Field id="edir-payment-method" label="Payment method" required><Select id="edir-payment-method" name="paymentMethod" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
-      <Field id="edir-payment-date" label="Received at" required><Input id="edir-payment-date" name="paidAt" type="datetime-local" required defaultValue={`${localToday()}T12:00`} /></Field>
+      <Field id="edir-payment-date" label="Received at" required><Input id="edir-payment-date" name="paidAt" type="datetime-local" required defaultValue={ethiopiaDateTimeInputValue()} /></Field>
       {isTransfer(paymentMethod) && <>
         <Field id="edir-payment-reference" label="Transaction ID"><Input id="edir-payment-reference" name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" /></Field>
         <EvidenceUpload id="edir-payment-evidence" tenantId={tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} onChange={setEvidenceFileId} />
