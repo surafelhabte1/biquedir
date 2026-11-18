@@ -7,6 +7,77 @@ import type {
 } from "../../../../../packages/contracts/src/edir";
 import type { EdirData } from "./types";
 
+export type MeetingMember = {
+  membershipId: string;
+  memberNumber: string;
+  name: string;
+  phone: string | null;
+};
+
+export type MeetingAttendance = {
+  membershipId: string;
+  memberNumber: string;
+  memberName: string;
+  status: string;
+};
+
+export type EdirMeeting = {
+  meetingId: string;
+  title: string;
+  meetingType: string;
+  scheduledAt: string | null;
+  heldAt: string | null;
+  location: string | null;
+  agenda: string | null;
+  notes: string | null;
+  status: string;
+  attendance: MeetingAttendance[];
+};
+
+export type MeetingData = {
+  members: MeetingMember[];
+  meetings: EdirMeeting[];
+};
+
+export type GovernanceDecision = {
+  decisionId: string;
+  meetingId: string | null;
+  meetingTitle: string | null;
+  decisionType: string;
+  decisionText: string;
+  effectiveDate: string | null;
+  createdAt: string;
+};
+
+export type EdirCommittee = {
+  committeeId: string;
+  name: string;
+  status: string;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+};
+
+export type OfficeHolder = {
+  assignmentId: string;
+  officeCode: string;
+  memberNumber: string | null;
+  memberName: string;
+  committeeId: string | null;
+  committeeName: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+};
+
+export type GovernanceData = {
+  decisions: GovernanceDecision[];
+  committees: EdirCommittee[];
+  officeHolders: OfficeHolder[];
+};
+
+function workspaceBase(tenantId: string, workspaceId: string) {
+  return `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}`;
+}
+
 export async function loadEdirData(tenantId: string): Promise<EdirData> {
   const base = `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces`;
   const availableActions = await apiRequest<AvailableActions>(
@@ -18,6 +89,8 @@ export async function loadEdirData(tenantId: string): Promise<EdirData> {
       actions: availableActions,
       members: null,
       serverDate: null,
+      serverNow: null,
+      serverNowReceivedAt: null,
     };
   }
 
@@ -25,7 +98,9 @@ export async function loadEdirData(tenantId: string): Promise<EdirData> {
     workspaces: Workspace[];
     hasMore: boolean;
     serverDate: string;
+    serverNow: string;
   }>(base);
+  const serverNowReceivedAt = Date.now();
   const workspace = collection.workspaces[0] ?? null;
   if (!workspace) {
     return {
@@ -33,6 +108,8 @@ export async function loadEdirData(tenantId: string): Promise<EdirData> {
       actions: availableActions,
       members: null,
       serverDate: collection.serverDate,
+      serverNow: collection.serverNow,
+      serverNowReceivedAt,
     };
   }
 
@@ -42,11 +119,117 @@ export async function loadEdirData(tenantId: string): Promise<EdirData> {
   const members =
     workspace.status === "ACTIVE" && actions.readMembers
       ? await apiRequest<MembershipPage>(
-          `${base}/${encodeURIComponent(workspace.workspaceId)}/memberships?limit=20`,
+          `${base}/${encodeURIComponent(workspace.workspaceId)}/memberships?page=1&limit=20`,
         )
       : null;
 
-  return { workspace, actions, members, serverDate: collection.serverDate };
+  return {
+    workspace,
+    actions,
+    members,
+    serverDate: collection.serverDate,
+    serverNow: collection.serverNow,
+    serverNowReceivedAt,
+  };
+}
+
+export function loadMeetingData(tenantId: string, workspaceId: string) {
+  return apiRequest<MeetingData>(
+    `${workspaceBase(tenantId, workspaceId)}/meetings`,
+  );
+}
+
+export function loadGovernanceData(tenantId: string, workspaceId: string) {
+  return apiRequest<GovernanceData>(
+    `${workspaceBase(tenantId, workspaceId)}/governance`,
+  );
+}
+
+export function scheduleMeeting(
+  tenantId: string,
+  workspaceId: string,
+  body: unknown,
+) {
+  return apiRequest<{
+    meetingId: string;
+    status: string;
+    recipientsQueued: number;
+  }>(`${workspaceBase(tenantId, workspaceId)}/meetings`, {
+    method: "POST",
+    data: body,
+  });
+}
+
+export function recordMeetingAttendance(
+  tenantId: string,
+  workspaceId: string,
+  meetingId: string,
+  body: unknown,
+) {
+  return apiRequest<{
+    meetingId: string;
+    recordedCount: number;
+    status: string;
+  }>(
+    `${workspaceBase(tenantId, workspaceId)}/meetings/${encodeURIComponent(meetingId)}/attendance`,
+    { method: "POST", data: body },
+  );
+}
+
+export function closeMeeting(
+  tenantId: string,
+  workspaceId: string,
+  meetingId: string,
+) {
+  return apiRequest<{ meetingId: string; status: string }>(
+    `${workspaceBase(tenantId, workspaceId)}/meetings/${encodeURIComponent(meetingId)}/close`,
+    { method: "PATCH", data: {} },
+  );
+}
+
+export function createGovernanceDecision(
+  tenantId: string,
+  workspaceId: string,
+  body: unknown,
+) {
+  return apiRequest<{ decisionId: string }>(
+    `${workspaceBase(tenantId, workspaceId)}/governance/decisions`,
+    { method: "POST", data: body },
+  );
+}
+
+export function createCommittee(
+  tenantId: string,
+  workspaceId: string,
+  body: unknown,
+) {
+  return apiRequest<{ committeeId: string }>(
+    `${workspaceBase(tenantId, workspaceId)}/governance/committees`,
+    { method: "POST", data: body },
+  );
+}
+
+export function assignOfficeHolder(
+  tenantId: string,
+  workspaceId: string,
+  body: unknown,
+) {
+  return apiRequest<{ assignmentId: string }>(
+    `${workspaceBase(tenantId, workspaceId)}/governance/office-holders`,
+    { method: "POST", data: body },
+  );
+}
+
+export function endOfficeHolder(
+  tenantId: string,
+  workspaceId: string,
+  assignmentId: string,
+  body: unknown,
+) {
+  return apiRequest<{ assignmentId: string }>(
+    `${workspaceBase(tenantId, workspaceId)}/governance/office-holders/${encodeURIComponent(assignmentId)}/end`,
+    { method: "PATCH", data: body },
+  );
 }
 
 export async function loadMembershipPage(
@@ -56,6 +239,21 @@ export async function loadMembershipPage(
 ): Promise<MembershipPage> {
   const query = new URLSearchParams({ limit: "20" });
   if (after) query.set("after", after);
+  return apiRequest<MembershipPage>(
+    `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships?${query.toString()}`,
+  );
+}
+
+export async function loadMembershipDirectoryPage(
+  tenantId: string,
+  workspaceId: string,
+  page: number,
+  limit: number,
+): Promise<MembershipPage> {
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
   return apiRequest<MembershipPage>(
     `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships?${query.toString()}`,
   );

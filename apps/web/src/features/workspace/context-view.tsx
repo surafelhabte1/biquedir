@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { SignOutButton } from "../auth/sign-out-button";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
 import type { MembershipRole } from "../../../../../packages/contracts/src/edir/index.ts";
-import { availableProductTypes, productPath, readCurrentProfile, readMemberPortalDashboard, readWorkspaceResolution, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
+import { availableProductTypes, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readWorkspaceResolution, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
 import { PublicFrame } from "../shell/public-frame";
 import { ApplicationShell } from "../shell/application-shell";
 import { edirNavigation } from "../edir/navigation";
@@ -35,22 +35,13 @@ export function ServiceUnavailable({ message }: { message?: string } = {}) {
   );
 }
 
-export async function ContextLanding({ title, tenantName, tenantId, children, workspaceId, cycleId, cycleName, cycleStatus, equbView, audience, tenantRole, membershipRole, pageTitle }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleName?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; tenantRole?: string; membershipRole?: MembershipRole; pageTitle?: string }) {
-  const navigation = title === "Platform Administration"
-    ? platformNavigation
-    : audience === "MEMBER"
-      ? memberNavigation(tenantId!, title)
-      : title === "EDIR"
-        ? edirNavigation(tenantId!, workspaceId)
-        : equbNavigation(tenantId!, workspaceId, cycleId);
+export async function ContextLanding({ title, tenantName, tenantId, children, workspaceId, cycleId, cycleLabel, cycleStatus, equbView, audience, tenantRole, membershipRole, pageTitle, memberUserId }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleLabel?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; tenantRole?: string; membershipRole?: MembershipRole; pageTitle?: string; memberUserId?: string }) {
   const equbResolvedView: EqubView = equbView ?? "cycles";
-  const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(cycleId) || equbResolvedView === "audit-log";
-  const sidebarContext = title === "EQUB" && cycleName ? cycleName : title;
   const displayedRole = membershipRole ?? tenantRole;
   const roleLabel = displayedRole === "CHAIRPERSON" ? "Chairperson" : displayedRole === "SECRETARY" ? "Secretary" : displayedRole === "COLLECTOR" ? "Collector" : "Member";
   const profileRole = title === "Platform Administration" ? "Platform Administrator" : roleLabel;
   const cookie = (await headers()).get("cookie") ?? "";
-  const [profile, memberDashboard, resolution] = await Promise.all([
+  const [profile, memberDashboard, resolution, navCycle] = await Promise.all([
     readCurrentProfile(cookie),
     audience === "MEMBER" && tenantId && title !== "Platform Administration"
       ? readMemberPortalDashboard(cookie, tenantId, title)
@@ -58,15 +49,32 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
     title !== "Platform Administration"
       ? readWorkspaceResolution(cookie)
       : Promise.resolve(null),
+    // On the cycle list (History) there is no cycle in the URL; resolve the current one
+    // so the sidebar stays cycle-scoped instead of collapsing.
+    title === "EQUB" && tenantId && workspaceId && !cycleId
+      ? readCurrentEqubCycle(cookie, tenantId, workspaceId)
+      : Promise.resolve(null),
   ]);
+  // Officer sidebar links follow the open cycle, or the current one while on History.
+  const navCycleId = cycleId ?? navCycle?.equbCycleId;
+  const navigation = title === "Platform Administration"
+    ? platformNavigation
+    : audience === "MEMBER"
+      ? memberNavigation(tenantId!, title)
+      : title === "EDIR"
+        ? edirNavigation(tenantId!, workspaceId)
+        : equbNavigation(tenantId!, workspaceId, navCycleId);
+  const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(workspaceId);
+  const sidebarContext = title === "EQUB" && cycleLabel ? cycleLabel : title;
   const switchTo = resolution?.kind === "ok" ? workspaceSwitchTarget(resolution.value, title === "EDIR" ? "EDIR" : "EQUB") : undefined;
+  const switchOrganizationHref = title === "Platform Administration" ? undefined : workspaceLandingPath(title);
   const sidebarOrganization = title === "Platform Administration"
     ? "BIQUEDIR"
     : audience === "MEMBER" && memberDashboard?.kind === "ok"
       ? memberDashboard.value.memberName || memberDashboard.value.personName
       : tenantName;
   const resolvedPageTitle = pageTitle ?? (audience === "MEMBER" ? "My Overview" : title === "EQUB" || title === "EDIR" && children ? "" : "Overview");
-  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
+  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
 const WORKSPACE_LABEL: Record<"EDIR" | "EQUB", string> = { EDIR: "EDIR", EQUB: "EQUB" };

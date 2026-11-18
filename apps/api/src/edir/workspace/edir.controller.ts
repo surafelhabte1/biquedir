@@ -106,6 +106,11 @@ export class EdirController {
   scheduleMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.governance.schedule(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
+  @Patch(":workspaceId/meetings/:meetingId/close")
+  @Header("Cache-Control", "no-store")
+  closeMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string) {
+    return this.governance.closeMeeting(fromNodeHeaders(req.headers), tenant, workspace, meetingId);
+  }
   @Post(":workspaceId/meetings/:meetingId/attendance")
   @Header("Cache-Control", "no-store")
   meetingAttendance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {

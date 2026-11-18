@@ -112,7 +112,7 @@ export const CreateCycleSchema = z.strictObject({
   name: text(200), templateId: z.uuid().optional(), rules: RulesSchema.optional(), startsOn: z.iso.date().optional(), endsOn: z.iso.date().optional(),
 }).refine(value => (value.templateId !== undefined) !== (value.rules !== undefined), { message: "Supply rules or a template, exclusively." })
   .refine(value => !value.endsOn || !value.startsOn || value.endsOn >= value.startsOn, { message: "Invalid date range." });
-export const ConfigureCycleSchema = z.strictObject({ rules: RulesSchema });
+export const ConfigureCycleSchema = z.strictObject({ rules: RulesSchema, startsOn: z.iso.date().optional() });
 export const ReadyCycleSchema = z.strictObject({});
 /**
  * One full saving earns one position, so a share is a portion of a single position

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import {
   readTenantContext,
   readMemberPortalDashboard,
+  readCurrentEqubCycle,
   productPath,
 } from "../../../../lib/workspace";
 import {
@@ -40,6 +41,19 @@ export default async function ProductLanding({
     const queryKey = product === "edir" ? "edir" : "equb";
     const extra = product === "equb" && typeof cycle === "string" ? `&cycle=${encodeURIComponent(cycle)}` : "";
     redirect(`${productPath(result.value.tenantId, product === "edir" ? "EDIR" : "EQUB")}?${queryKey}=${encodeURIComponent(result.value.workspaceId)}${extra}`);
+  }
+  // Single-cycle landing: drop straight into the one current cycle instead of a list.
+  // Officers land on Setup while it is still a draft, otherwise its overview; members watch savings.
+  const equbWorkspaceId = requestedWorkspaceId ?? result.value.workspaceId;
+  if (product === "equb" && equbWorkspaceId && typeof cycle !== "string") {
+    const current = await readCurrentEqubCycle(cookie, result.value.tenantId, equbWorkspaceId);
+    if (current) {
+      const isMember = result.value.audience === "MEMBER";
+      // Status decides: a READY cycle is still being set up → Setup; once activated → the cycle.
+      const inSetup = current.lifecycleStatus === "READY";
+      const view = isMember ? "savings" : inSetup ? "configuration" : "cycles";
+      redirect(`${productPath(result.value.tenantId, "EQUB")}/${view}?equb=${encodeURIComponent(equbWorkspaceId)}&cycle=${encodeURIComponent(current.equbCycleId)}`);
+    }
   }
   const isEdirMember = result.value.audience === "MEMBER" && product === "edir";
   const memberDashboard = isEdirMember

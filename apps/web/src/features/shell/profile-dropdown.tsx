@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { SignOutButton } from "../auth/sign-out-button";
 
-export function ProfileDropdown({ name, phone, role }: {
+export function ProfileDropdown({ name, phone, role, switchOrganizationHref }: {
   name?: string | null;
   phone?: string | null;
   role: string;
+  switchOrganizationHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -53,8 +54,9 @@ export function ProfileDropdown({ name, phone, role }: {
           <div className="profile-menu-identity">
             {name && <span className="profile-menu-name">{name}</span>}
             <span className="profile-menu-phone">{phone ?? "Not set"}</span>
-            <span className="profile-menu-role">{role}</span>
+            {role && <span className="profile-menu-role">{role}</span>}
           </div>
+          {switchOrganizationHref && <a href={switchOrganizationHref} onClick={() => setOpen(false)}>Switch organization</a>}
           <a href="/settings" onClick={() => setOpen(false)}>Settings</a>
           <div className="profile-menu-signout"><SignOutButton /></div>
         </div>

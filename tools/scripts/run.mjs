@@ -19,7 +19,7 @@ async function runDev(target) {
   else pnpm(['--filter', packages[target], 'dev']);
 }
 import { spawnSync, spawn } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, openSync, readSync, closeSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -39,12 +39,22 @@ function run(cmd, args, options = {}) {
 function pnpm(args, options) {
   if (process.env.npm_execpath) {
     const executable = process.env.npm_execpath;
-    if (executable.endsWith('/pnpm-native') || executable.endsWith('\\pnpm-native.exe')) {
+    if (executable.endsWith('/pnpm-native') || executable.endsWith('\\pnpm-native.exe') || isElfExecutable(executable)) {
       return run(executable, args, options);
     }
     return run(process.execPath, [executable, ...args], options);
   }
   return run(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', args, {...options, shell: process.platform === 'win32'});
+}
+function isElfExecutable(path) {
+  const fd = openSync(path, 'r');
+  try {
+    const header = Buffer.alloc(4);
+    return readSync(fd, header, 0, header.length, 0) === header.length
+      && header[0] === 0x7f && header[1] === 0x45 && header[2] === 0x4c && header[3] === 0x46;
+  } finally {
+    closeSync(fd);
+  }
 }
 const ts = (dir, file) => pnpm(['--dir', dir, 'exec', 'tsx', file]);
 function assertDisposable() {

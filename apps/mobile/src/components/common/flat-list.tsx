@@ -34,6 +34,8 @@ export type FlatListProps<T> = {
   numColumns?: number;
   columnWrapperStyle?: ViewStyle;
   ListFooter?: ReactElement;
+  keyboardShouldPersistTaps?: "always" | "never" | "handled";
+  keyboardDismissMode?: "none" | "on-drag" | "interactive";
   onLoading?: (value: boolean) => void;
   loadingText?: string;
   // Starting page size - grows by limitStep each time "Load more" is
@@ -61,6 +63,8 @@ const FlatList = <T,>({
   numColumns,
   columnWrapperStyle,
   ListFooter,
+  keyboardShouldPersistTaps = "never",
+  keyboardDismissMode = "none",
   loadingText,
   limit,
   limitStep = DEFAULT_LIMIT_STEP,
@@ -191,12 +195,6 @@ const FlatList = <T,>({
         containerStyle,
       ]}
     >
-      {header ? (
-        <Text className="mb-3 font-bold" variant="headlineSmall">
-          {header}
-        </Text>
-      ) : null}
-
       {listLoading ? (
         <>
           <Loading
@@ -220,11 +218,26 @@ const FlatList = <T,>({
           <MainFlatList<T>
             data={listData}
             numColumns={numColumns}
+            keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+            keyboardDismissMode={keyboardDismissMode}
             renderItem={renderItemWithRowStyle}
             keyExtractor={
               keyExtractor ?? ((item: any, index) => item.id || `${index}`)
             }
             columnWrapperStyle={columnWrapperStyle}
+            ListHeaderComponent={
+              header ? (
+                <View style={{ marginBottom: 12 }}>
+                  {typeof header === "string" ? (
+                    <Text className="font-bold" variant="headlineSmall">
+                      {header}
+                    </Text>
+                  ) : (
+                    header
+                  )}
+                </View>
+              ) : undefined
+            }
             contentContainerStyle={[
               {
                 paddingBottom: 20,

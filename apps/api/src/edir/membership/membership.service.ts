@@ -212,20 +212,41 @@ export class EdirMembershipService {
             },
           ];
         }
-        const rows = await tx.edirMembership.findMany({
-          where,
-          orderBy: [{ createdAt: "desc" }, { edirMembershipId: "desc" }],
-          take: parsed.data.limit + 1,
-          select: fields,
-        });
+        const [rows, totalCount] = await Promise.all([
+          tx.edirMembership.findMany({
+            where,
+            orderBy: [{ createdAt: "desc" }, { edirMembershipId: "desc" }],
+            skip: parsed.data.page
+              ? (parsed.data.page - 1) * parsed.data.limit
+              : undefined,
+            take: parsed.data.limit + (parsed.data.page ? 0 : 1),
+            select: fields,
+          }),
+          parsed.data.page
+            ? tx.edirMembership.count({
+                where: {
+                  tenantId,
+                  edirWorkspaceId: workspace,
+                },
+              })
+            : Promise.resolve(undefined),
+        ]);
         const memberships = rows.slice(0, parsed.data.limit).map(dto);
+        const hasMore = parsed.data.page
+          ? (parsed.data.page - 1) * parsed.data.limit + memberships.length <
+            (totalCount ?? 0)
+          : rows.length > parsed.data.limit;
         return {
           memberships,
-          hasMore: rows.length > parsed.data.limit,
-          nextCursor:
-            rows.length > parsed.data.limit
-              ? memberships.at(-1)!.membershipId
-              : null,
+          hasMore,
+          nextCursor: hasMore ? memberships.at(-1)!.membershipId : null,
+          ...(parsed.data.page
+            ? {
+                totalCount,
+                page: parsed.data.page,
+                pageSize: parsed.data.limit,
+              }
+            : {}),
         };
       },
     );

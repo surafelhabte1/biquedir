@@ -28,12 +28,15 @@ export class WorkspaceResolutionController {
           givenName: true,
           fatherName: true,
           grandfatherName: true,
+          phone: true,
+          alternatePhone: true,
           authUser: { select: { username: true, displayUsername: true } },
         },
       }));
     if (!account || account.accountStatus !== "ACTIVE")
       throw new UnauthorizedException();
-    const phone = [account.authUser?.displayUsername, account.loginIdentifier, account.authUser?.username]
+    // The account's own phone is the source of truth; fall back to the sign-in identifier.
+    const phone = [account.phone, account.alternatePhone, account.authUser?.displayUsername, account.loginIdentifier, account.authUser?.username]
       .map((value) => value?.trim())
       .find((value): value is string => !!value && /^\+?[\d\s().-]{7,22}$/.test(value)
         && value.replace(/\D/g, "").length >= 7 && value.replace(/\D/g, "").length <= 15)
