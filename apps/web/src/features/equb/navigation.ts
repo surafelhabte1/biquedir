@@ -20,6 +20,7 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
       link("payouts", "Payout", "payout", "Operations"),
       link("income", "Income", "income", "Operations"),
       link("expenses", "Expenses", "expense", "Operations"),
+      link("reconcile", "Reconcile and close", "amounts", "Operations"),
       link("configuration", "Setup", "settings", "Manage"),
       link("participants", "Members", "people", "Manage"),
       link("rules", "Bylaws", "book", "Manage"),

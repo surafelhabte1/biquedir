@@ -238,6 +238,66 @@ export async function ensureEdirMemberWorkspaceAccess(
   }
 }
 
+/** Grant an enrolled EQUB member the role that lets them reach the workspace and their
+ *  own savings/cycle. Without it they can sign in but resolve to no workspace. */
+export async function ensureEqubMemberWorkspaceAccess(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspaceId: string,
+  actor: string,
+  userId: string,
+) {
+  const access = await tx.platformTenantAccess.findFirst({
+    where: { tenantId, userId, accessStatus: "ACTIVE" },
+    select: { tenantAccessId: true },
+  });
+  if (!access) throw new ConflictException("This member has no active organization access.");
+
+  const existingRole = await tx.platformRole.findFirst({
+    where: { tenantId, roleCode: "EQUB_MEMBER" },
+    select: { roleId: true },
+  });
+  const role = existingRole
+    ? await tx.platformRole.update({
+        where: { roleId: existingRole.roleId },
+        data: { status: "ACTIVE", domainScope: "EQUB" },
+        select: { roleId: true },
+      })
+    : await tx.platformRole.create({
+        data: { ownerScope: "TENANT", tenantId, roleCode: "EQUB_MEMBER", name: "EQUB Member", domainScope: "EQUB", status: "ACTIVE" },
+        select: { roleId: true },
+      });
+  const codes = ["EQUB_WORKSPACE_ACCESS", "EQUB_WORKSPACE_READ", "EQUB_CYCLE_READ", "EQUB_PARTICIPATION_READ", "EQUB_SAVING_READ", "PERSON_READ"];
+  const permissions = await tx.platformPermission.findMany({
+    where: { permissionCode: { in: codes } },
+    select: { permissionId: true },
+  });
+  if (permissions.length !== codes.length) throw new ConflictException("EQUB member permissions are not configured.");
+  await tx.platformRolePermission.createMany({
+    data: permissions.map(({ permissionId }) => ({ roleId: role.roleId, permissionId })),
+    skipDuplicates: true,
+  });
+
+  const activeAssignment = await tx.platformRoleAssignment.findFirst({
+    where: {
+      tenantId, userId, tenantAccessId: access.tenantAccessId, roleId: role.roleId,
+      domainScope: "EQUB", resourceType: "EQUB_WORKSPACE", resourceId: workspaceId,
+      effectiveFrom: { lte: new Date() },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+    },
+    select: { roleAssignmentId: true },
+  });
+  if (!activeAssignment) {
+    await tx.platformRoleAssignment.create({
+      data: {
+        tenantId, userId, tenantAccessId: access.tenantAccessId, roleId: role.roleId,
+        domainScope: "EQUB", resourceType: "EQUB_WORKSPACE", resourceId: workspaceId,
+        assignedByUserId: actor,
+      },
+    });
+  }
+}
+
 async function ensureRoleCatalog(tx: TenantTransaction, tenantId: string, domain: ProductDomain) {
   const existing = await tx.platformRole.findMany({
     where: { tenantId, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },

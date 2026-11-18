@@ -161,7 +161,7 @@ export async function approveRegistration(
     });
     workspaceId = workspace.equbWorkspaceId;
     workspaceCode = workspace.organizationCode;
-    await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile);
+    await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile, secretary.userId);
 
     const secretaryRole = await tx.platformRole.findFirst({
       where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },

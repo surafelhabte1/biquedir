@@ -5,7 +5,7 @@ import type {
 } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
-  Field, Input, Select, DirectoryToolbar, EvidenceUpload,
+  Field, Input, Select, DirectoryToolbar, EvidenceUpload, ConfirmationDialog,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
@@ -170,6 +170,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
   const [codes, setCodes] = useState<Array<{ role: string; code: string; label: string }>>();
   const [signing, setSigning] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
 
@@ -238,10 +239,10 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
   }
 
   async function finish() {
-    if (!window.confirm("Finish this payout? It will be closed even if the pot never filled.")) return;
     await run(async () => {
       await equbRequest(`${path}/${encodeURIComponent(payoutId)}/finish`, {});
       await load();
+      setConfirmFinish(false);
       onSaved("Payout finished.");
     });
   }
@@ -259,6 +260,15 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
     onClose={onClose}
   >
     {error && <Notice tone="error">{error}</Notice>}
+    {confirmFinish && <ConfirmationDialog
+      title="Finish payout?"
+      description="This payout will be closed even if the pot never filled."
+      confirmLabel="Finish payout"
+      confirmVariant="danger"
+      busy={pending}
+      onCancel={() => setConfirmFinish(false)}
+      onConfirm={() => { setConfirmFinish(false); void finish(); }}
+    />}
     {!detail ? <LoadingState label="Loading payout..." /> : <>
       <dl className="ui-config-grid">
         <div><dt>Winner</dt><dd>{detail.winnerName ?? "No winner"}</dd></div>
@@ -398,7 +408,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
           {Number(detail.paidAmount) > 0 ? "Add payment" : "Pay the winner"}
         </Button>
         {Number(detail.paidAmount) > 0 && (
-          <Button type="button" variant="ghost" disabled={pending} onClick={() => void finish()}>Finish</Button>
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirmFinish(true)}>Finish</Button>
         )}
       </div>}
       {action === "keep" && !detail.finished && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>

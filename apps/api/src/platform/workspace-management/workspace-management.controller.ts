@@ -12,6 +12,7 @@ import {
   Param,
   Post,
   Body,
+  Query,
   Req,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -490,14 +491,38 @@ export class PlatformWorkspaceManagementController {
     if (this.product(value) !== "EQUB") throw new BadRequestException("Cycles apply only to EQUB.");
     if (!this.validUuid(tenantId)) throw new BadRequestException("Invalid organization.");
     return withTenantTransaction(tenantId, async (tx) => {
-      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; members: number; contributionAmount: string | null; currency: string | null; createdAt: Date }>>`
+      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: Date }>>`
         SELECT cy.equb_cycle_id AS "equbCycleId", cy.name, cy.lifecycle_status AS "lifecycleStatus",
           cy.equb_workspace_id AS "equbWorkspaceId", w.name AS "workspaceName", cy.created_at AS "createdAt",
-          (SELECT count(*)::int FROM equb.cycle_participation cp WHERE cp.equb_cycle_id = cy.equb_cycle_id AND cp.current_status = 'ACTIVE') AS members,
-          s.contribution_amount::text AS "contributionAmount", s.currency
+          COALESCE(progress.finished_rounds, 0)::int AS "finishedRounds",
+          COALESCE(progress.rounds_total, 0)::int AS "collectionRoundsTotal",
+          progress.current_round AS "currentCollectionRound"
         FROM equb.cycle cy
         JOIN equb.workspace w ON w.equb_workspace_id = cy.equb_workspace_id
-        LEFT JOIN LATERAL (SELECT contribution_amount, currency FROM equb.cycle_rule_snapshot rs WHERE rs.equb_cycle_id = cy.equb_cycle_id ORDER BY version_no DESC LIMIT 1) s ON true
+        LEFT JOIN LATERAL (
+          SELECT count(*) FILTER (WHERE round_progress.outstanding = 0)::int AS finished_rounds,
+            count(*)::int AS rounds_total,
+            min(round_progress.round_no) FILTER (WHERE round_progress.outstanding > 0)::int AS current_round
+          FROM (
+            SELECT si.due_session_no AS round_no,
+              sum(GREATEST(si.amount - COALESCE(payment.amount, 0), 0)) AS outstanding
+            FROM equb.contribution_schedule_item si
+            JOIN equb.cycle_participation cp
+              ON cp.cycle_participation_id = si.cycle_participation_id
+              AND cp.tenant_id = si.tenant_id AND cp.current_status = 'ACTIVE'
+            LEFT JOIN LATERAL (
+              SELECT sum(a.allocated_amount) AS amount
+              FROM finance.payment_allocation a
+              JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+              WHERE a.tenant_id = si.tenant_id
+                AND a.obligation_identity_id = si.obligation_identity_id
+                AND pay.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+            ) payment ON true
+            WHERE si.tenant_id = cy.tenant_id AND si.equb_cycle_id = cy.equb_cycle_id
+              AND si.status NOT IN ('CANCELLED', 'VOID')
+            GROUP BY si.due_session_no
+          ) round_progress
+        ) progress ON true
         WHERE cy.tenant_id = ${tenantId}::uuid
         ORDER BY cy.created_at DESC`;
       return { cycles: cycles.map((c) => ({ ...c, createdAt: c.createdAt.toISOString() })) };
@@ -539,27 +564,38 @@ export class PlatformWorkspaceManagementController {
 
   @Get(":product/cycle-requests")
   @Header("Cache-Control", "no-store")
-  async listCycleRequests(@Req() request: Request, @Param("product") value: string) {
+  async listCycleRequests(
+    @Req() request: Request,
+    @Param("product") value: string,
+    @Query("tenantId") requestedTenantId?: string,
+    @Query("workspaceId") requestedWorkspaceId?: string,
+    @Query("status") requestedStatus?: string,
+  ) {
     await this.actor(request);
     if (this.product(value) !== "EQUB") throw new BadRequestException("Cycle requests apply only to EQUB.");
+    if (requestedTenantId && !this.validUuid(requestedTenantId)) throw new BadRequestException("Invalid tenant.");
+    if (requestedWorkspaceId && !this.validUuid(requestedWorkspaceId)) throw new BadRequestException("Invalid EQUB workspace.");
+    const status = requestedStatus ?? "PENDING";
+    if (!["ALL", "PENDING", "APPROVED", "REJECTED"].includes(status)) throw new BadRequestException("Invalid request status.");
     const tenantRows = await prisma.platformTenant.findMany({
-      where: { tenantType: "EQUB", lifecycleStatus: "ACTIVE" },
+      where: { tenantType: "EQUB", lifecycleStatus: "ACTIVE", ...(requestedTenantId ? { tenantId: requestedTenantId } : {}) },
       select: { tenantId: true, name: true, tenantCode: true },
       orderBy: { name: "asc" },
     });
-    const requests: Array<{ id: string; tenantId: string; tenantName: string; workspaceId: string; workspaceName: string; requestedAt: string; predecessorCycleId?: string }> = [];
+    const requests: Array<{ id: string; tenantId: string; tenantName: string; workspaceId: string; workspaceName: string; status: string; requestedAt: string; reviewedAt?: string; reviewNote?: string; createdCycleId?: string; predecessorCycleId?: string }> = [];
     for (const tenant of tenantRows) {
       const rows = await withTenantTransaction(tenant.tenantId, (tx) =>
         tx.equbCycleRequest.findMany({
-          where: { tenantId: tenant.tenantId, status: "PENDING" },
-          orderBy: { requestedAt: "asc" },
-          select: { equbCycleRequestId: true, equbWorkspaceId: true, requestedAt: true, predecessorCycleId: true, equbWorkspaceRef: { select: { name: true } } },
+          where: { tenantId: tenant.tenantId, ...(requestedWorkspaceId ? { equbWorkspaceId: requestedWorkspaceId } : {}), ...(status !== "ALL" ? { status } : {}) },
+          orderBy: { requestedAt: "desc" },
+          select: { equbCycleRequestId: true, equbWorkspaceId: true, status: true, requestedAt: true, reviewedAt: true, reviewNote: true, createdCycleId: true, predecessorCycleId: true, equbWorkspaceRef: { select: { name: true } } },
         }));
       for (const row of rows) {
         requests.push({
-          id: row.equbCycleRequestId, tenantId: tenant.tenantId, tenantName: tenant.name,
+          id: row.equbCycleRequestId, tenantId: tenant.tenantId, tenantName: tenant.name, status: row.status,
           workspaceId: row.equbWorkspaceId, workspaceName: row.equbWorkspaceRef.name,
-          requestedAt: row.requestedAt.toISOString(), predecessorCycleId: row.predecessorCycleId ?? undefined,
+          requestedAt: row.requestedAt.toISOString(), reviewedAt: row.reviewedAt?.toISOString(), reviewNote: row.reviewNote ?? undefined,
+          createdCycleId: row.createdCycleId ?? undefined, predecessorCycleId: row.predecessorCycleId ?? undefined,
         });
       }
     }

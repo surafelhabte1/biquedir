@@ -444,6 +444,9 @@ export class EqubSavingsService {
       // A position added after rounds were opened owes those rounds too; without a
       // saving record it would be missing here and could never be shown as paid.
       await this.syncMissingRounds(tx, tenant, cycleId, rules, cycle.startsOn, true);
+      const positionCount = await tx.equbCycleParticipation.count({
+        where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+      });
       const rows = await tx.$queryRaw<Array<{
         roundNo: number | null; dueDate: string | null; userId: string; personName: string | null;
         cycleParticipationId: string; participationNo: number; obligationId: string;
@@ -523,6 +526,7 @@ export class EqubSavingsService {
             isCurrent: false,
             canRemove: false,
             expectedAmount: "0", paidAmount: "0", outstandingAmount: "0",
+            positionCount: 0, paidPositionCount: 0,
             memberCount: 0, settledCount: 0, members: [],
           };
           groups.set(row.roundNo, group);
@@ -555,6 +559,8 @@ export class EqubSavingsService {
         }
         const expected = new Prisma.Decimal(row.expectedAmount);
         const paid = new Prisma.Decimal(row.paidAmount);
+        group.positionCount += 1;
+        if (expected.greaterThan(0) && paid.greaterThanOrEqualTo(expected)) group.paidPositionCount += 1;
         member.expectedAmount = new Prisma.Decimal(member.expectedAmount).plus(expected).toString();
         member.paidAmount = new Prisma.Decimal(member.paidAmount).plus(paid).toString();
         member.penaltyOutstanding = new Prisma.Decimal(member.penaltyOutstanding)
@@ -584,8 +590,11 @@ export class EqubSavingsService {
       }
 
       const ordered = [...groups.values()].sort((a, b) => a.roundNo - b.roundNo);
-      const due = ordered.filter((group) => group.dueDate && group.dueDate <= today);
-      const current = due.at(-1)?.roundNo ?? ordered[0]?.roundNo;
+      // "Collecting now" is the earliest round still unpaid, so it advances round by round
+      // as each is settled (independent of due dates). If all are paid, the last round.
+      const current = ordered.find((group) => Number(group.outstandingAmount) > 0)?.roundNo
+        ?? ordered.at(-1)?.roundNo
+        ?? ordered[0]?.roundNo;
       const newest = ordered.at(-1)?.roundNo;
       for (const group of ordered) {
         group.isCurrent = group.roundNo === current;
@@ -597,6 +606,7 @@ export class EqubSavingsService {
 
       return {
         rounds: ordered,
+        positionCount,
         savingPerRound: rules.contributionAmount,
         currency: rules.currency,
         roundsGenerated: ordered.length > 0,

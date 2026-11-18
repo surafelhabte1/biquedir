@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubContributionHistoryItem, EqubShareHolder } from "../../../../../packages/contracts/src/equb/index";
+import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubContributionHistoryItem, EqubShareHolder, EqubActivationReadiness } from "../../../../../packages/contracts/src/equb/index";
 import type { PersonIdentity } from "../../../../../packages/contracts/src/platform/person";
 import { PlatformValidation } from "../../../../../packages/validation/src/index.js";
 import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState, Field, Input, Select, DirectoryTable, DirectoryToolbar } from "../../components/ui";
@@ -34,6 +34,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const path = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}`;
   const persons = `/api/platform/tenants/${encodeURIComponent(tenantId)}/persons`;
   const [roster, setRoster] = useState<EqubParticipantPage>();
+  const [readiness, setReadiness] = useState<EqubActivationReadiness>();
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -70,8 +71,12 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
 
   async function load() {
     const query = new URLSearchParams({ page: String(pageNumber), pageSize: String(pageSize), search: appliedSearch, status: statusFilter, payoutStatus: payoutFilter });
-    const page = await equbRequest<EqubParticipantPage>(`${path}/participants?${query}`);
+    const [page, ready] = await Promise.all([
+      equbRequest<EqubParticipantPage>(`${path}/participants?${query}`),
+      equbRequest<EqubActivationReadiness>(`${path}/activation-readiness`),
+    ]);
     setRoster(page);
+    setReadiness(ready);
   }
 
   useEffect(() => {
@@ -148,7 +153,10 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         ...(shareHolders.length ? { shareHolders: shareHolders.map(c => ({ name: c.personName, contributionFraction: c.fraction })) } : {}),
       });
       if (role && role !== "Member") {
-        await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, { name: fullName, phone, ...(alternatePhone ? { alternatePhone } : {}), role }, "PUT");
+        // For an existing account, keep their current name/phone (don't blank them); only the tenant role changes.
+        const applyName = fullName || resolvedName;
+        const applyPhone = phone || resolved?.phone || "";
+        await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, { name: applyName, phone: applyPhone, ...(alternatePhone ? { alternatePhone } : {}), role }, "PUT");
       }
       close(); setSuccess("Member registered and enrolled in this cycle."); await load();
     }, true);
@@ -252,6 +260,10 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const hasEnrollPermission = actions.includes("EQUB_PARTICIPATION_CREATE") && (actions.includes("PERSON_READ") || actions.includes("PERSON_CREATE"));
   const isCycleFinished = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(cycle.lifecycleStatus);
   const canAddMember = hasEnrollPermission && !isCycleFinished;
+  // Stop adding once every position is taken. positionCount = active positions held;
+  // maximumPositions = the cycle's max. The server enforces this too.
+  const maxPositions = readiness?.maximumPositions ?? cycle.snapshot.rules.memberCapacity;
+  const cycleFull = maxPositions !== undefined && (readiness?.positionCount ?? 0) >= maxPositions;
   const canEnroll = cycle.lifecycleStatus === "READY" && hasEnrollPermission;
   const canEdit = hasEnrollPermission && !isCycleFinished;
   // One full saving earns one position, so a member saving N full savings takes N positions.
@@ -380,9 +392,12 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     <SectionCard>
       {!roster ? !error && <LoadingState label="Loading member positions..." /> : null}
       {roster && <>
+        {cycleFull && canAddMember && (
+          <Notice tone="info">All {maxPositions} positions are taken. To add more members, increase “Max positions” in Setup.</Notice>
+        )}
         <DirectoryToolbar
           action={canAddMember && (
-            <Button disabled={pending} onClick={() => { setDialogError(""); setModal(true); }}>Add member</Button>
+            <Button disabled={pending || cycleFull} title={cycleFull ? `This cycle is full — all ${maxPositions} positions are taken.` : undefined} onClick={() => { setDialogError(""); setModal(true); }}>Add member</Button>
           )}
           search={search} onSearchChange={value => { setSearch(value); setPageNumber(1); }} searchPlaceholder="Search members, phone, or position" filters={[
           { id: "position-status", label: "Member status", value: statusFilter, onChange: value => { setStatusFilter(value); setPageNumber(1); }, options: [{ value: "ACTIVE", label: "Active" }, { value: "INACTIVE", label: "Inactive" }] },
@@ -423,7 +438,6 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           </tbody>
         </DirectoryTable> : <EmptyState title={roster.totalItems ? "No positions on this page" : (search || statusFilter !== "ALL" || payoutFilter !== "ALL" ? "No matching members" : "No members yet")} action={(search || statusFilter !== "ALL" || payoutFilter !== "ALL") && <Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setPayoutFilter("ALL"); setPageNumber(1); }}>Clear filters</Button>}>{roster.totalItems ? "Choose another page." : cycle.lifecycleStatus === "READY" ? "Register a member and assign one or more positions in this cycle." : "No positions have been enrolled in this cycle."}</EmptyState>}
       </>}
-      {cycle.lifecycleStatus === "ACTIVE" && <Notice>This cycle is active. Ordinary member setup is closed.</Notice>}
     </SectionCard>
     {modal && !resolved && <Dialog title="Add member" busy={pending} onClose={close}>
       {dialogError && <Notice tone="error">{dialogError}</Notice>}
@@ -450,22 +464,15 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
       {dialogError && <Notice tone="error">{dialogError}</Notice>}
       <form noValidate data-member-register onSubmit={registerMember}>
         {resolved.status === "IN_TENANT" && (
-          <Notice tone="info">
-            {resolvedName} is a member of this organization but not of this cycle.
-            Their details are kept as they are.
-          </Notice>
+          <Notice tone="info">{resolvedName} is already in this organization — their details stay as they are.</Notice>
         )}
         {resolved.status === "ACCOUNT_ELSEWHERE" && (
-          <Notice tone="info">
-            {resolvedName} already has an account on {resolved.phone}. Adding them
-            here links that same account, so they keep one record across organizations.
-          </Notice>
+          <Notice tone="info">{resolvedName} already has an account ({resolved.phone}). We'll link it, so they keep one profile across all organizations.</Notice>
         )}
         {resolved.status === "NEW" ? <>
           <Field required id="register-name" label="Full name" error={errors["register-name"]}><Input placeholder="Dawit Bekele Tadesse" name="name" required minLength={2} maxLength={200} disabled={pending} autoFocus /></Field>
           <Field required id="register-phone" label="Phone number" error={errors["register-phone"]}><Input name="phone" type="tel" required minLength={5} maxLength={64} defaultValue={resolved.phone} disabled={pending} /></Field>
           <Field id="register-alternate-phone" label="Additional phone number" optional error={errors["register-alternate-phone"]}><Input name="alternatePhone" type="tel" maxLength={64} disabled={pending} /></Field>
-        <Field id="register-role" label="Role"><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">Member</option><option value="Collector">Collector</option><option value="Secretary">Secretary</option><option value="Chairperson">Chairperson</option></Select></Field>
           <div className="ui-form-grid">
             <Field id="register-identityType" label="Identifier type" optional>
               <Select name="identityType" defaultValue="" disabled={pending}>
@@ -480,6 +487,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             </Field>
           </div>
         </> : <input type="hidden" name="phone" value={resolved.phone} />}
+        <Field id="register-role" label="Role" hint="Tenant role assigned to this member"><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">Member</option><option value="Collector">Collector</option><option value="Secretary">Secretary</option><option value="Chairperson">Chairperson</option></Select></Field>
         <Field required id="register-saving" label="Saving amount" hint="One full saving takes one position.">
           <Select name="saving" value={savingChoiceOf(positionCount, hasCoMember)} onChange={e => chooseSaving(e.target.value)} disabled={pending}>
             {savingOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -552,7 +560,8 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             so this stays whichever way the saving is made. */}
         {(() => {
           const held = positionHolders();
-          const capacity = Math.max(cycle.snapshot.rules.memberCapacity ?? 0, held.size + positionCount);
+          // Never offer more than the cycle's max positions; only fall back to held+new when no max is set.
+          const capacity = cycle.snapshot.rules.memberCapacity ?? (held.size + positionCount);
           const slots = Array.from({ length: capacity }, (_, i) => i + 1);
           const full = pickedPositions.length >= positionCount;
           return <Field
@@ -724,7 +733,8 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         {(() => {
           const held = positionHolders();
           const mine = ownPositions(activePosition);
-          const capacity = Math.max(held.size, ...mine);
+          // Offer the same position set as the add form: up to the cycle's max positions.
+          const capacity = cycle.snapshot.rules.memberCapacity ?? Math.max(held.size, ...mine);
           const slots = Array.from({ length: capacity }, (_, i) => i + 1);
           return <Field
             id="edit-position"

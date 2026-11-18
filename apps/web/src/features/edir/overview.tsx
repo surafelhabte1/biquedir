@@ -1,10 +1,10 @@
 import { EdirWorkflow } from "./workflow";
 import { loadEdirPage } from "./page-data";
 import { EdirDashboard } from "./demo-dashboard";
-import { productPath, workspaceLandingPath } from "../../lib/workspace";
+import { productPath } from "../../lib/workspace";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 import { getApiOrigin } from "../../lib/api-origin";
-import { BackLink, EmptyState, Notice } from "../../components/ui";
+import { EmptyState, Notice } from "../../components/ui";
 export async function EdirOverview({
   tenantId,
   cookie,
@@ -41,7 +41,6 @@ export async function EdirOverview({
     const path = productPath(tenantId, "EDIR");
     return (
       <div className="ui-workflow edir-workflow">
-        <BackLink href={workspaceLandingPath("EDIR")} label="Back" />
         {dashboardError ? <Notice tone="error">We couldn't load the EDIR dashboard. Refresh the page to try again.</Notice> : dashboard ? <EdirDashboard
           dashboard={dashboard}
           membersHref={`${path}/members${workspaceQuery}`}
