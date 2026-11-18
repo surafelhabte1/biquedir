@@ -76,6 +76,7 @@ function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
       paymentDeadlineHours: str("paymentDeadlineHours") ? Number(str("paymentDeadlineHours")) : null,
       bankAccountInfo: str("bankAccountInfo") || null,
       guarantorRequired: data.get("guarantorRequired") === "true",
+      drawMode: str("drawMode") === "UPFRONT" ? "UPFRONT" : "PER_ROUND",
     };
     setBusy(true); setError("");
     try {
@@ -114,6 +115,7 @@ function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
           <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
           <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
           {p.frequencyCode === "CUSTOM" && p.frequencyIntervalDays && <div><dt>Custom interval</dt><dd>{p.frequencyIntervalDays} days</dd></div>}
+          <div><dt>Draw style</dt><dd>{p.drawMode === "UPFRONT" ? "All at once (day one)" : "Each round"}</dd></div>
           <div><dt>Additional Expense</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
           <div><dt>Max positions</dt><dd>{p.memberCapacity ?? "Not set"}</dd></div>
           <div><dt>Meeting day</dt><dd>{p.meetingDay ? dayLabel(p.meetingDay) : "Not set"}</dd></div>
@@ -141,6 +143,12 @@ function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
                 <Input name="frequencyIntervalDays" type="number" min={1} max={100000} step={1} required value={intervalDays} onChange={e => setIntervalDays(e.target.value)} />
               </Field>
             )}
+            <Field id="eq-drawMode" label="Draw style" hint="Each round: draw a winner every round. All at once: draw the whole order on day one.">
+              <Select name="drawMode" defaultValue={p.drawMode ?? "PER_ROUND"}>
+                <option value="PER_ROUND">Each round</option>
+                <option value="UPFRONT">All at once (day one)</option>
+              </Select>
+            </Field>
             <Field id="eq-hospitalityContribution" label="Additional Expense (ETB)" optional hint="Collected with each saving for running costs">
               <Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={p.hospitalityContribution ?? ""} />
             </Field>

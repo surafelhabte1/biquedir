@@ -18,7 +18,6 @@ import {
   Notice,
   SectionCard,
   Select,
-  SummaryMetric,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
@@ -180,17 +179,7 @@ export function CycleExpenses({
       {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
       <SectionCard title="Expenses">
-        {data?.summary && (
-          <div className="ui-summary" style={{ marginBottom: "1.5rem" }}>
-            <SummaryMetric
-              label="Total expenses"
-              value={money(data.summary.totalAmount, currency)}
-              hint={`${data.summary.totalCount} expense record${data.summary.totalCount !== 1 ? "s" : ""}`}
-            />
-          </div>
-        )}
-
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1.25rem" }}>
+        <div style={{ marginBottom: "1.25rem" }}>
           <DirectoryToolbar
             search={search}
             onSearchChange={(val) => {
@@ -201,11 +190,16 @@ export function CycleExpenses({
             filters={filterConfigs}
             onClearFilters={handleClearFilters}
             idPrefix="expenses-toolbar"
+            action={<>
+              {data?.summary && <div className="equb-financial-total">
+                <span className="ui-muted">Total expenses</span>
+                <strong>{money(data.summary.totalAmount, currency)}</strong>
+              </div>}
+              <Button type="button" onClick={() => setShowRecordModal(true)}>
+                Record expense
+              </Button>
+            </>}
           />
-
-          <Button type="button" onClick={() => setShowRecordModal(true)}>
-            Record expense
-          </Button>
         </div>
 
         {loading ? (
@@ -213,11 +207,6 @@ export function CycleExpenses({
         ) : filteredExpenses.length === 0 ? (
           <EmptyState
             title="No expenses found"
-            action={
-              <Button type="button" onClick={() => setShowRecordModal(true)}>
-                Record expense
-              </Button>
-            }
           >
             {data?.expenses.length === 0
               ? selectedRound === "all"

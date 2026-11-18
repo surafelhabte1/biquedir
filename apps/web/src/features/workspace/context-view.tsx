@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { SignOutButton } from "../auth/sign-out-button";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
 import type { MembershipRole } from "../../../../../packages/contracts/src/edir/index.ts";
-import { availableProductTypes, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readWorkspaceResolution, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
+import { availableProductTypes, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readTenantContext, readWorkspaceResolution, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
 import { PublicFrame } from "../shell/public-frame";
 import { ApplicationShell } from "../shell/application-shell";
 import { edirNavigation } from "../edir/navigation";
@@ -41,7 +41,7 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
   const roleLabel = displayedRole === "CHAIRPERSON" ? "Chairperson" : displayedRole === "SECRETARY" ? "Secretary" : displayedRole === "COLLECTOR" ? "Collector" : "Member";
   const profileRole = title === "Platform Administration" ? "Platform Administrator" : roleLabel;
   const cookie = (await headers()).get("cookie") ?? "";
-  const [profile, memberDashboard, resolution, navCycle] = await Promise.all([
+  const [profile, memberDashboard, resolution] = await Promise.all([
     readCurrentProfile(cookie),
     audience === "MEMBER" && tenantId && title !== "Platform Administration"
       ? readMemberPortalDashboard(cookie, tenantId, title)
@@ -49,18 +49,30 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
     title !== "Platform Administration"
       ? readWorkspaceResolution(cookie)
       : Promise.resolve(null),
-    // On the cycle list (History) there is no cycle in the URL; resolve the current one
-    // so the sidebar stays cycle-scoped instead of collapsing.
-    title === "EQUB" && tenantId && workspaceId && !cycleId
-      ? readCurrentEqubCycle(cookie, tenantId, workspaceId)
-      : Promise.resolve(null),
   ]);
-  // Officer sidebar links follow the open cycle, or the current one while on History.
-  const navCycleId = cycleId ?? navCycle?.equbCycleId;
+  // Resolve a workspace + current cycle for EQUB so cycle-scoped links (e.g. Draw) are present
+  // on every page — including member portal pages that carry neither in the URL. This is why
+  // the Draw link was appearing only on cycle pages before.
+  let navWorkspaceId = workspaceId;
+  let navCycleId = cycleId;
+  if (title === "EQUB" && tenantId) {
+    if (!navWorkspaceId) {
+      const ctx = await readTenantContext(cookie, tenantId, "EQUB");
+      if (ctx.kind === "ok") {
+        navWorkspaceId = ctx.value.workspaceId
+          ?? ctx.value.workspaces.find(w => w.audience === "MEMBER")?.workspaceId
+          ?? ctx.value.workspaces[0]?.workspaceId;
+      }
+    }
+    if (navWorkspaceId && !navCycleId) {
+      const current = await readCurrentEqubCycle(cookie, tenantId, navWorkspaceId);
+      navCycleId = current?.equbCycleId;
+    }
+  }
   const navigation = title === "Platform Administration"
     ? platformNavigation
     : audience === "MEMBER"
-      ? memberNavigation(tenantId!, title)
+      ? memberNavigation(tenantId!, title, navWorkspaceId, navCycleId)
       : title === "EDIR"
         ? edirNavigation(tenantId!, workspaceId)
         : equbNavigation(tenantId!, workspaceId, navCycleId);

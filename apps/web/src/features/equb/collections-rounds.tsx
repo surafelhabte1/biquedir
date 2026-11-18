@@ -6,7 +6,7 @@ import type {
 } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
-  Field, Input, Select, EvidenceUpload, DirectoryToolbar,
+  Field, Input, Select, EvidenceUpload, DirectoryToolbar, ConfirmationDialog,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
@@ -36,6 +36,7 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
   const [data, setData] = useState<EqubCollectionRounds>();
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [target, setTarget] = useState<Target>();
+  const [roundToRemove, setRoundToRemove] = useState<number | null>(null);
   const [roundSearch, setRoundSearch] = useState<Record<number, string>>({});
   const [roundStatusFilter, setRoundStatusFilter] = useState<Record<number, string>>({});
   const [search, setSearch] = useState("");
@@ -85,12 +86,17 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
   }
 
   async function removeRound(roundNo: number) {
-    if (!window.confirm(`Remove round ${roundNo}? Every member in it is still unpaid, so nothing will be lost.`)) return;
     await run(async () => {
       await equbRequest(`${path}/rounds/${roundNo}`, undefined, "DELETE");
       setSuccess(`Round ${roundNo} removed.`);
       await load();
     });
+  }
+
+  async function confirmRemoveRound() {
+    if (roundToRemove === null) return;
+    await removeRound(roundToRemove);
+    setRoundToRemove(null);
   }
 
 
@@ -115,6 +121,10 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
   const totalPages = Math.max(1, Math.ceil(filtered.length / ROUNDS_PER_PAGE));
   const current = Math.min(page, totalPages);
   const visible = filtered.slice((current - 1) * ROUNDS_PER_PAGE, current * ROUNDS_PER_PAGE);
+  const currentRound = data?.rounds.find(round => round.isCurrent);
+  const canAddRound = !!data
+    && data.rounds.length < data.positionCount
+    && (data.rounds.length === 0 ? data.positionCount > 0 : (currentRound?.paidPositionCount ?? 0) > 0);
 
   return <div aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
@@ -122,10 +132,10 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
 
     <SectionCard>
       {!data ? !error && <LoadingState label="Loading saving records..." />
-        : !data.roundsGenerated ? <EmptyState title="No rounds opened yet" action={canRecord ? <Button disabled={pending} onClick={() => void addRound()}>Add round</Button> : undefined}>{canRecord ? "Add the first round to start collecting." : "No savings rounds have been opened for this cycle yet."}</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title="No rounds opened yet" action={canRecord ? <Button disabled={pending || !canAddRound} onClick={() => void addRound()}>Add round</Button> : undefined}>{canRecord ? "Add the first round to start collecting." : "No savings rounds have been opened for this cycle yet."}</EmptyState>
         : <>
         {canRecord && <DirectoryToolbar
-          action={<Button disabled={pending} onClick={() => void addRound()}>Add round</Button>}
+          action={<Button disabled={pending || !canAddRound} onClick={() => void addRound()}>Add round</Button>}
           search={search} onSearchChange={value => { setSearch(value); setPage(1); }}
           searchPlaceholder="Search member or position"
           filters={[{
@@ -159,7 +169,7 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                 </button>
                 {/* The server decides: newest round, nobody paid, nothing awaiting approval. */}
                 {canRecord && round.canRemove && (
-                  <Button type="button" variant="ghost" disabled={pending} onClick={() => void removeRound(round.roundNo)}>Remove</Button>
+                  <Button type="button" variant="ghost" disabled={pending} onClick={() => setRoundToRemove(round.roundNo)}>Remove</Button>
                 )}
               </div>
 
@@ -198,7 +208,7 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                   : <DataTable caption={`Members in ${round.label}`}>
                     <thead><tr>
                       {!isMemberView && <th scope="col">Name</th>}<th scope="col">Position</th><th scope="col">Expected</th>
-                      <th scope="col">Paid</th><th scope="col">Payment method</th><th scope="col">Status</th>
+                      <th scope="col">Paid</th><th scope="col">Remaining</th><th scope="col">Status</th>
                       <th scope="col">Action</th>
                     </tr></thead>
                     <tbody>
@@ -213,7 +223,7 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                           <td>{member.positions.join(", ")}</td>
                           <td>{money(member.expectedAmount, member.currency)}</td>
                           <td>{money(member.paidAmount, member.currency)}</td>
-                          <td>{member.paymentMethod ? paymentMethodLabel(member.paymentMethod) : "—"}</td>
+                          <td>{Number(member.outstandingAmount) > 0 ? money(member.outstandingAmount, member.currency) : "—"}</td>
                           <td>
                             {(() => {
                               const state = memberStatus(member);
@@ -230,11 +240,10 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                               {member.hasPendingRequest ? "Review"
                                 : Number(member.outstandingAmount) > 0 ? "Record payment" : "Open"}
                             </Button>}
-                            {!canRecord && memberUserId && member.userId === memberUserId && Number(member.outstandingAmount) > 0 && !member.hasPendingRequest && (
-                              <Button type="button" variant="secondary" onClick={() => setTarget({ round, member })}>Report payment</Button>
-                            )}
-                            {!canRecord && memberUserId && member.userId === memberUserId && member.hasPendingRequest && (
-                              <StatusBadge status="IN_REVIEW" />
+                            {!canRecord && memberUserId && member.userId === memberUserId && (
+                              <Button type="button" variant="secondary" onClick={() => setTarget({ round, member })}>
+                                {Number(member.outstandingAmount) > 0 && !member.hasPendingRequest ? "Report payment" : "View"}
+                              </Button>
                             )}
                           </td>
                         </tr>
@@ -253,6 +262,16 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
         </div>}
       </>}
     </SectionCard>
+
+    {roundToRemove !== null && <ConfirmationDialog
+      title="Remove round?"
+      description={`Remove round ${roundToRemove}? Every member in it is still unpaid, so nothing will be lost.`}
+      confirmLabel="Remove round"
+      confirmVariant="danger"
+      busy={pending}
+      onCancel={() => setRoundToRemove(null)}
+      onConfirm={() => void confirmRemoveRound()}
+    />}
 
     {target && data && <RoundMemberDialog
       path={path} tenantId={tenantId} canRecord={canRecord} memberUserId={memberUserId} cycleId={cycleId}
@@ -321,6 +340,13 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const [payPenalties, setPayPenalties] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState<
+    | { kind: "payment"; requestId: string; approved: boolean }
+    | { kind: "waive"; penalty: EqubSavingPenalty }
+    | null
+  >(null);
+  const [confirmationNote, setConfirmationNote] = useState("");
+  const [confirmationError, setConfirmationError] = useState("");
   const lock = useRef(false);
 
   useEffect(() => {
@@ -474,26 +500,32 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     });
   }
 
-  async function review(requestId: string, approved: boolean) {
-    const note = approved
-      ? window.prompt("Note for the member (optional)")?.trim()
-      : window.prompt("Why is this being rejected?")?.trim();
-    if (!approved && !note) return;
+  async function confirmMemberAction() {
+    if (!confirmation) return;
+    const note = confirmationNote.trim();
+    if ((confirmation.kind === "waive" || !confirmation.approved) && !note) {
+      setConfirmationError(confirmation.kind === "waive" ? "Enter a reason for waiving this penalty." : "Enter a reason for rejecting this request.");
+      return;
+    }
     await run(async () => {
-      await equbRequest(`${path}/requests/${encodeURIComponent(requestId)}`, {
-        approved, ...(note ? { reviewNote: note } : {}),
-      }, "PUT");
-      onSaved(approved ? "Payment approved and recorded." : "Payment request rejected.");
+      if (confirmation.kind === "payment") {
+        await equbRequest(`${path}/requests/${encodeURIComponent(confirmation.requestId)}`, {
+          approved: confirmation.approved, ...(note ? { reviewNote: note } : {}),
+        }, "PUT");
+        setConfirmation(null);
+        onSaved(confirmation.approved ? "Payment approved and recorded." : "Payment request rejected.");
+      } else {
+        await equbRequest(`${path}/penalties/${encodeURIComponent(confirmation.penalty.savingPenaltyId)}/waive`, { reason: note }, "PUT");
+        setConfirmation(null);
+        onSaved("Penalty waived.");
+      }
     });
   }
 
-  async function waive(penalty: EqubSavingPenalty) {
-    const reason = window.prompt("Why is this penalty being waived?")?.trim();
-    if (!reason) return;
-    await run(async () => {
-      await equbRequest(`${path}/penalties/${encodeURIComponent(penalty.savingPenaltyId)}/waive`, { reason }, "PUT");
-      onSaved("Penalty waived.");
-    });
+  function openConfirmation(next: NonNullable<typeof confirmation>) {
+    setConfirmation(next);
+    setConfirmationNote("");
+    setConfirmationError("");
   }
 
   const positions = member.positions.join(", ");
@@ -507,6 +539,35 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     onClose={onClose}
   >
     {error && <Notice tone="error">{error}</Notice>}
+    {confirmation && <ConfirmationDialog
+      title={confirmation.kind === "waive" ? "Waive penalty?" : confirmation.approved ? "Approve payment?" : "Reject payment request?"}
+      description={confirmation.kind === "waive"
+        ? `Waive the ${money(confirmation.penalty.amount)} penalty for ${confirmation.penalty.reason}?`
+        : confirmation.approved ? "Approve and record this payment request?" : "Reject this payment request?"}
+      confirmLabel={confirmation.kind === "waive" ? "Waive penalty" : confirmation.approved ? "Approve and record" : "Reject request"}
+      confirmVariant={confirmation.kind === "waive" || !confirmation.approved ? "danger" : "primary"}
+      busy={pending}
+      onCancel={() => setConfirmation(null)}
+      onConfirm={() => void confirmMemberAction()}
+    >
+      <Field
+        id="equb-confirmation-note"
+        label={confirmation.kind === "waive" ? "Reason for waiving" : confirmation.approved ? "Note for the member" : "Reason for rejection"}
+        optional={confirmation.kind === "payment" && confirmation.approved}
+      >
+        <Input
+          id="equb-confirmation-note"
+          value={confirmationNote}
+          maxLength={500}
+          required={confirmation.kind === "waive" || !confirmation.approved}
+          autoFocus
+          disabled={pending}
+          onChange={event => { setConfirmationNote(event.target.value); setConfirmationError(""); }}
+        />
+      </Field>
+      {error && <Notice tone="error">{error}</Notice>}
+      {confirmationError && <Notice tone="error">{confirmationError}</Notice>}
+    </ConfirmationDialog>}
 
     {requests.map(request => (
       <div key={request.requestId} style={{ margin: "0 0 1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
@@ -522,11 +583,30 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           {request.memberNote && <div style={{ gridColumn: "1 / -1" }}><dt>Member note</dt><dd>{request.memberNote}</dd></div>}
         </dl>
         {canRecord && <div className="ui-actions" style={{ gap: "0.5rem", marginTop: "0.5rem" }}>
-          <Button type="button" disabled={pending} onClick={() => void review(request.requestId, true)}>Approve and record</Button>
-          <Button type="button" variant="ghost" disabled={pending} onClick={() => void review(request.requestId, false)}>Reject</Button>
+          <Button type="button" disabled={pending} onClick={() => openConfirmation({ kind: "payment", requestId: request.requestId, approved: true })}>Approve and record</Button>
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => openConfirmation({ kind: "payment", requestId: request.requestId, approved: false })}>Reject</Button>
         </div>}
       </div>
     ))}
+
+    {payments.length > 0 && (
+      <div style={{ margin: "0 0 1rem 0" }}>
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments</h4>
+        <DataTable caption="Payments recorded for this round">
+          <thead><tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Method</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            {payments.map(p => (
+              <tr key={p.paymentId}>
+                <td>{formatDate(p.paidAt)}</td>
+                <td>{money(p.amount)}</td>
+                <td>{paymentMethodLabel(p.paymentMethod)}</td>
+                <td><StatusBadge status={p.status} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      </div>
+    )}
 
     <dl className="ui-config-grid">
       <div><dt>Status</dt><dd><StatusBadge status={memberStatus(member).status} /></dd></div>
@@ -681,7 +761,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
                 <td>{p.reason}</td>
                 <td><StatusBadge status={p.status} /></td>
                 <td>{canRecord && p.status !== "WAIVED" && Number(p.paidAmount) === 0 && (
-                  <Button type="button" variant="ghost" disabled={pending} onClick={() => void waive(p)}>Waive</Button>
+                  <Button type="button" variant="ghost" disabled={pending} onClick={() => openConfirmation({ kind: "waive", penalty: p })}>Waive</Button>
                 )}</td>
               </tr>
             ))}

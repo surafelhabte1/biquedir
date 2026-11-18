@@ -7,7 +7,8 @@ export type DrawEvent =
   | { kind: "winner"; cycleId: string; round: number; positionNumber: number; memberName: string }
   | { kind: "confirmed"; cycleId: string; round: number; positionNumber: number; memberName: string }
   | { kind: "positions-changed"; cycleId: string }
-  | { kind: "round-changed"; cycleId: string; round: number };
+  | { kind: "round-changed"; cycleId: string; round: number }
+  | { kind: "winner-dismissed"; cycleId: string; round: number };
 
 interface DrawEnvelope {
   tenantId: string;

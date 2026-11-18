@@ -366,6 +366,36 @@ export class EqubWorkspaceController {
   ) {
     return this.service.finish(fromNodeHeaders(r.headers), t, w, c);
   }
+  @Get(":workspaceId/cycles/:cycleId/reconciliation")
+  @Header("Cache-Control", "no-store")
+  reconciliation(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.reconciliation(fromNodeHeaders(r.headers), t, w, c);
+  }
+  @Post(":workspaceId/cycles/:cycleId/reconcile")
+  @Header("Cache-Control", "no-store")
+  reconcile(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.reconcile(fromNodeHeaders(r.headers), t, w, c);
+  }
+  @Post(":workspaceId/cycles/:cycleId/distribute")
+  @Header("Cache-Control", "no-store")
+  distribute(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+  ) {
+    return this.service.distribute(fromNodeHeaders(r.headers), t, w, c);
+  }
 
   // Payout endpoints
   @Get(":workspaceId/cycles/:cycleId/payouts/current")
