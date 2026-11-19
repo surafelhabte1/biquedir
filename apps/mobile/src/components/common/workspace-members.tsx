@@ -8,21 +8,29 @@ import type { MenuItemtype } from "@/src/components/common/menu";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { Search, SlidersHorizontal, UsersRound, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { WorkspaceMemberCard } from "./workspace-components";
 import { scale } from "react-native-size-matters";
 
-export type WorkspaceMemberListItem = {
+export type SearchableListItem = {
   id: string;
-  name: string;
-  details: string;
-  status: string;
+  name?: string;
+  details?: string;
+  status?: string;
   searchText?: string;
   onPress?: () => void;
 };
 
+export type WorkspaceMemberListItem = SearchableListItem;
+
 export type WorkspaceMemberStatus = "ALL" | "ACTIVE" | "INACTIVE";
+
+export type WorkspaceMemberFilterOption = {
+  value: string;
+  label: string;
+};
 
 const pageSizes = [10, 20];
 
@@ -39,12 +47,13 @@ const formatStatus = (value: string) =>
     : value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 
 const countActiveFilters = (
-  status: string,
+  filterValue: string,
+  allFilterValue: string,
   page: number,
   pageSize: number,
   defaultPageSize: number,
 ) =>
-  (status !== "ALL" ? 1 : 0) +
+  (filterValue !== allFilterValue ? 1 : 0) +
   (pageSize !== defaultPageSize ? 1 : 0) +
   (page > 1 ? 1 : 0);
 
@@ -121,38 +130,45 @@ function FieldLabel({ children }: { children: string }) {
   );
 }
 
-function MemberOptionsSheet({
-  initialStatus,
+function ListOptionsSheet({
+  initialFilterValue,
   initialPage,
   initialPageSize,
   defaultPageSize,
   totalCount,
   canPaginate,
-  statuses,
+  filterLabel,
+  filterOptions,
+  allFilterValue,
+  pageSizeLabel,
   onApply,
   onReset,
 }: {
-  initialStatus: string;
+  initialFilterValue: string;
   initialPage: number;
   initialPageSize: number;
   defaultPageSize: number;
   totalCount: number;
   canPaginate: boolean;
-  statuses: string[];
-  onApply: (status: string, page: number, pageSize: number) => void;
+  filterLabel: string;
+  filterOptions: WorkspaceMemberFilterOption[];
+  allFilterValue: string;
+  pageSizeLabel: string;
+  onApply: (filterValue: string, page: number, pageSize: number) => void;
   onReset: () => void;
 }) {
   const { colors } = useTheme();
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
   );
-  const [status, setStatus] = useState(initialStatus);
+  const [filterValue, setFilterValue] = useState(initialFilterValue);
   const [page, setPage] = useState(initialPage);
   const [pageSize, setPageSize] = useState(initialPageSize);
 
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
   const activeCount = countActiveFilters(
-    status,
+    filterValue,
+    allFilterValue,
     page,
     pageSize,
     defaultPageSize,
@@ -180,15 +196,17 @@ function MemberOptionsSheet({
 
   return (
     <View className="px-4 pb-4">
-      {/* Status */}
-      <SectionHeader title="Status" onReset={() => setStatus("ALL")} />
+      <SectionHeader
+        title={filterLabel}
+        onReset={() => setFilterValue(allFilterValue)}
+      />
       <View className="flex-row flex-wrap gap-2.5 mb-6">
-        {["ALL", ...statuses].map((value) => (
+        {filterOptions.map(({ value, label }) => (
           <FilterChip
             key={value}
-            label={formatStatus(value)}
-            selected={status === value}
-            onPress={() => setStatus(value)}
+            label={label}
+            selected={filterValue === value}
+            onPress={() => setFilterValue(value)}
           />
         ))}
       </View>
@@ -214,10 +232,10 @@ function MemberOptionsSheet({
           />
         </View>
         <View className="flex-1">
-          <FieldLabel>Members per page</FieldLabel>
+          <FieldLabel>{pageSizeLabel}</FieldLabel>
           <Select
             value={`${pageSize} per page`}
-            headerTitle="Members per page"
+            headerTitle={pageSizeLabel}
             data={pageSizeOptions}
             containerStyle={{ flex: 1, marginBottom: 0 }}
             style={{ width: "100%" }}
@@ -249,7 +267,7 @@ function MemberOptionsSheet({
           title={`Apply Filters${activeCount ? `(${activeCount})` : ""}`}
           className="flex-1 h-[52px] mb-0 rounded-xl"
           onPress={() => {
-            onApply(status, page, pageSize);
+            onApply(filterValue, page, pageSize);
             closeBottomSheet();
           }}
           labelStyle={{
@@ -266,7 +284,7 @@ function MemberOptionsSheet({
 /* Empty state                                                                */
 /* -------------------------------------------------------------------------- */
 
-function EmptyMembersState({
+function EmptyListState({
   title,
   description,
   icon = "search",
@@ -308,9 +326,50 @@ function EmptyMembersState({
 /* Screen                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export function WorkspaceMembersScreen({
-  eyebrow,
-  members,
+export type SearchableFilterListScreenProps<
+  TItem extends SearchableListItem,
+> = {
+  items: TItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
+  emptyTitle?: string;
+  emptyMessage?: string;
+  noResultsMessage?: string;
+  searchBeforeFetch?: boolean;
+  hasSearchCriteria?: boolean;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+  onSearch?: (search: string, filterValue: string) => void;
+  defaultPageSize?: number;
+  title?: string;
+  itemLabel?: string;
+  searchPlaceholder?: string;
+  searchAccessibilityLabel?: string;
+  searchPromptTitle?: string;
+  searchPromptDescription?: string;
+  searchLoadingMessage?: string;
+  filterSheetTitle?: string;
+  filterLabel?: string;
+  pageSizeLabel?: string;
+  clearSearchAccessibilityLabel?: string;
+  searchPromptIcon?: "search" | "members";
+  filterOptions?: WorkspaceMemberFilterOption[];
+  allFilterValue?: string;
+  allFilterLabel?: string;
+  initialFilterValue?: string;
+  searchTextForItem?: (item: TItem) => string;
+  matchesFilter?: (item: TItem, filterValue: string) => boolean;
+  renderItem?: (item: TItem) => ReactNode;
+};
+
+export function SearchableFilterListScreen<
+  TItem extends SearchableListItem,
+>({
+  items,
   totalCount,
   page,
   pageSize,
@@ -326,66 +385,91 @@ export function WorkspaceMembersScreen({
   onRetry,
   onSearch,
   defaultPageSize = 10,
-}: {
-  eyebrow: string;
-  members: WorkspaceMemberListItem[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-  onPageChange: (page: number) => void;
-  onPageSizeChange: (pageSize: number) => void;
-  emptyTitle?: string;
-  emptyMessage?: string;
-  noResultsMessage?: string;
-  searchBeforeFetch?: boolean;
-  hasSearchCriteria?: boolean;
-  loading?: boolean;
-  error?: string;
-  onRetry?: () => void;
-  onSearch?: (search: string, status: string) => void;
-  defaultPageSize?: number;
-}) {
+  title = "Members",
+  itemLabel = "members",
+  searchPlaceholder = "Search by name or member number",
+  searchAccessibilityLabel = "Search members",
+  searchPromptTitle = "Search the member register",
+  searchPromptDescription = "Search by member name or number, or open Filters to choose a status.",
+  searchLoadingMessage = "Searching members...",
+  filterSheetTitle = "Filter by:",
+  filterLabel = "Status",
+  pageSizeLabel = "Members per page",
+  clearSearchAccessibilityLabel = "Clear member search",
+  searchPromptIcon = "members",
+  filterOptions,
+  allFilterValue = "ALL",
+  allFilterLabel = "All",
+  initialFilterValue,
+  searchTextForItem,
+  matchesFilter,
+  renderItem,
+}: SearchableFilterListScreenProps<TItem>) {
   const { colors } = useTheme();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-
-  const statuses = useMemo(
-    () =>
-      [
-        ...(searchBeforeFetch ? ["ACTIVE", "INACTIVE"] : []),
-        ...members.map((member) => member.status.toUpperCase()),
-      ].filter((status, index, list) => list.indexOf(status) === index),
-    [members, searchBeforeFetch],
+  const [filterValue, setFilterValue] = useState(
+    initialFilterValue ?? allFilterValue,
   );
 
-  const filteredMembers = useMemo(() => {
+  const availableFilterOptions = useMemo(() => {
+    const defaultOptions = [
+      ...(searchBeforeFetch ? ["ACTIVE", "INACTIVE"] : []),
+      ...items.map((item) => item.status?.toUpperCase() ?? ""),
+    ]
+      .filter(Boolean)
+      .map((value) => ({ value, label: formatStatus(value) }));
+    const options = filterOptions ?? defaultOptions;
+    const uniqueOptions = new Map<string, WorkspaceMemberFilterOption>([
+      [allFilterValue, { value: allFilterValue, label: allFilterLabel }],
+    ]);
+    for (const option of options) {
+      if (!uniqueOptions.has(option.value)) {
+        uniqueOptions.set(option.value, option);
+      }
+    }
+    return [...uniqueOptions.values()];
+  }, [
+    allFilterLabel,
+    allFilterValue,
+    filterOptions,
+    items,
+    searchBeforeFetch,
+  ]);
+
+  const filteredItems = useMemo(() => {
     const term = appliedSearch.toLocaleLowerCase();
-    return members.filter((member) => {
+    return items.filter((item) => {
       if (
-        statusFilter !== "ALL" &&
-        member.status.toUpperCase() !== statusFilter
+        filterValue !== allFilterValue &&
+        !(matchesFilter
+          ? matchesFilter(item, filterValue)
+          : item.status?.toUpperCase() === filterValue.toUpperCase())
       ) {
         return false;
       }
       if (!term) return true;
-      const searchable = [
-        member.name,
-        member.details,
-        member.status,
-        member.searchText,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase();
-      return searchable.includes(term);
+      const searchable =
+        searchTextForItem?.(item) ??
+        [item.name, item.details, item.status, item.searchText]
+          .filter(Boolean)
+          .join(" ");
+      return searchable.toLocaleLowerCase().includes(term);
     });
-  }, [appliedSearch, members, statusFilter]);
+  }, [
+    allFilterValue,
+    appliedSearch,
+    filterValue,
+    matchesFilter,
+    items,
+    searchTextForItem,
+  ]);
 
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
   const activeFilterCount = countActiveFilters(
-    statusFilter,
+    filterValue,
+    allFilterValue,
     page,
     pageSize,
     defaultPageSize,
@@ -395,23 +479,23 @@ export function WorkspaceMembersScreen({
     const search = searchInput.trim();
     setAppliedSearch(search);
     onPageChange(1);
-    onSearch?.(search, statusFilter);
+    onSearch?.(search, filterValue);
   };
 
   const clearSearch = () => {
     setSearchInput("");
     setAppliedSearch("");
     onPageChange(1);
-    onSearch?.("", statusFilter);
+    onSearch?.("", filterValue);
   };
 
   const resetFilters = () => {
     setSearchInput("");
     setAppliedSearch("");
-    setStatusFilter("ALL");
+    setFilterValue(allFilterValue);
     onPageSizeChange(defaultPageSize);
     onPageChange(1);
-    onSearch?.("", "ALL");
+    onSearch?.("", allFilterValue);
   };
 
   const showFilterSheet = () => {
@@ -422,25 +506,28 @@ export function WorkspaceMembersScreen({
           className="text-[13px] mt-1 mb-5"
           style={{ color: colors.onSurfaceVariant }}
         >
-          Filter by:
+          {filterSheetTitle}
         </Text>
       ),
       snapPoints: ["50%"],
       children: (
-        <MemberOptionsSheet
-          initialStatus={statusFilter}
+        <ListOptionsSheet
+          initialFilterValue={filterValue}
           initialPage={page}
           initialPageSize={pageSize}
           defaultPageSize={defaultPageSize}
           totalCount={totalCount}
           canPaginate={hasSearchCriteria && pageCount > 1}
-          statuses={statuses}
-          onApply={(nextStatus, nextPage, nextPageSize) => {
-            setStatusFilter(nextStatus);
+          filterLabel={filterLabel}
+          filterOptions={availableFilterOptions}
+          allFilterValue={allFilterValue}
+          pageSizeLabel={pageSizeLabel}
+          onApply={(nextFilterValue, nextPage, nextPageSize) => {
+            setFilterValue(nextFilterValue);
             setAppliedSearch(searchInput.trim());
             onPageSizeChange(nextPageSize);
             onPageChange(nextPage);
-            onSearch?.(searchInput.trim(), nextStatus);
+            onSearch?.(searchInput.trim(), nextFilterValue);
           }}
           onReset={resetFilters}
         />
@@ -463,14 +550,14 @@ export function WorkspaceMembersScreen({
           onChangeText={setSearchInput}
           onSubmitEditing={submitSearch}
           returnKeyType="search"
-          accessibilityLabel="Search members"
-          placeholder="Search by name or member number"
+          accessibilityLabel={searchAccessibilityLabel}
+          placeholder={searchPlaceholder}
           right={
             searchInput
               ? () => (
                   <TouchableOpacity
                     accessibilityRole="button"
-                    accessibilityLabel="Clear member search"
+                    accessibilityLabel={clearSearchAccessibilityLabel}
                     onPress={clearSearch}
                   >
                     <X size={18} color={colors.onSurfaceVariant} />
@@ -495,7 +582,7 @@ export function WorkspaceMembersScreen({
               className="text-lg leading-6"
               style={[font.medium, { color: colors.primary }]}
             >
-              Members
+              {title}
             </Text>
             {!showInitialPrompt && !loading && !error ? (
               <Text
@@ -503,13 +590,13 @@ export function WorkspaceMembersScreen({
                 className="text-[11px]"
                 style={{ color: colors.onSurfaceVariant }}
               >
-                {filteredMembers.length} shown · {totalCount} total
+                {filteredItems.length} shown · {totalCount} total {itemLabel}
               </Text>
             ) : null}
           </View>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Open member filters and pagination"
+            accessibilityLabel={`Open ${itemLabel} filters and pagination`}
             onPress={showFilterSheet}
             className="w-10 h-10 items-center justify-center"
           >
@@ -534,10 +621,10 @@ export function WorkspaceMembersScreen({
 
       <View className="flex-1">
         {showInitialPrompt ? (
-          <EmptyMembersState
-            icon="members"
-            title="Search the member register"
-            description="Search by member name or number, or open Filters to choose a status."
+          <EmptyListState
+            icon={searchPromptIcon}
+            title={searchPromptTitle}
+            description={searchPromptDescription}
           />
         ) : loading ? (
           <View className="flex-1 items-center justify-center p-6 gap-3">
@@ -547,13 +634,13 @@ export function WorkspaceMembersScreen({
               className="text-xs leading-[18px] text-center"
               style={{ color: colors.onSurfaceVariant }}
             >
-              Searching members...
+              {searchLoadingMessage}
             </Text>
           </View>
         ) : error ? (
           <View className="flex-1 items-center justify-center p-6 gap-3">
-            <EmptyMembersState
-              title="Members unavailable"
+            <EmptyListState
+              title={`${title} unavailable`}
               description={error}
             />
             {onRetry ? (
@@ -569,18 +656,24 @@ export function WorkspaceMembersScreen({
           </View>
         ) : (
           <FlatList
-            data={filteredMembers}
-            renderItem={({ item }) => (
-              <WorkspaceMemberCard
-                name={item.name}
-                details={item.details}
-                status={item.status}
-                onPress={item.onPress}
-              />
-            )}
+            data={filteredItems}
+            renderItem={({ item }) =>
+              renderItem ? (
+                renderItem(item)
+              ) : (
+                <WorkspaceMemberCard
+                  name={item.name ?? ""}
+                  details={item.details ?? ""}
+                  status={item.status ?? ""}
+                  onPress={item.onPress}
+                />
+              )
+            }
             keyExtractor={(member) => member.id}
             emptyDataTitle={
-              totalCount || appliedSearch || statusFilter !== "ALL"
+              totalCount ||
+              appliedSearch ||
+              filterValue !== allFilterValue
                 ? noResultsMessage
                 : `${emptyTitle}. ${emptyMessage}`
             }
@@ -595,4 +688,18 @@ export function WorkspaceMembersScreen({
       </View>
     </View>
   );
+}
+
+type WorkspaceMembersScreenProps = Omit<
+  SearchableFilterListScreenProps<WorkspaceMemberListItem>,
+  "items"
+> & {
+  members: WorkspaceMemberListItem[];
+};
+
+export function WorkspaceMembersScreen({
+  members,
+  ...props
+}: WorkspaceMembersScreenProps) {
+  return <SearchableFilterListScreen {...props} items={members} />;
 }

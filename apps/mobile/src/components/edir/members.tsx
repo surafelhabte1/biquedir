@@ -1,5 +1,5 @@
 import {
-  WorkspaceMembersScreen,
+  SearchableFilterListScreen,
   type WorkspaceMemberListItem,
 } from "@/src/components/common/workspace-members";
 import type { Membership } from "../../../../../packages/contracts/src/edir";
@@ -100,9 +100,8 @@ export function Members({
   }
 
   return (
-    <WorkspaceMembersScreen
-      eyebrow="EDIR / MEMBERS"
-      members={members}
+    <SearchableFilterListScreen
+      items={members}
       totalCount={query.data?.totalCount ?? members.length}
       page={page}
       pageSize={pageSize}
@@ -120,6 +119,15 @@ export function Members({
           : undefined
       }
       onRetry={() => void query.refetch()}
+      title="Members"
+      itemLabel="members"
+      searchPlaceholder="Search by member name or number"
+      searchAccessibilityLabel="Search EDIR members"
+      filterLabel="Membership status"
+      filterOptions={[
+        { value: "ACTIVE", label: "Active" },
+        { value: "INACTIVE", label: "Inactive" },
+      ]}
       onSearch={(search: string, status: string) => {
         const normalizedSearch = search.trim();
         const normalizedStatus =

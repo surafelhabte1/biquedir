@@ -1,5 +1,5 @@
 import Button, { buttonMode } from "@/src/components/ui/button";
-import { WorkspaceMembersScreen } from "@/src/components/common/workspace-members";
+import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import type {
   EqubCycle,
   EqubParticipation,
@@ -104,9 +104,8 @@ export function Members({
   }
 
   return (
-    <WorkspaceMembersScreen
-      eyebrow="EQUB / MEMBERS"
-      members={participantRows.map(mapParticipant)}
+    <SearchableFilterListScreen
+      items={participantRows.map(mapParticipant)}
       totalCount={query.data?.totalItems ?? 0}
       page={page}
       pageSize={pageSize}
@@ -116,6 +115,16 @@ export function Members({
         setPage(1);
       }}
       defaultPageSize={10}
+      title="Members"
+      itemLabel="members"
+      pageSizeLabel="Participants per page"
+      searchPlaceholder="Search by name, phone, or position"
+      searchAccessibilityLabel="Search Equb members"
+      filterLabel="Participation status"
+      filterOptions={participantRows.map((member) => ({
+        value: member.currentStatus.toUpperCase(),
+        label: formatStatus(member.currentStatus),
+      }))}
       emptyTitle="No members yet"
       emptyMessage="No members have joined this cycle yet."
     />
