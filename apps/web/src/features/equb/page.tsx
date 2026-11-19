@@ -25,11 +25,11 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
   const selectedCycle = typeof equb === "string" && typeof cycle === "string"
     ? await readEqubCyclePeriod(cookie, result.value.tenantId, equb, cycle)
     : null;
-  let resolvedView: EqubView = view;
+  const resolvedView: EqubView = view;
   if (result.value.audience === "MEMBER") {
-    const memberViews: EqubView[] = ["overview", "savings", "draw", "rules"];
+    // Members use the same cycle-scoped views as officers, limited to what they may read.
+    const memberViews: EqubView[] = ["overview", "cycles", "savings", "draw", "rules"];
     if (!memberViews.includes(view)) redirect(productPath(result.value.tenantId, "EQUB"));
-    if (view === "overview") resolvedView = "savings";
   }
   return <ContextLanding title="EQUB" tenantName={result.value.workspaceName ?? result.value.tenantName} tenantId={result.value.tenantId}
     workspaceId={result.value.workspaceId ?? requestedWorkspaceId} cycleId={typeof cycle === "string" ? cycle : undefined}
@@ -37,6 +37,7 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
     cycleStatus={cycleStatus === "finished" ? "finished" : "active"}
     equbView={resolvedView}
     audience={result.value.audience} tenantRole={result.value.role}
+    memberUserId={result.value.audience === "MEMBER" ? result.value.userId : undefined}
     />;
 
 }

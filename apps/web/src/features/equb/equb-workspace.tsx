@@ -321,8 +321,11 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       {view === "configuration" && <EqubSettingsPage
         path={`${base}/${selected.equbWorkspaceId}`}
         workspace={selected}
+        cycleStatus={cycle?.lifecycleStatus}
+        cycleId={cycle?.equbCycleId}
         canEdit={canConfigure}
         onWorkspaceUpdated={setSelected}
+        onActivated={() => void load()}
       />}
       {view === "expenses" && (cycle ? (
         <CycleExpenses

@@ -382,6 +382,24 @@ export class MemberPortalService {
           },
         });
 
+        // Penalties charged to this position, net of anything already paid against them.
+        const penaltyTotals = await tx.$queryRaw<Array<{ charged: string; paid: string }>>`
+          SELECT COALESCE(sum(sp.amount), 0)::text AS charged,
+            COALESCE(sum(paid.total), 0)::text AS paid
+          FROM equb.saving_penalty sp
+          LEFT JOIN LATERAL (
+            SELECT sum(a.allocated_amount) AS total
+            FROM finance.payment_allocation a
+            JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+            WHERE a.tenant_id = sp.tenant_id AND a.obligation_identity_id = sp.obligation_identity_id
+              AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+          ) paid ON true
+          WHERE sp.tenant_id = ${tenantId}::uuid
+            AND sp.cycle_participation_id = ${participation.cycleParticipationId}::uuid
+            AND sp.status <> 'WAIVED'`;
+        const penaltyCharged = new Prisma.Decimal(penaltyTotals[0]?.charged ?? 0);
+        const penaltyPaid = new Prisma.Decimal(penaltyTotals[0]?.paid ?? 0);
+
         const expected = rounds.reduce((total, row) => total.plus(row.expectedAmount), new Prisma.Decimal(0));
         const paid = rounds.reduce((total, row) => total.plus(row.paidAmount), new Prisma.Decimal(0));
         cycles.push({
@@ -399,6 +417,9 @@ export class MemberPortalService {
           expectedAmount: expected.toString(),
           paidAmount: paid.toString(),
           outstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), expected.minus(paid)).toString(),
+          penaltyChargedAmount: penaltyCharged.toString(),
+          penaltyPaidAmount: penaltyPaid.toString(),
+          penaltyOutstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), penaltyCharged.minus(penaltyPaid)).toString(),
           rounds,
           requests: requests.map((row) => ({
             requestId: row.requestId,
@@ -452,17 +473,34 @@ export class MemberPortalService {
         throw new ConflictException("This cycle is not accepting savings right now.");
 
       const obligationIds = value.allocations.map((entry) => entry.obligationId);
-      const obligations = await tx.equbContributionScheduleItem.findMany({
-        where: {
-          tenantId, equbCycleId: value.cycleId,
-          cycleParticipationId: participation.cycleParticipationId,
-          equbObligationId: { in: obligationIds },
-          status: { notIn: ["CANCELLED", "VOID"] },
-        },
-        select: { equbObligationId: true, obligationIdentityId: true, amount: true, dueSessionNo: true },
-      });
+      // An allocation target is either a saving round or a penalty, so a member can
+      // report both on one payment, exactly as an officer records them together.
+      const [roundRows, penaltyRows] = await Promise.all([
+        tx.equbContributionScheduleItem.findMany({
+          where: {
+            tenantId, equbCycleId: value.cycleId,
+            cycleParticipationId: participation.cycleParticipationId,
+            equbObligationId: { in: obligationIds },
+            status: { notIn: ["CANCELLED", "VOID"] },
+          },
+          select: { equbObligationId: true, obligationIdentityId: true, amount: true, dueSessionNo: true },
+        }),
+        tx.equbSavingPenalty.findMany({
+          where: {
+            tenantId, equbCycleId: value.cycleId,
+            cycleParticipationId: participation.cycleParticipationId,
+            savingPenaltyId: { in: obligationIds },
+            status: { notIn: ["WAIVED"] },
+          },
+          select: { savingPenaltyId: true, obligationIdentityId: true, amount: true, roundRef: { select: { dueSessionNo: true } } },
+        }),
+      ]);
+      const obligations = [
+        ...roundRows.map((row) => ({ kind: "ROUND" as const, targetId: row.equbObligationId, obligationIdentityId: row.obligationIdentityId, amount: row.amount, roundNo: row.dueSessionNo })),
+        ...penaltyRows.map((row) => ({ kind: "PENALTY" as const, targetId: row.savingPenaltyId, obligationIdentityId: row.obligationIdentityId, amount: row.amount, roundNo: row.roundRef?.dueSessionNo ?? null })),
+      ];
       if (obligations.length !== obligationIds.length)
-        throw new BadRequestException("One or more selected rounds are not yours.");
+        throw new BadRequestException("One or more selected items are not yours.");
 
       // Count money already recorded and already pending, so a member cannot double-submit.
       const pending = await tx.equbSavingPaymentRequest.findMany({
@@ -492,19 +530,21 @@ export class MemberPortalService {
 
       let total = new Prisma.Decimal(0);
       const allocations = value.allocations.map((allocation) => {
-        const obligation = obligations.find((row) => row.equbObligationId === allocation.obligationId)!;
+        const obligation = obligations.find((row) => row.targetId === allocation.obligationId)!;
+        const label = obligation.kind === "PENALTY" ? "This penalty" : `Round ${obligation.roundNo ?? "?"}`;
         const amount = new Prisma.Decimal(allocation.amount);
         const remaining = new Prisma.Decimal(obligation.amount)
           .minus(recordedByIdentity.get(obligation.obligationIdentityId) ?? 0)
-          .minus(pendingByObligation.get(obligation.equbObligationId) ?? 0);
+          .minus(pendingByObligation.get(obligation.targetId) ?? 0);
         if (remaining.lessThanOrEqualTo(0))
-          throw new ConflictException(`Round ${obligation.dueSessionNo ?? "?"} is already covered.`);
+          throw new ConflictException(`${label} is already covered.`);
         if (amount.greaterThan(remaining))
-          throw new ConflictException(
-            `Round ${obligation.dueSessionNo ?? "?"} only has ${remaining.toString()} left to pay.`,
-          );
+          throw new ConflictException(`${label} only has ${remaining.toString()} left to pay.`);
+        // A penalty is settled in full or not at all; it is never part paid.
+        if (obligation.kind === "PENALTY" && !amount.equals(remaining))
+          throw new ConflictException(`A penalty must be paid in full, which is ${remaining.toString()}.`);
         total = total.plus(amount);
-        return { obligationId: allocation.obligationId, amount: allocation.amount, roundNo: obligation.dueSessionNo };
+        return { obligationId: allocation.obligationId, amount: allocation.amount, roundNo: obligation.roundNo };
       });
 
       const request = await tx.equbSavingPaymentRequest.create({
