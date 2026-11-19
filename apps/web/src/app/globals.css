@@ -2076,6 +2076,22 @@ a { color: var(--ui-primary); }
   align-items: center;
   flex: 0 0 auto;
   margin-left: auto;
+  gap: 16px;
+}
+.equb-financial-total {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 16px;
+  border-right: 1px solid var(--ui-border, #d9e1e8);
+  white-space: nowrap;
+  line-height: 1.25;
+}
+.equb-financial-total > .ui-muted {
+  font-size: 0.75rem;
+}
+.equb-financial-total > strong {
+  font-size: 0.95rem;
 }
 .ui-directory-search {
   position: relative;
@@ -2863,22 +2879,6 @@ a { color: var(--ui-primary); }
   .card-grid, .workspace-charts { grid-template-columns: 1fr; }
 }
 
-/* ---- Reusable back link (top-left drill-in navigation) ---- */
-.ui-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: var(--ui-space-4);
-  padding: 4px 4px 4px 0;
-  font-size: var(--ui-text-sm);
-  font-weight: 600;
-  color: var(--ui-muted);
-  text-decoration: none;
-  transition: color 150ms ease;
-}
-.ui-back-link:hover { color: var(--ui-primary); }
-.ui-back-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
 /* ---- Workspace landing section heading ---- */
 .workspace-section-title {
   margin: 0 0 var(--ui-space-4);
@@ -3363,6 +3363,29 @@ a { color: var(--ui-primary); }
 }
 .draw-winner-name { font-size: 1.15rem; }
 .draw-winner-round { font-size: 0.85rem; color: var(--ui-muted, #6b7280); }
+
+/* Celebratory reveal shared by officer and member. */
+.draw-winner--reveal {
+  gap: 0.5rem;
+  padding: 1.75rem 1.25rem;
+  border-radius: 0.75rem;
+  background: radial-gradient(120% 120% at 50% 0%, rgba(8,126,164,0.12), transparent 70%);
+}
+.draw-winner-badge {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ui-primary, #087ea4);
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--ui-selected, #e0f2fe);
+}
+.draw-winner--reveal .draw-winner-position {
+  width: 4.25rem; height: 4.25rem; font-size: 1.9rem;
+  box-shadow: 0 0 0 6px rgba(8,126,164,0.14);
+}
+.draw-winner--reveal .draw-winner-name { font-size: 1.5rem; font-weight: 700; text-align: center; }
 @keyframes draw-reveal {
   0% { transform: scale(0.86); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
@@ -3370,6 +3393,22 @@ a { color: var(--ui-primary); }
 @media (prefers-reduced-motion: reduce) {
   .draw-winner { animation: none; }
 }
+
+/* Settled winner shown inline on an already-drawn round. */
+.draw-settled {
+  display: flex; align-items: center; gap: 0.75rem;
+  margin: 0.5rem 0; padding: 0.7rem 0.85rem;
+  border: 1px solid var(--ui-border, #e5e7eb); border-radius: 0.6rem;
+  background: var(--ui-surface-muted, #f9fafb);
+}
+.draw-settled-pos {
+  display: grid; place-items: center; flex: 0 0 auto;
+  width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  background: var(--ui-primary, #087ea4); color: #fff; font-weight: 700;
+}
+.draw-settled-body { display: flex; flex-direction: column; min-width: 0; }
+.draw-settled-name { font-weight: 600; }
+.draw-settled-meta { font-size: 0.8rem; color: var(--ui-muted, #6b7280); }
 
 /* Mobile: stack vertically */
 @media (max-width: 720px) {

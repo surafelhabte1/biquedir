@@ -14,7 +14,7 @@ import {
   type TenantTransaction,
 } from "@biquedir/database";
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
-import { OFFICER_ROLES, setOfficerRole } from "../../platform/roles/officer-roles.js";
+import { OFFICER_ROLES, setOfficerRole, ensureEqubMemberWorkspaceAccess } from "../../platform/roles/officer-roles.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
   currentEqubFinancialAmountSettings,
@@ -33,6 +33,8 @@ import { seedWorkspaceFirstCycle } from "./seed-cycle.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
 export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
+/** Expense category used to book the net income paid out to members at close. */
+const MEMBER_DISTRIBUTION_CATEGORY = "MEMBER_DISTRIBUTION";
 
 type ParticipantPositionRow = {
   cycleParticipationId: string;
@@ -496,7 +498,7 @@ export class EqubWorkspaceService {
         );
         // A workspace is never empty: it opens with one draft cycle for the officer
         // to set up. Any saving config already captured on the profile seeds it.
-        const firstCycleId = await seedWorkspaceFirstCycle(tx, tenant, row.equbWorkspaceId, value.profile);
+        const firstCycleId = await seedWorkspaceFirstCycle(tx, tenant, row.equbWorkspaceId, value.profile, actor);
         await this.audit(tx, tenant, actor, "EQUB_CYCLE", firstCycleId, "EQUB_CYCLE_CREATED", { workspaceId: row.equbWorkspaceId, versionNo: 1, firstCycle: true });
         return this.workspace(row);
       },
@@ -745,7 +747,7 @@ export class EqubWorkspaceService {
       workspaceId,
       async (tx, tenant) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-        const [counts, contributions, payouts, expenses, income, reconciliation, events] = await Promise.all([
+        const [counts, contributions, payouts, roundProgress, expenses, income, reconciliation] = await Promise.all([
           tx.$queryRaw<Array<{ people: number; positions: number }>>`
             SELECT count(DISTINCT user_id)::int AS people, count(*)::int AS positions
             FROM equb.cycle_participation
@@ -769,24 +771,55 @@ export class EqubWorkspaceService {
               count(*) FILTER (WHERE due_date < CURRENT_DATE AND collected < amount)::int AS missed
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
-            WITH payout_totals AS (
-              SELECT 
-                a.authorization_id, 
-                p.amount as authorized_amount,
-                CASE WHEN f.fulfilled THEN p.amount ELSE 0 END as fulfilled
-              FROM equb.payout_authorization a
-              JOIN equb.payout p ON p.payout_id = a.payout_id AND p.tenant_id = a.tenant_id
-              LEFT JOIN equb.payout_fulfillment f ON f.payout_id = a.payout_id AND f.tenant_id = a.tenant_id
-              WHERE a.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
-                AND p.status NOT IN ('REVERSED','CANCELLED','VOID')
+            WITH payout_rows AS (
+              SELECT p.amount, p.status,
+                COALESCE(bool_or(f.fulfilled), false) AS fulfilled,
+                COALESCE(sum(f.amount) FILTER (WHERE f.fulfilled), 0) AS fulfilled_amount
+              FROM equb.payout p
+              LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
+              GROUP BY p.payout_id, p.amount, p.status
             )
-            SELECT count(*)::int AS "authorizedCount", count(*) FILTER (WHERE fulfilled > 0)::int AS "fulfilledCount",
-              COALESCE(sum(authorized_amount),0)::text AS "authorizedAmount", COALESCE(sum(fulfilled),0)::text AS "fulfilledAmount"
-            FROM payout_totals`,
+            SELECT
+              count(*) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED'))::int AS "authorizedCount",
+              count(*) FILTER (WHERE fulfilled)::int AS "fulfilledCount",
+              COALESCE(sum(amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
+              COALESCE(sum(fulfilled_amount),0)::text AS "fulfilledAmount"
+            FROM payout_rows`,
+          tx.$queryRaw<Array<{ total: number; awaitingSignature: number; finished: number }>>`
+            WITH round_limit AS (
+              SELECT count(*)::int AS total
+              FROM equb.cycle_participation
+              WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+                AND current_status = 'ACTIVE'
+            ), payout_rounds AS (
+              SELECT p.period, p.status,
+                count(ps.payout_signature_id) FILTER (WHERE ps.signatory_user_id IS NOT NULL)::int AS assigned_signatures,
+                count(ps.payout_signature_id) FILTER (WHERE ps.signatory_user_id IS NOT NULL AND ps.signed_at IS NOT NULL)::int AS signed_signatures
+              FROM equb.payout p
+              LEFT JOIN equb.payout_signature ps
+                ON ps.tenant_id = p.tenant_id AND ps.payout_id = p.payout_id
+              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
+                AND p.period <= (SELECT total FROM round_limit)
+              GROUP BY p.period, p.status
+            )
+            SELECT rl.total,
+              count(*) FILTER (WHERE rounds.status = 'FULFILLED')::int AS finished,
+              count(*) FILTER (
+                WHERE rounds.status NOT IN ('FULFILLED', 'REJECTED', 'VOID', 'CANCELLED', 'REVERSED')
+                  AND (
+                    rounds.assigned_signatures > rounds.signed_signatures
+                    OR (rounds.status = 'AUTHORIZED' AND rounds.assigned_signatures = 0)
+                  )
+              )::int AS "awaitingSignature"
+            FROM round_limit rl
+            LEFT JOIN payout_rounds rounds ON true
+            GROUP BY rl.total`,
           tx.$queryRaw<Array<{ count: number; amount: string }>>`
             SELECT count(*)::int AS count, COALESCE(sum(amount),0)::text AS amount
             FROM equb.cycle_expense
-            WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND status = 'RECORDED'`,
+            WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND status = 'RECORDED'
+              AND category <> ${MEMBER_DISTRIBUTION_CATEGORY}`,
           tx.$queryRaw<Array<{ count: number; amount: string }>>`
             SELECT count(*)::int AS count, COALESCE(sum(amount),0)::text AS amount
             FROM equb.cycle_income
@@ -796,29 +829,33 @@ export class EqubWorkspaceService {
             orderBy: { createdAt: "desc" },
             select: { status: true, discrepancyAmount: true },
           }),
-          tx.auditAuditEvent.findMany({
-            where: { tenantId: tenant, domain: { in: ["EQUB", "FINANCE"] }, OR: [
-              { resourceId: cycleId },
-              { contextJson: { path: ["cycleId"], equals: cycleId } },
-            ] },
-            orderBy: { occurredAt: "desc" }, take: 8,
-            select: { action: true, occurredAt: true, resourceType: true },
-          }),
         ]);
         const contribution = contributions[0];
         const payout = payouts[0];
         const expense = expenses[0];
         const incomeRow = income[0];
+        const progress = roundProgress[0];
+        const totalRounds = progress?.total ?? counts[0]?.positions ?? 0;
+        const finishedRounds = Math.min(totalRounds, progress?.finished ?? 0);
+        const awaitingSignatureRounds = Math.min(
+          Math.max(0, totalRounds - finishedRounds),
+          progress?.awaitingSignature ?? 0,
+        );
         const currency = cycle.snapshot.rules.currency;
         return {
           cycle,
           participants: counts[0] ?? { people: 0, positions: 0 },
           contributions: { expectedAmount: contribution?.expected ?? "0", collectedAmount: contribution?.collected ?? "0", outstandingAmount: contribution?.outstanding ?? "0", missedCount: contribution?.missed ?? 0, currency },
           payouts: { authorizedCount: payout?.authorizedCount ?? 0, fulfilledCount: payout?.fulfilledCount ?? 0, authorizedAmount: payout?.authorizedAmount ?? "0", fulfilledAmount: payout?.fulfilledAmount ?? "0", currency },
+          roundProgress: {
+            total: totalRounds,
+            awaitingSignature: awaitingSignatureRounds,
+            finished: finishedRounds,
+            remaining: Math.max(0, totalRounds - finishedRounds - awaitingSignatureRounds),
+          },
           expenses: { count: expense?.count ?? 0, amount: expense?.amount ?? "0", currency },
           income: { count: incomeRow?.count ?? 0, amount: incomeRow?.amount ?? "0", currency },
           reconciliation: reconciliation ? { latestStatus: reconciliation.status, discrepancyAmount: reconciliation.discrepancyAmount?.toString() } : {},
-          recentActivities: events.map(event => ({ action: event.action, occurredAt: event.occurredAt.toISOString(), resourceType: event.resourceType ?? undefined })),
         };
       },
     );
@@ -829,7 +866,7 @@ export class EqubWorkspaceService {
    * closing flow and the server-side guard in {@link finish}.
    */
   private async closeoutState(tx: TenantTransaction, tenant: string, cycleId: string, currency: string) {
-    const [positions, drawn, paid, outstanding] = await Promise.all([
+    const [positions, drawn, paid, outstanding, reconciliation, totals] = await Promise.all([
       tx.$queryRaw<Array<{ count: number }>>`
         SELECT count(*)::int AS count FROM equb.cycle_participation
         WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND current_status = 'ACTIVE'`,
@@ -856,6 +893,12 @@ export class EqubWorkspaceService {
           GROUP BY s.equb_obligation_id, s.amount
         )
         SELECT COALESCE(sum(GREATEST(amount - collected, 0)),0)::text AS outstanding FROM obligations`,
+      tx.equbCycleReconciliation.findFirst({
+        where: { tenantId: tenant, equbCycleId: cycleId },
+        orderBy: { createdAt: "desc" },
+        select: { status: true, discrepancyAmount: true },
+      }),
+      this.financialTotals(tx, tenant, cycleId),
     ]);
     const roundsTotal = positions[0]?.count ?? 0;
     const roundsDrawn = drawn[0]?.count ?? 0;
@@ -864,17 +907,307 @@ export class EqubWorkspaceService {
     const drawDone = roundsTotal > 0 && roundsDrawn >= roundsTotal;
     const payoutDone = drawDone && roundsPaid >= roundsTotal;
     const contributionsDone = Number(outstandingAmount) <= 0;
-    const nextStep = !drawDone ? "draw" as const : !payoutDone ? "payout" as const : !contributionsDone ? "contributions" as const : null;
+    // Reconciliation and distribution are the final steps: they only open once the
+    // rounds are drawn, paid and settled. Reconciliation must balance; any positive
+    // net income must be paid out before the cycle can close.
+    const operationsComplete = roundsTotal > 0 && drawDone && payoutDone && contributionsDone;
+    const reconciled = reconciliation?.status === "BALANCED";
+    const netIncome = Number(totals.totals.income) - Number(totals.totals.expenses);
+    const distributeDone = netIncome <= 0 || Number(totals.totals.distributed) > 0;
+    const nextStep = !drawDone ? "draw" as const
+      : !payoutDone ? "payout" as const
+      : !contributionsDone ? "contributions" as const
+      : !reconciled ? "reconcile" as const
+      : !distributeDone ? "distribute" as const
+      : null;
     return {
       roundsTotal, roundsDrawn, roundsPaid, outstandingAmount, currency,
       steps: {
         draw: { done: drawDone, remaining: Math.max(0, roundsTotal - roundsDrawn) },
         payout: { done: payoutDone, remaining: Math.max(0, roundsTotal - roundsPaid) },
         contributions: { done: contributionsDone, outstandingAmount },
+        reconcile: { done: reconciled, discrepancyAmount: reconciliation?.discrepancyAmount?.toString() ?? "0" },
+        distribute: { done: distributeDone, netIncome: netIncome.toFixed(2) },
       },
       nextStep,
-      canFinish: roundsTotal > 0 && drawDone && payoutDone && contributionsDone,
+      canFinish: operationsComplete && reconciled && distributeDone,
     };
+  }
+  /**
+   * Totals for the reconciliation. The pot invariant is that every birr collected
+   * from members is paid back out, so `expectedTotal` is the contributions collected
+   * and `recordedTotal` is the payouts fulfilled; income and expenses are reported
+   * as supporting figures. No refunds are computed for members who leave early.
+   */
+  private async financialTotals(tx: TenantTransaction, tenant: string, cycleId: string) {
+    const [contrib, payout, expense, income] = await Promise.all([
+      tx.$queryRaw<Array<{ collected: string }>>`
+        WITH obligations AS (
+          SELECT s.amount,
+            COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
+          FROM equb.contribution_schedule_item s
+          JOIN finance.obligation_identity i ON i.obligation_identity_id = s.obligation_identity_id AND i.tenant_id = s.tenant_id
+          LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = i.obligation_identity_id AND a.tenant_id = s.tenant_id
+          LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = s.tenant_id
+          WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
+            AND s.status NOT IN ('CANCELLED','VOID')
+          GROUP BY s.equb_obligation_id, s.amount
+        )
+        SELECT COALESCE(sum(LEAST(collected, amount)),0)::text AS collected FROM obligations`,
+      tx.$queryRaw<Array<{ fulfilled: string }>>`
+        SELECT COALESCE(sum(f.amount), 0)::text AS fulfilled
+        FROM equb.payout p
+        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid`,
+      tx.$queryRaw<Array<{ expenses: string; distributed: string }>>`
+        SELECT
+          COALESCE(sum(amount) FILTER (WHERE category <> ${MEMBER_DISTRIBUTION_CATEGORY}), 0)::text AS expenses,
+          COALESCE(sum(amount) FILTER (WHERE category = ${MEMBER_DISTRIBUTION_CATEGORY}), 0)::text AS distributed
+        FROM equb.cycle_expense
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND status = 'RECORDED'`,
+      tx.$queryRaw<Array<{ amount: string }>>`
+        SELECT COALESCE(sum(amount),0)::text AS amount
+        FROM equb.cycle_income
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid`,
+    ]);
+    const collectedContributions = contrib[0]?.collected ?? "0";
+    const payoutsFulfilled = payout[0]?.fulfilled ?? "0";
+    const expenses = expense[0]?.expenses ?? "0";
+    const distributed = expense[0]?.distributed ?? "0";
+    const incomeAmount = income[0]?.amount ?? "0";
+    const expectedTotal = Number(collectedContributions).toFixed(2);
+    const recordedTotal = Number(payoutsFulfilled).toFixed(2);
+    const discrepancyAmount = (Number(expectedTotal) - Number(recordedTotal)).toFixed(2);
+    return {
+      totals: { collectedContributions, payoutsFulfilled, income: incomeAmount, expenses, distributed },
+      expectedTotal, recordedTotal, discrepancyAmount,
+    };
+  }
+  /**
+   * Per-member standing for the reconciliation list: contributions paid in,
+   * payouts received back, and the amount still owed. Ordered by position.
+   */
+  private async reconciliationMembers(tx: TenantTransaction, tenant: string, cycleId: string) {
+    const rows = await tx.$queryRaw<Array<{
+      cycleParticipationId: string; participationNo: number; personName: string | null;
+      paidAmount: string; returnedAmount: string; outstandingAmount: string;
+    }>>`
+      SELECT cp.cycle_participation_id AS "cycleParticipationId",
+        cp.participation_no AS "participationNo",
+        concat_ws(' ', u.given_name, u.father_name, u.grandfather_name) AS "personName",
+        COALESCE(saved.amount, 0)::text AS "paidAmount",
+        COALESCE(ret.amount, 0)::text AS "returnedAmount",
+        GREATEST(COALESCE(expected.amount, 0) - COALESCE(paid.amount, 0), 0)::text AS "outstandingAmount"
+      FROM equb.cycle_participation cp
+      JOIN platform.user_account u ON u.user_id = cp.user_id
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(sum(si.amount), 0) AS amount
+        FROM equb.contribution_schedule_item si
+        WHERE si.tenant_id = cp.tenant_id AND si.equb_cycle_id = cp.equb_cycle_id
+          AND si.cycle_participation_id = cp.cycle_participation_id
+          AND si.status NOT IN ('CANCELLED','VOID')
+      ) expected ON true
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(sum(LEAST(rec.recorded, rec.amount)), 0) AS amount
+        FROM (
+          SELECT si.amount,
+            COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS recorded
+          FROM equb.contribution_schedule_item si
+          LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = si.obligation_identity_id AND a.tenant_id = si.tenant_id
+          LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = si.tenant_id
+          WHERE si.tenant_id = cp.tenant_id AND si.equb_cycle_id = cp.equb_cycle_id
+            AND si.cycle_participation_id = cp.cycle_participation_id
+            AND si.status NOT IN ('CANCELLED','VOID')
+          GROUP BY si.equb_obligation_id, si.amount
+        ) rec
+      ) paid ON true
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS amount
+        FROM equb.contribution_schedule_item si
+        LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = si.obligation_identity_id AND a.tenant_id = si.tenant_id
+        LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = si.tenant_id
+        WHERE si.tenant_id = cp.tenant_id AND si.equb_cycle_id = cp.equb_cycle_id
+          AND si.cycle_participation_id = cp.cycle_participation_id
+          AND si.status NOT IN ('CANCELLED','VOID')
+      ) saved ON true
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(sum(f.amount), 0) AS amount
+        FROM equb.payout p
+        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        WHERE p.tenant_id = cp.tenant_id AND p.equb_cycle_id = cp.equb_cycle_id
+          AND p.winner_position = cp.participation_no
+      ) ret ON true
+      WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
+        AND cp.current_status = 'ACTIVE'
+      ORDER BY cp.participation_no ASC`;
+    return rows.map((row) => ({
+      cycleParticipationId: row.cycleParticipationId,
+      participationNo: row.participationNo,
+      personName: row.personName ?? undefined,
+      paidAmount: row.paidAmount,
+      returnedAmount: row.returnedAmount,
+      outstandingAmount: row.outstandingAmount,
+    }));
+  }
+  /**
+   * Splits a net-income total (in minor units) equally across `count` members.
+   * The remainder is handed to the earliest positions so the shares sum exactly
+   * to the total — no birr is lost to rounding.
+   */
+  private splitEqually(totalMinor: number, count: number): number[] {
+    if (count <= 0 || totalMinor <= 0) return new Array(Math.max(0, count)).fill(0);
+    const base = Math.floor(totalMinor / count);
+    let remainder = totalMinor - base * count;
+    return Array.from({ length: count }, () => {
+      const extra = remainder > 0 ? 1 : 0;
+      if (remainder > 0) remainder -= 1;
+      return base + extra;
+    });
+  }
+  /**
+   * Builds the reconciliation-and-close view: pot totals, per-member standing and
+   * net-income shares, and whether the cycle is reconciled and distributed. Shared
+   * by the read, the reconcile write and the distribute write.
+   */
+  private async reconciliationView(tx: TenantTransaction, tenant: string, workspaceId: string, cycle: Awaited<ReturnType<typeof this.cycle>>) {
+    const cycleId = cycle.equbCycleId;
+    const currency = cycle.snapshot.rules.currency;
+    const [totals, state, members, latest] = await Promise.all([
+      this.financialTotals(tx, tenant, cycleId),
+      this.closeoutState(tx, tenant, cycleId, currency),
+      this.reconciliationMembers(tx, tenant, cycleId),
+      tx.equbCycleReconciliation.findFirst({
+        where: { tenantId: tenant, equbCycleId: cycleId },
+        orderBy: { createdAt: "desc" },
+        select: { status: true, expectedTotal: true, recordedTotal: true, discrepancyAmount: true, closedAt: true, createdAt: true },
+      }),
+    ]);
+    // Net income is the surplus (income less operating expenses). Distributing it is
+    // booked as a MEMBER_DISTRIBUTION expense, tracked separately from operating expenses.
+    const netIncome = Number(totals.totals.income) - Number(totals.totals.expenses);
+    const netIncomeStr = netIncome.toFixed(2);
+    const distributedAmount = Number(totals.totals.distributed);
+    const distributed = distributedAmount > 0;
+    const distributable = Math.max(netIncome - distributedAmount, 0).toFixed(2);
+    // Each member's equal share of the net income (minor units, remainder to earliest positions).
+    const shares = this.splitEqually(Math.round(Math.max(netIncome, 0) * 100), members.length);
+    const memberRows = members.map((m, index) => ({
+      cycleParticipationId: m.cycleParticipationId,
+      participationNo: m.participationNo,
+      personName: m.personName,
+      paidAmount: m.paidAmount,
+      returnedAmount: m.returnedAmount,
+      outstandingAmount: m.outstandingAmount,
+      distributionShare: (shares[index] / 100).toFixed(2),
+    }));
+    const canReconcile = state.steps.draw.done && state.steps.payout.done && state.steps.contributions.done && state.roundsTotal > 0;
+    return {
+      cycleStatus: cycle.lifecycleStatus,
+      currency,
+      canReconcile,
+      totals: totals.totals,
+      expectedTotal: totals.expectedTotal,
+      recordedTotal: totals.recordedTotal,
+      discrepancyAmount: totals.discrepancyAmount,
+      reconciled: state.steps.reconcile.done,
+      netIncome: netIncomeStr,
+      distributable,
+      distributed,
+      members: memberRows,
+      latest: latest ? {
+        status: latest.status,
+        expectedTotal: latest.expectedTotal?.toString() ?? "0",
+        recordedTotal: latest.recordedTotal?.toString() ?? "0",
+        discrepancyAmount: latest.discrepancyAmount?.toString() ?? "0",
+        reconciledAt: (latest.closedAt ?? latest.createdAt).toISOString(),
+      } : undefined,
+    };
+  }
+  reconciliation(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        return this.reconciliationView(tx, tenant, workspaceId, cycle);
+      },
+    );
+  }
+  /** Records a reconciliation. Successful (`BALANCED`) only when expected equals recorded. */
+  reconcile(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_ACTIVATE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
+          throw new ConflictException("Reconciliation only runs while the cycle is open.");
+        const state = await this.closeoutState(tx, tenant, cycleId, cycle.snapshot.rules.currency);
+        if (!(state.steps.draw.done && state.steps.payout.done && state.steps.contributions.done && state.roundsTotal > 0))
+          throw new ConflictException("Every round must be drawn and paid out, and all contributions settled, before reconciling.");
+        const totals = await this.financialTotals(tx, tenant, cycleId);
+        const balanced = Number(totals.discrepancyAmount) === 0;
+        const status = balanced ? "BALANCED" : "DISCREPANCY";
+        await tx.equbCycleReconciliation.create({
+          data: {
+            tenantId: tenant,
+            equbCycleId: cycleId,
+            status,
+            expectedTotal: totals.expectedTotal,
+            recordedTotal: totals.recordedTotal,
+            discrepancyAmount: totals.discrepancyAmount,
+            exceptionsJson: balanced ? [] : [{ type: "UNBALANCED", amount: totals.discrepancyAmount }],
+            closedByUserId: actor,
+            closedAt: new Date(),
+          },
+        });
+        await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_CYCLE_RECONCILED", { workspaceId, status, discrepancyAmount: totals.discrepancyAmount });
+        return this.reconciliationView(tx, tenant, workspaceId, cycle);
+      },
+    );
+  }
+  /** Pays out the net income equally to members in one batch; required before close when positive. */
+  distribute(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_ACTIVATE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
+          throw new ConflictException("Net income can only be distributed while the cycle is open.");
+        const state = await this.closeoutState(tx, tenant, cycleId, cycle.snapshot.rules.currency);
+        if (!(state.steps.draw.done && state.steps.payout.done && state.steps.contributions.done && state.roundsTotal > 0))
+          throw new ConflictException("Every round must be drawn and paid out, and all contributions settled, before distributing net income.");
+        const totals = await this.financialTotals(tx, tenant, cycleId);
+        if (Number(totals.totals.distributed) > 0)
+          throw new ConflictException("Net income has already been distributed for this cycle.");
+        const netIncome = Number(totals.totals.income) - Number(totals.totals.expenses);
+        if (netIncome <= 0)
+          throw new ConflictException("There is no net income to distribute.");
+        const currency = cycle.snapshot.rules.currency;
+        // Book the distribution as a single expense of type MEMBER_DISTRIBUTION, reusing
+        // the expense module rather than a separate ledger. It zeroes out the net income.
+        await tx.$executeRaw`
+          INSERT INTO equb.cycle_expense (
+            tenant_id, equb_cycle_id, round_no, expense_name, category, description,
+            amount, currency, incurred_at, status, approval_status, recorded_by_user_id
+          ) VALUES (
+            ${tenant}::uuid, ${cycleId}::uuid, NULL, 'Net income distribution', ${MEMBER_DISTRIBUTION_CATEGORY},
+            'Net income distributed equally to members', ${netIncome.toFixed(2)}::numeric, ${currency},
+            NOW(), 'RECORDED', 'APPROVED', ${actor}::uuid
+          )`;
+        await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_CYCLE_NET_INCOME_DISTRIBUTED", { workspaceId, netIncome: netIncome.toFixed(2) });
+        return this.reconciliationView(tx, tenant, workspaceId, cycle);
+      },
+    );
   }
   closeout(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
     return this.operation(
@@ -902,7 +1235,7 @@ export class EqubWorkspaceService {
           throw new ConflictException("Only an active cycle can be finished.");
         const state = await this.closeoutState(tx, tenant, cycleId, cycle.snapshot.rules.currency);
         if (!state.canFinish)
-          throw new ConflictException("Every round must be drawn and paid out, and all contributions settled, before finishing.");
+          throw new ConflictException("Every round must be drawn and paid out, all contributions settled, and the cycle reconciled, before closing.");
         await tx.equbCycle.update({
           where: { equbCycleId: cycleId },
           data: { lifecycleStatus: "COMPLETED", endsOn: cycle.endsOn ? undefined : new Date() },
@@ -1262,14 +1595,16 @@ export class EqubWorkspaceService {
         WHERE ccp.primary_participation_id = cp.cycle_participation_id AND ccp.current_status = 'ACTIVE'
       ) cops ON true
       LEFT JOIN LATERAL (
+        -- Only an officer title shows here; a plain member falls back to "Member".
         SELECT r.name AS role_name
         FROM platform.tenant_access ta
         JOIN platform.role_assignment ra ON ra.tenant_access_id = ta.tenant_access_id AND ra.tenant_id = ta.tenant_id
         JOIN platform.role r ON r.role_id = ra.role_id
         WHERE ta.tenant_id = cp.tenant_id AND ta.user_id = cp.user_id
           AND ta.access_status = 'ACTIVE'
+          AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
           AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
-        ORDER BY CASE WHEN r.role_code = 'CHAIRPERSON' THEN 1 WHEN r.role_code = 'SECRETARY' THEN 2 WHEN r.role_code = 'COLLECTOR' THEN 3 ELSE 4 END
+        ORDER BY CASE WHEN r.role_code = 'CHAIRPERSON' THEN 1 WHEN r.role_code = 'SECRETARY' THEN 2 ELSE 3 END
         LIMIT 1
       ) r ON true
       LEFT JOIN LATERAL (
@@ -1985,6 +2320,9 @@ export class EqubWorkspaceService {
             },
           });
         }
+        // Give the member the role that grants workspace access, so they can actually
+        // sign in and reach the cycle (not just hold a position).
+        await ensureEqubMemberWorkspaceAccess(tx, tenant, workspaceId, actor, value.userId);
 
         const created: Array<{
           cycleParticipationId: string; userId: string; participationNo: number;
@@ -2579,15 +2917,18 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_READ",
       workspaceId,
       async (tx, tenant) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const upfront = cycle.snapshot.rules.drawMode === "UPFRONT";
         // The draw follows that round's collection, so the test is whether the
         // position has paid the round being drawn, not its lifetime arrears.
+        // In UPFRONT the whole order is drawn on day one, so payment is not required.
         const round = await tx.$queryRaw<Array<{ roundNo: number | null }>>`
           SELECT max(si.due_session_no)::int AS "roundNo"
           FROM equb.contribution_schedule_item si
           WHERE si.tenant_id = ${tenant}::uuid AND si.equb_cycle_id = ${cycleId}::uuid
             AND si.status NOT IN ('CANCELLED','VOID')`;
         const drawRound = requestedRound ?? round[0]?.roundNo ?? null;
-        return this.positionStandings(tx, tenant, cycleId, drawRound);
+        return this.positionStandings(tx, tenant, cycleId, drawRound, upfront);
       },
     );
   }
@@ -2604,6 +2945,9 @@ export class EqubWorkspaceService {
     tenant: string,
     cycleId: string,
     round: number | null,
+    // UPFRONT draws the whole order on day one, before anyone has paid, so the
+    // payment/billing checks are skipped — only "already won" and share completeness apply.
+    ignorePayment = false,
   ): Promise<EqubContracts.EligiblePosition[]> {
     const rows = await tx.$queryRaw<Array<{
       cycleParticipationId: string;
@@ -2668,6 +3012,7 @@ export class EqubWorkspaceService {
     return rows.map((row) => {
       const reason: EqubContracts.DrawExclusionReason | undefined = row.hasReceived ? "ALREADY_WON"
         : !EqubValidation.positionSharesComplete(Number(row.weight)) ? "SHARES_INCOMPLETE"
+        : ignorePayment ? undefined
         : row.billedItems === 0 ? "NOT_BILLED"
         : Number(row.outstanding) > 0 ? "UNPAID"
         : undefined;
@@ -2692,8 +3037,9 @@ export class EqubWorkspaceService {
     cycleId: string,
     round: number,
     positionNumber: unknown,
+    ignorePayment = false,
   ) {
-    const standings = await this.positionStandings(tx, tenant, cycleId, round);
+    const standings = await this.positionStandings(tx, tenant, cycleId, round, ignorePayment);
     const position = standings.find((row) => row.positionNumber === Number(positionNumber));
     if (!position) throw new NotFoundException(`Position #${String(positionNumber)} is not an active position in this cycle.`);
     if (!position.isEligible) {
@@ -2897,11 +3243,13 @@ export class EqubWorkspaceService {
       workspaceId,
       async (tx, tenant, actor) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const upfront = cycle.snapshot.rules.drawMode === "UPFRONT";
         const data = (input ?? {}) as { positionNumber?: unknown; round?: unknown };
         const round = await this.resolveRound(tx, tenant, cycleId, data.round);
         const payoutId = await this.openPayoutForRound(tx, tenant, cycleId, round);
         // The wheel spins in the browser, so the result is re-checked here before it counts.
-        const winner = await this.requireEligiblePosition(tx, tenant, cycleId, round, data.positionNumber);
+        // UPFRONT draws the full order on day one, so payment is not required to select.
+        const winner = await this.requireEligiblePosition(tx, tenant, cycleId, round, data.positionNumber, upfront);
         const pot = await this.potAmount(tx, tenant, cycleId, cycle.snapshot.rules.contributionAmount);
 
         if (payoutId) {
@@ -4133,6 +4481,7 @@ export class EqubWorkspaceService {
         if (typeof p.meetingDay === "string") rules.meetingDay = p.meetingDay;
         if (typeof p.meetingTime === "string") rules.meetingTime = p.meetingTime;
         if (typeof p.venue === "string") rules.venue = p.venue;
+        if (p.drawMode === "PER_ROUND" || p.drawMode === "UPFRONT") rules.drawMode = p.drawMode;
         const reparsed = EqubValidation.RulesSchema.safeParse(rules);
         if (reparsed.success && JSON.stringify(reparsed.data) !== JSON.stringify(cyc.snapshot.rules)) {
           await this.snapshot(tx, tenant, current.equbCycleId, cyc.snapshot.versionNo + 1, reparsed.data);

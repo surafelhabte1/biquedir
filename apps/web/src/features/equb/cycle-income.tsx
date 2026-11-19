@@ -14,7 +14,6 @@ import {
   Notice,
   SectionCard,
   Select,
-  SummaryMetric,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
@@ -108,17 +107,7 @@ export function CycleIncome({ tenantId, workspaceId, cycle }: CycleIncomeProps) 
       {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
       <SectionCard title="Income">
-        {data?.summary && (
-          <div className="ui-summary" style={{ marginBottom: "1.5rem" }}>
-            <SummaryMetric
-              label="Total income"
-              value={money(data.summary.totalAmount, currency)}
-              hint={`${data.summary.totalCount} income record${data.summary.totalCount !== 1 ? "s" : ""}`}
-            />
-          </div>
-        )}
-
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "1rem", marginBottom: "1.25rem" }}>
+        <div style={{ marginBottom: "1.25rem" }}>
           <DirectoryToolbar
             search={search}
             onSearchChange={(val) => { setSearch(val); setCurrentPage(1); }}
@@ -126,14 +115,20 @@ export function CycleIncome({ tenantId, workspaceId, cycle }: CycleIncomeProps) 
             filters={filterConfigs}
             onClearFilters={() => { setSearch(""); setCategoryFilter("ALL"); setCurrentPage(1); }}
             idPrefix="income-toolbar"
+            action={<>
+              {data?.summary && <div className="equb-financial-total">
+                <span className="ui-muted">Total income</span>
+                <strong>{money(data.summary.totalAmount, currency)}</strong>
+              </div>}
+              <Button type="button" onClick={() => setShowRecordModal(true)}>Record income</Button>
+            </>}
           />
-          <Button type="button" onClick={() => setShowRecordModal(true)}>Record income</Button>
         </div>
 
         {loading ? (
           <LoadingState label="Loading income..." />
         ) : filtered.length === 0 ? (
-          <EmptyState title="No income found" action={<Button type="button" onClick={() => setShowRecordModal(true)}>Record income</Button>}>
+          <EmptyState title="No income found">
             {data?.income.length === 0 ? "No income has been recorded for this cycle yet." : "No income matches the current search or filter."}
           </EmptyState>
         ) : (

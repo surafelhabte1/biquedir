@@ -1,13 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useState, type FormEvent } from "react";
-import { Button, DataTable, DirectoryTable, DirectoryToolbar, EmptyState, LoadingState, Notice, StatusBadge, WorkspaceSetupFields } from "../../components/ui";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, DataTable, DirectoryTable, DirectoryToolbar, EmptyState, LoadingState, Notice, StatusBadge, WorkspaceSetupFields, ConfirmationDialog, Field, Input } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
-import { formatDate, money } from "../../components/ui/format";
+import { formatDate } from "../../components/ui/format";
 import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
 
 type Product = "EDIR" | "EQUB";
-type Cycle = { equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; members: number; contributionAmount: string | null; currency: string | null; createdAt: string };
+type Cycle = { equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: string };
+type CycleRequest = { id: string; tenantId: string; tenantName: string; workspaceId: string; workspaceName: string; status: "PENDING" | "APPROVED" | "REJECTED"; requestedAt: string; reviewedAt?: string; reviewNote?: string; predecessorCycleId?: string; createdCycleId?: string };
 type Tenant = { tenantId: string; name: string; tenantCode: string; canCreate: boolean };
 type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorPhone?: string; registrationRequest?: boolean };
 type RegistrationRequest = { id: string; name: string; description?: string; administratorPhone: string; status: "PENDING"; submittedAt: string };
@@ -41,16 +42,18 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   const [success, setSuccess] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
+  const [rejectCycleTarget, setRejectCycleTarget] = useState<CycleRequest | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [confirmationError, setConfirmationError] = useState("");
   const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [tenantFilter, setTenantFilter] = useState("ALL");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  // EQUB only: expand a row to its cycles, and inspect one.
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [cyclesByTenant, setCyclesByTenant] = useState<Record<string, Cycle[] | "loading">>({});
-  const [selectedCycle, setSelectedCycle] = useState<{ cycle: Cycle; tenantId: string } | null>(null);
+  const [cyclesByTenant, setCyclesByTenant] = useState<Record<string, Cycle[] | "loading" | "error">>({});
+  const [cycleRequestsByWorkspace, setCycleRequestsByWorkspace] = useState<Record<string, CycleRequest[] | "loading" | "error">>({});
 
   async function reloadCycles(tenantId: string) {
     try {
@@ -59,7 +62,36 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       const data = (await response.json()) as { cycles: Cycle[] };
       setCyclesByTenant((prev) => ({ ...prev, [tenantId]: data.cycles }));
       return data.cycles;
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to load cycles."); return undefined; }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load cycles.");
+      setCyclesByTenant((prev) => ({ ...prev, [tenantId]: "error" }));
+      return undefined;
+    }
+  }
+
+  async function reloadCycleRequests(tenantId: string, workspaceId: string) {
+    setCycleRequestsByWorkspace((prev) => ({ ...prev, [workspaceId]: "loading" }));
+    try {
+      const query = new URLSearchParams({ tenantId, workspaceId, status: "ALL" });
+      const response = await fetch(`/api/platform/workspaces/EQUB/cycle-requests?${query}`, { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error(await readError(response));
+      const data = await response.json() as { requests: CycleRequest[] };
+      setCycleRequestsByWorkspace((prev) => ({ ...prev, [workspaceId]: data.requests }));
+      return data.requests;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load cycle requests.");
+      setCycleRequestsByWorkspace((prev) => ({ ...prev, [workspaceId]: "error" }));
+      return undefined;
+    }
+  }
+
+  function openWorkspace(workspace: Workspace) {
+    setSelectedWorkspace(workspace);
+    if (product === "EQUB" && !workspace.registrationRequest) {
+      setCyclesByTenant((prev) => ({ ...prev, [workspace.tenantId]: "loading" }));
+      void reloadCycles(workspace.tenantId);
+      void reloadCycleRequests(workspace.tenantId, workspace.id);
+    }
   }
 
   async function changeCycleStatus(tenantId: string, cycle: Cycle, status: "ACTIVE" | "SUSPENDED") {
@@ -71,28 +103,38 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       });
       if (!response.ok) throw new Error(await readError(response));
       setSuccess(status === "SUSPENDED" ? `${cycle.name} suspended.` : `${cycle.name} resumed.`);
-      const fresh = await reloadCycles(tenantId);
-      const updated = fresh?.find((c) => c.equbCycleId === cycle.equbCycleId);
-      setSelectedCycle(updated ? { cycle: updated, tenantId } : null);
+      await reloadCycles(tenantId);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to change the cycle status."); }
     finally { setBusy(false); }
   }
 
-  async function toggleCycles(tenantId: string) {
-    const next = new Set(expanded);
-    if (next.has(tenantId)) { next.delete(tenantId); setExpanded(next); return; }
-    next.add(tenantId); setExpanded(next);
-    if (cyclesByTenant[tenantId]) return;
-    setCyclesByTenant((prev) => ({ ...prev, [tenantId]: "loading" }));
-    try {
-      const response = await fetch(`/api/platform/workspaces/EQUB/tenants/${encodeURIComponent(tenantId)}/cycles`, { credentials: "same-origin", cache: "no-store" });
-      if (!response.ok) throw new Error(await readError(response));
-      const data = (await response.json()) as { cycles: Cycle[] };
-      setCyclesByTenant((prev) => ({ ...prev, [tenantId]: data.cycles }));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load cycles.");
-      setCyclesByTenant((prev) => { const n = { ...prev }; delete n[tenantId]; return n; });
+  async function reviewCycleRequest(request: CycleRequest, decision: "approve" | "reject", note?: string) {
+    if (decision === "reject" && note === undefined) {
+      setRejectCycleTarget(request);
+      setReviewNote("");
+      setConfirmationError("");
+      return;
     }
+    const reviewNote = note?.trim();
+    if (decision === "reject" && !reviewNote) {
+      setConfirmationError("Enter a reason for rejecting this request.");
+      return;
+    }
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      const response = await fetch(`/api/platform/workspaces/EQUB/cycle-requests/${encodeURIComponent(request.tenantId)}/${encodeURIComponent(request.id)}/${decision}`, {
+        method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        ...(reviewNote ? { body: JSON.stringify({ reviewNote }) } : {}),
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      const result = await response.json() as { status?: string };
+      const expectedStatus = decision === "approve" ? "APPROVED" : "REJECTED";
+      if (result.status !== expectedStatus) throw new Error(`The request was not confirmed as ${expectedStatus.toLowerCase()}.`);
+      setRejectCycleTarget(null);
+      setSuccess(decision === "approve" ? "Cycle request approved. The new EQUB is ready for setup." : "Cycle request rejected.");
+      await Promise.all([reloadCycles(request.tenantId), reloadCycleRequests(request.tenantId, request.workspaceId)]);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to review the cycle request."); }
+    finally { setBusy(false); }
   }
 
   async function load() {
@@ -195,11 +237,6 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   }
 
   async function deleteSelected(workspace: Workspace) {
-    const approved = !workspace.registrationRequest;
-    const message = approved
-      ? `Remove ${workspace.name} permanently from the ${product} directory? It will disappear from this list and access will be blocked. Records remain archived for audit.`
-      : `Delete the pending ${product} registration for ${workspace.name}? This cannot be undone.`;
-    if (!window.confirm(message)) return;
     setBusy(true); setError("");
     try {
       const path = workspace.registrationRequest
@@ -215,6 +252,22 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Unable to delete the ${product}.`);
     } finally { setBusy(false); }
+  }
+
+  async function confirmDeleteSelected() {
+    if (!deleteTarget) return;
+    await deleteSelected(deleteTarget);
+    setDeleteTarget(null);
+  }
+
+  async function confirmCycleRejection() {
+    if (!rejectCycleTarget) return;
+    const note = reviewNote.trim();
+    if (!note) {
+      setConfirmationError("Enter a reason for rejecting this request.");
+      return;
+    }
+    await reviewCycleRequest(rejectCycleTarget, "reject", note);
   }
 
   const canCreate = true;
@@ -240,6 +293,15 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   const statusOptions = ["PENDING", "SETUP", "ACTIVE", "SUSPENDED"]
     .map((status) => ({ value: status, label: status.replaceAll("_", " ") }));
   const hasFilters = !!search.trim() || statusFilter !== "ALL" || tenantFilter !== "ALL";
+  const selectedCycles = selectedWorkspace ? cyclesByTenant[selectedWorkspace.tenantId] : undefined;
+  const selectedCycleRequests = selectedWorkspace ? cycleRequestsByWorkspace[selectedWorkspace.id] : undefined;
+  const workspaceCycles = Array.isArray(selectedCycles)
+    ? selectedCycles.filter((cycle) => cycle.equbWorkspaceId === selectedWorkspace?.id)
+    : [];
+  const workspaceCycleRequests = Array.isArray(selectedCycleRequests) ? selectedCycleRequests : [];
+  const unlinkedCycleRequests = workspaceCycleRequests.filter((request) =>
+    !request.createdCycleId || !workspaceCycles.some((cycle) => cycle.equbCycleId === request.createdCycleId),
+  );
   return (
     <div className="ui-workflow platform-workspace-manager">
       <div className="platform-management-toolbar">
@@ -264,54 +326,27 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
             matchingWorkspaces.length ? <>
               <DirectoryTable caption={`${product} names`} pagination={{ currentPage: page, totalPages: pageCount, totalItems: matchingWorkspaces.length, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}>
                 <thead><tr><th scope="col">{product} name</th><th scope="col">{contactRole} phone</th><th scope="col">Code</th><th scope="col">Status</th><th scope="col">Submitted / created</th></tr></thead>
-                <tbody>{visibleWorkspaces.map((workspace) => {
-                  const canExpand = product === "EQUB" && !workspace.registrationRequest;
-                  const isOpen = canExpand && expanded.has(workspace.tenantId);
-                  const rows = canExpand ? cyclesByTenant[workspace.tenantId] : undefined;
-                  return <Fragment key={`${workspace.registrationRequest ? "request" : workspace.tenantId}:${workspace.id}`}>
-                    <tr
-                      className="platform-workspace-row"
-                      tabIndex={0}
-                      aria-label={`View ${workspace.name} details`}
-                      aria-expanded={selectedWorkspace?.id === workspace.id}
-                      onClick={() => setSelectedWorkspace(workspace)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          setSelectedWorkspace(workspace);
-                        }
-                      }}
-                    >
-                      <td><span className="eq-name">
-                        {canExpand && <button type="button" className="eq-caret" aria-label={isOpen ? "Hide cycles" : "Show cycles"} aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); void toggleCycles(workspace.tenantId); }}>{isOpen ? "▾" : "▸"}</button>}
-                        <strong>{workspace.name}</strong>
-                      </span></td>
-                      <td>{workspace.administratorPhone ?? "Not provided"}</td>
-                      <td>{workspace.organizationCode ?? (workspace.registrationRequest ? "Awaiting approval" : "-")}</td>
-                      <td><StatusBadge status={workspace.status} /></td>
-                      <td>{formatDate(workspace.createdAt)}</td>
-                    </tr>
-                    {isOpen && <tr className="platform-cycle-detail-row">
-                      <td colSpan={5} className="platform-cycle-detail-cell">
-                        {rows === "loading" || !rows ? <LoadingState label="Loading cycles..." />
-                          : !rows.length ? <p className="ui-muted" style={{ margin: 0 }}>No cycles yet.</p>
-                          : <DataTable caption={`${workspace.name} cycles`}>
-                              <thead><tr><th scope="col">Cycle</th><th scope="col">Status</th><th scope="col">Members</th><th scope="col">Saving</th><th scope="col">Created</th></tr></thead>
-                              <tbody>{rows.map((cycle) => <tr key={cycle.equbCycleId} className="platform-workspace-row" tabIndex={0}
-                                aria-label={`Inspect ${cycle.name}`}
-                                onClick={() => setSelectedCycle({ cycle, tenantId: workspace.tenantId })}
-                                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedCycle({ cycle, tenantId: workspace.tenantId }); } }}>
-                                <td><strong>{cycle.name}</strong></td>
-                                <td><StatusBadge status={cycle.lifecycleStatus} /></td>
-                                <td>{cycle.members}</td>
-                                <td>{cycle.contributionAmount ? money(cycle.contributionAmount, cycle.currency ?? "ETB") : "-"}</td>
-                                <td>{formatDate(cycle.createdAt)}</td>
-                              </tr>)}</tbody>
-                            </DataTable>}
-                      </td>
-                    </tr>}
-                  </Fragment>;
-                })}</tbody>
+                <tbody>{visibleWorkspaces.map((workspace) => (
+                  <tr
+                    key={`${workspace.registrationRequest ? "request" : workspace.tenantId}:${workspace.id}`}
+                    className="platform-workspace-row"
+                    tabIndex={0}
+                    aria-label={`View ${workspace.name} details`}
+                    onClick={() => openWorkspace(workspace)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        openWorkspace(workspace);
+                      }
+                    }}
+                  >
+                    <td><strong>{workspace.name}</strong></td>
+                    <td>{workspace.administratorPhone ?? "Not provided"}</td>
+                    <td>{workspace.organizationCode ?? (workspace.registrationRequest ? "Awaiting approval" : "-")}</td>
+                    <td><StatusBadge status={workspace.status} /></td>
+                    <td>{formatDate(workspace.createdAt)}</td>
+                  </tr>
+                ))}</tbody>
               </DirectoryTable>
             </> : <EmptyState title={`No matching ${product} names`} action={hasFilters && <Button type="button" variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setTenantFilter("ALL"); setPage(1); }}>Clear filters</Button>}>Try changing the search or filter criteria.</EmptyState>
           ) : (
@@ -336,9 +371,11 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         description={selectedWorkspace.registrationRequest ? `${product} registration request` : `${product} details`}
         busy={busy}
         placement="right"
+        size={product === "EQUB" && !selectedWorkspace.registrationRequest ? "wide" : "default"}
         onClose={() => setSelectedWorkspace(null)}
       >
         {error && <Notice tone="error">{error}</Notice>}
+        {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
         <dl className="ui-config-grid platform-workspace-details">
           <div><dt>{product} name</dt><dd>{selectedWorkspace.name}</dd></div>
           <div><dt>Code</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? "Assigned on approval" : "-")}</dd></div>
@@ -347,13 +384,53 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           <div><dt>{selectedWorkspace.registrationRequest ? "Submitted" : "Created"}</dt><dd>{formatDate(selectedWorkspace.createdAt)}</dd></div>
           <div className="platform-workspace-detail-description"><dt>Description</dt><dd>{selectedWorkspace.description || "No description provided."}</dd></div>
         </dl>
+        {product === "EQUB" && !selectedWorkspace.registrationRequest && <section className="platform-equb-details" aria-label="EQUB management">
+          <h3>EQUBs and cycle requests</h3>
+          {selectedCycles === "loading" || !selectedCycles || selectedCycleRequests === "loading" || !selectedCycleRequests
+            ? <LoadingState label="Loading EQUB and request details..." />
+            : selectedCycles === "error" || selectedCycleRequests === "error"
+              ? <p className="ui-muted">
+                EQUB and request details could not be loaded. {selectedCycles === "error" && <button type="button" className="platform-inline-retry" onClick={() => void reloadCycles(selectedWorkspace.tenantId)}>Retry EQUBs</button>} {selectedCycleRequests === "error" && <button type="button" className="platform-inline-retry" onClick={() => void reloadCycleRequests(selectedWorkspace.tenantId, selectedWorkspace.id)}>Retry requests</button>}
+              </p>
+              : !workspaceCycles.length && !workspaceCycleRequests.length
+                ? <p className="ui-muted">No EQUBs or cycle requests.</p>
+                : <div className="platform-details-table-scroll"><DataTable caption={`${selectedWorkspace.name} EQUBs and cycle requests`}>
+                  <thead><tr><th>EQUB / request</th><th>EQUB status</th><th>Finished rounds</th><th>Collecting now</th><th>Request status</th><th>Requested</th><th>Review note</th><th>Action</th></tr></thead>
+                  <tbody>
+                    {workspaceCycles.map((cycle) => {
+                      const request = workspaceCycleRequests.find((item) => item.createdCycleId === cycle.equbCycleId);
+                      return <tr key={`cycle-${cycle.equbCycleId}`}>
+                        <td><strong>{cycle.name}</strong><br /><span className="ui-muted">Created {formatDate(cycle.createdAt)}</span></td>
+                        <td><StatusBadge status={cycle.lifecycleStatus} /></td>
+                        <td>{cycle.finishedRounds} of {cycle.collectionRoundsTotal}</td>
+                        <td>{cycle.collectionRoundsTotal === 0 ? "Not started" : cycle.currentCollectionRound ? `Round ${cycle.currentCollectionRound}` : "Complete"}</td>
+                        <td>{request ? <StatusBadge status={request.status} /> : "-"}</td>
+                        <td>{request ? formatDate(request.requestedAt) : "-"}</td>
+                        <td>{request?.reviewNote ?? "-"}</td>
+                        <td>{cycle.lifecycleStatus === "ACTIVE" ? <Button type="button" variant="secondary" disabled={busy} onClick={() => void changeCycleStatus(selectedWorkspace.tenantId, cycle, "SUSPENDED")}>Suspend</Button> : cycle.lifecycleStatus === "SUSPENDED" ? <Button type="button" disabled={busy} onClick={() => void changeCycleStatus(selectedWorkspace.tenantId, cycle, "ACTIVE")}>Resume</Button> : "-"}</td>
+                      </tr>;
+                    })}
+                    {unlinkedCycleRequests.map((request) => {
+                      const predecessor = workspaceCycles.find((cycle) => cycle.equbCycleId === request.predecessorCycleId);
+                      return <tr key={`request-${request.id}`}>
+                        <td><strong>Cycle request</strong><br /><span className="ui-muted">{predecessor ? `After ${predecessor.name}` : request.predecessorCycleId ? "After previous EQUB" : "First EQUB"}</span></td>
+                        <td>-</td><td>-</td><td>-</td>
+                        <td><StatusBadge status={request.status} /></td>
+                        <td>{formatDate(request.requestedAt)}</td>
+                        <td>{request.reviewNote ?? "-"}</td>
+                        <td>{request.status === "PENDING" ? <span className="platform-request-actions"><Button type="button" disabled={busy} onClick={() => void reviewCycleRequest(request, "approve")}>Approve</Button><Button type="button" variant="secondary" disabled={busy} onClick={() => void reviewCycleRequest(request, "reject")}>Reject</Button></span> : "-"}</td>
+                      </tr>;
+                    })}
+                  </tbody>
+                </DataTable></div>}
+        </section>}
         <div className="ui-dialog-footer platform-workspace-actions">
           {selectedWorkspace.registrationRequest ? <>
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => void deleteSelected(selectedWorkspace)}>Delete request</Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setDeleteTarget(selectedWorkspace)}>Delete request</Button>
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void changeRegistrationStatus(selectedWorkspace, "REJECTED")}>Reject</Button>
             <Button type="button" disabled={busy} onClick={() => void approveRegistrationRequest(selectedWorkspace)}>{busy ? "Approving..." : `Approve ${product}`}</Button>
           </> : <>
-            <Button type="button" variant="ghost" disabled={busy || selectedWorkspace.status === "DECOMMISSIONED"} onClick={() => void deleteSelected(selectedWorkspace)}>Delete</Button>
+            <Button type="button" variant="ghost" disabled={busy || selectedWorkspace.status === "DECOMMISSIONED"} onClick={() => setDeleteTarget(selectedWorkspace)}>Delete</Button>
             {selectedWorkspace.status !== "DECOMMISSIONED" && <Button type="button" variant="secondary" disabled={busy || selectedWorkspace.status === "SETUP"} onClick={() => void changeWorkspaceStatus(selectedWorkspace, selectedWorkspace.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED")}>
               {selectedWorkspace.status === "SUSPENDED" ? `Activate ${product}` : `Suspend ${product}`}
             </Button>}
@@ -361,34 +438,54 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           </>}
         </div>
       </Dialog>}
-      {selectedCycle && <Dialog
-        title={selectedCycle.cycle.name}
-        description={`${selectedCycle.cycle.workspaceName} · cycle`}
+      {deleteTarget && <ConfirmationDialog
+        title={deleteTarget.registrationRequest ? `Delete pending ${product} request?` : `Remove ${product}?`}
+        description={deleteTarget.registrationRequest
+          ? `Delete the pending ${product} registration for ${deleteTarget.name}? This cannot be undone.`
+          : `Remove ${deleteTarget.name} permanently from the ${product} directory? It will disappear from this list and access will be blocked. Records remain archived for audit.`}
+        confirmLabel={deleteTarget.registrationRequest ? "Delete request" : `Remove ${product}`}
+        confirmVariant="danger"
         busy={busy}
-        placement="right"
-        onClose={() => setSelectedCycle(null)}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDeleteSelected()}
+      />}
+      {rejectCycleTarget && <ConfirmationDialog
+        title="Reject cycle request?"
+        description={`Reject the new EQUB request for ${rejectCycleTarget.workspaceName}?`}
+        confirmLabel="Reject request"
+        confirmVariant="danger"
+        busy={busy}
+        onCancel={() => setRejectCycleTarget(null)}
+        onConfirm={() => void confirmCycleRejection()}
       >
+        <Field id="cycle-request-review-note" label="Reason for rejection">
+          <Input
+            id="cycle-request-review-note"
+            value={reviewNote}
+            maxLength={1000}
+            required
+            autoFocus
+            disabled={busy}
+            onChange={event => { setReviewNote(event.target.value); setConfirmationError(""); }}
+          />
+        </Field>
         {error && <Notice tone="error">{error}</Notice>}
-        <dl className="ui-config-grid">
-          <div><dt>Status</dt><dd><StatusBadge status={selectedCycle.cycle.lifecycleStatus} /></dd></div>
-          <div><dt>Members</dt><dd>{selectedCycle.cycle.members}</dd></div>
-          <div><dt>Saving per round</dt><dd>{selectedCycle.cycle.contributionAmount ? money(selectedCycle.cycle.contributionAmount, selectedCycle.cycle.currency ?? "ETB") : "-"}</dd></div>
-          <div><dt>Created</dt><dd>{formatDate(selectedCycle.cycle.createdAt)}</dd></div>
-        </dl>
-        <div className="ui-dialog-footer platform-workspace-actions">
-          {selectedCycle.cycle.lifecycleStatus === "ACTIVE" && <Button type="button" variant="secondary" disabled={busy} onClick={() => void changeCycleStatus(selectedCycle.tenantId, selectedCycle.cycle, "SUSPENDED")}>{busy ? "Working..." : "Suspend cycle"}</Button>}
-          {selectedCycle.cycle.lifecycleStatus === "SUSPENDED" && <Button type="button" disabled={busy} onClick={() => void changeCycleStatus(selectedCycle.tenantId, selectedCycle.cycle, "ACTIVE")}>{busy ? "Working..." : "Resume cycle"}</Button>}
-        </div>
-      </Dialog>}
+        {confirmationError && <Notice tone="error">{confirmationError}</Notice>}
+      </ConfirmationDialog>}
       <style jsx>{`
-        .eq-name { display: inline-flex; align-items: center; gap: 0.4rem; }
-        .eq-caret {
-          border: 0; background: none; cursor: pointer; padding: 0; width: 0.9rem;
-          color: var(--ui-muted, #6b7280); font-size: 0.8rem; line-height: 1;
+        .platform-equb-details { margin: 1.5rem 0; }
+        .platform-equb-details h3 { margin: 1.25rem 0 0.6rem; font-size: 1rem; }
+        .platform-details-table-scroll { max-width: 100%; overflow-x: auto; }
+        .platform-details-table-scroll :global(table) { min-width: 900px; }
+        .platform-details-table-scroll :global(thead th) {
+          background: var(--ui-selected);
+          color: var(--ui-ink);
+          font-weight: 700;
+          border-bottom: 2px solid var(--ui-primary);
         }
-        .platform-cycle-detail-cell { padding: 0 0 0.75rem 2.25rem; background: var(--ui-surface-muted, #f9fafb); }
-        .platform-cycle-detail-cell :global(.ui-directory-results),
-        .platform-cycle-detail-cell :global(table) { margin: 0; }
+        .platform-details-table-scroll :global(tbody td) { color: var(--ui-ink); }
+        .platform-request-actions { display: inline-flex; gap: 0.4rem; }
+        .platform-inline-retry { border: 0; padding: 0; background: none; color: var(--ui-link, #2563eb); text-decoration: underline; cursor: pointer; font: inherit; }
       `}</style>
     </div>
   );

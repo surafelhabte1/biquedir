@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { productPath, readTenantContext, readEqubCyclePeriod, readCurrentEqubCycle } from "../../lib/workspace";
+import { productPath, readTenantContext, readEqubCyclePeriod } from "../../lib/workspace";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../workspace/context-view";
 import { equbCycleDate, type EqubView } from "./presentation";
 
@@ -22,24 +22,15 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
     const route = view === "overview" ? productPath(result.value.tenantId, "EQUB") : `${productPath(result.value.tenantId, "EQUB")}/${view}`;
     redirect(`${route}?equb=${encodeURIComponent(result.value.workspaceId)}${typeof cycle === "string" ? `&cycle=${encodeURIComponent(cycle)}` : ""}`);
   }
-  if (view === "configuration" && requestedWorkspaceId && typeof cycle !== "string") {
-    const current = await readCurrentEqubCycle(cookie, result.value.tenantId, requestedWorkspaceId);
-    if (current) {
-      const target = ["READY", "ACTIVE"].includes(current.lifecycleStatus)
-        ? `${productPath(result.value.tenantId, "EQUB")}/configuration`
-        : productPath(result.value.tenantId, "EQUB");
-      redirect(`${target}?equb=${encodeURIComponent(requestedWorkspaceId)}&cycle=${encodeURIComponent(current.equbCycleId)}`);
-    }
-  }
+  const selectedCycle = typeof equb === "string" && typeof cycle === "string"
+    ? await readEqubCyclePeriod(cookie, result.value.tenantId, equb, cycle)
+    : null;
   let resolvedView: EqubView = view;
   if (result.value.audience === "MEMBER") {
     const memberViews: EqubView[] = ["overview", "savings", "draw", "rules"];
     if (!memberViews.includes(view)) redirect(productPath(result.value.tenantId, "EQUB"));
     if (view === "overview") resolvedView = "savings";
   }
-  const selectedCycle = typeof equb === "string" && typeof cycle === "string"
-    ? await readEqubCyclePeriod(cookie, result.value.tenantId, equb, cycle)
-    : null;
   return <ContextLanding title="EQUB" tenantName={result.value.workspaceName ?? result.value.tenantName} tenantId={result.value.tenantId}
     workspaceId={result.value.workspaceId ?? requestedWorkspaceId} cycleId={typeof cycle === "string" ? cycle : undefined}
     cycleLabel={selectedCycle ? equbCycleDate(selectedCycle.createdAt) : undefined}

@@ -2,8 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
 import { AuditLogTable, type AuditLogEntry } from "../../../../../features/audit/audit-log-table";
-import { BackLink } from "../../../../../components/ui";
-import { productPath, readTenantContext } from "../../../../../lib/workspace";
+import { readTenantContext } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 import { EqubPage, type EqubRouteProps } from "../../../../../features/equb/page";
 import { EdirWorkspaceSelector } from "../../../../../features/edir/workspace-selector";
@@ -51,7 +50,6 @@ export default async function WorkspaceAuditLogPage(props: EqubRouteProps) {
       pageTitle="Audit log"
     >
       <div className="ui-workflow edir-workflow">
-        <BackLink href={productPath(tenantId, "EDIR")} label="Back" />
         <EdirWorkspaceSelector
           workspaces={workspaces}
           currentWorkspaceId={context.value.workspaceId}

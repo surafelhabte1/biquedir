@@ -25,6 +25,7 @@ export const ProfileSchema = z.strictObject({
   guarantorRequired: z.boolean().optional(),
   consecutiveMissLimit: z.number().int().min(1).max(24).optional(),
   bankAccountInfo: text(500).optional(),
+  drawMode: z.enum(["PER_ROUND", "UPFRONT"]).optional(),
   financialAmountSettings: z.record(z.string(), z.any()).optional(),
 });
 const positiveMoney = z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(v => Number(v) > 0 || v === "", { message: "Enter a valid amount." });
@@ -65,6 +66,7 @@ export const UpdateWorkspaceProfileSchema = z.strictObject({
   guarantorRequired: z.boolean().optional().nullable(),
   consecutiveMissLimit: z.number().int().min(1).max(24).optional().nullable(),
   bankAccountInfo: text(500).optional().nullable(),
+  drawMode: z.enum(["PER_ROUND", "UPFRONT"]).optional().nullable(),
 });
 export const RulesSchema = z.strictObject({
   contributionAmount: amount, currency: z.string().regex(/^[A-Z]{3}$/).default("ETB"),
@@ -75,6 +77,7 @@ export const RulesSchema = z.strictObject({
   meetingDay: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]).optional(),
   meetingTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   venue: text(300).optional(), selectionMethod: text(80).optional(),
+  drawMode: z.enum(["PER_ROUND", "UPFRONT"]).default("PER_ROUND"),
   paymentMethods: z.array(text(80)).min(1).max(10).refine(values => new Set(values).size === values.length).optional(),
   eligibilityRules: text(1000).optional(), missedContributionRules: text(1000).optional(), penalties: text(1000).optional(),
   drawOrderRules: text(1000).optional(), payoutConditions: text(1000).optional(), hospitalityContribution: amount.optional(),

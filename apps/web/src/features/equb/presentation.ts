@@ -1,7 +1,7 @@
 import type { EqubRules } from "../../../../../packages/contracts/src/equb/index.ts";
 import { formatDate } from "../../components/ui/format";
 
-export type EqubView = "overview" | "cycles" | "participants" | "savings" | "configuration" | "draw" | "payouts" | "expenses" | "income" | "audit-log" | "rules";
+export type EqubView = "overview" | "cycles" | "participants" | "savings" | "configuration" | "draw" | "payouts" | "expenses" | "income" | "reconcile" | "audit-log" | "rules";
 export function equbCycleDate(createdAt?: string) {
   return createdAt ? formatDate(createdAt) : "Date unavailable";
 }
@@ -25,7 +25,7 @@ export const ruleLabels: Record<keyof EqubRules, string> = {
   frequencyIntervalDays: "Custom interval (days)", expectedTurnCount: "Expected turns", durationPeriods: "Duration (periods)",
   paymentMethods: "Accepted ways to pay", hospitalityContribution: "Additional contribution per round", memberCapacity: "Maximum positions",
   allowMultiplePositions: "Multiple positions per person", sessionSchedule: "Session schedule", meetingDay: "Meeting day", meetingTime: "Meeting time", venue: "Meeting place", eligibilityRules: "Eligibility rules",
-  selectionMethod: "How the winner is decided", missedContributionRules: "What happens when a round is missed", penalties: "Penalties",
+  selectionMethod: "How the winner is decided", drawMode: "Draw style", missedContributionRules: "What happens when a round is missed", penalties: "Penalties",
   drawOrderRules: "Draw order rules", payoutConditions: "Payout conditions", cycleCompletionRules: "When the cycle is finished",
   penaltyType: "Late payment penalty", penaltyValue: "Penalty charged", penaltyGraceDays: "Days late before a penalty applies",
   roundSalePrice: "Price to buy a round",
@@ -36,6 +36,7 @@ export function ruleValue(key: keyof EqubRules, value: EqubRules[keyof EqubRules
   if (Array.isArray(value)) return value.join(", ");
   if (key === "frequencyCode") return ({ DAILY: "Daily", WEEKLY: "Weekly", BIWEEKLY: "Every 2 weeks", TRIWEEKLY: "Every 3 weeks", MONTHLY: "Monthly", BIMONTHLY: "Every 2 months", QUARTERLY: "Every 3 months", CUSTOM: "Custom interval" } as Record<string, string>)[String(value)] ?? String(value);
   if (key === "meetingDay") { const s = String(value); return s.charAt(0) + s.slice(1).toLowerCase(); }
+  if (key === "drawMode") return value === "UPFRONT" ? "All at once (day one)" : "Each round";
   return String(value);
 }
 export function readRules(data: FormData): EqubRules {

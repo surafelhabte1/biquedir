@@ -46,6 +46,7 @@ function displayAction(action: string) {
     EDIR_SETTING_CREATED: "EDIR RULES & REGULATIONS CREATED",
     EDIR_SETTING_UPDATED: "EDIR RULES & REGULATIONS UPDATED",
     EDIR_SETTING_DELETED: "EDIR RULES & REGULATIONS DELETED",
+    PAYOUT_WINNER_SELECTED: "DRAW — WINNER SELECTED",
   };
   return rulesActionLabels[action] ?? action.replaceAll("_", " ");
 }

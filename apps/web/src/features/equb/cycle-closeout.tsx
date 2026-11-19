@@ -6,10 +6,12 @@ import { money } from "../../components/ui/format";
 import { equbPath } from "./presentation";
 import { equbRequest } from "./request";
 
-const STEP_LABEL: Record<"draw" | "payout" | "contributions", string> = {
+const STEP_LABEL: Record<"draw" | "payout" | "contributions" | "reconcile" | "distribute", string> = {
   draw: "Draw every round",
   payout: "Pay out every winner",
   contributions: "Settle every contribution",
+  reconcile: "Reconcile the cycle",
+  distribute: "Distribute the net income",
 };
 
 /**
@@ -51,8 +53,10 @@ export function CycleCloseout({ tenantId, workspaceId, cycleId, onFinished }: {
     draw: equbPath(tenantId, "draw", workspaceId, cycleId),
     payout: equbPath(tenantId, "payouts", workspaceId, cycleId),
     contributions: equbPath(tenantId, "savings", workspaceId, cycleId),
+    reconcile: equbPath(tenantId, "reconcile", workspaceId, cycleId),
+    distribute: equbPath(tenantId, "reconcile", workspaceId, cycleId),
   };
-  const order: Array<"draw" | "payout" | "contributions"> = ["draw", "payout", "contributions"];
+  const order: Array<"draw" | "payout" | "contributions" | "reconcile" | "distribute"> = ["draw", "payout", "contributions", "reconcile", "distribute"];
 
   return <SectionCard title="Finish EQUB">
     {error && <Notice tone="error">{error}</Notice>}
@@ -62,14 +66,16 @@ export function CycleCloseout({ tenantId, workspaceId, cycleId, onFinished }: {
         const isNext = state.nextStep === key;
         const detail = key === "draw" ? (done ? "All rounds drawn" : `${state.steps.draw.remaining} round${state.steps.draw.remaining === 1 ? "" : "s"} still to draw`)
           : key === "payout" ? (done ? "All winners paid" : `${state.steps.payout.remaining} winner${state.steps.payout.remaining === 1 ? "" : "s"} still to pay`)
-          : (done ? "Nothing outstanding" : `${money(state.steps.contributions.outstandingAmount, state.currency)} still owed`);
+          : key === "contributions" ? (done ? "Nothing outstanding" : `${money(state.steps.contributions.outstandingAmount, state.currency)} still owed`)
+          : key === "reconcile" ? (done ? "Reconciled" : "Collected and paid-out totals not yet reconciled")
+          : (done ? (Number(state.steps.distribute.netIncome) > 0 ? "Net income distributed" : "No net income to distribute") : `${money(state.steps.distribute.netIncome, state.currency)} net income to pay out`);
         return <li key={key} className={`closeout-step${done ? " closeout-step--done" : isNext ? " closeout-step--next" : ""}`}>
           <span className="closeout-mark" aria-hidden="true">{done ? "✓" : "•"}</span>
           <span className="closeout-body">
             <span className="closeout-label">{STEP_LABEL[key]}</span>
             <span className="closeout-detail">{detail}</span>
           </span>
-          {isNext && <a className="ui-button ui-button--secondary" href={stepHref[key]}>Go</a>}
+          {isNext && key !== "reconcile" && key !== "distribute" && <a className="ui-button ui-button--secondary" href={stepHref[key]}>Go</a>}
         </li>;
       })}
     </ol>

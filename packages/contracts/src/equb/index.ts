@@ -14,6 +14,9 @@ export interface EqubRules {
   /** Time of day the cycle meets, as 24h "HH:MM". */
   meetingTime?: string;
   venue?: string;
+  /** When winners are decided: PER_ROUND draws each round live; UPFRONT draws the whole
+   *  order on day one and each round pays the predetermined winner. Defaults to PER_ROUND. */
+  drawMode?: "PER_ROUND" | "UPFRONT";
   /** Draw method is chosen when the payout is conducted, not during cycle setup. */
   selectionMethod?: string;
   paymentMethods?: string[];
@@ -52,6 +55,7 @@ export interface EqubWorkspace {
     guarantorRequired?: boolean;
     consecutiveMissLimit?: number;
     bankAccountInfo?: string;
+    drawMode?: "PER_ROUND" | "UPFRONT";
   };
   allowedActions?: string[];
 }
@@ -224,12 +228,15 @@ export interface EqubRoundGroup {
   expectedAmount: string;
   paidAmount: string;
   outstandingAmount: string;
+  positionCount: number;
+  paidPositionCount: number;
   memberCount: number;
   settledCount: number;
   members: EqubRoundMemberRow[];
 }
 export interface EqubCollectionRounds {
   rounds: EqubRoundGroup[];
+  positionCount: number;
   savingPerRound: string;
   currency: string;
   roundsGenerated: boolean;
@@ -358,10 +365,11 @@ export interface EqubCycleOverview {
   participants: { people: number; positions: number };
   contributions: { expectedAmount: string; collectedAmount: string; outstandingAmount: string; missedCount: number; currency: string };
   payouts: { authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string; currency: string };
+  /** Counts partition the expected rounds: finished, waiting on assigned signatures, or all other unfinished states. */
+  roundProgress: { total: number; awaitingSignature: number; finished: number; remaining: number };
   expenses: { count: number; amount: string; currency: string };
   income: { count: number; amount: string; currency: string };
   reconciliation: { latestStatus?: string; discrepancyAmount?: string };
-  recentActivities: { action: string; occurredAt: string; resourceType?: string }[];
 }
 
 /**
@@ -379,9 +387,61 @@ export interface EqubCycleCloseout {
     draw: { done: boolean; remaining: number };
     payout: { done: boolean; remaining: number };
     contributions: { done: boolean; outstandingAmount: string };
+    reconcile: { done: boolean; discrepancyAmount: string };
+    distribute: { done: boolean; netIncome: string };
   };
-  nextStep: "draw" | "payout" | "contributions" | null;
+  nextStep: "draw" | "payout" | "contributions" | "reconcile" | "distribute" | null;
   canFinish: boolean;
+}
+
+/**
+ * The reconciliation for a cycle, the final "Reconcile and close" step. It
+ * compares the money collected from members against what was actually paid out,
+ * and surfaces income and expenses as supporting totals. Reconciliation is
+ * successful — `BALANCED` — only when `discrepancyAmount` is zero; a successful
+ * reconciliation is required before the cycle can be closed.
+ */
+export interface EqubCycleReconciliation {
+  cycleStatus: string;
+  currency: string;
+  /** True once every round is drawn and paid out and all contributions are settled. */
+  canReconcile: boolean;
+  totals: {
+    collectedContributions: string;
+    payoutsFulfilled: string;
+    income: string;
+    expenses: string;
+    /** Net income already paid out to members, booked as a member-distribution expense. */
+    distributed: string;
+  };
+  expectedTotal: string;
+  recordedTotal: string;
+  discrepancyAmount: string;
+  reconciled: boolean;
+  /** Income less expenses — the surplus shared out equally to members at close. */
+  netIncome: string;
+  /** The amount still available to distribute (netIncome when positive, else 0). */
+  distributable: string;
+  /** True once the net income has been paid out to members. */
+  distributed: boolean;
+  /** Per-member standing: paid in, received back, still owed, and net-income share. */
+  members: Array<{
+    cycleParticipationId: string;
+    participationNo: number;
+    personName?: string;
+    paidAmount: string;
+    returnedAmount: string;
+    outstandingAmount: string;
+    /** The member's equal share of the net income — paid once distributed, otherwise the planned amount. */
+    distributionShare: string;
+  }>;
+  latest?: {
+    status: string;
+    expectedTotal: string;
+    recordedTotal: string;
+    discrepancyAmount: string;
+    reconciledAt: string;
+  };
 }
 
 /** An officer's request for the platform administrator to open the next cycle. */
