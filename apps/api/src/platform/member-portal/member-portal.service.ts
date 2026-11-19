@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { Prisma, withTenantTransaction } from "@biquedir/database";
 import {
@@ -323,11 +324,12 @@ export class MemberPortalService {
         ...held.map((row) => ({ ...row, myShare: Number(row.contributionFraction), isCoMember: false })),
         ...shares.map((row) => ({ ...row.primaryRef, myShare: Number(row.contributionFraction), isCoMember: true })),
       ];
-      const live = participations.filter((row) => ["READY", "ACTIVE"].includes(row.equbCycleRef.lifecycleStatus));
-      if (!live.length) return { cycles: [] as unknown[] };
+      // Return every cycle the member belongs to, whatever its status — a finished cycle
+      // still shows on their overview; it is not filtered to only running ones.
+      if (!participations.length) return { cycles: [] as unknown[] };
 
       const cycles = [];
-      for (const participation of live) {
+      for (const participation of participations) {
         const snapshot = await tx.equbCycleRuleSnapshot.findFirst({
           where: { tenantId, equbCycleId: participation.equbCycleId },
           orderBy: { versionNo: "desc" },
@@ -466,7 +468,7 @@ export class MemberPortalService {
             },
           ],
         },
-        select: { cycleParticipationId: true, equbCycleRef: { select: { lifecycleStatus: true } } },
+        select: { cycleParticipationId: true, equbCycleRef: { select: { lifecycleStatus: true, equbWorkspaceId: true } } },
       });
       if (!participation) throw new ForbiddenException();
       if (!["READY", "ACTIVE"].includes(participation.equbCycleRef.lifecycleStatus))
@@ -565,6 +567,15 @@ export class MemberPortalService {
         },
         select: { requestId: true, amount: true, status: true },
       });
+      // Record the member's submission on the workspace audit trail (filtered by workspaceId).
+      await tx.auditAuditEvent.create({
+        data: {
+          tenantId, actorUserId: context.userId!, effectiveActorUserId: context.userId!, domain: "EQUB",
+          resourceType: "EQUB_SAVING", resourceId: request.requestId,
+          action: "EQUB_SAVING_REQUEST_SUBMITTED", correlationId: randomUUID(),
+          contextJson: { workspaceId: participation.equbCycleRef.equbWorkspaceId, cycleId: value.cycleId, amount: request.amount.toString(), source: "MEMBER_PORTAL" },
+        },
+      });
       return { requestId: request.requestId, amount: request.amount.toString(), status: request.status };
     });
   }
@@ -575,10 +586,18 @@ export class MemberPortalService {
     return withTenantTransaction(tenantId, async (tx) => {
       const request = await tx.equbSavingPaymentRequest.findFirst({
         where: { requestId, tenantId, submittedByUserId: context.userId!, status: "PENDING" },
-        select: { requestId: true },
+        select: { requestId: true, equbCycleId: true, equbCycleRef: { select: { equbWorkspaceId: true } } },
       });
       if (!request) throw new ForbiddenException();
       await tx.equbSavingPaymentRequest.update({ where: { requestId }, data: { status: "INACTIVE" } });
+      await tx.auditAuditEvent.create({
+        data: {
+          tenantId, actorUserId: context.userId!, effectiveActorUserId: context.userId!, domain: "EQUB",
+          resourceType: "EQUB_SAVING", resourceId: requestId,
+          action: "EQUB_SAVING_REQUEST_WITHDRAWN", correlationId: randomUUID(),
+          contextJson: { workspaceId: request.equbCycleRef.equbWorkspaceId, cycleId: request.equbCycleId, source: "MEMBER_PORTAL" },
+        },
+      });
       return { requestId, status: "INACTIVE" as const };
     });
   }

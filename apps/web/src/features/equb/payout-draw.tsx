@@ -40,6 +40,10 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`;
 
   const [rounds, setRounds] = useState<{ roundNo: number; label: string }[]>([]);
+  // Total active positions in the cycle — the real number of draws it will ever have.
+  // The draw is only finished once every one of these has won, regardless of how many
+  // collection rounds have been opened so far.
+  const [positionCount, setPositionCount] = useState(0);
   const [drawnRounds, setDrawnRounds] = useState<Set<number>>(new Set());
   const [winnersByRound, setWinnersByRound] = useState<Map<number, { positionNumber: number; memberName: string; amount?: string }>>(new Map());
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
@@ -72,11 +76,6 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     setRotation(0);
   }, [buyerEntries]);
   const selected = winnerIndex === null ? null : eligible[winnerIndex] ?? null;
-
-  const availableRounds = useMemo(
-    () => rounds.filter(r => !drawnRounds.has(r.roundNo)),
-    [rounds, drawnRounds],
-  );
 
   const filteredEligible = useMemo(() => {
     if (!listFilter) return eligible;
@@ -117,11 +116,13 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
         if (!active) return;
         setEligiblePositions(positions);
         roundList = Array.from({ length: positions.length }, (_, i) => ({ roundNo: i + 1, label: `Turn ${i + 1}` }));
+        setPositionCount(positions.length);
       } else {
         const collection = await equbRequest<EqubCollectionRounds>(`${base}/savings/rounds`);
         if (!active) return;
         roundList = collection.rounds.map(r => ({ roundNo: r.roundNo, label: r.label }));
         current = collection.rounds.find(r => r.isCurrent);
+        setPositionCount(collection.positionCount);
       }
       setRounds(roundList);
 
@@ -479,17 +480,45 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
         : null)
     : (sseWinner && selectedRound ? { positionNumber: sseWinner.positionNumber, name: sseWinner.memberName, round: selectedRound } : null);
 
-  // Member header reflects the real state instead of a misleading "waiting to start".
-  const headLabel = selectedRound === null
-    ? (rounds.length > 0 && availableRounds.length === 0 ? "All rounds drawn" : "No active draw")
-    : isSpinning ? `Drawing ${roundLabel(selectedRound)}…`
-    : isDrawnRound ? `${roundLabel(selectedRound)} — drawn`
-    : roundLabel(selectedRound);
   const drawnCount = rounds.filter(r => drawnRounds.has(r.roundNo)).length;
-  const allDrawn = rounds.length > 0 && drawnCount >= rounds.length;
+  // Finished means every active position has won — not merely that every round opened so
+  // far has been drawn. In PER_ROUND the collector opens rounds over the life of the cycle,
+  // so gating on opened rounds wrongly declared the draw finished while positions remained.
+  const allDrawn = upfront
+    ? rounds.length > 0 && drawnCount >= rounds.length
+    : positionCount > 0 && drawnRounds.size >= positionCount;
   const upfrontHeader = allDrawn
     ? "All positions drawn"
     : `Drawn ${drawnCount} of ${rounds.length} · ${rounds.length - drawnCount} left`;
+
+  // One descriptive status the officer and member both read, instead of a bare
+  // "No positions". It tells apart "no round open yet", "round open but nobody has
+  // paid", and "all drawn", so the panel always explains what to do next.
+  const noRoundOpen = !upfront && rounds.length === 0;
+  // A round the officer can still act on. With none, the selector is pointless, so both
+  // sides drop to the same "No round open to draw" label instead.
+  const hasDrawableRound = !upfront && rounds.some(r => !drawnRounds.has(r.roundNo));
+  const nobodyPaidYet = selectedRound !== null && !isDrawnRound && eligible.length === 0 && eligiblePositions.length > 0;
+  const emptyMessage = allDrawn
+    ? "Draw complete — every position has won."
+    : noRoundOpen
+      ? "Open the first round in Collections to begin."
+      : selectedRound === null
+        ? "Open the next round in Collections to keep drawing."
+        : nobodyPaidYet
+          ? "Collect this round’s payment in Collections first."
+          : eligiblePositions.length === 0
+            ? "Add members to this cycle before drawing."
+            : "";
+  // Shared header label for whenever the round selector is not shown — identical text on
+  // the officer and member sides, round-centric while a round is drawable, otherwise a
+  // plain "nothing to draw" status.
+  const headLabel = !hasDrawableRound
+    ? (allDrawn ? "All positions drawn" : noRoundOpen ? "No round open yet" : "No round open to draw")
+    : selectedRound === null ? "No round open to draw"
+    : isSpinning ? `Drawing ${roundLabel(selectedRound)}…`
+    : isDrawnRound ? `${roundLabel(selectedRound)} — drawn`
+    : roundLabel(selectedRound);
 
   return (
     <div className="draw-page">
@@ -505,7 +534,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
       <div className="draw-panel">
         <div className="draw-panel-head">
           {upfront ? <span className="draw-panel-round-label">{upfrontHeader}</span>
-          : canManage ? <Select
+          : canManage && hasDrawableRound ? <Select
             value={selectedRound !== null ? String(selectedRound) : ""}
             disabled={isSpinning || !!buyerSpin}
             onChange={e => {
@@ -518,8 +547,9 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
               if (v && selectedRound !== v) broadcast({ kind: "round-changed", round: v });
             }}
           >
-            {rounds.length === 0 && <option value="">No rounds available</option>}
-            {rounds.map(r => (
+            {/* Only rounds still to draw; the one currently in view stays so the value never
+                goes blank right after it is drawn. */}
+            {rounds.filter(r => !drawnRounds.has(r.roundNo) || r.roundNo === selectedRound).map(r => (
               <option key={r.roundNo} value={r.roundNo}>{r.label}{drawnRounds.has(r.roundNo) ? " — drawn" : ""}</option>
             ))}
           </Select> : <span className="draw-panel-round-label">{headLabel}</span>}
@@ -557,14 +587,14 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
               {filteredEligible.map(p => (
                 <div
                   key={p.cycleParticipationId}
-                  className={`draw-entry${selected?.cycleParticipationId === p.cycleParticipationId || sseWinner?.positionNumber === p.positionNumber ? " draw-entry--winner" : ""}`}
+                  className={`draw-entry${canManage && (selected?.cycleParticipationId === p.cycleParticipationId || sseWinner?.positionNumber === p.positionNumber) ? " draw-entry--winner" : ""}`}
                 >
                   <span className="draw-entry-pos">{p.positionNumber}</span>
                   <span className="draw-entry-name">{[p.memberName, ...p.coMemberNames].join(", ")}</span>
                 </div>
               ))}
-              {filteredEligible.length === 0 && !loadingEligible && eligible.length === 0 && (
-                <p className="draw-panel-empty">No positions</p>
+              {filteredEligible.length === 0 && !loadingEligible && (
+                <p className="draw-panel-empty">{eligible.length === 0 ? emptyMessage : "No match for your search."}</p>
               )}
             </div>
           </div>

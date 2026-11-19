@@ -1,14 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { EqubCycleRequest } from "../../../../../packages/contracts/src/equb/index";
-import { Button, SectionCard, Notice, StatusBadge, LoadingState } from "../../components/ui";
-import { formatDate } from "../../components/ui/format";
+import { Button, Notice } from "../../components/ui";
 import { equbRequest } from "./request";
 
-/**
- * Shown after a finished EQUB. The officer asks the platform administrator to open
- * another one; while a request is pending there is nothing more to do but wait.
- */
 export function CycleRequestPanel({ tenantId, workspaceId, canRequest }: {
   tenantId: string; workspaceId: string; canRequest: boolean;
 }) {
@@ -16,7 +11,7 @@ export function CycleRequestPanel({ tenantId, workspaceId, canRequest }: {
   const [items, setItems] = useState<EqubCycleRequest[]>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [note, setNote] = useState("");
+  const [dismissed, setDismissed] = useState(false);
   const lock = useRef(false);
 
   async function load() {
@@ -27,34 +22,34 @@ export function CycleRequestPanel({ tenantId, workspaceId, canRequest }: {
 
   async function request() {
     if (lock.current) return;
-    lock.current = true; setPending(true); setError(""); setNote("");
+    lock.current = true; setPending(true); setError("");
     try {
-      await equbRequest(`${base}/cycle-requests`, {}, "POST");
-      setNote("Request sent. A platform administrator will review it.");
-      await load();
+      const created = await equbRequest<EqubCycleRequest>(`${base}/cycle-requests`, {}, "POST");
+      setItems(current => [created, ...(current ?? [])]);
     } catch (e) { setError(e instanceof Error ? e.message : "We couldn't send the request."); }
     finally { lock.current = false; setPending(false); }
   }
 
-  if (!items) return <SectionCard title="Next EQUB"><LoadingState label="Checking requests..." /></SectionCard>;
-
+  if (dismissed) return null;
+  if (!items) return error
+    ? <Notice tone="error" onDismiss={() => setError("")}>{error} <Button variant="ghost" onClick={() => void load()}>Try again</Button></Notice>
+    : null;
   const latest = items[0];
   const awaiting = latest?.status === "PENDING";
   const rejected = latest?.status === "REJECTED";
 
-  return <SectionCard title="Next EQUB">
-    {error && <Notice tone="error">{error}</Notice>}
-    {note && <Notice tone="success" onDismiss={() => setNote("")}>{note}</Notice>}
-    {awaiting ? (
-      <div className="ui-stack">
-        <p><StatusBadge status="IN_REVIEW" /> Requested {formatDate(latest.requestedAt)} — waiting for a platform administrator to approve.</p>
+  return <>
+    {error && <Notice tone="error" onDismiss={() => setError("")}>{error}</Notice>}
+    <div className="equb-cycle-request-banner" role="status">
+      <div className="equb-cycle-request-banner__message">
+        <strong>{awaiting ? "Request sent." : "This EQUB is finished."}</strong>
+        <span>{awaiting ? "Waiting for a platform administrator to approve the next EQUB." : "Request the next EQUB."}</span>
+        {rejected && latest.reviewNote && <span className="equb-cycle-request-banner__note">Previous request declined: {latest.reviewNote}</span>}
       </div>
-    ) : (
-      <div className="ui-stack">
-        {rejected && latest.reviewNote && <Notice tone="error">Last request was declined: {latest.reviewNote}</Notice>}
-        <p className="ui-muted">This EQUB is finished. Request another one; a platform administrator approves it and the rules carry over.</p>
-        {canRequest && <div className="ui-actions"><Button variant="primary" disabled={pending} onClick={() => void request()}>{pending ? "Requesting..." : "Request new equb"}</Button></div>}
+      <div className="equb-cycle-request-banner__actions">
+        {!awaiting && canRequest && <Button variant="primary" disabled={pending} onClick={() => void request()}>{pending ? "Requesting..." : "Request next EQUB"}</Button>}
+        <button className="equb-cycle-request-banner__close" type="button" aria-label="Close" onClick={() => setDismissed(true)}>×</button>
       </div>
-    )}
-  </SectionCard>;
+    </div>
+  </>;
 }
