@@ -1,5 +1,4 @@
 import Button, { buttonMode } from "@/src/components/ui/button";
-import { Text } from "@/src/components/ui/text";
 import { WorkspaceMembersScreen } from "@/src/components/common/workspace-members";
 import type {
   EqubCycle,
@@ -9,7 +8,7 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "react-native-paper";
 import { apiRequest } from "@/src/services/api";
-import { useState } from "react";
+import { SetStateAction, useState } from "react";
 import { workspacePath } from "./workspace-data";
 import {
   formatStatus,
@@ -112,10 +111,11 @@ export function Members({
       page={page}
       pageSize={pageSize}
       onPageChange={setPage}
-      onPageSizeChange={(nextPageSize) => {
+      onPageSizeChange={(nextPageSize: SetStateAction<number>) => {
         setPageSize(nextPageSize);
         setPage(1);
       }}
+      defaultPageSize={10}
       emptyTitle="No members yet"
       emptyMessage="No members have joined this cycle yet."
     />

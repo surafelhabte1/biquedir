@@ -116,17 +116,11 @@ export async function loadEdirData(tenantId: string): Promise<EdirData> {
   const actions = await apiRequest<AvailableActions>(
     `${base}/available-actions?workspaceId=${encodeURIComponent(workspace.workspaceId)}`,
   );
-  const members =
-    workspace.status === "ACTIVE" && actions.readMembers
-      ? await apiRequest<MembershipPage>(
-          `${base}/${encodeURIComponent(workspace.workspaceId)}/memberships?page=1&limit=20`,
-        )
-      : null;
 
   return {
     workspace,
     actions,
-    members,
+    members: null,
     serverDate: collection.serverDate,
     serverNow: collection.serverNow,
     serverNowReceivedAt,
@@ -249,11 +243,15 @@ export async function loadMembershipDirectoryPage(
   workspaceId: string,
   page: number,
   limit: number,
+  search?: string,
+  status?: "ACTIVE" | "INACTIVE",
 ): Promise<MembershipPage> {
   const query = new URLSearchParams({
     page: String(page),
     limit: String(limit),
   });
+  if (search?.trim()) query.set("search", search.trim());
+  if (status) query.set("status", status);
   return apiRequest<MembershipPage>(
     `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships?${query.toString()}`,
   );

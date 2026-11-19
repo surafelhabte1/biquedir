@@ -291,7 +291,9 @@ const MembershipCursor = {
 export const MembershipList = z
   .strictObject({
     ...MembershipCursor,
-    page: z.coerce.number().int().min(1).optional(),
+    page: z.coerce.number().int().min(1).max(100_000).optional(),
+    search: z.string().trim().min(1).max(100).optional(),
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
   })
   .refine(({ page, after }) => page === undefined || after === undefined);
 export const AvailableActionsQuery = z.strictObject({ workspaceId: z.uuid().optional() });

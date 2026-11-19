@@ -1,5 +1,3 @@
-import Button, { buttonMode } from "@/src/components/ui/button";
-import { Text } from "@/src/components/ui/text";
 import {
   WorkspaceMembersScreen,
   type WorkspaceMemberListItem,
@@ -8,11 +6,12 @@ import type { Membership } from "../../../../../packages/contracts/src/edir";
 import type { EdirData } from "./types";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
-import { scale } from "react-native-size-matters";
+import { SetStateAction, useState } from "react";
 import { loadMembershipDirectoryPage } from "./data";
+import { styles } from "../equb/workspace-shared";
+import { View } from "react-native";
+import { Text } from "@/src/components/ui/text";
+import { useTheme } from "react-native-paper";
 
 function mapMember(member: Membership): WorkspaceMemberListItem {
   const person = member.person;
@@ -48,29 +47,45 @@ export function Members({
   data: EdirData;
   tenantId: string;
 }) {
-  const { colors } = useTheme();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
+  const [criteria, setCriteria] = useState<{
+    search: string;
+    status: "ALL" | "ACTIVE" | "INACTIVE";
+  } | null>(null);
   const workspaceId = data.workspace?.workspaceId;
   const query = useQuery({
-    queryKey: ["edir-members", tenantId, workspaceId, page, pageSize],
+    queryKey: [
+      "edir-members",
+      tenantId,
+      workspaceId,
+      criteria?.search,
+      criteria?.status,
+      page,
+      pageSize,
+    ],
     queryFn: () =>
-      loadMembershipDirectoryPage(tenantId, workspaceId!, page, pageSize),
-    initialData:
-      page === 1 && pageSize === 20 ? (data.members ?? undefined) : undefined,
-    enabled: Boolean(tenantId && workspaceId && data.actions?.readMembers),
+      loadMembershipDirectoryPage(
+        tenantId,
+        workspaceId!,
+        page,
+        pageSize,
+        criteria?.search,
+        criteria?.status === "ALL" ? undefined : criteria?.status,
+      ),
+    enabled: Boolean(
+      criteria && tenantId && workspaceId && data.actions?.readMembers,
+    ),
     retry: false,
   });
   const memberships = query.data?.memberships ?? [];
   const members = memberships.map(mapMember);
+  const { colors } = useTheme();
 
   if (!data.actions?.readMembers) {
     return (
-      <View style={styles.emptyState}>
-        <Text
-          disableTranslation
-          style={[styles.sectionTitle, { color: colors.onSurface }]}
-        >
+      <View style={{ flex: 1, gap: 8, padding: 16 }}>
+        <Text disableTranslation style={[{}, { color: colors.onSurface }]}>
           Membership access unavailable
         </Text>
         <Text
@@ -84,38 +99,6 @@ export function Members({
     );
   }
 
-  if (query.isLoading) {
-    return (
-      <View style={styles.emptyState}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
-  }
-
-  if (query.isError && !query.data) {
-    return (
-      <View style={styles.emptyState}>
-        <Text
-          disableTranslation
-          style={[styles.sectionTitle, { color: colors.onSurface }]}
-        >
-          Members unavailable
-        </Text>
-        <Text disableTranslation style={[styles.body, { color: colors.error }]}>
-          Could not load the membership register.
-        </Text>
-        <Button
-          title="Try again"
-          onPress={() => void query.refetch()}
-          mode={buttonMode.OUTLINE}
-          tranparent
-          style={styles.addButton}
-          textColor={colors.primary}
-        />
-      </View>
-    );
-  }
-
   return (
     <WorkspaceMembersScreen
       eyebrow="EDIR / MEMBERS"
@@ -124,33 +107,29 @@ export function Members({
       page={page}
       pageSize={pageSize}
       onPageChange={setPage}
-      onPageSizeChange={(nextPageSize) => {
+      onPageSizeChange={(nextPageSize: SetStateAction<number>) => {
         setPageSize(nextPageSize);
         setPage(1);
       }}
+      searchBeforeFetch
+      hasSearchCriteria={criteria !== null}
+      loading={query.isFetching && criteria !== null}
+      error={
+        query.isError && !query.data
+          ? "Could not load the membership register."
+          : undefined
+      }
+      onRetry={() => void query.refetch()}
+      onSearch={(search: string, status: string) => {
+        const normalizedSearch = search.trim();
+        const normalizedStatus =
+          status === "ACTIVE" || status === "INACTIVE" ? status : "ALL";
+        setPage(1);
+        setCriteria({ search: normalizedSearch, status: normalizedStatus });
+      }}
+      defaultPageSize={10}
       emptyTitle="No members yet"
       emptyMessage="Add the first member to begin your Edir register."
     />
   );
 }
-
-const styles = StyleSheet.create({
-  sectionTitle: {
-    fontSize: scale(20),
-    lineHeight: scale(32),
-    fontFamily: "PlusJakartaSansBold",
-  },
-  body: {
-    fontSize: scale(12),
-    lineHeight: scale(22),
-  },
-  addButton: {
-    marginBottom: 0,
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 24,
-    gap: 8,
-  },
-});
