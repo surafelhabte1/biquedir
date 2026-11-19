@@ -444,6 +444,11 @@ async function main() {
     const page = await call(`${members}?limit=1`);
     assert.equal(page.memberships.length, 1);
     assert.equal(page.hasMore, true);
+    const numberedPage = await call(`${members}?page=1&limit=1`);
+    assert.equal(numberedPage.page, 1);
+    assert.equal(numberedPage.pageSize, 1);
+    assert.equal(numberedPage.totalCount, 2);
+    assert.equal(numberedPage.memberships.length, 1);
     const page2 = await call(`${members}?limit=1&after=${page.nextCursor}`);
     assert.equal(page2.memberships.length, 1);
     assert.notEqual(

@@ -4,69 +4,18 @@ import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { router } from "expo-router";
-import {
-  CalendarDays,
-  Landmark,
-  LayoutGridCircles,
-  UserGroup,
-} from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { BottomNavigation, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { loadEdirData } from "./data";
-import { Governance } from "./governance/governance";
-import { Members } from "./members";
-import { Meetings } from "./meeting/meetings";
 import { Overview } from "./overview";
+import type { EdirData } from "./types";
 
-type EdirTab = {
-  key: string;
-  title: string;
-  focusedIcon: () => ReactNode;
-  unfocusedIcon: () => ReactNode;
-};
-
-const tabs = (
-  color: string,
-  actions: {
-    readMeetings: boolean;
-    readGovernance: boolean;
-  } | null,
-  workspaceActive: boolean,
-) => {
-  const routes: EdirTab[] = [
-    {
-      key: "overview",
-      title: "Overview",
-      focusedIcon: () => <LayoutGridCircles color={color} />,
-      unfocusedIcon: () => <LayoutGridCircles color={color} />,
-    },
-    {
-      key: "members",
-      title: "Members",
-      focusedIcon: () => <UserGroup color={color} />,
-      unfocusedIcon: () => <UserGroup color={color} />,
-    },
-  ];
-  if (workspaceActive && actions?.readMeetings) {
-    routes.push({
-      key: "meetings",
-      title: "Meetings",
-      focusedIcon: () => <CalendarDays color={color} />,
-      unfocusedIcon: () => <CalendarDays color={color} />,
-    });
-  }
-  if (workspaceActive && actions?.readGovernance) {
-    routes.push({
-      key: "governance",
-      title: "Governance",
-      focusedIcon: () => <Landmark color={color} />,
-      unfocusedIcon: () => <Landmark color={color} />,
-    });
-  }
-  return routes;
+type WorkspaceContent = {
+  data: EdirData;
+  tenantId: string;
 };
 
 function WorkspaceError({
@@ -131,6 +80,70 @@ function NoOrganizationSelected() {
   );
 }
 
+export function EdirWorkspaceRoute({
+  selectedTab,
+  title,
+  showBackIcon = false,
+  renderContent,
+}: {
+  selectedTab: string;
+  title?: string;
+  showBackIcon?: boolean;
+  renderContent: (workspace: WorkspaceContent) => ReactNode;
+}) {
+  const { colors } = useTheme();
+  const tenant = useTenantStore((state) => state.tenant);
+  const tenantId = tenant?.id;
+  const { data, error, isLoading, isFetching, refetch } = useQuery({
+    queryKey: ["edir-workspace", tenantId],
+    queryFn: () => loadEdirData(tenantId!),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+  const headerActions = getWorkspaceHeaderActions({
+    selectedTab,
+    color: colors.onPrimary,
+    onAddMember: data?.actions?.register
+      ? () => router.push("/edir/add-member")
+      : undefined,
+    onScheduleMeeting: data?.actions?.manageMeetings
+      ? () => router.push("/edir/meeting-form")
+      : undefined,
+  });
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Header
+        title={title ?? tenant?.name ?? "EDIR"}
+        showBackIcon={showBackIcon}
+        actions={headerActions}
+      />
+      {isLoading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.primary} />
+          <Text
+            disableTranslation
+            style={[styles.body, { color: colors.onSurfaceVariant }]}
+          >
+            Loading your Edir workspace...
+          </Text>
+        </View>
+      ) : error ? (
+        <WorkspaceError
+          isFetching={isFetching}
+          onRetry={() => void refetch()}
+        />
+      ) : data && tenantId ? (
+        <View style={styles.content}>
+          {renderContent({ data, tenantId })}
+        </View>
+      ) : (
+        <NoOrganizationSelected />
+      )}
+    </View>
+  );
+}
+
 function HomeFallback() {
   const { colors } = useTheme();
   return (
@@ -162,108 +175,23 @@ function HomeFallback() {
   );
 }
 
-function EdirWorkspace() {
-  const { colors } = useTheme();
-  const tenant = useTenantStore((state) => state.tenant);
-  const [activeTab, setActiveTab] = useState("overview");
-  const tenantId = tenant?.id;
-  const { data, error, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
-    enabled: Boolean(tenantId),
-    retry: false,
-  });
-  const routes = data
-    ? tabs(colors.primary, data.actions, data.workspace?.status === "ACTIVE")
-    : [];
-  const index = Math.max(
-    0,
-    routes.findIndex((route) => route.key === activeTab),
-  );
-  const selectedTab = routes[index]?.key ?? "overview";
-  const headerActions = getWorkspaceHeaderActions({
-    selectedTab,
-    color: colors.onPrimary,
-    onAddMember: data?.actions?.register
-      ? () => router.push("/edir/add-member")
-      : undefined,
-    onScheduleMeeting: data?.actions?.manageMeetings
-      ? () => router.push("/edir/meeting-form")
-      : undefined,
-  });
-
-  return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header
-        title={tenant?.name ?? "EDIR"}
-        showBackIcon={false}
-        actions={headerActions}
-      />
-      {isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
-          <Text
-            disableTranslation
-            style={[styles.body, { color: colors.onSurfaceVariant }]}
-          >
-            Loading your Edir workspace...
-          </Text>
-        </View>
-      ) : error ? (
-        <WorkspaceError
-          isFetching={isFetching}
-          onRetry={() => void refetch()}
-        />
-      ) : data ? (
-        <BottomNavigation
-          navigationState={{ index, routes }}
-          onIndexChange={(nextIndex) =>
-            setActiveTab(routes[nextIndex]?.key ?? "overview")
-          }
-          renderScene={({ route: selectedRoute }) => {
-            if (selectedRoute.key === "members") {
-              return <Members data={data} tenantId={tenantId!} />;
-            }
-            if (selectedRoute.key === "meetings" && data.workspace) {
-              return (
-                <Meetings
-                  tenantId={tenantId!}
-                  workspaceId={data.workspace.workspaceId}
-                />
-              );
-            }
-            if (selectedRoute.key === "governance" && data.workspace) {
-              return (
-                <Governance
-                  tenantId={tenantId!}
-                  workspaceId={data.workspace.workspaceId}
-                  canManage={data.actions?.manageGovernance === true}
-                />
-              );
-            }
-            return <Overview data={data} />;
-          }}
-          activeColor={colors.primary}
-          inactiveColor={colors.onSurfaceVariant}
-          barStyle={{ backgroundColor: colors.surface }}
-          sceneAnimationEnabled={false}
-          labeled
-          shifting={false}
-        />
-      ) : (
-        <NoOrganizationSelected />
-      )}
-    </View>
-  );
-}
-
 export default function Home() {
   const product = useTenantStore((state) => state.tenant?.product);
-  return product === "EDIR" ? <EdirWorkspace /> : <HomeFallback />;
+  return product === "EDIR" ? (
+    <EdirWorkspaceRoute
+      selectedTab="overview"
+      renderContent={({ data }) => <Overview data={data} />}
+    />
+  ) : (
+    <HomeFallback />
+  );
 }
 
 const styles = StyleSheet.create({
   screen: {
+    flex: 1,
+  },
+  content: {
     flex: 1,
   },
   center: {
