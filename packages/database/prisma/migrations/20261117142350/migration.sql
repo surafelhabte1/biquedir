@@ -973,10 +973,10 @@ ALTER TABLE "sync"."sync_operation" DROP CONSTRAINT "sync_operation_device_id_fk
 ALTER TABLE "sync"."sync_operation" DROP CONSTRAINT "sync_operation_tenant_id_fkey";
 
 -- DropIndex
-DROP INDEX "equb"."uq_payout_authorization_payout";
+ALTER TABLE "equb"."payout_authorization" DROP CONSTRAINT "uq_payout_authorization_payout";
 
 -- DropIndex
-DROP INDEX "equb"."uq_payout_fulfillment_payout";
+ALTER TABLE "equb"."payout_fulfillment" DROP CONSTRAINT "uq_payout_fulfillment_payout";
 
 -- AlterTable
 ALTER TABLE "auth"."account" ALTER COLUMN "id" SET DEFAULT pg_catalog.gen_random_uuid();
