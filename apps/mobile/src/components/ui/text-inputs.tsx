@@ -2,13 +2,14 @@ import React, { ReactElement, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardTypeOptions,
+  ReturnKeyTypeOptions,
   StyleProp,
   StyleSheet,
   TextInputContentSizeChangeEvent,
   TextStyle,
   View,
   ViewStyle,
-  FlexStyle,
+  FlexStyle
 } from "react-native";
 import {
   HelperText,
@@ -54,6 +55,9 @@ export interface TextInputPropsType extends FlexStyle {
   dense?: boolean;
   placeholderTextColor?: string;
   onContentSizeChange?: (event: TextInputContentSizeChangeEvent) => void;
+  onSubmitEditing?: () => void;
+  returnKeyType?: ReturnKeyTypeOptions;
+  accessibilityLabel?: string;
 }
 
 function TextInputProps(props: TextInputPropsType) {
@@ -82,6 +86,9 @@ function TextInputProps(props: TextInputPropsType) {
     dense = true,
     placeholderTextColor,
     onContentSizeChange,
+    onSubmitEditing,
+    returnKeyType,
+    accessibilityLabel,
   } = props;
 
   const hasValue =
@@ -139,6 +146,9 @@ function TextInputProps(props: TextInputPropsType) {
     dense,
     placeholderTextColor: placeholderTextColor || colors.onSurfaceVariant,
     onContentSizeChange,
+    onSubmitEditing,
+    returnKeyType,
+    accessibilityLabel,
   };
 }
 
