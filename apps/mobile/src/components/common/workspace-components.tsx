@@ -75,8 +75,8 @@ export function WorkspaceSectionTitle({
   description,
 }: {
   eyebrow: string;
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
 }) {
   const { colors } = useTheme();
   return (
@@ -87,18 +87,22 @@ export function WorkspaceSectionTitle({
       >
         {eyebrow}
       </Text>
-      <Text
-        disableTranslation
-        style={[styles.sectionTitle, { color: colors.onSurface }]}
-      >
-        {title}
-      </Text>
-      <Text
-        disableTranslation
-        style={[styles.body, { color: colors.onSurfaceVariant }]}
-      >
-        {description}
-      </Text>
+      {title && (
+        <Text
+          disableTranslation
+          style={[styles.sectionTitle, { color: colors.onSurface }]}
+        >
+          {title}
+        </Text>
+      )}
+      {description && (
+        <Text
+          disableTranslation
+          style={[styles.body, { color: colors.onSurfaceVariant }]}
+        >
+          {description}
+        </Text>
+      )}
     </View>
   );
 }
