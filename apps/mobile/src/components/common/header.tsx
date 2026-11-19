@@ -21,6 +21,7 @@ type HeaderProps = {
     disabled?: boolean;
     accessibilityLabel?: string;
   }[];
+  animateBackIcon?: boolean;
 };
 
 export const Index = ({
@@ -31,6 +32,7 @@ export const Index = ({
   actions = [],
   headerRight,
   containerStyle,
+  animateBackIcon = true,
 }: HeaderProps) => {
   const { colors } = useTheme();
   if (!headerShown) return null;
@@ -48,6 +50,7 @@ export const Index = ({
           isLeading
           onPress={onBackPress ?? router.back}
           icon={() => <ArrowLeft size={24} color={colors.onPrimary} />}
+          animated={animateBackIcon}
         />
       )}
       <Appbar.Content

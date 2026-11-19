@@ -56,10 +56,12 @@ export const StatusIndicator = ({ status }: { status?: string }) => {
         className=""
         style={{
           backgroundColor: style.bgColor,
-          paddingHorizontal: 8,
-          paddingVertical: 4,
-          opacity: 0.3,
-          borderRadius: 16,
+          paddingHorizontal: scale(8),
+          paddingVertical: scale(4),
+          opacity: 0.5,
+          borderRadius: 15,
+          height: scale(20),
+          paddingTop: scale(1),
         }}
       >
         <Text

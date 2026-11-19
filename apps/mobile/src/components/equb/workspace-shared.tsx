@@ -50,7 +50,7 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 3,
     gap: 8,
   },
   roundAmount: {
@@ -96,6 +96,7 @@ export const styles = StyleSheet.create({
   activityDate: {
     maxWidth: 105,
     fontSize: scale(9),
+    lineHeight: scale(12),
     textAlign: "right",
   },
 });
