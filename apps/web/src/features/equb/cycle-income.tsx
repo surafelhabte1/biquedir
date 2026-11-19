@@ -43,9 +43,11 @@ interface CycleIncomeProps {
   tenantId: string;
   workspaceId: string;
   cycle: EqubCycle;
+  /** False on a finished cycle: the view becomes read-only (no recording). */
+  canManage?: boolean;
 }
 
-export function CycleIncome({ tenantId, workspaceId, cycle }: CycleIncomeProps) {
+export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: CycleIncomeProps) {
   const [data, setData] = useState<EqubIncomeResponse | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -120,7 +122,7 @@ export function CycleIncome({ tenantId, workspaceId, cycle }: CycleIncomeProps) 
                 <span className="ui-muted">Total income</span>
                 <strong>{money(data.summary.totalAmount, currency)}</strong>
               </div>}
-              <Button type="button" onClick={() => setShowRecordModal(true)}>Record income</Button>
+              {canManage && <Button type="button" onClick={() => setShowRecordModal(true)}>Record income</Button>}
             </>}
           />
         </div>

@@ -30,6 +30,7 @@ import type { AuthenticatedTenantContext } from "@biquedir/auth/tenant-context";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 import { assertFullySigned } from "../payout/signatures.service.js";
 import { seedWorkspaceFirstCycle } from "./seed-cycle.js";
+import { isEqubMemberOnly, equbParticipatedCycleIds, assertEqubCycleMembership } from "./cycle-access.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
 export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
@@ -668,7 +669,7 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_CYCLE_READ",
       workspaceId,
-      async (tx, tenant) => {
+      async (tx, tenant, actor) => {
         const page = this.parse(EqubValidation.PageSchema, input);
         const rows = await tx.equbCycle.findMany({
           where: {
@@ -679,14 +680,29 @@ export class EqubWorkspaceService {
           orderBy: { equbCycleId: "asc" },
           take: page.limit + 1,
         });
+        let pageRows = rows.slice(0, page.limit);
+        // A member sees only the cycles they belong to; officers see them all.
+        if (await isEqubMemberOnly(tx, tenant, actor, workspaceId)) {
+          const mine = await equbParticipatedCycleIds(tx, tenant, actor, pageRows.map((row) => row.equbCycleId));
+          pageRows = pageRows.filter((row) => mine.has(row.equbCycleId));
+        }
+        const items = await Promise.all(
+          pageRows.map((row) => this.cycle(tx, tenant, workspaceId, row.equbCycleId)),
+        );
+        // Distinct active members per cycle, in one query, for the history cards.
+        const cycleIds = items.map((item) => item.equbCycleId);
+        const counts = cycleIds.length
+          ? await tx.$queryRaw<Array<{ equbCycleId: string; count: number }>>`
+              SELECT equb_cycle_id AS "equbCycleId", count(DISTINCT user_id)::int AS count
+              FROM equb.cycle_participation
+              WHERE tenant_id = ${tenant}::uuid
+                AND equb_cycle_id = ANY(${cycleIds}::uuid[])
+                AND current_status = 'ACTIVE'
+              GROUP BY equb_cycle_id`
+          : [];
+        const countByCycle = new Map(counts.map((row) => [row.equbCycleId, row.count]));
         return {
-          items: await Promise.all(
-            rows
-              .slice(0, page.limit)
-              .map((row) =>
-                this.cycle(tx, tenant, workspaceId, row.equbCycleId),
-              ),
-          ),
+          items: items.map((item) => ({ ...item, participantCount: countByCycle.get(item.equbCycleId) ?? 0 })),
           nextCursor:
             rows.length > page.limit
               ? rows[page.limit - 1].equbCycleId
@@ -706,7 +722,10 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_CYCLE_READ",
       workspaceId,
-      (tx, tenant) => this.cycle(tx, tenant, workspaceId, cycleId),
+      async (tx, tenant, actor) => {
+        await assertEqubCycleMembership(tx, tenant, actor, workspaceId, cycleId);
+        return this.cycle(tx, tenant, workspaceId, cycleId);
+      },
     );
   }
   /**
@@ -720,15 +739,22 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_CYCLE_READ",
       workspaceId,
-      async (tx, tenant) => {
+      async (tx, tenant, actor) => {
         const rows = await tx.equbCycle.findMany({
           where: { tenantId: tenant, equbWorkspaceId: workspaceId },
           orderBy: { createdAt: "desc" },
           select: { equbCycleId: true, lifecycleStatus: true },
         });
+        // A member lands on their own current cycle, not the workspace's: if they are not in
+        // the running cycle they stay on the most recent cycle they actually belong to.
+        let candidates = rows;
+        if (await isEqubMemberOnly(tx, tenant, actor, workspaceId)) {
+          const mine = await equbParticipatedCycleIds(tx, tenant, actor, rows.map((row) => row.equbCycleId));
+          candidates = rows.filter((row) => mine.has(row.equbCycleId));
+        }
         const rank = (status: string) =>
           ["ACTIVE", "SUSPENDED"].includes(status) ? 0 : status === "READY" ? 1 : 2;
-        const pick = rows.slice().sort((a, b) => rank(a.lifecycleStatus) - rank(b.lifecycleStatus))[0];
+        const pick = candidates.slice().sort((a, b) => rank(a.lifecycleStatus) - rank(b.lifecycleStatus))[0];
         if (!pick) return { cycle: null };
         return { cycle: await this.cycle(tx, tenant, workspaceId, pick.equbCycleId) };
       },
@@ -745,7 +771,8 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_CYCLE_READ",
       workspaceId,
-      async (tx, tenant) => {
+      async (tx, tenant, actor) => {
+        await assertEqubCycleMembership(tx, tenant, actor, workspaceId, cycleId);
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const [counts, contributions, payouts, roundProgress, expenses, income, reconciliation] = await Promise.all([
           tx.$queryRaw<Array<{ people: number; positions: number }>>`
@@ -3008,7 +3035,8 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_CYCLE_READ",
       workspaceId,
-      async (tx, tenant) => {
+      async (tx, tenant, actor) => {
+        await assertEqubCycleMembership(tx, tenant, actor, workspaceId, cycleId);
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const upfront = cycle.snapshot.rules.drawMode === "UPFRONT";
         // The draw follows that round's collection, so the test is whether the

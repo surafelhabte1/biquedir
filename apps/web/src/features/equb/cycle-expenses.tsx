@@ -54,12 +54,15 @@ interface CycleExpensesProps {
   workspaceId: string;
   cycle: EqubCycle;
   actions: string[];
+  /** False on a finished cycle: the view becomes read-only (no recording). */
+  canManage?: boolean;
 }
 
 export function CycleExpenses({
   tenantId,
   workspaceId,
   cycle,
+  canManage = true,
 }: CycleExpensesProps) {
   const [data, setData] = useState<EqubExpensesResponse | null>(null);
   const [selectedRound, setSelectedRound] = useState<string>("1");
@@ -195,9 +198,9 @@ export function CycleExpenses({
                 <span className="ui-muted">Total expenses</span>
                 <strong>{money(data.summary.totalAmount, currency)}</strong>
               </div>}
-              <Button type="button" onClick={() => setShowRecordModal(true)}>
+              {canManage && <Button type="button" onClick={() => setShowRecordModal(true)}>
                 Record expense
-              </Button>
+              </Button>}
             </>}
           />
         </div>

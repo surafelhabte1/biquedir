@@ -156,12 +156,15 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
         /> : <div className="round-list">
           {visible.map(round => {
             const expanded = open.has(round.roundNo);
-            return <section key={round.roundNo} className={`round${round.isCurrent ? " round--current" : ""}`}>
+            // Only the current round that still has something to collect is "collecting now".
+            // Once everything is paid (finished equb, nothing outstanding) the badge is hidden.
+            const collectingNow = round.isCurrent && Number(round.outstandingAmount) > 0;
+            return <section key={round.roundNo} className={`round${collectingNow ? " round--current" : ""}`}>
               <div className="round-head">
                 <button type="button" className="round-toggle" aria-expanded={expanded} onClick={() => toggle(round.roundNo)}>
                   <span className="round-caret" aria-hidden="true">{expanded ? "▾" : "▸"}</span>
                   <span className="round-label">{round.label}</span>
-                  {round.isCurrent && <span className="round-now">Collecting now</span>}
+                  {collectingNow && <span className="round-now">Collecting now</span>}
                   <span className="round-meta">
                     {round.settledCount}/{round.memberCount} paid
                     {Number(round.outstandingAmount) > 0 && <> · {money(round.outstandingAmount)} outstanding</>}

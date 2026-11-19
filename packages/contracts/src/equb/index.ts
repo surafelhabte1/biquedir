@@ -357,6 +357,8 @@ export interface EqubCycle {
   startsOn?: string;
   endsOn?: string;
   snapshot: { versionNo: number; rules: EqubRules };
+  /** Distinct active members in the cycle; present on the cycles list for the history cards. */
+  participantCount?: number;
 }
 
 export interface EqubCycleOverview {
