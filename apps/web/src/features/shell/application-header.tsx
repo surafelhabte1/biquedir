@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ProfileDropdown } from "./profile-dropdown";
 import type { NavigationItem } from "./navigation";
 
@@ -17,7 +17,24 @@ const ETHIOPIAN_WEEKDAYS = [
 
 export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo, switchOrganizationHref }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string }; switchOrganizationHref?: string }) {
   const pathname = usePathname();
-  const activeTitle = navigation.find((item) => pathname === item.href.split("?")[0])?.label ?? title;
+  const searchParams = useSearchParams();
+  // Several tabs can share a route and differ only by query (e.g. Overview vs History both
+  // open the cycles view, with/without a cycle). Match on path AND query, and let the most
+  // specific item win, so the header shows the right tab instead of always the first one.
+  const activeTitle = (() => {
+    const matches = navigation.filter((item) => {
+      const [path, qs] = item.href.split("?");
+      if (pathname !== path) return false;
+      const params = new URLSearchParams(qs ?? "");
+      for (const [key, value] of params) {
+        if (searchParams.get(key) !== value) return false;
+      }
+      return true;
+    });
+    const specificity = (item: NavigationItem) => [...new URLSearchParams(item.href.split("?")[1] ?? "")].length;
+    matches.sort((a, b) => specificity(b) - specificity(a));
+    return matches[0]?.label ?? title;
+  })();
   const [dateLabel, setDateLabel] = useState("");
 
   useEffect(() => {

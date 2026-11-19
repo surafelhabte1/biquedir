@@ -208,14 +208,76 @@ export class EqubPayoutService {
   table(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant) => {
       const { rules, positions } = await this.rules(tx, tenant, workspaceId, cycleId);
+      const [records, settlements] = await Promise.all([
+        this.rows(tx, tenant, cycleId),
+        tx.equbParticipationExitSettlement.findMany({
+          where: { tenantId: tenant, equbCycleId: cycleId, status: { not: "CANCELLED" } },
+          include: {
+            memberRef: { select: { givenName: true, fatherName: true, grandfatherName: true } },
+          },
+          orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+        }),
+      ]);
       const pot = new Prisma.Decimal(rules.contributionAmount).mul(positions);
-      const records = await this.rows(tx, tenant, cycleId);
       return {
         rows: records.map((record) => this.toRow(record, pot, rules.currency)),
         currency: rules.currency,
         savingPerRound: rules.contributionAmount,
         positions,
+        exitSettlements: settlements.map((settlement) => ({
+          exitSettlementId: settlement.exitSettlementId,
+          positions: Array.isArray(settlement.positions) ? settlement.positions.map(Number) : [],
+          memberName: [settlement.memberRef.givenName, settlement.memberRef.fatherName, settlement.memberRef.grandfatherName].filter(Boolean).join(" ") || "Member",
+          amount: settlement.amount.toString(),
+          currency: settlement.currency,
+          status: settlement.status as "DUE" | "PAID",
+          createdAt: settlement.createdAt.toISOString(),
+          paidAt: settlement.paidAt?.toISOString(),
+          paymentMethod: settlement.paymentMethod ?? undefined,
+          externalReference: settlement.externalReference ?? undefined,
+        })),
       } satisfies EqubContracts.PayoutTable;
+    });
+  }
+
+  payExitSettlement(
+    headers: Headers, tenantId: string, workspaceId: string, cycleId: string,
+    settlementId: string, input: unknown,
+  ) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      if (!SharedValidation.UuidSchema.safeParse(settlementId).success) throw new BadRequestException();
+      if (!input || typeof input !== "object" || Array.isArray(input)) throw new BadRequestException("Enter payment details.");
+      const body = input as Record<string, unknown>;
+      const methods = ["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"];
+      if (typeof body.paymentMethod !== "string" || !methods.includes(body.paymentMethod))
+        throw new BadRequestException("Choose how the savings were returned.");
+      const reference = typeof body.externalReference === "string" ? body.externalReference.trim() : "";
+      if (reference.length > 200) throw new BadRequestException("Payment reference is too long.");
+
+      const updated = await tx.equbParticipationExitSettlement.updateMany({
+        where: { exitSettlementId: settlementId, tenantId: tenant, equbCycleId: cycleId, status: "DUE" },
+        data: {
+          status: "PAID", paidAt: new Date(), paidByUserId: actor,
+          paymentMethod: body.paymentMethod, externalReference: reference || null,
+        },
+      });
+      if (updated.count !== 1) {
+        const exists = await tx.equbParticipationExitSettlement.findFirst({
+          where: { exitSettlementId: settlementId, tenantId: tenant, equbCycleId: cycleId },
+          select: { exitSettlementId: true },
+        });
+        if (!exists) throw new NotFoundException();
+        throw new ConflictException("This return is already paid or cancelled.");
+      }
+      await tx.auditAuditEvent.create({
+        data: {
+          tenantId: tenant, actorUserId: actor, effectiveActorUserId: actor, domain: "EQUB",
+          resourceType: "EQUB_PARTICIPATION_EXIT_SETTLEMENT", resourceId: settlementId,
+          action: "EQUB_PARTICIPATION_SAVINGS_RETURNED", correlationId: randomUUID(),
+          contextJson: enrichAuditContext({ cycleId, paymentMethod: body.paymentMethod, externalReference: reference || null }),
+        },
+      });
+      return { exitSettlementId: settlementId, status: "PAID" as const };
     });
   }
 

@@ -25,8 +25,25 @@ export function CycleList({
   const visibleCycles = cycles.filter(cycle => cycleListGroup(cycle.lifecycleStatus) === tab);
   const query = search.trim().toLocaleLowerCase();
   const matchingCycles = visibleCycles.filter(cycle => !query || equbCycleDate(cycle.createdAt).toLocaleLowerCase().includes(query));
+  // History shows finished cycles only; a running cycle is offered as a single link to it.
+  const activeCycle = historyOnly ? cycles.find(cycle => cycleListGroup(cycle.lifecycleStatus) === "active") : undefined;
 
   return <div className="ui-stack">
+    {activeCycle && (
+      <div className="equb-cycle-request-banner" role="status">
+        <div className="equb-cycle-request-banner__message">
+          <span>An EQUB is currently active.</span>
+        </div>
+        <div className="equb-cycle-request-banner__actions">
+          <a
+            href={cycleHref(activeCycle)}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", color: "var(--ui-primary)", fontWeight: 700, textDecoration: "underline" }}
+          >
+            Open it <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+    )}
     <div className="workspace-search-bar">
       <SearchField value={search} onChange={setSearch} placeholder="Find by date" />
     </div>
@@ -38,17 +55,10 @@ export function CycleList({
       <ul className="card-grid">{matchingCycles.map(cycle => (
         <li key={cycle.equbCycleId}>
           <a className="entity-card" href={cycleHref(cycle)}>
-            <span className="entity-card-top">
-              <span className="entity-avatar" aria-hidden="true">{cycle.createdAt?.slice(0, 4) ?? "—"}</span>
-              <span className="entity-card-titles">
-                <span className="entity-card-name">{equbCycleDate(cycle.createdAt)}</span>
-                <span className="entity-card-sub"><StatusBadge status={cycle.lifecycleStatus} /></span>
-              </span>
-            </span>
-            <span className="entity-card-stats">
-              <span className="entity-stat"><span className="entity-stat-label">Start</span><span className="entity-stat-value">{cycle.startsOn ? formatDate(cycle.startsOn) : "-"}</span></span>
-              <span className="entity-stat"><span className="entity-stat-label">End</span><span className="entity-stat-value">{cycle.endsOn ? formatDate(cycle.endsOn) : "-"}</span></span>
-              <span className="entity-stat"><span className="entity-stat-label">Rules</span><span className="entity-stat-value">v{cycle.snapshot.versionNo}</span></span>
+            <span className="entity-card-titles" style={{ gap: "0.7rem" }}>
+              <span className="entity-card-name">{cycleListGroup(cycle.lifecycleStatus) === "finished" ? "Started" : "Starts"} — {cycle.startsOn ? formatDate(cycle.startsOn) : cycle.createdAt ? formatDate(cycle.createdAt) : "—"}</span>
+              <span className="entity-card-sub" style={{ fontSize: "1.05rem", fontWeight: 600, color: "var(--ui-text)", gap: "0.75rem" }}><StatusBadge status={cycle.lifecycleStatus} /> {cycle.participantCount ?? 0} member{(cycle.participantCount ?? 0) === 1 ? "" : "s"}</span>
+              <span className="entity-card-sub" style={{ fontSize: "1.05rem", fontWeight: 600, color: "var(--ui-text)" }}>{cycleListGroup(cycle.lifecycleStatus) === "finished" ? "Ended" : "Ends"} — {cycle.endsOn ? formatDate(cycle.endsOn) : "—"}</span>
             </span>
             <span className="entity-card-foot">
               <span className="entity-card-open">{cycle.lifecycleStatus === "READY" ? "Continue setup" : "Open"}</span>

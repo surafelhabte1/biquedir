@@ -11,6 +11,7 @@ export type EqubAvailableActions = {
   readCycles: boolean;
   readParticipants: boolean;
   createParticipants: boolean;
+  readSavings: boolean;
   manageSavingRecords: boolean;
 };
 
@@ -32,6 +33,7 @@ export function availableActions(
     readCycles: allowed.has("EQUB_CYCLE_READ"),
     readParticipants: allowed.has("EQUB_PARTICIPATION_READ"),
     createParticipants: allowed.has("EQUB_PARTICIPATION_CREATE"),
+    readSavings: allowed.has("EQUB_SAVING_READ"),
     manageSavingRecords: allowed.has("EQUB_SAVING_RECORD"),
   };
 }

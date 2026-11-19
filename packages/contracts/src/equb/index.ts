@@ -294,8 +294,7 @@ export interface EqubSavingMemberPage {
 }
 export interface EqubSavingRequest {
   requestId: string;
-  cycleParticipationId: string;
-  participationNo: number;
+  positions: number[];
   submittedByUserId: string;
   submittedByName?: string | null;
   amount: string;
@@ -358,6 +357,8 @@ export interface EqubCycle {
   startsOn?: string;
   endsOn?: string;
   snapshot: { versionNo: number; rules: EqubRules };
+  /** Distinct active members in the cycle; present on the cycles list for the history cards. */
+  participantCount?: number;
 }
 
 export interface EqubCycleOverview {
@@ -387,10 +388,11 @@ export interface EqubCycleCloseout {
     draw: { done: boolean; remaining: number };
     payout: { done: boolean; remaining: number };
     contributions: { done: boolean; outstandingAmount: string };
+    returns: { done: boolean; amount: string };
     reconcile: { done: boolean; discrepancyAmount: string };
     distribute: { done: boolean; netIncome: string };
   };
-  nextStep: "draw" | "payout" | "contributions" | "reconcile" | "distribute" | null;
+  nextStep: "draw" | "payout" | "contributions" | "returns" | "reconcile" | "distribute" | null;
   canFinish: boolean;
 }
 
@@ -409,6 +411,7 @@ export interface EqubCycleReconciliation {
   totals: {
     collectedContributions: string;
     payoutsFulfilled: string;
+    returnedToLeavingMembers: string;
     income: string;
     expenses: string;
     /** Net income already paid out to members, booked as a member-distribution expense. */
@@ -555,6 +558,21 @@ export interface PayoutTable {
   currency: string;
   savingPerRound: string;
   positions: number;
+  exitSettlements: EqubParticipationExitSettlement[];
+}
+
+export interface EqubParticipationExitSettlement {
+  exitSettlementId: string;
+  cycleParticipationId: string;
+  participationNo: number;
+  memberName: string;
+  amount: string;
+  currency: string;
+  status: "DUE" | "PAID";
+  createdAt: string;
+  paidAt?: string;
+  paymentMethod?: string;
+  externalReference?: string;
 }
 /** One holder's part of the pot on a shared position. */
 export interface PayoutHolderShare {

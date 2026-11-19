@@ -919,6 +919,46 @@ footer {
   color: var(--ui-info);
   background: var(--ui-info-bg);
 }
+.equb-cycle-request-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-4);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  margin-bottom: var(--ui-space-5);
+  color: var(--ui-info);
+  background: var(--ui-info-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+.equb-cycle-request-banner__message,
+.equb-cycle-request-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+.equb-cycle-request-banner__message { flex-wrap: wrap; }
+.equb-cycle-request-banner__note { flex-basis: 100%; font-size: var(--ui-text-sm); }
+.equb-cycle-request-banner__close {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ui-radius);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.equb-cycle-request-banner__close:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+@media (max-width: 600px) {
+  .equb-cycle-request-banner { align-items: flex-start; }
+  .equb-cycle-request-banner__actions { flex-shrink: 0; }
+  .equb-cycle-request-banner__actions .ui-button { padding-inline: var(--ui-space-2); }
+}
 /* Confirmations appear away from the work, in the corner the eye returns to
    after an action, rather than shifting the page by appearing within it. */
 .ui-toast {

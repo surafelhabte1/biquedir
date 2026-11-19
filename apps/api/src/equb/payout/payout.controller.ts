@@ -20,6 +20,19 @@ export class EqubPayoutController {
     return this.service.table(fromNodeHeaders(r.headers), t, w, c);
   }
 
+  @Post("exit-settlements/:settlementId/pay")
+  @Header("Cache-Control", "no-store")
+  payExitSettlement(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("settlementId") s: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.payExitSettlement(fromNodeHeaders(r.headers), t, w, c, s, b);
+  }
+
   @Get(":payoutId")
   @Header("Cache-Control", "no-store")
   detail(

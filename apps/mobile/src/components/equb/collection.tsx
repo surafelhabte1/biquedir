@@ -1,5 +1,6 @@
 import Button, { buttonMode } from "@/src/components/ui/button";
 import FlatList from "@/src/components/common/flat-list";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import type {
@@ -10,11 +11,11 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { router } from "expo-router";
 import { workspacePath } from "./workspace-data";
 import {
   formatMoney,
   LoadingWorkspace,
-  Metric,
   SectionTitle,
   styles,
   WorkspaceMessage,
@@ -24,10 +25,12 @@ export function Collection({
   tenantId,
   workspaceId,
   cycle,
+  canRead,
 }: {
   tenantId: string;
   workspaceId: string;
   cycle: EqubCycle | null;
+  canRead: boolean;
 }) {
   const { colors } = useTheme();
   const { data, error, isLoading, isFetching, refetch } = useQuery({
@@ -36,10 +39,18 @@ export function Collection({
       apiRequest<EqubCollectionRounds>(
         `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycle!.equbCycleId)}/savings/rounds`,
       ),
-    enabled: Boolean(cycle),
+    enabled: Boolean(cycle && canRead),
     retry: false,
   });
 
+  if (!canRead) {
+    return (
+      <WorkspaceMessage
+        title="Collection access unavailable"
+        description="You do not have permission to view Equb collection records."
+      />
+    );
+  }
   if (!cycle) {
     return (
       <WorkspaceMessage
@@ -68,13 +79,27 @@ export function Collection({
     );
   }
 
-  const rounds = data?.rounds.slice().sort((a, b) => b.roundNo - a.roundNo) ?? [];
+  const rounds =
+    data?.rounds.slice().sort((a, b) => b.roundNo - a.roundNo) ?? [];
   return (
     <FlatList<EqubRoundGroup>
       data={rounds}
       keyExtractor={(round) => String(round.roundNo)}
       renderItem={({ item: round }) => (
-        <View
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`View ${round.label} collection details`}
+          onPress={() =>
+            router.push({
+              pathname: "/equb/collection/round/[roundNo]",
+              params: {
+                tenantId,
+                workspaceId,
+                cycleId: cycle.equbCycleId,
+                roundNo: String(round.roundNo),
+              },
+            })
+          }
           style={[
             styles.card,
             { backgroundColor: colors.surface, borderColor: colors.outline },
@@ -87,49 +112,33 @@ export function Collection({
                 style={[styles.cardTitle, { color: colors.onSurface }]}
               >
                 {round.label}
-                {round.isCurrent ? " · Collecting now" : ""}
-              </Text>
-              <Text
-                disableTranslation
-                style={[styles.body, { color: colors.onSurfaceVariant }]}
-              >
-                {round.settledCount} of {round.memberCount} paid
               </Text>
             </View>
-            <Text
-              disableTranslation
-              style={[styles.roundAmount, { color: colors.onSurface }]}
-            >
-              {formatMoney(round.outstandingAmount, data?.currency)}
+
+            {round.isCurrent && (
               <Text
                 disableTranslation
-                style={[styles.body, { color: colors.onSurfaceVariant }]}
+                style={[
+                  {
+                    color: colors.onSurface,
+                    fontSize: 12,
+                    fontFamily: "PlusJakartaSansMedium",
+                    backgroundColor: colors.primaryContainer,
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderRadius: 10,
+                  },
+                ]}
               >
-                {"\n"}outstanding
+                {round.isCurrent ? "Collecting now" : ""}
               </Text>
-            </Text>
+            )}
           </View>
-        </View>
+        </TouchableOpacity>
       )}
       header={
         <View style={{ gap: 12 }}>
-          <SectionTitle
-            eyebrow="EQUB / COLLECTION"
-            title="Collection"
-            description={`${cycle.name} contribution rounds`}
-          />
-          <View style={styles.metrics}>
-            <Metric
-              label="Rounds"
-              value={String(data?.rounds.length ?? 0)}
-              hint={data?.roundsGenerated ? "Scheduled rounds" : "No rounds opened"}
-            />
-            <Metric
-              label="Saving per round"
-              value={formatMoney(data?.savingPerRound, data?.currency)}
-              hint="Per position"
-            />
-          </View>
+          <SectionTitle eyebrow="EQUB / COLLECTION" />
         </View>
       }
       emptyDataTitle={
@@ -143,7 +152,10 @@ export function Collection({
         </Text>
       }
       alternateRowStyle={false}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        { backgroundColor: colors.background },
+      ]}
     />
   );
 }

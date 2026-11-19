@@ -45,6 +45,9 @@ export type MemberSavingCycle = {
   expectedAmount: string;
   paidAmount: string;
   outstandingAmount: string;
+  penaltyChargedAmount?: string;
+  penaltyPaidAmount?: string;
+  penaltyOutstandingAmount?: string;
   rounds: MemberSavingRound[];
   requests: MemberSavingRequest[];
 };

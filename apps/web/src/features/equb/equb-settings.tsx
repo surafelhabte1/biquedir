@@ -39,17 +39,20 @@ const feeFields = [
 
 /* ── General Settings ─────────────────────────────────────── */
 
-function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
+function GeneralSettings({ path, workspace, cycleStatus, cycleId, canEdit = true, onSaved, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
+  cycleStatus?: string; cycleId?: string;
   onSaved?: (w: EqubWorkspace) => void;
+  onActivated?: () => void;
 }) {
   const p = workspace.profile;
   const alreadySetUp = Boolean(p.contributionAmount && p.frequencyCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
-  // Land straight in edit mode when the equb isn't set up yet; otherwise show the summary.
-  const [editing, setEditing] = useState(!alreadySetUp);
+  // A cycle that is still READY opens straight in edit mode so it can be set up and
+  // started; otherwise an already-configured cycle shows the summary.
+  const [editing, setEditing] = useState(!alreadySetUp || cycleStatus === "READY");
   const [amount, setAmount] = useState(p.contributionAmount ?? "");
   const [freqCode, setFreqCode] = useState(p.frequencyCode ?? "");
   const [intervalDays, setIntervalDays] = useState(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : "");
@@ -82,6 +85,11 @@ function GeneralSettings({ path, workspace, canEdit = true, onSaved }: {
     try {
       const saved = await equbRequest<EqubWorkspace>(`${path}/profile`, body, "PATCH");
       onSaved?.(saved);
+      // Starting a new cycle: saving its setup activates it, just like a brand-new equb.
+      if (cycleStatus === "READY" && cycleId) {
+        await equbRequest(`${path}/cycles/${encodeURIComponent(cycleId)}/activate`, {});
+        onActivated?.();
+      }
       setEditing(false);
       setToast("Settings saved.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save."); }
@@ -327,9 +335,11 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
 
 /* ── Combined Settings Page ────────────────────────────────── */
 
-export function EqubSettingsPage({ path, workspace, canEdit = true, onWorkspaceUpdated }: {
+export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, canEdit = true, onWorkspaceUpdated, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
+  cycleStatus?: string; cycleId?: string;
   onWorkspaceUpdated?: (w: EqubWorkspace) => void;
+  onActivated?: () => void;
 }) {
   const [amounts, setAmounts] = useState<EqubFinancialAmountSettings | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -343,7 +353,7 @@ export function EqubSettingsPage({ path, workspace, canEdit = true, onWorkspaceU
   }
 
   return <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-    <GeneralSettings key={JSON.stringify(workspace.profile)} path={path} workspace={workspace} canEdit={canEdit} onSaved={onWorkspaceUpdated} />
+    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
     {loadError && <Notice tone="error">Could not load financial amount settings.</Notice>}
     {amounts && <FinancialSettings path={path} initial={amounts} canEdit={canEdit} onSaved={setAmounts} />}
   </div>;

@@ -327,7 +327,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
                 mode={buttonMode.OUTLINE}
                 disabled={disabled || loading || isloading}
                 style={{ flex: 1 }}
-                labelStyle={{ color: colors.primary, fontSize: scale(15) }}
+                labelStyle={{ color: colors.primary, fontSize: scale(12) }}
               />
             )}
             <Button

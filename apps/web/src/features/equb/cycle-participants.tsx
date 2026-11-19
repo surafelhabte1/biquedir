@@ -252,8 +252,13 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   async function deactivate() {
     if (!activePosition) return;
     await run(async () => {
-      await equbRequest(`${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}`, undefined, "DELETE");
-      closePositionDialog(); setSuccess("Member deactivated."); await load();
+      const result = await equbRequest<{ returnAmount: string; currency: string }>(
+        `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}`, undefined, "DELETE",
+      );
+      const amount = new Intl.NumberFormat("en-ET", { style: "currency", currency: result.currency || "ETB" }).format(Number(result.returnAmount) || 0);
+      closePositionDialog();
+      setSuccess(Number(result.returnAmount) > 0 ? `Member left. ${amount} is due in Payouts.` : "Member left. No savings are due back.");
+      await load();
     }, true);
   }
 
@@ -835,7 +840,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         })()}
         {/* Left of, and above, Save: reachable but never the easy misclick.
             Deactivating is destructive, so only that way round is coloured. */}
-        {canEnroll && (activePosition.currentStatus === "ACTIVE" || activePosition.currentStatus === "INACTIVE") && (() => {
+        {((canEdit && activePosition.currentStatus === "ACTIVE") || (canEnroll && activePosition.currentStatus === "INACTIVE")) && (() => {
           const isActive = activePosition.currentStatus === "ACTIVE";
           return <div style={{ display: "flex", marginTop: "1.25rem" }}>
             <Button
@@ -852,15 +857,16 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         </div>
       </form>
     </Dialog>}
-    {dialogMode === "deactivate" && activePosition && <Dialog title="Deactivate this member?" busy={pending} onClose={closePositionDialog}>
+    {dialogMode === "deactivate" && activePosition && <Dialog title="Member leaving?" busy={pending} onClose={closePositionDialog}>
       {dialogError && <Notice tone="error">{dialogError}</Notice>}
       <dl className="ui-config-grid">
         <div><dt>Member</dt><dd>{activePosition.personName ?? "Member"}</dd></div>
         <div><dt>Positions</dt><dd>{activePosition.positions ?? activePosition.participationNo}</dd></div>
       </dl>
-      <p>Savings and payouts already recorded are kept. The member stops taking part on all of their positions until they are activated again.</p>
-      <div className="ui-dialog-footer">
-        <Button disabled={pending} onClick={() => void deactivate()}>{pending ? "Deactivating..." : "Deactivate"}</Button>
+      <p>Choose what happens next.</p>
+      <div className="ui-dialog-footer" style={{ justifyContent: "space-between" }}>
+        <Button type="button" variant="secondary" disabled={pending} onClick={closePositionDialog}>Keep member active</Button>
+        <Button type="button" variant="danger" disabled={pending} onClick={() => void deactivate()}>{pending ? "Saving..." : "Stop and return savings"}</Button>
       </div>
     </Dialog>}
   </div>;

@@ -21,8 +21,8 @@ const ROLE_LABEL: Record<string, string> = {
   WINNER: "Winner", CHAIRPERSON: "Chairperson", SECRETARY: "Secretary", COLLECTOR: "Collector",
 };
 
-export function PayoutRecords({ tenantId, workspaceId, cycle }: {
-  tenantId: string; workspaceId: string; cycle: EqubCycle;
+export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
+  tenantId: string; workspaceId: string; cycle: EqubCycle; canManage: boolean;
 }) {
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}`;
   const path = `${base}/payout-records`;
@@ -31,6 +31,7 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [decisionFilter, setDecisionFilter] = useState("ALL");
+  const [exitSettlementId, setExitSettlementId] = useState<string>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(""), [success, setSuccess] = useState("");
   const lock = useRef(false);
@@ -80,9 +81,27 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
+    {!!table?.exitSettlements.length && <SectionCard title="Savings to return">
+      <DataTable caption="Savings returned to members who left">
+        <thead><tr>
+          <th scope="col">Member</th><th scope="col">Positions</th>
+          <th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Action</th>
+        </tr></thead>
+        <tbody>{table.exitSettlements.map(item => <tr key={item.exitSettlementId}>
+          <td>{item.memberName}</td>
+          <td>{item.positions.join(", ") || "—"}</td>
+          <td>{money(item.amount)}</td>
+          <td><StatusBadge status={item.status === "DUE" ? "UNPAID" : "PAID"} label={item.status === "DUE" ? "To return" : "Paid"} /></td>
+          <td>{item.status === "DUE" && canManage
+            ? <Button type="button" variant="secondary" disabled={pending} onClick={() => setExitSettlementId(item.exitSettlementId)}>Record payment</Button>
+            : <span className="ui-muted">{item.status === "DUE" ? "To return" : item.paidAt ? formatDate(item.paidAt) : "Paid"}</span>}</td>
+        </tr>)}</tbody>
+      </DataTable>
+    </SectionCard>}
+
     <SectionCard>
       {!table ? !error && <LoadingState label="Loading payouts..." />
-        : !table.rows.length ? <EmptyState title="No payout yet">Draw a winner to open a payout.</EmptyState>
+        : !table.rows.length ? <EmptyState title="No winner payouts yet">Draw a winner to open a payout.</EmptyState>
         : <>
           <DirectoryToolbar
             search={search}
@@ -155,7 +174,65 @@ export function PayoutRecords({ tenantId, workspaceId, cycle }: {
       onClose={() => setOpenId(undefined)}
       onSaved={message => { setSuccess(message); void run(() => load()); }}
     />}
+    {exitSettlementId && table && <ExitSettlementPaymentDialog
+      settlement={table.exitSettlements.find(item => item.exitSettlementId === exitSettlementId)!}
+      currency={table.currency}
+      path={path}
+      onClose={() => setExitSettlementId(undefined)}
+      onPaid={() => { setExitSettlementId(undefined); setSuccess("Savings return recorded."); void run(() => load()); }}
+    />}
   </div>;
+}
+
+function ExitSettlementPaymentDialog({ settlement, currency, path, onClose, onPaid }: {
+  settlement: NonNullable<PayoutTable["exitSettlements"]>[number];
+  currency: string;
+  path: string;
+  onClose: () => void;
+  onPaid: () => void;
+}) {
+  const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [externalReference, setExternalReference] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    try {
+      await equbRequest(
+        `${path}/exit-settlements/${encodeURIComponent(settlement.exitSettlementId)}/pay`,
+        { paymentMethod, externalReference: externalReference.trim() || undefined },
+        "POST",
+      );
+      onPaid();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not record the payment.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <Dialog title="Return savings" onClose={onClose}>
+    <form onSubmit={submit} className="ui-stack">
+      {error && <Notice tone="error">{error}</Notice>}
+      <p style={{ margin: 0 }}><strong>{settlement.memberName}</strong> · Position{settlement.positions.length === 1 ? "" : "s"} {settlement.positions.join(", ")}</p>
+      <p style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700 }}>{new Intl.NumberFormat("en-ET", { style: "currency", currency }).format(Number(settlement.amount))}</p>
+      <Field id="exit-return-method" label="Payment method">
+        <Select id="exit-return-method" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}>
+          {paymentMethodOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </Select>
+      </Field>
+      <Field id="exit-return-reference" label="Reference (optional)">
+        <Input id="exit-return-reference" value={externalReference} onChange={event => setExternalReference(event.target.value)} maxLength={200} />
+      </Field>
+      <div className="ui-dialog-footer">
+        <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={pending}>{pending ? "Saving..." : "Confirm payment"}</Button>
+      </div>
+    </form>
+  </Dialog>;
 }
 
 /** The whole life of one payout: how it was decided, who signed, what was handed over. */

@@ -156,12 +156,15 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
         /> : <div className="round-list">
           {visible.map(round => {
             const expanded = open.has(round.roundNo);
-            return <section key={round.roundNo} className={`round${round.isCurrent ? " round--current" : ""}`}>
+            // Only the current round that still has something to collect is "collecting now".
+            // Once everything is paid (finished equb, nothing outstanding) the badge is hidden.
+            const collectingNow = round.isCurrent && Number(round.outstandingAmount) > 0;
+            return <section key={round.roundNo} className={`round${collectingNow ? " round--current" : ""}`}>
               <div className="round-head">
                 <button type="button" className="round-toggle" aria-expanded={expanded} onClick={() => toggle(round.roundNo)}>
                   <span className="round-caret" aria-hidden="true">{expanded ? "▾" : "▸"}</span>
                   <span className="round-label">{round.label}</span>
-                  {round.isCurrent && <span className="round-now">Collecting now</span>}
+                  {collectingNow && <span className="round-now">Collecting now</span>}
                   <span className="round-meta">
                     {round.settledCount}/{round.memberCount} paid
                     {Number(round.outstandingAmount) > 0 && <> · {money(round.outstandingAmount)} outstanding</>}
@@ -459,9 +462,32 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     event.preventDefault();
     if (!cycleId) return;
     const data = new FormData(event.currentTarget);
-    const amount = Number(String(data.get("amount") ?? "0"));
-    if (amount <= 0) { setError("Enter the amount you paid."); return; }
-    const allocations = member.obligationIds.map(id => ({ obligationId: id, amount: String(amount / member.obligationIds.length) }));
+    const thisRound = Number(String(data.get("amount") ?? "0"));
+    if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length) {
+      setError("Enter the amount you paid, or select a penalty to settle.");
+      return;
+    }
+    const outstanding = new Map<string, number>();
+    for (const detail of details ?? []) outstanding.set(detail.obligationId, Number(detail.outstandingAmount));
+    const planned = spread(member.obligationIds, outstanding, thisRound);
+    if (planned.leftover > 0) { setError("That is more than this round still owes."); return; }
+    const allocations = [...planned.allocations];
+    // Later rounds this member chose to pay ahead on, on the same report.
+    for (const entry of laterRounds) {
+      const value = Number(ahead[String(entry.round.roundNo)] ?? "0");
+      if (value <= 0) continue;
+      const room = new Map(entry.member.obligationIds.map(id =>
+        [id, Number(entry.member.outstandingAmount) / entry.member.obligationIds.length]));
+      const spreadAhead = spread(entry.member.obligationIds, room, value);
+      if (spreadAhead.leftover > 0) { setError(`Round ${entry.round.roundNo} cannot take that much.`); return; }
+      allocations.push(...spreadAhead.allocations);
+    }
+    // Each selected penalty rides on the same report, settled in full.
+    for (const penaltyId of payPenalties) {
+      const penalty = unpaidPenalties.find(p => p.savingPenaltyId === penaltyId);
+      if (penalty) allocations.push({ obligationId: penaltyId, amount: penalty.outstandingAmount });
+    }
+    if (!allocations.length) { setError("Enter the amount you paid."); return; }
     await run(async () => {
       const memberPortalPath = `/api/member-portal/${encodeURIComponent(tenantId)}/EQUB/payment-requests`;
       const response = await fetch(memberPortalPath, {
@@ -624,45 +650,15 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         )}
         <Button type="button" variant="ghost" onClick={() => { setAction("penalty"); setError(""); }}>Add penalty</Button>
       </div>}
-      {isMemberSelf && action === "none" && Number(member.outstandingAmount) > 0 && (
+      {isMemberSelf && action === "none" && (Number(member.outstandingAmount) > 0 || unpaidPenalties.length > 0) && (
         <div className="ui-actions" style={{ marginTop: "1.25rem" }}>
           <Button type="button" variant="primary" onClick={() => { setAction("record"); setError(""); }}>Report payment</Button>
         </div>
       )}
 
-      {action === "record" && isMemberSelf && <form noValidate onSubmit={reportPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
-        <p className="ui-help">Your collector confirms this before it appears on your record.</p>
-        <Field id="round-amount" label={`Amount for ${round.label}`}>
-          <Input name="amount" type="number" min={0} step={0.01} value={roundAmount} onChange={e => setRoundAmount(e.target.value)} disabled={pending} autoFocus />
-        </Field>
-        <Field id="round-method" label="Payment method">
-          <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
-            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </Select>
-        </Field>
-        <Field required id="round-paid-at" label="When did you pay?">
-          <Input name="paidAt" type="date" required max={new Date().toISOString().slice(0, 10)} defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
-        </Field>
-        {isTransfer(method) && <>
-          <Field id="round-reference" label="Transaction ID">
-            <Input name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
-          </Field>
-          <EvidenceUpload
-            id="round-evidence" tenantId={tenantId} hint={evidenceHint(method)}
-            value={evidenceFileId} disabled={pending} onChange={setEvidenceFileId}
-          />
-        </>}
-        <Field id="round-note" label="Note (optional)">
-          <Input name="memberNote" maxLength={500} disabled={pending} />
-        </Field>
-        <div className="ui-dialog-footer">
-          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
-          <Button disabled={pending}>{pending ? "Sending..." : "Report payment"}</Button>
-        </div>
-      </form>}
-
-      {action === "record" && !isMemberSelf && <form noValidate onSubmit={recordPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
-        <Field id="round-amount" label={`Saving for ${round.label}`}>
+      {action === "record" && <form noValidate onSubmit={isMemberSelf ? reportPayment : recordPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
+        {isMemberSelf && <p className="ui-help">Your collector confirms this before it appears on your record.</p>}
+        <Field id="round-amount" label={isMemberSelf ? `Amount for ${round.label}` : `Saving for ${round.label}`}>
           <Input name="amount" type="number" min={0} step={0.01} value={roundAmount} onChange={e => setRoundAmount(e.target.value)} disabled={pending} autoFocus />
         </Field>
         {/* A penalty is settled in full or not at all, so it is a choice, not an amount. */}
@@ -725,9 +721,12 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           <span>Total</span>
           <span>{money(String(grandTotal))}</span>
         </div>}
+        {isMemberSelf && <Field id="round-note" label="Note (optional)">
+          <Input name="memberNote" maxLength={500} disabled={pending} />
+        </Field>}
         <div className="ui-dialog-footer">
           <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
-          <Button disabled={pending}>{pending ? "Recording..." : "Record payment"}</Button>
+          <Button disabled={pending}>{pending ? (isMemberSelf ? "Sending..." : "Recording...") : (isMemberSelf ? "Report payment" : "Record payment")}</Button>
         </div>
       </form>}
 

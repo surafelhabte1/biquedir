@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
+import { assertEqubCycleMembership } from "../workspace/cycle-access.js";
 import {
   BadRequestException,
   ConflictException,
@@ -102,6 +103,9 @@ export class EqubSavingsService {
           select: { status: true },
         });
         if (!workspace || workspace.status === "DECOMMISSIONED") throw new NotFoundException();
+        // Make the workspace available to the audit trail, so saving/collection events
+        // carry workspaceId and surface in the workspace audit log (they are filtered by it).
+        await tx.$executeRaw`SELECT set_config('app.equb_workspace_id', ${workspaceId}, true)`;
         return work(tx, tenant.tenantId, resolved.tenant.userId);
       });
     } catch (error) {
@@ -115,7 +119,7 @@ export class EqubSavingsService {
     }
   }
 
-  private audit(
+  private async audit(
     tx: TenantTransaction,
     tenantId: string,
     actor: string,
@@ -123,6 +127,12 @@ export class EqubSavingsService {
     action: string,
     contextJson: Prisma.InputJsonObject = {},
   ) {
+    // The audit log is filtered by contextJson.workspaceId, so every saving/collection
+    // event must carry it — read from the workspace set on the operation's transaction.
+    const configured = await tx.$queryRaw<Array<{ workspaceId: string | null }>>`
+      SELECT NULLIF(current_setting('app.equb_workspace_id', true), '') AS "workspaceId"
+    `;
+    const workspaceId = configured[0]?.workspaceId;
     return tx.auditAuditEvent.create({
       data: {
         tenantId,
@@ -133,7 +143,10 @@ export class EqubSavingsService {
         resourceId,
         action,
         correlationId: randomUUID(),
-        contextJson: enrichAuditContext(contextJson),
+        contextJson: enrichAuditContext({
+          ...(workspaceId ? { workspaceId } : {}),
+          ...contextJson,
+        }),
       },
     });
   }
@@ -439,7 +452,8 @@ export class EqubSavingsService {
    * is one entry covering all of them, so the collector takes one payment per person.
    */
   rounds(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
-    return this.operation(headers, tenantId, "EQUB_SAVING_READ", workspaceId, async (tx, tenant) => {
+    return this.operation(headers, tenantId, "EQUB_SAVING_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleMembership(tx, tenant, actor, workspaceId, cycleId);
       const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       // A position added after rounds were opened owes those rounds too; without a
       // saving record it would be missing here and could never be shown as paid.
@@ -752,7 +766,8 @@ export class EqubSavingsService {
 
   /** The cell panel: expected, received, outstanding and penalty kept apart (AC-405-04/07). */
   cellDetail(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, obligationId: string) {
-    return this.operation(headers, tenantId, "EQUB_SAVING_READ", workspaceId, async (tx, tenant) => {
+    return this.operation(headers, tenantId, "EQUB_SAVING_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleMembership(tx, tenant, actor, workspaceId, cycleId);
       const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       if (!SharedValidation.UuidSchema.safeParse(obligationId).success) throw new BadRequestException();
       const round = await tx.equbContributionScheduleItem.findFirst({

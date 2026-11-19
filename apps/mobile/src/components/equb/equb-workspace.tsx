@@ -76,9 +76,6 @@ function EqubWorkspace() {
     onAddMember: data?.actions?.createParticipants
       ? () => undefined
       : undefined,
-    onCollection: data?.actions?.manageSavingRecords
-      ? () => undefined
-      : undefined,
   });
 
   return (
@@ -150,6 +147,7 @@ function EqubWorkspace() {
                   tenantId={tenantId}
                   workspaceId={data.workspace?.equbWorkspaceId ?? ""}
                   cycle={data.cycle}
+                  canRead={data.actions.readSavings}
                 />
               );
             }

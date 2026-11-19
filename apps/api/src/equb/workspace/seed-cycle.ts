@@ -47,13 +47,22 @@ export async function seedWorkspaceFirstCycle(tx: Tx, tenantId: string, workspac
     },
   });
   if (enrollUserId) {
-    const participation = await tx.equbCycleParticipation.create({
-      data: { tenantId, equbCycleId: cycle.equbCycleId, userId: enrollUserId, participationNo: 1, contributionFraction: 1, currentStatus: "ACTIVE" },
-      select: { cycleParticipationId: true },
-    });
-    await tx.equbParticipationHistory.create({
-      data: { tenantId, cycleParticipationId: participation.cycleParticipationId, status: "ACTIVE", positionNo: 1, effectiveAt: new Date(), changedByUserId: enrollUserId, reason: "Enrolled on cycle creation" },
-    });
+    await enrollCyclePositionOne(tx, tenantId, cycle.equbCycleId, enrollUserId);
   }
   return cycle.equbCycleId;
+}
+
+/**
+ * Enrols a user as position 1 of a cycle with the matching history row. Used when a
+ * cycle is created so its officer (the secretary) always appears in the roster — both
+ * for a workspace's first cycle and for each later cycle opened from a request.
+ */
+export async function enrollCyclePositionOne(tx: Tx, tenantId: string, cycleId: string, userId: string) {
+  const participation = await tx.equbCycleParticipation.create({
+    data: { tenantId, equbCycleId: cycleId, userId, participationNo: 1, contributionFraction: 1, currentStatus: "ACTIVE" },
+    select: { cycleParticipationId: true },
+  });
+  await tx.equbParticipationHistory.create({
+    data: { tenantId, cycleParticipationId: participation.cycleParticipationId, status: "ACTIVE", positionNo: 1, effectiveAt: new Date(), changedByUserId: userId, reason: "Enrolled on cycle creation" },
+  });
 }
