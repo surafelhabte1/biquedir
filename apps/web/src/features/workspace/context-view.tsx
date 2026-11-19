@@ -13,8 +13,8 @@ import type { EqubView } from "../equb/presentation";
 import { SectionCard } from "../../components/ui";
 import { memberNavigation } from "./member-navigation";
 
-export function AccessDenied() {
-  return <PublicFrame><section className="card"><h1>Access unavailable</h1><p className="intro">You don't have access to this organization or product.</p><a className="ui-button ui-button--primary" href="/welcome">Return to your available destinations</a><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
+export function AccessDenied({ message }: { message?: string } = {}) {
+  return <PublicFrame><section className="card"><h1>Access unavailable</h1><p className="intro">{message ?? "You don't have access to this organization or product."}</p><a className="ui-button ui-button--primary" href="/welcome">Return to your available destinations</a><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
 }
 
 export function ServiceUnavailable({ message }: { message?: string } = {}) {

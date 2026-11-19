@@ -1,5 +1,21 @@
 import { z } from "zod";
 
+/** Canonical labels shared by the plan editor and subscription views. */
+export const EDIR_SUBSCRIPTION_FEATURE_CATALOG = [
+  { key: "penaltyAndRegularFeeTracking", label: "Penalty and regular fee tracking" },
+  { key: "fullTreasury", label: "Full income and expense Audit" },
+  { key: "deathPayoutTracking", label: "Death payout tracking" },
+  { key: "budgetForecasting", label: "Budget forecasting" },
+  { key: "monthlyCollectionReports", label: "Monthly collection reports" },
+  { key: "assemblyReports", label: "Assembly reports" },
+  { key: "customCommitteeReports", label: "Custom committee reports" },
+  { key: "basicAuditHistory", label: "Basic audit history" },
+  { key: "immutableFinancialHistory", label: "Immutable financial history" },
+  { key: "forensicAuditHistory", label: "Forensic audit history" },
+  { key: "selfServiceImport", label: "Self-service member import" },
+  { key: "urgentFuneralBroadcasts", label: "Urgent funeral broadcasts" },
+] as const;
+
 const money = z.string().trim().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/, "Enter a non-negative ETB amount with up to two decimal places.");
 
 export const EdirSubscriptionFeaturesSchema = z.strictObject({
@@ -66,3 +82,7 @@ export const SubscriptionPlanSchema = z.strictObject({
 export type EdirSubscriptionFeatures = z.infer<typeof EdirSubscriptionFeaturesSchema>;
 
 export const SubscriptionPlanStatusSchema = z.enum(["ACTIVE", "ARCHIVED"]);
+
+export const SubscriptionPlanAssignmentSchema = z.strictObject({
+  planId: z.uuid(),
+});

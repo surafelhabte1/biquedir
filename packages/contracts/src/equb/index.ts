@@ -348,7 +348,7 @@ export interface EqubContributionHistoryItem {
   status: string;
   payments: { amount: string; paidAt: string; status: string; method: string }[];
 }
-export interface EqubActivationReadiness { positionCount: number; maximumPositions?: number; ready: boolean; reasons: string[] }
+export interface EqubActivationReadiness { positionCount: number; maximumPositions?: number; participantCount?: number; maximumParticipants?: number; ready: boolean; reasons: string[] }
 export interface EqubCycle {
   equbCycleId: string;
   name: string;

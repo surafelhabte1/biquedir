@@ -37,946 +37,948 @@
 
 */
 -- DropForeignKey
-ALTER TABLE "audit"."audit_access_record" DROP CONSTRAINT "audit_access_record_support_case_id_fkey";
+ALTER TABLE "audit"."audit_access_record" DROP CONSTRAINT IF EXISTS "audit_access_record_support_case_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."audit_access_record" DROP CONSTRAINT "audit_access_record_tenant_id_fkey";
+ALTER TABLE "audit"."audit_access_record" DROP CONSTRAINT IF EXISTS "audit_access_record_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."audit_access_record" DROP CONSTRAINT "audit_access_record_user_id_fkey";
+ALTER TABLE "audit"."audit_access_record" DROP CONSTRAINT IF EXISTS "audit_access_record_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."audit_event" DROP CONSTRAINT "audit_event_actor_user_id_fkey";
+ALTER TABLE "audit"."audit_event" DROP CONSTRAINT IF EXISTS "audit_event_actor_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."audit_event" DROP CONSTRAINT "audit_event_effective_actor_user_id_fkey";
+ALTER TABLE "audit"."audit_event" DROP CONSTRAINT IF EXISTS "audit_event_effective_actor_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."audit_event" DROP CONSTRAINT "audit_event_tenant_id_fkey";
+ALTER TABLE "audit"."audit_event" DROP CONSTRAINT IF EXISTS "audit_event_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."trust_event" DROP CONSTRAINT "trust_event_audit_event_id_fkey";
+ALTER TABLE "audit"."trust_event" DROP CONSTRAINT IF EXISTS "trust_event_audit_event_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."trust_event" DROP CONSTRAINT "trust_event_correction_of_trust_event_id_fkey";
+ALTER TABLE "audit"."trust_event" DROP CONSTRAINT IF EXISTS "trust_event_correction_of_trust_event_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."trust_event" DROP CONSTRAINT "trust_event_prior_trust_event_id_fkey";
+ALTER TABLE "audit"."trust_event" DROP CONSTRAINT IF EXISTS "trust_event_prior_trust_event_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "audit"."trust_event" DROP CONSTRAINT "trust_event_tenant_id_fkey";
+ALTER TABLE "audit"."trust_event" DROP CONSTRAINT IF EXISTS "trust_event_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."acknowledgement" DROP CONSTRAINT "acknowledgement_communication_event_id_fkey";
+ALTER TABLE "comms"."acknowledgement" DROP CONSTRAINT IF EXISTS "acknowledgement_communication_event_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."acknowledgement" DROP CONSTRAINT "acknowledgement_recipient_snapshot_id_fkey";
+ALTER TABLE "comms"."acknowledgement" DROP CONSTRAINT IF EXISTS "acknowledgement_recipient_snapshot_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."acknowledgement" DROP CONSTRAINT "acknowledgement_tenant_id_fkey";
+ALTER TABLE "comms"."acknowledgement" DROP CONSTRAINT IF EXISTS "acknowledgement_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."communication_event" DROP CONSTRAINT "communication_event_created_by_user_id_fkey";
+ALTER TABLE "comms"."communication_event" DROP CONSTRAINT IF EXISTS "communication_event_created_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."communication_event" DROP CONSTRAINT "communication_event_tenant_id_fkey";
+ALTER TABLE "comms"."communication_event" DROP CONSTRAINT IF EXISTS "communication_event_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."delivery_attempt" DROP CONSTRAINT "delivery_attempt_recipient_snapshot_id_fkey";
+ALTER TABLE "comms"."delivery_attempt" DROP CONSTRAINT IF EXISTS "delivery_attempt_recipient_snapshot_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."delivery_attempt" DROP CONSTRAINT "delivery_attempt_tenant_id_fkey";
+ALTER TABLE "comms"."delivery_attempt" DROP CONSTRAINT IF EXISTS "delivery_attempt_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."notification_preference" DROP CONSTRAINT "fk_notification_preference_user_id";
+ALTER TABLE "comms"."notification_preference" DROP CONSTRAINT IF EXISTS "fk_notification_preference_user_id";
 
 -- DropForeignKey
-ALTER TABLE "comms"."notification_preference" DROP CONSTRAINT "notification_preference_tenant_id_fkey";
+ALTER TABLE "comms"."notification_preference" DROP CONSTRAINT IF EXISTS "notification_preference_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."notification_preference" DROP CONSTRAINT "notification_preference_user_id_fkey";
+ALTER TABLE "comms"."notification_preference" DROP CONSTRAINT IF EXISTS "notification_preference_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."recipient_snapshot" DROP CONSTRAINT "fk_recipient_snapshot_user_id";
+ALTER TABLE "comms"."recipient_snapshot" DROP CONSTRAINT IF EXISTS "fk_recipient_snapshot_user_id";
 
 -- DropForeignKey
-ALTER TABLE "comms"."recipient_snapshot" DROP CONSTRAINT "recipient_snapshot_communication_event_id_fkey";
+ALTER TABLE "comms"."recipient_snapshot" DROP CONSTRAINT IF EXISTS "recipient_snapshot_communication_event_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "comms"."recipient_snapshot" DROP CONSTRAINT "recipient_snapshot_tenant_id_fkey";
+ALTER TABLE "comms"."recipient_snapshot" DROP CONSTRAINT IF EXISTS "recipient_snapshot_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."attendance" DROP CONSTRAINT "attendance_edir_meeting_id_fkey";
+ALTER TABLE "edir"."attendance" DROP CONSTRAINT IF EXISTS "attendance_edir_meeting_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."attendance" DROP CONSTRAINT "attendance_edir_membership_id_fkey";
+ALTER TABLE "edir"."attendance" DROP CONSTRAINT IF EXISTS "attendance_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."attendance" DROP CONSTRAINT "attendance_tenant_id_fkey";
+ALTER TABLE "edir"."attendance" DROP CONSTRAINT IF EXISTS "attendance_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_approval" DROP CONSTRAINT "benefit_approval_approver_user_id_fkey";
+ALTER TABLE "edir"."benefit_approval" DROP CONSTRAINT IF EXISTS "benefit_approval_approver_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_approval" DROP CONSTRAINT "benefit_approval_benefit_case_id_fkey";
+ALTER TABLE "edir"."benefit_approval" DROP CONSTRAINT IF EXISTS "benefit_approval_benefit_case_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_approval" DROP CONSTRAINT "benefit_approval_tenant_id_fkey";
+ALTER TABLE "edir"."benefit_approval" DROP CONSTRAINT IF EXISTS "benefit_approval_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT "benefit_case_death_event_id_fkey";
+ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT IF EXISTS "benefit_case_death_event_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT "benefit_case_edir_membership_id_fkey";
+ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT IF EXISTS "benefit_case_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT "benefit_case_edir_rule_version_id_fkey";
+ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT IF EXISTS "benefit_case_edir_rule_version_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT "benefit_case_edir_workspace_id_fkey";
+ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT IF EXISTS "benefit_case_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT "benefit_case_eligible_relationship_id_fkey";
+ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT IF EXISTS "benefit_case_eligible_relationship_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT "benefit_case_tenant_id_fkey";
+ALTER TABLE "edir"."benefit_case" DROP CONSTRAINT IF EXISTS "benefit_case_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_fulfillment" DROP CONSTRAINT "benefit_fulfillment_benefit_approval_id_fkey";
+ALTER TABLE "edir"."benefit_fulfillment" DROP CONSTRAINT IF EXISTS "benefit_fulfillment_benefit_approval_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_fulfillment" DROP CONSTRAINT "benefit_fulfillment_benefit_case_id_fkey";
+ALTER TABLE "edir"."benefit_fulfillment" DROP CONSTRAINT IF EXISTS "benefit_fulfillment_benefit_case_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_fulfillment" DROP CONSTRAINT "benefit_fulfillment_evidence_file_id_fkey";
+ALTER TABLE "edir"."benefit_fulfillment" DROP CONSTRAINT IF EXISTS "benefit_fulfillment_evidence_file_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_fulfillment" DROP CONSTRAINT "benefit_fulfillment_tenant_id_fkey";
+ALTER TABLE "edir"."benefit_fulfillment" DROP CONSTRAINT IF EXISTS "benefit_fulfillment_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_rule" DROP CONSTRAINT "benefit_rule_edir_rule_version_id_fkey";
+ALTER TABLE "edir"."benefit_rule" DROP CONSTRAINT IF EXISTS "benefit_rule_edir_rule_version_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."benefit_rule" DROP CONSTRAINT "benefit_rule_tenant_id_fkey";
+ALTER TABLE "edir"."benefit_rule" DROP CONSTRAINT IF EXISTS "benefit_rule_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."bylaw_history" DROP CONSTRAINT "bylaw_history_actor_user_id_fkey";
+ALTER TABLE "edir"."bylaw_history" DROP CONSTRAINT IF EXISTS "bylaw_history_actor_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."bylaw_history" DROP CONSTRAINT "bylaw_history_tenant_id_edir_workspace_id_bylaw_version_id_fkey";
+ALTER TABLE "edir"."bylaw_history" DROP CONSTRAINT IF EXISTS "bylaw_history_tenant_id_edir_workspace_id_bylaw_version_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."bylaw_version" DROP CONSTRAINT "bylaw_version_adopted_by_user_id_fkey";
+ALTER TABLE "edir"."bylaw_version" DROP CONSTRAINT IF EXISTS "bylaw_version_adopted_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."bylaw_version" DROP CONSTRAINT "bylaw_version_created_by_user_id_fkey";
+ALTER TABLE "edir"."bylaw_version" DROP CONSTRAINT IF EXISTS "bylaw_version_created_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."bylaw_version" DROP CONSTRAINT "bylaw_version_tenant_id_edir_workspace_id_fkey";
+ALTER TABLE "edir"."bylaw_version" DROP CONSTRAINT IF EXISTS "bylaw_version_tenant_id_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."committee" DROP CONSTRAINT "committee_edir_workspace_id_fkey";
+ALTER TABLE "edir"."committee" DROP CONSTRAINT IF EXISTS "committee_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."committee" DROP CONSTRAINT "committee_tenant_id_fkey";
+ALTER TABLE "edir"."committee" DROP CONSTRAINT IF EXISTS "committee_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT "contribution_obligation_edir_membership_id_fkey";
+ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT IF EXISTS "contribution_obligation_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT "contribution_obligation_edir_rule_version_id_fkey";
+ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT IF EXISTS "contribution_obligation_edir_rule_version_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT "contribution_obligation_obligation_identity_id_fkey";
+ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT IF EXISTS "contribution_obligation_obligation_identity_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT "contribution_obligation_tenant_id_fkey";
+ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT IF EXISTS "contribution_obligation_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT "fk_edir_obligation_contribution_schedule";
+ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT IF EXISTS "fk_edir_obligation_contribution_schedule";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT "fk_edir_obligation_workspace";
+ALTER TABLE "edir"."contribution_obligation" DROP CONSTRAINT IF EXISTS "fk_edir_obligation_workspace";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT "contribution_payment_request_reviewed_by_user_id_fkey";
+ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT IF EXISTS "contribution_payment_request_reviewed_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT "fk_edir_payment_request_evidence_file";
+ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT IF EXISTS "fk_edir_payment_request_evidence_file";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT "fk_edir_payment_request_membership";
+ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT IF EXISTS "fk_edir_payment_request_membership";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT "fk_edir_payment_request_obligation";
+ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT IF EXISTS "fk_edir_payment_request_obligation";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT "fk_edir_payment_request_workspace";
+ALTER TABLE "edir"."contribution_payment_request" DROP CONSTRAINT IF EXISTS "fk_edir_payment_request_workspace";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_reminder" DROP CONSTRAINT "contribution_reminder_tenant_id_fkey";
+ALTER TABLE "edir"."contribution_reminder" DROP CONSTRAINT IF EXISTS "contribution_reminder_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_reminder" DROP CONSTRAINT "fk_edir_contribution_reminder_schedule";
+ALTER TABLE "edir"."contribution_reminder" DROP CONSTRAINT IF EXISTS "fk_edir_contribution_reminder_schedule";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_schedule" DROP CONSTRAINT "contribution_schedule_created_by_user_id_fkey";
+ALTER TABLE "edir"."contribution_schedule" DROP CONSTRAINT IF EXISTS "contribution_schedule_created_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."contribution_schedule" DROP CONSTRAINT "fk_edir_contribution_schedule_workspace";
+ALTER TABLE "edir"."contribution_schedule" DROP CONSTRAINT IF EXISTS "fk_edir_contribution_schedule_workspace";
 
 -- DropForeignKey
-ALTER TABLE "edir"."custom_setting" DROP CONSTRAINT "fk_edir_custom_setting_workspace";
+ALTER TABLE "edir"."custom_setting" DROP CONSTRAINT IF EXISTS "fk_edir_custom_setting_workspace";
 
 -- DropForeignKey
-ALTER TABLE "edir"."custom_setting_version" DROP CONSTRAINT "fk_edir_custom_setting_version_setting";
+ALTER TABLE "edir"."custom_setting_version" DROP CONSTRAINT IF EXISTS "fk_edir_custom_setting_version_setting";
 
 -- DropForeignKey
-ALTER TABLE "edir"."death_event" DROP CONSTRAINT "death_event_edir_workspace_id_fkey";
+ALTER TABLE "edir"."death_event" DROP CONSTRAINT IF EXISTS "death_event_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."death_event" DROP CONSTRAINT "death_event_reported_by_user_id_fkey";
+ALTER TABLE "edir"."death_event" DROP CONSTRAINT IF EXISTS "death_event_reported_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."death_event" DROP CONSTRAINT "death_event_subject_membership_id_fkey";
+ALTER TABLE "edir"."death_event" DROP CONSTRAINT IF EXISTS "death_event_subject_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."death_event" DROP CONSTRAINT "death_event_tenant_id_fkey";
+ALTER TABLE "edir"."death_event" DROP CONSTRAINT IF EXISTS "death_event_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."death_event" DROP CONSTRAINT "death_event_verified_by_user_id_fkey";
+ALTER TABLE "edir"."death_event" DROP CONSTRAINT IF EXISTS "death_event_verified_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."death_event" DROP CONSTRAINT "fk_death_event_subject_user_id";
+ALTER TABLE "edir"."death_event" DROP CONSTRAINT IF EXISTS "fk_death_event_subject_user_id";
 
 -- DropForeignKey
-ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT "event_assistance_assignment_assigned_by_user_id_fkey";
+ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT IF EXISTS "event_assistance_assignment_assigned_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT "event_assistance_assignment_death_event_id_fkey";
+ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT IF EXISTS "event_assistance_assignment_death_event_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT "event_assistance_assignment_edir_membership_id_fkey";
+ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT IF EXISTS "event_assistance_assignment_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT "event_assistance_assignment_tenant_id_fkey";
+ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT IF EXISTS "event_assistance_assignment_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT "fk_edir_event_assistance_workspace";
+ALTER TABLE "edir"."event_assistance_assignment" DROP CONSTRAINT IF EXISTS "fk_edir_event_assistance_workspace";
 
 -- DropForeignKey
-ALTER TABLE "edir"."exemption" DROP CONSTRAINT "exemption_approved_by_user_id_fkey";
+ALTER TABLE "edir"."exemption" DROP CONSTRAINT IF EXISTS "exemption_approved_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."exemption" DROP CONSTRAINT "exemption_edir_membership_id_fkey";
+ALTER TABLE "edir"."exemption" DROP CONSTRAINT IF EXISTS "exemption_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."exemption" DROP CONSTRAINT "exemption_edir_obligation_id_fkey";
+ALTER TABLE "edir"."exemption" DROP CONSTRAINT IF EXISTS "exemption_edir_obligation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."exemption" DROP CONSTRAINT "exemption_edir_penalty_id_fkey";
+ALTER TABLE "edir"."exemption" DROP CONSTRAINT IF EXISTS "exemption_edir_penalty_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."exemption" DROP CONSTRAINT "exemption_tenant_id_fkey";
+ALTER TABLE "edir"."exemption" DROP CONSTRAINT IF EXISTS "exemption_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT "family_relationship_request_edir_membership_id_fkey";
+ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT IF EXISTS "family_relationship_request_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT "family_relationship_request_edir_workspace_id_fkey";
+ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT IF EXISTS "family_relationship_request_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT "family_relationship_request_reviewed_by_user_id_fkey";
+ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT IF EXISTS "family_relationship_request_reviewed_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT "family_relationship_request_tenant_id_fkey";
+ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT IF EXISTS "family_relationship_request_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT "fk_family_relationship_request_requester_user_id";
+ALTER TABLE "edir"."family_relationship_request" DROP CONSTRAINT IF EXISTS "fk_family_relationship_request_requester_user_id";
 
 -- DropForeignKey
-ALTER TABLE "edir"."financial_entry" DROP CONSTRAINT "financial_entry_evidence_file_fkey";
+ALTER TABLE "edir"."financial_entry" DROP CONSTRAINT IF EXISTS "financial_entry_evidence_file_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."financial_entry" DROP CONSTRAINT "financial_entry_workspace_fkey";
+ALTER TABLE "edir"."financial_entry" DROP CONSTRAINT IF EXISTS "financial_entry_workspace_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."governance_decision" DROP CONSTRAINT "governance_decision_edir_meeting_id_fkey";
+ALTER TABLE "edir"."governance_decision" DROP CONSTRAINT IF EXISTS "governance_decision_edir_meeting_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."governance_decision" DROP CONSTRAINT "governance_decision_edir_workspace_id_fkey";
+ALTER TABLE "edir"."governance_decision" DROP CONSTRAINT IF EXISTS "governance_decision_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."governance_decision" DROP CONSTRAINT "governance_decision_recorded_by_user_id_fkey";
+ALTER TABLE "edir"."governance_decision" DROP CONSTRAINT IF EXISTS "governance_decision_recorded_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."governance_decision" DROP CONSTRAINT "governance_decision_tenant_id_fkey";
+ALTER TABLE "edir"."governance_decision" DROP CONSTRAINT IF EXISTS "governance_decision_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."historical_register_entry" DROP CONSTRAINT "fk_edir_historical_imported_fact";
+ALTER TABLE "edir"."historical_register_entry" DROP CONSTRAINT IF EXISTS "fk_edir_historical_imported_fact";
 
 -- DropForeignKey
-ALTER TABLE "edir"."historical_register_entry" DROP CONSTRAINT "historical_register_entry_edir_membership_id_fkey";
+ALTER TABLE "edir"."historical_register_entry" DROP CONSTRAINT IF EXISTS "historical_register_entry_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."historical_register_entry" DROP CONSTRAINT "historical_register_entry_edir_workspace_id_fkey";
+ALTER TABLE "edir"."historical_register_entry" DROP CONSTRAINT IF EXISTS "historical_register_entry_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."historical_register_entry" DROP CONSTRAINT "historical_register_entry_tenant_id_fkey";
+ALTER TABLE "edir"."historical_register_entry" DROP CONSTRAINT IF EXISTS "historical_register_entry_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."meeting" DROP CONSTRAINT "meeting_edir_workspace_id_fkey";
+ALTER TABLE "edir"."meeting" DROP CONSTRAINT IF EXISTS "meeting_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."meeting" DROP CONSTRAINT "meeting_tenant_id_fkey";
+ALTER TABLE "edir"."meeting" DROP CONSTRAINT IF EXISTS "meeting_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."membership" DROP CONSTRAINT "fk_membership_user_id";
+ALTER TABLE "edir"."membership" DROP CONSTRAINT IF EXISTS "fk_membership_user_id";
 
 -- DropForeignKey
-ALTER TABLE "edir"."membership" DROP CONSTRAINT "membership_edir_workspace_id_fkey";
+ALTER TABLE "edir"."membership" DROP CONSTRAINT IF EXISTS "membership_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."membership" DROP CONSTRAINT "membership_tenant_id_fkey";
+ALTER TABLE "edir"."membership" DROP CONSTRAINT IF EXISTS "membership_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."membership_history" DROP CONSTRAINT "membership_history_changed_by_user_id_fkey";
+ALTER TABLE "edir"."membership_history" DROP CONSTRAINT IF EXISTS "membership_history_changed_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."membership_history" DROP CONSTRAINT "membership_history_edir_membership_id_fkey";
+ALTER TABLE "edir"."membership_history" DROP CONSTRAINT IF EXISTS "membership_history_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."membership_history" DROP CONSTRAINT "membership_history_tenant_id_fkey";
+ALTER TABLE "edir"."membership_history" DROP CONSTRAINT IF EXISTS "membership_history_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT "fk_office_holder_assignment_user_id";
+ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT IF EXISTS "fk_office_holder_assignment_user_id";
 
 -- DropForeignKey
-ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT "office_holder_assignment_appointed_by_user_id_fkey";
+ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT IF EXISTS "office_holder_assignment_appointed_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT "office_holder_assignment_committee_id_fkey";
+ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT IF EXISTS "office_holder_assignment_committee_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT "office_holder_assignment_edir_membership_id_fkey";
+ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT IF EXISTS "office_holder_assignment_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT "office_holder_assignment_edir_workspace_id_fkey";
+ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT IF EXISTS "office_holder_assignment_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT "office_holder_assignment_tenant_id_fkey";
+ALTER TABLE "edir"."office_holder_assignment" DROP CONSTRAINT IF EXISTS "office_holder_assignment_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."penalty" DROP CONSTRAINT "penalty_edir_membership_id_fkey";
+ALTER TABLE "edir"."penalty" DROP CONSTRAINT IF EXISTS "penalty_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."penalty" DROP CONSTRAINT "penalty_edir_obligation_id_fkey";
+ALTER TABLE "edir"."penalty" DROP CONSTRAINT IF EXISTS "penalty_edir_obligation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."penalty" DROP CONSTRAINT "penalty_edir_rule_version_id_fkey";
+ALTER TABLE "edir"."penalty" DROP CONSTRAINT IF EXISTS "penalty_edir_rule_version_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."penalty" DROP CONSTRAINT "penalty_tenant_id_fkey";
+ALTER TABLE "edir"."penalty" DROP CONSTRAINT IF EXISTS "penalty_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."relationship" DROP CONSTRAINT "fk_relationship_related_user_id";
+ALTER TABLE "edir"."relationship" DROP CONSTRAINT IF EXISTS "fk_relationship_related_user_id";
 
 -- DropForeignKey
-ALTER TABLE "edir"."relationship" DROP CONSTRAINT "relationship_edir_membership_id_fkey";
+ALTER TABLE "edir"."relationship" DROP CONSTRAINT IF EXISTS "relationship_edir_membership_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."relationship" DROP CONSTRAINT "relationship_edir_workspace_id_fkey";
+ALTER TABLE "edir"."relationship" DROP CONSTRAINT IF EXISTS "relationship_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."relationship" DROP CONSTRAINT "relationship_tenant_id_fkey";
+ALTER TABLE "edir"."relationship" DROP CONSTRAINT IF EXISTS "relationship_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."relationship" DROP CONSTRAINT "relationship_verified_by_user_id_fkey";
+ALTER TABLE "edir"."relationship" DROP CONSTRAINT IF EXISTS "relationship_verified_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."relationship_history" DROP CONSTRAINT "relationship_history_actor_user_id_fkey";
+ALTER TABLE "edir"."relationship_history" DROP CONSTRAINT IF EXISTS "relationship_history_actor_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."relationship_history" DROP CONSTRAINT "relationship_history_tenant_id_edir_workspace_id_edir_rela_fkey";
+ALTER TABLE "edir"."relationship_history" DROP CONSTRAINT IF EXISTS "relationship_history_tenant_id_edir_workspace_id_edir_rela_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."rule_version" DROP CONSTRAINT "rule_version_created_by_user_id_fkey";
+ALTER TABLE "edir"."rule_version" DROP CONSTRAINT IF EXISTS "rule_version_created_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."rule_version" DROP CONSTRAINT "rule_version_edir_workspace_id_fkey";
+ALTER TABLE "edir"."rule_version" DROP CONSTRAINT IF EXISTS "rule_version_edir_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."rule_version" DROP CONSTRAINT "rule_version_tenant_id_fkey";
+ALTER TABLE "edir"."rule_version" DROP CONSTRAINT IF EXISTS "rule_version_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."tirumba_event" DROP CONSTRAINT "tirumba_event_created_by_user_id_fkey";
+ALTER TABLE "edir"."tirumba_event" DROP CONSTRAINT IF EXISTS "tirumba_event_created_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."tirumba_event" DROP CONSTRAINT "tirumba_event_death_event_id_fkey";
+ALTER TABLE "edir"."tirumba_event" DROP CONSTRAINT IF EXISTS "tirumba_event_death_event_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."tirumba_event" DROP CONSTRAINT "tirumba_event_tenant_id_fkey";
+ALTER TABLE "edir"."tirumba_event" DROP CONSTRAINT IF EXISTS "tirumba_event_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "edir"."workspace" DROP CONSTRAINT "workspace_tenant_id_fkey";
+ALTER TABLE "edir"."workspace" DROP CONSTRAINT IF EXISTS "workspace_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."contribution_schedule_item" DROP CONSTRAINT "contribution_schedule_item_cycle_participation_id_fkey";
+ALTER TABLE "equb"."contribution_schedule_item" DROP CONSTRAINT IF EXISTS "contribution_schedule_item_cycle_participation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."contribution_schedule_item" DROP CONSTRAINT "contribution_schedule_item_equb_cycle_id_fkey";
+ALTER TABLE "equb"."contribution_schedule_item" DROP CONSTRAINT IF EXISTS "contribution_schedule_item_equb_cycle_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."contribution_schedule_item" DROP CONSTRAINT "contribution_schedule_item_obligation_identity_id_fkey";
+ALTER TABLE "equb"."contribution_schedule_item" DROP CONSTRAINT IF EXISTS "contribution_schedule_item_obligation_identity_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."contribution_schedule_item" DROP CONSTRAINT "contribution_schedule_item_tenant_id_fkey";
+ALTER TABLE "equb"."contribution_schedule_item" DROP CONSTRAINT IF EXISTS "contribution_schedule_item_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle" DROP CONSTRAINT "cycle_equb_template_id_fkey";
+ALTER TABLE "equb"."cycle" DROP CONSTRAINT IF EXISTS "cycle_equb_template_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle" DROP CONSTRAINT "cycle_equb_workspace_id_fkey";
+ALTER TABLE "equb"."cycle" DROP CONSTRAINT IF EXISTS "cycle_equb_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle" DROP CONSTRAINT "cycle_predecessor_cycle_id_fkey";
+ALTER TABLE "equb"."cycle" DROP CONSTRAINT IF EXISTS "cycle_predecessor_cycle_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle" DROP CONSTRAINT "cycle_tenant_id_fkey";
+ALTER TABLE "equb"."cycle" DROP CONSTRAINT IF EXISTS "cycle_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle" DROP CONSTRAINT "fk_equb_cycle_template_scope";
+ALTER TABLE "equb"."cycle" DROP CONSTRAINT IF EXISTS "fk_equb_cycle_template_scope";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle" DROP CONSTRAINT "fk_equb_cycle_workspace_scope";
+ALTER TABLE "equb"."cycle" DROP CONSTRAINT IF EXISTS "fk_equb_cycle_workspace_scope";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_expense" DROP CONSTRAINT "cycle_expense_recorded_by_user_id_fkey";
+ALTER TABLE "equb"."cycle_expense" DROP CONSTRAINT IF EXISTS "cycle_expense_recorded_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_expense" DROP CONSTRAINT "cycle_expense_reviewed_by_user_id_fkey";
+ALTER TABLE "equb"."cycle_expense" DROP CONSTRAINT IF EXISTS "cycle_expense_reviewed_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_expense" DROP CONSTRAINT "cycle_expense_tenant_id_fkey";
+ALTER TABLE "equb"."cycle_expense" DROP CONSTRAINT IF EXISTS "cycle_expense_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_expense" DROP CONSTRAINT "fk_equb_cycle_expense_cycle_scope";
+ALTER TABLE "equb"."cycle_expense" DROP CONSTRAINT IF EXISTS "fk_equb_cycle_expense_cycle_scope";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_income" DROP CONSTRAINT "cycle_income_recorded_by_user_id_fkey";
+ALTER TABLE "equb"."cycle_income" DROP CONSTRAINT IF EXISTS "cycle_income_recorded_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_income" DROP CONSTRAINT "cycle_income_tenant_id_fkey";
+ALTER TABLE "equb"."cycle_income" DROP CONSTRAINT IF EXISTS "cycle_income_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_income" DROP CONSTRAINT "fk_equb_cycle_income_cycle_scope";
+ALTER TABLE "equb"."cycle_income" DROP CONSTRAINT IF EXISTS "fk_equb_cycle_income_cycle_scope";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_participation" DROP CONSTRAINT "cycle_participation_equb_cycle_id_fkey";
+ALTER TABLE "equb"."cycle_participation" DROP CONSTRAINT IF EXISTS "cycle_participation_equb_cycle_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_participation" DROP CONSTRAINT "cycle_participation_tenant_id_fkey";
+ALTER TABLE "equb"."cycle_participation" DROP CONSTRAINT IF EXISTS "cycle_participation_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_participation" DROP CONSTRAINT "fk_cycle_participation_user_id";
+ALTER TABLE "equb"."cycle_participation" DROP CONSTRAINT IF EXISTS "fk_cycle_participation_user_id";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_participation" DROP CONSTRAINT "fk_equb_participation_cycle_scope";
+ALTER TABLE "equb"."cycle_participation" DROP CONSTRAINT IF EXISTS "fk_equb_participation_cycle_scope";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_reconciliation" DROP CONSTRAINT "cycle_reconciliation_closed_by_user_id_fkey";
+ALTER TABLE "equb"."cycle_reconciliation" DROP CONSTRAINT IF EXISTS "cycle_reconciliation_closed_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_reconciliation" DROP CONSTRAINT "cycle_reconciliation_equb_cycle_id_fkey";
+ALTER TABLE "equb"."cycle_reconciliation" DROP CONSTRAINT IF EXISTS "cycle_reconciliation_equb_cycle_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_reconciliation" DROP CONSTRAINT "cycle_reconciliation_tenant_id_fkey";
+ALTER TABLE "equb"."cycle_reconciliation" DROP CONSTRAINT IF EXISTS "cycle_reconciliation_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_request" DROP CONSTRAINT "cycle_request_requested_by_user_id_fkey";
+ALTER TABLE "equb"."cycle_request" DROP CONSTRAINT IF EXISTS "cycle_request_requested_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_request" DROP CONSTRAINT "cycle_request_tenant_id_fkey";
+ALTER TABLE "equb"."cycle_request" DROP CONSTRAINT IF EXISTS "cycle_request_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_request" DROP CONSTRAINT "fk_equb_cycle_request_workspace";
+ALTER TABLE "equb"."cycle_request" DROP CONSTRAINT IF EXISTS "fk_equb_cycle_request_workspace";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_rule_snapshot" DROP CONSTRAINT "cycle_rule_snapshot_equb_cycle_id_fkey";
+ALTER TABLE "equb"."cycle_rule_snapshot" DROP CONSTRAINT IF EXISTS "cycle_rule_snapshot_equb_cycle_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_rule_snapshot" DROP CONSTRAINT "cycle_rule_snapshot_tenant_id_fkey";
+ALTER TABLE "equb"."cycle_rule_snapshot" DROP CONSTRAINT IF EXISTS "cycle_rule_snapshot_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."cycle_rule_snapshot" DROP CONSTRAINT "fk_equb_snapshot_cycle_scope";
+ALTER TABLE "equb"."cycle_rule_snapshot" DROP CONSTRAINT IF EXISTS "fk_equb_snapshot_cycle_scope";
 
 -- DropForeignKey
-ALTER TABLE "equb"."draw_participant" DROP CONSTRAINT "fk_equb_draw_participant_participation";
+ALTER TABLE "equb"."draw_participant" DROP CONSTRAINT IF EXISTS "fk_equb_draw_participant_participation";
 
 -- DropForeignKey
-ALTER TABLE "equb"."draw_participant" DROP CONSTRAINT "fk_equb_draw_participant_result";
+ALTER TABLE "equb"."draw_participant" DROP CONSTRAINT IF EXISTS "fk_equb_draw_participant_result";
 
 -- DropForeignKey
-ALTER TABLE "equb"."draw_participant" DROP CONSTRAINT "fk_equb_draw_participant_tenant";
+ALTER TABLE "equb"."draw_participant" DROP CONSTRAINT IF EXISTS "fk_equb_draw_participant_tenant";
 
 -- DropForeignKey
-ALTER TABLE "equb"."participation_history" DROP CONSTRAINT "participation_history_changed_by_user_id_fkey";
+ALTER TABLE "equb"."participation_history" DROP CONSTRAINT IF EXISTS "participation_history_changed_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."participation_history" DROP CONSTRAINT "participation_history_cycle_participation_id_fkey";
+ALTER TABLE "equb"."participation_history" DROP CONSTRAINT IF EXISTS "participation_history_cycle_participation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."participation_history" DROP CONSTRAINT "participation_history_tenant_id_fkey";
+ALTER TABLE "equb"."participation_history" DROP CONSTRAINT IF EXISTS "participation_history_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout" DROP CONSTRAINT "fk_payout_cycle_scope";
+ALTER TABLE "equb"."payout" DROP CONSTRAINT IF EXISTS "fk_payout_cycle_scope";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout" DROP CONSTRAINT "fk_payout_winner_user";
+ALTER TABLE "equb"."payout" DROP CONSTRAINT IF EXISTS "fk_payout_winner_user";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout" DROP CONSTRAINT "payout_tenant_id_fkey";
+ALTER TABLE "equb"."payout" DROP CONSTRAINT IF EXISTS "payout_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout_authorization" DROP CONSTRAINT "fk_authorization_payout";
+ALTER TABLE "equb"."payout_authorization" DROP CONSTRAINT IF EXISTS "fk_authorization_payout";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout_authorization" DROP CONSTRAINT "payout_authorization_tenant_id_fkey";
+ALTER TABLE "equb"."payout_authorization" DROP CONSTRAINT IF EXISTS "payout_authorization_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout_fulfillment" DROP CONSTRAINT "fk_fulfillment_payout";
+ALTER TABLE "equb"."payout_fulfillment" DROP CONSTRAINT IF EXISTS "fk_fulfillment_payout";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout_fulfillment" DROP CONSTRAINT "payout_fulfillment_tenant_id_fkey";
+ALTER TABLE "equb"."payout_fulfillment" DROP CONSTRAINT IF EXISTS "payout_fulfillment_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout_signature" DROP CONSTRAINT "fk_equb_payout_signature_payout";
+ALTER TABLE "equb"."payout_signature" DROP CONSTRAINT IF EXISTS "fk_equb_payout_signature_payout";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout_signature" DROP CONSTRAINT "fk_equb_payout_signature_tenant";
+ALTER TABLE "equb"."payout_signature" DROP CONSTRAINT IF EXISTS "fk_equb_payout_signature_tenant";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout_signature" DROP CONSTRAINT "fk_equb_payout_signature_user";
+ALTER TABLE "equb"."payout_signature" DROP CONSTRAINT IF EXISTS "fk_equb_payout_signature_user";
 
 -- DropForeignKey
-ALTER TABLE "equb"."payout_signature" DROP CONSTRAINT "fk_payout_signature_signatory_user_id";
+ALTER TABLE "equb"."payout_signature" DROP CONSTRAINT IF EXISTS "fk_payout_signature_signatory_user_id";
 
 -- DropForeignKey
-ALTER TABLE "equb"."position_share_holder" DROP CONSTRAINT "fk_equb_co_participation_cycle";
+ALTER TABLE "equb"."position_share_holder" DROP CONSTRAINT IF EXISTS "fk_equb_co_participation_cycle";
 
 -- DropForeignKey
-ALTER TABLE "equb"."position_share_holder" DROP CONSTRAINT "fk_equb_co_participation_primary";
+ALTER TABLE "equb"."position_share_holder" DROP CONSTRAINT IF EXISTS "fk_equb_co_participation_primary";
 
 -- DropForeignKey
-ALTER TABLE "equb"."position_share_holder" DROP CONSTRAINT "fk_equb_co_participation_tenant";
+ALTER TABLE "equb"."position_share_holder" DROP CONSTRAINT IF EXISTS "fk_equb_co_participation_tenant";
 
 -- DropForeignKey
-ALTER TABLE "equb"."position_share_holder" DROP CONSTRAINT "fk_position_share_holder_user_id";
+ALTER TABLE "equb"."position_share_holder" DROP CONSTRAINT IF EXISTS "fk_position_share_holder_user_id";
 
 -- DropForeignKey
-ALTER TABLE "equb"."round_buy_request" DROP CONSTRAINT "fk_round_buy_request_cycle";
+ALTER TABLE "equb"."round_buy_request" DROP CONSTRAINT IF EXISTS "fk_round_buy_request_cycle";
 
 -- DropForeignKey
-ALTER TABLE "equb"."round_buy_request" DROP CONSTRAINT "round_buy_request_requester_user_id_fkey";
+ALTER TABLE "equb"."round_buy_request" DROP CONSTRAINT IF EXISTS "round_buy_request_requester_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."round_buy_request" DROP CONSTRAINT "round_buy_request_tenant_id_fkey";
+ALTER TABLE "equb"."round_buy_request" DROP CONSTRAINT IF EXISTS "round_buy_request_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT "fk_equb_saving_request_cycle";
+ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT IF EXISTS "fk_equb_saving_request_cycle";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT "fk_equb_saving_request_evidence_file";
+ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT IF EXISTS "fk_equb_saving_request_evidence_file";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT "fk_equb_saving_request_participation";
+ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT IF EXISTS "fk_equb_saving_request_participation";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT "fk_equb_saving_request_payment";
+ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT IF EXISTS "fk_equb_saving_request_payment";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT "fk_equb_saving_request_reviewer";
+ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT IF EXISTS "fk_equb_saving_request_reviewer";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT "fk_equb_saving_request_tenant";
+ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT IF EXISTS "fk_equb_saving_request_tenant";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT "fk_saving_payment_request_submitted_by_user_id";
+ALTER TABLE "equb"."saving_payment_request" DROP CONSTRAINT IF EXISTS "fk_saving_payment_request_submitted_by_user_id";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT "fk_equb_saving_penalty_creator";
+ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT IF EXISTS "fk_equb_saving_penalty_creator";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT "fk_equb_saving_penalty_cycle";
+ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT IF EXISTS "fk_equb_saving_penalty_cycle";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT "fk_equb_saving_penalty_identity";
+ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT IF EXISTS "fk_equb_saving_penalty_identity";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT "fk_equb_saving_penalty_participation";
+ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT IF EXISTS "fk_equb_saving_penalty_participation";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT "fk_equb_saving_penalty_round";
+ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT IF EXISTS "fk_equb_saving_penalty_round";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT "fk_equb_saving_penalty_tenant";
+ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT IF EXISTS "fk_equb_saving_penalty_tenant";
 
 -- DropForeignKey
-ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT "fk_equb_saving_penalty_waiver";
+ALTER TABLE "equb"."saving_penalty" DROP CONSTRAINT IF EXISTS "fk_equb_saving_penalty_waiver";
 
 -- DropForeignKey
-ALTER TABLE "equb"."selection_result" DROP CONSTRAINT "selection_result_approved_by_user_id_fkey";
+ALTER TABLE "equb"."selection_result" DROP CONSTRAINT IF EXISTS "selection_result_approved_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."selection_result" DROP CONSTRAINT "selection_result_correction_of_selection_result_id_fkey";
+ALTER TABLE "equb"."selection_result" DROP CONSTRAINT IF EXISTS "selection_result_correction_of_selection_result_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."selection_result" DROP CONSTRAINT "selection_result_equb_cycle_id_fkey";
+ALTER TABLE "equb"."selection_result" DROP CONSTRAINT IF EXISTS "selection_result_equb_cycle_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."selection_result" DROP CONSTRAINT "selection_result_recorded_by_user_id_fkey";
+ALTER TABLE "equb"."selection_result" DROP CONSTRAINT IF EXISTS "selection_result_recorded_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."selection_result" DROP CONSTRAINT "selection_result_selected_participation_id_fkey";
+ALTER TABLE "equb"."selection_result" DROP CONSTRAINT IF EXISTS "selection_result_selected_participation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."selection_result" DROP CONSTRAINT "selection_result_tenant_id_fkey";
+ALTER TABLE "equb"."selection_result" DROP CONSTRAINT IF EXISTS "selection_result_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."template" DROP CONSTRAINT "fk_equb_template_workspace_scope";
+ALTER TABLE "equb"."template" DROP CONSTRAINT IF EXISTS "fk_equb_template_workspace_scope";
 
 -- DropForeignKey
-ALTER TABLE "equb"."template" DROP CONSTRAINT "template_equb_workspace_id_fkey";
+ALTER TABLE "equb"."template" DROP CONSTRAINT IF EXISTS "template_equb_workspace_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."template" DROP CONSTRAINT "template_tenant_id_fkey";
+ALTER TABLE "equb"."template" DROP CONSTRAINT IF EXISTS "template_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT "turn_assignment_cycle_participation_id_fkey";
+ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT IF EXISTS "turn_assignment_cycle_participation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT "turn_assignment_equb_cycle_id_fkey";
+ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT IF EXISTS "turn_assignment_equb_cycle_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT "turn_assignment_selection_result_id_fkey";
+ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT IF EXISTS "turn_assignment_selection_result_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT "turn_assignment_supersedes_turn_assignment_id_fkey";
+ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT IF EXISTS "turn_assignment_supersedes_turn_assignment_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT "turn_assignment_tenant_id_fkey";
+ALTER TABLE "equb"."turn_assignment" DROP CONSTRAINT IF EXISTS "turn_assignment_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "fk_turn_transfer_buyer_user_id";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "fk_turn_transfer_buyer_user_id";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "fk_turn_transfer_seller_user_id";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "fk_turn_transfer_seller_user_id";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_buyer_participation_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_buyer_participation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_equb_cycle_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_equb_cycle_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_new_turn_assignment_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_new_turn_assignment_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_original_turn_assignment_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_original_turn_assignment_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_payment_evidence_file_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_payment_evidence_file_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_payout_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_payout_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_requested_by_user_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_requested_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_reviewed_by_user_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_reviewed_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_seller_participation_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_seller_participation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT "turn_transfer_tenant_id_fkey";
+ALTER TABLE "equb"."turn_transfer" DROP CONSTRAINT IF EXISTS "turn_transfer_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "equb"."workspace" DROP CONSTRAINT "workspace_tenant_id_fkey";
+ALTER TABLE "equb"."workspace" DROP CONSTRAINT IF EXISTS "workspace_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."collection_reconciliation" DROP CONSTRAINT "collection_reconciliation_collection_reference_id_fkey";
+ALTER TABLE "finance"."collection_reconciliation" DROP CONSTRAINT IF EXISTS "collection_reconciliation_collection_reference_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."collection_reconciliation" DROP CONSTRAINT "collection_reconciliation_resolved_by_user_id_fkey";
+ALTER TABLE "finance"."collection_reconciliation" DROP CONSTRAINT IF EXISTS "collection_reconciliation_resolved_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."collection_reconciliation" DROP CONSTRAINT "collection_reconciliation_tenant_id_fkey";
+ALTER TABLE "finance"."collection_reconciliation" DROP CONSTRAINT IF EXISTS "collection_reconciliation_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."collection_reference" DROP CONSTRAINT "collection_reference_tenant_id_fkey";
+ALTER TABLE "finance"."collection_reference" DROP CONSTRAINT IF EXISTS "collection_reference_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."collection_reference" DROP CONSTRAINT "fk_collection_edir_meeting";
+ALTER TABLE "finance"."collection_reference" DROP CONSTRAINT IF EXISTS "fk_collection_edir_meeting";
 
+-- Some databases already have the Prisma-generated constraint name.
+ALTER TABLE "finance"."collection_reference" DROP CONSTRAINT IF EXISTS "collection_reference_edir_meeting_id_fkey";
+
 -- DropForeignKey
-ALTER TABLE "finance"."financial_adjustment" DROP CONSTRAINT "financial_adjustment_actor_user_id_fkey";
+ALTER TABLE "finance"."financial_adjustment" DROP CONSTRAINT IF EXISTS "financial_adjustment_actor_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."financial_adjustment" DROP CONSTRAINT "financial_adjustment_tenant_id_fkey";
+ALTER TABLE "finance"."financial_adjustment" DROP CONSTRAINT IF EXISTS "financial_adjustment_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."obligation_identity" DROP CONSTRAINT "obligation_identity_tenant_id_fkey";
+ALTER TABLE "finance"."obligation_identity" DROP CONSTRAINT IF EXISTS "obligation_identity_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment" DROP CONSTRAINT "fk_payment_payer_user_id";
+ALTER TABLE "finance"."payment" DROP CONSTRAINT IF EXISTS "fk_payment_payer_user_id";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment" DROP CONSTRAINT "payment_recorded_by_user_id_fkey";
+ALTER TABLE "finance"."payment" DROP CONSTRAINT IF EXISTS "payment_recorded_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment" DROP CONSTRAINT "payment_tenant_id_fkey";
+ALTER TABLE "finance"."payment" DROP CONSTRAINT IF EXISTS "payment_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment_allocation" DROP CONSTRAINT "payment_allocation_obligation_identity_id_fkey";
+ALTER TABLE "finance"."payment_allocation" DROP CONSTRAINT IF EXISTS "payment_allocation_obligation_identity_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment_allocation" DROP CONSTRAINT "payment_allocation_payment_id_fkey";
+ALTER TABLE "finance"."payment_allocation" DROP CONSTRAINT IF EXISTS "payment_allocation_payment_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment_allocation" DROP CONSTRAINT "payment_allocation_tenant_id_fkey";
+ALTER TABLE "finance"."payment_allocation" DROP CONSTRAINT IF EXISTS "payment_allocation_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment_evidence" DROP CONSTRAINT "fk_payment_evidence_file";
+ALTER TABLE "finance"."payment_evidence" DROP CONSTRAINT IF EXISTS "fk_payment_evidence_file";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment_evidence" DROP CONSTRAINT "payment_evidence_captured_by_user_id_fkey";
+ALTER TABLE "finance"."payment_evidence" DROP CONSTRAINT IF EXISTS "payment_evidence_captured_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment_evidence" DROP CONSTRAINT "payment_evidence_payment_id_fkey";
+ALTER TABLE "finance"."payment_evidence" DROP CONSTRAINT IF EXISTS "payment_evidence_payment_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."payment_evidence" DROP CONSTRAINT "payment_evidence_tenant_id_fkey";
+ALTER TABLE "finance"."payment_evidence" DROP CONSTRAINT IF EXISTS "payment_evidence_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."receipt" DROP CONSTRAINT "receipt_payment_id_fkey";
+ALTER TABLE "finance"."receipt" DROP CONSTRAINT IF EXISTS "receipt_payment_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "finance"."receipt" DROP CONSTRAINT "receipt_tenant_id_fkey";
+ALTER TABLE "finance"."receipt" DROP CONSTRAINT IF EXISTS "receipt_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."bylaw_article" DROP CONSTRAINT "bylaw_article_bylaw_version_id_fkey";
+ALTER TABLE "platform"."bylaw_article" DROP CONSTRAINT IF EXISTS "bylaw_article_bylaw_version_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."bylaw_article" DROP CONSTRAINT "bylaw_article_tenant_id_fkey";
+ALTER TABLE "platform"."bylaw_article" DROP CONSTRAINT IF EXISTS "bylaw_article_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."bylaw_document" DROP CONSTRAINT "bylaw_document_created_by_user_id_fkey";
+ALTER TABLE "platform"."bylaw_document" DROP CONSTRAINT IF EXISTS "bylaw_document_created_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."bylaw_document" DROP CONSTRAINT "bylaw_document_tenant_id_fkey";
+ALTER TABLE "platform"."bylaw_document" DROP CONSTRAINT IF EXISTS "bylaw_document_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."bylaw_document" DROP CONSTRAINT "fk_bylaw_document_active_version";
+ALTER TABLE "platform"."bylaw_document" DROP CONSTRAINT IF EXISTS "fk_bylaw_document_active_version";
 
 -- DropForeignKey
-ALTER TABLE "platform"."bylaw_version" DROP CONSTRAINT "bylaw_version_bylaw_document_id_fkey";
+ALTER TABLE "platform"."bylaw_version" DROP CONSTRAINT IF EXISTS "bylaw_version_bylaw_document_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."bylaw_version" DROP CONSTRAINT "bylaw_version_created_by_user_id_fkey";
+ALTER TABLE "platform"."bylaw_version" DROP CONSTRAINT IF EXISTS "bylaw_version_created_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."bylaw_version" DROP CONSTRAINT "bylaw_version_tenant_id_fkey";
+ALTER TABLE "platform"."bylaw_version" DROP CONSTRAINT IF EXISTS "bylaw_version_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."device" DROP CONSTRAINT "device_registered_user_id_fkey";
+ALTER TABLE "platform"."device" DROP CONSTRAINT IF EXISTS "device_registered_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."device" DROP CONSTRAINT "device_tenant_id_fkey";
+ALTER TABLE "platform"."device" DROP CONSTRAINT IF EXISTS "device_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."role" DROP CONSTRAINT "role_tenant_id_fkey";
+ALTER TABLE "platform"."role" DROP CONSTRAINT IF EXISTS "role_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT "role_assignment_assigned_by_user_id_fkey";
+ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT IF EXISTS "role_assignment_assigned_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT "role_assignment_role_id_fkey";
+ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT IF EXISTS "role_assignment_role_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT "role_assignment_tenant_access_id_fkey";
+ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT IF EXISTS "role_assignment_tenant_access_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT "role_assignment_tenant_id_fkey";
+ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT IF EXISTS "role_assignment_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT "role_assignment_user_id_fkey";
+ALTER TABLE "platform"."role_assignment" DROP CONSTRAINT IF EXISTS "role_assignment_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."role_permission" DROP CONSTRAINT "role_permission_permission_id_fkey";
+ALTER TABLE "platform"."role_permission" DROP CONSTRAINT IF EXISTS "role_permission_permission_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."role_permission" DROP CONSTRAINT "role_permission_role_id_fkey";
+ALTER TABLE "platform"."role_permission" DROP CONSTRAINT IF EXISTS "role_permission_role_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."support_access_grant" DROP CONSTRAINT "support_access_grant_operator_user_id_fkey";
+ALTER TABLE "platform"."support_access_grant" DROP CONSTRAINT IF EXISTS "support_access_grant_operator_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."support_access_grant" DROP CONSTRAINT "support_access_grant_revoked_by_user_id_fkey";
+ALTER TABLE "platform"."support_access_grant" DROP CONSTRAINT IF EXISTS "support_access_grant_revoked_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."support_access_grant" DROP CONSTRAINT "support_access_grant_support_case_id_fkey";
+ALTER TABLE "platform"."support_access_grant" DROP CONSTRAINT IF EXISTS "support_access_grant_support_case_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."support_access_grant" DROP CONSTRAINT "support_access_grant_tenant_id_fkey";
+ALTER TABLE "platform"."support_access_grant" DROP CONSTRAINT IF EXISTS "support_access_grant_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."support_case" DROP CONSTRAINT "support_case_approved_by_user_id_fkey";
+ALTER TABLE "platform"."support_case" DROP CONSTRAINT IF EXISTS "support_case_approved_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."support_case" DROP CONSTRAINT "support_case_requested_by_user_id_fkey";
+ALTER TABLE "platform"."support_case" DROP CONSTRAINT IF EXISTS "support_case_requested_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."support_case" DROP CONSTRAINT "support_case_tenant_id_fkey";
+ALTER TABLE "platform"."support_case" DROP CONSTRAINT IF EXISTS "support_case_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."tenant_access" DROP CONSTRAINT "tenant_access_granted_by_user_id_fkey";
+ALTER TABLE "platform"."tenant_access" DROP CONSTRAINT IF EXISTS "tenant_access_granted_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."tenant_access" DROP CONSTRAINT "tenant_access_revoked_by_user_id_fkey";
+ALTER TABLE "platform"."tenant_access" DROP CONSTRAINT IF EXISTS "tenant_access_revoked_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."tenant_access" DROP CONSTRAINT "tenant_access_tenant_id_fkey";
+ALTER TABLE "platform"."tenant_access" DROP CONSTRAINT IF EXISTS "tenant_access_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."tenant_access" DROP CONSTRAINT "tenant_access_user_id_fkey";
+ALTER TABLE "platform"."tenant_access" DROP CONSTRAINT IF EXISTS "tenant_access_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "platform"."tenant_settings" DROP CONSTRAINT "tenant_settings_tenant_id_fkey";
+ALTER TABLE "platform"."tenant_settings" DROP CONSTRAINT IF EXISTS "tenant_settings_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT "duplicate_candidate_import_batch_id_fkey";
+ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT IF EXISTS "duplicate_candidate_import_batch_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT "duplicate_candidate_imported_fact_id_fkey";
+ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT IF EXISTS "duplicate_candidate_imported_fact_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT "duplicate_candidate_reviewer_user_id_fkey";
+ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT IF EXISTS "duplicate_candidate_reviewer_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT "duplicate_candidate_source_record_id_fkey";
+ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT IF EXISTS "duplicate_candidate_source_record_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT "duplicate_candidate_tenant_id_fkey";
+ALTER TABLE "records"."duplicate_candidate" DROP CONSTRAINT IF EXISTS "duplicate_candidate_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."file_association" DROP CONSTRAINT "file_association_file_id_fkey";
+ALTER TABLE "records"."file_association" DROP CONSTRAINT IF EXISTS "file_association_file_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."file_association" DROP CONSTRAINT "file_association_tenant_id_fkey";
+ALTER TABLE "records"."file_association" DROP CONSTRAINT IF EXISTS "file_association_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."file_object" DROP CONSTRAINT "file_object_created_by_user_id_fkey";
+ALTER TABLE "records"."file_object" DROP CONSTRAINT IF EXISTS "file_object_created_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."file_object" DROP CONSTRAINT "file_object_tenant_id_fkey";
+ALTER TABLE "records"."file_object" DROP CONSTRAINT IF EXISTS "file_object_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."import_batch" DROP CONSTRAINT "import_batch_operator_user_id_fkey";
+ALTER TABLE "records"."import_batch" DROP CONSTRAINT IF EXISTS "import_batch_operator_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."import_batch" DROP CONSTRAINT "import_batch_tenant_id_fkey";
+ALTER TABLE "records"."import_batch" DROP CONSTRAINT IF EXISTS "import_batch_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."import_correction" DROP CONSTRAINT "import_correction_actor_user_id_fkey";
+ALTER TABLE "records"."import_correction" DROP CONSTRAINT IF EXISTS "import_correction_actor_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."import_correction" DROP CONSTRAINT "import_correction_imported_fact_id_fkey";
+ALTER TABLE "records"."import_correction" DROP CONSTRAINT IF EXISTS "import_correction_imported_fact_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."import_correction" DROP CONSTRAINT "import_correction_tenant_id_fkey";
+ALTER TABLE "records"."import_correction" DROP CONSTRAINT IF EXISTS "import_correction_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."imported_fact" DROP CONSTRAINT "imported_fact_entered_by_user_id_fkey";
+ALTER TABLE "records"."imported_fact" DROP CONSTRAINT IF EXISTS "imported_fact_entered_by_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."imported_fact" DROP CONSTRAINT "imported_fact_import_batch_id_fkey";
+ALTER TABLE "records"."imported_fact" DROP CONSTRAINT IF EXISTS "imported_fact_import_batch_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."imported_fact" DROP CONSTRAINT "imported_fact_source_record_id_fkey";
+ALTER TABLE "records"."imported_fact" DROP CONSTRAINT IF EXISTS "imported_fact_source_record_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."imported_fact" DROP CONSTRAINT "imported_fact_tenant_id_fkey";
+ALTER TABLE "records"."imported_fact" DROP CONSTRAINT IF EXISTS "imported_fact_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."source_record" DROP CONSTRAINT "source_record_file_id_fkey";
+ALTER TABLE "records"."source_record" DROP CONSTRAINT IF EXISTS "source_record_file_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."source_record" DROP CONSTRAINT "source_record_import_batch_id_fkey";
+ALTER TABLE "records"."source_record" DROP CONSTRAINT IF EXISTS "source_record_import_batch_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."source_record" DROP CONSTRAINT "source_record_tenant_id_fkey";
+ALTER TABLE "records"."source_record" DROP CONSTRAINT IF EXISTS "source_record_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."verification_record" DROP CONSTRAINT "verification_record_evidence_file_id_fkey";
+ALTER TABLE "records"."verification_record" DROP CONSTRAINT IF EXISTS "verification_record_evidence_file_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."verification_record" DROP CONSTRAINT "verification_record_imported_fact_id_fkey";
+ALTER TABLE "records"."verification_record" DROP CONSTRAINT IF EXISTS "verification_record_imported_fact_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."verification_record" DROP CONSTRAINT "verification_record_tenant_id_fkey";
+ALTER TABLE "records"."verification_record" DROP CONSTRAINT IF EXISTS "verification_record_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "records"."verification_record" DROP CONSTRAINT "verification_record_verifier_user_id_fkey";
+ALTER TABLE "records"."verification_record" DROP CONSTRAINT IF EXISTS "verification_record_verifier_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."conflict_resolution" DROP CONSTRAINT "conflict_resolution_actor_user_id_fkey";
+ALTER TABLE "sync"."conflict_resolution" DROP CONSTRAINT IF EXISTS "conflict_resolution_actor_user_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."conflict_resolution" DROP CONSTRAINT "conflict_resolution_resulting_operation_id_fkey";
+ALTER TABLE "sync"."conflict_resolution" DROP CONSTRAINT IF EXISTS "conflict_resolution_resulting_operation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."conflict_resolution" DROP CONSTRAINT "conflict_resolution_sync_conflict_id_fkey";
+ALTER TABLE "sync"."conflict_resolution" DROP CONSTRAINT IF EXISTS "conflict_resolution_sync_conflict_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."conflict_resolution" DROP CONSTRAINT "conflict_resolution_tenant_id_fkey";
+ALTER TABLE "sync"."conflict_resolution" DROP CONSTRAINT IF EXISTS "conflict_resolution_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."device_data_scope" DROP CONSTRAINT "device_data_scope_device_id_fkey";
+ALTER TABLE "sync"."device_data_scope" DROP CONSTRAINT IF EXISTS "device_data_scope_device_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."device_data_scope" DROP CONSTRAINT "device_data_scope_tenant_id_fkey";
+ALTER TABLE "sync"."device_data_scope" DROP CONSTRAINT IF EXISTS "device_data_scope_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."idempotency_record" DROP CONSTRAINT "idempotency_record_device_id_fkey";
+ALTER TABLE "sync"."idempotency_record" DROP CONSTRAINT IF EXISTS "idempotency_record_device_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."idempotency_record" DROP CONSTRAINT "idempotency_record_tenant_id_fkey";
+ALTER TABLE "sync"."idempotency_record" DROP CONSTRAINT IF EXISTS "idempotency_record_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."sync_conflict" DROP CONSTRAINT "sync_conflict_sync_operation_id_fkey";
+ALTER TABLE "sync"."sync_conflict" DROP CONSTRAINT IF EXISTS "sync_conflict_sync_operation_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."sync_conflict" DROP CONSTRAINT "sync_conflict_tenant_id_fkey";
+ALTER TABLE "sync"."sync_conflict" DROP CONSTRAINT IF EXISTS "sync_conflict_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."sync_cursor" DROP CONSTRAINT "sync_cursor_device_id_fkey";
+ALTER TABLE "sync"."sync_cursor" DROP CONSTRAINT IF EXISTS "sync_cursor_device_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."sync_cursor" DROP CONSTRAINT "sync_cursor_tenant_id_fkey";
+ALTER TABLE "sync"."sync_cursor" DROP CONSTRAINT IF EXISTS "sync_cursor_tenant_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."sync_operation" DROP CONSTRAINT "sync_operation_device_id_fkey";
+ALTER TABLE "sync"."sync_operation" DROP CONSTRAINT IF EXISTS "sync_operation_device_id_fkey";
 
 -- DropForeignKey
-ALTER TABLE "sync"."sync_operation" DROP CONSTRAINT "sync_operation_tenant_id_fkey";
+ALTER TABLE "sync"."sync_operation" DROP CONSTRAINT IF EXISTS "sync_operation_tenant_id_fkey";
 
--- DropIndex
-DROP INDEX "equb"."uq_payout_authorization_payout";
+-- Drop the unique constraint (and its backing index) if present.
+ALTER TABLE "equb"."payout_authorization" DROP CONSTRAINT IF EXISTS "uq_payout_authorization_payout";
 
--- DropIndex
-DROP INDEX "equb"."uq_payout_fulfillment_payout";
+ALTER TABLE "equb"."payout_fulfillment" DROP CONSTRAINT IF EXISTS "uq_payout_fulfillment_payout";
 
 -- AlterTable
 ALTER TABLE "auth"."account" ALTER COLUMN "id" SET DEFAULT pg_catalog.gen_random_uuid();
@@ -1003,7 +1005,7 @@ ALTER TABLE "equb"."cycle_expense" ALTER COLUMN "approval_status" SET NOT NULL;
 ALTER TABLE "equb"."draw_participant" RENAME CONSTRAINT "pk_equb_draw_participant" TO "draw_participant_pkey";
 
 -- AlterTable
-ALTER TABLE "equb"."payout_authorization" DROP CONSTRAINT "payout_authorization_pkey",
+ALTER TABLE "equb"."payout_authorization" DROP CONSTRAINT IF EXISTS "payout_authorization_pkey",
 DROP COLUMN "authorization_id",
 DROP COLUMN "authorized",
 DROP COLUMN "authorized_by",
@@ -1022,7 +1024,7 @@ ALTER COLUMN "authorized_at" SET DEFAULT CURRENT_TIMESTAMP,
 ADD CONSTRAINT "payout_authorization_pkey" PRIMARY KEY ("payout_authorization_id");
 
 -- AlterTable
-ALTER TABLE "equb"."payout_fulfillment" DROP CONSTRAINT "payout_fulfillment_pkey",
+ALTER TABLE "equb"."payout_fulfillment" DROP CONSTRAINT IF EXISTS "payout_fulfillment_pkey",
 DROP COLUMN "amount",
 DROP COLUMN "fulfilled",
 DROP COLUMN "fulfilled_by",

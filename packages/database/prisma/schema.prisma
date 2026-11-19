@@ -108,6 +108,7 @@ model PlatformTenant {
   bylawDocuments                            PlatformBylawDocument[]           @relation("PlatformBylawDocument_tenantId")
   bylawVersions                             PlatformBylawVersion[]            @relation("PlatformBylawVersion_tenantId")
   bylawArticles                             PlatformBylawArticle[]            @relation("PlatformBylawArticle_tenantId")
+  subscriptionAssignments                   PlatformSubscription[]            @relation("PlatformSubscription_tenantId")
 
   @@map("tenant")
   @@schema("platform")
@@ -502,6 +503,7 @@ model EdirWorkspace {
   edireventassistanceByEdirWorkspaceId         EdirEventAssistanceAssignment[]  @relation("EdirEventAssistanceAssignment_edirWorkspaceId")
   edirhistoricalregisterentryByEdirWorkspaceId EdirHistoricalRegisterEntry[]    @relation("EdirHistoricalRegisterEntry_edirWorkspaceId")
   financialEntries                             EdirFinancialEntry[]
+  subscriptionAssignments                      PlatformSubscription[]           @relation("PlatformSubscription_edirWorkspaceId")
 
   @@unique([tenantId, edirWorkspaceId])
   @@index([tenantId, status], map: "ix_edir_workspace_tenant")
@@ -1290,6 +1292,7 @@ model EqubCycle {
   equbcyclereconciliationByEqubCycleId      EqubCycleReconciliation[]      @relation("EqubCycleReconciliation_equbCycleId")
   equbcycleexpenseByEqubCycleId             EqubCycleExpense[]             @relation("EqubCycleExpense_equbCycleId")
   equbcycleincomeByEqubCycleId              EqubCycleIncome[]             @relation("EqubCycleIncome_equbCycleId")
+  subscriptionAssignments                  PlatformSubscription[]          @relation("PlatformSubscription_equbCycleId")
 
   @@unique([tenantId, equbCycleId], map: "uq_equb_cycle_tenant")
   @@index([equbWorkspaceId, lifecycleStatus], map: "ix_equb_cycle_workspace_status")
@@ -2257,10 +2260,37 @@ model PlatformSubscriptionPlan {
   updatedByUserId   String?  @map("updated_by_user_id") @db.Uuid
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  assignments       PlatformSubscription[] @relation("PlatformSubscription_planId")
 
-  @@unique([productCode, name], map: "uq_platform_subscription_plan_product_name")
   @@index([productCode, status, createdAt(sort: Desc)], map: "ix_platform_subscription_plan_catalog")
   @@map("subscription_plan")
+  @@schema("platform")
+}
+
+model PlatformSubscription {
+  subscriptionId   String   @id @default(dbgenerated("gen_random_uuid()")) @map("subscription_id") @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  productCode      String   @map("product_code") @db.VarChar(10)
+  planId           String   @map("plan_id") @db.Uuid
+  edirWorkspaceId  String?  @map("edir_workspace_id") @db.Uuid
+  equbCycleId      String?  @map("equb_cycle_id") @db.Uuid
+  billingInterval  String   @map("billing_interval") @db.VarChar(20)
+  priceEtb         Decimal  @map("price_etb") @db.Decimal(14, 2)
+  planSnapshot     Json     @map("plan_snapshot") @db.JsonB
+  status           String   @default("ACTIVE") @db.VarChar(12)
+  startedAt        DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt          DateTime? @map("ended_at") @db.Timestamptz(6)
+  assignedByUserId String   @map("assigned_by_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef        PlatformTenant @relation("PlatformSubscription_tenantId", fields: [tenantId], references: [tenantId])
+  planRef          PlatformSubscriptionPlan @relation("PlatformSubscription_planId", fields: [planId], references: [planId])
+  edirWorkspaceRef EdirWorkspace? @relation("PlatformSubscription_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  equbCycleRef     EqubCycle? @relation("PlatformSubscription_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+
+  @@index([tenantId, productCode, status], map: "ix_platform_subscription_tenant_status")
+  @@index([edirWorkspaceId, status], map: "ix_platform_subscription_edir_status")
+  @@index([equbCycleId, status], map: "ix_platform_subscription_cycle_status")
+  @@map("subscription_assignment")
   @@schema("platform")
 }
 

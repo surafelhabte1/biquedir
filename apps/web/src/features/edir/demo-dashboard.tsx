@@ -24,13 +24,14 @@ function financialMonth(value: string) {
 const roleLabel = (role: string) => role === "MEMBER" ? "Member" : role.charAt(0) + role.slice(1).toLowerCase();
 const withQuery = (href: string, key: string, value: string) => `${href}${href.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(value)}`;
 
-export function EdirDashboard({ dashboard, membersHref, contributionsHref, obligationsHref, benefitsHref, governanceHref }: {
+export function EdirDashboard({ dashboard, membersHref, contributionsHref, obligationsHref, benefitsHref, governanceHref, subscriptionHref }: {
   dashboard: EdirContracts.Dashboard;
   membersHref: string;
   contributionsHref: string;
   obligationsHref: string;
   benefitsHref: string;
   governanceHref: string;
+  subscriptionHref: string;
 }) {
   const monthlyFinancialTotals = dashboard.monthlyFinancialTotals ?? [];
   const largestMonthlyTotal = Math.max(1, ...monthlyFinancialTotals.flatMap((item) => [Number(item.income) || 0, Number(item.expenses) || 0]));
@@ -40,6 +41,9 @@ export function EdirDashboard({ dashboard, membersHref, contributionsHref, oblig
   const familyRequestItems = dashboard.familyRequestItems ?? [];
   const benefitCaseItems = dashboard.benefitCaseItems ?? [];
   const unpaidObligationItems = dashboard.unpaidObligationItems ?? [];
+  const subscriptionExpiry = dashboard.subscriptionExpiry;
+  const reminderDays = subscriptionExpiry?.daysRemaining;
+  const showExpiryReminder = typeof reminderDays === "number" && reminderDays >= 0 && reminderDays <= 10;
   const attentionCards = [
     { label: "Payments awaiting review", count: dashboard.pendingPaymentReviews, tone: "blue", href: contributionsHref, items: paymentReviewItems.map((item) => {
       const registerHref = item.type === "REGULAR_CONTRIBUTION" ? contributionsHref : obligationsHref;
@@ -65,6 +69,11 @@ export function EdirDashboard({ dashboard, membersHref, contributionsHref, oblig
         <small>{metric.hint}</small>
       </article>)}
     </section>
+
+    {showExpiryReminder && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder" role="status">
+      <div><strong>EDIR plan expires in {reminderDays} {reminderDays === 1 ? "day" : "days"}</strong><span>Plan period ends {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "Africa/Addis_Ababa" }).format(new Date(subscriptionExpiry.expiresAt))}.</span></div>
+      <a href={subscriptionHref}>View subscription</a>
+    </aside>}
 
     <section className="edir-dashboard-attention-section" aria-label="Needs attention">
       <div className="edir-dashboard-attention-grid">
