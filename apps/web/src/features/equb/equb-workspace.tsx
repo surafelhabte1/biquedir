@@ -314,6 +314,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           tenantId={tenantId}
           workspaceId={selected.equbWorkspaceId}
           cycle={cycle}
+          canManage={can("EQUB_CYCLE_CONFIGURE")}
         />
         </div>
       )}
