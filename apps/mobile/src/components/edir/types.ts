@@ -9,4 +9,6 @@ export type EdirData = {
   actions: AvailableActions | null;
   members: MembershipPage | null;
   serverDate: string | null;
+  serverNow: string | null;
+  serverNowReceivedAt: number | null;
 };

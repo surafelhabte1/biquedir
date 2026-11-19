@@ -1,0 +1,178 @@
+import { Index as Header } from "@/src/components/common/header";
+import { getWorkspaceHeaderActions } from "@/src/components/common/workspace-header-actions";
+import Button, { buttonMode } from "@/src/components/ui/button";
+import { useTenantStore } from "@/src/store/tenant.store";
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
+import {
+  CalendarDays,
+  Landmark,
+  LayoutGridCircles,
+  UserGroup,
+} from "lucide-react-native";
+import { useState, type ReactNode } from "react";
+import { View } from "react-native";
+import { BottomNavigation, useTheme } from "react-native-paper";
+import { Collection } from "./collection";
+import { EqubOverview } from "./overview";
+import { Members } from "./members";
+import { More } from "./more";
+import { loadEqubWorkspace } from "./workspace-data";
+import { LoadingWorkspace, styles, WorkspaceMessage } from "./workspace-shared";
+
+type EqubTab = {
+  key: string;
+  title: string;
+  focusedIcon: () => ReactNode;
+  unfocusedIcon: () => ReactNode;
+};
+
+function EqubWorkspace() {
+  const { colors } = useTheme();
+  const tenant = useTenantStore((state) => state.tenant);
+  const [activeTab, setActiveTab] = useState("overview");
+  const tenantId = tenant?.id;
+  const { data, error, isLoading, isFetching, refetch } = useQuery({
+    queryKey: ["equb-workspace", tenantId],
+    queryFn: () => loadEqubWorkspace(tenantId!),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+
+  const routes: EqubTab[] = [
+    {
+      key: "overview",
+      title: "Overview",
+      focusedIcon: () => <LayoutGridCircles color={colors.primary} />,
+      unfocusedIcon: () => <LayoutGridCircles color={colors.primary} />,
+    },
+    {
+      key: "members",
+      title: "Members",
+      focusedIcon: () => <UserGroup color={colors.primary} />,
+      unfocusedIcon: () => <UserGroup color={colors.primary} />,
+    },
+    {
+      key: "collection",
+      title: "Collection",
+      focusedIcon: () => <CalendarDays color={colors.primary} />,
+      unfocusedIcon: () => <CalendarDays color={colors.primary} />,
+    },
+    {
+      key: "more",
+      title: "More",
+      focusedIcon: () => <Landmark color={colors.primary} />,
+      unfocusedIcon: () => <Landmark color={colors.primary} />,
+    },
+  ];
+  const index = Math.max(
+    0,
+    routes.findIndex((route) => route.key === activeTab),
+  );
+  const selectedTab = routes[index]?.key ?? "overview";
+  const headerActions = getWorkspaceHeaderActions({
+    selectedTab,
+    color: colors.onPrimary,
+    onAddMember: data?.actions?.createParticipants
+      ? () => undefined
+      : undefined,
+    onCollection: data?.actions?.manageSavingRecords
+      ? () => undefined
+      : undefined,
+  });
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Header
+        title={tenant?.name ?? "EQUB"}
+        showBackIcon={false}
+        actions={headerActions}
+      />
+      {isLoading ? (
+        <LoadingWorkspace />
+      ) : error ? (
+        <WorkspaceMessage
+          title="Workspace unavailable"
+          description="We could not load your Equb workspace. Check your connection and try again."
+          action={
+            <Button
+              title="Try again"
+              onPress={() => void refetch()}
+              loading={isFetching}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+            />
+          }
+        />
+      ) : !tenantId ? (
+        <WorkspaceMessage
+          title="No organization selected"
+          description="Select an Equb organization to continue."
+          action={
+            <Button
+              title="Choose an organization"
+              onPress={() =>
+                router.replace({
+                  pathname: "/workspaces/[product]",
+                  params: { product: "EQUB" },
+                })
+              }
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+            />
+          }
+        />
+      ) : data ? (
+        <BottomNavigation
+          navigationState={{
+            index,
+            routes,
+          }}
+          onIndexChange={(nextIndex) =>
+            setActiveTab(routes[nextIndex]?.key ?? "overview")
+          }
+          renderScene={({ route: selectedRoute }) => {
+            if (selectedRoute.key === "members") {
+              return (
+                <Members
+                  tenantId={tenantId}
+                  workspaceId={data.workspace?.equbWorkspaceId ?? ""}
+                  cycle={data.cycle}
+                  canRead={data.actions.readParticipants}
+                />
+              );
+            }
+            if (selectedRoute.key === "collection") {
+              return (
+                <Collection
+                  tenantId={tenantId}
+                  workspaceId={data.workspace?.equbWorkspaceId ?? ""}
+                  cycle={data.cycle}
+                />
+              );
+            }
+            if (selectedRoute.key === "more") {
+              return <More />;
+            }
+            return <EqubOverview data={data} />;
+          }}
+          activeColor={colors.primary}
+          inactiveColor={colors.onSurfaceVariant}
+          barStyle={{ backgroundColor: colors.surface }}
+          sceneAnimationEnabled={false}
+          labeled
+          shifting={false}
+        />
+      ) : (
+        <WorkspaceMessage
+          title="Workspace unavailable"
+          description="We could not find an Equb workspace for this organization."
+        />
+      )}
+    </View>
+  );
+}
+
+export default EqubWorkspace;

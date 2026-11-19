@@ -106,6 +106,11 @@ export class EdirController {
   scheduleMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.governance.schedule(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
+  @Patch(":workspaceId/meetings/:meetingId/close")
+  @Header("Cache-Control", "no-store")
+  closeMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string) {
+    return this.governance.closeMeeting(fromNodeHeaders(req.headers), tenant, workspace, meetingId);
+  }
   @Post(":workspaceId/meetings/:meetingId/attendance")
   @Header("Cache-Control", "no-store")
   meetingAttendance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {
@@ -161,6 +166,11 @@ export class EdirController {
   @Header("Cache-Control", "no-store")
   contributionSchedule(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.contributions.configure(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Post(":workspaceId/contributions/generate-next")
+  @Header("Cache-Control", "no-store")
+  contributionGenerateNext(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.contributions.generateNext(fromNodeHeaders(req.headers), tenant, workspace);
   }
   @Post(":workspaceId/obligations")
   @Header("Cache-Control", "no-store")
@@ -369,6 +379,16 @@ export class EdirController {
       workspace,
       body,
     );
+  }
+  @Post(":workspaceId/memberships/import")
+  @Header("Cache-Control", "no-store")
+  importHouseholds(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Body() body: unknown,
+  ) {
+    return this.members.importHouseholds(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
   @Patch(":workspaceId/memberships/:membershipId")
   @Header("Cache-Control", "no-store")

@@ -76,7 +76,7 @@ function inputDate(value: string, now: Date) {
     throw new BadRequestException("Future effective dates are not supported.");
   return result;
 }
-async function personForFamilyName(
+export async function personForFamilyName(
   tx: TenantTransaction,
   tenantId: string,
   workspace: string,

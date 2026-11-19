@@ -142,9 +142,10 @@ export function destinationSwitchLabel(resolution: WorkspaceResolution): string 
 }
 
 // Navigation only; landing pages independently reauthorize the selected context.
-// One workspace type -> enter it directly; multiple types (or platform too) -> chooser.
+// Platform administrators always enter Platform Administration after sign-in,
+// even when they also retain access to tenant workspaces.
 export function automaticDestination(resolution: WorkspaceResolution): string | null {
-  if (resolution.state === "PLATFORM_ONLY") return "/platform";
+  if (resolution.platformAvailable) return "/platform";
   if (resolution.state === "SINGLE_TENANT_SINGLE_PRODUCT") {
     const tenant = resolution.tenants[0];
     if (!tenant || tenant.products.length !== 1) throw new Error("Invalid context response.");

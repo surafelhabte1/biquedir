@@ -87,10 +87,10 @@ export function EdirContributionScheduleSettings({ tenantId, workspaceId, initia
 
 const amountFields = [
   ...([
-    ["PENALTY", "Penalty obligation"], ["ACCIDENT", "Accident-related"], ["DONATION", "Donation"], ["EVENT", "Event"], ["OTHER", "Other obligation"],
+    ["PENALTY", "Penalty Fee"], ["ACCIDENT", "Accident-related"], ["DONATION", "Donation"], ["EVENT", "Event"],
   ] as const).map(([key, label]) => ({ group: "Obligations", key: `obligationAmounts.${key}`, label })),
   ...([
-    ["RULE_VIOLATION", "Rule violation"], ["MEETING_ABSENCE", "Absent from meeting"], ["LATE_CONTRIBUTION", "Late contribution"], ["OTHER", "Other penalty"],
+    ["MEETING_ABSENCE", "Absent from meeting"], ["LATE_CONTRIBUTION", "Late contribution"],
   ] as const).map(([key, label]) => ({ group: "Penalties", key: `penaltyAmounts.${key}`, label })),
   ...([
     ["HEAD_OF_HOUSEHOLD", "Head of household"], ["SPOUSE", "Spouse"], ["CHILD", "Child"], ["FATHER", "Father"], ["MOTHER", "Mother"],
@@ -98,15 +98,14 @@ const amountFields = [
 ];
 
 export type FixedAmountSettings = {
-  obligationAmounts: Record<"PENALTY" | "ACCIDENT" | "DONATION" | "EVENT" | "OTHER", string>;
-  penaltyAmounts: Record<"RULE_VIOLATION" | "MEETING_ABSENCE" | "LATE_CONTRIBUTION" | "OTHER", string>;
+  obligationAmounts: Record<"PENALTY" | "ACCIDENT" | "DONATION" | "EVENT", string>;
+  penaltyAmounts: Record<"MEETING_ABSENCE" | "LATE_CONTRIBUTION", string>;
   supportAmounts: Record<"HEAD_OF_HOUSEHOLD" | "SPOUSE" | "CHILD" | "FATHER" | "MOTHER", string>;
   customObligationAmounts: CustomAmount[];
-  customPenaltyAmounts: CustomAmount[];
   customSupportAmounts: CustomAmount[];
 };
 type CustomAmount = { id: string; name: string; amount: string };
-type CustomAmountGroup = "obligation" | "penalty" | "support";
+type CustomAmountGroup = "obligation" | "support";
 type AmountSection = "obligations" | "penalties" | "support";
 type Confirmation = { kind: "delete"; group: CustomAmountGroup; id: string; name: string };
 
@@ -118,28 +117,24 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
   const [editing, setEditing] = useState<Record<string, boolean>>({});
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const [customObligations, setCustomObligations] = useState(initial.customObligationAmounts ?? []);
-  const [customPenalties, setCustomPenalties] = useState(initial.customPenaltyAmounts ?? []);
   const [customSupport, setCustomSupport] = useState(initial.customSupportAmounts ?? []);
   function updateCustom(group: CustomAmountGroup, id: string, field: "name" | "amount", value: string) {
     const update = (items: CustomAmount[]) => items.map((item) => item.id === id ? { ...item, [field]: value } : item);
     if (group === "obligation") setCustomObligations(update);
-    else if (group === "penalty") setCustomPenalties(update);
     else setCustomSupport(update);
-    const section = group === "obligation" ? "obligations" : group === "penalty" ? "penalties" : "support";
+    const section = group === "obligation" ? "obligations" : "support";
     setDirty((current) => ({ ...current, [section]: true }));
   }
   function addCustom(group: CustomAmountGroup) {
     const item = { id: crypto.randomUUID(), name: "", amount: "" };
     if (group === "obligation") setCustomObligations((items) => [...items, item]);
-    else if (group === "penalty") setCustomPenalties((items) => [...items, item]);
     else setCustomSupport((items) => [...items, item]);
-    const section = group === "obligation" ? "obligations" : group === "penalty" ? "penalties" : "support";
+    const section = group === "obligation" ? "obligations" : "support";
     setEditing((current) => ({ ...current, [section]: true }));
     setDirty((current) => ({ ...current, [section]: true }));
   }
   function removeCustom(group: CustomAmountGroup, id: string) {
     if (group === "obligation") setCustomObligations((items) => items.filter((item) => item.id !== id));
-    else if (group === "penalty") setCustomPenalties((items) => items.filter((item) => item.id !== id));
     else setCustomSupport((items) => items.filter((item) => item.id !== id));
   }
   function requestSave(event: FormEvent<HTMLFormElement>, section: AmountSection) {
@@ -150,12 +145,11 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
     const values = new FormData(form);
     const next = section === "obligations" ? {
       section,
-      obligationAmounts: Object.fromEntries(["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"].map((key) => [key, String(values.get(`obligationAmounts.${key}`) ?? "")])),
+      obligationAmounts: Object.fromEntries(["PENALTY", "ACCIDENT", "DONATION", "EVENT"].map((key) => [key, String(values.get(`obligationAmounts.${key}`) ?? "")])),
       customObligationAmounts: customObligations,
     } : section === "penalties" ? {
       section,
-      penaltyAmounts: Object.fromEntries(["RULE_VIOLATION", "MEETING_ABSENCE", "LATE_CONTRIBUTION", "OTHER"].map((key) => [key, String(values.get(`penaltyAmounts.${key}`) ?? "")])),
-      customPenaltyAmounts: customPenalties,
+      penaltyAmounts: Object.fromEntries(["MEETING_ABSENCE", "LATE_CONTRIBUTION"].map((key) => [key, String(values.get(`penaltyAmounts.${key}`) ?? "")])),
     } : {
       section,
       supportAmounts: Object.fromEntries(["HEAD_OF_HOUSEHOLD", "SPOUSE", "CHILD", "FATHER", "MOTHER"].map((key) => [key, String(values.get(`supportAmounts.${key}`) ?? "")])),
@@ -184,7 +178,7 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
     finally { setBusy(null); }
   }
   async function confirmDelete(group: CustomAmountGroup, id: string, name: string) {
-    const section: AmountSection = group === "obligation" ? "obligations" : group === "penalty" ? "penalties" : "support";
+    const section: AmountSection = group === "obligation" ? "obligations" : "support";
     setConfirmation(null);
     setBusy(section);
     setErrors((current) => ({ ...current, [section]: "" }));
@@ -216,9 +210,9 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
         const order: Record<string, number> = { Obligations: 0, "Member support": 1, Penalties: 2 };
         return (order[left] ?? 99) - (order[right] ?? 99);
       }).map(([group, fields]) => {
-        const customGroup: CustomAmountGroup | null = group === "Obligations" ? "obligation" : group === "Penalties" ? "penalty" : group === "Member support" ? "support" : null;
+        const customGroup: CustomAmountGroup | null = group === "Obligations" ? "obligation" : group === "Member support" ? "support" : null;
         const section = group === "Obligations" ? "obligations" : group === "Penalties" ? "penalties" : "support";
-        const customItems = group === "Obligations" ? customObligations : group === "Penalties" ? customPenalties : customSupport;
+        const customItems = group === "Obligations" ? customObligations : customSupport;
         const isEditing = !!editing[section];
         return <form key={group} className="ui-form" onChange={() => setDirty((current) => ({ ...current, [section]: true }))} onSubmit={(event) => requestSave(event, section)}><SectionCard title={group} actions={<div className="edir-amount-section-actions"><Button type="button" disabled={!!busy || (isEditing && !dirty[section])} onClick={(event) => { if (isEditing) event.currentTarget.form?.requestSubmit(); else { setDirty((current) => ({ ...current, [section]: false })); setEditing((current) => ({ ...current, [section]: true })); } }}>{isEditing ? "Save" : "Edit"}</Button>{customGroup && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => addCustom(customGroup)}>Add custom type</Button>}</div>}>
           <div className="edir-amount-setting-list">{fields.map((field) => {

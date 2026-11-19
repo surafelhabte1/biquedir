@@ -25,6 +25,11 @@ export interface Membership {
   };
 }
 export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
+export interface MembershipImportResult {
+  imported: Array<{ householdKey: string; membershipId: string; memberNumber: string; name: string; familyMemberCount: number }>;
+  totalMembers: number;
+  totalFamilyMembers: number;
+}
 export interface Dashboard {
   activeMembers: number;
   inactiveMembers: number;
@@ -40,6 +45,9 @@ export interface Dashboard {
   unpaidObligationItems: { obligationId: string; memberNumber: string; memberName: string; type: string; amount: string; dueDate: string }[];
   upcomingMeetings: { meetingId: string; title: string; meetingType: string; scheduledAt: string }[];
   recentMembers: { membershipId: string; memberNumber: string; name: string; role: Membership["role"]; joinedAt: string }[];
+  monthlyFinancialTotals: { month: string; income: string; expenses: string }[];
+  yearIncomeTotal: string;
+  yearExpenseTotal: string;
 }
 /** Presentation hints only: never substitute for fresh operation authorization. */
 export interface AvailableActions {

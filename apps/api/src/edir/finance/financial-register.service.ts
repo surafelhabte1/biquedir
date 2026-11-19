@@ -54,8 +54,8 @@ export class EdirFinancialRegisterService {
             entries.push({
               entryId: `PAYMENT-${allocation.paymentAllocationId}`,
               direction: "INCOME",
-              category: obligation.obligationType,
-              description: `#${membership.memberNumber} ${memberName}  -  ${obligation.obligationType.replaceAll("_", " ").toLowerCase()}`,
+              category: obligation.obligationType === "REGULAR_CONTRIBUTION" ? "CONTRIBUTION" : obligation.obligationType,
+              description: `#${membership.memberNumber} ${memberName}  -  ${(obligation.reason || obligation.obligationType.replaceAll("_", " ")).toLowerCase()}`,
               amount: allocation.allocatedAmount.toString(),
               occurredAt: allocation.paymentRef.paidAt.toISOString(),
               recordedAt: allocation.paymentRef.createdAt.toISOString(),
@@ -94,7 +94,7 @@ export class EdirFinancialRegisterService {
         }
       }
 
-      entries.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || Date.parse(b.recordedAt ?? b.occurredAt) - Date.parse(a.recordedAt ?? a.occurredAt));
+      entries.sort((a, b) => Date.parse(b.recordedAt ?? b.occurredAt) - Date.parse(a.recordedAt ?? a.occurredAt) || Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
       const total = entries.reduce((sum, entry) => sum.plus(entry.amount), new Prisma.Decimal(0));
       return { direction, entries, total: total.toFixed(2), currency: "ETB" };
     });

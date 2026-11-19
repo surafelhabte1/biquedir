@@ -2262,6 +2262,37 @@ model AuditTrustEvent {
   @@schema("audit")
 }
 
+model PlatformSubscriptionPlan {
+  planId            String   @id @default(dbgenerated("gen_random_uuid()")) @map("plan_id") @db.Uuid
+  productCode       String   @map("product_code") @db.VarChar(10)
+  tierName          String?  @map("tier_name") @db.VarChar(80)
+  name              String   @db.VarChar(100)
+  description       String?  @db.VarChar(500)
+  billingInterval   String   @map("billing_interval") @db.VarChar(20)
+  priceEtb          Decimal  @map("price_etb") @db.Decimal(14, 2)
+  minMemberCount    Int?     @map("min_member_count")
+  memberLimit       Int?     @map("member_limit")
+  minPoolEtb        Decimal? @map("min_pool_etb") @db.Decimal(14, 2)
+  maxPoolEtb        Decimal? @map("max_pool_etb") @db.Decimal(14, 2)
+  participantLimit  Int?     @map("participant_limit")
+  cycleFrequency    String?  @map("cycle_frequency") @db.VarChar(30)
+  minTenureYears    Int?     @map("min_tenure_years")
+  maxTenureYears    Int?     @map("max_tenure_years")
+  includedSms       Int?     @map("included_sms")
+  extraSmsPriceEtb  Decimal? @map("extra_sms_price_etb") @db.Decimal(14, 2)
+  features          Json     @default("{}") @db.JsonB
+  status            String   @default("ACTIVE") @db.VarChar(12)
+  createdByUserId   String?  @map("created_by_user_id") @db.Uuid
+  updatedByUserId   String?  @map("updated_by_user_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([productCode, name], map: "uq_platform_subscription_plan_product_name")
+  @@index([productCode, status, createdAt(sort: Desc)], map: "ix_platform_subscription_plan_catalog")
+  @@map("subscription_plan")
+  @@schema("platform")
+}
+
 model AuditAuditAccessRecord {
   auditAccessRecordId String               @id @default(dbgenerated("gen_random_uuid()")) @map("audit_access_record_id") @db.Uuid
   tenantId            String               @map("tenant_id") @db.Uuid

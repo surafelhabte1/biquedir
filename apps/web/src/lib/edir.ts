@@ -11,6 +11,7 @@ export type Operation =
   | "person"
   | "memberPerson"
   | "register"
+  | "memberImport"
   | "updateMember"
   | "family"
   | "familyRequests"
@@ -38,6 +39,7 @@ export type Operation =
   | "saveFinancialAmountSettings"
   | "deleteFinancialCustomAmount"
   | "configureContributionSchedule"
+  | "generateNextContribution"
   | "createObligation"
   | "recordContribution"
   | "reviewPaymentRequest"
@@ -113,6 +115,7 @@ export async function requestEdir(
       saveFinancialAmountSettings: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings`, method: "PATCH" },
       deleteFinancialCustomAmount: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings/custom/${encodeURIComponent(financialCustomAmountInput?.group ?? "")}/${encodeURIComponent(financialCustomAmountInput?.id ?? "")}`, method: "DELETE" },
       configureContributionSchedule: { path: `${prefix}/${encodeURIComponent(workspace)}/contribution-schedule`, method: "POST" },
+      generateNextContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/generate-next`, method: "POST" },
       createObligation: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations`, method: "POST" },
       recordContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/payments`, method: "POST" },
       reviewPaymentRequest: { path: `${prefix}/${encodeURIComponent(workspace)}/payment-requests/${encodeURIComponent(paymentRequestInput?.requestId ?? "")}`, method: "PATCH" },
@@ -179,6 +182,10 @@ export async function requestEdir(
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships`,
         method: "POST",
       },
+      memberImport: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/import`,
+        method: "POST",
+      },
       updateMember: {
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
         method: "PATCH",
@@ -223,7 +230,7 @@ export async function requestEdir(
         method: route.method,
         headers: { cookie, "content-type": "application/json" },
         cache: "no-store",
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(operation === "memberImport" ? 120_000 : 30_000),
         ...(route.method === "POST" || route.method === "PATCH" || route.method === "DELETE"
           ? {
               body: JSON.stringify(
@@ -254,7 +261,7 @@ export async function requestEdir(
     const validationMessage = typeof responseBody?.message === "string" && responseBody.message !== "Bad Request"
       ? responseBody.message
       : undefined;
-    const conflict = ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
+    const conflict = ["configureContributionSchedule", "generateNextContribution", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry", "memberImport"].includes(operation) && validationMessage
       ? validationMessage
       : operation.startsWith("customSetting") && validationMessage
       ? validationMessage
@@ -291,7 +298,9 @@ export async function requestEdir(
             : response.status === 400
               ? operation.startsWith("customSetting") && validationMessage
                 ? validationMessage
-                : ["configureContributionSchedule", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
+                : operation === "memberImport" && validationMessage
+                  ? validationMessage
+                : ["configureContributionSchedule", "generateNextContribution", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "establish" && validationMessage
                 ? validationMessage

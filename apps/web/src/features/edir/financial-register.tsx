@@ -16,16 +16,16 @@ export type RegisterData = { direction: Direction; entries: Entry[]; total: stri
 const pageSize = 10;
 const categoryLabel: Record<string, string> = {
   DONATION: "Donation", GRANT: "Grant", OTHER_INCOME: "Other income",
-  CONTRIBUTION: "Contribution", PENALTY: "Penalty", ACCIDENT: "Accident", EVENT: "Event", OTHER: "Other",
+  CONTRIBUTION: "Regular contribution", PENALTY: "Penalty fee", ACCIDENT: "Accident", EVENT: "Event", OTHER: "Other",
   BENEFIT_SUPPORT: "Member support", MEETING: "Meeting", OPERATIONS: "Operations", OTHER_EXPENSE: "Other expense",
 };
 function amountLabel(value: string) { const amount = Number(value); return `ETB ${Number.isFinite(amount) ? amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}`; }
 function dateTimeLabel(value: string) { const date = new Date(value); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Addis_Ababa" }).format(date) : "-"; }
 function newestFirst(left: Entry, right: Entry) {
-  const byDate = Date.parse(right.occurredAt) - Date.parse(left.occurredAt);
-  if (Number.isFinite(byDate) && byDate !== 0) return byDate;
   const byRecordedAt = Date.parse(right.recordedAt ?? right.occurredAt) - Date.parse(left.recordedAt ?? left.occurredAt);
-  return Number.isFinite(byRecordedAt) && byRecordedAt !== 0 ? byRecordedAt : right.entryId.localeCompare(left.entryId);
+  if (Number.isFinite(byRecordedAt) && byRecordedAt !== 0) return byRecordedAt;
+  const byDate = Date.parse(right.occurredAt) - Date.parse(left.occurredAt);
+  return Number.isFinite(byDate) && byDate !== 0 ? byDate : right.entryId.localeCompare(left.entryId);
 }
 function ethiopiaDateTimeInputValue(value = new Date()) {
   const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(value);
