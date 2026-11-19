@@ -77,6 +77,7 @@ model PlatformTenant {
   equbcyclereconciliationByTenantId         EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_tenantId")
   equbcycleexpenseByTenantId                EqubCycleExpense[]                @relation("EqubCycleExpense_tenantId")
   equbcycleincomeByTenantId                 EqubCycleIncome[]                 @relation("EqubCycleIncome_tenantId")
+  equbparticipationexitsettlementByTenantId EqubParticipationExitSettlement[] @relation("EqubParticipationExitSettlement_tenantId")
   financepaymentByTenantId                  FinancePayment[]                  @relation("FinancePayment_tenantId")
   financepaymentallocationByTenantId        FinancePaymentAllocation[]        @relation("FinancePaymentAllocation_tenantId")
   financepaymentevidenceByTenantId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_tenantId")
@@ -210,6 +211,8 @@ model PlatformUserAccount {
   equbcyclereconciliationByClosedByUserId           EqubCycleReconciliation[]         @relation("EqubCycleReconciliation_closedByUserId")
   equbcycleexpenseByRecordedByUserId                EqubCycleExpense[]                @relation("EqubCycleExpense_recordedByUserId")
   equbcycleincomeByRecordedByUserId                 EqubCycleIncome[]                 @relation("EqubCycleIncome_recordedByUserId")
+  equbparticipationexitsettlementByMemberUserId      EqubParticipationExitSettlement[] @relation("EqubParticipationExitSettlement_memberUserId")
+  equbparticipationexitsettlementByPaidByUserId       EqubParticipationExitSettlement[] @relation("EqubParticipationExitSettlement_paidByUserId")
   equbcyclerequestByRequestedByUserId               EqubCycleRequest[]                @relation("EqubCycleRequest_requestedByUserId")
   equbsavingrequestByReviewedByUserId               EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_reviewedByUserId")
   equbsavingpenaltyByCreatedByUserId                EqubSavingPenalty[]               @relation("EqubSavingPenalty_createdByUserId")
@@ -1290,6 +1293,7 @@ model EqubCycle {
   equbcyclereconciliationByEqubCycleId      EqubCycleReconciliation[]      @relation("EqubCycleReconciliation_equbCycleId")
   equbcycleexpenseByEqubCycleId             EqubCycleExpense[]             @relation("EqubCycleExpense_equbCycleId")
   equbcycleincomeByEqubCycleId              EqubCycleIncome[]             @relation("EqubCycleIncome_equbCycleId")
+  equbparticipationexitsettlementByEqubCycleId EqubParticipationExitSettlement[] @relation("EqubParticipationExitSettlement_equbCycleId")
 
   @@unique([tenantId, equbCycleId], map: "uq_equb_cycle_tenant")
   @@index([equbWorkspaceId, lifecycleStatus], map: "ix_equb_cycle_workspace_status")
@@ -1344,6 +1348,31 @@ model EqubCycleParticipation {
   @@unique([equbCycleId, participationNo])
   @@index([equbCycleId, userId], map: "ix_equb_participation_person")
   @@map("cycle_participation")
+  @@schema("equb")
+}
+
+model EqubParticipationExitSettlement {
+  exitSettlementId     String                 @id @default(dbgenerated("gen_random_uuid()")) @map("exit_settlement_id") @db.Uuid
+  tenantId             String                 @map("tenant_id") @db.Uuid
+  equbCycleId          String                 @map("equb_cycle_id") @db.Uuid
+  positions            Json                   @default("[]") @db.JsonB
+  memberUserId         String                 @map("member_user_id") @db.Uuid
+  amount               Decimal                @db.Decimal(19, 4)
+  currency             String                 @default("ETB") @db.Char(3)
+  status               String                 @default("DUE")
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  paidAt               DateTime?              @map("paid_at") @db.Timestamptz(6)
+  paidByUserId         String?                @map("paid_by_user_id") @db.Uuid
+  paymentMethod        String?                @map("payment_method")
+  externalReference    String?                @map("external_reference")
+  tenantRef            PlatformTenant         @relation("EqubParticipationExitSettlement_tenantId", fields: [tenantId], references: [tenantId])
+  cycleRef             EqubCycle              @relation("EqubParticipationExitSettlement_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  memberRef            PlatformUserAccount    @relation("EqubParticipationExitSettlement_memberUserId", fields: [memberUserId], references: [userId])
+  paidByRef            PlatformUserAccount?   @relation("EqubParticipationExitSettlement_paidByUserId", fields: [paidByUserId], references: [userId])
+
+  @@index([tenantId, equbCycleId, status], map: "ix_equb_exit_settlement_cycle_status")
+  @@unique([tenantId, equbCycleId, memberUserId], map: "uq_equb_exit_settlement_member")
+  @@map("participation_exit_settlement")
   @@schema("equb")
 }
 
