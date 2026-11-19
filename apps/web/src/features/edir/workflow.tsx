@@ -25,6 +25,7 @@ import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { edirAction } from "./actions";
 import { MemberDialog } from "./member-dialog";
+import { MemberImportDialog } from "./member-import-dialog";
 import { MemberEditDialog } from "./member-edit-dialog";
 import { FamilyPanel } from "./family-panel";
 import { MembersTable } from "./members-table";
@@ -49,7 +50,7 @@ export function EdirWorkflow({
 }) {
   const router = useRouter(),
     [refreshing, startRefresh] = useTransition();
-  const [modal, setModal] = useState<"establish" | "member" | "detail" | null>(
+  const [modal, setModal] = useState<"establish" | "member" | "member-import" | "detail" | null>(
     null,
   );
   const [detail, setDetail] = useState<EdirContracts.Membership | null>(null);
@@ -263,7 +264,7 @@ export function EdirWorkflow({
             onClearFilters={() => setMemberStatusFilter("ALL")}
             idPrefix="edir-member-directory"
           />
-          {canAdd && <Button onClick={() => setModal("member")} disabled={refreshing || busy}>Add member</Button>}
+          {canAdd && <div className="edir-member-directory-actions"><Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy}>Import XLSX</Button><Button onClick={() => setModal("member")} disabled={refreshing || busy}>Add member</Button></div>}
         </div>}
         {filteredRows.length ? <MembersTable
           members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}
@@ -506,6 +507,18 @@ export function EdirWorkflow({
           onAlreadyRegistered={() => {
             close();
             setNotification({ tone: "success", text: "This person is already in the membership register. The list has been refreshed." });
+            refresh();
+          }}
+        />
+      )}
+      {modal === "member-import" && workspace && (
+        <MemberImportDialog
+          tenantId={tenantId}
+          workspace={workspace}
+          onClose={close}
+          onImported={(summary) => {
+            close();
+            setToast(`Imported ${summary.totalMembers} household ${summary.totalMembers === 1 ? "head" : "heads"} and ${summary.totalFamilyMembers} family ${summary.totalFamilyMembers === 1 ? "member" : "members"}.`);
             refresh();
           }}
         />

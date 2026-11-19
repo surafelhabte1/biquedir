@@ -200,7 +200,7 @@ export class BylawService {
       data: { activeVersionId: version.bylawVersionId },
     });
 
-    await this.audit(tx, tenantId, actor, product, doc.bylawDocumentId, "BYLAW_PUBLISHED", {
+    await this.audit(tx, tenantId, actor, product, workspaceId, doc.bylawDocumentId, "BYLAW_PUBLISHED", {
       title, versionNumber: 1, articleCount: articles.length,
     });
 
@@ -246,6 +246,12 @@ export class BylawService {
 
     return this.createNewVersion(tx, tenantId, product, workspaceId, doc, active, updatedArticles, active.preamble, actor, "BYLAW_ARTICLE_EDITED", {
       articleNumber: target.articleNumber, articleTitle: target.title,
+      before: { articleNumber: target.articleNumber, title: target.title, body: target.body },
+      after: {
+        articleNumber: updatedArticles.find((article) => article.bylawArticleId === articleId)?.articleNumber ?? target.articleNumber,
+        title: updatedArticles.find((article) => article.bylawArticleId === articleId)?.title ?? target.title,
+        body: updatedArticles.find((article) => article.bylawArticleId === articleId)?.body ?? target.body,
+      },
     });
   }
 
@@ -268,6 +274,8 @@ export class BylawService {
 
     return this.createNewVersion(tx, tenantId, product, workspaceId, doc, active, updatedArticles, active.preamble, actor, "BYLAW_ARTICLE_ADDED", {
       articleNumber: validated.articleNumber, articleTitle: validated.title,
+      before: null,
+      after: { articleNumber: validated.articleNumber, title: validated.title, body: validated.body },
     });
   }
 
@@ -421,7 +429,7 @@ export class BylawService {
       data: { activeVersionId: newVersion.bylawVersionId, updatedAt: new Date() },
     });
 
-    await this.audit(tx, tenantId, actor, product, doc.bylawDocumentId, action, {
+    await this.audit(tx, tenantId, actor, product, workspaceId, doc.bylawDocumentId, action, {
       ...auditDetails, fromVersion: active.versionNumber, toVersion: newVersion.versionNumber,
     });
 
@@ -433,6 +441,7 @@ export class BylawService {
     tenantId: string,
     actor: string,
     product: string,
+    workspaceId: string,
     resourceId: string,
     action: string,
     details: Record<string, unknown> = {},
@@ -447,7 +456,10 @@ export class BylawService {
         resourceId,
         action,
         correlationId: randomUUID(),
-        contextJson: enrichAuditContext(details as Prisma.InputJsonObject),
+        contextJson: enrichAuditContext({
+          workspaceId,
+          ...details,
+        } as Prisma.InputJsonObject),
       },
     });
   }

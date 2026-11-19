@@ -17,6 +17,7 @@ import { EqubPayoutController } from "./equb/payout/payout.controller.js";
 import { MemberResolveController } from "./platform/members/member-resolve.controller.js";
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
 import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
+import { PlatformSubscriptionPlanController } from "./platform/subscription-plans/subscription-plan.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
 import { RegistrationController } from "./platform/registration/registration.controller.js";
 import { CredentialSetupController } from "./platform/credential-setup/credential-setup.controller.js";
@@ -40,6 +41,7 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     MemberResolveController,
     PlatformFilesController,
     PlatformWorkspaceManagementController,
+    PlatformSubscriptionPlanController,
     TenantSettingsController,
     RegistrationController,
     CredentialSetupController,

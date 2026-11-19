@@ -6,11 +6,10 @@ import { productPath, readTenantContext } from "../../../../../lib/workspace";
 import { getApiOrigin } from "../../../../../lib/api-origin";
 
 const emptySettings: FixedAmountSettings = {
-  obligationAmounts: { PENALTY: "", ACCIDENT: "", DONATION: "", EVENT: "", OTHER: "" },
-  penaltyAmounts: { RULE_VIOLATION: "", MEETING_ABSENCE: "", LATE_CONTRIBUTION: "", OTHER: "" },
+  obligationAmounts: { PENALTY: "", ACCIDENT: "", DONATION: "", EVENT: "" },
+  penaltyAmounts: { MEETING_ABSENCE: "", LATE_CONTRIBUTION: "" },
   supportAmounts: { HEAD_OF_HOUSEHOLD: "", SPOUSE: "", CHILD: "", FATHER: "", MOTHER: "" },
   customObligationAmounts: [],
-  customPenaltyAmounts: [],
   customSupportAmounts: [],
 };
 

@@ -37,7 +37,6 @@ export async function EqubPage({ params, searchParams, view }: EqubRouteProps & 
     cycleStatus={cycleStatus === "finished" ? "finished" : "active"}
     equbView={resolvedView}
     audience={result.value.audience} tenantRole={result.value.role}
-    memberUserId={result.value.audience === "MEMBER" ? result.value.userId : undefined}
     />;
 
 }

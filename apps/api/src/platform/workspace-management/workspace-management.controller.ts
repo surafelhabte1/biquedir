@@ -4,7 +4,6 @@ import {
   ConflictException,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   Header,
   NotFoundException,
@@ -14,18 +13,15 @@ import {
   Body,
   Query,
   Req,
-  UnauthorizedException,
 } from "@nestjs/common";
-import { auth, authorizeSelectedPlatformContext, Permissions } from "@biquedir/auth";
-import { Prisma, prisma, withAuthUserTransaction, withTenantTransaction } from "@biquedir/database";
-import { fromNodeHeaders } from "better-auth/node";
+import { Prisma, prisma, withTenantTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { EdirValidation, EqubValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
 import { approveRegistration } from "../registration/approve-registration.js";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
-import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
+import { requirePlatformAdmin } from "../platform-admin.js";
 
 type Request = { headers: IncomingHttpHeaders };
 type Product = "EDIR" | "EQUB";
@@ -44,21 +40,7 @@ function workspaceContact(product: Product, value: unknown) {
 @Controller("api/platform/workspaces")
 export class PlatformWorkspaceManagementController {
   private async actor(request: Request) {
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
-    if (!session?.user?.id) throw new UnauthorizedException();
-    try {
-      await authorizeSelectedPlatformContext(session.user.id);
-    } catch (error) {
-      if (error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
-      throw error;
-    }
-    const account = await withAuthUserTransaction(session.user.id, (tx) =>
-      tx.platformUserAccount.findUnique({
-        where: { authUserId: session.user.id },
-        select: { userId: true, accountStatus: true },
-      }));
-    if (!account || account.accountStatus !== "ACTIVE") throw new ForbiddenException();
-    return account.userId;
+    return requirePlatformAdmin(request.headers);
   }
 
   private product(value: string): Product {
@@ -85,9 +67,6 @@ export class PlatformWorkspaceManagementController {
       ? await tx.edirWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } })
       : await tx.equbWorkspace.create({ data: { tenantId, name, organizationCode, status: "ACTIVE", profileJson: profile }, select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true } });
     const id = product === "EDIR" ? (row as { edirWorkspaceId: string }).edirWorkspaceId : (row as { equbWorkspaceId: string }).equbWorkspaceId;
-    if (product === "EQUB") {
-      await seedWorkspaceFirstCycle(tx, tenantId, id, profile);
-    }
     if (product === "EDIR") {
       await ensureEdirRoleCatalog(tx, tenantId);
       await tx.edirRuleVersion.create({
