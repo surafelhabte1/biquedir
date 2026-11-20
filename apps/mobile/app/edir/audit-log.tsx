@@ -1,4 +1,4 @@
-import { EdirDefaultPage } from "@/src/components/edir/default-page";
+import { AuditLogScreen } from "@/src/components/common/audit-log/audit-log-screen";
 import { EdirWorkspaceRoute } from "@/src/components/edir/edir-workspace";
 
 export default function EdirAuditLogRoute() {
@@ -7,10 +7,10 @@ export default function EdirAuditLogRoute() {
       selectedTab="audit-log"
       title="Audit log"
       showBackIcon
-      renderContent={() => (
-        <EdirDefaultPage
-          title="Audit log"
-          description="Organization activity records will be available here."
+      renderContent={({ data, tenantId }) => (
+        <AuditLogScreen
+          scope={{ product: "edir", tenantId, workspaceId: data.workspace?.workspaceId ?? "" }}
+          canRead={Boolean(data.workspace?.workspaceId) && data.actions?.readWorkspaces === true}
         />
       )}
     />

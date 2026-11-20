@@ -4,6 +4,8 @@ import { MD3LightTheme, type MD3Theme } from "react-native-paper";
 export const lightTheme: MD3Theme = {
   ...MD3LightTheme,
   fonts: appFonts,
+  // Paper multiplies this for buttons, chips, menus and cards (12px radius).
+  roundness: 3,
 
   colors: {
     ...MD3LightTheme.colors,
@@ -36,8 +38,9 @@ export const lightTheme: MD3Theme = {
     surfaceVariant: "#F0F7FB",
     onSurfaceVariant: "#526779",
 
-    outline: "#D8E6F0",
-    outlineVariant: "#F0F7FB",
+    // Borders (inputs, cards) need to be visible on white; dividers stay soft.
+    outline: "#C5D7E4",
+    outlineVariant: "#E3EDF4",
 
     shadow: "#000000",
     scrim: "#000000",

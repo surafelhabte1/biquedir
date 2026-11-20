@@ -7,9 +7,8 @@ import {
   ClipboardList,
   HandCoins,
   Landmark,
-  LifeBuoy,
   Settings,
-  Wallet,
+  UserGroup,
 } from "lucide-react-native";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -17,22 +16,16 @@ import { scale } from "react-native-size-matters";
 
 const items = [
   {
-    title: "Events and support",
-    description: "Manage organization events and member support.",
-    icon: LifeBuoy,
-    path: "/edir/events-support",
+    title: "Members",
+    description: "Browse and manage your organization's members.",
+    icon: UserGroup,
+    path: "/edir/members",
   },
   {
-    title: "Income and expense",
-    description: "Review income and expenses for your organization.",
-    icon: Wallet,
-    path: "/edir/income-expense",
-  },
-  {
-    title: "Account settings",
-    description: "Manage your organization account settings.",
+    title: "Amount settings",
+    description: "Set contribution, obligation, support and penalty amounts.",
     icon: Settings,
-    path: "/edir/account-settings",
+    path: "/edir/amount-settings",
   },
   {
     title: "ByLaw",

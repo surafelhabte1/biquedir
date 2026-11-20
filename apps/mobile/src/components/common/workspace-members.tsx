@@ -82,41 +82,6 @@ function SectionHeader({
   );
 }
 
-function FilterChip({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className="grow basis-[30%] h-[52px] border rounded-2xl items-center justify-center"
-      style={{
-        borderColor: selected ? colors.primary : colors.outlineVariant,
-        backgroundColor: selected ? colors.secondaryContainer : colors.surface,
-      }}
-    >
-      <Text
-        disableTranslation
-        className="text-sm"
-        style={[
-          selected ? font.semibold : font.medium,
-          { color: selected ? colors.primary : colors.onSurface },
-        ]}
-      >
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
 function FieldLabel({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
@@ -185,6 +150,13 @@ function ListOptionsSheet({
       };
     },
   );
+  const filterOptionItems: MenuItemtype[] = filterOptions.map(
+    ({ value, label }) => ({
+      title: label,
+      value,
+      onPress: () => setFilterValue(value),
+    }),
+  );
   const pageSizeOptions: MenuItemtype[] = pageSizes.map((size) => ({
     title: `${size} per page`,
     value: size,
@@ -200,15 +172,22 @@ function ListOptionsSheet({
         title={filterLabel}
         onReset={() => setFilterValue(allFilterValue)}
       />
-      <View className="flex-row flex-wrap gap-2.5 mb-6">
-        {filterOptions.map(({ value, label }) => (
-          <FilterChip
-            key={value}
-            label={label}
-            selected={filterValue === value}
-            onPress={() => setFilterValue(value)}
-          />
-        ))}
+      <View className="mb-6">
+        <Select
+          value={
+            filterOptions.find((option) => option.value === filterValue)
+              ?.label ?? filterValue
+          }
+          headerTitle={filterLabel}
+          data={filterOptionItems}
+          menuSearch={{
+            placeholder: `Search ${filterLabel.toLocaleLowerCase()}`,
+            filterKey: "title",
+            emptyText: `No ${filterLabel.toLocaleLowerCase()} options match.`,
+          }}
+          containerStyle={{ marginBottom: 0 }}
+          style={{ width: "100%" }}
+        />
       </View>
 
       {/* Pagination */}
@@ -576,10 +555,10 @@ export function SearchableFilterListScreen<
           // inline so it reliably beats the shared input's default margins
           style={{ marginTop: 0, marginBottom: 0 }}
           outlineStyle={{
-            backgroundColor: colors.outlineVariant,
+            backgroundColor: colors.surface,
             borderRadius: 12,
             borderWidth: 1,
-            borderColor: colors.primary,
+            borderColor: colors.outline,
           }}
         />
 
@@ -587,8 +566,8 @@ export function SearchableFilterListScreen<
           <View className="flex-1 gap-0.5 mx-2">
             <Text
               disableTranslation
-              className="text-lg leading-6"
-              style={[font.medium, { color: colors.primary }]}
+              className="text-base leading-6"
+              style={[font.semibold, { color: colors.onSurface }]}
             >
               {title}
             </Text>
@@ -606,12 +585,20 @@ export function SearchableFilterListScreen<
             accessibilityRole="button"
             accessibilityLabel={`Open ${itemLabel} filters and pagination`}
             onPress={showFilterSheet}
-            className="w-10 h-10 items-center justify-center"
+            className="w-11 h-11 items-center justify-center rounded-xl border"
+            style={{
+              borderColor: activeFilterCount > 0 ? colors.primary : colors.outline,
+              backgroundColor:
+                activeFilterCount > 0 ? colors.primaryContainer : colors.surface,
+            }}
           >
-            <SlidersHorizontal size={24} color={colors.onSurface} />
+            <SlidersHorizontal
+              size={20}
+              color={activeFilterCount > 0 ? colors.primary : colors.onSurfaceVariant}
+            />
             {activeFilterCount > 0 ? (
               <View
-                className="absolute top-0.5 right-0 min-w-4 h-4 rounded-full px-1 items-center justify-center"
+                className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full px-1 items-center justify-center"
                 style={{ backgroundColor: colors.primary }}
               >
                 <Text

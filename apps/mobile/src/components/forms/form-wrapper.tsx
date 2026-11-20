@@ -244,12 +244,18 @@ export const FormWrapper = forwardRef(function FormWrapper<
                           })();
                         }}
                         disabled={disabled}
+                        accessibilityRole="button"
+                        accessibilityLabel={buttonTitle}
+                        hitSlop={12}
                       >
                         <Text
+                          disableTranslation
                           style={{
-                            fontSize: scale(14),
-                            fontFamily: "PlusJakartaSans",
+                            fontSize: scale(13),
+                            fontFamily: "PlusJakartaSansSemiBold",
+                            letterSpacing: 0.6,
                             color: colors.onPrimary,
+                            opacity: disabled ? 0.5 : 1,
                           }}
                         >
                           SAVE

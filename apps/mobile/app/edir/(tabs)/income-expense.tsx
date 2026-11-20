@@ -6,7 +6,6 @@ export default function EdirIncomeExpenseRoute() {
     <EdirWorkspaceRoute
       selectedTab="income-expense"
       title="Income and expense"
-      showBackIcon
       renderContent={({
         data,
         tenantId,
@@ -15,8 +14,8 @@ export default function EdirIncomeExpenseRoute() {
         <EdirFinancialRegisterScreen
           tenantId={tenantId}
           workspaceId={data.workspace?.workspaceId ?? ""}
-          canRead={Boolean(data.workspace?.workspaceId) && data.actions.readContributions}
-          canManage={Boolean(data.workspace?.workspaceId) && data.actions.recordContributions}
+          canRead={Boolean(data.workspace?.workspaceId) && data.actions?.readContributions === true}
+          canManage={Boolean(data.workspace?.workspaceId) && data.actions?.recordContributions === true}
           registerHeaderAction={registerRecordFinancialEntryAction}
         />
       )}

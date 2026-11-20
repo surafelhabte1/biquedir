@@ -47,7 +47,10 @@ const Button = ({
       mode={mode}
       style={{
         marginBottom: 30,
-        borderRadius: 10,
+        borderRadius: 12,
+        ...(mode === buttonMode.OUTLINE
+          ? { borderColor: disabled ? colors.outline : colors.primary, borderWidth: 1.2 }
+          : {}),
         ...style,
       }}
       className={`${tranparent ? "!bg-transparent" : `!bg-[${colors.primary}]`} w-full ${className}`}
@@ -60,7 +63,12 @@ const Button = ({
       onPress={onPress}
       loading={loading}
       disabled={disabled}
-      labelStyle={{ fontSize: 20, fontWeight: "bold", ...labelStyle }}
+      labelStyle={{
+        fontSize: 15,
+        fontFamily: "PlusJakartaSansSemiBold",
+        letterSpacing: 0.2,
+        ...labelStyle,
+      }}
       icon={icon}
     >
       {typeof title === "string" ? t(title) : title}
