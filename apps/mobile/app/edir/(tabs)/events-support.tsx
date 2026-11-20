@@ -6,7 +6,6 @@ export default function EdirEventsSupportRoute() {
     <EdirWorkspaceRoute
       selectedTab="events-support"
       title="Events and support"
-      showBackIcon
       renderContent={({ data, tenantId, registerRecordMemberEventAction }) => (
         <EdirEventsSupport
           data={data}

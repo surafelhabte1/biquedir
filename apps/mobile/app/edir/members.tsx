@@ -6,6 +6,8 @@ export default function EdirMembersRoute() {
   return (
     <EdirWorkspaceRoute
       selectedTab="members"
+      title="Members"
+      showBackIcon
       renderContent={({ data, tenantId }) =>
         data.workspace ? (
           <Members data={data} tenantId={tenantId} />

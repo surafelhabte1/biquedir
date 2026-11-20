@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import type { AvailableActions } from "../../../../../../packages/contracts/src/edir";
 import type { ContributionScope } from "./contribution-data";
@@ -15,7 +16,14 @@ export function ContributionsHomeScreen({
   scope: ContributionScope;
   actions: AvailableActions | null;
 }) {
-  const [tab, setTab] = useState<ContributionTab>("contributions");
+  // `?tab=penalty-fees` (e.g. from the overview dashboard) selects that tab.
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const requestedTab: ContributionTab | null =
+    params.tab === "penalty-fees" || params.tab === "contributions" ? params.tab : null;
+  const [tab, setTab] = useState<ContributionTab>(requestedTab ?? "contributions");
+  useEffect(() => {
+    if (requestedTab) setTab(requestedTab);
+  }, [requestedTab]);
   return (
     <View style={{ flex: 1 }}>
       <ContributionTabs value={tab} onChange={setTab} />
