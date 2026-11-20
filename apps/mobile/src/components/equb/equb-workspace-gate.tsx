@@ -2,7 +2,7 @@ import { Index as Header } from "@/src/components/common/header";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { LoadingWorkspace, WorkspaceMessage } from "./workspace-shared";
@@ -12,6 +12,8 @@ import {
   type EqubWorkspaceData,
   type EqubWorkspaceDataResult,
 } from "./workspace-data";
+
+type HeaderActions = NonNullable<ComponentProps<typeof Header>["actions"]>;
 
 export type ResolvedEqubWorkspace = {
   tenantId: string;
@@ -29,12 +31,15 @@ export function EqubWorkspaceGate({
   title,
   subject,
   showHeader = true,
+  headerActions,
   children,
 }: {
   title: string;
   // Used in the empty/error copy, e.g. "bylaws" or "audit log".
   subject: string;
   showHeader?: boolean;
+  // Header icons, shown once the workspace (and so its permissions) is known.
+  headerActions?: (workspace: ResolvedEqubWorkspace) => HeaderActions;
   children: (workspace: ResolvedEqubWorkspace) => ReactNode;
 }) {
   const { colors } = useTheme();
@@ -51,7 +56,17 @@ export function EqubWorkspaceGate({
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {showHeader || !ready ? <Header title={title} showBackIcon /> : null}
+      {showHeader || !ready ? (
+        <Header
+          title={title}
+          showBackIcon
+          actions={
+            ready && headerActions && tenantId && workspace && workspaceId && data
+              ? headerActions({ tenantId, workspaceId, workspace, actions: data.actions, cycle: data.cycle })
+              : undefined
+          }
+        />
+      ) : null}
       {isLoading ? (
         <LoadingWorkspace />
       ) : error ? (
