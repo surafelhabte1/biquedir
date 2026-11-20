@@ -63,6 +63,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
 export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
   const { colors } = useTheme();
   const { workspace, cycle, overview } = data;
+
   if (!workspace) {
     return (
       <WorkspaceMessage
@@ -106,9 +107,7 @@ export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
   const expected = Number(contributions.expectedAmount);
   const collected = Number(contributions.collectedAmount);
   const collectionRate =
-    Number.isFinite(expected) &&
-    Number.isFinite(collected) &&
-    expected > 0
+    Number.isFinite(expected) && Number.isFinite(collected) && expected > 0
       ? Math.min(100, Math.max(0, (collected / expected) * 100))
       : 0;
   const unfulfilledPayouts = Math.max(
@@ -118,7 +117,7 @@ export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
 
   return (
     <FlatList<Activity>
-      data={overview.recentActivities}
+      data={overview.recentActivities ?? []}
       renderItem={({ item }) => <ActivityRow activity={item} />}
       keyExtractor={(activity, index) =>
         `${activity.action}-${activity.occurredAt}-${index}`

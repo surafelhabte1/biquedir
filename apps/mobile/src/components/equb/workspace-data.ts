@@ -49,7 +49,9 @@ export async function loadEqubWorkspace(
   tenantId: string,
 ): Promise<EqubWorkspaceDataResult> {
   const base = workspacePath(tenantId);
+
   const collection = await apiRequest<WorkspacePage>(base);
+
   const firstWorkspace = collection.items[0];
   if (!firstWorkspace) {
     return {

@@ -31,10 +31,18 @@ function EqubWorkspace() {
   const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
   const [activeTab, setActiveTab] = useState("overview");
-  const tenantId = tenant?.id;
+  const tenantId = tenant?.id?.trim();
+
   const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["equb-workspace", tenantId],
-    queryFn: () => loadEqubWorkspace(tenantId!),
+    queryFn: () => {
+      if (!tenantId) {
+        throw new Error(
+          "Select an Equb organization before loading its workspace.",
+        );
+      }
+      return loadEqubWorkspace(tenantId);
+    },
     enabled: Boolean(tenantId),
     retry: false,
   });
