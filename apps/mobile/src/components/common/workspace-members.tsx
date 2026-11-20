@@ -340,6 +340,7 @@ export type SearchableFilterListScreenProps<
   noResultsMessage?: string;
   searchBeforeFetch?: boolean;
   hasSearchCriteria?: boolean;
+  clientSidePagination?: boolean;
   loading?: boolean;
   error?: string;
   onRetry?: () => void;
@@ -380,6 +381,7 @@ export function SearchableFilterListScreen<
   noResultsMessage = "No members match these filters.",
   searchBeforeFetch = false,
   hasSearchCriteria = true,
+  clientSidePagination = false,
   loading = false,
   error,
   onRetry,
@@ -466,7 +468,13 @@ export function SearchableFilterListScreen<
     searchTextForItem,
   ]);
 
-  const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
+  const listTotalCount = clientSidePagination
+    ? filteredItems.length
+    : totalCount;
+  const pageCount = Math.max(1, Math.ceil(listTotalCount / pageSize));
+  const visibleItems = clientSidePagination
+    ? filteredItems.slice((page - 1) * pageSize, page * pageSize)
+    : filteredItems;
   const activeFilterCount = countActiveFilters(
     filterValue,
     allFilterValue,
@@ -516,7 +524,7 @@ export function SearchableFilterListScreen<
           initialPage={page}
           initialPageSize={pageSize}
           defaultPageSize={defaultPageSize}
-          totalCount={totalCount}
+          totalCount={listTotalCount}
           canPaginate={hasSearchCriteria && pageCount > 1}
           filterLabel={filterLabel}
           filterOptions={availableFilterOptions}
@@ -590,7 +598,7 @@ export function SearchableFilterListScreen<
                 className="text-[11px]"
                 style={{ color: colors.onSurfaceVariant }}
               >
-                {filteredItems.length} shown · {totalCount} total {itemLabel}
+                {visibleItems.length} shown · {listTotalCount} total {itemLabel}
               </Text>
             ) : null}
           </View>
@@ -656,7 +664,7 @@ export function SearchableFilterListScreen<
           </View>
         ) : (
           <FlatList
-            data={filteredItems}
+            data={visibleItems}
             renderItem={({ item }) =>
               renderItem ? (
                 renderItem(item)
@@ -671,7 +679,7 @@ export function SearchableFilterListScreen<
             }
             keyExtractor={(member) => member.id}
             emptyDataTitle={
-              totalCount ||
+              listTotalCount ||
               appliedSearch ||
               filterValue !== allFilterValue
                 ? noResultsMessage

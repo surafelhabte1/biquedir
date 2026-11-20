@@ -56,9 +56,9 @@ export function DateTimeField({
     () => (serverNow ? Date.parse(serverNow) : Number.NaN),
     [serverNow],
   );
-  const currentServerTime =
-    serverNowTimestamp +
-    (Date.now() - (serverNowReceivedAt ?? Date.now()));
+  const currentServerTime = Number.isFinite(serverNowTimestamp)
+    ? serverNowTimestamp + (Date.now() - (serverNowReceivedAt ?? Date.now()))
+    : Date.now();
   const isSameServerDate = Boolean(minDate && date === minDate);
   const timeIsInPast =
     isSameServerDate &&

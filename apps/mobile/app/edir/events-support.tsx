@@ -1,5 +1,5 @@
-import { EdirDefaultPage } from "@/src/components/edir/default-page";
 import { EdirWorkspaceRoute } from "@/src/components/edir/edir-workspace";
+import { EdirEventsSupport } from "@/src/components/edir/event-support/events-support";
 
 export default function EdirEventsSupportRoute() {
   return (
@@ -7,10 +7,11 @@ export default function EdirEventsSupportRoute() {
       selectedTab="events-support"
       title="Events and support"
       showBackIcon
-      renderContent={() => (
-        <EdirDefaultPage
-          title="Events and support"
-          description="Organization events and member support will be available here."
+      renderContent={({ data, tenantId, registerRecordMemberEventAction }) => (
+        <EdirEventsSupport
+          data={data}
+          tenantId={tenantId}
+          registerRecordMemberEventAction={registerRecordMemberEventAction}
         />
       )}
     />

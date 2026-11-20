@@ -5,7 +5,7 @@ import { Text } from "@/src/components/ui/text";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
@@ -16,6 +16,7 @@ import type { EdirData } from "./types";
 type WorkspaceContent = {
   data: EdirData;
   tenantId: string;
+  registerRecordMemberEventAction: (onPress?: () => void) => void;
 };
 
 function WorkspaceError({
@@ -94,6 +95,12 @@ export function EdirWorkspaceRoute({
   const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
+  const [recordMemberEventAction, setRecordMemberEventAction] = useState<
+    (() => void) | undefined
+  >();
+  const registerRecordMemberEventAction = useCallback((onPress?: () => void) => {
+    setRecordMemberEventAction(() => onPress);
+  }, []);
   const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["edir-workspace", tenantId],
     queryFn: () => loadEdirData(tenantId!),
@@ -108,6 +115,9 @@ export function EdirWorkspaceRoute({
       : undefined,
     onScheduleMeeting: data?.actions?.manageMeetings
       ? () => router.push("/edir/meeting-form")
+      : undefined,
+    onRecordMemberEvent: data?.actions?.updateMembers
+      ? recordMemberEventAction
       : undefined,
   });
 
@@ -135,7 +145,11 @@ export function EdirWorkspaceRoute({
         />
       ) : data && tenantId ? (
         <View style={styles.content}>
-          {renderContent({ data, tenantId })}
+          {renderContent({
+            data,
+            tenantId,
+            registerRecordMemberEventAction,
+          })}
         </View>
       ) : (
         <NoOrganizationSelected />
