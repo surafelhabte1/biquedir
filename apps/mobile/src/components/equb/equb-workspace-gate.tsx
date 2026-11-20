@@ -6,12 +6,17 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { LoadingWorkspace, WorkspaceMessage } from "./workspace-shared";
-import { loadEqubWorkspace, type EqubAvailableActions } from "./workspace-data";
+import {
+  loadEqubWorkspace,
+  type EqubAvailableActions,
+  type EqubWorkspaceDataResult,
+} from "./workspace-data";
 
 export type ResolvedEqubWorkspace = {
   tenantId: string;
   workspaceId: string;
   actions: EqubAvailableActions;
+  cycle: EqubWorkspaceDataResult["cycle"];
 };
 
 // Resolves the selected Equb workspace for a stand-alone route, showing a
@@ -67,7 +72,7 @@ export function EqubWorkspaceGate({
           description={`Select an Equb organization to view its ${subject}.`}
         />
       ) : (
-        children({ tenantId, workspaceId, actions: data.actions })
+        children({ tenantId, workspaceId, actions: data.actions, cycle: data.cycle })
       )}
     </View>
   );

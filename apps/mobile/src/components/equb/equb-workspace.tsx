@@ -6,16 +6,17 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import {
   CalendarDays,
+  HandCoins,
   Landmark,
   LayoutGridCircles,
-  UserGroup,
+  Shuffle,
 } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import { Collection } from "./collection";
+import { EqubComingSoon } from "./coming-soon";
 import { EqubOverview } from "./overview";
-import { Members } from "./members";
 import { More } from "./more";
 import { loadEqubWorkspace } from "./workspace-data";
 import { LoadingWorkspace, styles, WorkspaceMessage } from "./workspace-shared";
@@ -55,16 +56,22 @@ function EqubWorkspace() {
       unfocusedIcon: () => <LayoutGridCircles color={colors.primary} />,
     },
     {
-      key: "members",
-      title: "Members",
-      focusedIcon: () => <UserGroup color={colors.primary} />,
-      unfocusedIcon: () => <UserGroup color={colors.primary} />,
-    },
-    {
       key: "collection",
       title: "Collection",
       focusedIcon: () => <CalendarDays color={colors.primary} />,
       unfocusedIcon: () => <CalendarDays color={colors.primary} />,
+    },
+    {
+      key: "draw",
+      title: "Draw",
+      focusedIcon: () => <Shuffle color={colors.primary} />,
+      unfocusedIcon: () => <Shuffle color={colors.primary} />,
+    },
+    {
+      key: "payout",
+      title: "Payout",
+      focusedIcon: () => <HandCoins color={colors.primary} />,
+      unfocusedIcon: () => <HandCoins color={colors.primary} />,
     },
     {
       key: "more",
@@ -81,9 +88,6 @@ function EqubWorkspace() {
   const headerActions = getWorkspaceHeaderActions({
     selectedTab,
     color: colors.onPrimary,
-    onAddMember: data?.actions?.createParticipants
-      ? () => undefined
-      : undefined,
   });
 
   return (
@@ -139,16 +143,6 @@ function EqubWorkspace() {
             setActiveTab(routes[nextIndex]?.key ?? "overview")
           }
           renderScene={({ route: selectedRoute }) => {
-            if (selectedRoute.key === "members") {
-              return (
-                <Members
-                  tenantId={tenantId}
-                  workspaceId={data.workspace?.equbWorkspaceId ?? ""}
-                  cycle={data.cycle}
-                  canRead={data.actions.readParticipants}
-                />
-              );
-            }
             if (selectedRoute.key === "collection") {
               return (
                 <Collection
@@ -158,6 +152,12 @@ function EqubWorkspace() {
                   canRead={data.actions.readSavings}
                 />
               );
+            }
+            if (selectedRoute.key === "draw") {
+              return <EqubComingSoon title="Draw" />;
+            }
+            if (selectedRoute.key === "payout") {
+              return <EqubComingSoon title="Payout" />;
             }
             if (selectedRoute.key === "more") {
               return <More />;
