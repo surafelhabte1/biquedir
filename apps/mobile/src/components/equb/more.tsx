@@ -4,6 +4,7 @@ import { router, type Href } from "expo-router";
 import {
   ArrowRight,
   BookOpen,
+  ClipboardList,
   Wallet,
   type LucideIcon,
 } from "lucide-react-native";
@@ -28,6 +29,12 @@ const items: {
     description: "View and manage your Equb's rules and their versions.",
     icon: BookOpen,
     path: "/equb/bylaw" as Href,
+  },
+  {
+    title: "Audit log",
+    description: "Review important activity in your Equb.",
+    icon: ClipboardList,
+    path: "/equb/audit-log" as Href,
   },
 ];
 

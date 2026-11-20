@@ -82,41 +82,6 @@ function SectionHeader({
   );
 }
 
-function FilterChip({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className="grow basis-[30%] h-[52px] border rounded-2xl items-center justify-center"
-      style={{
-        borderColor: selected ? colors.primary : colors.outlineVariant,
-        backgroundColor: selected ? colors.secondaryContainer : colors.surface,
-      }}
-    >
-      <Text
-        disableTranslation
-        className="text-sm"
-        style={[
-          selected ? font.semibold : font.medium,
-          { color: selected ? colors.primary : colors.onSurface },
-        ]}
-      >
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
 function FieldLabel({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
@@ -185,6 +150,13 @@ function ListOptionsSheet({
       };
     },
   );
+  const filterOptionItems: MenuItemtype[] = filterOptions.map(
+    ({ value, label }) => ({
+      title: label,
+      value,
+      onPress: () => setFilterValue(value),
+    }),
+  );
   const pageSizeOptions: MenuItemtype[] = pageSizes.map((size) => ({
     title: `${size} per page`,
     value: size,
@@ -200,15 +172,22 @@ function ListOptionsSheet({
         title={filterLabel}
         onReset={() => setFilterValue(allFilterValue)}
       />
-      <View className="flex-row flex-wrap gap-2.5 mb-6">
-        {filterOptions.map(({ value, label }) => (
-          <FilterChip
-            key={value}
-            label={label}
-            selected={filterValue === value}
-            onPress={() => setFilterValue(value)}
-          />
-        ))}
+      <View className="mb-6">
+        <Select
+          value={
+            filterOptions.find((option) => option.value === filterValue)
+              ?.label ?? filterValue
+          }
+          headerTitle={filterLabel}
+          data={filterOptionItems}
+          menuSearch={{
+            placeholder: `Search ${filterLabel.toLocaleLowerCase()}`,
+            filterKey: "title",
+            emptyText: `No ${filterLabel.toLocaleLowerCase()} options match.`,
+          }}
+          containerStyle={{ marginBottom: 0 }}
+          style={{ width: "100%" }}
+        />
       </View>
 
       {/* Pagination */}
