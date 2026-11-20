@@ -806,18 +806,19 @@ export class EqubWorkspaceService {
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
             WITH payout_rows AS (
-              SELECT p.amount, p.status,
-                COALESCE(bool_or(f.fulfilled), false) AS fulfilled,
-                COALESCE(sum(f.amount) FILTER (WHERE f.fulfilled), 0) AS fulfilled_amount
-              FROM equb.payout p
-              LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
-              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
-              GROUP BY p.payout_id, p.amount, p.status
+              SELECT a.authorized_amount, a.status,
+                COALESCE(bool_or(f.status NOT IN ('VOID','REVERSED','CANCELLED')), false) AS fulfilled,
+                COALESCE(sum(f.fulfilled_amount) FILTER (WHERE f.status NOT IN ('VOID','REVERSED','CANCELLED')), 0) AS fulfilled_amount
+              FROM equb.payout_authorization a
+              LEFT JOIN equb.payout_fulfillment f
+                ON f.payout_authorization_id = a.payout_authorization_id AND f.tenant_id = a.tenant_id
+              WHERE a.tenant_id = ${tenant}::uuid AND a.equb_cycle_id = ${cycleId}::uuid
+              GROUP BY a.payout_authorization_id, a.authorized_amount, a.status
             )
             SELECT
               count(*) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED'))::int AS "authorizedCount",
               count(*) FILTER (WHERE fulfilled)::int AS "fulfilledCount",
-              COALESCE(sum(amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
+              COALESCE(sum(authorized_amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
               COALESCE(sum(fulfilled_amount),0)::text AS "fulfilledAmount"
             FROM payout_rows`,
           tx.$queryRaw<Array<{ total: number; awaitingSignature: number; finished: number }>>`
@@ -827,24 +828,31 @@ export class EqubWorkspaceService {
               WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
                 AND current_status = 'ACTIVE'
             ), payout_rounds AS (
-              SELECT p.period, p.status,
-                count(ps.payout_signature_id) FILTER (WHERE ps.signatory_user_id IS NOT NULL)::int AS assigned_signatures,
-                count(ps.payout_signature_id) FILTER (WHERE ps.signatory_user_id IS NOT NULL AND ps.signed_at IS NOT NULL)::int AS signed_signatures
-              FROM equb.payout p
-              LEFT JOIN equb.payout_signature ps
-                ON ps.tenant_id = p.tenant_id AND ps.payout_id = p.payout_id
-              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
-                AND p.period <= (SELECT total FROM round_limit)
-              GROUP BY p.period, p.status
+              SELECT ta.turn_no,
+                bool_or(
+                  a.status = 'FULFILLED'
+                  OR COALESCE(f.fulfilled_amount, 0) >= a.authorized_amount
+                ) AS finished,
+                bool_or(a.status = 'AUTHORIZED') AS awaiting_signature
+              FROM equb.turn_assignment ta
+              LEFT JOIN equb.payout_authorization a
+                ON a.tenant_id = ta.tenant_id AND a.equb_turn_assignment_id = ta.equb_turn_assignment_id
+              LEFT JOIN LATERAL (
+                SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (
+                  WHERE pf.status NOT IN ('VOID','REVERSED','CANCELLED')
+                ), 0) AS fulfilled_amount
+                FROM equb.payout_fulfillment pf
+                WHERE pf.tenant_id = a.tenant_id
+                  AND pf.payout_authorization_id = a.payout_authorization_id
+              ) f ON true
+              WHERE ta.tenant_id = ${tenant}::uuid AND ta.equb_cycle_id = ${cycleId}::uuid
+                AND ta.status = 'ACTIVE' AND ta.turn_no <= (SELECT total FROM round_limit)
+              GROUP BY ta.turn_no
             )
             SELECT rl.total,
-              count(*) FILTER (WHERE rounds.status = 'FULFILLED')::int AS finished,
+              count(*) FILTER (WHERE rounds.finished)::int AS finished,
               count(*) FILTER (
-                WHERE rounds.status NOT IN ('FULFILLED', 'REJECTED', 'VOID', 'CANCELLED', 'REVERSED')
-                  AND (
-                    rounds.assigned_signatures > rounds.signed_signatures
-                    OR (rounds.status = 'AUTHORIZED' AND rounds.assigned_signatures = 0)
-                  )
+                WHERE rounds.awaiting_signature AND NOT rounds.finished
               )::int AS "awaitingSignature"
             FROM round_limit rl
             LEFT JOIN payout_rounds rounds ON true
@@ -1689,26 +1697,27 @@ export class EqubWorkspaceService {
       ) contributions ON true
       LEFT JOIN LATERAL (
         SELECT CASE
-          WHEN count(pa.authorization_id) = 0 THEN CASE WHEN EXISTS (
-            SELECT 1 FROM equb.turn_assignment ta WHERE ta.tenant_id = cp.tenant_id
-              AND ta.equb_cycle_id = cp.equb_cycle_id AND ta.cycle_participation_id = cp.cycle_participation_id
-              AND ta.status = 'ACTIVE'
-          ) THEN 'ORDER_ASSIGNED' ELSE 'NOT_SCHEDULED' END
-          WHEN sum(COALESCE(fulfillment.amount, 0)) >= sum(p.amount) THEN 'PAID'
+          WHEN count(ta.equb_turn_assignment_id) = 0 THEN 'NOT_SCHEDULED'
+          WHEN count(pa.payout_authorization_id) = 0 THEN 'ORDER_ASSIGNED'
+          WHEN bool_or(pa.status = 'FULFILLED')
+            OR sum(COALESCE(fulfillment.amount, 0)) >= sum(pa.authorized_amount) THEN 'PAID'
           WHEN sum(COALESCE(fulfillment.amount, 0)) > 0 THEN 'PARTIALLY_PAID'
           ELSE 'AUTHORIZED'
         END AS status
         FROM equb.turn_assignment ta
-        JOIN equb.payout p ON p.equb_cycle_id = ta.equb_cycle_id AND p.period = ta.turn_no
-        LEFT JOIN equb.payout_authorization pa ON pa.payout_id = p.payout_id AND pa.tenant_id = p.tenant_id
+        LEFT JOIN equb.payout_authorization pa
+          ON pa.tenant_id = ta.tenant_id AND pa.equb_turn_assignment_id = ta.equb_turn_assignment_id
         LEFT JOIN LATERAL (
-          SELECT CASE WHEN pf.fulfilled THEN p.amount ELSE 0 END AS amount
-          FROM equb.payout_fulfillment pf WHERE pf.tenant_id = p.tenant_id AND pf.payout_id = p.payout_id
+          SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (
+            WHERE pf.status NOT IN ('VOID','REVERSED','CANCELLED')
+          ), 0) AS amount
+          FROM equb.payout_fulfillment pf
+          WHERE pf.tenant_id = pa.tenant_id
+            AND pf.payout_authorization_id = pa.payout_authorization_id
         ) fulfillment ON true
         WHERE ta.tenant_id = cp.tenant_id AND ta.equb_cycle_id = cp.equb_cycle_id
           AND ta.cycle_participation_id = cp.cycle_participation_id
           AND ta.status = 'ACTIVE'
-          AND p.status NOT IN ('REVERSED','CANCELLED','VOID')
       ) payout ON true
       WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
         AND (${participationId ?? null}::uuid IS NULL OR cp.cycle_participation_id = ${participationId ?? null}::uuid)

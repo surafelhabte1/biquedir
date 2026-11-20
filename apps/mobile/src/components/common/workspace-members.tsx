@@ -555,10 +555,10 @@ export function SearchableFilterListScreen<
           // inline so it reliably beats the shared input's default margins
           style={{ marginTop: 0, marginBottom: 0 }}
           outlineStyle={{
-            backgroundColor: colors.outlineVariant,
+            backgroundColor: colors.surface,
             borderRadius: 12,
             borderWidth: 1,
-            borderColor: colors.primary,
+            borderColor: colors.outline,
           }}
         />
 
@@ -566,8 +566,8 @@ export function SearchableFilterListScreen<
           <View className="flex-1 gap-0.5 mx-2">
             <Text
               disableTranslation
-              className="text-lg leading-6"
-              style={[font.medium, { color: colors.primary }]}
+              className="text-base leading-6"
+              style={[font.semibold, { color: colors.onSurface }]}
             >
               {title}
             </Text>
@@ -585,12 +585,20 @@ export function SearchableFilterListScreen<
             accessibilityRole="button"
             accessibilityLabel={`Open ${itemLabel} filters and pagination`}
             onPress={showFilterSheet}
-            className="w-10 h-10 items-center justify-center"
+            className="w-11 h-11 items-center justify-center rounded-xl border"
+            style={{
+              borderColor: activeFilterCount > 0 ? colors.primary : colors.outline,
+              backgroundColor:
+                activeFilterCount > 0 ? colors.primaryContainer : colors.surface,
+            }}
           >
-            <SlidersHorizontal size={24} color={colors.onSurface} />
+            <SlidersHorizontal
+              size={20}
+              color={activeFilterCount > 0 ? colors.primary : colors.onSurfaceVariant}
+            />
             {activeFilterCount > 0 ? (
               <View
-                className="absolute top-0.5 right-0 min-w-4 h-4 rounded-full px-1 items-center justify-center"
+                className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full px-1 items-center justify-center"
                 style={{ backgroundColor: colors.primary }}
               >
                 <Text

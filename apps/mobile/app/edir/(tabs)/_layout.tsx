@@ -6,6 +6,7 @@ import {
   LayoutGridCircles,
   Wallet,
 } from "lucide-react-native";
+import { StyleSheet } from "react-native";
 import { useTheme } from "react-native-paper";
 
 export default function EdirTabsLayout() {
@@ -20,6 +21,18 @@ export default function EdirTabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.outline,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          elevation: 8,
+          shadowColor: colors.shadow,
+          shadowOpacity: 0.06,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: -2 },
+        },
+        tabBarItemStyle: { paddingTop: 4 },
+        tabBarLabelStyle: {
+          fontFamily: "PlusJakartaSansSemiBold",
+          fontSize: 11,
+          letterSpacing: 0.1,
         },
       }}
     >

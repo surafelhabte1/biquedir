@@ -33,21 +33,36 @@ export function TimeField({
 
   return (
     <View style={{ marginTop: 10 }}>
-      <Text variant="labelLarge" style={{ color: colors.onSurfaceVariant }}>
+      <Text
+        variant="labelLarge"
+        style={{ color: colors.onSurfaceVariant, fontFamily: "PlusJakartaSansMedium", fontSize: 12 }}
+      >
         {label}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Button
           mode="outlined"
           onPress={() => setVisible(true)}
-          style={{ flex: 1, marginTop: 8 }}
+          style={{
+            flex: 1,
+            marginTop: 6,
+            borderRadius: 12,
+            borderWidth: error ? 1.5 : 1,
+            borderColor: error ? colors.error : colors.outline,
+          }}
           contentStyle={{ justifyContent: "flex-start", height: 48 }}
+          labelStyle={{
+            fontFamily: "PlusJakartaSans",
+            fontSize: 14,
+            marginHorizontal: 14,
+            color: value ? colors.onSurface : colors.onSurfaceVariant,
+          }}
         >
           {value || "Choose time"}
         </Button>
         <IconButton
           accessibilityLabel={`Choose ${label.toLowerCase()}`}
-          icon={({ size, color }) => <Clock size={size} color={color} />}
+          icon={({ size }) => <Clock size={size} color={colors.primary} />}
           onPress={() => setVisible(true)}
         />
       </View>

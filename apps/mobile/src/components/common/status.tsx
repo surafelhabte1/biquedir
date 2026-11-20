@@ -56,13 +56,13 @@ export const StatusIndicator = ({ status }: { status?: string }) => {
       <View
         className=""
         style={{
-          backgroundColor: style.bgColor,
+          // Tint only the background (hex alpha) so the label stays crisp.
+          backgroundColor: `${style.bgColor}73`,
           paddingHorizontal: scale(8),
-          paddingVertical: scale(4),
-          opacity: 0.5,
-          borderRadius: 15,
-          height: scale(20),
-          paddingTop: scale(1),
+          paddingVertical: scale(2),
+          borderRadius: 999,
+          minHeight: scale(20),
+          justifyContent: "center",
         }}
       >
         <Text
@@ -71,7 +71,8 @@ export const StatusIndicator = ({ status }: { status?: string }) => {
             color: style.textColor,
             textTransform: "capitalize",
             fontFamily: "PlusJakartaSansSemiBold",
-            fontSize: scale(12),
+            fontSize: scale(10),
+            letterSpacing: 0.2,
           }}
         >
           {status || "Pending"}

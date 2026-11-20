@@ -11,7 +11,7 @@ import {
   UserGroup,
 } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import { Collection } from "./collection";
 import { EqubOverview } from "./overview";
@@ -158,7 +158,12 @@ function EqubWorkspace() {
           }}
           activeColor={colors.primary}
           inactiveColor={colors.onSurfaceVariant}
-          barStyle={{ backgroundColor: colors.surface }}
+          barStyle={{
+            backgroundColor: colors.surface,
+            borderTopColor: colors.outline,
+            borderTopWidth: StyleSheet.hairlineWidth,
+          }}
+          activeIndicatorStyle={{ backgroundColor: colors.primaryContainer }}
           sceneAnimationEnabled={false}
           labeled
           shifting={false}
