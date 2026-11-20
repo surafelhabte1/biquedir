@@ -13,6 +13,7 @@ type StatusGroup = keyof typeof lightStatusColors;
 export const statusGroups: Record<string, StatusGroup> = {
   approved: "success",
   paid: "success",
+  unpaid: "danger",
   rejected: "danger",
   pending: "warning",
   // Invoice statuses - same colors apps/web uses for its status badges.

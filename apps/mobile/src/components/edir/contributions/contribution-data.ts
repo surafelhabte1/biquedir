@@ -1,0 +1,95 @@
+import { apiRequest } from "@/src/services/api";
+import { useTenantStore } from "@/src/store/tenant.store";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { loadEdirData } from "../data";
+import {
+  contributionPeriods,
+  pendingRequestsByObligation,
+  type ContributionsPage,
+} from "./types";
+
+export type ContributionScope = { tenantId: string; workspaceId: string };
+
+const workspacePrefix = ({ tenantId, workspaceId }: ContributionScope) =>
+  `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}`;
+
+export const contributionsQueryKey = ({ tenantId, workspaceId }: ContributionScope) =>
+  ["edir-contributions", tenantId, workspaceId] as const;
+
+export function useContributions(scope: ContributionScope, enabled = true) {
+  const query = useQuery({
+    queryKey: contributionsQueryKey(scope),
+    queryFn: () => apiRequest<ContributionsPage>(`${workspacePrefix(scope)}/contributions`),
+    enabled: enabled && Boolean(scope.tenantId && scope.workspaceId),
+    retry: false,
+  });
+  // Derived lookups shared by every contribution screen.
+  const index = useMemo(() => {
+    const data = query.data;
+    return {
+      periods: contributionPeriods(data?.obligations ?? []),
+      pending: pendingRequestsByObligation(data?.paymentRequests),
+      obligations: data?.obligations ?? [],
+      paymentRequests: data?.paymentRequests ?? [],
+      latePenaltyAmount: data?.amountSettings?.penaltyAmounts?.LATE_CONTRIBUTION ?? "",
+    };
+  }, [query.data]);
+  return { ...query, index };
+}
+
+export function useInvalidateContributions(scope: ContributionScope) {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.invalidateQueries({ queryKey: contributionsQueryKey(scope) });
+}
+
+// Resolves the selected Edir workspace + permissions for the nested
+// contribution routes (the tab itself gets these from EdirWorkspaceRoute).
+export function useEdirWorkspaceContext() {
+  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const query = useQuery({
+    queryKey: ["edir-workspace", tenantId],
+    queryFn: () => loadEdirData(tenantId!),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+  return {
+    tenantId: tenantId ?? "",
+    workspaceId: query.data?.workspace?.workspaceId ?? "",
+    actions: query.data?.actions ?? null,
+    query,
+  };
+}
+
+export function recordContributionPayment(scope: ContributionScope, payload: unknown) {
+  return apiRequest(`${workspacePrefix(scope)}/contributions/payments`, {
+    method: "POST",
+    data: payload,
+  });
+}
+
+export function reviewPaymentRequest(
+  scope: ContributionScope,
+  requestId: string,
+  payload: unknown,
+) {
+  return apiRequest(
+    `${workspacePrefix(scope)}/payment-requests/${encodeURIComponent(requestId)}`,
+    { method: "PATCH", data: payload },
+  );
+}
+
+export function createObligation(scope: ContributionScope, payload: unknown) {
+  return apiRequest<{ createdCount?: number }>(`${workspacePrefix(scope)}/obligations`, {
+    method: "POST",
+    data: payload,
+  });
+}
+
+export function generateNextContribution(scope: ContributionScope) {
+  return apiRequest<{ createdCount?: number; periodStart?: string | null }>(
+    `${workspacePrefix(scope)}/contributions/generate-next`,
+    { method: "POST", data: {} },
+  );
+}
