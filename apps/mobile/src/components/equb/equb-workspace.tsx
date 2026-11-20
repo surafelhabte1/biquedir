@@ -16,6 +16,7 @@ import { StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import { Collection } from "./collection";
 import { EqubComingSoon } from "./coming-soon";
+import { DrawTab } from "./draw/draw-tab";
 import { EqubOverview } from "./overview";
 import { More } from "./more";
 import { loadEqubWorkspace } from "./workspace-data";
@@ -154,7 +155,15 @@ function EqubWorkspace() {
               );
             }
             if (selectedRoute.key === "draw") {
-              return <EqubComingSoon title="Draw" />;
+              return (
+                <DrawTab
+                  tenantId={tenantId}
+                  workspaceId={data.workspace?.equbWorkspaceId ?? ""}
+                  cycle={data.cycle}
+                  actions={data.actions}
+                  onGoToPayout={() => setActiveTab("payout")}
+                />
+              );
             }
             if (selectedRoute.key === "payout") {
               return <EqubComingSoon title="Payout" />;

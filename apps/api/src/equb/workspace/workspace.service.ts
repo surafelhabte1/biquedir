@@ -4040,7 +4040,7 @@ export class EqubWorkspaceService {
             CONCAT_WS(' ', bp.given_name, bp.father_name) AS "buyer",
             tt.original_payout_amount::text AS "originalAmount",
             tt.sale_price::text AS "salePrice",
-            tt.discount_amount::text AS "discountAmount",
+            (tt.original_payout_amount - tt.sale_price)::text AS "discountAmount",
             tt.currency,
             tt.status,
             tt.requested_at AS "requestedAt",
