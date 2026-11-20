@@ -870,7 +870,7 @@ export class EqubSavingsService {
   private async penaltyRows(tx: TenantTransaction, tenant: string, participationId: string) {
     const rows = await tx.$queryRaw<Array<{
       savingPenaltyId: string; equbObligationId: string | null; roundNo: number | null;
-      amount: string; paidAmount: string; currency: string; reason: string; status: string;
+      amount: string; paidAmount: string; paidAt: string | null; currency: string; reason: string; status: string;
       createdAt: string; createdByName: string | null; waivedAt: string | null; waiveReason: string | null;
     }>>`
       SELECT sp.saving_penalty_id AS "savingPenaltyId",
@@ -878,6 +878,7 @@ export class EqubSavingsService {
         si.due_session_no AS "roundNo",
         sp.amount::text AS amount,
         COALESCE(paid.total, 0)::text AS "paidAmount",
+        paid."paidAt"::text AS "paidAt",
         sp.currency AS currency,
         sp.reason AS reason,
         sp.status AS status,
@@ -890,7 +891,7 @@ export class EqubSavingsService {
         ON si.equb_obligation_id = sp.equb_obligation_id AND si.tenant_id = sp.tenant_id
       LEFT JOIN platform.user_account u ON u.user_id = sp.created_by_user_id
       LEFT JOIN LATERAL (
-        SELECT sum(a.allocated_amount) AS total
+        SELECT sum(a.allocated_amount) AS total, max(pay.paid_at) AS "paidAt"
         FROM finance.payment_allocation a
         JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
         WHERE a.obligation_identity_id = sp.obligation_identity_id AND a.tenant_id = sp.tenant_id
@@ -907,6 +908,7 @@ export class EqubSavingsService {
         roundNo: row.roundNo,
         amount,
         paidAmount,
+        paidAt: row.paidAt,
         outstandingAmount: row.status === "WAIVED"
           ? new Prisma.Decimal(0)
           : Prisma.Decimal.max(new Prisma.Decimal(0), amount.minus(paidAmount)),

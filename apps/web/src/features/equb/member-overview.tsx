@@ -1,5 +1,5 @@
 "use client";
-import { SectionCard, EmptyState, StatusBadge } from "../../components/ui";
+import { SectionCard, EmptyState } from "../../components/ui";
 import type { MemberSavingCycle } from "./member-savings";
 
 function money(value?: string, currency = "ETB") {
@@ -12,9 +12,13 @@ function money(value?: string, currency = "ETB") {
  * what they still owe, any penalty, and a donut of their own rounds (paid vs left).
  * It intentionally shows only this member's figures — never the whole cycle.
  */
-export function MemberOverview({ cycles }: { cycles: MemberSavingCycle[] }) {
-  // Prefer the live cycle; fall back to the most recent one on record.
-  const cycle = cycles.find(c => ["ACTIVE", "READY"].includes(c.cycleStatus)) ?? cycles[0];
+export function MemberOverview({ cycles, selectedCycleId }: { cycles: MemberSavingCycle[]; selectedCycleId?: string }) {
+  // Show the cycle the member selected (e.g. opened from History); otherwise prefer the live
+  // cycle and fall back to the most recent one on record. The whole workspace follows this one
+  // cycle, so Overview, Collections and Draw always agree on which cycle is in view.
+  const cycle = (selectedCycleId && cycles.find(c => c.cycleId === selectedCycleId))
+    ?? cycles.find(c => ["ACTIVE", "READY"].includes(c.cycleStatus))
+    ?? cycles[0];
   if (!cycle) return <EmptyState title="No EQUB yet">You are not part of any EQUB cycle.</EmptyState>;
 
   const roundsTotal = cycle.rounds.length;
@@ -38,10 +42,6 @@ export function MemberOverview({ cycles }: { cycles: MemberSavingCycle[] }) {
   ];
 
   return <div className="ui-workflow equb-live-overview edir-live-dashboard">
-    <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: "0 0 0.75rem 0", fontSize: "1rem", fontWeight: 600 }}>
-      <span>{cycle.cycleName} · Position {cycle.participationNo}</span>
-      <StatusBadge status={cycle.cycleStatus} />
-    </h3>
     <section className="member-dashboard-metrics edir-dashboard-metrics equb-overview-metrics" aria-label="Your EQUB summary">
       {metrics.map(metric => <article className={`member-dashboard-metric member-dashboard-metric--${metric.tone}`} key={metric.label}>
         <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.hint}</small>

@@ -117,6 +117,7 @@ export interface EqubSavingPenalty {
   roundNo?: number | null;
   amount: string;
   paidAmount: string;
+  paidAt?: string | null;
   outstandingAmount: string;
   currency: string;
   reason: string;

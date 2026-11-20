@@ -35,7 +35,7 @@ export function ServiceUnavailable({ message }: { message?: string } = {}) {
   );
 }
 
-export async function ContextLanding({ title, tenantName, tenantId, children, workspaceId, cycleId, cycleLabel, cycleStatus, equbView, audience, tenantRole, membershipRole, pageTitle, memberUserId }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleLabel?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; tenantRole?: string; membershipRole?: MembershipRole; pageTitle?: string; memberUserId?: string }) {
+export async function ContextLanding({ title, tenantName, tenantId, children, workspaceId, cycleId, cycleLabel, cycleStatus, equbView, audience, tenantRole, membershipRole, pageTitle, memberUserId, hideCycleId }: { title: "EDIR" | "EQUB" | "Platform Administration"; tenantName?: string; tenantId?: string; children?: React.ReactNode; workspaceId?: string; cycleId?: string; cycleLabel?: string; cycleStatus?: "active" | "finished"; equbView?: EqubView; audience?: "ADMIN" | "MEMBER"; tenantRole?: string; membershipRole?: MembershipRole; pageTitle?: string; memberUserId?: string; hideCycleId?: string }) {
   const equbResolvedView: EqubView = equbView ?? "cycles";
   const displayedRole = membershipRole ?? tenantRole;
   const roleLabel = displayedRole === "CHAIRPERSON" ? "Chairperson" : displayedRole === "SECRETARY" ? "Secretary" : displayedRole === "COLLECTOR" ? "Collector" : "Member";
@@ -55,6 +55,9 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
   // the Draw link was appearing only on cycle pages before.
   let navWorkspaceId = workspaceId;
   let navCycleId = cycleId;
+  // The workspace's live (current) cycle, used to tell whether the operator is currently
+  // reviewing a finished cycle rather than the active one.
+  let activeCycleId: string | undefined;
   if (title === "EQUB" && tenantId) {
     if (!navWorkspaceId) {
       const ctx = await readTenantContext(cookie, tenantId, "EQUB");
@@ -64,18 +67,24 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
           ?? ctx.value.workspaces[0]?.workspaceId;
       }
     }
-    if (navWorkspaceId && !navCycleId) {
+    if (navWorkspaceId) {
       const current = await readCurrentEqubCycle(cookie, tenantId, navWorkspaceId);
-      navCycleId = current?.equbCycleId;
+      activeCycleId = current?.equbCycleId;
+      if (!navCycleId) navCycleId = activeCycleId;
     }
   }
+  // True whenever a cycle other than the live one is open — i.e. the operator is reviewing a
+  // past cycle. This drives the History page to offer a way back to the live EQUB (when one
+  // exists) and to keep the cycle in view out of the history cards. Note activeCycleId may be
+  // undefined when every cycle is finished, in which case any open cycle counts as "past".
+  const viewingFinishedCycle = Boolean(cycleId && cycleId !== activeCycleId);
   const navigation = title === "Platform Administration"
     ? platformNavigation
     : audience === "MEMBER"
-      ? memberNavigation(tenantId!, title, navWorkspaceId, navCycleId)
+      ? memberNavigation(tenantId!, title, navWorkspaceId, navCycleId, viewingFinishedCycle)
       : title === "EDIR"
         ? edirNavigation(tenantId!, workspaceId)
-        : equbNavigation(tenantId!, workspaceId, navCycleId);
+        : equbNavigation(tenantId!, workspaceId, navCycleId, viewingFinishedCycle);
   const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(workspaceId);
   const sidebarContext = title === "EQUB" && cycleLabel ? cycleLabel : title;
   const switchTo = resolution?.kind === "ok" ? workspaceSwitchTarget(resolution.value, title === "EDIR" ? "EDIR" : "EQUB") : undefined;
@@ -86,7 +95,7 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
       ? memberDashboard.value.memberName || memberDashboard.value.personName
       : tenantName;
   const resolvedPageTitle = pageTitle ?? (audience === "MEMBER" ? "My Overview" : title === "EQUB" || title === "EDIR" && children ? "" : "Overview");
-  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
+  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}-${hideCycleId ?? ""}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} hideCycleId={hideCycleId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
 const WORKSPACE_LABEL: Record<"EDIR" | "EQUB", string> = { EDIR: "EDIR", EQUB: "EQUB" };

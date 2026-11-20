@@ -556,6 +556,8 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
 
   const positions = member.positions.join(", ");
   const partlyPaid = Number(member.paidAmount) > 0 && Number(member.outstandingAmount) > 0;
+  const totalPaid = Number(member.paidAmount || 0)
+    + penalties.reduce((total, penalty) => total + (Number(penalty.paidAmount) || 0), 0);
 
   return <Dialog
     title={member.personName ?? "Member"}
@@ -614,25 +616,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         </div>}
       </div>
     ))}
-
-    {payments.length > 0 && (
-      <div style={{ margin: "0 0 1rem 0" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments</h4>
-        <DataTable caption="Payments recorded for this round">
-          <thead><tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Method</th><th scope="col">Status</th></tr></thead>
-          <tbody>
-            {payments.map(p => (
-              <tr key={p.paymentId}>
-                <td>{formatDate(p.paidAt)}</td>
-                <td>{money(p.amount)}</td>
-                <td>{paymentMethodLabel(p.paymentMethod)}</td>
-                <td><StatusBadge status={p.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>
-      </div>
-    )}
 
     <dl className="ui-config-grid">
       <div><dt>Status</dt><dd><StatusBadge status={memberStatus(member).status} /></dd></div>
@@ -752,10 +735,11 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       {!!penalties.length && <div style={{ marginTop: "1.5rem" }}>
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Penalties</h4>
         <DataTable caption="Penalties">
-          <thead><tr><th scope="col">Amount</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Payment date</th><th scope="col">Amount</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             {penalties.map(p => (
               <tr key={p.savingPenaltyId}>
+                <td>{p.paidAt ? formatDate(p.paidAt) : "—"}</td>
                 <td>{money(p.amount)}</td>
                 <td>{p.reason}</td>
                 <td><StatusBadge status={p.status} /></td>
@@ -772,7 +756,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments</h4>
         <DataTable caption="Payments against this round">
           <thead><tr>
-            <th scope="col">Date</th><th scope="col">Amount</th><th scope="col">Method</th>
+            <th scope="col">Payment date</th><th scope="col">Amount</th><th scope="col">Method</th>
             <th scope="col">Reference</th><th scope="col">Evidence</th>
           </tr></thead>
           <tbody>
@@ -790,6 +774,9 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           </tbody>
         </DataTable>
       </div>}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", padding: "0.75rem 1rem", borderTop: "1px solid var(--ui-border, #e5e7eb)" }}>
+        <strong>Total paid: {money(String(totalPaid))}</strong>
+      </div>
 
     </>}
   </Dialog>;

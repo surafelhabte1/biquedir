@@ -1,7 +1,7 @@
 import { equbPath } from "./presentation";
 import type { NavigationItem } from "../shell/navigation";
 
-export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?: string): NavigationItem[] {
+export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?: string, viewingFinishedCycle = false): NavigationItem[] {
   const settings: NavigationItem = {
     label: "Tenant settings",
     href: `/workspace/${encodeURIComponent(tenantId)}/equb/settings`,
@@ -25,8 +25,10 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
       link("participants", "Members", "people", "Manage"),
       link("rules", "Bylaws", "book", "Manage"),
       link("audit-log", "Audit log", "book", "Manage"),
-      // History sits last in the menu, with nothing below it.
-      { label: "History", href: equbPath(tenantId, "cycles", workspaceId), icon: "calendar", group: "Manage" },
+      // History sits last in the menu, with nothing below it. When reviewing a finished cycle,
+      // carry a "finished" marker (so History offers a way back to the live EQUB) and keep that
+      // same cycle out of the history cards — the operator is already viewing it.
+      { label: "History", href: equbPath(tenantId, "cycles", workspaceId, undefined, viewingFinishedCycle ? "finished" : undefined, viewingFinishedCycle ? cycleId : undefined), icon: "calendar", group: "Manage" },
       settings,
     ];
   }
