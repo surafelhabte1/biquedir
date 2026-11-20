@@ -9,15 +9,48 @@ import type { EdirData } from "./types";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import { useQuery } from "@tanstack/react-query";
+import { useTenantStore } from "@/src/store/tenant.store";
+import { loadMembershipDirectoryPage } from "./data";
 
 export function Overview({ data }: { data: EdirData }) {
   const { colors } = useTheme();
+  const tenantId = useTenantStore((state) => state.tenant?.id);
   const workspace = data.workspace;
-  const memberCount = data.members
-    ? `${data.members.memberships.length}${data.members.hasMore ? "+" : ""}`
-    : data.actions?.readMembers
+  const hasTenantId =
+    typeof tenantId === "string" &&
+    tenantId.trim().length > 0 &&
+    tenantId !== "undefined";
+  const memberCountQuery = useQuery({
+    queryKey: ["edir-members-count", tenantId, workspace?.workspaceId],
+    queryFn: () => {
+      if (
+        typeof tenantId !== "string" ||
+        tenantId.trim().length === 0 ||
+        tenantId === "undefined" ||
+        !workspace?.workspaceId
+      ) {
+        throw new Error(
+          "Cannot load the member count without an organization.",
+        );
+      }
+      return loadMembershipDirectoryPage(tenantId, workspace.workspaceId, 1, 1);
+    },
+    enabled: Boolean(
+      hasTenantId && data.actions?.readMembers && workspace?.workspaceId,
+    ),
+    retry: false,
+  });
+
+  const memberCount = !data.actions?.readMembers
+    ? "Restricted"
+    : !hasTenantId
       ? "Unavailable"
-      : "Restricted";
+      : memberCountQuery.data
+        ? String(memberCountQuery.data.totalCount ?? 0)
+        : memberCountQuery.isError
+          ? "Unavailable"
+          : "Loading";
 
   if (!workspace) {
     console.log("No workspace found", data);
@@ -57,9 +90,15 @@ export function Overview({ data }: { data: EdirData }) {
           label="Members"
           value={memberCount}
           hint={
-            data.members?.hasMore
-              ? "First 20 records; open Members to browse."
-              : "Current membership register"
+            !data.actions?.readMembers
+              ? "Membership access is restricted."
+              : !hasTenantId
+                ? "No organization is selected."
+                : memberCountQuery.isError
+                  ? "Could not load the membership count."
+                  : memberCountQuery.isLoading
+                    ? "Loading the membership count."
+                    : "Current membership register"
           }
         />
         <Metric

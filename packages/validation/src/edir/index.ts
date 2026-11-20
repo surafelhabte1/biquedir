@@ -283,7 +283,18 @@ export const MembershipUpdate = z.strictObject({
         (value.identityType === null) === (value.identityValue === null)),
     "Identifier type and value must be updated together.",
   );
-export const MembershipList = z.strictObject({ limit: z.coerce.number().int().min(1).max(20).default(20), after: z.uuid().optional() });
+const MembershipCursor = {
+  limit: z.coerce.number().int().min(1).max(20).default(20),
+  after: z.uuid().optional(),
+};
+export const MembershipList = z
+  .strictObject({
+    ...MembershipCursor,
+    page: z.coerce.number().int().min(1).max(100_000).optional(),
+    search: z.string().trim().min(1).max(100).optional(),
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  })
+  .refine(({ page, after }) => page === undefined || after === undefined);
 export const AvailableActionsQuery = z.strictObject({ workspaceId: z.uuid().optional() });
 const FamilyRelationshipFields = {
   relationshipType: z.string().trim().min(1).max(120).refine(value => ["SPOUSE", "CHILD", "FATHER", "MOTHER"].includes(value) || /^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value), "Choose a valid family relationship type."),
@@ -295,7 +306,7 @@ export const FamilyCreate = z.union([
 ]);
 export const FamilyEnd = z.strictObject({ effectiveTo: z.iso.date() });
 export const FamilyStatus = z.strictObject({ status: z.enum(["ALIVE", "DECEASED"]) });
-export const FamilyList = MembershipList;
+export const FamilyList = z.strictObject(MembershipCursor);
 export const FamilyRelationshipRequestCreate = z.strictObject({
   membershipId: z.uuid(),
   requests: z.array(z.strictObject({

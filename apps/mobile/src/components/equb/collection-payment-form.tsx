@@ -4,7 +4,7 @@ import {
 } from "@/src/components/forms/form-wrapper";
 import { StaticSelect } from "@/src/components/common/static-select";
 import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
-import { DateField } from "@/src/components/edir/date-field";
+import { DateField as BaseDateField } from "@/src/components/edir/date-field";
 import { CheckboxField } from "@/src/components/edir/checkbox-field";
 import { textInputMode, TextInput } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
@@ -43,8 +43,10 @@ function currentPaymentDate() {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function PaymentDateField(props: ComponentProps<typeof DateField>) {
-  return <DateField {...props} value={props.value || currentPaymentDate()} />;
+export function DateField(props: ComponentProps<typeof BaseDateField>) {
+  return (
+    <BaseDateField {...props} value={props.value || currentPaymentDate()} />
+  );
 }
 
 function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
@@ -175,7 +177,7 @@ export function CollectionPaymentForm({
     },
     {
       name: "paidAt",
-      element: PaymentDateField,
+      element: DateField,
       props: { label: "Payment date" },
       dependsOn: "paymentMethod",
       showIf: (method) => method !== "CASH",

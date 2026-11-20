@@ -198,6 +198,8 @@ export class EdirMembershipService {
           tenantId,
           edirWorkspaceId: workspace,
         };
+        if (parsed.data.status) where.currentStatus = parsed.data.status;
+        const conditions: Prisma.EdirMembershipWhereInput[] = [];
         if (parsed.data.after) {
           const cursor = await tx.edirMembership.findFirst({
             where: {
@@ -208,14 +210,55 @@ export class EdirMembershipService {
             select: { createdAt: true },
           });
           if (!cursor) throw new BadRequestException();
-          where.OR = [
-            { createdAt: { lt: cursor.createdAt } },
-            {
-              createdAt: cursor.createdAt,
-              edirMembershipId: { lt: parsed.data.after },
-            },
-          ];
+          conditions.push({
+            OR: [
+              { createdAt: { lt: cursor.createdAt } },
+              {
+                createdAt: cursor.createdAt,
+                edirMembershipId: { lt: parsed.data.after },
+              },
+            ],
+          });
         }
+        if (parsed.data.search) {
+          conditions.push({
+            OR: [
+              {
+                memberNumber: {
+                  contains: parsed.data.search,
+                  mode: "insensitive",
+                },
+              },
+              {
+                userRef: {
+                  is: {
+                    OR: [
+                      {
+                        givenName: {
+                          contains: parsed.data.search,
+                          mode: "insensitive",
+                        },
+                      },
+                      {
+                        fatherName: {
+                          contains: parsed.data.search,
+                          mode: "insensitive",
+                        },
+                      },
+                      {
+                        grandfatherName: {
+                          contains: parsed.data.search,
+                          mode: "insensitive",
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          });
+        }
+        if (conditions.length) where.AND = conditions;
         const [rows, totalCount] = await Promise.all([
           tx.edirMembership.findMany({
             where,
@@ -228,10 +271,7 @@ export class EdirMembershipService {
           }),
           parsed.data.page
             ? tx.edirMembership.count({
-                where: {
-                  tenantId,
-                  edirWorkspaceId: workspace,
-                },
+                where,
               })
             : Promise.resolve(undefined),
         ]);

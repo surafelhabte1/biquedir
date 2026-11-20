@@ -444,13 +444,34 @@ async function main() {
     const page = await call(`${members}?limit=1`);
     assert.equal(page.memberships.length, 1);
     assert.equal(page.hasMore, true);
+    const numberedPage = await call(`${members}?page=1&limit=1`);
+    assert.equal(numberedPage.page, 1);
+    assert.equal(numberedPage.pageSize, 1);
+    assert.equal(numberedPage.totalCount, 2);
+    assert.equal(numberedPage.memberships.length, 1);
+    const searchedMembers = await call(
+      `${members}?page=1&limit=20&search=Second`,
+    );
+    assert.equal(searchedMembers.totalCount, 1);
+    assert.equal(searchedMembers.memberships[0].memberNumber, "2");
+    const inactiveMembers = await call(
+      `${members}?page=1&limit=20&status=INACTIVE`,
+    );
+    assert.equal(inactiveMembers.totalCount, 0);
+    assert.equal(inactiveMembers.memberships.length, 0);
     const page2 = await call(`${members}?limit=1&after=${page.nextCursor}`);
     assert.equal(page2.memberships.length, 1);
     assert.notEqual(
       page2.memberships[0].membershipId,
       page.memberships[0].membershipId,
     );
-    for (const suffix of ["?limit=21", "?unexpected=1", "?after=wrong"])
+    for (const suffix of [
+      "?limit=21",
+      "?page=0",
+      "?status=UNKNOWN",
+      "?unexpected=1",
+      "?after=wrong",
+    ])
       await call(`${members}${suffix}`, "GET", undefined, a.cookie, 400);
     await call(`${members}/${randomUUID()}`, "GET", undefined, a.cookie, 404);
     await call(members, "GET", undefined, "", 401);

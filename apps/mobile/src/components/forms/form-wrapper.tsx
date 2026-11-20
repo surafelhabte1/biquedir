@@ -332,7 +332,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
             )}
             <Button
               title={buttonTitle}
-              labelStyle={buttonTitleStyle}
+              labelStyle={{ ...buttonTitleStyle, fontSize: scale(12) }}
               onPress={() => {
                 void handleSubmit(async (values) => {
                   await submit(values);
