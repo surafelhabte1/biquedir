@@ -919,7 +919,7 @@ export class EqubWorkspaceService {
       tx.$queryRaw<Array<{ count: number }>>`
         SELECT count(DISTINCT p.period)::int AS count
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
           AND p.status NOT IN ('REVERSED','CANCELLED','VOID')`,
       tx.$queryRaw<Array<{ outstanding: string }>>`
@@ -1013,7 +1013,7 @@ export class EqubWorkspaceService {
       tx.$queryRaw<Array<{ fulfilled: string }>>`
         SELECT COALESCE(sum(f.amount), 0)::text AS fulfilled
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid`,
       tx.$queryRaw<Array<{ returned: string }>>`
         SELECT COALESCE(sum(amount), 0)::text AS returned
@@ -1094,7 +1094,7 @@ export class EqubWorkspaceService {
       LEFT JOIN LATERAL (
         SELECT COALESCE(sum(f.amount), 0) AS amount
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = cp.tenant_id AND p.equb_cycle_id = cp.equb_cycle_id
           AND p.winner_position = cp.participation_no
       ) ret ON true
@@ -1988,7 +1988,7 @@ export class EqubWorkspaceService {
           COALESCE((
             SELECT sum(f.amount)
             FROM equb.payout p
-            JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+            JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
             WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
               AND p.winner_position IN (${Prisma.join(positions)})
           ), 0)::text AS received`;
@@ -3015,11 +3015,11 @@ export class EqubWorkspaceService {
           LEFT JOIN platform.user_account selector_user ON selector_user.user_id = CASE WHEN p.selected_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p.selected_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access selector_access ON selector_access.user_id = selector_user.user_id AND selector_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account selector_person ON selector_person.user_id = selector_access.user_id
-          LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_approval a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_user ON authorizer_user.user_id = CASE WHEN a.authorized_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN a.authorized_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access authorizer_access ON authorizer_access.user_id = authorizer_user.user_id AND authorizer_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_person ON authorizer_person.user_id = authorizer_access.user_id
-          LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_user ON fulfiller_user.user_id = CASE WHEN f.fulfilled_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN f.fulfilled_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access fulfiller_access ON fulfiller_access.user_id = fulfiller_user.user_id AND fulfiller_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_person ON fulfiller_person.user_id = fulfiller_access.user_id
@@ -3349,11 +3349,11 @@ export class EqubWorkspaceService {
           LEFT JOIN platform.user_account selector_user ON selector_user.user_id = CASE WHEN p.selected_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p.selected_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access selector_access ON selector_access.user_id = selector_user.user_id AND selector_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account selector_person ON selector_person.user_id = selector_access.user_id
-          LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_approval a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_user ON authorizer_user.user_id = CASE WHEN a.authorized_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN a.authorized_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access authorizer_access ON authorizer_access.user_id = authorizer_user.user_id AND authorizer_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_person ON authorizer_person.user_id = authorizer_access.user_id
-          LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_user ON fulfiller_user.user_id = CASE WHEN f.fulfilled_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN f.fulfilled_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access fulfiller_access ON fulfiller_access.user_id = fulfiller_user.user_id AND fulfiller_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_person ON fulfiller_person.user_id = fulfiller_access.user_id
@@ -3684,11 +3684,11 @@ export class EqubWorkspaceService {
         
         // Insert authorization record
         await tx.$executeRaw`
-          DELETE FROM equb.payout_authorization 
+          DELETE FROM equb.payout_approval 
           WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
         `;
         await tx.$executeRaw`
-          INSERT INTO equb.payout_authorization (
+          INSERT INTO equb.payout_approval (
             tenant_id, payout_id, authorized, authorized_by, authorized_at, notes
           ) VALUES (
             ${tenant}::uuid, ${payoutId}::uuid, ${data.approved}, ${actor}, NOW(), ${data.notes || null}
@@ -3760,11 +3760,11 @@ export class EqubWorkspaceService {
         
         // Insert fulfillment record
         await tx.$executeRaw`
-          DELETE FROM equb.payout_fulfillment 
+          DELETE FROM equb.payout_disbursement 
           WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
         `;
         await tx.$executeRaw`
-          INSERT INTO equb.payout_fulfillment (
+          INSERT INTO equb.payout_disbursement (
             tenant_id, payout_id, fulfilled, fulfilled_by, fulfilled_at, 
             payment_method, payment_reference, payment_evidence, notes
           ) VALUES (
