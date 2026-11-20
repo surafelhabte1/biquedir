@@ -9,6 +9,7 @@ import { LoadingWorkspace, WorkspaceMessage } from "./workspace-shared";
 import {
   loadEqubWorkspace,
   type EqubAvailableActions,
+  type EqubWorkspaceData,
   type EqubWorkspaceDataResult,
 } from "./workspace-data";
 
@@ -17,6 +18,7 @@ export type ResolvedEqubWorkspace = {
   workspaceId: string;
   actions: EqubAvailableActions;
   cycle: EqubWorkspaceDataResult["cycle"];
+  workspace: EqubWorkspaceData;
 };
 
 // Resolves the selected Equb workspace for a stand-alone route, showing a
@@ -43,7 +45,8 @@ export function EqubWorkspaceGate({
     enabled: Boolean(tenantId),
     retry: false,
   });
-  const workspaceId = data?.workspace?.equbWorkspaceId;
+  const workspace = data?.workspace;
+  const workspaceId = workspace?.equbWorkspaceId;
   const ready = Boolean(!isLoading && !error && tenantId && workspaceId && data);
 
   return (
@@ -66,13 +69,19 @@ export function EqubWorkspaceGate({
             />
           }
         />
-      ) : !tenantId || !workspaceId || !data ? (
+      ) : !tenantId || !workspace || !workspaceId || !data ? (
         <WorkspaceMessage
           title="No Equb workspace"
           description={`Select an Equb organization to view its ${subject}.`}
         />
       ) : (
-        children({ tenantId, workspaceId, actions: data.actions, cycle: data.cycle })
+        children({
+          tenantId,
+          workspaceId,
+          workspace,
+          actions: data.actions,
+          cycle: data.cycle,
+        })
       )}
     </View>
   );
