@@ -84,19 +84,48 @@ export async function equbPlanEntitlements(db: Db, tenantId: string, cycleId: st
 }
 
 export function assertEqubCycleFrequency(plan: Record<string, Prisma.JsonValue> | null, frequencyCode: string) {
-  const tier = plan?.cycleFrequency;
-  if (tier == null || tier === "CUSTOM") return;
-  const monthly = ["MONTHLY", "BIWEEKLY", "BIMONTHLY", "QUARTERLY"];
-  const daily = ["DAILY", "WEEKLY", "TRIWEEKLY"];
-  if (tier === "MONTHLY_BIWEEKLY" && !monthly.includes(frequencyCode)
-    || tier === "DAILY_WEEKLY" && !daily.includes(frequencyCode)) {
+  const allowed = equbAllowedCycleFrequencies(plan);
+  if (allowed && !allowed.includes(frequencyCode)) {
+    const tier = plan?.cycleFrequency;
     const label = tier === "MONTHLY_BIWEEKLY" ? "monthly or bi-weekly" : "daily or weekly";
     throw new ConflictException(`This EQUB plan supports ${label} cycles. Choose a matching cycle frequency or change the assigned plan.`);
   }
 }
 
+/** Frequency options permitted by an EQUB plan; null means unrestricted. */
+export function equbAllowedCycleFrequencies(plan: Record<string, Prisma.JsonValue> | null): string[] | null {
+  const tier = plan?.cycleFrequency;
+  if (tier === "MONTHLY_BIWEEKLY") return ["BIWEEKLY", "MONTHLY", "BIMONTHLY", "QUARTERLY"];
+  if (tier === "DAILY_WEEKLY") return ["DAILY", "WEEKLY", "TRIWEEKLY"];
+  return null;
+}
+
 export function equbPlanParticipantLimit(plan: Record<string, Prisma.JsonValue> | null) {
   return numeric(plan?.participantLimit);
+}
+
+/** Keeps cycle position capacity within its assigned participant plan limit. */
+export function assertEqubPlanPositionLimit(
+  plan: Record<string, Prisma.JsonValue> | null,
+  maximumPositions: number | undefined,
+  activePositions = 0,
+  contributionAmount?: string,
+) {
+  if (!plan || maximumPositions === undefined) return;
+  const participantLimit = equbPlanParticipantLimit(plan);
+  if (participantLimit !== null && maximumPositions > participantLimit) {
+    throw new ConflictException(`This EQUB plan allows up to ${participantLimit} participants. Set maximum positions to ${participantLimit} or less.`);
+  }
+  if (maximumPositions < activePositions) {
+    throw new ConflictException(`Maximum positions cannot be lower than the ${activePositions} positions already active in this cycle.`);
+  }
+  const maximumPool = equbPlanPoolBounds(plan).maximum;
+  if (maximumPool !== null && contributionAmount && Number(contributionAmount) > 0) {
+    const poolLimitedPositions = Math.floor(maximumPool / Number(contributionAmount));
+    if (maximumPositions > poolLimitedPositions) {
+      throw new ConflictException(`At ETB ${Number(contributionAmount).toFixed(2)} per round, this plan's maximum pool allows up to ${poolLimitedPositions} positions.`);
+    }
+  }
 }
 
 export function equbPlanMinimumParticipants(plan: Record<string, Prisma.JsonValue> | null) {
@@ -105,4 +134,21 @@ export function equbPlanMinimumParticipants(plan: Record<string, Prisma.JsonValu
 
 export function equbPlanPoolBounds(plan: Record<string, Prisma.JsonValue> | null) {
   return { minimum: numeric(plan?.minPoolEtb), maximum: numeric(plan?.maxPoolEtb) };
+}
+
+/** Enforces plan pool limits against one round's savings and active positions. */
+export function assertEqubCyclePoolAmount(
+  plan: Record<string, Prisma.JsonValue> | null,
+  contributionAmount: string,
+  activePositions: number,
+  maximumPositions?: number,
+) {
+  if (!plan) return;
+  const bounds = equbPlanPoolBounds(plan);
+  const amount = new Prisma.Decimal(contributionAmount);
+  const plannedPositions = Math.max(activePositions, maximumPositions ?? 0);
+  const maximumPoolAmount = amount.mul(plannedPositions);
+  if (plannedPositions > 0 && bounds.maximum !== null && maximumPoolAmount.greaterThan(bounds.maximum)) {
+    throw new ConflictException(`The cycle pot cannot exceed ETB ${bounds.maximum.toFixed(2)} for this EQUB plan.`);
+  }
 }
