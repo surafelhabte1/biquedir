@@ -331,6 +331,8 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         workspace={selected}
         cycleStatus={cycle?.lifecycleStatus}
         cycleId={cycle?.equbCycleId}
+        allowedFrequencies={cycle?.allowedFrequencies}
+        planLimits={cycle?.planLimits}
         canEdit={!isFinished && canConfigure}
         onWorkspaceUpdated={setSelected}
         onActivated={() => void load()}

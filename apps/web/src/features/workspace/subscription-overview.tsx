@@ -103,7 +103,6 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
               <article className={`platform-subscription-card${item.cycleName ? " platform-subscription-card--equb" : ""}`} key={item.cycleId ?? item.workspaceId}>
                 <header>
                   <div>
-                    <p className="platform-subscription-scope">{item.cycleName ? item.workspaceName : "EDIR workspace"}</p>
                     <h3>{item.cycleName ?? item.workspaceName}</h3>
                   </div>
                   <div className="platform-subscription-status">

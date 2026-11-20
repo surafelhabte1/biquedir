@@ -33,6 +33,9 @@ import { seedWorkspaceFirstCycle } from "./seed-cycle.js";
 import { isEqubMemberOnly, equbParticipatedCycleIds, assertEqubCycleMembership } from "./cycle-access.js";
 import {
   assertEqubCycleFrequency,
+  assertEqubCyclePoolAmount,
+  equbAllowedCycleFrequencies,
+  assertEqubPlanPositionLimit,
   equbPlanEntitlements,
   equbPlanMinimumParticipants,
   equbPlanParticipantLimit,
@@ -654,6 +657,12 @@ export class EqubWorkspaceService {
       (snapshot.expectedTurnCount ?? undefined) !== rules.expectedTurnCount
     )
       throw new ConflictException("Saved cycle configuration is inconsistent.");
+    const [plan, activePositions] = await Promise.all([
+      equbPlanEntitlements(tx, tenant, cycleId),
+      tx.equbCycleParticipation.count({ where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" } }),
+    ]);
+    const poolBounds = equbPlanPoolBounds(plan);
+    const participantLimit = equbPlanParticipantLimit(plan);
     return {
       equbCycleId: row.equbCycleId,
       name: row.name,
@@ -662,6 +671,8 @@ export class EqubWorkspaceService {
       equbTemplateId: row.equbTemplateId ?? undefined,
       startsOn: row.startsOn?.toISOString().slice(0, 10),
       endsOn: row.endsOn?.toISOString().slice(0, 10),
+      allowedFrequencies: equbAllowedCycleFrequencies(plan) ?? undefined,
+      ...(plan ? { planLimits: { participantLimit, maximumPoolEtb: poolBounds.maximum, activePositions } } : {}),
       snapshot: { versionNo: snapshot.versionNo, rules: { ...rules, selectionMethod: rules.selectionMethod ?? snapshot.selectionMethod } },
     };
   }
@@ -1461,6 +1472,11 @@ export class EqubWorkspaceService {
           },
         });
 
+        const plan = await equbPlanEntitlements(tx, tenant, row.equbCycleId);
+        assertEqubCycleFrequency(plan, rules.frequencyCode);
+        assertEqubCyclePoolAmount(plan, rules.contributionAmount, 1, rules.memberCapacity);
+        assertEqubPlanPositionLimit(plan, rules.memberCapacity, 1, rules.contributionAmount);
+
         await this.audit(
           tx,
           tenant,
@@ -1492,10 +1508,13 @@ export class EqubWorkspaceService {
         // Lock the cycle before selecting the next version; serialize readiness and revisions.
         await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
         const locked = await this.cycle(tx, tenant, workspaceId, cycleId);
-        assertEqubCycleFrequency(
-          await equbPlanEntitlements(tx, tenant, cycleId),
-          value.rules.frequencyCode,
-        );
+        const plan = await equbPlanEntitlements(tx, tenant, cycleId);
+        assertEqubCycleFrequency(plan, value.rules.frequencyCode);
+        const activePositions = await tx.equbCycleParticipation.count({
+          where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+        });
+        assertEqubCyclePoolAmount(plan, value.rules.contributionAmount, activePositions, value.rules.memberCapacity);
+        assertEqubPlanPositionLimit(plan, value.rules.memberCapacity, activePositions, value.rules.contributionAmount);
         // Settings stay editable for the life of the cycle; each save appends an immutable
         // version, so what applied during earlier rounds is preserved.
         if (["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(locked.lifecycleStatus))
@@ -2578,8 +2597,6 @@ export class EqubWorkspaceService {
       reasons.push(`This EQUB plan requires at least ${minimumParticipants} enrolled participants before the cycle can start.`);
     if (participantLimit !== null && uniqueParticipantCount > participantLimit)
       reasons.push(`This EQUB plan allows up to ${participantLimit} participants in a cycle.`);
-    if (poolBounds.minimum !== null && poolAmount < poolBounds.minimum)
-      reasons.push(`The cycle pot must be at least ETB ${poolBounds.minimum.toFixed(2)} for this EQUB plan.`);
     if (poolBounds.maximum !== null && poolAmount > poolBounds.maximum)
       reasons.push(`The cycle pot cannot exceed ETB ${poolBounds.maximum.toFixed(2)} for this EQUB plan.`);
     try {
@@ -4646,8 +4663,17 @@ export class EqubWorkspaceService {
         if (typeof p.venue === "string") rules.venue = p.venue;
         if (p.drawMode === "PER_ROUND" || p.drawMode === "UPFRONT") rules.drawMode = p.drawMode;
         const reparsed = EqubValidation.RulesSchema.safeParse(rules);
-        if (reparsed.success && JSON.stringify(reparsed.data) !== JSON.stringify(cyc.snapshot.rules)) {
-          await this.snapshot(tx, tenant, current.equbCycleId, cyc.snapshot.versionNo + 1, reparsed.data);
+        if (reparsed.success) {
+          const plan = await equbPlanEntitlements(tx, tenant, current.equbCycleId);
+          assertEqubCycleFrequency(plan, reparsed.data.frequencyCode);
+          const activePositions = await tx.equbCycleParticipation.count({
+            where: { tenantId: tenant, equbCycleId: current.equbCycleId, currentStatus: "ACTIVE" },
+          });
+          assertEqubCyclePoolAmount(plan, reparsed.data.contributionAmount, activePositions, reparsed.data.memberCapacity);
+          assertEqubPlanPositionLimit(plan, reparsed.data.memberCapacity, activePositions, reparsed.data.contributionAmount);
+          if (JSON.stringify(reparsed.data) !== JSON.stringify(cyc.snapshot.rules)) {
+            await this.snapshot(tx, tenant, current.equbCycleId, cyc.snapshot.versionNo + 1, reparsed.data);
+          }
         }
       }
       await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_PROFILE_UPDATED", parsed.data as Prisma.InputJsonObject);

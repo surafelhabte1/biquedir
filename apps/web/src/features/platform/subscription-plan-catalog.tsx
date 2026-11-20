@@ -282,7 +282,7 @@ export function SubscriptionPlanCatalog() {
     {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
     <div className="platform-plan-tabs" role="tablist" aria-label="Plan product">
       {(["EDIR", "EQUB"] as const).map((item) => <button type="button" role="tab" aria-selected={product === item} className={product === item ? "is-active" : ""} key={item} onClick={() => { setProduct(item); setStatusFilter("ACTIVE"); }}>{item === "EDIR" ? "EDIR monthly and yearly" : "EQUB per cycle"}</button>)}
-      <Button className="platform-plan-create-button" onClick={openCreate} disabled={loading}>Create plan</Button>
+      <Button className="platform-plan-create-button" onClick={openCreate} disabled={busy}>Create plan</Button>
     </div>
     <SectionCard title={product === "EDIR" ? "EDIR plan tiers" : "EQUB cycle pricing matrix"}>
       <div className="platform-plan-toolbar"><DirectoryToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search plans" filters={[{ id: "plan-status", label: "Status", value: statusFilter, onChange: setStatusFilter, allLabel: "All statuses", options: [{ value: "ACTIVE", label: "Active" }, { value: "ARCHIVED", label: "Archived" }] }]} onClearFilters={() => setStatusFilter("ALL")} idPrefix="platform-plans" /></div>
