@@ -1,5 +1,5 @@
-import { EdirDefaultPage } from "@/src/components/edir/default-page";
 import { EdirWorkspaceRoute } from "@/src/components/edir/edir-workspace";
+import { EdirFinancialRegisterScreen } from "@/src/components/edir/financial-register/financial-register-screen";
 
 export default function EdirIncomeExpenseRoute() {
   return (
@@ -7,10 +7,17 @@ export default function EdirIncomeExpenseRoute() {
       selectedTab="income-expense"
       title="Income and expense"
       showBackIcon
-      renderContent={() => (
-        <EdirDefaultPage
-          title="Income and expense"
-          description="Organization income and expense records will be available here."
+      renderContent={({
+        data,
+        tenantId,
+        registerRecordFinancialEntryAction,
+      }) => (
+        <EdirFinancialRegisterScreen
+          tenantId={tenantId}
+          workspaceId={data.workspace?.workspaceId ?? ""}
+          canRead={Boolean(data.workspace?.workspaceId) && data.actions.readContributions}
+          canManage={Boolean(data.workspace?.workspaceId) && data.actions.recordContributions}
+          registerHeaderAction={registerRecordFinancialEntryAction}
         />
       )}
     />
