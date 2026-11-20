@@ -29,10 +29,10 @@ const items = [
     path: "/edir/income-expense",
   },
   {
-    title: "Account settings",
-    description: "Manage your organization account settings.",
+    title: "Amount settings",
+    description: "Set contribution, obligation, support and penalty amounts.",
     icon: Settings,
-    path: "/edir/account-settings",
+    path: "/edir/amount-settings",
   },
   {
     title: "ByLaw",
