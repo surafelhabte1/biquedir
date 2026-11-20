@@ -73,12 +73,20 @@ export function EdirWorkflow({
   const [memberPageSize, setMemberPageSize] = useState(10);
   const [focusedFamilyRequestId, setFocusedFamilyRequestId] = useState(focusFamilyRequestId);
   const { workspace, actions, members } = data;
+  const today = new Date().toISOString().slice(0, 10);
   const base = `/workspace/${encodeURIComponent(tenantId)}/edir`;
   const query = workspace
     ? `?edir=${encodeURIComponent(workspace.workspaceId)}`
     : "";
   const membersUrl = `${base}/members${query}`;
   const canAdd = canStartRegistration(workspace?.status, actions);
+  const memberLimitReached = members?.capacity?.maximum != null
+    && members.capacity.activeCount >= members.capacity.maximum;
+  const registrationDateRange = members?.capacity ?? null;
+  const memberLimitMessage = memberLimitReached
+    ? `This EDIR plan has reached its limit of ${members?.capacity?.maximum} active members.`
+    : undefined;
+  const addMemberDisabledMessage = memberLimitMessage;
   function refresh() {
     startRefresh(() => router.refresh());
   }
@@ -186,11 +194,10 @@ export function EdirWorkflow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusMembershipId, focusFamilyRequestId, view, workspace?.workspaceId]);
   const addButton = canAdd ? (
-    <Button onClick={() => setModal("member")} disabled={refreshing}>
+    <Button onClick={() => setModal("member")} disabled={refreshing || memberLimitReached} title={addMemberDisabledMessage}>
       Add member
     </Button>
   ) : undefined;
-  const today = new Date().toISOString().slice(0, 10);
   function configuration() {
     return (
       <dl className="ui-config-grid">
@@ -264,7 +271,7 @@ export function EdirWorkflow({
             onClearFilters={() => setMemberStatusFilter("ALL")}
             idPrefix="edir-member-directory"
           />
-          {canAdd && <div className="edir-member-directory-actions"><Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy}>Import XLSX</Button><Button onClick={() => setModal("member")} disabled={refreshing || busy}>Add member</Button></div>}
+          {canAdd && <div className="edir-member-directory-actions"><Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>Import XLSX</Button><Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>Add member</Button></div>}
         </div>}
         {filteredRows.length ? <MembersTable
           members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}
@@ -498,6 +505,7 @@ export function EdirWorkflow({
           tenantId={tenantId}
           workspace={workspace}
           actions={actions}
+          registrationDateRange={{ minimum: registrationDateRange?.minimumRegistrationDate ?? null, maximum: registrationDateRange?.maximumRegistrationDate ?? null }}
           onClose={close}
           onAdded={(membership) => {
             close();
@@ -515,6 +523,7 @@ export function EdirWorkflow({
         <MemberImportDialog
           tenantId={tenantId}
           workspace={workspace}
+          registrationDateRange={{ minimum: registrationDateRange?.minimumRegistrationDate ?? null, maximum: registrationDateRange?.maximumRegistrationDate ?? null }}
           onClose={close}
           onImported={(summary) => {
             close();

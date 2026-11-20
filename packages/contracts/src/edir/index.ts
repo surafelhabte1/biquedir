@@ -24,7 +24,7 @@ export interface Membership {
     givenName: string; fatherName: string | null; grandfatherName: string | null; phone?: string | null; alternatePhone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
   };
 }
-export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
+export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null; capacity?: { activeCount: number; maximum: number | null; minimumRegistrationDate: string | null; maximumRegistrationDate: string | null } }
 export interface MembershipImportResult {
   imported: Array<{ householdKey: string; membershipId: string; memberNumber: string; name: string; familyMemberCount: number }>;
   totalMembers: number;
@@ -48,6 +48,7 @@ export interface Dashboard {
   monthlyFinancialTotals: { month: string; income: string; expenses: string }[];
   yearIncomeTotal: string;
   yearExpenseTotal: string;
+  subscriptionExpiry: { startedAt: string; expiresAt: string; daysRemaining: number } | null;
 }
 /** Presentation hints only: never substitute for fresh operation authorization. */
 export interface AvailableActions {

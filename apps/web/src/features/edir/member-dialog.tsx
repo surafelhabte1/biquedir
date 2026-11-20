@@ -22,6 +22,7 @@ export function MemberDialog({
   tenantId,
   workspace,
   actions,
+  registrationDateRange,
   onClose,
   onAdded,
   onAlreadyRegistered,
@@ -32,6 +33,7 @@ export function MemberDialog({
   tenantId: string;
   workspace: EdirContracts.Workspace;
   actions: EdirContracts.AvailableActions;
+  registrationDateRange?: { minimum: string | null; maximum: string | null };
   onClose: () => void;
   onAdded?: (membership: EdirContracts.Membership) => void;
   onAlreadyRegistered?: () => void;
@@ -49,6 +51,10 @@ export function MemberDialog({
     [error, setError] = useState("");
   const lock = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const today = new Date().toISOString().slice(0, 10);
+  const defaultJoinDate = registrationDateRange?.minimum && today < registrationDateRange.minimum
+      ? registrationDateRange.minimum
+      : today;
   /**
    * A member is one account, keyed on their number, so that is asked before
    * anything is typed twice. An account that already exists is referenced; only
@@ -316,6 +322,7 @@ export function MemberDialog({
                 const person = value as PersonIdentity;
                 const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
                   userId: person.userId,
+                  joinDate: String(f.get("joinDate") ?? ""),
                   ...(role && role !== "MEMBER" ? { role } : {}),
                 });
                 if (registration.ok) {
@@ -393,6 +400,11 @@ export function MemberDialog({
               <Input name="identityValue" minLength={1} maxLength={200} disabled={busy} />
             </Field>
           </div>
+          <Field required id="person-joinDate" label="Joining date" hint={registrationDateRange?.minimum ? `The plan allows joining dates from ${registrationDateRange.minimum} onward, including future dates.` : undefined} error={errors["person-joinDate"]}>
+            <Input name="joinDate" type="date" required defaultValue={defaultJoinDate}
+              min={registrationDateRange?.minimum ?? undefined}
+              disabled={busy} />
+          </Field>
           <div className="ui-dialog-footer">
             {onPersonSelected && <Button variant="ghost" disabled={busy} onClick={createOnly ? onClose : back}>
               {createOnly ? "Cancel" : "Back to search"}
@@ -411,6 +423,7 @@ export function MemberDialog({
             setErrors({});
             void run("register", {
               userId: state.person?.userId ?? state.resolvedUserId!,
+              joinDate: String(new FormData(e.currentTarget).get("joinDate") ?? ""),
             }, (value) => onAdded?.(value as EdirContracts.Membership));
           }}
         >
@@ -428,8 +441,12 @@ export function MemberDialog({
           </div>
           <dl className="ui-config-grid">
             <div><dt>Member number</dt><dd>Assigned automatically on registration</dd></div>
-            <div><dt>Joining date</dt><dd>Today</dd></div>
           </dl>
+          <Field required id="membership-joinDate" label="Joining date" hint={registrationDateRange?.minimum ? `The plan allows joining dates from ${registrationDateRange.minimum} onward, including future dates.` : undefined}>
+            <Input name="joinDate" type="date" required defaultValue={defaultJoinDate}
+              min={registrationDateRange?.minimum ?? undefined}
+              disabled={busy} />
+          </Field>
           <div className="ui-dialog-footer">
             <Button type="button" variant="secondary" disabled={busy} onClick={back}>Back</Button>
             <Button type="submit" disabled={busy}>

@@ -13,6 +13,7 @@ import { AuthenticationRequiredError, resolveAuthenticatedTenantRequest } from "
 import { hasWorkspaceCapacity } from "./workspace-capacity.js";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 import { paymentCounts } from "../../finance/payment-recording.js";
+import { daysUntil, subscriptionPeriodEnd } from "../../platform/subscription-plans/subscription-period.js";
 export class EdirWorkspaceService {
   dashboard(headers: Headers, tenant: string, workspaceId: string) {
     return edirOperation(
@@ -33,6 +34,7 @@ export class EdirWorkspaceService {
           meetings,
           recentMembers,
           financialRows,
+          activeSubscription,
         ] = await Promise.all([
           tx.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } }),
           tx.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: { not: "ACTIVE" } } }),
@@ -111,7 +113,13 @@ export class EdirWorkspaceService {
             CROSS JOIN year_totals
             ORDER BY months.month_start DESC
           `,
+          tx.platformSubscription.findFirst({
+            where: { tenantId, edirWorkspaceId: workspaceId, productCode: "EDIR", status: "ACTIVE" },
+            orderBy: { startedAt: "desc" },
+            select: { startedAt: true, billingInterval: true },
+          }),
         ]);
+        const subscriptionEnd = activeSubscription ? subscriptionPeriodEnd(activeSubscription.startedAt, activeSubscription.billingInterval) : null;
         const familyMemberIds = [...new Set(pendingFamilyRequestRows.map((request) => request.edirMembershipId))];
         const familyMemberRows = familyMemberIds.length ? await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: { in: familyMemberIds } }, select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [];
         const familyMembersById = new Map(familyMemberRows.map((member) => [member.edirMembershipId, member]));
@@ -152,6 +160,11 @@ export class EdirWorkspaceService {
           })),
           yearIncomeTotal: financialRows[0]?.year_income.toFixed(2) ?? "0.00",
           yearExpenseTotal: financialRows[0]?.year_expenses.toFixed(2) ?? "0.00",
+          subscriptionExpiry: activeSubscription && subscriptionEnd ? {
+            startedAt: activeSubscription.startedAt.toISOString(),
+            expiresAt: subscriptionEnd.toISOString(),
+            daysRemaining: daysUntil(subscriptionEnd, now),
+          } : null,
         } satisfies EdirContracts.Dashboard;
       },
     );
