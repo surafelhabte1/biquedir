@@ -9,6 +9,7 @@ export type EqubWorkspaceData = EqubWorkspace;
 
 export type EqubAvailableActions = {
   readCycles: boolean;
+  configureCycles: boolean;
   readParticipants: boolean;
   createParticipants: boolean;
   readSavings: boolean;
@@ -31,6 +32,7 @@ export function availableActions(
   const allowed = new Set(workspace?.allowedActions ?? []);
   return {
     readCycles: allowed.has("EQUB_CYCLE_READ"),
+    configureCycles: allowed.has("EQUB_CYCLE_CONFIGURE"),
     readParticipants: allowed.has("EQUB_PARTICIPATION_READ"),
     createParticipants: allowed.has("EQUB_PARTICIPATION_CREATE"),
     readSavings: allowed.has("EQUB_SAVING_READ"),
