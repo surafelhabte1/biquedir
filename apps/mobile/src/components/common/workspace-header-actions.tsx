@@ -21,6 +21,7 @@ export function getWorkspaceHeaderActions({
   onScheduleMeeting,
   onCollection,
   onRecordMemberEvent,
+  onRecordFinancialEntry,
 }: {
   selectedTab: string;
   color: string;
@@ -28,6 +29,7 @@ export function getWorkspaceHeaderActions({
   onScheduleMeeting?: () => void;
   onCollection?: () => void;
   onRecordMemberEvent?: () => void;
+  onRecordFinancialEntry?: () => void;
 }): WorkspaceHeaderAction[] {
   if (selectedTab === "overview") {
     return [
@@ -78,6 +80,17 @@ export function getWorkspaceHeaderActions({
         onPress: onRecordMemberEvent,
         animated: false,
         accessibilityLabel: "Record member event",
+      },
+    ];
+  }
+
+  if (selectedTab === "income-expense" && onRecordFinancialEntry) {
+    return [
+      {
+        icon: <PlusCircle size={25} color={color} />,
+        onPress: onRecordFinancialEntry,
+        animated: false,
+        accessibilityLabel: "Record income or expense",
       },
     ];
   }

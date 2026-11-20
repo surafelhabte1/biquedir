@@ -17,6 +17,7 @@ type WorkspaceContent = {
   data: EdirData;
   tenantId: string;
   registerRecordMemberEventAction: (onPress?: () => void) => void;
+  registerRecordFinancialEntryAction: (onPress?: () => void) => void;
 };
 
 function WorkspaceError({
@@ -98,9 +99,17 @@ export function EdirWorkspaceRoute({
   const [recordMemberEventAction, setRecordMemberEventAction] = useState<
     (() => void) | undefined
   >();
+  const [recordFinancialEntryAction, setRecordFinancialEntryAction] =
+    useState<(() => void) | undefined>();
   const registerRecordMemberEventAction = useCallback((onPress?: () => void) => {
     setRecordMemberEventAction(() => onPress);
   }, []);
+  const registerRecordFinancialEntryAction = useCallback(
+    (onPress?: () => void) => {
+      setRecordFinancialEntryAction(() => onPress);
+    },
+    [],
+  );
   const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["edir-workspace", tenantId],
     queryFn: () => loadEdirData(tenantId!),
@@ -119,6 +128,7 @@ export function EdirWorkspaceRoute({
     onRecordMemberEvent: data?.actions?.updateMembers
       ? recordMemberEventAction
       : undefined,
+    onRecordFinancialEntry: recordFinancialEntryAction,
   });
 
   return (
@@ -149,6 +159,7 @@ export function EdirWorkspaceRoute({
             data,
             tenantId,
             registerRecordMemberEventAction,
+            registerRecordFinancialEntryAction,
           })}
         </View>
       ) : (
