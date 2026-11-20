@@ -48,6 +48,7 @@ export async function EdirOverview({
           obligationsHref={`${path}/obligations${workspaceQuery}`}
           benefitsHref={`/workspace/${encodeURIComponent(tenantId)}/edir/benefits${workspaceQuery}`}
           governanceHref={`/workspace/${encodeURIComponent(tenantId)}/edir/governance${workspaceQuery}`}
+          subscriptionHref={`${path}/subscription${workspaceQuery}`}
         /> : <EmptyState title="No EDIR workspace selected">Select an EDIR workspace to view its dashboard.</EmptyState>}
       </div>
     );

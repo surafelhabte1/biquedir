@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, NotFoundException, Param, Patch, Post, Req } from "@nestjs/common";
 import { Prisma, prisma } from "@biquedir/database";
 import { PlatformValidation } from "@biquedir/validation";
+import { EDIR_SUBSCRIPTION_FEATURE_CATALOG } from "@biquedir/validation/platform";
 import type { IncomingHttpHeaders } from "node:http";
 import { requirePlatformAdmin } from "../platform-admin.js";
 
@@ -35,12 +36,51 @@ function snapshot(plan: PlanRow) {
 
 @Controller("api/platform/subscription-plans")
 export class PlatformSubscriptionPlanController {
+  @Get("feature-catalog")
+  @Header("Cache-Control", "no-store")
+  async featureCatalog(@Req() request: Request) {
+    await requirePlatformAdmin(request.headers);
+    return EDIR_SUBSCRIPTION_FEATURE_CATALOG;
+  }
+
   @Get()
   @Header("Cache-Control", "no-store")
   async list(@Req() request: Request) {
     await requirePlatformAdmin(request.headers);
     const plans = await prisma.platformSubscriptionPlan.findMany({ orderBy: [{ productCode: "asc" }, { createdAt: "desc" }] });
     return plans.map((plan) => ({ ...snapshot(plan), createdAt: plan.createdAt.toISOString(), updatedAt: plan.updatedAt.toISOString() }));
+  }
+
+  @Get(":planId/subscribers")
+  @Header("Cache-Control", "no-store")
+  async subscribers(@Req() request: Request, @Param("planId") planId: string) {
+    await requirePlatformAdmin(request.headers);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId)) throw new BadRequestException("Invalid plan.");
+    const plan = await prisma.platformSubscriptionPlan.findUnique({ where: { planId }, select: { planId: true } });
+    if (!plan) throw new NotFoundException("Subscription plan not found.");
+    const assignments = await prisma.platformSubscription.findMany({
+      where: { planId, status: "ACTIVE" },
+      orderBy: [{ startedAt: "desc" }, { createdAt: "desc" }],
+      select: {
+        subscriptionId: true,
+        productCode: true,
+        billingInterval: true,
+        priceEtb: true,
+        startedAt: true,
+        tenantRef: { select: { name: true } },
+        edirWorkspaceRef: { select: { name: true } },
+        equbCycleRef: { select: { name: true, equbWorkspaceRef: { select: { name: true } } } },
+      },
+    });
+    return assignments.map((assignment) => ({
+      subscriptionId: assignment.subscriptionId,
+      productCode: assignment.productCode,
+      organizationName: assignment.edirWorkspaceRef?.name ?? assignment.equbCycleRef?.equbWorkspaceRef.name ?? assignment.tenantRef.name,
+      cycleName: assignment.equbCycleRef?.name ?? null,
+      billingInterval: assignment.billingInterval,
+      priceEtb: assignment.priceEtb.toFixed(2),
+      startedAt: assignment.startedAt.toISOString(),
+    }));
   }
 
   @Post()
@@ -50,8 +90,6 @@ export class PlatformSubscriptionPlanController {
     const parsed = PlatformValidation.SubscriptionPlanSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the subscription plan details.");
     const input = parsed.data;
-    const duplicate = await prisma.platformSubscriptionPlan.findFirst({ where: { productCode: input.productCode, name: { equals: input.name, mode: "insensitive" } }, select: { planId: true } });
-    if (duplicate) throw new ConflictException("A plan with this name already exists for this product.");
     return prisma.$transaction(async (tx) => {
       const plan = await tx.platformSubscriptionPlan.create({
         data: {
@@ -87,8 +125,6 @@ export class PlatformSubscriptionPlanController {
       await tx.$queryRaw`SELECT plan_id FROM platform.subscription_plan WHERE plan_id=${planId}::uuid FOR UPDATE`;
       const existing = await tx.platformSubscriptionPlan.findUnique({ where: { planId } });
       if (!existing) throw new NotFoundException("Subscription plan not found.");
-      const duplicate = await tx.platformSubscriptionPlan.findFirst({ where: { planId: { not: planId }, productCode: input.productCode, name: { equals: input.name, mode: "insensitive" } }, select: { planId: true } });
-      if (duplicate) throw new ConflictException("A plan with this name already exists for this product.");
       const plan = await tx.platformSubscriptionPlan.update({ where: { planId }, data: {
         productCode: input.productCode, name: input.name, description: input.description || null,
         tierName: input.tierName ?? null,

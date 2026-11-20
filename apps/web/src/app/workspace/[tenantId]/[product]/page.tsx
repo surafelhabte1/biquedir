@@ -13,6 +13,9 @@ import {
 } from "../../../../features/workspace/context-view";
 import { EdirOverview } from "../../../../features/edir/overview";
 import { MemberDashboard } from "../../../../features/workspace/member-dashboard";
+import { MemberOverview } from "../../../../features/equb/member-overview";
+import type { MemberSavingCycle } from "../../../../features/equb/member-savings";
+import { getApiOrigin } from "../../../../lib/api-origin";
 
 export default async function ProductLanding({
   params,
@@ -45,24 +48,30 @@ export default async function ProductLanding({
   // Single-cycle landing: drop straight into the one current cycle instead of a list.
   // Officers land on Setup while it is still a draft, otherwise its overview; members watch savings.
   const equbWorkspaceId = requestedWorkspaceId ?? result.value.workspaceId;
-  if (product === "equb" && equbWorkspaceId && typeof cycle !== "string") {
+  // Officers drop straight into the current cycle (Setup while it is still a draft);
+  // members stay on this landing, which shows their own EQUB overview below.
+  if (product === "equb" && equbWorkspaceId && typeof cycle !== "string" && result.value.audience !== "MEMBER") {
     const current = await readCurrentEqubCycle(cookie, result.value.tenantId, equbWorkspaceId);
     if (current) {
-      const isMember = result.value.audience === "MEMBER";
-      // Status decides: a READY cycle is still being set up → Setup; once activated → the cycle.
       const inSetup = current.lifecycleStatus === "READY";
-      const view = isMember ? "savings" : inSetup ? "configuration" : "cycles";
+      const view = inSetup ? "configuration" : "cycles";
       redirect(`${productPath(result.value.tenantId, "EQUB")}/${view}?equb=${encodeURIComponent(equbWorkspaceId)}&cycle=${encodeURIComponent(current.equbCycleId)}`);
     }
   }
   const isEdirMember = result.value.audience === "MEMBER" && product === "edir";
+  const isEqubMember = result.value.audience === "MEMBER" && product === "equb";
+  const equbSavings = isEqubMember
+    ? await fetch(`${getApiOrigin()}/api/member-portal/${encodeURIComponent(result.value.tenantId)}/EQUB/savings`, { headers: { cookie }, cache: "no-store" })
+        .then(response => response.ok ? response.json() as Promise<{ cycles: MemberSavingCycle[] }> : { cycles: [] })
+        .catch(() => ({ cycles: [] as MemberSavingCycle[] }))
+    : null;
   const memberDashboard = isEdirMember
     ? await readMemberPortalDashboard(cookie, result.value.tenantId, "EDIR")
     : null;
   if (memberDashboard?.kind === "unauthenticated") redirect("/login");
   if (memberDashboard?.kind === "denied") return <AccessDenied />;
   if (memberDashboard?.kind === "unavailable") return <ServiceUnavailable message="Your member dashboard is currently unavailable. Please try again shortly." />;
-  const equbView = product === "equb" && result.value.audience === "MEMBER" ? "savings" as const : undefined;
+  const equbView = undefined;
   return (
     <ContextLanding
       title={result.value.product}
@@ -77,7 +86,9 @@ export default async function ProductLanding({
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
       equbView={equbView}
     >
-      {memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} tenantId={result.value.tenantId} /> : product === "edir" ? (
+      {isEqubMember ? <MemberOverview cycles={equbSavings?.cycles ?? []} />
+        : memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} tenantId={result.value.tenantId} />
+        : product === "edir" ? (
         <EdirOverview
           tenantId={result.value.tenantId}
           cookie={cookie}
