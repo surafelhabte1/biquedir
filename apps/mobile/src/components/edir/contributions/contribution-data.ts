@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { loadEdirData } from "../data";
 import {
   contributionPeriods,
+  penaltyFeeCategories,
   pendingRequestsByObligation,
   type ContributionsPage,
 } from "./types";
@@ -33,6 +34,10 @@ export function useContributions(scope: ContributionScope, enabled = true) {
       obligations: data?.obligations ?? [],
       paymentRequests: data?.paymentRequests ?? [],
       latePenaltyAmount: data?.amountSettings?.penaltyAmounts?.LATE_CONTRIBUTION ?? "",
+      penaltyCategories: penaltyFeeCategories(data?.obligations ?? []),
+      members: data?.members ?? [],
+      obligationAmounts: data?.amountSettings?.obligationAmounts ?? {},
+      customObligationAmounts: data?.amountSettings?.customObligationAmounts ?? [],
     };
   }, [query.data]);
   return { ...query, index };

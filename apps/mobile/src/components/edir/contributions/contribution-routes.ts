@@ -19,3 +19,9 @@ export const openReviewPaymentRequest = (requestId: string) =>
 
 export const openPenalizeMembers = (periodId: string) =>
   push("/edir/contributions/penalize", { periodId });
+
+export const openPenaltyFeeCategory = (categoryId: string) =>
+  push("/edir/contributions/penalty/[categoryId]", { categoryId });
+
+export const openAddPenaltyFee = () =>
+  push("/edir/contributions/add-penalty-fee", {});

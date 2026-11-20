@@ -19,11 +19,12 @@ import {
   formatDate,
   formatEtb,
   intervalName,
+  obligationTypeName,
   paymentMethodLabel,
   paymentStatusFor,
 } from "./types";
 
-// One member's contribution: amounts, pending request and payment history.
+// One member's contribution or Penalty Fee: amounts, pending request and payment history.
 export function ObligationDetailScreen({
   context,
   obligationId,
@@ -48,6 +49,7 @@ export function ObligationDetailScreen({
   const pendingRequest = pending.get(obligation.obligationId)?.[0] ?? null;
   const outstanding = Number(obligation.outstandingAmount);
   const canRecord = context.actions.recordContributions === true;
+  const isContribution = obligation.type === "REGULAR_CONTRIBUTION";
   const interval = intervalName(
     obligation.scheduleInterval ?? null,
     obligation.scheduleCustomIntervalDays,
@@ -81,10 +83,24 @@ export function ObligationDetailScreen({
           </View>
           <PaymentStatusBadge status={status} />
         </View>
-        <InfoRow
-          label="Contribution"
-          value={interval ? `${interval} contribution` : "Regular contribution"}
-        />
+        {isContribution ? (
+          <InfoRow
+            label="Contribution"
+            value={interval ? `${interval} contribution` : "Regular contribution"}
+          />
+        ) : (
+          <>
+            <InfoRow
+              label="Penalty Fee type"
+              value={obligationTypeName(
+                obligation.type,
+                obligation.reason,
+                context.contributions.index.customObligationAmounts,
+              )}
+            />
+            <InfoRow label="Reason" value={obligation.reason || "-"} />
+          </>
+        )}
         {obligation.periodStart && obligation.periodEnd ? (
           <InfoRow
             label="Period"

@@ -73,9 +73,15 @@ export type ContributionsPage = {
   members: ContributionMember[];
   obligations: Obligation[];
   paymentRequests?: PaymentRequest[];
-  amountSettings?: { penaltyAmounts?: Record<string, string> };
+  amountSettings?: {
+    obligationAmounts?: Record<string, string>;
+    penaltyAmounts?: Record<string, string>;
+    customObligationAmounts?: CustomObligationAmount[];
+  };
   generatedCount?: number;
 };
+
+export type CustomObligationAmount = { id: string; name: string; amount: string };
 
 export type PaymentStatus = "PENDING" | "PAID" | "PARTIAL" | "UNPAID";
 
@@ -299,4 +305,107 @@ export function localDate(date = new Date()) {
 
 export function localTime(date = new Date()) {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/* ── Penalty fees (one-time obligations) ───────────────────── */
+
+export const obligationTypeLabels: Record<string, string> = {
+  REGULAR_CONTRIBUTION: "Regular contribution",
+  PENALTY: "Penalty Fee",
+  ACCIDENT: "Accident-related",
+  DONATION: "Donation",
+  EVENT: "Event",
+  OTHER: "Other",
+};
+
+export const penaltyFeeTypeOptions = [
+  { value: "PENALTY", label: "Penalty Fee" },
+  { value: "ACCIDENT", label: "Accident-related cost" },
+  { value: "DONATION", label: "Donation" },
+  { value: "EVENT", label: "Event" },
+  { value: "OTHER", label: "Other fee" },
+] as const;
+
+export type PenaltyFeeType = (typeof penaltyFeeTypeOptions)[number]["value"];
+
+// Custom obligation types are stored as type OTHER with a "<name>: " reason prefix.
+export function customTypeFor(
+  reason: string | null,
+  customs: CustomObligationAmount[] = [],
+) {
+  return customs.find((item) => reason?.startsWith(`${item.name}: `));
+}
+
+export function obligationTypeName(
+  type: string,
+  reason: string | null,
+  customs: CustomObligationAmount[] = [],
+) {
+  return customTypeFor(reason, customs)?.name ?? obligationTypeLabels[type] ?? type;
+}
+
+export type PenaltyFeeCategory = {
+  id: string;
+  type: string;
+  reason: string | null;
+  createdAt: string;
+  dueDate: string;
+  amount: string;
+  members: Obligation[];
+};
+
+// One-time obligations grouped by the batch they were recorded in, newest first.
+export function penaltyFeeCategories(obligations: Obligation[]) {
+  const categories = new Map<string, PenaltyFeeCategory>();
+  for (const item of obligations) {
+    if (item.type === "REGULAR_CONTRIBUTION") continue;
+    // Older records predate batch ids; rows created together share these
+    // fields and their transaction timestamp, so group them the same way.
+    let id = item.batchId ?? item.obligationId;
+    if (!item.batchId && item.createdAt) {
+      const createdAt = new Date(item.createdAt);
+      createdAt.setUTCMilliseconds(0);
+      id = `legacy-${[item.type, item.reason ?? "", item.dueDate, item.amount, createdAt.toISOString()].join("|")}`;
+    }
+    const category = categories.get(id) ?? {
+      id,
+      type: item.type,
+      reason: item.reason,
+      createdAt: item.createdAt ?? item.dueDate,
+      dueDate: item.dueDate,
+      amount: item.amount,
+      members: [],
+    };
+    category.members.push(item);
+    categories.set(id, category);
+  }
+  return [...categories.values()]
+    .map((category) => ({
+      ...category,
+      members: [...category.members].sort((left, right) =>
+        left.memberNumber.localeCompare(right.memberNumber, undefined, {
+          numeric: true,
+        }),
+      ),
+    }))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}
+
+export function categoryTotals(
+  category: PenaltyFeeCategory,
+  pending: Map<string, PaymentRequest[]>,
+) {
+  return {
+    collected: category.members.reduce(
+      (total, item) => total + Number(item.allocatedAmount || 0),
+      0,
+    ),
+    expected: category.members.reduce(
+      (total, item) => total + Number(item.amount || 0),
+      0,
+    ),
+    paidCount: category.members.filter(
+      (item) => paymentStatusFor(item, pending) === "PAID",
+    ).length,
+  };
 }

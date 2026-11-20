@@ -26,7 +26,7 @@ export function MemberContributionRow({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`View ${obligation.memberName} contribution details`}
+      accessibilityLabel={`View ${obligation.memberName} payment details`}
       onPress={onPress}
       style={[
         styles.row,

@@ -90,6 +90,7 @@ export function RecordPaymentForm({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const outstanding = Number(obligation.outstandingAmount);
+  const isContribution = obligation.type === "REGULAR_CONTRIBUTION";
 
   const fields: FieldConfig<PaymentValues>[] = [
     {
@@ -164,7 +165,12 @@ export function RecordPaymentForm({
     setSaving(true);
     try {
       await recordContributionPayment(scope, parsed.data);
-      Toast.show({ type: "success", text1: "Contribution payment recorded." });
+      Toast.show({
+        type: "success",
+        text1: isContribution
+          ? "Contribution payment recorded."
+          : "Penalty Fee payment recorded.",
+      });
       await onDone();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -204,7 +210,7 @@ export function RecordPaymentForm({
           }}
         >
           <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            Outstanding contribution
+            {isContribution ? "Outstanding contribution" : "Outstanding Penalty Fee"}
           </Text>
           <Text
             disableTranslation

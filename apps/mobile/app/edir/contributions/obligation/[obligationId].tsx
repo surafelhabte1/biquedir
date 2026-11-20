@@ -5,7 +5,7 @@ import { useLocalSearchParams } from "expo-router";
 export default function EdirContributionObligationRoute() {
   const { obligationId } = useLocalSearchParams<{ obligationId: string }>();
   return (
-    <ContributionRouteShell title="Contribution details">
+    <ContributionRouteShell title="Payment details">
       {(context) => (
         <ObligationDetailScreen context={context} obligationId={obligationId ?? ""} />
       )}
