@@ -1,0 +1,116 @@
+import { PhoneNumberInput, TextInput, textInputMode } from "@/src/components/ui/text-inputs";
+import { StaticSelect } from "@/src/components/common/static-select";
+import type { FieldConfig } from "@/src/components/forms/form-wrapper";
+import type { FieldValues } from "react-hook-form";
+import { z } from "zod";
+import {
+  identifierOptions,
+  positionCountOf,
+  remainingParts,
+  roleOptions,
+  type SavingPlan,
+} from "./types";
+
+const localPhone = z.string().trim().regex(/^[79]\d{8}$/, "Enter a valid Ethiopian phone number.");
+const optionalLocalPhone = z.union([z.literal(""), localPhone]);
+
+export const profileShape = {
+  name: z.string().trim().min(2, "Enter the member's full name.").max(200),
+  phone: localPhone,
+  alternatePhone: optionalLocalPhone,
+  identityType: z.string(),
+  identityValue: z.string().trim().max(200),
+  role: z.string().min(1),
+};
+
+/** The identifier type and its value go together, or neither is given. */
+export function checkIdentity(
+  values: { identityType: string; identityValue: string },
+  context: z.RefinementCtx,
+) {
+  if (Boolean(values.identityType) !== Boolean(values.identityValue.trim())) {
+    context.addIssue({
+      code: "custom",
+      path: ["identityValue"],
+      message: "Give both the identifier type and its value, or neither.",
+    });
+  }
+}
+
+export function savingPlanSchema(mode: "add" | "edit") {
+  return z.custom<SavingPlan>().superRefine((plan, context) => {
+    const fail = (message: string) => context.addIssue({ code: "custom", message });
+    if (!plan) return fail("Choose how this member saves.");
+    if (plan.choice === "custom") {
+      const count = Number(plan.count);
+      if (!Number.isInteger(count) || count < 1 || count > 20) {
+        return fail("Enter between 1 and 20 full savings.");
+      }
+    }
+    if (plan.choice === "shared") {
+      const holder = Number(plan.holderShare);
+      if (!(holder > 0 && holder <= 1)) return fail("This member's share must be above 0 and at most 1.");
+      if (plan.shareHolders.some((row) => row.name.trim().length < 2)) {
+        return fail("Give each share holder a name (at least 2 characters).");
+      }
+      if (plan.shareHolders.some((row) => !(Number(row.share) > 0))) {
+        return fail("Give each share holder a share above 0.");
+      }
+      if (remainingParts(plan) !== 0) return fail("The shares must add up to one full saving.");
+    }
+    if (mode === "add") {
+      const needed = positionCountOf(plan);
+      if (plan.positions.length !== needed) {
+        return fail(needed === 1 ? "Choose a position for this member." : `Choose ${needed} positions for this member.`);
+      }
+    }
+  });
+}
+
+type ProfileFieldValues = FieldValues & {
+  name: string;
+  phone: string;
+  alternatePhone: string;
+  identityType: string;
+  identityValue: string;
+  role: string;
+};
+
+/** Name, phones and identifier: entered only for a brand-new person. */
+export function personFields<T extends ProfileFieldValues>(): FieldConfig<T>[] {
+  return [
+    {
+      name: "name" as FieldConfig<T>["name"],
+      element: TextInput,
+      props: { label: "Full name", mode: textInputMode.OUTLINE, maxLength: 200, placeholder: "Dawit Bekele Tadesse" },
+    },
+    {
+      name: "phone" as FieldConfig<T>["name"],
+      element: PhoneNumberInput,
+      props: { label: "Phone number", mode: textInputMode.OUTLINE },
+    },
+    {
+      name: "alternatePhone" as FieldConfig<T>["name"],
+      element: PhoneNumberInput,
+      props: { label: "Additional phone number (optional)", mode: textInputMode.OUTLINE },
+    },
+    {
+      name: "identityType" as FieldConfig<T>["name"],
+      element: StaticSelect,
+      props: { label: "Identifier type (optional)", placeholder: "None", options: identifierOptions },
+    },
+    {
+      name: "identityValue" as FieldConfig<T>["name"],
+      element: TextInput,
+      props: { label: "Identifier value (optional)", mode: textInputMode.OUTLINE, maxLength: 200 },
+    },
+  ];
+}
+
+export function roleField<T extends ProfileFieldValues>(): FieldConfig<T> {
+  return {
+    name: "role" as FieldConfig<T>["name"],
+    element: StaticSelect,
+    props: { label: "Role (tenant role for this member)", placeholder: "Select a role", options: roleOptions },
+  };
+}
