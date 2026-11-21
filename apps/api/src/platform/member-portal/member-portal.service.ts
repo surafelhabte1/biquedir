@@ -402,6 +402,24 @@ export class MemberPortalService {
         const penaltyCharged = new Prisma.Decimal(penaltyTotals[0]?.charged ?? 0);
         const penaltyPaid = new Prisma.Decimal(penaltyTotals[0]?.paid ?? 0);
 
+        // The additional expense charged to this position, net of anything already paid.
+        const additionalTotals = await tx.$queryRaw<Array<{ charged: string; paid: string }>>`
+          SELECT COALESCE(sum(ac.amount), 0)::text AS charged,
+            COALESCE(sum(paid.total), 0)::text AS paid
+          FROM equb.additional_contribution ac
+          LEFT JOIN LATERAL (
+            SELECT sum(a.allocated_amount) AS total
+            FROM finance.payment_allocation a
+            JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+            WHERE a.tenant_id = ac.tenant_id AND a.obligation_identity_id = ac.obligation_identity_id
+              AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+          ) paid ON true
+          WHERE ac.tenant_id = ${tenantId}::uuid
+            AND ac.cycle_participation_id = ${participation.cycleParticipationId}::uuid
+            AND ac.status <> 'VOID'`;
+        const additionalCharged = new Prisma.Decimal(additionalTotals[0]?.charged ?? 0);
+        const additionalPaid = new Prisma.Decimal(additionalTotals[0]?.paid ?? 0);
+
         const expected = rounds.reduce((total, row) => total.plus(row.expectedAmount), new Prisma.Decimal(0));
         const paid = rounds.reduce((total, row) => total.plus(row.paidAmount), new Prisma.Decimal(0));
         cycles.push({
@@ -422,6 +440,9 @@ export class MemberPortalService {
           penaltyChargedAmount: penaltyCharged.toString(),
           penaltyPaidAmount: penaltyPaid.toString(),
           penaltyOutstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), penaltyCharged.minus(penaltyPaid)).toString(),
+          additionalChargedAmount: additionalCharged.toString(),
+          additionalPaidAmount: additionalPaid.toString(),
+          additionalOutstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), additionalCharged.minus(additionalPaid)).toString(),
           rounds,
           requests: requests.map((row) => ({
             requestId: row.requestId,
@@ -454,7 +475,7 @@ export class MemberPortalService {
     const value = parsed.data;
     return withTenantTransaction(tenantId, async (tx) => {
       // Reachable either as the position holder or as someone holding a share of it.
-      const participation = await tx.equbCycleParticipation.findFirst({
+      const participations = await tx.equbCycleParticipation.findMany({
         where: {
           tenantId,
           equbCycleId: value.cycleId,
@@ -468,20 +489,23 @@ export class MemberPortalService {
             },
           ],
         },
+        orderBy: { participationNo: "asc" },
         select: { cycleParticipationId: true, equbCycleRef: { select: { lifecycleStatus: true, equbWorkspaceId: true } } },
       });
+      const participation = participations[0];
       if (!participation) throw new ForbiddenException();
       if (!["READY", "ACTIVE"].includes(participation.equbCycleRef.lifecycleStatus))
         throw new ConflictException("This cycle is not accepting savings right now.");
+      const participationIds = participations.map((row) => row.cycleParticipationId);
 
       const obligationIds = value.allocations.map((entry) => entry.obligationId);
-      // An allocation target is either a saving round or a penalty, so a member can
-      // report both on one payment, exactly as an officer records them together.
-      const [roundRows, penaltyRows] = await Promise.all([
+      // An allocation target is a saving round, its additional expense, or a penalty, so a member
+      // can report them on one payment, exactly as an officer records them together.
+      const [roundRows, penaltyRows, additionalRows] = await Promise.all([
         tx.equbContributionScheduleItem.findMany({
           where: {
             tenantId, equbCycleId: value.cycleId,
-            cycleParticipationId: participation.cycleParticipationId,
+            cycleParticipationId: { in: participationIds },
             equbObligationId: { in: obligationIds },
             status: { notIn: ["CANCELLED", "VOID"] },
           },
@@ -490,15 +514,25 @@ export class MemberPortalService {
         tx.equbSavingPenalty.findMany({
           where: {
             tenantId, equbCycleId: value.cycleId,
-            cycleParticipationId: participation.cycleParticipationId,
+            cycleParticipationId: { in: participationIds },
             savingPenaltyId: { in: obligationIds },
             status: { notIn: ["WAIVED"] },
           },
           select: { savingPenaltyId: true, obligationIdentityId: true, amount: true, roundRef: { select: { dueSessionNo: true } } },
         }),
+        tx.equbAdditionalContribution.findMany({
+          where: {
+            tenantId, equbCycleId: value.cycleId,
+            cycleParticipationId: { in: participationIds },
+            additionalContributionId: { in: obligationIds },
+            status: { notIn: ["VOID"] },
+          },
+          select: { additionalContributionId: true, obligationIdentityId: true, amount: true, roundRef: { select: { dueSessionNo: true } } },
+        }),
       ]);
       const obligations = [
         ...roundRows.map((row) => ({ kind: "ROUND" as const, targetId: row.equbObligationId, obligationIdentityId: row.obligationIdentityId, amount: row.amount, roundNo: row.dueSessionNo })),
+        ...additionalRows.map((row) => ({ kind: "ADDITIONAL" as const, targetId: row.additionalContributionId, obligationIdentityId: row.obligationIdentityId, amount: row.amount, roundNo: row.roundRef?.dueSessionNo ?? null })),
         ...penaltyRows.map((row) => ({ kind: "PENALTY" as const, targetId: row.savingPenaltyId, obligationIdentityId: row.obligationIdentityId, amount: row.amount, roundNo: row.roundRef?.dueSessionNo ?? null })),
       ];
       if (obligations.length !== obligationIds.length)
@@ -506,7 +540,7 @@ export class MemberPortalService {
 
       // Count money already recorded and already pending, so a member cannot double-submit.
       const pending = await tx.equbSavingPaymentRequest.findMany({
-        where: { tenantId, cycleParticipationId: participation.cycleParticipationId, status: "PENDING" },
+        where: { tenantId, cycleParticipationId: { in: participationIds }, status: "PENDING" },
         select: { allocationsJson: true },
       });
       const pendingByObligation = new Map<string, Prisma.Decimal>();
@@ -533,7 +567,9 @@ export class MemberPortalService {
       let total = new Prisma.Decimal(0);
       const allocations = value.allocations.map((allocation) => {
         const obligation = obligations.find((row) => row.targetId === allocation.obligationId)!;
-        const label = obligation.kind === "PENALTY" ? "This penalty" : `Round ${obligation.roundNo ?? "?"}`;
+        const label = obligation.kind === "PENALTY" ? "This penalty"
+          : obligation.kind === "ADDITIONAL" ? `The additional expense for round ${obligation.roundNo ?? "?"}`
+          : `Round ${obligation.roundNo ?? "?"}`;
         const amount = new Prisma.Decimal(allocation.amount);
         const remaining = new Prisma.Decimal(obligation.amount)
           .minus(recordedByIdentity.get(obligation.obligationIdentityId) ?? 0)

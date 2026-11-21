@@ -2,19 +2,23 @@ import { productPath } from "../../lib/workspace";
 import { equbPath } from "../equb/presentation";
 import type { NavigationItem } from "../shell/navigation";
 
-export function memberNavigation(tenantId: string, product: "EDIR" | "EQUB", workspaceId?: string, cycleId?: string): NavigationItem[] {
+export function memberNavigation(tenantId: string, product: "EDIR" | "EQUB", workspaceId?: string, cycleId?: string, viewingFinishedCycle = false): NavigationItem[] {
   // EQUB members use the same cycle-scoped views as officers (read-only, limited to their position).
   if (product === "EQUB") {
-    // Overview is the member's own landing; the rest reuse the officer cycle views.
+    // Overview is the member's own landing, scoped to the cycle in context so every tab
+    // (Overview, Collections, Draw) follows the same selected cycle; the rest reuse the
+    // officer cycle views.
     const items: NavigationItem[] = [
-      { label: "Overview", href: productPath(tenantId, "EQUB"), icon: "dashboard", group: "Operations" },
+      { label: "Overview", href: equbPath(tenantId, "overview", workspaceId, cycleId), icon: "dashboard", group: "Operations" },
     ];
     if (cycleId) {
       items.push({ label: "Collections", href: equbPath(tenantId, "savings", workspaceId, cycleId), icon: "payments", group: "Operations" });
       items.push({ label: "Draw", href: equbPath(tenantId, "draw", workspaceId, cycleId), icon: "calendar", group: "Operations" });
     }
-    // History sits last, like the officer menu.
-    items.push({ label: "History", href: equbPath(tenantId, "cycles", workspaceId), icon: "calendar", group: "Operations" });
+    // History sits last, like the officer menu. The "open the active EQUB" banner on that page
+    // only shows when arriving from a finished cycle, so carry the marker through, and keep the
+    // finished cycle in view out of the history cards.
+    items.push({ label: "History", href: equbPath(tenantId, "cycles", workspaceId, undefined, viewingFinishedCycle ? "finished" : undefined, viewingFinishedCycle ? cycleId : undefined), icon: "calendar", group: "Operations" });
     return items;
   }
   const items: NavigationItem[] = [{ label: "My overview", href: productPath(tenantId, product), icon: "dashboard" }];

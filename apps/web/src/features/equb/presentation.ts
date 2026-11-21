@@ -6,11 +6,14 @@ export function equbCycleDate(createdAt?: string) {
   return createdAt ? formatDate(createdAt) : "Date unavailable";
 }
 
-export function equbPath(tenantId: string, view: EqubView = "overview", workspaceId?: string, cycleId?: string, cycleStatus?: "active" | "finished") {
+export function equbPath(tenantId: string, view: EqubView = "overview", workspaceId?: string, cycleId?: string, cycleStatus?: "active" | "finished", hideCycleId?: string) {
   const query = new URLSearchParams();
   if (workspaceId) query.set("equb", workspaceId);
   if (cycleId) query.set("cycle", cycleId);
   if (view === "cycles" && cycleStatus === "finished") query.set("cycleStatus", "finished");
+  // On the bare history list, carry the cycle the operator came from so it can be kept out
+  // of the cards — it is the one they are already viewing.
+  if (view === "cycles" && !cycleId && hideCycleId) query.set("hideCycle", hideCycleId);
   return `/workspace/${encodeURIComponent(tenantId)}/equb${view === "overview" ? "" : `/${view}`}${query.size ? `?${query}` : ""}`;
 }
 const finishedCycleStatuses = new Set(["COMPLETED", "CLOSED", "FINISHED", "CANCELLED", "ARCHIVED"]);
