@@ -15,6 +15,15 @@ import { equbRequest } from "./request";
 
 const ROUNDS_PER_PAGE = 5;
 
+// The penalty kinds configured on the setup page (equb-settings "Penalty amounts").
+const PENALTY_LABELS: Record<string, string> = {
+  LATE_PAYMENT: "Late payment",
+  MISSED_ROUND: "Missed round",
+  PARTIAL_PAYMENT: "Partial payment",
+  ABSENCE: "Absence from draw",
+  OTHER: "Other",
+};
+
 /**
  * Three states a collector acts on: settled, still owed, or reported by the member
  * and waiting on a decision. Part payment and a missed round are both still owed,
@@ -22,18 +31,26 @@ const ROUNDS_PER_PAGE = 5;
  */
 function memberStatus(member: EqubRoundMemberRow) {
   if (member.hasPendingRequest) return { status: "IN_REVIEW", note: undefined as string | undefined };
+  if (Number(member.penaltyOutstanding) > 0
+    && Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0) <= 0) {
+    return { status: "UNPAID", note: "penalty due" };
+  }
   if (member.status === "PAID") return { status: "PAID", note: undefined };
   if (member.status === "MISSED") return { status: "UNPAID", note: undefined };
   if (member.status === "PARTIALLY_PAID") return { status: "UNPAID", note: "part paid" };
   return { status: "UNPAID", note: undefined };
 }
 
-type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow };
+type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?: boolean };
+type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
 
-export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cycleId }: {
-  path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
+export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId }: {
+  path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
 }) {
   const [data, setData] = useState<EqubCollectionRounds>();
+  // Penalty amounts configured on the setup page (Late payment, Missed round, …), so the
+  // collector picks a configured penalty instead of typing an amount from scratch.
+  const [penaltyAmounts, setPenaltyAmounts] = useState<Record<string, string>>();
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [target, setTarget] = useState<Target>();
   const [roundToRemove, setRoundToRemove] = useState<number | null>(null);
@@ -61,6 +78,15 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
     setOpen(prev => prev.size ? prev : new Set(next.rounds.filter(r => r.isCurrent).map(r => r.roundNo)));
   }
   useEffect(() => { void run(() => load()); }, [path]);
+  // Load the configured penalty amounts once (workspace-level, independent of the cycle).
+  useEffect(() => {
+    if (!workspaceId) return;
+    let active = true;
+    equbRequest<{ penaltyAmounts?: Record<string, string> }>(
+      `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/financial-amount-settings`,
+    ).then(res => { if (active) setPenaltyAmounts(res.penaltyAmounts ?? {}); }).catch(() => { /* leave penalties to custom entry */ });
+    return () => { active = false; };
+  }, [tenantId, workspaceId]);
 
   function money(value?: string, currency = data?.currency ?? "ETB") {
     return new Intl.NumberFormat("en-ET", { style: "currency", currency, maximumFractionDigits: 0 })
@@ -215,7 +241,16 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                       <th scope="col">Action</th>
                     </tr></thead>
                     <tbody>
-                      {filtered.map(member => (
+                      {filtered.map(member => {
+                        // Expected / Paid / Remaining add the saving, the additional saving, and any penalty.
+                        const rowExpected = Number(member.expectedAmount) + Number(member.additionalExpectedAmount || 0) + Number(member.penaltyChargedAmount || 0);
+                        const rowPaid = Number(member.paidAmount) + Number(member.additionalPaidAmount || 0) + Number(member.penaltyPaidAmount || 0);
+                        const rowOutstanding = Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0) + Number(member.penaltyOutstanding || 0);
+                        // When the saving (and additional) is settled but a penalty is still due, the
+                        // action is specifically to pay that penalty.
+                        const rowSavingDue = Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0);
+                        const rowPenaltyDue = Number(member.penaltyOutstanding || 0);
+                        return (
                         <tr key={member.userId}>
                           {!isMemberView && <td>
                             {member.personName ?? "Name unavailable"}
@@ -224,9 +259,9 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                             )}
                           </td>}
                           <td>{member.positions.join(", ")}</td>
-                          <td>{money(member.expectedAmount, member.currency)}</td>
-                          <td>{money(member.paidAmount, member.currency)}</td>
-                          <td>{Number(member.outstandingAmount) > 0 ? money(member.outstandingAmount, member.currency) : "—"}</td>
+                          <td>{money(String(rowExpected), member.currency)}</td>
+                          <td>{money(String(rowPaid), member.currency)}</td>
+                          <td>{rowOutstanding > 0 ? money(String(rowOutstanding), member.currency) : "—"}</td>
                           <td>
                             {(() => {
                               const state = memberStatus(member);
@@ -239,18 +274,21 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                             })()}
                           </td>
                           <td>
-                            {canRecord && <Button type="button" variant="secondary" onClick={() => setTarget({ round, member })}>
+                            {canRecord && <Button type="button" variant="secondary" onClick={() => setTarget({ round, member, startPayment: !member.hasPendingRequest && rowSavingDue <= 0 && rowPenaltyDue > 0 })}>
                               {member.hasPendingRequest ? "Review"
-                                : Number(member.outstandingAmount) > 0 ? "Record payment" : "Open"}
+                                : rowSavingDue > 0 ? "Record payment"
+                                : rowPenaltyDue > 0 ? "Pay penalty" : "Open"}
                             </Button>}
                             {!canRecord && memberUserId && member.userId === memberUserId && (
-                              <Button type="button" variant="secondary" onClick={() => setTarget({ round, member })}>
-                                {Number(member.outstandingAmount) > 0 && !member.hasPendingRequest ? "Report payment" : "View"}
+                              <Button type="button" variant="secondary" onClick={() => setTarget({ round, member, startPayment: !member.hasPendingRequest && rowSavingDue <= 0 && rowPenaltyDue > 0 })}>
+                                {member.hasPendingRequest ? "View"
+                                  : rowSavingDue > 0 ? "Report payment"
+                                  : rowPenaltyDue > 0 ? "Pay penalty" : "View"}
                               </Button>
                             )}
                           </td>
                         </tr>
-                      ))}
+                      );})}
                     </tbody>
                   </DataTable>}
                 </>;
@@ -277,9 +315,11 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
     />}
 
     {target && data && <RoundMemberDialog
+      key={`${target.round.roundNo}:${target.member.userId}`}
       path={path} tenantId={tenantId} canRecord={canRecord} memberUserId={memberUserId} cycleId={cycleId}
       rounds={data.rounds} round={target.round} member={target.member}
-      methods={data.paymentMethods} currency={data.currency}
+      methods={data.paymentMethods} currency={data.currency} penaltyAmounts={penaltyAmounts}
+      startPayment={target.startPayment}
       onClose={() => setTarget(undefined)}
       onSaved={message => { setSuccess(message); setTarget(undefined); void run(() => load()); }}
     />}
@@ -327,18 +367,24 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
  * One member's money for one round. Records against every position they hold in the
  * round, and can spread a payment into later rounds for someone paying ahead.
  */
-function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, methods, currency, onClose, onSaved }: {
+function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, methods, currency, penaltyAmounts, startPayment, onClose, onSaved }: {
   path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
   rounds: EqubRoundGroup[]; round: EqubRoundGroup; member: EqubRoundMemberRow;
-  methods: string[]; currency: string;
+  methods: string[]; currency: string; penaltyAmounts?: Record<string, string>; startPayment?: boolean;
   onClose: () => void; onSaved: (message: string) => void;
 }) {
   const isMemberSelf = !!memberUserId && member.userId === memberUserId && !canRecord;
   const [details, setDetails] = useState<EqubCollectionCellDetail[]>();
-  const [action, setAction] = useState<"none" | "record" | "penalty">("none");
-  const [method, setMethod] = useState("CASH");
+  const [action, setAction] = useState<"none" | "record" | "penalty">(startPayment ? "record" : "none");
+  // The chosen penalty from the setup catalog (its key), or "custom" to type an amount.
+  const [penaltySel, setPenaltySel] = useState<string>("");
+  const defaultMethod = methods.find(value => paymentMethodOptions.some(option => option.value === value)) ?? "CASH";
+  const [method, setMethod] = useState(defaultMethod);
   const [evidenceFileId, setEvidenceFileId] = useState<string>();
-  const [roundAmount, setRoundAmount] = useState(member.outstandingAmount);
+  // One combined amount for the round: it covers the saving first, then the additional saving.
+  const [roundAmount, setRoundAmount] = useState(
+    String(Number(member.outstandingAmount || 0) + Number(member.additionalOutstandingAmount || 0)),
+  );
   const [ahead, setAhead] = useState<Record<string, string>>({});
   const [payPenalties, setPayPenalties] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -351,6 +397,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const [confirmationNote, setConfirmationNote] = useState("");
   const [confirmationError, setConfirmationError] = useState("");
   const lock = useRef(false);
+  const penaltiesDefaulted = useRef(false);
 
   useEffect(() => {
     void (async () => {
@@ -379,10 +426,36 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   }
 
   const penalties = [...new Map((details ?? []).flatMap(d => d.penalties).map(p => [p.savingPenaltyId, p])).values()];
-  const payments = [...new Map((details ?? []).flatMap(d => d.payments).map(p => [p.paymentId, p])).values()];
+  const paymentMap = new Map<string, PaymentDetailRow>();
+  for (const detail of details ?? []) for (const payment of detail.payments) {
+    const key = `${payment.paymentId}:${payment.source ?? "SAVING"}`;
+    const existing = paymentMap.get(key);
+    if (existing) {
+      existing.amount = (Number(existing.amount) + Number(payment.amount)).toFixed(4);
+      if (!existing.positions.includes(detail.participationNo)) existing.positions.push(detail.participationNo);
+    } else {
+      paymentMap.set(key, { ...payment, positions: [detail.participationNo] });
+    }
+  }
+  const payments = [...paymentMap.values()].map(payment => ({
+    ...payment,
+    positions: payment.positions.sort((a, b) => a - b),
+  }));
+  const configuredMethods = methods.length
+    ? paymentMethodOptions.filter(option => methods.includes(option.value))
+    : [];
+  const availableMethods = configuredMethods.length ? configuredMethods : paymentMethodOptions;
   const requests = (details ?? []).flatMap(d => d.pendingRequests);
+  const pendingPenaltyIds = new Set(requests
+    .filter(request => request.status === "PENDING")
+    .flatMap(request => request.allocations.map(allocation => allocation.obligationId)));
   const unpaidPenalties = penalties.filter(p => Number(p.outstandingAmount) > 0);
-  const suggested = details?.[0]?.suggestedPenalty;
+  // Penalties configured on the setup page that have an amount set, offered in the dropdown.
+  const configuredPenalties = Object.entries(penaltyAmounts ?? {})
+    .filter(([, amount]) => amount && Number(amount) > 0)
+    .map(([key, amount]) => ({ key, amount, label: PENALTY_LABELS[key] ?? key }));
+  // Default to the first configured penalty; fall back to a custom amount when none is set.
+  const penaltyChoice = penaltySel || configuredPenalties[0]?.key || "custom";
 
   /** Later rounds this member still owes, for someone paying before they travel. */
   const laterRounds = rounds
@@ -396,7 +469,35 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     const p = unpaidPenalties.find(x => x.savingPenaltyId === id);
     return sum + (p ? Number(p.outstandingAmount) : 0);
   }, 0);
-  const grandTotal = (Number(roundAmount) || 0) + aheadTotal + penaltyTotal;
+  // The additional expense ("additional saving") for this round is settled with the saving.
+  const additionalItems = (details ?? []).filter(d => d.additionalId && Number(d.additionalOutstanding) > 0);
+  const additionalCharged = (details ?? []).reduce((sum, d) => sum + Number(d.additionalAmount || 0), 0);
+  const additionalOutstanding = additionalItems.reduce((sum, d) => sum + Number(d.additionalOutstanding || 0), 0);
+  const additionalPaidSoFar = Math.max(0, additionalCharged - additionalOutstanding);
+  // Penalty totals for this round (waived penalties excluded), shown only when penalties exist.
+  const activePenalties = penalties.filter(p => p.status !== "WAIVED");
+  const penaltyChargedTotal = activePenalties.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const penaltyPaidTotal = activePenalties.reduce((sum, p) => sum + Number(p.paidAmount || 0), 0);
+  const penaltyOutstandingTotal = activePenalties.reduce((sum, p) => sum + Number(p.outstandingAmount || 0), 0);
+
+  // Outstanding penalties are selected to pay by default once the record loads; the collector can
+  // still uncheck any of them before recording.
+  useEffect(() => {
+    if (details && !penaltiesDefaulted.current) {
+      penaltiesDefaulted.current = true;
+      setPayPenalties(unpaidPenalties.map(p => p.savingPenaltyId));
+    }
+  }, [details, unpaidPenalties]);
+  // The single amount fills the saving first, then the additional saving. When no additional is
+  // configured, additionalOutstanding is 0 and the amount is simply the saving.
+  const savingOutstandingNow = Number(member.outstandingAmount) || 0;
+  // What is still owed on the saving + additional for this round. When it is 0, the amount input is
+  // hidden (it would only read 0) so a penalty can be settled on its own.
+  const roundDue = savingOutstandingNow + additionalOutstanding;
+  const enteredNow = Number(roundAmount) || 0;
+  const savingPart = Math.min(enteredNow, savingOutstandingNow) + aheadTotal;
+  const additionalPart = Math.max(0, Math.min(enteredNow - savingOutstandingNow, additionalOutstanding));
+  const grandTotal = savingPart + additionalPart + penaltyTotal;
 
   /** Fills each obligation up to its outstanding, in order, until the amount runs out. */
   function spread(obligationIds: string[], outstandingByObligation: Map<string, number>, amount: number) {
@@ -422,10 +523,13 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       return;
     }
 
-    const outstanding = new Map<string, number>();
-    for (const detail of details ?? []) outstanding.set(detail.obligationId, Number(detail.outstandingAmount));
-    const planned = spread(member.obligationIds, outstanding, thisRound);
-    if (planned.leftover > 0) { setError("That is more than this round still owes."); return; }
+    // One amount fills the saving obligations first, then the additional-saving ones.
+    const combinedRoom = new Map<string, number>();
+    for (const detail of details ?? []) combinedRoom.set(detail.obligationId, Number(detail.outstandingAmount));
+    for (const d of additionalItems) combinedRoom.set(d.additionalId!, Number(d.additionalOutstanding));
+    const combinedIds = [...member.obligationIds, ...additionalItems.map(d => d.additionalId!)];
+    const planned = spread(combinedIds, combinedRoom, thisRound);
+    if (planned.leftover > 0) { setError("That is more than this round and its additional saving still owe."); return; }
 
     const allocations = [...planned.allocations];
     // Anything selected for later rounds rides on the same payment.
@@ -467,10 +571,13 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       setError("Enter the amount you paid, or select a penalty to settle.");
       return;
     }
-    const outstanding = new Map<string, number>();
-    for (const detail of details ?? []) outstanding.set(detail.obligationId, Number(detail.outstandingAmount));
-    const planned = spread(member.obligationIds, outstanding, thisRound);
-    if (planned.leftover > 0) { setError("That is more than this round still owes."); return; }
+    // One amount fills the saving obligations first, then the additional-saving ones.
+    const combinedRoom = new Map<string, number>();
+    for (const detail of details ?? []) combinedRoom.set(detail.obligationId, Number(detail.outstandingAmount));
+    for (const d of additionalItems) combinedRoom.set(d.additionalId!, Number(d.additionalOutstanding));
+    const combinedIds = [...member.obligationIds, ...additionalItems.map(d => d.additionalId!)];
+    const planned = spread(combinedIds, combinedRoom, thisRound);
+    if (planned.leftover > 0) { setError("That is more than this round and its additional saving still owe."); return; }
     const allocations = [...planned.allocations];
     // Later rounds this member chose to pay ahead on, on the same report.
     for (const entry of laterRounds) {
@@ -514,13 +621,17 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   async function addPenalty(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const amount = String(data.get("amount") ?? "").trim();
-    const reason = String(data.get("reason") ?? "").trim();
+    // A configured penalty supplies its own amount and a default reason (its name); "custom"
+    // takes a typed amount. The reason stays editable so an officer can add detail.
+    const chosen = configuredPenalties.find(p => p.key === penaltyChoice);
+    const amount = chosen ? chosen.amount : String(data.get("amount") ?? "").trim();
+    const reason = String(data.get("reason") ?? "").trim() || chosen?.label || "";
+    if (!amount || Number(amount) <= 0) { setError("Enter the penalty amount."); return; }
     if (!reason) { setError("Give a reason for the penalty."); return; }
     await run(async () => {
-      await equbRequest(`${path}/penalties`, {
-        cycleParticipationId: member.cycleParticipationIds[0],
-        ...(amount ? { amount } : {}), reason,
+      // Tie the penalty to this round's obligation so it shows against the right round in the grid.
+      await equbRequest(`${path}/obligations/${encodeURIComponent(member.obligationIds[0]!)}/penalties`, {
+        amount, reason,
       });
       onSaved("Penalty added.");
     });
@@ -556,12 +667,16 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
 
   const positions = member.positions.join(", ");
   const partlyPaid = Number(member.paidAmount) > 0 && Number(member.outstandingAmount) > 0;
+  const totalPaid = Number(member.paidAmount || 0)
+    + additionalPaidSoFar
+    + penalties.reduce((total, penalty) => total + (Number(penalty.paidAmount) || 0), 0);
 
   return <Dialog
     title={member.personName ?? "Member"}
     description={`${round.label} · Position ${positions}${member.coMemberNames.length ? ` · with ${member.coMemberNames.join(", ")}` : ""}`}
     busy={pending}
     placement="right"
+    size="wide"
     onClose={onClose}
   >
     {error && <Notice tone="error">{error}</Notice>}
@@ -615,42 +730,25 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       </div>
     ))}
 
-    {payments.length > 0 && (
-      <div style={{ margin: "0 0 1rem 0" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments</h4>
-        <DataTable caption="Payments recorded for this round">
-          <thead><tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Method</th><th scope="col">Status</th></tr></thead>
-          <tbody>
-            {payments.map(p => (
-              <tr key={p.paymentId}>
-                <td>{formatDate(p.paidAt)}</td>
-                <td>{money(p.amount)}</td>
-                <td>{paymentMethodLabel(p.paymentMethod)}</td>
-                <td><StatusBadge status={p.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>
-      </div>
-    )}
-
     <dl className="ui-config-grid">
+      <div><dt>Saving</dt><dd>{money(member.expectedAmount)}</dd></div>
+      {additionalCharged > 0 && <div><dt>Additional saving</dt><dd>{money(String(additionalCharged))}</dd></div>}
+      {penaltyChargedTotal > 0 && <div><dt>Penalty</dt><dd>{money(String(penaltyChargedTotal))}</dd></div>}
+      <div><dt>Outstanding</dt><dd>{money(String(Number(member.outstandingAmount) + additionalOutstanding + penaltyOutstandingTotal))}</dd></div>
+      <div><dt>Paid amount</dt><dd>{money(String(Number(member.paidAmount) + additionalPaidSoFar + penaltyPaidTotal))}</dd></div>
       <div><dt>Status</dt><dd><StatusBadge status={memberStatus(member).status} /></dd></div>
-      <div><dt>Expected</dt><dd>{money(member.expectedAmount)}</dd></div>
-      <div><dt>Paid</dt><dd>{money(member.paidAmount)}</dd></div>
-      <div><dt>Outstanding</dt><dd>{money(member.outstandingAmount)}</dd></div>
     </dl>
 
     {!details ? <LoadingState label="Loading record..." /> : <>
       {canRecord && action === "none" && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.25rem" }}>
-        {(Number(member.outstandingAmount) > 0 || unpaidPenalties.length > 0) && (
+        {(Number(member.outstandingAmount) > 0 || additionalOutstanding > 0 || unpaidPenalties.length > 0) && (
           <Button type="button" variant="primary" onClick={() => { setAction("record"); setError(""); }}>
             {partlyPaid ? "Fulfil remaining" : "Add payment"}
           </Button>
         )}
         <Button type="button" variant="ghost" onClick={() => { setAction("penalty"); setError(""); }}>Add penalty</Button>
       </div>}
-      {isMemberSelf && action === "none" && (Number(member.outstandingAmount) > 0 || unpaidPenalties.length > 0) && (
+      {isMemberSelf && action === "none" && (Number(member.outstandingAmount) > 0 || additionalOutstanding > 0 || unpaidPenalties.length > 0) && (
         <div className="ui-actions" style={{ marginTop: "1.25rem" }}>
           <Button type="button" variant="primary" onClick={() => { setAction("record"); setError(""); }}>Report payment</Button>
         </div>
@@ -658,9 +756,14 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
 
       {action === "record" && <form noValidate onSubmit={isMemberSelf ? reportPayment : recordPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
         {isMemberSelf && <p className="ui-help">Your collector confirms this before it appears on your record.</p>}
-        <Field id="round-amount" label={isMemberSelf ? `Amount for ${round.label}` : `Saving for ${round.label}`}>
+        {/* The round amount is hidden once the saving is fully paid, so only the penalty is left. */}
+        {roundDue > 0 ? <Field
+          id="round-amount"
+          label={`Amount for ${round.label}`}
+          hint={additionalOutstanding > 0 ? "Covers the saving and the additional saving together." : undefined}
+        >
           <Input name="amount" type="number" min={0} step={0.01} value={roundAmount} onChange={e => setRoundAmount(e.target.value)} disabled={pending} autoFocus />
-        </Field>
+        </Field> : !!unpaidPenalties.length && <p className="ui-help">This round's saving is fully paid. Settle the penalty below.</p>}
         {/* A penalty is settled in full or not at all, so it is a choice, not an amount. */}
         {!!unpaidPenalties.length && <div style={{ display: "grid", gap: "0.5rem" }}>
           {unpaidPenalties.map(p => (
@@ -679,7 +782,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         </div>}
         <Field id="round-method" label="Payment method">
           <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
-            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {availableMethods.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
         <Field required id="round-paid-at" label="Payment date">
@@ -717,9 +820,11 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           ))}
         </div>}
 
-        {grandTotal > 0 && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.75rem 0", borderTop: "1px solid var(--ui-border, #e5e7eb)", fontWeight: 600 }}>
-          <span>Total</span>
-          <span>{money(String(grandTotal))}</span>
+        {grandTotal > 0 && <div style={{ padding: "0.75rem 0", borderTop: "1px solid var(--ui-border, #e5e7eb)", display: "grid", gap: "0.35rem" }}>
+          {savingPart > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}><span>Saving</span><span>{money(String(savingPart))}</span></div>}
+          {additionalPart > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}><span>Additional saving</span><span>{money(String(additionalPart))}</span></div>}
+          {penaltyTotal > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}><span>Penalty</span><span>{money(String(penaltyTotal))}</span></div>}
+          <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, borderTop: "1px solid var(--ui-border, #e5e7eb)", paddingTop: "0.35rem" }}><span>Total</span><span>{money(String(grandTotal))}</span></div>
         </div>}
         {isMemberSelf && <Field id="round-note" label="Note (optional)">
           <Input name="memberNote" maxLength={500} disabled={pending} />
@@ -731,18 +836,27 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       </form>}
 
       {action === "penalty" && <form noValidate onSubmit={addPenalty} style={{ marginTop: "1.25rem" }}>
-        <Field
-          id="round-penalty-amount" label="Penalty amount" optional
-          hint={suggested ? `Leave blank to use this cycle's rule (${money(suggested)}).` : undefined}
-        >
-          <Input name="amount" type="number" min={0.01} step={0.01} defaultValue={suggested ?? ""} disabled={pending} autoFocus />
+        {/* The penalty amount is picked from what the setup page configured; "Custom" lets an
+            officer type a one-off amount when none fits. */}
+        <Field id="round-penalty-amount" label="Penalty">
+          <Select value={penaltyChoice} onChange={e => setPenaltySel(e.target.value)} disabled={pending}>
+            {configuredPenalties.map(p => <option key={p.key} value={p.key}>{p.label} — {money(p.amount)}</option>)}
+            <option value="custom">Custom amount</option>
+          </Select>
         </Field>
-        <Field required id="round-penalty-reason" label="Reason">
-          <Input name="reason" required maxLength={500} disabled={pending} />
-        </Field>
-        {member.obligationIds.length > 1 && (
-          <p className="ui-help">Applied to each of this member's {member.obligationIds.length} positions in this round.</p>
+        {penaltyChoice === "custom" && (
+          <Field required id="round-penalty-custom" label="Custom amount">
+            <Input name="amount" type="number" min={0.01} step={0.01} disabled={pending} autoFocus />
+          </Field>
         )}
+        <Field required id="round-penalty-reason" label="Reason">
+          <Input
+            name="reason" required maxLength={500} disabled={pending}
+            key={penaltyChoice}
+            defaultValue={configuredPenalties.find(p => p.key === penaltyChoice)?.label ?? ""}
+          />
+        </Field>
+        <p className="ui-help">Charged to this member for {round.label}.</p>
         <div className="ui-dialog-footer">
           <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
           <Button disabled={pending}>{pending ? "Adding..." : "Add penalty"}</Button>
@@ -752,13 +866,16 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       {!!penalties.length && <div style={{ marginTop: "1.5rem" }}>
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Penalties</h4>
         <DataTable caption="Penalties">
-          <thead><tr><th scope="col">Amount</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Payment date</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Reason</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             {penalties.map(p => (
               <tr key={p.savingPenaltyId}>
+                <td>{p.paidAt ? formatDate(p.paidAt) : "—"}</td>
                 <td>{money(p.amount)}</td>
+                <td><StatusBadge status={pendingPenaltyIds.has(p.savingPenaltyId)
+                  ? "IN_REVIEW"
+                  : p.status === "OUTSTANDING" ? "UNPAID" : p.status} /></td>
                 <td>{p.reason}</td>
-                <td><StatusBadge status={p.status} /></td>
                 <td>{canRecord && p.status !== "WAIVED" && Number(p.paidAmount) === 0 && (
                   <Button type="button" variant="ghost" disabled={pending} onClick={() => openConfirmation({ kind: "waive", penalty: p })}>Waive</Button>
                 )}</td>
@@ -772,14 +889,17 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments</h4>
         <DataTable caption="Payments against this round">
           <thead><tr>
-            <th scope="col">Date</th><th scope="col">Amount</th><th scope="col">Method</th>
+            <th scope="col">Payment date</th><th scope="col">Position(s)</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Method</th>
             <th scope="col">Reference</th><th scope="col">Evidence</th>
           </tr></thead>
           <tbody>
             {payments.map(p => (
-              <tr key={p.paymentId}>
+              <tr key={`${p.paymentId}:${p.source ?? "SAVING"}`}>
                 <td>{formatDate(p.paidAt)}</td>
+                <td>{p.positions.join(", ")}</td>
+                <td>{p.source === "ADDITIONAL_SAVING" ? "Additional saving" : "Saving"}</td>
                 <td>{money(p.amount)}</td>
+                <td><StatusBadge status={p.status === "RECORDED" ? "PAID" : p.status} /></td>
                 <td>{paymentMethodLabel(p.paymentMethod)}</td>
                 <td>{p.externalReference ?? "—"}</td>
                 <td>{p.evidenceFileId
@@ -789,6 +909,9 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
             ))}
           </tbody>
         </DataTable>
+      </div>}
+      {totalPaid > 0 && <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", padding: "0.75rem 1rem", borderTop: "1px solid var(--ui-border, #e5e7eb)" }}>
+        <strong>Total paid: {money(String(totalPaid))}</strong>
       </div>}
 
     </>}
