@@ -15,6 +15,7 @@ export function CycleSavings({ tenantId, workspaceId, cycle, actions, memberUser
     <CollectionsRounds
       path={path}
       tenantId={tenantId}
+      workspaceId={workspaceId}
       canRecord={actions.includes("EQUB_SAVING_RECORD")}
       memberUserId={memberUserId}
       cycleId={cycle.equbCycleId}
