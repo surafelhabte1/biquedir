@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
@@ -12,6 +13,7 @@ import {
 } from "@/src/store/modal.store";
 
 export const Index = () => {
+  const { colors } = useTheme();
   const { setModalProps } = useModalStore();
 
   const { confirmationModalProps, setConfirmationModalProps } =
@@ -39,9 +41,14 @@ export const Index = () => {
   };
 
   return (
-    <View className="bg-white p-5 rounded-lg w-full max-w-xl">
+    <View className="w-full max-w-xl">
       <View className="flex-row justify-between items-center mb-3">
-        <Text variant="titleLarge" className="flex-1" disableTranslation={true}>
+        <Text
+          variant="titleMedium"
+          className="flex-1"
+          style={{ fontFamily: "PlusJakartaSansBold", fontSize: 17, color: colors.onSurface }}
+          disableTranslation={true}
+        >
           {confirmationModalProps.title ?? defaultConfirmationModalProps.title}
         </Text>
         {/* <TouchableOpacity onPress={handleCancel} className="pl-3">
@@ -53,8 +60,8 @@ export const Index = () => {
         {typeof confirmationModalProps.content === "string" ||
         typeof confirmationModalProps.content === "undefined" ? (
           <Text
-            variant="bodyLarge"
-            className="text-gray-600"
+            variant="bodyMedium"
+            style={{ color: colors.onSurfaceVariant, lineHeight: 21 }}
             disableTranslation={true}
           >
             {confirmationModalProps.content ??
@@ -75,15 +82,14 @@ export const Index = () => {
           onPress={handleCancel}
           mode={buttonMode.OUTLINE}
           tranparent={true}
-          textColor="#374151"
+          textColor={colors.onSurface}
           style={{
             marginBottom: 0,
-            borderColor: "#d1d5db",
+            borderColor: colors.outline,
             borderWidth: 1,
             flex: 1,
           }}
-          contentStyle={{ height: 48 }}
-          labelStyle={{ fontSize: 16 }}
+          contentStyle={{ height: 46 }}
         />
         <Button
           title={
@@ -93,8 +99,7 @@ export const Index = () => {
           }
           onPress={handleConfirm}
           style={{ marginBottom: 0, flex: 1 }}
-          contentStyle={{ height: 48 }}
-          labelStyle={{ fontSize: 16 }}
+          contentStyle={{ height: 46 }}
         />
       </View>
     </View>

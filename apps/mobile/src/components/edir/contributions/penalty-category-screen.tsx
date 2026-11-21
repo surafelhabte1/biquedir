@@ -1,0 +1,141 @@
+import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
+import {
+  InfoRow,
+  Metric,
+  WorkspaceMessage,
+} from "@/src/components/common/workspace-components";
+import { useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import type { ContributionRouteContext } from "./contribution-route-shell";
+import { openContributionObligation } from "./contribution-routes";
+import { MemberContributionRow } from "./member-contribution-row";
+import {
+  categoryTotals,
+  formatDate,
+  formatEtb,
+  obligationTypeName,
+  paymentStatusFor,
+  paymentStatusOptions,
+  type Obligation,
+  type PaymentStatus,
+} from "./types";
+
+type MemberItem = {
+  id: string;
+  name: string;
+  status: PaymentStatus;
+  searchText: string;
+  obligation: Obligation;
+};
+
+// Members assigned to one Penalty Fee batch, with their payment status.
+export function PenaltyCategoryScreen({
+  context,
+  categoryId,
+}: {
+  context: ContributionRouteContext;
+  categoryId: string;
+}) {
+  const { penaltyCategories, pending, customObligationAmounts } =
+    context.contributions.index;
+  const category = penaltyCategories.find((item) => item.id === categoryId);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const items = useMemo<MemberItem[]>(
+    () =>
+      (category?.members ?? []).map((obligation) => ({
+        id: obligation.obligationId,
+        name: obligation.memberName,
+        status: paymentStatusFor(obligation, pending),
+        searchText: `${obligation.memberName} ${obligation.memberNumber}`,
+        obligation,
+      })),
+    [category, pending],
+  );
+
+  if (!category) {
+    return (
+      <WorkspaceMessage
+        title="Penalty Fee unavailable"
+        description="This Penalty Fee could not be found. It may have been removed."
+      />
+    );
+  }
+
+  const totals = categoryTotals(category, pending);
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.summary}>
+        <View>
+          <InfoRow
+            label="Penalty Fee type"
+            value={obligationTypeName(category.type, category.reason, customObligationAmounts)}
+          />
+          <InfoRow label="Reason" value={category.reason || "-"} />
+          <InfoRow label="Due date" value={formatDate(category.dueDate)} />
+        </View>
+        <View style={styles.metrics}>
+          <Metric
+            label="Collected"
+            value={formatEtb(totals.collected)}
+            hint={`of ${formatEtb(totals.expected)}`}
+          />
+          <Metric
+            label="Paid members"
+            value={`${totals.paidCount}/${category.members.length}`}
+            hint={`${category.members.length - totals.paidCount} still to pay`}
+          />
+        </View>
+      </View>
+      <SearchableFilterListScreen<MemberItem>
+        items={items}
+        totalCount={items.length}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        defaultPageSize={10}
+        clientSidePagination
+        title="Assigned members"
+        itemLabel="members"
+        searchPlaceholder="Search by name or member number"
+        filterLabel="Payment status"
+        filterSheetTitle="Filter by payment status"
+        filterOptions={paymentStatusOptions}
+        allFilterValue="ALL"
+        allFilterLabel="All statuses"
+        emptyTitle="No assigned members"
+        emptyMessage="No members are assigned to this Penalty Fee."
+        noResultsMessage="No assigned members match these filters."
+        matchesFilter={(item, value) => item.status === value}
+        renderItem={(item) => (
+          <MemberContributionRow
+            obligation={item.obligation}
+            status={item.status}
+            onPress={() => openContributionObligation(item.id)}
+          />
+        )}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  summary: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    gap: 10,
+  },
+  metrics: {
+    flexDirection: "row",
+    gap: 10,
+  },
+});

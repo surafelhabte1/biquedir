@@ -31,6 +31,16 @@ import { generateOrganizationCode } from "../../platform/workspace-management/wo
 import { assertFullySigned } from "../payout/signatures.service.js";
 import { seedWorkspaceFirstCycle } from "./seed-cycle.js";
 import { isEqubMemberOnly, equbParticipatedCycleIds, assertEqubCycleMembership } from "./cycle-access.js";
+import {
+  assertEqubCycleFrequency,
+  assertEqubCyclePoolAmount,
+  equbAllowedCycleFrequencies,
+  assertEqubPlanPositionLimit,
+  equbPlanEntitlements,
+  equbPlanMinimumParticipants,
+  equbPlanParticipantLimit,
+  equbPlanPoolBounds,
+} from "../../platform/subscription-plans/entitlements.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
 export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
@@ -655,6 +665,12 @@ export class EqubWorkspaceService {
       (snapshot.expectedTurnCount ?? undefined) !== rules.expectedTurnCount
     )
       throw new ConflictException("Saved cycle configuration is inconsistent.");
+    const [plan, activePositions] = await Promise.all([
+      equbPlanEntitlements(tx, tenant, cycleId),
+      tx.equbCycleParticipation.count({ where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" } }),
+    ]);
+    const poolBounds = equbPlanPoolBounds(plan);
+    const participantLimit = equbPlanParticipantLimit(plan);
     return {
       equbCycleId: row.equbCycleId,
       name: row.name,
@@ -663,6 +679,8 @@ export class EqubWorkspaceService {
       equbTemplateId: row.equbTemplateId ?? undefined,
       startsOn: row.startsOn?.toISOString().slice(0, 10),
       endsOn: row.endsOn?.toISOString().slice(0, 10),
+      allowedFrequencies: equbAllowedCycleFrequencies(plan) ?? undefined,
+      ...(plan ? { planLimits: { participantLimit, maximumPoolEtb: poolBounds.maximum, activePositions } } : {}),
       snapshot: { versionNo: snapshot.versionNo, rules: { ...rules, selectionMethod: rules.selectionMethod ?? snapshot.selectionMethod } },
     };
   }
@@ -807,18 +825,19 @@ export class EqubWorkspaceService {
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
             WITH payout_rows AS (
-              SELECT p.amount, p.status,
-                COALESCE(bool_or(f.fulfilled), false) AS fulfilled,
-                COALESCE(sum(f.amount) FILTER (WHERE f.fulfilled), 0) AS fulfilled_amount
-              FROM equb.payout p
-              LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
-              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
-              GROUP BY p.payout_id, p.amount, p.status
+              SELECT a.authorized_amount, a.status,
+                COALESCE(bool_or(f.status NOT IN ('VOID','REVERSED','CANCELLED')), false) AS fulfilled,
+                COALESCE(sum(f.fulfilled_amount) FILTER (WHERE f.status NOT IN ('VOID','REVERSED','CANCELLED')), 0) AS fulfilled_amount
+              FROM equb.payout_authorization a
+              LEFT JOIN equb.payout_fulfillment f
+                ON f.payout_authorization_id = a.payout_authorization_id AND f.tenant_id = a.tenant_id
+              WHERE a.tenant_id = ${tenant}::uuid AND a.equb_cycle_id = ${cycleId}::uuid
+              GROUP BY a.payout_authorization_id, a.authorized_amount, a.status
             )
             SELECT
               count(*) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED'))::int AS "authorizedCount",
               count(*) FILTER (WHERE fulfilled)::int AS "fulfilledCount",
-              COALESCE(sum(amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
+              COALESCE(sum(authorized_amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
               COALESCE(sum(fulfilled_amount),0)::text AS "fulfilledAmount"
             FROM payout_rows`,
           tx.$queryRaw<Array<{ total: number; awaitingSignature: number; finished: number }>>`
@@ -828,24 +847,31 @@ export class EqubWorkspaceService {
               WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
                 AND current_status = 'ACTIVE'
             ), payout_rounds AS (
-              SELECT p.period, p.status,
-                count(ps.payout_signature_id) FILTER (WHERE ps.signatory_user_id IS NOT NULL)::int AS assigned_signatures,
-                count(ps.payout_signature_id) FILTER (WHERE ps.signatory_user_id IS NOT NULL AND ps.signed_at IS NOT NULL)::int AS signed_signatures
-              FROM equb.payout p
-              LEFT JOIN equb.payout_signature ps
-                ON ps.tenant_id = p.tenant_id AND ps.payout_id = p.payout_id
-              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
-                AND p.period <= (SELECT total FROM round_limit)
-              GROUP BY p.period, p.status
+              SELECT ta.turn_no,
+                bool_or(
+                  a.status = 'FULFILLED'
+                  OR COALESCE(f.fulfilled_amount, 0) >= a.authorized_amount
+                ) AS finished,
+                bool_or(a.status = 'AUTHORIZED') AS awaiting_signature
+              FROM equb.turn_assignment ta
+              LEFT JOIN equb.payout_authorization a
+                ON a.tenant_id = ta.tenant_id AND a.equb_turn_assignment_id = ta.equb_turn_assignment_id
+              LEFT JOIN LATERAL (
+                SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (
+                  WHERE pf.status NOT IN ('VOID','REVERSED','CANCELLED')
+                ), 0) AS fulfilled_amount
+                FROM equb.payout_fulfillment pf
+                WHERE pf.tenant_id = a.tenant_id
+                  AND pf.payout_authorization_id = a.payout_authorization_id
+              ) f ON true
+              WHERE ta.tenant_id = ${tenant}::uuid AND ta.equb_cycle_id = ${cycleId}::uuid
+                AND ta.status = 'ACTIVE' AND ta.turn_no <= (SELECT total FROM round_limit)
+              GROUP BY ta.turn_no
             )
             SELECT rl.total,
-              count(*) FILTER (WHERE rounds.status = 'FULFILLED')::int AS finished,
+              count(*) FILTER (WHERE rounds.finished)::int AS finished,
               count(*) FILTER (
-                WHERE rounds.status NOT IN ('FULFILLED', 'REJECTED', 'VOID', 'CANCELLED', 'REVERSED')
-                  AND (
-                    rounds.assigned_signatures > rounds.signed_signatures
-                    OR (rounds.status = 'AUTHORIZED' AND rounds.assigned_signatures = 0)
-                  )
+                WHERE rounds.awaiting_signature AND NOT rounds.finished
               )::int AS "awaitingSignature"
             FROM round_limit rl
             LEFT JOIN payout_rounds rounds ON true
@@ -948,7 +974,7 @@ export class EqubWorkspaceService {
       tx.$queryRaw<Array<{ count: number }>>`
         SELECT count(DISTINCT p.period)::int AS count
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
           AND p.status NOT IN ('REVERSED','CANCELLED','VOID')`,
       tx.$queryRaw<Array<{ outstanding: string }>>`
@@ -1042,7 +1068,7 @@ export class EqubWorkspaceService {
       tx.$queryRaw<Array<{ fulfilled: string }>>`
         SELECT COALESCE(sum(f.amount), 0)::text AS fulfilled
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid`,
       tx.$queryRaw<Array<{ returned: string }>>`
         SELECT COALESCE(sum(amount), 0)::text AS returned
@@ -1153,7 +1179,7 @@ export class EqubWorkspaceService {
       LEFT JOIN LATERAL (
         SELECT COALESCE(sum(f.amount), 0) AS amount
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = cp.tenant_id AND p.equb_cycle_id = cp.equb_cycle_id
           AND p.winner_position = cp.participation_no
       ) ret ON true
@@ -1528,6 +1554,11 @@ export class EqubWorkspaceService {
           },
         });
 
+        const plan = await equbPlanEntitlements(tx, tenant, row.equbCycleId);
+        assertEqubCycleFrequency(plan, rules.frequencyCode);
+        assertEqubCyclePoolAmount(plan, rules.contributionAmount, 1, rules.memberCapacity);
+        assertEqubPlanPositionLimit(plan, rules.memberCapacity, 1, rules.contributionAmount);
+
         await this.audit(
           tx,
           tenant,
@@ -1559,6 +1590,13 @@ export class EqubWorkspaceService {
         // Lock the cycle before selecting the next version; serialize readiness and revisions.
         await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
         const locked = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const plan = await equbPlanEntitlements(tx, tenant, cycleId);
+        assertEqubCycleFrequency(plan, value.rules.frequencyCode);
+        const activePositions = await tx.equbCycleParticipation.count({
+          where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+        });
+        assertEqubCyclePoolAmount(plan, value.rules.contributionAmount, activePositions, value.rules.memberCapacity);
+        assertEqubPlanPositionLimit(plan, value.rules.memberCapacity, activePositions, value.rules.contributionAmount);
         // Settings stay editable for the life of the cycle; each save appends an immutable
         // version, so what applied during earlier rounds is preserved.
         if (["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(locked.lifecycleStatus))
@@ -1752,26 +1790,27 @@ export class EqubWorkspaceService {
       ) contributions ON true
       LEFT JOIN LATERAL (
         SELECT CASE
-          WHEN count(pa.authorization_id) = 0 THEN CASE WHEN EXISTS (
-            SELECT 1 FROM equb.turn_assignment ta WHERE ta.tenant_id = cp.tenant_id
-              AND ta.equb_cycle_id = cp.equb_cycle_id AND ta.cycle_participation_id = cp.cycle_participation_id
-              AND ta.status = 'ACTIVE'
-          ) THEN 'ORDER_ASSIGNED' ELSE 'NOT_SCHEDULED' END
-          WHEN sum(COALESCE(fulfillment.amount, 0)) >= sum(p.amount) THEN 'PAID'
+          WHEN count(ta.equb_turn_assignment_id) = 0 THEN 'NOT_SCHEDULED'
+          WHEN count(pa.payout_authorization_id) = 0 THEN 'ORDER_ASSIGNED'
+          WHEN bool_or(pa.status = 'FULFILLED')
+            OR sum(COALESCE(fulfillment.amount, 0)) >= sum(pa.authorized_amount) THEN 'PAID'
           WHEN sum(COALESCE(fulfillment.amount, 0)) > 0 THEN 'PARTIALLY_PAID'
           ELSE 'AUTHORIZED'
         END AS status
         FROM equb.turn_assignment ta
-        JOIN equb.payout p ON p.equb_cycle_id = ta.equb_cycle_id AND p.period = ta.turn_no
-        LEFT JOIN equb.payout_authorization pa ON pa.payout_id = p.payout_id AND pa.tenant_id = p.tenant_id
+        LEFT JOIN equb.payout_authorization pa
+          ON pa.tenant_id = ta.tenant_id AND pa.equb_turn_assignment_id = ta.equb_turn_assignment_id
         LEFT JOIN LATERAL (
-          SELECT CASE WHEN pf.fulfilled THEN p.amount ELSE 0 END AS amount
-          FROM equb.payout_fulfillment pf WHERE pf.tenant_id = p.tenant_id AND pf.payout_id = p.payout_id
+          SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (
+            WHERE pf.status NOT IN ('VOID','REVERSED','CANCELLED')
+          ), 0) AS amount
+          FROM equb.payout_fulfillment pf
+          WHERE pf.tenant_id = pa.tenant_id
+            AND pf.payout_authorization_id = pa.payout_authorization_id
         ) fulfillment ON true
         WHERE ta.tenant_id = cp.tenant_id AND ta.equb_cycle_id = cp.equb_cycle_id
           AND ta.cycle_participation_id = cp.cycle_participation_id
           AND ta.status = 'ACTIVE'
-          AND p.status NOT IN ('REVERSED','CANCELLED','VOID')
       ) payout ON true
       WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
         AND (${participationId ?? null}::uuid IS NULL OR cp.cycle_participation_id = ${participationId ?? null}::uuid)
@@ -2042,7 +2081,7 @@ export class EqubWorkspaceService {
           COALESCE((
             SELECT sum(f.amount)
             FROM equb.payout p
-            JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+            JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
             WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
               AND p.winner_position IN (${Prisma.join(positions)})
           ), 0)::text AS received`;
@@ -2469,6 +2508,16 @@ export class EqubWorkspaceService {
             currentStatus: "ACTIVE",
           },
         });
+        const plan = await equbPlanEntitlements(tx, tenant, cycleId);
+        const participantLimit = equbPlanParticipantLimit(plan);
+        if (!heldAlready && participantLimit !== null) {
+          const enrolledUsers = await tx.equbCycleParticipation.findMany({
+            where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+            select: { userId: true }, distinct: ["userId"],
+          });
+          if (enrolledUsers.length + 1 > participantLimit)
+            throw new ConflictException(`This EQUB plan allows up to ${participantLimit} participants in a cycle. Increase the plan limit before enrolling another person.`);
+        }
         if (!cycle.snapshot.rules.allowMultiplePositions && (heldAlready > 0 || newPositions > 1))
           throw new ConflictException(
             "This cycle does not permit multiple positions for one person.",
@@ -2617,10 +2666,28 @@ export class EqubWorkspaceService {
     });
     const reasons: string[] = [];
     const active = rows.filter((row) => row.currentStatus === "ACTIVE");
+    const plan = await equbPlanEntitlements(tx, tenant, cycleId);
+    const uniqueParticipantCount = new Set(active.map((row) => row.userId).filter((userId): userId is string => userId !== null)).size;
+    const participantLimit = equbPlanParticipantLimit(plan);
+    const minimumParticipants = equbPlanMinimumParticipants(plan);
+    const poolBounds = equbPlanPoolBounds(plan);
+    const poolAmount = Number(cycle.snapshot.rules.contributionAmount) * active.length;
     if (cycle.lifecycleStatus !== "READY")
       reasons.push("Only a configured cycle can be activated.");
     if (active.length === 0)
       reasons.push("Enroll at least one valid participation position.");
+    if (minimumParticipants !== null && uniqueParticipantCount < minimumParticipants)
+      reasons.push(`This EQUB plan requires at least ${minimumParticipants} enrolled participants before the cycle can start.`);
+    if (participantLimit !== null && uniqueParticipantCount > participantLimit)
+      reasons.push(`This EQUB plan allows up to ${participantLimit} participants in a cycle.`);
+    if (poolBounds.maximum !== null && poolAmount > poolBounds.maximum)
+      reasons.push(`The cycle pot cannot exceed ETB ${poolBounds.maximum.toFixed(2)} for this EQUB plan.`);
+    try {
+      assertEqubCycleFrequency(plan, cycle.snapshot.rules.frequencyCode);
+    } catch (error) {
+      if (error instanceof ConflictException) reasons.push(error.message);
+      else throw error;
+    }
     if (
       cycle.snapshot.rules.memberCapacity !== undefined &&
       active.length > cycle.snapshot.rules.memberCapacity
@@ -2650,6 +2717,8 @@ export class EqubWorkspaceService {
     return {
       positionCount: active.length,
       maximumPositions: cycle.snapshot.rules.memberCapacity,
+      participantCount: uniqueParticipantCount,
+      maximumParticipants: participantLimit ?? undefined,
       ready: reasons.length === 0,
       reasons,
     };
@@ -3037,11 +3106,11 @@ export class EqubWorkspaceService {
           LEFT JOIN platform.user_account selector_user ON selector_user.user_id = CASE WHEN p.selected_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p.selected_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access selector_access ON selector_access.user_id = selector_user.user_id AND selector_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account selector_person ON selector_person.user_id = selector_access.user_id
-          LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_approval a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_user ON authorizer_user.user_id = CASE WHEN a.authorized_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN a.authorized_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access authorizer_access ON authorizer_access.user_id = authorizer_user.user_id AND authorizer_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_person ON authorizer_person.user_id = authorizer_access.user_id
-          LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_user ON fulfiller_user.user_id = CASE WHEN f.fulfilled_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN f.fulfilled_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access fulfiller_access ON fulfiller_access.user_id = fulfiller_user.user_id AND fulfiller_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_person ON fulfiller_person.user_id = fulfiller_access.user_id
@@ -3371,11 +3440,11 @@ export class EqubWorkspaceService {
           LEFT JOIN platform.user_account selector_user ON selector_user.user_id = CASE WHEN p.selected_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p.selected_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access selector_access ON selector_access.user_id = selector_user.user_id AND selector_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account selector_person ON selector_person.user_id = selector_access.user_id
-          LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_approval a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_user ON authorizer_user.user_id = CASE WHEN a.authorized_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN a.authorized_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access authorizer_access ON authorizer_access.user_id = authorizer_user.user_id AND authorizer_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_person ON authorizer_person.user_id = authorizer_access.user_id
-          LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_user ON fulfiller_user.user_id = CASE WHEN f.fulfilled_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN f.fulfilled_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access fulfiller_access ON fulfiller_access.user_id = fulfiller_user.user_id AND fulfiller_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_person ON fulfiller_person.user_id = fulfiller_access.user_id
@@ -3748,11 +3817,11 @@ export class EqubWorkspaceService {
         
         // Insert authorization record
         await tx.$executeRaw`
-          DELETE FROM equb.payout_authorization 
+          DELETE FROM equb.payout_approval 
           WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
         `;
         await tx.$executeRaw`
-          INSERT INTO equb.payout_authorization (
+          INSERT INTO equb.payout_approval (
             tenant_id, payout_id, authorized, authorized_by, authorized_at, notes
           ) VALUES (
             ${tenant}::uuid, ${payoutId}::uuid, ${data.approved}, ${actor}, NOW(), ${data.notes || null}
@@ -3824,11 +3893,11 @@ export class EqubWorkspaceService {
         
         // Insert fulfillment record
         await tx.$executeRaw`
-          DELETE FROM equb.payout_fulfillment 
+          DELETE FROM equb.payout_disbursement 
           WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
         `;
         await tx.$executeRaw`
-          INSERT INTO equb.payout_fulfillment (
+          INSERT INTO equb.payout_disbursement (
             tenant_id, payout_id, fulfilled, fulfilled_by, fulfilled_at, 
             payment_method, payment_reference, payment_evidence, notes
           ) VALUES (
@@ -4719,8 +4788,17 @@ export class EqubWorkspaceService {
         if (typeof p.venue === "string") rules.venue = p.venue;
         if (p.drawMode === "PER_ROUND" || p.drawMode === "UPFRONT") rules.drawMode = p.drawMode;
         const reparsed = EqubValidation.RulesSchema.safeParse(rules);
-        if (reparsed.success && JSON.stringify(reparsed.data) !== JSON.stringify(cyc.snapshot.rules)) {
-          await this.snapshot(tx, tenant, current.equbCycleId, cyc.snapshot.versionNo + 1, reparsed.data);
+        if (reparsed.success) {
+          const plan = await equbPlanEntitlements(tx, tenant, current.equbCycleId);
+          assertEqubCycleFrequency(plan, reparsed.data.frequencyCode);
+          const activePositions = await tx.equbCycleParticipation.count({
+            where: { tenantId: tenant, equbCycleId: current.equbCycleId, currentStatus: "ACTIVE" },
+          });
+          assertEqubCyclePoolAmount(plan, reparsed.data.contributionAmount, activePositions, reparsed.data.memberCapacity);
+          assertEqubPlanPositionLimit(plan, reparsed.data.memberCapacity, activePositions, reparsed.data.contributionAmount);
+          if (JSON.stringify(reparsed.data) !== JSON.stringify(cyc.snapshot.rules)) {
+            await this.snapshot(tx, tenant, current.equbCycleId, cyc.snapshot.versionNo + 1, reparsed.data);
+          }
         }
       }
       await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_PROFILE_UPDATED", parsed.data as Prisma.InputJsonObject);

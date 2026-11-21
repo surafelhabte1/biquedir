@@ -52,7 +52,7 @@ export function Metric({
 export function InfoRow({ label, value }: { label: string; value: string }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.infoRow, { borderTopColor: colors.outline }]}>
+    <View style={[styles.infoRow, { borderTopColor: colors.outlineVariant }]}>
       <Text
         disableTranslation
         style={[styles.infoLabel, { color: colors.onSurfaceVariant }]}
@@ -75,8 +75,8 @@ export function WorkspaceSectionTitle({
   description,
 }: {
   eyebrow: string;
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
 }) {
   const { colors } = useTheme();
   return (
@@ -87,18 +87,22 @@ export function WorkspaceSectionTitle({
       >
         {eyebrow}
       </Text>
-      <Text
-        disableTranslation
-        style={[styles.sectionTitle, { color: colors.onSurface }]}
-      >
-        {title}
-      </Text>
-      <Text
-        disableTranslation
-        style={[styles.body, { color: colors.onSurfaceVariant }]}
-      >
-        {description}
-      </Text>
+      {title && (
+        <Text
+          disableTranslation
+          style={[styles.sectionTitle, { color: colors.onSurface }]}
+        >
+          {title}
+        </Text>
+      )}
+      {description && (
+        <Text
+          disableTranslation
+          style={[styles.body, { color: colors.onSurfaceVariant }]}
+        >
+          {description}
+        </Text>
+      )}
     </View>
   );
 }
@@ -118,7 +122,7 @@ export function WorkspaceMessage({
       <Text
         disableTranslation
         style={[
-          styles.sectionTitle,
+          styles.messageTitle,
           styles.centeredText,
           { color: colors.onSurface },
         ]}
@@ -127,11 +131,16 @@ export function WorkspaceMessage({
       </Text>
       <Text
         disableTranslation
-        style={[styles.body, { color: colors.onSurfaceVariant }]}
+        style={[
+          styles.body,
+          styles.centeredText,
+          styles.messageBody,
+          { color: colors.onSurfaceVariant },
+        ]}
       >
         {description}
       </Text>
-      {action}
+      {action ? <View style={styles.messageAction}>{action}</View> : null}
     </View>
   );
 }
@@ -170,10 +179,27 @@ export function WorkspaceMemberCard({
 }) {
   const { colors } = useTheme();
 
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "?";
   const content = (
-    <>
+    <View style={styles.memberRow}>
+      <View style={[styles.memberAvatar, { backgroundColor: colors.primaryContainer }]}>
+        <Text
+          disableTranslation
+          style={[styles.memberInitials, { color: colors.onPrimaryContainer }]}
+        >
+          {initials}
+        </Text>
+      </View>
+      <View style={styles.memberBody}>
       <Text
         disableTranslation
+        numberOfLines={1}
         style={[styles.memberName, { color: colors.onSurface }]}
       >
         {name}
@@ -207,7 +233,8 @@ export function WorkspaceMemberCard({
           </Text>
         ) : null}
       </View>
-    </>
+      </View>
+    </View>
   );
   const style = [
     styles.memberCard,
@@ -249,14 +276,15 @@ export function formatMoney(value?: string, currency = "ETB") {
 const styles = StyleSheet.create({
   metric: {
     flex: 1,
-    minHeight: 116,
+    minHeight: 100,
     padding: 14,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     justifyContent: "center",
   },
   metricLabel: {
-    fontSize: scale(12),
+    fontSize: scale(11),
+    fontFamily: "PlusJakartaSansMedium",
   },
   metricValue: {
     fontSize: scale(16),
@@ -264,22 +292,22 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   metricHint: {
-    fontSize: scale(12),
-    lineHeight: scale(18),
+    fontSize: scale(11),
+    lineHeight: scale(16),
     marginTop: 4,
   },
   infoRow: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 11,
-    marginTop: 10,
+    paddingVertical: 10,
   },
   infoLabel: {
-    fontSize: scale(12),
+    fontSize: scale(11),
   },
   infoValue: {
     fontSize: scale(12),
+    lineHeight: scale(18),
     fontFamily: "PlusJakartaSansSemiBold",
-    marginTop: 3,
+    marginTop: 2,
   },
   heading: {
     gap: 4,
@@ -300,19 +328,52 @@ const styles = StyleSheet.create({
   },
   body: {
     fontSize: scale(12),
-    lineHeight: scale(22),
+    lineHeight: scale(20),
+  },
+  messageTitle: {
+    fontSize: scale(16),
+    lineHeight: scale(24),
+    fontFamily: "PlusJakartaSansBold",
+  },
+  messageBody: {
+    maxWidth: 320,
+  },
+  messageAction: {
+    marginTop: 8,
+    alignSelf: "stretch",
   },
   message: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    gap: 12,
-    padding: 24,
+    gap: 8,
+    paddingHorizontal: 28,
+    paddingVertical: 32,
   },
   memberCard: {
-    padding: 14,
+    padding: 12,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 14,
+  },
+  memberRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  memberAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  memberInitials: {
+    fontSize: scale(12),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  memberBody: {
+    flex: 1,
+    gap: 4,
   },
   memberName: {
     fontSize: scale(12),
@@ -330,12 +391,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   memberStatus: {
-    fontSize: scale(10),
+    fontSize: scale(9),
     fontFamily: "PlusJakartaSansBold",
-    backgroundColor: "#E0F2FE",
+    letterSpacing: 0.4,
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: "hidden",
     textTransform: "uppercase",
   },
 });

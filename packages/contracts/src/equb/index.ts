@@ -360,7 +360,7 @@ export interface EqubContributionHistoryItem {
   status: string;
   payments: { amount: string; paidAt: string; status: string; method: string }[];
 }
-export interface EqubActivationReadiness { positionCount: number; maximumPositions?: number; ready: boolean; reasons: string[] }
+export interface EqubActivationReadiness { positionCount: number; maximumPositions?: number; participantCount?: number; maximumParticipants?: number; ready: boolean; reasons: string[] }
 export interface EqubCycle {
   equbCycleId: string;
   name: string;
@@ -369,6 +369,9 @@ export interface EqubCycle {
   equbTemplateId?: string;
   startsOn?: string;
   endsOn?: string;
+  /** Current cycle plan's allowed saving frequencies; omitted when unrestricted/unassigned. */
+  allowedFrequencies?: string[];
+  planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
   snapshot: { versionNo: number; rules: EqubRules };
   /** Distinct active members in the cycle; present on the cycles list for the history cards. */
   participantCount?: number;
@@ -576,6 +579,7 @@ export interface PayoutTable {
 
 export interface EqubParticipationExitSettlement {
   exitSettlementId: string;
+  positions: number[];
   cycleParticipationId: string;
   participationNo: number;
   memberName: string;

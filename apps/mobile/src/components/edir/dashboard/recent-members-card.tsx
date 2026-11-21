@@ -1,0 +1,59 @@
+import { Text } from "@/src/components/ui/text";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { router, type Href } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
+import { DashboardCard, DashboardEmpty } from "./dashboard-card";
+import type { EdirDashboard } from "./dashboard-data";
+import { formatDate, roleLabel } from "./format";
+
+export function RecentMembersCard({ members }: { members: EdirDashboard["recentMembers"] }) {
+  const { colors } = useTheme();
+  return (
+    <DashboardCard
+      title="Recently added members"
+      description="Latest entries in the membership register."
+      linkLabel="View all"
+      onLinkPress={() => router.push("/edir/members" as Href)}
+    >
+      {members.length ? (
+        members.map((member) => (
+          <TouchableOpacity
+            key={member.membershipId}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${member.name}`}
+            onPress={() =>
+              router.push({
+                pathname: "/edir/member/[membershipId]",
+                params: { membershipId: member.membershipId },
+              } as Href)
+            }
+            style={[styles.row, { borderColor: colors.outlineVariant }]}
+          >
+            <View style={styles.copy}>
+              <Text disableTranslation numberOfLines={1} style={[styles.title, { color: colors.onSurface }]}>
+                {member.name}
+              </Text>
+              <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
+                #{member.memberNumber} · {roleLabel(member.role)}
+              </Text>
+            </View>
+            <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
+              {formatDate(member.joinedAt)}
+            </Text>
+          </TouchableOpacity>
+        ))
+      ) : (
+        <DashboardEmpty title="No members recorded" message="Members will appear here after registration." />
+      )}
+    </DashboardCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
+  copy: { flex: 1, gap: 2 },
+  title: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
+  detail: { fontSize: scale(11) },
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Button, DirectoryToolbar, EmptyState, Field, Input, LoadingState, Notice, SectionCard, Select, StatusBadge, Toast } from "../../components/ui";
+import { Button, DataTable, DirectoryToolbar, EmptyState, Field, Input, LoadingState, Notice, Pagination, SectionCard, Select, StatusBadge, Toast } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 
 type Product = "EDIR" | "EQUB";
@@ -25,6 +25,15 @@ type Plan = {
   status: "ACTIVE" | "ARCHIVED"; createdAt: string; updatedAt: string;
   createdByUserId: string | null;
 };
+type PlanSubscriber = {
+  subscriptionId: string;
+  productCode: Product;
+  organizationName: string;
+  cycleName: string | null;
+  billingInterval: Interval;
+  priceEtb: string;
+  startedAt: string;
+};
 type Draft = {
   tierName: string; description: string; billingInterval: Interval; priceEtb: string;
   minMemberCount: string; capacity: string; minPoolEtb: string; maxPoolEtb: string; cycleFrequency: Frequency;
@@ -33,20 +42,6 @@ type Draft = {
 };
 const defaultTier = (product: Product) => product === "EDIR" ? "Basic" : "Basic";
 const edirTierMinimums: Record<string, { members: number; tenure: number }> = { Basic: { members: 1, tenure: 0 }, Standard: { members: 101, tenure: 4 }, Premium: { members: 351, tenure: 15 } };
-const includedFeatureOptions: { key: keyof Omit<EdirFeatures, "auditRetentionDays">; label: string }[] = [
-  { key: "penaltyAndRegularFeeTracking", label: "Penalty and regular fee tracking" },
-  { key: "fullTreasury", label: "Full income and expense Audit" },
-  { key: "deathPayoutTracking", label: "Death payout tracking" },
-  { key: "budgetForecasting", label: "Budget forecasting" },
-  { key: "monthlyCollectionReports", label: "Monthly collection reports" },
-  { key: "assemblyReports", label: "Assembly reports" },
-  { key: "customCommitteeReports", label: "Custom committee reports" },
-  { key: "basicAuditHistory", label: "Basic audit history" },
-  { key: "immutableFinancialHistory", label: "Immutable financial history" },
-  { key: "forensicAuditHistory", label: "Forensic audit history" },
-  { key: "selfServiceImport", label: "Self-service member import" },
-  { key: "urgentFuneralBroadcasts", label: "Urgent funeral broadcasts" },
-];
 function defaultEdirFeatures(tier: string): EdirFeatures {
   const standard = tier === "Standard" || tier === "Premium", premium = tier === "Premium";
   return { duesAndFines: true, fullTreasury: standard, multiAccountTreasury: premium, penaltyAndRegularFeeTracking: true, deathPayoutTracking: true,
@@ -79,6 +74,10 @@ function memberRange(plan: Plan) {
   if (min == null) return `Up to ${max}`;
   if (max == null) return `${min.toLocaleString()}+`;
   return `${min.toLocaleString()} – ${max.toLocaleString()}`;
+}
+function subscriptionDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "-" : new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "Africa/Addis_Ababa" }).format(date);
 }
 function tenureRange(plan: Plan) {
   if (plan.minTenureYears == null && plan.maxTenureYears == null) return "-";
@@ -113,23 +112,15 @@ function normalizeFeatures(value: unknown, tier = "Basic"): EdirFeatures {
     auditRetentionDays: typeof raw.auditRetentionDays === "number" || raw.auditRetentionDays === null ? raw.auditRetentionDays : defaults.auditRetentionDays,
   };
 }
-function featureSummary(features: EdirFeatures | null, tier: string | null) {
+function featureSummary(features: EdirFeatures | null, tier: string | null, options: { key: keyof Omit<EdirFeatures, "auditRetentionDays">; label: string }[]) {
   if (!features) return [];
   const value = normalizeFeatures(features, tier ?? "Basic");
-  return [
-    ...(value.penaltyAndRegularFeeTracking ? ["Penalty and regular fee tracking"] : []),
-    ...(value.fullTreasury ? ["Full income and expense Audit"] : []),
-    ...(value.deathPayoutTracking ? ["Death payout tracking"] : []),
-    ...(value.budgetForecasting ? ["Budget forecasting"] : []), ...(value.monthlyCollectionReports ? ["Monthly collection reports"] : []),
-    ...(value.assemblyReports ? ["Assembly reports"] : []), ...(value.customCommitteeReports ? ["Custom committee reports"] : []),
-    ...(value.basicAuditHistory ? ["Basic audit history"] : []), ...(value.immutableFinancialHistory ? ["Immutable financial history"] : []),
-    ...(value.forensicAuditHistory ? ["Forensic audit history"] : []), ...(value.selfServiceImport ? ["Self-service member import"] : []),
-    ...(value.urgentFuneralBroadcasts ? ["Urgent funeral broadcasts"] : []),
-  ];
+  return options.filter(({ key }) => value[key]).map(({ label }) => label);
 }
 
 export function SubscriptionPlanCatalog() {
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [featureOptions, setFeatureOptions] = useState<{ key: keyof Omit<EdirFeatures, "auditRetentionDays">; label: string }[]>([]);
   const [product, setProduct] = useState<Product>("EDIR");
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
   const [search, setSearch] = useState("");
@@ -141,6 +132,11 @@ export function SubscriptionPlanCatalog() {
   const [editorStep, setEditorStep] = useState<1 | 2>(1);
   const planFormRef = useRef<HTMLFormElement>(null);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+  const [subscribers, setSubscribers] = useState<PlanSubscriber[]>([]);
+  const [subscribersLoading, setSubscribersLoading] = useState(false);
+  const [subscribersError, setSubscribersError] = useState("");
+  const [subscriberPage, setSubscriberPage] = useState(1);
+  const [subscriberPageSize, setSubscriberPageSize] = useState(10);
   const [editing, setEditing] = useState<Plan | null>(null);
   const [statusTarget, setStatusTarget] = useState<Plan | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Plan | null>(null);
@@ -149,14 +145,52 @@ export function SubscriptionPlanCatalog() {
   async function load() {
     setLoading(true); setError("");
     try {
-      const response = await fetch("/api/platform/subscription-plans", { credentials: "same-origin", cache: "no-store" });
-      if (!response.ok) throw new Error(await readApiError(response));
-      const value = await response.json() as Plan[];
+      const [plansResponse, featuresResponse] = await Promise.all([
+        fetch("/api/platform/subscription-plans", { credentials: "same-origin", cache: "no-store" }),
+        fetch("/api/platform/subscription-plans/feature-catalog", { credentials: "same-origin", cache: "no-store" }),
+      ]);
+      if (!plansResponse.ok) throw new Error(await readApiError(plansResponse));
+      if (!featuresResponse.ok) throw new Error(await readApiError(featuresResponse));
+      const [value, features] = await Promise.all([plansResponse.json(), featuresResponse.json()]) as [Plan[], { key: keyof Omit<EdirFeatures, "auditRetentionDays">; label: string }[]];
       setPlans(Array.isArray(value) ? value : []);
+      setFeatureOptions(Array.isArray(features) ? features : []);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load the plan catalog."); }
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    const planId = selectedPlan?.planId;
+    if (!planId) {
+      setSubscribers([]);
+      setSubscribersError("");
+      setSubscribersLoading(false);
+      setSubscriberPage(1);
+      return;
+    }
+    let cancelled = false;
+    setSubscribersLoading(true);
+    setSubscribersError("");
+    setSubscribers([]);
+    setSubscriberPage(1);
+    void fetch(`/api/platform/subscription-plans/${encodeURIComponent(planId)}/subscribers`, { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(await readApiError(response));
+        return response.json() as Promise<PlanSubscriber[]>;
+      })
+      .then((rows) => { if (!cancelled) setSubscribers(Array.isArray(rows) ? rows : []); })
+      .catch((cause: unknown) => {
+        if (!cancelled) {
+          setSubscribers([]);
+          setSubscribersError(cause instanceof Error ? cause.message : "Unable to load subscribed organizations.");
+        }
+      })
+      .finally(() => { if (!cancelled) setSubscribersLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedPlan?.planId]);
+
+  const subscriberPageCount = Math.max(1, Math.ceil(subscribers.length / subscriberPageSize));
+  const visibleSubscribers = subscribers.slice((subscriberPage - 1) * subscriberPageSize, subscriberPage * subscriberPageSize);
 
   const visible = useMemo(() => plans.filter((plan) => plan.productCode === product
     && (statusFilter === "ALL" || plan.status === statusFilter)
@@ -248,7 +282,7 @@ export function SubscriptionPlanCatalog() {
     {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
     <div className="platform-plan-tabs" role="tablist" aria-label="Plan product">
       {(["EDIR", "EQUB"] as const).map((item) => <button type="button" role="tab" aria-selected={product === item} className={product === item ? "is-active" : ""} key={item} onClick={() => { setProduct(item); setStatusFilter("ACTIVE"); }}>{item === "EDIR" ? "EDIR monthly and yearly" : "EQUB per cycle"}</button>)}
-      <Button className="platform-plan-create-button" onClick={openCreate} disabled={loading}>Create plan</Button>
+      <Button className="platform-plan-create-button" onClick={openCreate} disabled={busy}>Create plan</Button>
     </div>
     <SectionCard title={product === "EDIR" ? "EDIR plan tiers" : "EQUB cycle pricing matrix"}>
       <div className="platform-plan-toolbar"><DirectoryToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search plans" filters={[{ id: "plan-status", label: "Status", value: statusFilter, onChange: setStatusFilter, allLabel: "All statuses", options: [{ value: "ACTIVE", label: "Active" }, { value: "ARCHIVED", label: "Archived" }] }]} onClearFilters={() => setStatusFilter("ALL")} idPrefix="platform-plans" /></div>
@@ -268,11 +302,15 @@ export function SubscriptionPlanCatalog() {
         {plan.description && <p className="platform-plan-client-description">{plan.description}</p>}
         {plan.productCode === "EDIR" ? <>
           <dl className="platform-plan-client-limits"><div><dt>Active memberships</dt><dd>{memberRange(plan)}</dd></div><div><dt>EDIR age</dt><dd>{tenureRange(plan)}</dd></div><div><dt>Included SMS</dt><dd>{plan.includedSms == null ? "Not included" : `${plan.includedSms.toLocaleString()} per month`}</dd></div>{plan.extraSmsPriceEtb && <div><dt>Additional SMS</dt><dd>{money(plan.extraSmsPriceEtb)} each</dd></div>}</dl>
-          <div className="platform-plan-client-features"><strong>Included features</strong>{featureSummary(plan.features, plan.tierName).length ? <ul>{featureSummary(plan.features, plan.tierName).map((feature) => <li key={feature}>{feature}</li>)}</ul> : <span>No additional features</span>}</div>
+          <div className="platform-plan-client-features"><strong>Included features</strong>{featureSummary(plan.features, plan.tierName, featureOptions).length ? <ul>{featureSummary(plan.features, plan.tierName, featureOptions).map((feature) => <li key={feature}>{feature}</li>)}</ul> : <span>No additional features</span>}</div>
         </> : <dl className="platform-plan-client-limits"><div><dt>Pool amount</dt><dd>{poolRange(plan)}</dd></div><div><dt>Cycle frequency</dt><dd>{frequencyLabel(plan.cycleFrequency)}</dd></div><div><dt>Participants</dt><dd>{plan.participantLimit == null ? "Unlimited" : `${plan.minMemberCount ?? 1} to ${plan.participantLimit}`}</dd></div></dl>}
       </article>)}</div> : <EmptyState title="No active plans to preview">Activate a plan to see how it will appear to organizations.</EmptyState>}
     </SectionCard>
     {selectedPlan && <Dialog placement="right" className="platform-plan-detail-dialog" title={(selectedPlan.tierName ?? selectedPlan.name) + " plan"} description={selectedPlan.productCode === "EDIR" ? billingLabel(selectedPlan.billingInterval) + " billing" : frequencyLabel(selectedPlan.cycleFrequency) + " cycle"} onClose={() => setSelectedPlan(null)}>
+      <div className="platform-plan-detail-top-actions">
+        <Button type="button" variant="secondary" onClick={() => { const plan = selectedPlan; setSelectedPlan(null); openEdit(plan); }}>Edit</Button>
+        <Button type="button" variant="ghost" onClick={() => { setStatusTarget(selectedPlan); setSelectedPlan(null); setError(""); }}>{selectedPlan.status === "ACTIVE" ? "Archive" : "Activate"}</Button>
+      </div>
       <dl className="ui-config-grid platform-plan-detail-grid">
         <div><dt>Price</dt><dd>{money(selectedPlan.priceEtb)}{selectedPlan.productCode === "EDIR" ? " per " + (selectedPlan.billingInterval === "YEARLY" ? "year" : "month") : " per cycle"}</dd></div>
         {selectedPlan.productCode === "EDIR" ? <>
@@ -285,10 +323,35 @@ export function SubscriptionPlanCatalog() {
         <div><dt>Status</dt><dd><StatusBadge status={selectedPlan.status} label={selectedPlan.status === "ACTIVE" ? "Active" : "Archived"} /></dd></div>
         {selectedPlan.description && <div className="platform-plan-detail-description"><dt>Plan details</dt><dd>{selectedPlan.description}</dd></div>}
       </dl>
-      {selectedPlan.productCode === "EDIR" && <section className="platform-plan-detail-features"><h3>Included features</h3>{featureSummary(selectedPlan.features, selectedPlan.tierName).length ? <ul>{featureSummary(selectedPlan.features, selectedPlan.tierName).map((feature) => <li key={feature}>{feature}</li>)}</ul> : <p>No included features selected.</p>}</section>}
+      {selectedPlan.productCode === "EDIR" && <section className="platform-plan-detail-features"><h3>Included features</h3>{featureSummary(selectedPlan.features, selectedPlan.tierName, featureOptions).length ? <ul>{featureSummary(selectedPlan.features, selectedPlan.tierName, featureOptions).map((feature) => <li key={feature}>{feature}</li>)}</ul> : <p>No included features selected.</p>}</section>}
+      <section className="platform-plan-subscribers" aria-labelledby="platform-plan-subscribers-heading">
+        <header><h3 id="platform-plan-subscribers-heading">Subscribed organizations</h3>{!subscribersLoading && !subscribersError && <span>{subscribers.length}</span>}</header>
+        {subscribersLoading ? <p className="ui-muted">Loading subscriptions...</p>
+          : subscribersError ? <p className="ui-form-error" role="alert">{subscribersError}</p>
+            : subscribers.length === 0 ? <p className="ui-muted">No organizations are currently subscribed to this plan.</p>
+              : <>
+                <DataTable caption="Organizations subscribed to this plan">
+                  <thead><tr><th scope="col">Organization</th><th scope="col">Subscribed date</th></tr></thead>
+                  <tbody>{visibleSubscribers.map((subscriber) => {
+                    const scopeLabel = subscriber.cycleName;
+                    return <tr key={subscriber.subscriptionId}>
+                      <td><strong>{subscriber.organizationName}</strong>{scopeLabel && <small className="platform-plan-subscriber-scope">{scopeLabel}</small>}</td>
+                      <td>{subscriptionDate(subscriber.startedAt)}</td>
+                    </tr>;
+                  })}</tbody>
+                </DataTable>
+                <Pagination
+                  currentPage={subscriberPage}
+                  totalPages={subscriberPageCount}
+                  totalItems={subscribers.length}
+                  pageSize={subscriberPageSize}
+                  pageSizeOptions={[5, 10, 20, 50]}
+                  onPageChange={setSubscriberPage}
+                  onPageSizeChange={(size) => { setSubscriberPageSize(size); setSubscriberPage(1); }}
+                />
+              </>}
+      </section>
       <div className="ui-dialog-footer platform-plan-detail-actions">
-        <Button type="button" variant="secondary" onClick={() => { const plan = selectedPlan; setSelectedPlan(null); openEdit(plan); }}>Edit</Button>
-        <Button type="button" variant="ghost" onClick={() => { setStatusTarget(selectedPlan); setSelectedPlan(null); setError(""); }}>{selectedPlan.status === "ACTIVE" ? "Archive" : "Activate"}</Button>
         {selectedPlan.createdByUserId && <Button type="button" variant="ghost" onClick={() => { setDeleteTarget(selectedPlan); setSelectedPlan(null); setError(""); }}>Delete</Button>}
       </div>
     </Dialog>}
@@ -319,7 +382,7 @@ export function SubscriptionPlanCatalog() {
         {product === "EDIR" && editorStep === 2 && <div className="platform-plan-feature-editor">
           <h3>Included features</h3>
           <div className="platform-plan-feature-options">
-            {includedFeatureOptions.map(({ key, label }) => <label className="platform-plan-feature-toggle" key={key}><input type="checkbox" checked={draft.features[key]} onChange={(event) => setDraft((v) => ({ ...v, features: { ...v.features, [key]: event.target.checked } }))} /><span>{label}</span></label>)}
+            {featureOptions.map(({ key, label }) => <label className="platform-plan-feature-toggle" key={key}><input type="checkbox" checked={draft.features[key]} onChange={(event) => setDraft((v) => ({ ...v, features: { ...v.features, [key]: event.target.checked } }))} /><span>{label}</span></label>)}
           </div>
         </div>}
       </form>

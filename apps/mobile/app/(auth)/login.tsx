@@ -42,7 +42,7 @@ export default function Index() {
     defaultValues: {
       emailOrUsername: "tenantadmin@gmail.com",
       password: "Abcd@1234",
-      rememberMe: false,
+      rememberMe: true,
     },
   });
 

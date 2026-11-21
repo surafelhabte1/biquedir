@@ -479,7 +479,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
             ],
             allLabel: "All Penalty Fee types",
           }]}
-          action={canRecordContributions ? <Button type="button" variant="secondary" disabled={!data.members.length} onClick={() => { setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setDialog("obligation"); }}>Add Penalty Fee</Button> : undefined}
+          action={canRecordContributions ? <Button type="button" variant="primary" disabled={!data.members.length} onClick={() => { setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setDialog("obligation"); }}>Add Penalty Fee</Button> : undefined}
           onClearFilters={() => { setObligationTypeFilter("ALL"); setPage(1); }}
         /></div>}
         <EmptyState title={view === "contributions" ? "No contributions recorded" : "No Penalty Fees recorded"}>{view === "contributions" ? "Scheduled contributions will appear as collection dates arrive." : "No one-time Penalty Fees have been recorded."}</EmptyState>
@@ -524,7 +524,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
               ],
               allLabel: "All Penalty Fee types",
             }]}
-            action={!memberView && canRecordContributions ? <Button type="button" variant="secondary" disabled={!data.members.length} onClick={() => { setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setDialog("obligation"); }}>Add Penalty Fee</Button> : undefined}
+            action={!memberView && canRecordContributions ? <Button type="button" variant="primary" disabled={!data.members.length} onClick={() => { setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setDialog("obligation"); }}>Add Penalty Fee</Button> : undefined}
             onClearFilters={() => { setObligationTypeFilter("ALL"); setPage(1); }}
           />
         </div>
@@ -667,7 +667,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       {error && <div className="edir-finance-dialog-message"><Notice tone="error">{error}</Notice></div>}
       <input type="hidden" name="obligationId" value={requestObligationId} />
       <div className="edir-member-request-obligation"><span>{view === "contributions" ? "Outstanding contribution" : "Outstanding Penalty Fee"}</span>{requestObligation ? <><strong>{typeLabel[requestObligation.type] ?? requestObligation.type}</strong><span>{requestObligation.workspaceName ?? "EDIR"}  -  Due {formatDate(requestObligation.dueDate)}</span><span>Outstanding balance: {formatETB(requestObligation.outstandingAmount)}</span></> : <span>This payment record is no longer available for a payment request. Close and refresh the page.</span>}</div>
-      <Field id="edir-member-payment-amount" label="Amount paid (ETB)" hint="Enter any amount up to the outstanding balance. You may pay the rest in another installment." required><Input id="edir-member-payment-amount" name="amount" required inputMode="decimal" max={requestObligation?.outstandingAmount} pattern="[0-9]+(\.[0-9]{1,4})?" /></Field>
+      <Field id="edir-member-payment-amount" label="Amount paid (ETB)" hint="Enter any amount up to the outstanding balance. You may pay the rest in another installment." required><Input id="edir-member-payment-amount" name="amount" type="number" min="0.01" step="0.0001" required max={requestObligation?.outstandingAmount} /></Field>
       <Field id="edir-member-payment-method" label="Payment method" required><Select id="edir-member-payment-method" name="paymentMethod" value={requestPaymentMethod} onChange={(event) => setRequestPaymentMethod(event.target.value)}>{paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
       <Field id="edir-member-payment-paid-at" label="Date paid" required><Input id="edir-member-payment-paid-at" name="paidAt" type="datetime-local" required defaultValue={ethiopiaDateTimeInputValue()} /></Field>
       {/* Cash is handed over in person, so it carries neither a transaction id nor proof. */}
@@ -692,7 +692,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       </fieldset>
       <Field id="edir-obligation-type" label="Penalty Fee type" required><Select id="edir-obligation-type" name="type" value={oneOffType} onChange={(event) => setOneOffType(event.target.value)}><option value="PENALTY">Penalty Fee</option><option value="ACCIDENT">Accident-related cost</option><option value="DONATION">Donation</option><option value="EVENT">Event</option><option value="OTHER">Other fee</option>{(data.amountSettings?.customObligationAmounts ?? []).map((item) => <option key={item.id} value={`CUSTOM_OBLIGATION:${item.id}`}>{item.name}</option>)}</Select></Field>
       <Field id="edir-obligation-reason" label="Reason" required><Input id="edir-obligation-reason" name="reason" required minLength={3} maxLength={1000} placeholder="Describe why this fee was recorded" /></Field>
-      <Field id="edir-obligation-amount" label="Amount (ETB)" required><Input id="edir-obligation-amount" name="amount" required inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" value={oneOffType === "OTHER" && !selectedCustomObligation ? otherFeeAmount : fixedOneOffAmount} onChange={(event) => setOtherFeeAmount(event.target.value)} readOnly={oneOffType !== "OTHER" || !!selectedCustomObligation} /></Field>
+      <Field id="edir-obligation-amount" label="Amount (ETB)" required><Input id="edir-obligation-amount" name="amount" type="number" min="0.01" step="0.0001" required value={oneOffType === "OTHER" && !selectedCustomObligation ? otherFeeAmount : fixedOneOffAmount} onChange={(event) => setOtherFeeAmount(event.target.value)} readOnly={oneOffType !== "OTHER" || !!selectedCustomObligation} /></Field>
       <input type="hidden" name="currency" value="ETB" />
       <Field id="edir-obligation-date" label="Due date" required><Input id="edir-obligation-date" name="dueDate" type="date" required defaultValue={localToday()} /></Field>
       {selectedMemberships.length === 0 && <p className="ui-muted">Select at least one member to record this fee.</p>}
@@ -701,7 +701,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     {dialog === "payment" && <Dialog title={view === "contributions" ? "Record contribution payment" : "Record Penalty Fee payment"} busy={busy} onClose={() => !busy && setDialog(null)} size="wide"><form className="edir-finance-form" onSubmit={recordPayment}>{error && <Notice tone="error">{error}</Notice>}
       <input type="hidden" name="obligationId" value={paymentObligationId} />
       <div className="edir-member-request-obligation"><span>{view === "contributions" ? "Outstanding contribution" : "Outstanding Penalty Fee"}</span>{paymentObligation ? <><strong>{paymentObligation.memberName}  -  #{paymentObligation.memberNumber}</strong><span>{typeLabel[paymentObligation.type] ?? paymentObligation.type}  -  Due {formatDate(paymentObligation.dueDate)}</span><span>Outstanding balance: {formatETB(paymentObligation.outstandingAmount)}</span></> : <span>This payment record is no longer available. Close and refresh the page.</span>}</div>
-      <Field id="edir-payment-amount" label="Amount received (ETB)" hint="Enter any amount up to the outstanding balance. You can record the rest later." required><Input id="edir-payment-amount" name="amount" required inputMode="decimal" max={paymentObligation?.outstandingAmount} pattern="[0-9]+(\.[0-9]{1,4})?" defaultValue={paymentInputAmount(paymentObligation?.outstandingAmount)} /></Field>
+      <Field id="edir-payment-amount" label="Amount received (ETB)" hint="Enter any amount up to the outstanding balance. You can record the rest later." required><Input id="edir-payment-amount" name="amount" type="number" min="0.01" step="0.0001" required max={paymentObligation?.outstandingAmount} defaultValue={paymentInputAmount(paymentObligation?.outstandingAmount)} /></Field>
       <Field id="edir-payment-method" label="Payment method" required><Select id="edir-payment-method" name="paymentMethod" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>{paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
       <Field id="edir-payment-date" label="Received at" required><Input id="edir-payment-date" name="paidAt" type="datetime-local" required defaultValue={ethiopiaDateTimeInputValue()} /></Field>
       {isTransfer(paymentMethod) && <>

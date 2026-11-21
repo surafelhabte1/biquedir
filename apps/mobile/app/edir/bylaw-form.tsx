@@ -1,0 +1,56 @@
+import {
+  BylawFormScreen,
+  type BylawFormMode,
+} from "@/src/components/common/bylaw/bylaw-form-screen";
+import { Index as Header } from "@/src/components/common/header";
+import {
+  WorkspaceLoading,
+  WorkspaceMessage,
+} from "@/src/components/common/workspace-components";
+import { loadEdirData } from "@/src/components/edir/data";
+import { useTenantStore } from "@/src/store/tenant.store";
+import { useQuery } from "@tanstack/react-query";
+import { useLocalSearchParams } from "expo-router";
+import { View } from "react-native";
+import { useTheme } from "react-native-paper";
+
+export default function EdirBylawFormRoute() {
+  const { colors } = useTheme();
+  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const { mode, articleId } = useLocalSearchParams<{
+    mode?: BylawFormMode;
+    articleId?: string;
+  }>();
+  const { data, isLoading } = useQuery({
+    queryKey: ["edir-workspace", tenantId],
+    queryFn: () => loadEdirData(tenantId!),
+    enabled: Boolean(tenantId),
+    retry: false,
+  });
+  const workspaceId = data?.workspace?.workspaceId;
+
+  if (isLoading || !tenantId || !workspaceId) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <Header title="ByLaw" showBackIcon />
+        {isLoading ? (
+          <WorkspaceLoading label="Loading your Edir workspace..." />
+        ) : (
+          <WorkspaceMessage
+            title="Workspace unavailable"
+            description="Select an Edir organization to manage its bylaws."
+          />
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <BylawFormScreen
+      scope={{ product: "edir", tenantId, workspaceId }}
+      mode={mode ?? "create"}
+      articleId={articleId}
+      canManage={data?.actions?.configure === true}
+    />
+  );
+}

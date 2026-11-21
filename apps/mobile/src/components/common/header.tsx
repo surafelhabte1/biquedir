@@ -21,6 +21,7 @@ type HeaderProps = {
     disabled?: boolean;
     accessibilityLabel?: string;
   }[];
+  animateBackIcon?: boolean;
 };
 
 export const Index = ({
@@ -31,6 +32,7 @@ export const Index = ({
   actions = [],
   headerRight,
   containerStyle,
+  animateBackIcon = true,
 }: HeaderProps) => {
   const { colors } = useTheme();
   if (!headerShown) return null;
@@ -47,15 +49,20 @@ export const Index = ({
         <Appbar.Action
           isLeading
           onPress={onBackPress ?? router.back}
-          icon={() => <ArrowLeft size={24} color={colors.onPrimary} />}
+          icon={() => <ArrowLeft size={22} color={colors.onPrimary} />}
+          accessibilityLabel="Go back"
+          rippleColor="rgba(255, 255, 255, 0.2)"
+          animated={animateBackIcon}
         />
       )}
       <Appbar.Content
         titleStyle={{
-          fontSize: scale(14),
-          fontFamily: "PlusJakartaSans",
+          fontSize: scale(15),
+          fontFamily: "PlusJakartaSansSemiBold",
+          letterSpacing: 0.2,
           color: colors.onPrimary,
         }}
+        style={{ marginLeft: showBackIcon ? 0 : 8 }}
         title={title as string}
       />
       {actions.map(
@@ -75,9 +82,8 @@ export const Index = ({
               icon={() => item.icon}
               onPress={item.onPress}
               accessibilityLabel={item.accessibilityLabel}
-              style={{
-                borderRadius: 0,
-              }}
+              style={{ borderRadius: 999 }}
+              rippleColor="rgba(255, 255, 255, 0.2)"
               animated={item?.animated}
               disabled={item?.disabled}
             />

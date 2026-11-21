@@ -21,6 +21,7 @@ import {
 import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "../../platform/roles/officer-roles.js";
 import { personForFamilyName } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
+import { assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -85,6 +86,7 @@ export class EdirMembershipService {
           permissionCode: "EDIR_FAMILY_MANAGE", domainScope: "EDIR", productCode: "EDIR", resourceType: "EDIR_WORKSPACE", resourceId: workspace,
         }, now, tx);
       }
+      const capacity = await assertEdirMemberCapacity(tx, tenantId, workspace, parsed.data.households.length, now);
       const settings = currentEdirFinancialAmountSettings(ws.profileJson);
       const imported: Array<{ householdKey: string; membershipId: string; memberNumber: string; name: string; familyMemberCount: number }> = [];
       let lastMemberNumber = ws.lastMemberNumber;
@@ -94,7 +96,8 @@ export class EdirMembershipService {
         const joinDate = household.joinDate
           ? new Date(`${household.joinDate}T00:00:00.000Z`)
           : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
-        if (joinDate > now) throw new BadRequestException(`Workbook row ${rowNumber}: joining date cannot be in the future.`);
+        const dateViolation = edirRegistrationDateViolation(capacity, joinDate.toISOString().slice(0, 10));
+        if (dateViolation) throw new BadRequestException(`Workbook row ${rowNumber}: ${dateViolation}`);
         const currentRule = await effectiveRules(tx, tenantId, workspace, now);
         if (!currentRule) throw new ConflictException(`Workbook row ${rowNumber}: no registration rule version is active today. Check the EDIR's registration settings.`);
         assertRegistrationRules(currentRule.rulePayload);
@@ -186,14 +189,17 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_READ",
       workspace,
-      async (tx, _actor, tenantId) => {
+      async (tx, _actor, tenantId, now) => {
         await ownedWorkspace(tx, tenantId, workspace);
+        const capacity = await edirMemberCapacity(tx, tenantId, workspace, now);
         const parsed = EdirValidation.MembershipList.safeParse(query);
         if (!parsed.success) throw new BadRequestException();
         const where: Prisma.EdirMembershipWhereInput = {
           tenantId,
           edirWorkspaceId: workspace,
         };
+        if (parsed.data.status) where.currentStatus = parsed.data.status;
+        const conditions: Prisma.EdirMembershipWhereInput[] = [];
         if (parsed.data.after) {
           const cursor = await tx.edirMembership.findFirst({
             where: {
@@ -204,14 +210,55 @@ export class EdirMembershipService {
             select: { createdAt: true },
           });
           if (!cursor) throw new BadRequestException();
-          where.OR = [
-            { createdAt: { lt: cursor.createdAt } },
-            {
-              createdAt: cursor.createdAt,
-              edirMembershipId: { lt: parsed.data.after },
-            },
-          ];
+          conditions.push({
+            OR: [
+              { createdAt: { lt: cursor.createdAt } },
+              {
+                createdAt: cursor.createdAt,
+                edirMembershipId: { lt: parsed.data.after },
+              },
+            ],
+          });
         }
+        if (parsed.data.search) {
+          conditions.push({
+            OR: [
+              {
+                memberNumber: {
+                  contains: parsed.data.search,
+                  mode: "insensitive",
+                },
+              },
+              {
+                userRef: {
+                  is: {
+                    OR: [
+                      {
+                        givenName: {
+                          contains: parsed.data.search,
+                          mode: "insensitive",
+                        },
+                      },
+                      {
+                        fatherName: {
+                          contains: parsed.data.search,
+                          mode: "insensitive",
+                        },
+                      },
+                      {
+                        grandfatherName: {
+                          contains: parsed.data.search,
+                          mode: "insensitive",
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          });
+        }
+        if (conditions.length) where.AND = conditions;
         const [rows, totalCount] = await Promise.all([
           tx.edirMembership.findMany({
             where,
@@ -224,10 +271,7 @@ export class EdirMembershipService {
           }),
           parsed.data.page
             ? tx.edirMembership.count({
-                where: {
-                  tenantId,
-                  edirWorkspaceId: workspace,
-                },
+                where,
               })
             : Promise.resolve(undefined),
         ]);
@@ -240,6 +284,7 @@ export class EdirMembershipService {
           memberships,
           hasMore,
           nextCursor: hasMore ? memberships.at(-1)!.membershipId : null,
+          capacity,
           ...(parsed.data.page
             ? {
                 totalCount,
@@ -331,6 +376,7 @@ export class EdirMembershipService {
         }
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
+        await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
         const ws = await ownedWorkspace(tx, tenantId, workspace);
         if (ws.status !== "ACTIVE")
           throw new ConflictException("Workspace is not operational.");
@@ -554,6 +600,7 @@ export class EdirMembershipService {
       async (tx, actor, tenantId, now) => {
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
+        await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
         const ws = await ownedWorkspace(tx, tenantId, workspace);
         if (ws.status !== "ACTIVE")
           throw new ConflictException("Workspace is not operational.");
@@ -640,6 +687,7 @@ export class EdirMembershipService {
       async (tx, actor, tenantId, now) => {
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
+        await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
         const ws = await ownedWorkspace(tx, tenantId, workspace);
         if (ws.status !== "ACTIVE")
           throw new ConflictException("Workspace is not operational.");
@@ -655,6 +703,8 @@ export class EdirMembershipService {
         if (!existing) throw new NotFoundException();
         if (existing.currentStatus !== "INACTIVE")
           throw new ConflictException("This membership is already active.");
+
+        await assertEdirMemberCapacity(tx, tenantId, workspace, 1);
 
         await tx.edirMembershipHistory.updateMany({
           where: {
@@ -706,6 +756,7 @@ export class EdirMembershipService {
         const ws = await ownedWorkspace(tx, tenantId, workspace);
         if (ws.status !== "ACTIVE")
           throw new ConflictException("Workspace is not operational.");
+        const capacity = await assertEdirMemberCapacity(tx, tenantId, workspace, 1, now);
         const recoveredRule = await ensureBaselineRegistrationRules(tx, tenantId, workspace, ws.createdAt, actor);
         if (recoveredRule) await audit(tx, tenantId, actor, "EDIR_RULE_VERSION", recoveredRule.edirRuleVersionId, "EDIR_INITIAL_RULES_ESTABLISHED", {
           source: "LEGACY_WORKSPACE_RULE_RECOVERY", effectiveFrom: recoveredRule.effectiveFrom.toISOString().slice(0, 10),
@@ -713,10 +764,8 @@ export class EdirMembershipService {
         const joinDate = parsed.data.joinDate
           ? new Date(`${parsed.data.joinDate}T00:00:00.000Z`)
           : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
-        if (joinDate > now)
-          throw new BadRequestException(
-            "Joining date cannot be in the future.",
-          );
+        const dateViolation = edirRegistrationDateViolation(capacity, joinDate.toISOString().slice(0, 10));
+        if (dateViolation) throw new BadRequestException(dateViolation);
         const currentRule = await effectiveRules(tx, tenantId, workspace, now);
         if (!currentRule)
           throw new ConflictException(

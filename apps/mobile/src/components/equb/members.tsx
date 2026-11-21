@@ -1,6 +1,5 @@
 import Button, { buttonMode } from "@/src/components/ui/button";
-import { Text } from "@/src/components/ui/text";
-import { WorkspaceMembersScreen } from "@/src/components/common/workspace-members";
+import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import type {
   EqubCycle,
   EqubParticipation,
@@ -9,7 +8,7 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "react-native-paper";
 import { apiRequest } from "@/src/services/api";
-import { useState } from "react";
+import { SetStateAction, useState } from "react";
 import { workspacePath } from "./workspace-data";
 import {
   formatStatus,
@@ -105,17 +104,27 @@ export function Members({
   }
 
   return (
-    <WorkspaceMembersScreen
-      eyebrow="EQUB / MEMBERS"
-      members={participantRows.map(mapParticipant)}
+    <SearchableFilterListScreen
+      items={participantRows.map(mapParticipant)}
       totalCount={query.data?.totalItems ?? 0}
       page={page}
       pageSize={pageSize}
       onPageChange={setPage}
-      onPageSizeChange={(nextPageSize) => {
+      onPageSizeChange={(nextPageSize: SetStateAction<number>) => {
         setPageSize(nextPageSize);
         setPage(1);
       }}
+      defaultPageSize={10}
+      title="Members"
+      itemLabel="members"
+      pageSizeLabel="Participants per page"
+      searchPlaceholder="Search by name, phone, or position"
+      searchAccessibilityLabel="Search Equb members"
+      filterLabel="Participation status"
+      filterOptions={participantRows.map((member) => ({
+        value: member.currentStatus.toUpperCase(),
+        label: formatStatus(member.currentStatus),
+      }))}
       emptyTitle="No members yet"
       emptyMessage="No members have joined this cycle yet."
     />

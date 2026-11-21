@@ -16,13 +16,15 @@ import {
 } from "@nestjs/common";
 import { Prisma, prisma, withTenantTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
-import { EdirValidation, EqubValidation } from "@biquedir/validation";
+import { EdirValidation, EqubValidation, PlatformValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
 import { approveRegistration } from "../registration/approve-registration.js";
 import { enrollCyclePositionOne } from "../../equb/workspace/seed-cycle.js";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 import { requirePlatformAdmin } from "../platform-admin.js";
+import { assignSubscriptionPlan } from "../subscription-plans/subscription-assignment.js";
+import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 
 type Request = { headers: IncomingHttpHeaders };
 type Product = "EDIR" | "EQUB";
@@ -60,6 +62,7 @@ export class PlatformWorkspaceManagementController {
     tenant: { tenantId: string; name: string; tenantCode: string },
     name: string,
     profile: Prisma.InputJsonValue,
+    subscriptionPlanId: string,
   ) {
     const { tenantId } = tenant;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${product + "_WORKSPACE:" + tenantId}, 0))::text`;
@@ -81,6 +84,10 @@ export class PlatformWorkspaceManagementController {
           createdByUserId: actorUserId,
         },
       });
+      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EDIR", tenantId, edirWorkspaceId: id }, subscriptionPlanId);
+    } else {
+      const firstCycleId = await seedWorkspaceFirstCycle(tx, tenantId, id, profile);
+      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId);
     }
     await tx.auditAuditEvent.create({
       data: {
@@ -118,23 +125,30 @@ export class PlatformWorkspaceManagementController {
       orderBy: { name: "asc" },
     });
     const tenants: { tenantId: string; name: string; tenantCode: string; canCreate: boolean; capacity: number | null; workspaceCount: number }[] = [];
-    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorPhone?: string }[] = [];
+    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorPhone?: string; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string } }[] = [];
 
     for (const tenant of tenantRows) {
       if (tenant.tenantType !== product || tenant.lifecycleStatus === "DECOMMISSIONED") continue;
       const result = await withTenantTransaction(tenant.tenantId, async (tx) => {
         if (product === "EDIR") {
-          const rows = await tx.edirWorkspace.findMany({
-            where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
-            select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
-            orderBy: { createdAt: "desc" },
-          });
+          const [rows, assignments] = await Promise.all([
+            tx.edirWorkspace.findMany({
+              where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
+              select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
+              orderBy: { createdAt: "desc" },
+            }),
+            tx.platformSubscription.findMany({
+              where: { tenantId: tenant.tenantId, productCode: "EDIR", status: "ACTIVE", edirWorkspaceId: { not: null } },
+              select: { edirWorkspaceId: true, planId: true, billingInterval: true, priceEtb: true, planRef: { select: { name: true, tierName: true } } },
+            }),
+          ]);
+          const planByWorkspace = new Map(assignments.map((item) => [item.edirWorkspaceId!, { planId: item.planId, name: item.planRef.name, tierName: item.planRef.tierName, billingInterval: item.billingInterval, priceEtb: item.priceEtb.toFixed(2) }]));
           return {
             entitled: tenant.lifecycleStatus === "ACTIVE",
             canCreate: tenant.lifecycleStatus === "ACTIVE",
             capacity: tenant.edirWorkspaceCapacity,
             workspaceCount: rows.length,
-            rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, createdAt: row.createdAt.toISOString(), ...workspaceContact("EDIR", row.profileJson) })),
+            rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, createdAt: row.createdAt.toISOString(), ...workspaceContact("EDIR", row.profileJson), subscriptionPlan: planByWorkspace.get(row.edirWorkspaceId) })),
           };
         }
         const rows = await tx.equbWorkspace.findMany({
@@ -184,13 +198,16 @@ export class PlatformWorkspaceManagementController {
     @Req() request: Request,
     @Param("product") value: string,
     @Param("requestId") requestId: string,
+    @Body() body: unknown,
   ) {
     const actorUserId = await this.actor(request);
     const product = this.product(value);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
       throw new BadRequestException("Invalid registration request.");
     }
-    return prisma.$transaction((tx) => approveRegistration(tx, actorUserId, product, requestId));
+    const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Choose a subscription plan before approving this registration.");
+    return prisma.$transaction((tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId));
   }
 
   @Patch(":product/registrations/:requestId/status")
@@ -251,6 +268,46 @@ export class PlatformWorkspaceManagementController {
         },
       });
       return { requestId, deleted: true };
+    });
+  }
+
+  @Post(":product/workspaces/:tenantId/:workspaceId/subscription")
+  @Header("Cache-Control", "no-store")
+  async assignEdirWorkspaceSubscription(
+    @Req() request: Request,
+    @Param("product") value: string,
+    @Param("tenantId") tenantId: string,
+    @Param("workspaceId") workspaceId: string,
+    @Body() body: unknown,
+  ) {
+    const actorUserId = await this.actor(request);
+    if (this.product(value) !== "EDIR") throw new BadRequestException("Workspace-level subscription assignment applies only to EDIR. EQUB subscriptions are assigned per cycle.");
+    if (!this.validUuid(tenantId) || !this.validUuid(workspaceId)) throw new BadRequestException("Invalid EDIR workspace.");
+    const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Choose an active monthly or yearly EDIR plan.");
+    return withTenantTransaction(tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspaceId}::uuid FOR UPDATE`;
+      const workspace = await tx.edirWorkspace.findFirst({
+        where: { tenantId, edirWorkspaceId: workspaceId, status: { not: "DECOMMISSIONED" } },
+        select: { edirWorkspaceId: true },
+      });
+      if (!workspace) throw new NotFoundException("EDIR workspace not found.");
+      const { assignment, plan } = await assignSubscriptionPlan(
+        tx,
+        actorUserId,
+        { productCode: "EDIR", tenantId, edirWorkspaceId: workspaceId },
+        parsed.data.planId,
+      );
+      return {
+        workspaceId,
+        subscriptionPlan: {
+          planId: plan.planId,
+          name: plan.name,
+          tierName: plan.tierName,
+          billingInterval: assignment.billingInterval,
+          priceEtb: assignment.priceEtb.toFixed(2),
+        },
+      };
     });
   }
 
@@ -423,6 +480,8 @@ export class PlatformWorkspaceManagementController {
     const input = body as Record<string, unknown>;
     const tenantId = typeof input.tenantId === "string" ? input.tenantId : "";
     const name = typeof input.name === "string" ? input.name.trim() : "";
+    const planSelection = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse({ planId: input.planId });
+    if (!planSelection.success) throw new BadRequestException("Choose an active subscription plan before creating this organization.");
     if (tenantId && !this.validUuid(tenantId)) {
       throw new BadRequestException("Choose an organization and enter a name between 2 and 200 characters.");
     }
@@ -439,7 +498,7 @@ export class PlatformWorkspaceManagementController {
           select: { tenantId: true, tenantType: true, name: true, tenantCode: true },
         });
         if (!tenant) throw new BadRequestException(`The selected organization is not an active ${product} tenant.`);
-        return this.createWorkspaceInTenant(tx, actorUserId, product, tenant, name, profile);
+        return this.createWorkspaceInTenant(tx, actorUserId, product, tenant, name, profile, planSelection.data.planId);
       });
     }
 
@@ -460,7 +519,7 @@ export class PlatformWorkspaceManagementController {
         },
         select: { registrationRequestId: true },
       });
-      return approveRegistration(tx, actorUserId, product, registration.registrationRequestId);
+      return approveRegistration(tx, actorUserId, product, registration.registrationRequestId, planSelection.data.planId);
     });
   }
 
@@ -471,14 +530,17 @@ export class PlatformWorkspaceManagementController {
     if (this.product(value) !== "EQUB") throw new BadRequestException("Cycles apply only to EQUB.");
     if (!this.validUuid(tenantId)) throw new BadRequestException("Invalid organization.");
     return withTenantTransaction(tenantId, async (tx) => {
-      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: Date }>>`
+      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: Date; subscriptionPlanName: string | null; subscriptionTierName: string | null; billingInterval: string | null; priceEtb: string | null }>>`
         SELECT cy.equb_cycle_id AS "equbCycleId", cy.name, cy.lifecycle_status AS "lifecycleStatus",
           cy.equb_workspace_id AS "equbWorkspaceId", w.name AS "workspaceName", cy.created_at AS "createdAt",
+          sa.plan_snapshot->>'name' AS "subscriptionPlanName", sa.plan_snapshot->>'tierName' AS "subscriptionTierName",
+          sa.billing_interval AS "billingInterval", sa.price_etb::text AS "priceEtb",
           COALESCE(progress.finished_rounds, 0)::int AS "finishedRounds",
           COALESCE(progress.rounds_total, 0)::int AS "collectionRoundsTotal",
           progress.current_round AS "currentCollectionRound"
         FROM equb.cycle cy
         JOIN equb.workspace w ON w.equb_workspace_id = cy.equb_workspace_id
+        LEFT JOIN platform.subscription_assignment sa ON sa.equb_cycle_id = cy.equb_cycle_id AND sa.status = 'ACTIVE'
         LEFT JOIN LATERAL (
           SELECT count(*) FILTER (WHERE round_progress.outstanding = 0)::int AS finished_rounds,
             count(*)::int AS rounds_total,
@@ -589,10 +651,13 @@ export class PlatformWorkspaceManagementController {
     @Param("product") value: string,
     @Param("tenantId") tenantId: string,
     @Param("requestId") requestId: string,
+    @Body() body: unknown,
   ) {
     const actorUserId = await this.actor(request);
     if (this.product(value) !== "EQUB") throw new BadRequestException("Cycle requests apply only to EQUB.");
     if (!this.validUuid(tenantId) || !this.validUuid(requestId)) throw new BadRequestException("Invalid request.");
+    const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Choose an EQUB per-cycle subscription plan before approving this cycle.");
     return withTenantTransaction(tenantId, async (tx) => {
       await tx.$queryRaw`SELECT equb_cycle_request_id FROM equb.cycle_request WHERE tenant_id=${tenantId}::uuid AND equb_cycle_request_id=${requestId}::uuid FOR UPDATE`;
       const req = await tx.equbCycleRequest.findFirst({ where: { tenantId, equbCycleRequestId: requestId } });
@@ -613,6 +678,7 @@ export class PlatformWorkspaceManagementController {
       const cycle = await tx.equbCycle.create({
         data: { tenantId, equbWorkspaceId: req.equbWorkspaceId, name: `Cycle ${count + 1}`, lifecycleStatus: "READY", predecessorCycleId: source },
       });
+      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: cycle.equbCycleId }, parsed.data.planId);
       await tx.equbCycleRuleSnapshot.create({
         data: {
           tenantId, equbCycleId: cycle.equbCycleId, versionNo: 1,

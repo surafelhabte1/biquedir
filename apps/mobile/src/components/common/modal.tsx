@@ -6,8 +6,10 @@ import { Modal, ScrollView, View } from "react-native";
 import { Text } from "../ui/text";
 import { TextInput } from "../ui/text-inputs";
 import { Search, X } from "lucide-react-native";
+import { useTheme } from "react-native-paper";
 
 export const Index = () => {
+  const { colors } = useTheme();
   const modalProps = useModalStore((state) => state.modalProps);
   const closeModal = useModalStore((state) => state.closeModal);
 
@@ -117,8 +119,11 @@ export const Index = () => {
       >
         <View className="flex-1 items-center justify-center bg-[rgba(0,0,0,0.5)]">
           <View
-            className="bg-white p-5 rounded-none !max-h-[50%]"
-            style={{ width: `${widthPercent}%` }}
+            className="p-5 rounded-2xl !max-h-[50%]"
+            style={{
+              width: `${widthPercent}%`,
+              backgroundColor: colors.surface,
+            }}
           >
             {(modalProps.header?.show === true ||
               modalProps.header?.showCloseIcon === true) && (
@@ -137,7 +142,7 @@ export const Index = () => {
                     onPress={closeModal}
                     className="w-1/4 items-end"
                   >
-                    <X size={15} color="black" />
+                    <X size={18} color={colors.onSurfaceVariant} />
                   </TouchableOpacity>
                 )}
               </View>

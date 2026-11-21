@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "../shared/workspace.ts";
 import { InstallmentAmountSchema, PaymentMethodSchema, PaymentMethodValues, PaymentRecordingFields } from "../finance/index.ts";
-import { IdentifierTypeSchema } from "../platform/person.ts";
+import { IdentifierTypeSchema, PersonNameSchema } from "../platform/person.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 const workspaceName = z.string().trim().min(2).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 export const WorkspaceProfileSchema = z.strictObject({
@@ -201,22 +201,21 @@ export const MembershipRole = z
   .transform((value) => value.toUpperCase())
   .pipe(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR", "MEMBER"]));
 
-/** A joining date is for members brought over from an existing register; someone
-    registered here joins on the day it is recorded. */
+/** Joining date may be historical when the EDIR plan limits membership to an age range. */
 export const MembershipCreate = z.strictObject({
   userId: z.uuid(),
   joinDate: z.iso.date().optional(),
   role: MembershipRole.optional(),
 });
 const HouseholdImportFamilyMember = z.strictObject({
-  name: text(300),
+  name: PersonNameSchema,
   relationshipType: z.string().trim().min(1).max(120),
   effectiveFrom: z.iso.date().optional(),
 });
 export const MembershipImport = z.strictObject({
   households: z.array(z.strictObject({
     householdKey: text(80),
-    name: text(200),
+    name: PersonNameSchema.min(2),
     phone: EthiopianPhoneSchema,
     role: MembershipRole.default("MEMBER"),
     joinDate: z.iso.date().optional(),
@@ -245,7 +244,7 @@ const identifierValue = z.string().trim().min(1).max(200).refine(v => !/[\u0000-
  * than three boxes, and an identifier only where there is one to record.
  */
 export const MemberPersonCreate = z.strictObject({
-  name: text(200),
+  name: PersonNameSchema.min(2),
   phone: EthiopianPhoneSchema,
   alternatePhone: EthiopianPhoneSchema.optional(),
   email: text(254).pipe(z.email()).optional(),
@@ -267,7 +266,7 @@ export const MemberRegistrationCreate = MemberPersonCreate;
     written name, the numbers, the office and an optional identifier. Email stays
     accepted for a platform administrator even though officers do not see it. */
 export const MembershipUpdate = z.strictObject({
-  name: text(200).optional(),
+  name: PersonNameSchema.min(2).optional(),
   role: MembershipRole.optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
   phone: EthiopianPhoneSchema.nullable().optional(),
@@ -284,7 +283,18 @@ export const MembershipUpdate = z.strictObject({
         (value.identityType === null) === (value.identityValue === null)),
     "Identifier type and value must be updated together.",
   );
-export const MembershipList = z.strictObject({ limit: z.coerce.number().int().min(1).max(20).default(20), after: z.uuid().optional() });
+const MembershipCursor = {
+  limit: z.coerce.number().int().min(1).max(20).default(20),
+  after: z.uuid().optional(),
+};
+export const MembershipList = z
+  .strictObject({
+    ...MembershipCursor,
+    page: z.coerce.number().int().min(1).max(100_000).optional(),
+    search: z.string().trim().min(1).max(100).optional(),
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  })
+  .refine(({ page, after }) => page === undefined || after === undefined);
 export const AvailableActionsQuery = z.strictObject({ workspaceId: z.uuid().optional() });
 const FamilyRelationshipFields = {
   relationshipType: z.string().trim().min(1).max(120).refine(value => ["SPOUSE", "CHILD", "FATHER", "MOTHER"].includes(value) || /^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value), "Choose a valid family relationship type."),
@@ -296,7 +306,7 @@ export const FamilyCreate = z.union([
 ]);
 export const FamilyEnd = z.strictObject({ effectiveTo: z.iso.date() });
 export const FamilyStatus = z.strictObject({ status: z.enum(["ALIVE", "DECEASED"]) });
-export const FamilyList = MembershipList;
+export const FamilyList = z.strictObject(MembershipCursor);
 export const FamilyRelationshipRequestCreate = z.strictObject({
   membershipId: z.uuid(),
   requests: z.array(z.strictObject({

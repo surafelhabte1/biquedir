@@ -2,13 +2,14 @@ import React, { ReactElement, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardTypeOptions,
+  ReturnKeyTypeOptions,
   StyleProp,
   StyleSheet,
   TextInputContentSizeChangeEvent,
   TextStyle,
   View,
   ViewStyle,
-  FlexStyle,
+  FlexStyle
 } from "react-native";
 import {
   HelperText,
@@ -54,6 +55,9 @@ export interface TextInputPropsType extends FlexStyle {
   dense?: boolean;
   placeholderTextColor?: string;
   onContentSizeChange?: (event: TextInputContentSizeChangeEvent) => void;
+  onSubmitEditing?: () => void;
+  returnKeyType?: ReturnKeyTypeOptions;
+  accessibilityLabel?: string;
 }
 
 function TextInputProps(props: TextInputPropsType) {
@@ -82,6 +86,9 @@ function TextInputProps(props: TextInputPropsType) {
     dense = true,
     placeholderTextColor,
     onContentSizeChange,
+    onSubmitEditing,
+    returnKeyType,
+    accessibilityLabel,
   } = props;
 
   const hasValue =
@@ -93,10 +100,14 @@ function TextInputProps(props: TextInputPropsType) {
     mode: mode as textInputMode,
     secureTextEntry,
     keyboardType,
-    underlineColor: colors.onSurfaceVariant,
+    underlineColor: colors.outline,
+    activeUnderlineColor: colors.primary,
+    outlineColor: colors.outline,
+    activeOutlineColor: colors.primary,
 
     underlineStyle: error ? { transform: [{ scaleY: 0.5 }] } : undefined,
-    theme: { colors: { onSurfaceVariant: colors.inverseSurface } },
+    // Label / placeholder tone; the field border carries focus and errors.
+    theme: { colors: { onSurfaceVariant: colors.onSurfaceVariant } },
     style: {
       fontSize: scale(13),
       width: "100%" as unknown as number,
@@ -108,14 +119,15 @@ function TextInputProps(props: TextInputPropsType) {
     contentStyle: {
       height: 45,
       paddingVertical: 0,
-      fontSize: scale(hasValue ? 14 : 14),
+      fontSize: scale(13),
+      fontFamily: "PlusJakartaSans",
       ...(StyleSheet.flatten(contentStyle) || {}),
     },
     outlineStyle:
       mode === "outlined"
         ? {
-            borderRadius: 16,
-            borderWidth: 1,
+            borderRadius: 12,
+            borderWidth: error ? 1.5 : 1,
             height: 50,
             width: "100%" as unknown as number,
             ...(StyleSheet.flatten(outlineStyle) || {}),
@@ -123,7 +135,7 @@ function TextInputProps(props: TextInputPropsType) {
         : undefined,
     // left: left ? <MainTextInput.Icon icon={left} size={scale(20)} /> : null,
     right: right ? <MainTextInput.Icon icon={right} size={scale(20)} /> : null,
-    textColor,
+    textColor: textColor ?? colors.onSurface,
     placeholder: placeholder,
     error,
     className: `rounded-xl mb-3 ${className}`,
@@ -139,6 +151,9 @@ function TextInputProps(props: TextInputPropsType) {
     dense,
     placeholderTextColor: placeholderTextColor || colors.onSurfaceVariant,
     onContentSizeChange,
+    onSubmitEditing,
+    returnKeyType,
+    accessibilityLabel,
   };
 }
 
@@ -151,9 +166,6 @@ export const TextInput = (props: TextInputPropsType) => {
   });
 
   // delete result.placeholder;
-
-  result?.errorMessage &&
-    console.log("result?.errorMessage", result?.errorMessage);
 
   return (
     <>
@@ -461,13 +473,15 @@ export const ErrorMessage = ({
       type="error"
       visible={show}
       style={{
-        marginTop: 2,
-        marginBottom: 0,
+        marginTop: 0,
+        marginBottom: 4,
+        paddingHorizontal: 4,
         width: "100%",
         fontSize: scale(11),
+        fontFamily: "PlusJakartaSansMedium",
       }}
     >
-      {message && `* ${t(message).toString()}`}
+      {message && t(message).toString()}
     </HelperText>
   );
 };

@@ -10,5 +10,5 @@ export { TenantSettingKeySchema, TenantSettingUpdateSchema } from "./tenant-sett
 export { RegistrationRequestSchema } from "./registration-request.js";
 export type { RegistrationRequest } from "./registration-request.js";
 export { CredentialOtpRequestSchema, CredentialOtpVerifySchema, CredentialSetupCompleteSchema } from "./credential-setup.js";
-export { SubscriptionPlanSchema, SubscriptionPlanStatusSchema, EdirSubscriptionFeaturesSchema } from "./subscription-plan.js";
+export { SubscriptionPlanSchema, SubscriptionPlanStatusSchema, SubscriptionPlanAssignmentSchema, EdirSubscriptionFeaturesSchema, EDIR_SUBSCRIPTION_FEATURE_CATALOG } from "./subscription-plan.js";
 export type { EdirSubscriptionFeatures } from "./subscription-plan.js";

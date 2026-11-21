@@ -2,6 +2,12 @@ import { z } from "zod";
 import { EthiopianPhoneSchema } from "../shared/workspace.ts";
 
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
+/** Human names accept Unicode letters (including Ethiopic), combining marks,
+ * spaces, and common name separators. Numbers and unrelated symbols are rejected. */
+export const PersonNameSchema = z.string().trim().min(1).max(200).regex(
+  /^[\p{L}\p{M}]+(?:(?:\p{Zs}+|[-'’ʼ.])[\p{L}\p{M}]+)*$/u,
+  "Use letters with spaces, hyphens, apostrophes, or periods.",
+);
 // Exactly matches PostgreSQL btrim(value, ' '): no case folding/document rules.
 const identifier = (max: number) => z.string().transform(value => value.replace(/^ +| +$/g, "")).pipe(
   z.string().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value)),
@@ -17,7 +23,7 @@ export const IdentifierTypeSchema = z.enum(["National ID", "Driver licence", "Pa
 const pair = (value: { identityType?: string; identityValue?: string }) => (value.identityType === undefined) === (value.identityValue === undefined);
 
 export const CreatePersonSchema = z.strictObject({
-  givenName: text(200), fatherName: text(200).optional(), grandfatherName: text(200).optional(),
+  givenName: PersonNameSchema, fatherName: PersonNameSchema.optional(), grandfatherName: PersonNameSchema.optional(),
   phone: EthiopianPhoneSchema.optional(),
   alternatePhone: EthiopianPhoneSchema.optional(), email: text(254).pipe(z.email()).optional(),
   identityType: IdentifierTypeSchema.optional(), identityValue: identifier(200).optional(),

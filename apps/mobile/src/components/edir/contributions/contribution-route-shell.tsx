@@ -1,0 +1,113 @@
+import { Index as Header } from "@/src/components/common/header";
+import {
+  WorkspaceLoading,
+  WorkspaceMessage,
+} from "@/src/components/common/workspace-components";
+import Button, { buttonMode } from "@/src/components/ui/button";
+import type { ReactNode } from "react";
+import { View } from "react-native";
+import { useTheme } from "react-native-paper";
+import type { AvailableActions } from "../../../../../../packages/contracts/src/edir";
+import {
+  useContributions,
+  useEdirWorkspaceContext,
+  type ContributionScope,
+} from "./contribution-data";
+
+export type ContributionRouteContext = {
+  scope: ContributionScope;
+  actions: AvailableActions;
+  contributions: ReturnType<typeof useContributions>;
+};
+
+// Loads the workspace and contribution register for a nested contribution
+// route and shows loading / error states. With `formHeader`, the header is
+// left to the FormWrapper once everything is ready.
+export function ContributionRouteShell({
+  title,
+  formHeader = false,
+  children,
+}: {
+  title: string;
+  formHeader?: boolean;
+  children: (context: ContributionRouteContext) => ReactNode;
+}) {
+  const { colors } = useTheme();
+  const workspace = useEdirWorkspaceContext();
+  const scope = { tenantId: workspace.tenantId, workspaceId: workspace.workspaceId };
+  const canRead = workspace.actions?.readContributions === true;
+  const contributions = useContributions(scope, canRead);
+
+  const loading =
+    workspace.query.isLoading || (canRead && contributions.isLoading);
+  const ready = Boolean(
+    !loading && workspace.actions && scope.workspaceId && canRead && contributions.data,
+  );
+
+  let content: ReactNode;
+  if (loading) {
+    content = <WorkspaceLoading label="Loading contributions..." />;
+  } else if (workspace.query.error || !scope.workspaceId || !workspace.actions) {
+    content = (
+      <WorkspaceMessage
+        title="Workspace unavailable"
+        description="Select an Edir organization to view its contributions."
+      />
+    );
+  } else if (!canRead) {
+    content = (
+      <WorkspaceMessage
+        title="Contributions unavailable"
+        description="You do not have permission to view contributions."
+      />
+    );
+  } else if (contributions.error || !contributions.data) {
+    content = (
+      <WorkspaceMessage
+        title="Contributions unavailable"
+        description="We couldn't load the contribution register. Check your connection and try again."
+        action={
+          <Button
+            title="Try again"
+            onPress={() => void contributions.refetch()}
+            loading={contributions.isFetching}
+            mode={buttonMode.OUTLINE}
+            tranparent
+            textColor={colors.primary}
+          />
+        }
+      />
+    );
+  } else {
+    content = children({ scope, actions: workspace.actions, contributions });
+  }
+
+  if (ready && formHeader) return <>{content}</>;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <Header title={title} showBackIcon />
+      {content}
+    </View>
+  );
+}
+
+// Full-screen message with its own header, for form routes (`formHeader`)
+// whose record could not be found.
+export function FormRouteMessage({
+  header,
+  title,
+  description,
+}: {
+  header: string;
+  title: string;
+  description: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <Header title={header} showBackIcon />
+      <WorkspaceMessage title={title} description={description} />
+    </View>
+  );
+}

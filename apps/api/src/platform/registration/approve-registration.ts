@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog, ensureEqubRoleCatalog, splitFullName } from "../roles/officer-roles.js";
 import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
+import { assignSubscriptionPlan } from "../subscription-plans/subscription-assignment.js";
 
 type Product = "EDIR" | "EQUB";
 
@@ -18,6 +19,7 @@ export async function approveRegistration(
   actorUserId: string,
   product: Product,
   registrationRequestId: string,
+  subscriptionPlanId?: string,
 ) {
   const locked = await tx.$queryRaw<{ registration_request_id: string }[]>`
     SELECT registration_request_id
@@ -153,6 +155,9 @@ export async function approveRegistration(
         createdByUserId: actorUserId,
       },
     });
+    if (subscriptionPlanId) {
+      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EDIR", tenantId, edirWorkspaceId: workspaceId }, subscriptionPlanId);
+    }
   } else {
     await ensureEqubRoleCatalog(tx, tenantId);
     const workspace = await tx.equbWorkspace.create({
@@ -161,7 +166,10 @@ export async function approveRegistration(
     });
     workspaceId = workspace.equbWorkspaceId;
     workspaceCode = workspace.organizationCode;
-    await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile, secretary.userId);
+    const firstCycleId = await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile, secretary.userId);
+    if (subscriptionPlanId) {
+      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId);
+    }
 
     const secretaryRole = await tx.platformRole.findFirst({
       where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },

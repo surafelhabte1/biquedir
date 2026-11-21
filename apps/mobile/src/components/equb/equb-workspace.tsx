@@ -11,7 +11,7 @@ import {
   UserGroup,
 } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import { Collection } from "./collection";
 import { EqubOverview } from "./overview";
@@ -31,10 +31,18 @@ function EqubWorkspace() {
   const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
   const [activeTab, setActiveTab] = useState("overview");
-  const tenantId = tenant?.id;
+  const tenantId = tenant?.id?.trim();
+
   const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["equb-workspace", tenantId],
-    queryFn: () => loadEqubWorkspace(tenantId!),
+    queryFn: () => {
+      if (!tenantId) {
+        throw new Error(
+          "Select an Equb organization before loading its workspace.",
+        );
+      }
+      return loadEqubWorkspace(tenantId);
+    },
     enabled: Boolean(tenantId),
     retry: false,
   });
@@ -74,9 +82,6 @@ function EqubWorkspace() {
     selectedTab,
     color: colors.onPrimary,
     onAddMember: data?.actions?.createParticipants
-      ? () => undefined
-      : undefined,
-    onCollection: data?.actions?.manageSavingRecords
       ? () => undefined
       : undefined,
   });
@@ -150,6 +155,7 @@ function EqubWorkspace() {
                   tenantId={tenantId}
                   workspaceId={data.workspace?.equbWorkspaceId ?? ""}
                   cycle={data.cycle}
+                  canRead={data.actions.readSavings}
                 />
               );
             }
@@ -160,7 +166,12 @@ function EqubWorkspace() {
           }}
           activeColor={colors.primary}
           inactiveColor={colors.onSurfaceVariant}
-          barStyle={{ backgroundColor: colors.surface }}
+          barStyle={{
+            backgroundColor: colors.surface,
+            borderTopColor: colors.outline,
+            borderTopWidth: StyleSheet.hairlineWidth,
+          }}
+          activeIndicatorStyle={{ backgroundColor: colors.primaryContainer }}
           sceneAnimationEnabled={false}
           labeled
           shifting={false}

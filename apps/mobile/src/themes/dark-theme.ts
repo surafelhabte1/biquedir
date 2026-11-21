@@ -4,6 +4,7 @@ import { MD3DarkTheme, type MD3Theme } from "react-native-paper";
 export const darkTheme: MD3Theme = {
   ...MD3DarkTheme,
   fonts: appFonts,
+  roundness: 3,
 
   colors: {
     ...MD3DarkTheme.colors,
@@ -36,8 +37,8 @@ export const darkTheme: MD3Theme = {
     surfaceVariant: "#1B3546",
     onSurfaceVariant: "#A4B8C6",
 
-    outline: "#294457",
-    outlineVariant: "#1B3546",
+    outline: "#33536A",
+    outlineVariant: "#22404F",
 
     shadow: "#000000",
     scrim: "#000000",

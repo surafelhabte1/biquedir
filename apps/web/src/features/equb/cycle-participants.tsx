@@ -269,6 +269,8 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   // maximumPositions = the cycle's max. The server enforces this too.
   const maxPositions = readiness?.maximumPositions ?? cycle.snapshot.rules.memberCapacity;
   const cycleFull = maxPositions !== undefined && (readiness?.positionCount ?? 0) >= maxPositions;
+  const participantLimitReached = readiness?.maximumParticipants != null
+    && (readiness.participantCount ?? 0) >= readiness.maximumParticipants;
   const canEnroll = cycle.lifecycleStatus === "READY" && hasEnrollPermission;
   const canEdit = hasEnrollPermission && !isCycleFinished;
   // One full saving earns one position, so a member saving N full savings takes N positions.
@@ -402,7 +404,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         )}
         <DirectoryToolbar
           action={canAddMember && (
-            <Button disabled={pending || cycleFull} title={cycleFull ? `This cycle is full — all ${maxPositions} positions are taken.` : undefined} onClick={() => { setDialogError(""); setModal(true); }}>Add member</Button>
+            <Button disabled={pending || cycleFull || participantLimitReached} title={cycleFull ? `This cycle is full — all ${maxPositions} positions are taken.` : participantLimitReached ? `This EQUB plan allows up to ${readiness?.maximumParticipants} participants in a cycle.` : undefined} onClick={() => { setDialogError(""); setModal(true); }}>Add member</Button>
           )}
           search={search} onSearchChange={value => { setSearch(value); setPageNumber(1); }} searchPlaceholder="Search members, phone, or position" filters={[
           { id: "position-status", label: "Member status", value: statusFilter, onChange: value => { setStatusFilter(value); setPageNumber(1); }, options: [{ value: "ACTIVE", label: "Active" }, { value: "INACTIVE", label: "Inactive" }] },

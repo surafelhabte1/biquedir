@@ -77,7 +77,7 @@ function normalizeRelationship(value: string, customTypes: CustomSupport[], rowN
   throw new Error(`Row ${rowNumber}: "${value}" is not a configured family relationship. Use Spouse, Child, Father, Mother, or a custom Member support type.`);
 }
 
-async function createTemplate(relationships: string[]) {
+async function createTemplate(relationships: string[], registrationDateRange: { minimum: string | null; maximum: string | null }) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "BIQUEDIR";
   workbook.subject = "EDIR household and family-member import";
@@ -91,7 +91,10 @@ async function createTemplate(relationships: string[]) {
     ["No family members", "Leave that household out of the Family Members sheet."],
     ["Phone number", "Enter the head's registered Ethiopian phone number as text, for example 0911223344."],
     ["Role", "Use Member, Collector, Secretary, or Chairperson. Blank role defaults to Member."],
-    ["Dates", "Use YYYY-MM-DD. Joining date and family effective date may be blank; blank dates default to today."],
+    ["Dates", "Use YYYY-MM-DD. Enter a household joining date on or after the earliest date allowed by the EDIR plan; future joining dates are allowed. Family effective date may be blank and defaults to today."],
+    ...(registrationDateRange.minimum || registrationDateRange.maximum
+      ? [["Plan registration window", `${registrationDateRange.minimum ?? "No minimum"} to ${registrationDateRange.maximum ?? "No maximum"}. Household joining dates must fall within this range.`]]
+      : []),
     ["Relationships", `Use ${relationships.join(", ")}. Custom names must match a Member support type configured in this EDIR.`],
     ["Existing accounts", "If a phone already belongs to a person, the head name must match the existing account."],
     ["Upload", "Keep both sheet names and their header rows. Upload the completed workbook as .xlsx."],
@@ -131,9 +134,10 @@ async function createTemplate(relationships: string[]) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function MemberImportDialog({ tenantId, workspace, onClose, onImported }: {
+export function MemberImportDialog({ tenantId, workspace, registrationDateRange, onClose, onImported }: {
   tenantId: string;
   workspace: EdirContracts.Workspace;
+  registrationDateRange: { minimum: string | null; maximum: string | null };
   onClose: () => void;
   onImported: (summary: Pick<EdirContracts.MembershipImportResult, "totalMembers" | "totalFamilyMembers">) => void;
 }) {
@@ -153,7 +157,7 @@ export function MemberImportDialog({ tenantId, workspace, onClose, onImported }:
     return current;
   }
 
-  async function readWorkbook(selected: File, currentCustomTypes: CustomSupport[]) {
+  async function readWorkbook(selected: File, currentCustomTypes: CustomSupport[], dateRange: { minimum: string | null; maximum: string | null }) {
     if (!selected.name.toLocaleLowerCase().endsWith(".xlsx")) throw new Error("Choose an .xlsx workbook.");
     if (selected.size > 10 * 1024 * 1024) throw new Error("The workbook must be smaller than 10 MB.");
     const workbook = new ExcelJS.Workbook();
@@ -181,6 +185,9 @@ export function MemberImportDialog({ tenantId, workspace, onClose, onImported }:
       const joinDate = dateText(read("Joining date"), rowNumber, "joining date");
       if (![householdKey, name, phoneText, roleText].some(Boolean) && !joinDate) continue;
       if (!householdKey || !name || !phoneText) throw new Error(`Row ${rowNumber}: Household ID, head name, and phone number are required.`);
+      const registrationDate = joinDate ?? new Date().toISOString().slice(0, 10);
+      if (dateRange.minimum && registrationDate < dateRange.minimum)
+        throw new Error(`Row ${rowNumber}: joining date must be on or after ${dateRange.minimum} under this EDIR plan.`);
       if (groups.has(householdKey.toLocaleLowerCase())) throw new Error(`Row ${rowNumber}: Household ID values must be unique in the Households sheet.`);
       const normalizedPhone = /^\d{9}$/.test(phoneText) && /^[79]/.test(phoneText) ? `0${phoneText}` : phoneText;
       const phoneResult = SharedValidation.EthiopianPhoneSchema.safeParse(normalizedPhone);
@@ -233,7 +240,7 @@ export function MemberImportDialog({ tenantId, workspace, onClose, onImported }:
     setLoading(true);
     try {
       const currentCustomTypes = await loadCurrentCustomTypes();
-      setHouseholds(await readWorkbook(selected, currentCustomTypes));
+      setHouseholds(await readWorkbook(selected, currentCustomTypes, registrationDateRange));
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : "We couldn't read this workbook."); }
     finally { setLoading(false); }
@@ -244,7 +251,7 @@ export function MemberImportDialog({ tenantId, workspace, onClose, onImported }:
     setError("");
     try {
       const currentCustomTypes = await loadCurrentCustomTypes();
-      await createTemplate([...STANDARD_RELATIONSHIPS, ...currentCustomTypes.map((item) => item.name)]);
+      await createTemplate([...STANDARD_RELATIONSHIPS, ...currentCustomTypes.map((item) => item.name)], registrationDateRange);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load current relationship types.");
     } finally { setUpdatingRelationships(false); }

@@ -6,27 +6,79 @@
  * or on another business domain's contracts.
  */
 export interface RegistrationRules {
-  membership: { initialStatus: "ACTIVE"; memberNumberAssignment: "MANUAL" | "SYSTEM_SEQUENTIAL"; memberNumberUniqueness: "WORKSPACE"; joiningDateRequired: true };
+  membership: {
+    initialStatus: "ACTIVE";
+    memberNumberAssignment: "MANUAL" | "SYSTEM_SEQUENTIAL";
+    memberNumberUniqueness: "WORKSPACE";
+    joiningDateRequired: true;
+  };
 }
 export interface Workspace {
-  workspaceId: string; name: string; status: string;
+  workspaceId: string;
+  name: string;
+  status: string;
   organizationCode?: string;
-  profile?: { description?: string; administrator?: { name: string; phone: string } };
-  rule: { version: number; effectiveFrom: string; status: string; payload: RegistrationRules } | null;
+  profile?: {
+    description?: string;
+    administrator?: { name: string; phone: string };
+  };
+  rule: {
+    version: number;
+    effectiveFrom: string;
+    status: string;
+    payload: RegistrationRules;
+  } | null;
 }
-export type MembershipRole = "SECRETARY" | "COLLECTOR" | "CHAIRPERSON" | "MEMBER";
+export type MembershipRole =
+  | "SECRETARY"
+  | "COLLECTOR"
+  | "CHAIRPERSON"
+  | "MEMBER";
 export interface Membership {
-  membershipId: string; workspaceId: string; userId: string; memberNumber: string; status: string; joinDate: string; headLifeStatus: "ALIVE" | "DECEASED";
+  membershipId: string;
+  workspaceId: string;
+  userId: string;
+  memberNumber: string;
+  status: string;
+  joinDate: string;
+  headLifeStatus: "ALIVE" | "DECEASED";
   canEdit?: boolean;
   roleEditable?: boolean;
   role: MembershipRole;
   person: {
-    givenName: string; fatherName: string | null; grandfatherName: string | null; phone?: string | null; alternatePhone?: string | null; email?: string | null; identityType?: string | null; identityValue?: string | null;
+    givenName: string;
+    fatherName: string | null;
+    grandfatherName: string | null;
+    phone?: string | null;
+    alternatePhone?: string | null;
+    email?: string | null;
+    identityType?: string | null;
+    identityValue?: string | null;
   };
 }
-export interface MembershipPage { memberships: Membership[]; hasMore: boolean; nextCursor: string | null }
+export interface MembershipPage {
+  memberships: Membership[];
+  hasMore: boolean;
+  nextCursor: string | null;
+  totalCount?: number;
+  capacity?: {
+    activeCount: number;
+    maximum: number | null;
+    minimumRegistrationDate: string | null;
+    maximumRegistrationDate: string | null;
+  };
+  page?: number;
+  pageSize?: number;
+}
+
 export interface MembershipImportResult {
-  imported: Array<{ householdKey: string; membershipId: string; memberNumber: string; name: string; familyMemberCount: number }>;
+  imported: Array<{
+    householdKey: string;
+    membershipId: string;
+    memberNumber: string;
+    name: string;
+    familyMemberCount: number;
+  }>;
   totalMembers: number;
   totalFamilyMembers: number;
 }
@@ -39,34 +91,110 @@ export interface Dashboard {
   pendingPaymentReviews: number;
   pendingFamilyRequests: number;
   openBenefitCases: number;
-  paymentReviewItems: { requestId: string; memberNumber: string; memberName: string; type: string; amount: string; submittedAt: string }[];
-  familyRequestItems: { requestId: string; membershipId: string; memberNumber: string; memberName: string; relatedPersonName: string; relationshipType: string; submittedAt: string }[];
-  benefitCaseItems: { caseId: string; eventId: string | null; membershipId: string; memberNumber: string; memberName: string; subjectName: string; benefitType: string; openedAt: string }[];
-  unpaidObligationItems: { obligationId: string; memberNumber: string; memberName: string; type: string; amount: string; dueDate: string }[];
-  upcomingMeetings: { meetingId: string; title: string; meetingType: string; scheduledAt: string }[];
-  recentMembers: { membershipId: string; memberNumber: string; name: string; role: Membership["role"]; joinedAt: string }[];
+  paymentReviewItems: {
+    requestId: string;
+    memberNumber: string;
+    memberName: string;
+    type: string;
+    amount: string;
+    submittedAt: string;
+  }[];
+  familyRequestItems: {
+    requestId: string;
+    membershipId: string;
+    memberNumber: string;
+    memberName: string;
+    relatedPersonName: string;
+    relationshipType: string;
+    submittedAt: string;
+  }[];
+  benefitCaseItems: {
+    caseId: string;
+    eventId: string | null;
+    membershipId: string;
+    memberNumber: string;
+    memberName: string;
+    subjectName: string;
+    benefitType: string;
+    openedAt: string;
+  }[];
+  unpaidObligationItems: {
+    obligationId: string;
+    memberNumber: string;
+    memberName: string;
+    type: string;
+    amount: string;
+    dueDate: string;
+  }[];
+  upcomingMeetings: {
+    meetingId: string;
+    title: string;
+    meetingType: string;
+    scheduledAt: string;
+  }[];
+  recentMembers: {
+    membershipId: string;
+    memberNumber: string;
+    name: string;
+    role: Membership["role"];
+    joinedAt: string;
+  }[];
   monthlyFinancialTotals: { month: string; income: string; expenses: string }[];
   yearIncomeTotal: string;
   yearExpenseTotal: string;
+  subscriptionExpiry: {
+    startedAt: string;
+    expiresAt: string;
+    daysRemaining: number;
+  } | null;
 }
 /** Presentation hints only: never substitute for fresh operation authorization. */
 export interface AvailableActions {
-  readBylaws: boolean; manageBylaws: boolean;
-  readContributions: boolean; configureContributionSchedule: boolean; recordContributions: boolean;
-  readMeetings: boolean; manageMeetings: boolean; readGovernance: boolean; manageGovernance: boolean;
-  readFamily: boolean; manageFamily: boolean;
-  readWorkspaces: boolean; establish: boolean; configure: boolean; readMembers: boolean;
-  register: boolean; updateMembers: boolean; findPerson: boolean; createPerson: boolean;
+  readBylaws: boolean;
+  manageBylaws: boolean;
+  readContributions: boolean;
+  configureContributionSchedule: boolean;
+  recordContributions: boolean;
+  readMeetings: boolean;
+  manageMeetings: boolean;
+  readGovernance: boolean;
+  manageGovernance: boolean;
+  readFamily: boolean;
+  manageFamily: boolean;
+  readWorkspaces: boolean;
+  establish: boolean;
+  configure: boolean;
+  readMembers: boolean;
+  register: boolean;
+  updateMembers: boolean;
+  findPerson: boolean;
+  createPerson: boolean;
 }
 export type FamilyType = "SPOUSE" | "CHILD" | "FATHER" | "MOTHER";
 export interface FamilyRelationship {
-  relationshipId: string; membershipId: string; relatedUserId: string; relationshipType: string;
-  effectiveFrom: string; effectiveTo: string | null; status: string; lifeStatus: "ALIVE" | "DECEASED";
+  relationshipId: string;
+  membershipId: string;
+  relatedUserId: string;
+  relationshipType: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  status: string;
+  lifeStatus: "ALIVE" | "DECEASED";
   person: Membership["person"];
 }
-export interface FamilyPage { relationships: FamilyRelationship[]; hasMore: boolean; nextCursor: string | null; totalFamilyMembers: number }
+export interface FamilyPage {
+  relationships: FamilyRelationship[];
+  hasMore: boolean;
+  nextCursor: string | null;
+  totalFamilyMembers: number;
+}
 export interface FamilyDetail extends FamilyRelationship {
-  history: { status: string; effectiveFrom: string; effectiveTo: string | null; recordedAt: string }[];
+  history: {
+    status: string;
+    effectiveFrom: string;
+    effectiveTo: string | null;
+    recordedAt: string;
+  }[];
 }
 export interface FamilyRelationshipRequest {
   requestId: string;
@@ -85,18 +213,42 @@ export interface FamilyRelationshipRequestPage {
   totalPending: number;
 }
 export interface BylawSummary {
-  bylawVersionId: string; workspaceId: string; version: number; revision: number; title: string;
+  bylawVersionId: string;
+  workspaceId: string;
+  version: number;
+  revision: number;
+  title: string;
   status: "DRAFT" | "EFFECTIVE" | "SUPERSEDED";
-  adoptionDate: string | null; effectiveFrom: string | null; effectiveTo: string | null;
-  createdByUserId: string; adoptedByUserId: string | null; createdAt: string; updatedAt: string;
+  adoptionDate: string | null;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  createdByUserId: string;
+  adoptedByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
-export interface BylawPage { versions: BylawSummary[]; current: BylawSummary | null; hasMore: boolean; nextCursor: string | null }
+export interface BylawPage {
+  versions: BylawSummary[];
+  current: BylawSummary | null;
+  hasMore: boolean;
+  nextCursor: string | null;
+}
 export interface BylawDetail extends BylawSummary {
   body: string;
-  history: { action: string; revision: number; actorUserId: string; recordedAt: string }[];
+  history: {
+    action: string;
+    revision: number;
+    actorUserId: string;
+    recordedAt: string;
+  }[];
   historyHasMore: boolean;
 }
-export type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM";
+export type ContributionInterval =
+  | "WEEKLY"
+  | "MONTHLY"
+  | "QUARTERLY"
+  | "YEARLY"
+  | "CUSTOM";
 export interface ContributionSchedule {
   version: number;
   amount: string;
