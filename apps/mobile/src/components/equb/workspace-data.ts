@@ -10,10 +10,14 @@ export type EqubWorkspaceData = EqubWorkspace;
 export type EqubAvailableActions = {
   readCycles: boolean;
   configureCycles: boolean;
+  // Running the draw, as on the web.
+  activateCycles: boolean;
   readParticipants: boolean;
   createParticipants: boolean;
   readSavings: boolean;
   manageSavingRecords: boolean;
+  readPersons: boolean;
+  createPersons: boolean;
 };
 
 export type EqubWorkspaceDataResult = {
@@ -33,10 +37,13 @@ export function availableActions(
   return {
     readCycles: allowed.has("EQUB_CYCLE_READ"),
     configureCycles: allowed.has("EQUB_CYCLE_CONFIGURE"),
+    activateCycles: allowed.has("EQUB_CYCLE_ACTIVATE"),
     readParticipants: allowed.has("EQUB_PARTICIPATION_READ"),
     createParticipants: allowed.has("EQUB_PARTICIPATION_CREATE"),
     readSavings: allowed.has("EQUB_SAVING_READ"),
     manageSavingRecords: allowed.has("EQUB_SAVING_RECORD"),
+    readPersons: allowed.has("PERSON_READ"),
+    createPersons: allowed.has("PERSON_CREATE"),
   };
 }
 

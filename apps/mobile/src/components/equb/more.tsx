@@ -4,7 +4,11 @@ import { router, type Href } from "expo-router";
 import {
   ArrowRight,
   BookOpen,
+  ClipboardCheck,
   ClipboardList,
+  History,
+  Settings,
+  UserGroup,
   Wallet,
   type LucideIcon,
 } from "lucide-react-native";
@@ -18,6 +22,24 @@ const items: {
   icon: LucideIcon;
   path: Href;
 }[] = [
+  {
+    title: "Members",
+    description: "See who is taking part in this cycle.",
+    icon: UserGroup,
+    path: "/equb/members" as Href,
+  },
+  {
+    title: "Setup",
+    description: "Configure this cycle's amounts, schedule and draw style.",
+    icon: Settings,
+    path: "/equb/setup" as Href,
+  },
+  {
+    title: "Reconcile and close",
+    description: "Settle the cycle's books and close it.",
+    icon: ClipboardCheck,
+    path: "/equb/reconcile" as Href,
+  },
   {
     title: "Income and expenses",
     description: "Review this cycle's recorded income and expenses.",
@@ -35,6 +57,12 @@ const items: {
     description: "Review important activity in your Equb.",
     icon: ClipboardList,
     path: "/equb/audit-log" as Href,
+  },
+  {
+    title: "History",
+    description: "Browse this Equb's past cycles.",
+    icon: History,
+    path: "/equb/history" as Href,
   },
 ];
 
