@@ -16,13 +16,26 @@ export function MemberOverview({ cycles, selectedCycleId }: { cycles: MemberSavi
   // Show the cycle the member selected (e.g. opened from History); otherwise prefer the live
   // cycle and fall back to the most recent one on record. The whole workspace follows this one
   // cycle, so Overview, Collections and Draw always agree on which cycle is in view.
-  const cycle = (selectedCycleId && cycles.find(c => c.cycleId === selectedCycleId))
+  const selectedCycle = (selectedCycleId && cycles.find(c => c.cycleId === selectedCycleId))
     ?? cycles.find(c => ["ACTIVE", "READY"].includes(c.cycleStatus))
     ?? cycles[0];
-  if (!cycle) return <EmptyState title="No EQUB yet">You are not part of any EQUB cycle.</EmptyState>;
+  if (!selectedCycle) return <EmptyState title="No EQUB yet">You are not part of any EQUB cycle.</EmptyState>;
 
-  const roundsTotal = cycle.rounds.length;
-  const roundsPaid = cycle.rounds.filter(r => r.status === "PAID").length;
+  // The API returns one entry per position. Summarize every position in the selected cycle so
+  // members with multiple seats see their full personal balance, not whichever position came first.
+  const positions = [...new Map(cycles
+    .filter(item => item.cycleId === selectedCycle.cycleId)
+    .map(item => [item.cycleParticipationId, item])).values()];
+  const sum = (value: (position: MemberSavingCycle) => string | undefined) =>
+    positions.reduce((total, position) => total + Number(value(position) ?? 0), 0);
+  const roundsByNumber = new Map<string, MemberSavingCycle["rounds"]>();
+  for (const position of positions) for (const round of position.rounds) {
+    const key = round.roundNo === null ? round.obligationId : String(round.roundNo);
+    roundsByNumber.set(key, [...(roundsByNumber.get(key) ?? []), round]);
+  }
+
+  const roundsTotal = roundsByNumber.size;
+  const roundsPaid = [...roundsByNumber.values()].filter(rounds => rounds.every(round => round.status === "PAID")).length;
   const roundsRemaining = Math.max(0, roundsTotal - roundsPaid);
   const paidPct = roundsTotal ? (roundsPaid / roundsTotal) * 100 : 0;
   const chartBackground = roundsTotal
@@ -30,9 +43,12 @@ export function MemberOverview({ cycles, selectedCycleId }: { cycles: MemberSavi
     : "var(--ui-border)";
 
   const metrics = [
-    { label: "Saved so far", value: money(cycle.paidAmount, cycle.currency), hint: `of ${money(cycle.expectedAmount, cycle.currency)} expected`, tone: "green" },
-    { label: "Still to pay", value: money(cycle.outstandingAmount, cycle.currency), hint: "across your rounds", tone: "amber" },
-    { label: "Penalty owed", value: money(cycle.penaltyOutstandingAmount, cycle.currency), hint: "outstanding penalties", tone: "amber" },
+    { label: "Saved so far", value: money(String(sum(position => position.paidAmount)), selectedCycle.currency), hint: `of ${money(String(sum(position => position.expectedAmount)), selectedCycle.currency)} expected`, tone: "green" },
+    { label: "Still to pay", value: money(String(sum(position => position.outstandingAmount)), selectedCycle.currency), hint: "across your rounds", tone: "amber" },
+    { label: "Penalty owed", value: money(String(sum(position => position.penaltyOutstandingAmount)), selectedCycle.currency), hint: "outstanding penalties", tone: "amber" },
+    ...(sum(position => position.additionalChargedAmount) > 0
+      ? [{ label: "Additional saving", value: money(String(sum(position => position.additionalOutstandingAmount)), selectedCycle.currency), hint: `of ${money(String(sum(position => position.additionalChargedAmount)), selectedCycle.currency)} charged`, tone: "amber" }]
+      : []),
     { label: "Rounds paid", value: `${roundsPaid} of ${roundsTotal}`, hint: `${roundsRemaining} remaining`, tone: "blue" },
   ];
 

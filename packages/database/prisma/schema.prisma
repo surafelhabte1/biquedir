@@ -66,6 +66,7 @@ model PlatformTenant {
   equbShareHoldersByTenantId        EqubPositionShareHolder[]        @relation("EqubPositionShareHolder_tenantId")
   equbsavingpaymentrequestByTenantId        EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_tenantId")
   equbsavingpenaltyByTenantId               EqubSavingPenalty[]               @relation("EqubSavingPenalty_tenantId")
+  equbadditionalcontributionByTenantId      EqubAdditionalContribution[]      @relation("EqubAdditionalContribution_tenantId")
   equbdrawparticipantByTenantId             EqubDrawParticipant[]             @relation("EqubDrawParticipant_tenantId")
   equbpayoutsignatureByTenantId             EqubPayoutSignature[]             @relation("EqubPayoutSignature_tenantId")
   equbparticipationhistoryByTenantId        EqubParticipationHistory[]        @relation("EqubParticipationHistory_tenantId")
@@ -395,6 +396,7 @@ model FinanceObligationIdentity {
   equbcontributionscheduleitemByObligationIdentityId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_obligationIdentityId")
   financepaymentallocationByObligationIdentityId     FinancePaymentAllocation[]     @relation("FinancePaymentAllocation_obligationIdentityId")
   equbsavingpenaltyByObligationIdentityId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_obligationIdentityId")
+  equbadditionalcontributionByObligationIdentityId   EqubAdditionalContribution[]   @relation("EqubAdditionalContribution_obligationIdentityId")
 
   @@map("obligation_identity")
   @@schema("finance")
@@ -1286,6 +1288,7 @@ model EqubCycle {
   equbShareHoldersByEqubCycleId     EqubPositionShareHolder[]     @relation("EqubPositionShareHolder_equbCycleId")
   equbsavingpaymentrequestByEqubCycleId     EqubSavingPaymentRequest[]     @relation("EqubSavingPaymentRequest_equbCycleId")
   equbsavingpenaltyByEqubCycleId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_equbCycleId")
+  equbadditionalcontributionByEqubCycleId   EqubAdditionalContribution[]  @relation("EqubAdditionalContribution_equbCycleId")
   equbcontributionscheduleitemByEqubCycleId EqubContributionScheduleItem[] @relation("EqubContributionScheduleItem_equbCycleId")
   equbselectionresultByEqubCycleId          EqubSelectionResult[]          @relation("EqubSelectionResult_equbCycleId")
   equbturnassignmentByEqubCycleId           EqubTurnAssignment[]           @relation("EqubTurnAssignment_equbCycleId")
@@ -1343,6 +1346,7 @@ model EqubCycleParticipation {
   equbShareHoldersByPrimaryParticipationId   EqubPositionShareHolder[]     @relation("EqubPositionShareHolder_primaryParticipationId")
   equbsavingpaymentrequestByCycleParticipationId     EqubSavingPaymentRequest[]     @relation("EqubSavingPaymentRequest_cycleParticipationId")
   equbsavingpenaltyByCycleParticipationId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_cycleParticipationId")
+  equbadditionalcontributionByCycleParticipationId   EqubAdditionalContribution[]   @relation("EqubAdditionalContribution_cycleParticipationId")
   equbdrawparticipantByCycleParticipationId          EqubDrawParticipant[]          @relation("EqubDrawParticipant_cycleParticipationId")
 
   @@unique([equbCycleId, participationNo])
@@ -1454,6 +1458,30 @@ model EqubSavingPenalty {
   @@schema("equb")
 }
 
+model EqubAdditionalContribution {
+  additionalContributionId String                        @id @default(dbgenerated("gen_random_uuid()")) @map("additional_contribution_id") @db.Uuid
+  obligationIdentityId     String                        @unique @map("obligation_identity_id") @db.Uuid
+  tenantId                 String                        @map("tenant_id") @db.Uuid
+  equbCycleId              String                        @map("equb_cycle_id") @db.Uuid
+  cycleParticipationId     String                        @map("cycle_participation_id") @db.Uuid
+  equbObligationId         String?                       @map("equb_obligation_id") @db.Uuid
+  amount                   Decimal                       @db.Decimal(19, 4)
+  currency                 String                        @default("ETB") @db.Char(3)
+  status                   String                        @default("OUTSTANDING")
+  createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  obligationIdentityRef    FinanceObligationIdentity     @relation("EqubAdditionalContribution_obligationIdentityId", fields: [obligationIdentityId], references: [obligationIdentityId])
+  tenantRef                PlatformTenant                @relation("EqubAdditionalContribution_tenantId", fields: [tenantId], references: [tenantId])
+  equbCycleRef             EqubCycle                     @relation("EqubAdditionalContribution_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  participationRef         EqubCycleParticipation        @relation("EqubAdditionalContribution_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+  roundRef                 EqubContributionScheduleItem? @relation("EqubAdditionalContribution_equbObligationId", fields: [equbObligationId], references: [equbObligationId])
+
+  @@index([equbObligationId], map: "ix_equb_additional_contribution_round")
+  @@index([cycleParticipationId, status], map: "ix_equb_additional_contribution_participation")
+  @@index([tenantId, equbCycleId, status], map: "ix_equb_additional_contribution_cycle")
+  @@map("additional_contribution")
+  @@schema("equb")
+}
+
 model EqubSavingPaymentRequest {
   requestId            String                 @id @default(dbgenerated("gen_random_uuid()")) @map("request_id") @db.Uuid
   tenantId             String                 @map("tenant_id") @db.Uuid
@@ -1543,6 +1571,7 @@ model EqubContributionScheduleItem {
   status                String
   createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
   equbsavingpenaltyByEqubObligationId EqubSavingPenalty[]     @relation("EqubSavingPenalty_equbObligationId")
+  equbadditionalcontributionByEqubObligationId EqubAdditionalContribution[] @relation("EqubAdditionalContribution_equbObligationId")
   obligationIdentityRef FinanceObligationIdentity @relation("EqubContributionScheduleItem_obligationIdentityId", fields: [obligationIdentityId], references: [obligationIdentityId])
   tenantRef             PlatformTenant            @relation("EqubContributionScheduleItem_tenantId", fields: [tenantId], references: [tenantId])
   cycleParticipationRef EqubCycleParticipation    @relation("EqubContributionScheduleItem_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
