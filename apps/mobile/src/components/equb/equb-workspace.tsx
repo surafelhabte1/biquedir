@@ -17,6 +17,7 @@ import { BottomNavigation, useTheme } from "react-native-paper";
 import { Collection } from "./collection";
 import { EqubComingSoon } from "./coming-soon";
 import { DrawTab } from "./draw/draw-tab";
+import { RaisedTabButton, RaisedTabPlaceholder } from "./raised-tab-icon";
 import { EqubOverview } from "./overview";
 import { More } from "./more";
 import { loadEqubWorkspace } from "./workspace-data";
@@ -65,8 +66,9 @@ function EqubWorkspace() {
     {
       key: "draw",
       title: "Draw",
-      focusedIcon: () => <Shuffle color={colors.primary} />,
-      unfocusedIcon: () => <Shuffle color={colors.primary} />,
+      // Drawn by RaisedTabButton over the bar, so it can rise above it.
+      focusedIcon: () => <RaisedTabPlaceholder />,
+      unfocusedIcon: () => <RaisedTabPlaceholder />,
     },
     {
       key: "payout",
@@ -135,56 +137,64 @@ function EqubWorkspace() {
           }
         />
       ) : data ? (
-        <BottomNavigation
-          navigationState={{
-            index,
-            routes,
-          }}
-          onIndexChange={(nextIndex) =>
-            setActiveTab(routes[nextIndex]?.key ?? "overview")
-          }
-          renderScene={({ route: selectedRoute }) => {
-            if (selectedRoute.key === "collection") {
-              return (
-                <Collection
-                  tenantId={tenantId}
-                  workspaceId={data.workspace?.equbWorkspaceId ?? ""}
-                  cycle={data.cycle}
-                  canRead={data.actions.readSavings}
-                />
-              );
+        <View style={{ flex: 1 }}>
+          <BottomNavigation
+            navigationState={{
+              index,
+              routes,
+            }}
+            onIndexChange={(nextIndex) =>
+              setActiveTab(routes[nextIndex]?.key ?? "overview")
             }
-            if (selectedRoute.key === "draw") {
-              return (
-                <DrawTab
-                  tenantId={tenantId}
-                  workspaceId={data.workspace?.equbWorkspaceId ?? ""}
-                  cycle={data.cycle}
-                  actions={data.actions}
-                  onGoToPayout={() => setActiveTab("payout")}
-                />
-              );
-            }
-            if (selectedRoute.key === "payout") {
-              return <EqubComingSoon title="Payout" />;
-            }
-            if (selectedRoute.key === "more") {
-              return <More />;
-            }
-            return <EqubOverview data={data} />;
-          }}
-          activeColor={colors.primary}
-          inactiveColor={colors.onSurfaceVariant}
-          barStyle={{
-            backgroundColor: colors.surface,
-            borderTopColor: colors.outline,
-            borderTopWidth: StyleSheet.hairlineWidth,
-          }}
-          activeIndicatorStyle={{ backgroundColor: colors.primaryContainer }}
-          sceneAnimationEnabled={false}
-          labeled
-          shifting={false}
-        />
+            renderScene={({ route: selectedRoute }) => {
+              if (selectedRoute.key === "collection") {
+                return (
+                  <Collection
+                    tenantId={tenantId}
+                    workspaceId={data.workspace?.equbWorkspaceId ?? ""}
+                    cycle={data.cycle}
+                    canRead={data.actions.readSavings}
+                  />
+                );
+              }
+              if (selectedRoute.key === "draw") {
+                return (
+                  <DrawTab
+                    tenantId={tenantId}
+                    workspaceId={data.workspace?.equbWorkspaceId ?? ""}
+                    cycle={data.cycle}
+                    actions={data.actions}
+                    onGoToPayout={() => setActiveTab("payout")}
+                  />
+                );
+              }
+              if (selectedRoute.key === "payout") {
+                return <EqubComingSoon title="Payout" />;
+              }
+              if (selectedRoute.key === "more") {
+                return <More />;
+              }
+              return <EqubOverview data={data} />;
+            }}
+            activeColor={colors.primary}
+            inactiveColor={colors.onSurfaceVariant}
+            barStyle={{
+              backgroundColor: colors.surface,
+              borderTopColor: colors.outline,
+              borderTopWidth: StyleSheet.hairlineWidth,
+            }}
+            activeIndicatorStyle={{ backgroundColor: colors.primaryContainer }}
+            sceneAnimationEnabled={false}
+            labeled
+            shifting={false}
+          />
+          <RaisedTabButton
+            icon={Shuffle}
+            label="Draw"
+            focused={selectedTab === "draw"}
+            onPress={() => setActiveTab("draw")}
+          />
+        </View>
       ) : (
         <WorkspaceMessage
           title="Workspace unavailable"
