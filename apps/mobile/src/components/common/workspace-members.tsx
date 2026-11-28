@@ -9,8 +9,8 @@ import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { Search, SlidersHorizontal, UsersRound, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ActivityIndicator, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { ActivityIndicator, ScrollView, View } from "react-native";
+import { Checkbox, useTheme } from "react-native-paper";
 import { WorkspaceMemberCard } from "./workspace-components";
 import { scale } from "react-native-size-matters";
 
@@ -30,6 +30,12 @@ export type WorkspaceMemberStatus = "ALL" | "ACTIVE" | "INACTIVE";
 export type WorkspaceMemberFilterOption = {
   value: string;
   label: string;
+};
+
+export type WorkspaceMemberFilterGroup = {
+  id: string;
+  label: string;
+  options: WorkspaceMemberFilterOption[];
 };
 
 const pageSizes = [10, 20];
@@ -104,7 +110,12 @@ function ListOptionsSheet({
   canPaginate,
   filterLabel,
   filterOptions,
+  filterGroups,
+  singleSelectFilterGroups,
+  initialFilterValues,
+  initialSingleSelectFilters,
   allFilterValue,
+  allFilterLabel,
   pageSizeLabel,
   onApply,
   onReset,
@@ -117,9 +128,20 @@ function ListOptionsSheet({
   canPaginate: boolean;
   filterLabel: string;
   filterOptions: WorkspaceMemberFilterOption[];
+  filterGroups?: WorkspaceMemberFilterGroup[];
+  singleSelectFilterGroups?: WorkspaceMemberFilterGroup[];
+  initialFilterValues: Record<string, string[]>;
+  initialSingleSelectFilters: Record<string, string>;
   allFilterValue: string;
+  allFilterLabel: string;
   pageSizeLabel: string;
-  onApply: (filterValue: string, page: number, pageSize: number) => void;
+  onApply: (
+    filterValue: string,
+    page: number,
+    pageSize: number,
+    filterValues: Record<string, string[]>,
+    singleSelectFilters: Record<string, string>,
+  ) => void;
   onReset: () => void;
 }) {
   const { colors } = useTheme();
@@ -127,17 +149,28 @@ function ListOptionsSheet({
     (state) => state.closeBottomSheet,
   );
   const [filterValue, setFilterValue] = useState(initialFilterValue);
+  const [filterValues, setFilterValues] = useState(initialFilterValues);
+  const [singleSelectFilters, setSingleSelectFilters] = useState(
+    initialSingleSelectFilters,
+  );
   const [page, setPage] = useState(initialPage);
   const [pageSize, setPageSize] = useState(initialPageSize);
 
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
-  const activeCount = countActiveFilters(
-    filterValue,
-    allFilterValue,
-    page,
-    pageSize,
-    defaultPageSize,
-  );
+  const selectedFilterCount = filterGroups?.length
+    ? Object.values(filterValues).reduce(
+        (total, selected) => total + selected.length,
+        0,
+      )
+    : singleSelectFilterGroups?.length
+      ? Object.values(singleSelectFilters).filter(
+          (value) => value !== allFilterValue,
+        ).length
+      : Number(filterValue !== allFilterValue);
+  const activeCount =
+    selectedFilterCount +
+    (pageSize !== defaultPageSize ? 1 : 0) +
+    (page > 1 ? 1 : 0);
 
   const pageOptions: MenuItemtype[] = Array.from(
     { length: pageCount },
@@ -168,27 +201,140 @@ function ListOptionsSheet({
 
   return (
     <View className="px-4 pb-4">
-      <SectionHeader
-        title={filterLabel}
-        onReset={() => setFilterValue(allFilterValue)}
-      />
-      <View className="mb-6">
-        <Select
-          value={
-            filterOptions.find((option) => option.value === filterValue)
-              ?.label ?? filterValue
-          }
-          headerTitle={filterLabel}
-          data={filterOptionItems}
-          menuSearch={{
-            placeholder: `Search ${filterLabel.toLocaleLowerCase()}`,
-            filterKey: "title",
-            emptyText: `No ${filterLabel.toLocaleLowerCase()} options match.`,
-          }}
-          containerStyle={{ marginBottom: 0 }}
-          style={{ width: "100%" }}
-        />
-      </View>
+      {filterGroups?.length ? (
+        <ScrollView
+          style={{ maxHeight: 300, marginBottom: 20 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <Text
+            disableTranslation
+            style={[font.medium, { color: colors.onSurface, marginBottom: 10 }]}
+          >
+            {filterLabel}
+          </Text>
+          {filterGroups.map((group) => (
+            <View key={group.id} style={{ marginBottom: 12 }}>
+              <SectionHeader
+                title={group.label}
+                onReset={() =>
+                  setFilterValues((current) => ({
+                    ...current,
+                    [group.id]: [],
+                  }))
+                }
+              />
+              {group.options.map((option) => {
+                const checked = (filterValues[group.id] ?? []).includes(
+                  option.value,
+                );
+                return (
+                  <TouchableOpacity
+                    key={option.value}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked }}
+                    onPress={() =>
+                      setFilterValues((current) => {
+                        const selected = current[group.id] ?? [];
+                        return {
+                          ...current,
+                          [group.id]: checked
+                            ? selected.filter((value) => value !== option.value)
+                            : [...selected, option.value],
+                        };
+                      })
+                    }
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                      minHeight: 48,
+                      paddingHorizontal: 0,
+                    }}
+                  >
+                    <Checkbox
+                      status={checked ? "checked" : "unchecked"}
+                      color={colors.primary}
+                    />
+                    <Text
+                      disableTranslation
+                      style={{
+                        flex: 1,
+                        color: colors.onSurface,
+                        ...font.medium,
+                      }}
+                    >
+                      {option.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ))}
+        </ScrollView>
+      ) : singleSelectFilterGroups?.length ? (
+        <View style={{ gap: 12, marginBottom: 20 }}>
+          <Text
+            disableTranslation
+            style={[font.medium, { color: colors.onSurface, marginBottom: 2 }]}
+          >
+            {filterLabel}
+          </Text>
+          {singleSelectFilterGroups.map((group) => {
+            const options = [
+              { value: allFilterValue, label: allFilterLabel },
+              ...group.options,
+            ];
+            const value = singleSelectFilters[group.id] ?? allFilterValue;
+            return (
+              <View key={group.id}>
+                <FieldLabel>{group.label}</FieldLabel>
+                <Select
+                  value={
+                    options.find((option) => option.value === value)?.label ??
+                    allFilterLabel
+                  }
+                  headerTitle={group.label}
+                  data={options.map((option) => ({
+                    title: option.label,
+                    value: option.value,
+                    onPress: () =>
+                      setSingleSelectFilters((current) => ({
+                        ...current,
+                        [group.id]: option.value,
+                      })),
+                  }))}
+                  containerStyle={{ marginBottom: 0 }}
+                  style={{ width: "100%" }}
+                />
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <>
+          <SectionHeader
+            title={filterLabel}
+            onReset={() => setFilterValue(allFilterValue)}
+          />
+          <View className="mb-6">
+            <Select
+              value={
+                filterOptions.find((option) => option.value === filterValue)
+                  ?.label ?? filterValue
+              }
+              headerTitle={filterLabel}
+              data={filterOptionItems}
+              menuSearch={{
+                placeholder: `Search ${filterLabel.toLocaleLowerCase()}`,
+                filterKey: "title",
+                emptyText: `No ${filterLabel.toLocaleLowerCase()} options match.`,
+              }}
+              containerStyle={{ marginBottom: 0 }}
+              style={{ width: "100%" }}
+            />
+          </View>
+        </>
+      )}
 
       {/* Pagination */}
       <SectionHeader
@@ -234,6 +380,15 @@ function ListOptionsSheet({
           className="flex-1 h-[52px] mb-0 rounded-xl"
           style={{ backgroundColor: colors.secondaryContainer }}
           onPress={() => {
+            setFilterValues({});
+            setSingleSelectFilters(
+              Object.fromEntries(
+                (singleSelectFilterGroups ?? []).map((group) => [
+                  group.id,
+                  allFilterValue,
+                ]),
+              ),
+            );
             onReset();
             closeBottomSheet();
           }}
@@ -246,7 +401,13 @@ function ListOptionsSheet({
           title={`Apply Filters${activeCount ? `(${activeCount})` : ""}`}
           className="flex-1 h-[52px] mb-0 rounded-xl"
           onPress={() => {
-            onApply(filterValue, page, pageSize);
+            onApply(
+              filterValue,
+              page,
+              pageSize,
+              filterValues,
+              singleSelectFilters,
+            );
             closeBottomSheet();
           }}
           labelStyle={{
@@ -305,50 +466,63 @@ function EmptyListState({
 /* Screen                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export type SearchableFilterListScreenProps<
-  TItem extends SearchableListItem,
-> = {
-  items: TItem[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-  onPageChange: (page: number) => void;
-  onPageSizeChange: (pageSize: number) => void;
-  emptyTitle?: string;
-  emptyMessage?: string;
-  noResultsMessage?: string;
-  searchBeforeFetch?: boolean;
-  hasSearchCriteria?: boolean;
-  clientSidePagination?: boolean;
-  loading?: boolean;
-  error?: string;
-  onRetry?: () => void;
-  onSearch?: (search: string, filterValue: string) => void;
-  defaultPageSize?: number;
-  title?: string;
-  itemLabel?: string;
-  searchPlaceholder?: string;
-  searchAccessibilityLabel?: string;
-  searchPromptTitle?: string;
-  searchPromptDescription?: string;
-  searchLoadingMessage?: string;
-  filterSheetTitle?: string;
-  filterLabel?: string;
-  pageSizeLabel?: string;
-  clearSearchAccessibilityLabel?: string;
-  searchPromptIcon?: "search" | "members";
-  filterOptions?: WorkspaceMemberFilterOption[];
-  allFilterValue?: string;
-  allFilterLabel?: string;
-  initialFilterValue?: string;
-  searchTextForItem?: (item: TItem) => string;
-  matchesFilter?: (item: TItem, filterValue: string) => boolean;
-  renderItem?: (item: TItem) => ReactNode;
-};
+export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
+  {
+    items: TItem[];
+    totalCount: number;
+    page: number;
+    pageSize: number;
+    onPageChange: (page: number) => void;
+    onPageSizeChange: (pageSize: number) => void;
+    emptyTitle?: string;
+    emptyMessage?: string;
+    noResultsMessage?: string;
+    searchBeforeFetch?: boolean;
+    hasSearchCriteria?: boolean;
+    clientSidePagination?: boolean;
+    loading?: boolean;
+    error?: string;
+    onRetry?: () => void;
+    onSearch?: (search: string, filterValue: string) => void;
+    defaultPageSize?: number;
+    title?: string;
+    itemLabel?: string;
+    searchPlaceholder?: string;
+    searchAccessibilityLabel?: string;
+    searchPromptTitle?: string;
+    searchPromptDescription?: string;
+    searchLoadingMessage?: string;
+    filterSheetTitle?: string;
+    filterLabel?: string;
+    pageSizeLabel?: string;
+    clearSearchAccessibilityLabel?: string;
+    searchPromptIcon?: "search" | "members";
+    filterOptions?: WorkspaceMemberFilterOption[];
+    filterGroups?: WorkspaceMemberFilterGroup[];
+    singleSelectFilterGroups?: WorkspaceMemberFilterGroup[];
+    initialFilterValues?: Record<string, string[]>;
+    initialSingleSelectFilters?: Record<string, string>;
+    allFilterValue?: string;
+    allFilterLabel?: string;
+    initialFilterValue?: string;
+    searchTextForItem?: (item: TItem) => string;
+    matchesFilter?: (item: TItem, filterValue: string) => boolean;
+    matchesFilterGroups?: (
+      item: TItem,
+      filterValues: Record<string, string[]>,
+    ) => boolean;
+    onFilterGroupsChange?: (filterValues: Record<string, string[]>) => void;
+    matchesSingleSelectFilterGroups?: (
+      item: TItem,
+      filterValues: Record<string, string>,
+    ) => boolean;
+    onSingleSelectFilterGroupsChange?: (
+      filterValues: Record<string, string>,
+    ) => void;
+    renderItem?: (item: TItem) => ReactNode;
+  };
 
-export function SearchableFilterListScreen<
-  TItem extends SearchableListItem,
->({
+export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   items,
   totalCount,
   page,
@@ -379,11 +553,19 @@ export function SearchableFilterListScreen<
   clearSearchAccessibilityLabel = "Clear member search",
   searchPromptIcon = "members",
   filterOptions,
+  filterGroups,
+  singleSelectFilterGroups,
+  initialFilterValues = {},
+  initialSingleSelectFilters = {},
   allFilterValue = "ALL",
   allFilterLabel = "All",
   initialFilterValue,
   searchTextForItem,
   matchesFilter,
+  matchesFilterGroups,
+  onFilterGroupsChange,
+  matchesSingleSelectFilterGroups,
+  onSingleSelectFilterGroupsChange,
   renderItem,
 }: SearchableFilterListScreenProps<TItem>) {
   const { colors } = useTheme();
@@ -393,6 +575,11 @@ export function SearchableFilterListScreen<
   const [filterValue, setFilterValue] = useState(
     initialFilterValue ?? allFilterValue,
   );
+  const [filterValues, setFilterValues] =
+    useState<Record<string, string[]>>(initialFilterValues);
+  const [singleSelectFilters, setSingleSelectFilters] = useState<
+    Record<string, string>
+  >(initialSingleSelectFilters);
 
   const availableFilterOptions = useMemo(() => {
     const defaultOptions = [
@@ -411,18 +598,50 @@ export function SearchableFilterListScreen<
       }
     }
     return [...uniqueOptions.values()];
-  }, [
-    allFilterLabel,
-    allFilterValue,
-    filterOptions,
-    items,
-    searchBeforeFetch,
-  ]);
+  }, [allFilterLabel, allFilterValue, filterOptions, items, searchBeforeFetch]);
 
   const filteredItems = useMemo(() => {
     const term = appliedSearch.toLocaleLowerCase();
     return items.filter((item) => {
-      if (
+      if (filterGroups?.length) {
+        const matchesGroups = matchesFilterGroups
+          ? matchesFilterGroups(item, filterValues)
+          : filterGroups.every((group) => {
+              const selected = filterValues[group.id] ?? [];
+              return (
+                selected.length === 0 ||
+                selected.some((value) =>
+                  group.options.some(
+                    (option) =>
+                      option.value === value &&
+                      (item.status?.toUpperCase() === value.toUpperCase() ||
+                        item.searchText
+                          ?.toUpperCase()
+                          .includes(value.toUpperCase()) === true),
+                  ),
+                )
+              );
+            });
+        if (!matchesGroups) return false;
+      } else if (singleSelectFilterGroups?.length) {
+        const matchesGroups = matchesSingleSelectFilterGroups
+          ? matchesSingleSelectFilterGroups(item, singleSelectFilters)
+          : singleSelectFilterGroups.every((group) => {
+              const selected = singleSelectFilters[group.id] ?? allFilterValue;
+              return (
+                selected === allFilterValue ||
+                group.options.some(
+                  (option) =>
+                    option.value === selected &&
+                    (item.status?.toUpperCase() === selected.toUpperCase() ||
+                      item.searchText
+                        ?.toUpperCase()
+                        .includes(selected.toUpperCase()) === true),
+                )
+              );
+            });
+        if (!matchesGroups) return false;
+      } else if (
         filterValue !== allFilterValue &&
         !(matchesFilter
           ? matchesFilter(item, filterValue)
@@ -443,6 +662,12 @@ export function SearchableFilterListScreen<
     appliedSearch,
     filterValue,
     matchesFilter,
+    matchesFilterGroups,
+    filterGroups,
+    filterValues,
+    singleSelectFilterGroups,
+    singleSelectFilters,
+    matchesSingleSelectFilterGroups,
     items,
     searchTextForItem,
   ]);
@@ -454,13 +679,20 @@ export function SearchableFilterListScreen<
   const visibleItems = clientSidePagination
     ? filteredItems.slice((page - 1) * pageSize, page * pageSize)
     : filteredItems;
-  const activeFilterCount = countActiveFilters(
-    filterValue,
-    allFilterValue,
-    page,
-    pageSize,
-    defaultPageSize,
-  );
+  const selectedFilterCount = filterGroups?.length
+    ? Object.values(filterValues).reduce(
+        (total, selected) => total + selected.length,
+        0,
+      )
+    : singleSelectFilterGroups?.length
+      ? Object.values(singleSelectFilters).filter(
+          (value) => value !== allFilterValue,
+        ).length
+      : Number(filterValue !== allFilterValue);
+  const activeFilterCount =
+    selectedFilterCount +
+    (pageSize !== defaultPageSize ? 1 : 0) +
+    (page > 1 ? 1 : 0);
 
   const submitSearch = () => {
     const search = searchInput.trim();
@@ -480,9 +712,22 @@ export function SearchableFilterListScreen<
     setSearchInput("");
     setAppliedSearch("");
     setFilterValue(allFilterValue);
+    setFilterValues({});
+    const defaultSingleSelectFilters = Object.fromEntries(
+      (singleSelectFilterGroups ?? []).map((group) => [
+        group.id,
+        allFilterValue,
+      ]),
+    );
+    setSingleSelectFilters(defaultSingleSelectFilters);
     onPageSizeChange(defaultPageSize);
     onPageChange(1);
-    onSearch?.("", allFilterValue);
+    if (filterGroups?.length) onFilterGroupsChange?.({});
+    else if (singleSelectFilterGroups?.length) {
+      onSingleSelectFilterGroupsChange?.(defaultSingleSelectFilters);
+    } else {
+      onSearch?.("", allFilterValue);
+    }
   };
 
   const showFilterSheet = () => {
@@ -496,7 +741,11 @@ export function SearchableFilterListScreen<
           {filterSheetTitle}
         </Text>
       ),
-      snapPoints: ["50%"],
+      snapPoints: [
+        filterGroups?.length || singleSelectFilterGroups?.length
+          ? "85%"
+          : "50%",
+      ],
       children: (
         <ListOptionsSheet
           initialFilterValue={filterValue}
@@ -507,14 +756,35 @@ export function SearchableFilterListScreen<
           canPaginate={hasSearchCriteria && pageCount > 1}
           filterLabel={filterLabel}
           filterOptions={availableFilterOptions}
+          filterGroups={filterGroups}
+          singleSelectFilterGroups={singleSelectFilterGroups}
+          initialFilterValues={filterValues}
+          initialSingleSelectFilters={singleSelectFilters}
           allFilterValue={allFilterValue}
+          allFilterLabel={allFilterLabel}
           pageSizeLabel={pageSizeLabel}
-          onApply={(nextFilterValue, nextPage, nextPageSize) => {
-            setFilterValue(nextFilterValue);
+          onApply={(
+            nextFilterValue,
+            nextPage,
+            nextPageSize,
+            nextFilterValues,
+            nextSingleSelectFilters,
+          ) => {
+            if (filterGroups?.length) {
+              setFilterValues(nextFilterValues);
+              onFilterGroupsChange?.(nextFilterValues);
+            } else if (singleSelectFilterGroups?.length) {
+              setSingleSelectFilters(nextSingleSelectFilters);
+              onSingleSelectFilterGroupsChange?.(nextSingleSelectFilters);
+            } else {
+              setFilterValue(nextFilterValue);
+            }
             setAppliedSearch(searchInput.trim());
             onPageSizeChange(nextPageSize);
             onPageChange(nextPage);
-            onSearch?.(searchInput.trim(), nextFilterValue);
+            if (!filterGroups?.length && !singleSelectFilterGroups?.length) {
+              onSearch?.(searchInput.trim(), nextFilterValue);
+            }
           }}
           onReset={resetFilters}
         />
@@ -587,14 +857,19 @@ export function SearchableFilterListScreen<
             onPress={showFilterSheet}
             className="w-11 h-11 items-center justify-center rounded-xl border"
             style={{
-              borderColor: activeFilterCount > 0 ? colors.primary : colors.outline,
+              borderColor:
+                activeFilterCount > 0 ? colors.primary : colors.outline,
               backgroundColor:
-                activeFilterCount > 0 ? colors.primaryContainer : colors.surface,
+                activeFilterCount > 0
+                  ? colors.primaryContainer
+                  : colors.surface,
             }}
           >
             <SlidersHorizontal
               size={20}
-              color={activeFilterCount > 0 ? colors.primary : colors.onSurfaceVariant}
+              color={
+                activeFilterCount > 0 ? colors.primary : colors.onSurfaceVariant
+              }
             />
             {activeFilterCount > 0 ? (
               <View
@@ -666,9 +941,7 @@ export function SearchableFilterListScreen<
             }
             keyExtractor={(member) => member.id}
             emptyDataTitle={
-              listTotalCount ||
-              appliedSearch ||
-              filterValue !== allFilterValue
+              listTotalCount || appliedSearch || filterValue !== allFilterValue
                 ? noResultsMessage
                 : `${emptyTitle}. ${emptyMessage}`
             }

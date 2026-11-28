@@ -1,0 +1,186 @@
+import { StaticSelect } from "@/src/components/common/static-select";
+import {
+  FormWrapper,
+  type FieldConfig,
+} from "@/src/components/forms/form-wrapper";
+import Button, { buttonMode } from "@/src/components/ui/button";
+import { Text } from "@/src/components/ui/text";
+import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
+import { apiRequest } from "@/src/services/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Toast from "@/src/utils/toast";
+import type { PayoutDetail } from "../../../../../../packages/contracts/src/equb";
+import { useState } from "react";
+import { View } from "react-native";
+import { useTheme } from "react-native-paper";
+import { scale } from "react-native-size-matters";
+import { LoadingWorkspace, WorkspaceMessage } from "../workspace-shared";
+import { payoutBasePath, payoutRecordsQueryKey, type PayoutScope } from "./payout-data";
+import { z } from "zod";
+
+type AvailablePositions = {
+  seller?: { positionNumber: number; personName: string };
+  positions: Array<{
+    positionNumber: number;
+    personName: string;
+    coMemberNames?: string[];
+  }>;
+};
+
+type SellTurnValues = {
+  targetPosition: string;
+  buyAmount: string;
+};
+
+const schema = z.object({
+  targetPosition: z.string().regex(/^[1-9]\d*$/, "Choose a buyer position."),
+  buyAmount: z
+    .string()
+    .regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/, "Enter a valid sale amount.")
+    .refine((value) => Number(value) > 0, "Enter an amount greater than zero."),
+});
+
+export function PayoutSellTurnForm({
+  scope,
+  detail,
+  onCancel,
+  onSaved,
+}: {
+  scope: PayoutScope;
+  detail: PayoutDetail;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const [saving, setSaving] = useState(false);
+  const base = payoutBasePath(scope);
+  const query = useQuery({
+    queryKey: ["equb-payout-available-positions", scope.tenantId, scope.workspaceId, scope.cycleId, detail.period],
+    queryFn: () =>
+      apiRequest<AvailablePositions>(
+        `${base}/payouts/available-positions?round=${detail.period}`,
+      ),
+    retry: false,
+  });
+
+  async function save(values: SellTurnValues) {
+    setSaving(true);
+    try {
+      await apiRequest(`${base}/payouts/sell-turn`, {
+        method: "POST",
+        data: {
+          round: detail.period,
+          targetPosition: Number(values.targetPosition),
+          buyAmount: values.buyAmount,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: payoutRecordsQueryKey(scope) });
+      Toast.show({ type: "success", text1: "Turn sold" });
+      onSaved();
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: "Could not sell turn",
+        text2: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (query.isLoading) return <LoadingWorkspace label="Loading eligible buyers..." />;
+  if (query.error) {
+    return (
+      <WorkspaceMessage
+        title="Eligible buyers unavailable"
+        description="We could not load eligible positions. Check your connection and try again."
+        action={
+          <Button
+            title="Try again"
+            onPress={() => void query.refetch()}
+            loading={query.isFetching}
+            mode={buttonMode.OUTLINE}
+            tranparent
+            textColor={colors.primary}
+          />
+        }
+      />
+    );
+  }
+
+  const available = query.data ?? { positions: [] };
+  if (!available.seller || !available.positions.length) {
+    return (
+      <WorkspaceMessage
+        title={available.seller ? "No eligible buyers" : "Winner unavailable"}
+        description={
+          available.seller
+            ? "No position has paid this round and is still waiting for a turn."
+            : "Confirm the round's winner before selling the turn."
+        }
+      />
+    );
+  }
+
+  const fields: FieldConfig<SellTurnValues>[] = [
+    {
+      name: "targetPosition",
+      element: StaticSelect,
+      props: {
+        label: "To (buyer)",
+        placeholder: "Select buyer",
+        menuSearch: {
+          placeholder: "Search eligible buyers",
+          filterKey: "title",
+          emptyText: "No eligible positions match.",
+        },
+        options: available.positions.map((position) => ({
+          value: String(position.positionNumber),
+          label: `#${position.positionNumber} · ${[
+            position.personName,
+            ...(position.coMemberNames ?? []),
+          ].join(", ")}`,
+        })),
+      },
+    },
+    {
+      name: "buyAmount",
+      element: TextInput,
+      props: {
+        label: `Sale amount (${detail.currency})`,
+        mode: textInputMode.OUTLINE,
+        keyboardType: "decimal-pad",
+      },
+    },
+  ];
+
+  return (
+    <FormWrapper<SellTurnValues>
+      headerTitle={`Sell turn · Round ${detail.period}`}
+      headerShown={false}
+      defaultValues={{ targetPosition: "", buyAmount: "" }}
+      schema={schema}
+      fields={fields}
+      topElement={
+        <View style={{ gap: 5 }}>
+          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
+            From (winner)
+          </Text>
+          <Text disableTranslation style={{ fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" }}>
+            #{available.seller.positionNumber} · {available.seller.personName}
+          </Text>
+        </View>
+      }
+      buttonTitle="Confirm sale"
+      cancelButtonTitle="Cancel"
+      onCancel={onCancel}
+      submitButtonPosition="footer"
+      loading={saving}
+      disabled={saving}
+      onSubmit={(values) => void save(values)}
+      onSuccess={() => {}}
+      onError={() => {}}
+    />
+  );
+}

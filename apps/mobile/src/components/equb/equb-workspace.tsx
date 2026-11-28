@@ -15,11 +15,11 @@ import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import { Collection } from "./collection";
-import { EqubComingSoon } from "./coming-soon";
 import { DrawTab } from "./draw/draw-tab";
 import { RaisedTabButton, RaisedTabPlaceholder } from "./raised-tab-icon";
 import { EqubOverview } from "./overview";
 import { More } from "./more";
+import { PayoutsScreen } from "./payouts/payouts-screen";
 import { loadEqubWorkspace } from "./workspace-data";
 import { LoadingWorkspace, styles, WorkspaceMessage } from "./workspace-shared";
 
@@ -169,7 +169,15 @@ function EqubWorkspace() {
                 );
               }
               if (selectedRoute.key === "payout") {
-                return <EqubComingSoon title="Payout" />;
+                return (
+                  <PayoutsScreen
+                    tenantId={tenantId}
+                    workspaceId={data.workspace?.equbWorkspaceId ?? ""}
+                    cycle={data.cycle}
+                    canRead={data.actions.readCycles}
+                    canManage={data.actions.configureCycles}
+                  />
+                );
               }
               if (selectedRoute.key === "more") {
                 return <More />;
