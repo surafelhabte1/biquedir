@@ -42,24 +42,29 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
   const checks = await Promise.all(accesses.map(async (access) => {
     const context = { authUserId, userId: user.userId, tenantAccessId: access.tenantAccessId,
       tenantId: access.tenantId };
-    const [edir, equb] = await Promise.all([
-      authorizedProductWorkspaces(context, "EDIR", "EDIR_WORKSPACE_ACCESS", now),
-      authorizedProductWorkspaces(context, "EQUB", "EQUB_WORKSPACE_ACCESS", now),
-    ]);
-    const products: ("EDIR" | "EQUB")[] = [];
-    if (edir.length) products.push("EDIR");
-    if (equb.length) products.push("EQUB");
-    if (!products.length) {
-      const inactiveEdirMembership = await withTenantTransaction(access.tenantId, tx => tx.edirMembership.findFirst({
-        where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "INACTIVE" },
-        select: { edirMembershipId: true },
-      }));
-      return inactiveEdirMembership ? { access, products, inactiveEdirMembership: true } : undefined;
-    }
-    // Recheck lifecycle before returning; discovery never grants durable authority.
-    const active = await withTenantTransaction(access.tenantId, tx => tx.platformTenant.findFirst({
-      where: { tenantId: access.tenantId, lifecycleStatus: "ACTIVE" }, select: { tenantId: true } }));
-    return active ? { access, products } : undefined;
+    // One transaction per access instead of three. Both product checks and the lifecycle/
+    // inactive-membership recheck share it (each runs under the same tenant RLS scope), so a
+    // membership in N organizations costs N connections, not 3N. The two product checks run
+    // sequentially because a single interactive transaction holds one connection; the per-
+    // access transactions still run in parallel across organizations via Promise.all.
+    return withTenantTransaction(access.tenantId, async (tx) => {
+      const edir = await authorizedProductWorkspaces(context, "EDIR", "EDIR_WORKSPACE_ACCESS", now, tx);
+      const equb = await authorizedProductWorkspaces(context, "EQUB", "EQUB_WORKSPACE_ACCESS", now, tx);
+      const products: ("EDIR" | "EQUB")[] = [];
+      if (edir.length) products.push("EDIR");
+      if (equb.length) products.push("EQUB");
+      if (!products.length) {
+        const inactiveEdirMembership = await tx.edirMembership.findFirst({
+          where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "INACTIVE" },
+          select: { edirMembershipId: true },
+        });
+        return inactiveEdirMembership ? { access, products, inactiveEdirMembership: true } : undefined;
+      }
+      // Recheck lifecycle before returning; discovery never grants durable authority.
+      const active = await tx.platformTenant.findFirst({
+        where: { tenantId: access.tenantId, lifecycleStatus: "ACTIVE" }, select: { tenantId: true } });
+      return active ? { access, products } : undefined;
+    });
   }));
 
   const tenants: WorkspaceResolution["tenants"] = [];

@@ -3,6 +3,7 @@ import type { WorkspaceAnalytics } from "../../../../packages/contracts/src/plat
 import type { ProductCode } from "../../../../packages/contracts/src/platform/product.ts";
 import type { SelectedTenantContext, SelectedPlatformContext } from "../../../../packages/contracts/src/platform/selected-context.ts";
 import type { EdirMemberFamilyPage, MemberPortalDashboard, MemberPortalProduct } from "../../../../packages/contracts/src/platform/member-portal.ts";
+import { cache } from "react";
 import { getApiOrigin } from "./api-origin.ts";
 
 export type ContextResult<T> =
@@ -35,11 +36,14 @@ async function request<T>(path: string, cookie: string, timeoutMs = 30_000, retr
   }
 }
 
-export function readWorkspaceResolution(cookie: string) {
-  return request<WorkspaceResolution>("/api/platform/workspace-resolution", cookie);
-}
+// Reader results are memoized per server request with React cache(), so when the page,
+// the shell and child components resolve the same context in one render they share a single
+// API call instead of each making its own. The cache is per-request and cleared between
+// requests, so data freshness is unchanged (every navigation still refetches).
+export const readWorkspaceResolution = cache((cookie: string) =>
+  request<WorkspaceResolution>("/api/platform/workspace-resolution", cookie));
 
-export async function readCurrentProfile(cookie: string): Promise<{ name: string | null; phone: string | null; available: boolean }> {
+export const readCurrentProfile = cache(async (cookie: string): Promise<{ name: string | null; phone: string | null; available: boolean }> => {
   try {
     const response = await fetch(`${getApiOrigin()}/api/platform/profile`, {
       headers: { cookie },
@@ -52,46 +56,42 @@ export async function readCurrentProfile(cookie: string): Promise<{ name: string
   } catch {
     return { name: null, phone: null, available: false };
   }
-}
+});
 
-export function readTenantContext(cookie: string, tenantId: string, product: "EDIR" | "EQUB", workspaceId?: string, timeoutMs = 30_000) {
+export const readTenantContext = cache((cookie: string, tenantId: string, product: "EDIR" | "EQUB", workspaceId?: string, timeoutMs = 30_000) => {
   const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
   const path = `/api/platform/context/tenant/${encodeURIComponent(tenantId)}/${product}${query}`;
   return request<SelectedTenantContext>(path, cookie, timeoutMs);
-}
+});
 
-export function readPlatformContext(cookie: string) {
-  return request<SelectedPlatformContext>("/api/platform/context/platform", cookie);
-}
+export const readPlatformContext = cache((cookie: string) =>
+  request<SelectedPlatformContext>("/api/platform/context/platform", cookie));
 
-export function readMemberPortalDashboard(cookie: string, tenantId: string, product: MemberPortalProduct) {
-  return request<MemberPortalDashboard>(`/api/member-portal/${encodeURIComponent(tenantId)}/${product}`, cookie);
-}
+export const readMemberPortalDashboard = cache((cookie: string, tenantId: string, product: MemberPortalProduct) =>
+  request<MemberPortalDashboard>(`/api/member-portal/${encodeURIComponent(tenantId)}/${product}`, cookie));
 
-export function readMemberPortalFamily(cookie: string, tenantId: string) {
-  return request<EdirMemberFamilyPage>(`/api/member-portal/${encodeURIComponent(tenantId)}/EDIR/family`, cookie);
-}
+export const readMemberPortalFamily = cache((cookie: string, tenantId: string) =>
+  request<EdirMemberFamilyPage>(`/api/member-portal/${encodeURIComponent(tenantId)}/EDIR/family`, cookie));
 
-export function readWorkspaceAnalytics(cookie: string, product: ProductCode) {
-  return request<WorkspaceAnalytics>(`/api/platform/workspace-analytics/${product.toLowerCase()}`, cookie);
-}
+export const readWorkspaceAnalytics = cache((cookie: string, product: ProductCode) =>
+  request<WorkspaceAnalytics>(`/api/platform/workspace-analytics/${product.toLowerCase()}`, cookie));
 
 // Reads the cycle creation date used to identify the selected EQUB in the shell.
-export async function readEqubCyclePeriod(cookie: string, tenantId: string, workspaceId: string, cycleId: string): Promise<{ createdAt?: string; lifecycleStatus: string } | null> {
+export const readEqubCyclePeriod = cache(async (cookie: string, tenantId: string, workspaceId: string, cycleId: string): Promise<{ createdAt?: string; lifecycleStatus: string } | null> => {
   const result = await request<{ createdAt?: string; lifecycleStatus: string }>(
     `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`,
     cookie,
   );
   return result.kind === "ok" ? result.value : null;
-}
+});
 
-export async function readCurrentEqubCycle(cookie: string, tenantId: string, workspaceId: string): Promise<{ equbCycleId: string; lifecycleStatus: string } | null> {
+export const readCurrentEqubCycle = cache(async (cookie: string, tenantId: string, workspaceId: string): Promise<{ equbCycleId: string; lifecycleStatus: string } | null> => {
   const result = await request<{ cycle: { equbCycleId: string; lifecycleStatus: string } | null }>(
     `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/current-cycle`,
     cookie,
   );
   return result.kind === "ok" ? result.value.cycle : null;
-}
+});
 
 export function productPath(tenantId: string, product: "EDIR" | "EQUB") {
   return `/workspace/${encodeURIComponent(tenantId)}/${product.toLowerCase()}`;

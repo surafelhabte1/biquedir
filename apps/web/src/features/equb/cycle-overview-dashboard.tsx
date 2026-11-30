@@ -63,18 +63,18 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
   ].filter(step => !step.done).slice(0, 4);
 
   const metrics = [
+    { label: "Collected", value: money(contributions.collectedAmount, contributions.currency), hint: `of ${money(contributions.expectedAmount, contributions.currency)} expected`, tone: "green", hero: true },
     { label: "Members", value: participants.people.toLocaleString(), hint: `${participants.positions.toLocaleString()} active positions`, tone: "blue" },
-    { label: "Collected", value: money(contributions.collectedAmount, contributions.currency), hint: `of ${money(contributions.expectedAmount, contributions.currency)} expected`, tone: "green" },
     { label: "Outstanding contributions", value: money(contributions.outstandingAmount, contributions.currency), hint: `${contributions.missedCount.toLocaleString()} overdue`, tone: "amber" },
     { label: "Paid out", value: money(overview.payouts.fulfilledAmount, overview.payouts.currency), hint: "to winners so far", tone: "blue" },
     { label: "Total income", value: money(overview.income.amount, overview.income.currency), hint: `${overview.income.count.toLocaleString()} recorded`, tone: "blue" },
     { label: "Total expense", value: money(overview.expenses.amount, overview.expenses.currency), hint: `${overview.expenses.count.toLocaleString()} recorded`, tone: "amber" },
     { label: "Net revenue", value: money(netIncome, overview.income.currency), hint: "Total income less total expense", tone: netIncomeTone },
-  ];
+  ] as { label: string; value: string; hint: string; tone: string; hero?: boolean }[];
 
   return <div className="ui-workflow equb-live-overview edir-live-dashboard">
     <section className="member-dashboard-metrics edir-dashboard-metrics equb-overview-metrics" aria-label="EQUB summary">
-      {metrics.map(metric => <article className={`member-dashboard-metric member-dashboard-metric--${metric.tone}`} key={metric.label}>
+      {metrics.map(metric => <article className={`member-dashboard-metric member-dashboard-metric--${metric.tone}${metric.hero ? " equb-overview-metric--hero" : ""}`} key={metric.label}>
         <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.hint}</small>
       </article>)}
     </section>
@@ -88,7 +88,10 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
           <ul className="equb-round-legend" aria-label="Round counts">
             {roundStatuses.map(({ key, label, color }) => <li key={key}>
               <span className="equb-round-legend-label"><i aria-hidden="true" style={{ background: color }} />{label}</span>
-              <strong>{roundProgress[key]}</strong>
+              <span className="equb-round-legend-value">
+                <strong>{roundProgress[key]}</strong>
+                {roundProgress.total ? <em>{Math.round(roundProgress[key] / roundProgress.total * 100)}%</em> : null}
+              </span>
             </li>)}
           </ul>
         </div>
@@ -110,7 +113,18 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
 
     <style jsx>{`
       .equb-live-overview .equb-overview-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .equb-overview-metrics :global(.equb-overview-metric--hero) {
+        border-color: #bfe6d2;
+        border-top-color: #16845b;
+        background: linear-gradient(145deg, #eefaf3 0%, #e4f6ec 100%);
+        box-shadow: 0 6px 18px rgb(22 132 91 / 12%);
+      }
+      .equb-overview-metrics :global(.equb-overview-metric--hero) > span { color: #1f6e50; }
+      .equb-overview-metrics :global(.equb-overview-metric--hero) > strong { color: #0f5c3d; }
+      .equb-overview-metrics :global(.equb-overview-metric--hero) > small { color: #3f8565; }
       .equb-overview-panels { margin-top: 1rem; }
+      .equb-round-legend-value { display: inline-flex; align-items: baseline; gap: 0.4rem; }
+      .equb-round-legend-value em { color: var(--ui-muted); font-size: 0.78rem; font-style: normal; font-weight: 500; }
       .equb-round-progress { display: flex; align-items: center; justify-content: center; gap: 2rem; min-height: 190px; }
       .equb-round-chart { display: grid; width: 154px; height: 154px; flex: 0 0 154px; place-items: center; border-radius: 50%; }
       .equb-round-chart-center { display: flex; width: 100px; height: 100px; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: var(--ui-surface); }
