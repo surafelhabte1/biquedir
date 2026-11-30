@@ -17,9 +17,9 @@ const chairpersonEmail = (process.env.BIQUEDIR_SEED_CHAIRPERSON_EMAIL ?? process
 const chairpersonPassword = process.env.BIQUEDIR_SEED_CHAIRPERSON_PASSWORD ?? process.env.BIQUEDIR_SEED_TENANT_ADMIN_PASSWORD;
 const directUrl = process.env.DIRECT_URL;
 const tenantCode = "BIQUEDIR-LOCAL-DEMO";
-const tenantName = "Biquedir Local Demo";
+const tenantName = "GS EDIR";
 const equbTenantCode = "BIQUEDIR-LOCAL-DEMO-EQUB";
-const equbTenantName = "Biquedir Local Demo EQUB";
+const equbTenantName = "GS EQUB";
 
 const permissions = [
   [
@@ -138,17 +138,27 @@ const chairpersonPermissions = [
   ["TENANT_SETTINGS_UPDATE", "Update permitted settings for an authorized tenant."],
 ] as const;
 
+// Demo workspace members. The platform admin is intentionally NOT listed here so it
+// is never enrolled as a tenant member/participant (see "do not associate the platform
+// user with a tenant workspace").
 const people = [
-  { givenName: "Surafel", fatherName: "Habte", email },
   {
     givenName: "Mekdes",
     fatherName: "Tesfaye",
     email: "mekdes.demo@biquedir.test",
+    phone: "+251911000003",
   },
   {
     givenName: "Dawit",
     fatherName: "Bekele",
     email: "dawit.demo@biquedir.test",
+    phone: "+251911000004",
+  },
+  {
+    givenName: "Sara",
+    fatherName: "Alemu",
+    email: "sara.demo@biquedir.test",
+    phone: "+251911000005",
   },
 ] as const;
 
@@ -186,10 +196,17 @@ async function ensurePlatformUserAccount(
   userEmail: string,
   name: string,
   userPassword: string | undefined,
+  override?: { givenName: string; fatherName?: string | null; phone?: string },
 ) {
   const demoPerson = people.find((person) => person.email === userEmail);
   const fallbackGivenName = userEmail.split("@")[0] ?? "Unnamed";
-  const identity = demoPerson
+  const identity = override
+    ? {
+        givenName: override.givenName,
+        fatherName: override.fatherName ?? null,
+        ...(override.phone ? { phone: override.phone } : {}),
+      }
+    : demoPerson
     ? { givenName: demoPerson.givenName, fatherName: demoPerson.fatherName }
     : { givenName: fallbackGivenName };
   const identityForExistingAccount = (account: {
@@ -322,13 +339,15 @@ async function ensurePlatformUserAccount(
 try {
   const platformUser = await ensurePlatformUserAccount(
     email,
-    "Platform Admin",
+    "GS admin",
     password,
+    { givenName: "GS", fatherName: "admin", phone: "+251911000001" },
   );
   const tenantAdminUser = await ensurePlatformUserAccount(
     chairpersonEmail,
-    "Chairperson",
+    "Abebe",
     chairpersonPassword,
+    { givenName: "Abebe", fatherName: "Kebede", phone: "+251911000002" },
   );
 
   let edirTenant = await adminPrisma.platformTenant.findUnique({
@@ -507,7 +526,7 @@ try {
           effectiveFrom: new Date("2024-01-01T00:00:00.000Z"),
           status: "ACTIVE",
           rulePayload: edirRules,
-          createdByUserId: platformUser.userId,
+          createdByUserId: tenantAdminUser.userId,
         },
       });
     } else if (
@@ -812,7 +831,7 @@ try {
             paidAt: new Date("2024-01-05T09:00:00.000Z"),
             externalReference: `DEMO-R${roundNo}-P${participationNo}`,
             status: "RECORDED",
-            recordedByUserId: platformUser.userId,
+            recordedByUserId: tenantAdminUser.userId,
           },
           select: { paymentId: true },
         });
@@ -873,7 +892,7 @@ try {
               currency: "ETB",
               reason: "Missed the round without notice",
               status: "OUTSTANDING",
-              createdByUserId: platformUser.userId,
+              createdByUserId: tenantAdminUser.userId,
             },
           });
         }
@@ -908,55 +927,14 @@ try {
       { tenant: edirTenant, personRows: edirPersonRows, productCode: "EDIR" as const },
       { tenant: equbTenant, personRows: equbPersonRows, productCode: "EQUB" as const },
     ]) {
-    const { tenant, personRows, productCode } = context;
+    const { tenant, productCode } = context;
     await tx.$executeRaw`
       SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)
     `;
 
-    const tenantAccess = await tx.platformTenantAccess.findFirst({
-      where: {
-        userId: platformUser.userId,
-        tenantId: tenant.tenantId,
-        accessStatus: "ACTIVE",
-        effectiveFrom: { lte: now },
-        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-      },
-      select: { tenantAccessId: true, userId: true },
-    });
-    let activeTenantAccess = tenantAccess;
-    if (!activeTenantAccess) {
-      activeTenantAccess = await tx.platformTenantAccess.create({
-        data: {
-          userId: platformUser.userId,
-          tenantId: tenant.tenantId,
-          accessStatus: "ACTIVE",
-          effectiveFrom: now,
-        },
-        select: { tenantAccessId: true, userId: true },
-      });
-    }
-
-    if (
-      activeTenantAccess.userId &&
-      activeTenantAccess.userId !== personRows[0]!.userId
-    ) {
-      throw new Error(
-        "The default user's tenant access is linked to another person.",
-      );
-    }
-    if (!activeTenantAccess.userId) {
-      activeTenantAccess = await tx.platformTenantAccess.update({
-        where: { tenantAccessId: activeTenantAccess.tenantAccessId },
-        data: { userId: personRows[0]!.userId },
-        select: { tenantAccessId: true, userId: true },
-      });
-    }
-
-    const productPermissions = permissions.filter(
-      ([permissionCode]) =>
-        permissionCode.startsWith(`${productCode}_`) ||
-        permissionCode.startsWith("PERSON_"),
-    );
+    // The platform user is intentionally given NO tenant access and NO tenant-scoped role
+    // here; it only receives the platform-level role below. This keeps the platform user
+    // fully dissociated from every tenant workspace.
     const productTenantAdminPermissions = tenantAdminPermissions.filter(
       ([permissionCode]) =>
         permissionCode.startsWith(`${productCode}_`) ||
@@ -1045,80 +1023,6 @@ try {
           tenantId: null,
           tenantAccessId: null,
           domainScope: "PLATFORM",
-        },
-      });
-    }
-
-    const roleCode = "LOCAL_DEMO_READ_ONLY";
-    let role = await tx.platformRole.findFirst({
-      where: { tenantId: tenant.tenantId, roleCode },
-      select: { roleId: true, ownerScope: true, status: true },
-    });
-    if (!role) {
-      role = await tx.platformRole.create({
-        data: {
-          ownerScope: "TENANT",
-          tenantId: tenant.tenantId,
-          roleCode,
-          name: "Local Demo Read Only",
-          status: "ACTIVE",
-        },
-        select: { roleId: true, ownerScope: true, status: true },
-      });
-    } else if (role.ownerScope !== "TENANT" || role.status !== "ACTIVE") {
-      throw new Error(
-        "The local demo read-only role is not active and tenant-scoped.",
-      );
-    }
-
-    const readOnlyPermissionIds: string[] = [];
-    for (const [permissionCode, description] of productPermissions) {
-      const permission = await tx.platformPermission.upsert({
-        where: { permissionCode },
-        update: {},
-        create: { permissionCode, description },
-        select: { permissionId: true },
-      });
-      readOnlyPermissionIds.push(permission.permissionId);
-      await tx.platformRolePermission.upsert({
-        where: {
-          roleId_permissionId: {
-            roleId: role.roleId,
-            permissionId: permission.permissionId,
-          },
-        },
-        update: {},
-        create: {
-          roleId: role.roleId,
-          permissionId: permission.permissionId,
-        },
-      });
-    }
-    await tx.platformRolePermission.deleteMany({
-      where: {
-        roleId: role.roleId,
-        permissionId: { notIn: readOnlyPermissionIds },
-      },
-    });
-
-    const assignment = await tx.platformRoleAssignment.findFirst({
-      where: {
-        userId: platformUser.userId,
-        roleId: role.roleId,
-        tenantAccessId: activeTenantAccess.tenantAccessId,
-        tenantId: tenant.tenantId,
-        effectiveFrom: { lte: now },
-        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
-      },
-      select: { roleAssignmentId: true },
-    });
-    if (!assignment) {
-      await tx.platformRoleAssignment.create({
-        data: {
-          userId: platformUser.userId,
-          roleId: role.roleId,
-          tenantAccessId: activeTenantAccess.tenantAccessId,
-          tenantId: tenant.tenantId,
         },
       });
     }
@@ -1355,10 +1259,10 @@ try {
     "Created/readied independent EDIR and EQUB tenants with separate people, workspaces, access, and tenant-scoped roles.",
   );
   console.log(
-    "Platform admin has platform entry authority and read-only tenant permissions.",
+    "GS admin (platform) has platform entry authority only and is NOT associated with any tenant workspace.",
   );
   console.log(
-    "The Chairperson has product-scoped permissions in each tenant.",
+    "Abebe (Chairperson) has product-scoped permissions in each tenant.",
   );
 } finally {
   await Promise.all([adminPrisma.$disconnect(), disconnectDatabase()]);

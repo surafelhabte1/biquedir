@@ -56,16 +56,20 @@ export async function resolveAuthorizedRequest(
   authorizationRequest: AuthorizationRequest,
   now: Date = new Date(),
 ): Promise<AuthenticatedAuthorizedRequest> {
-  const { authUserId, tenant } = await resolveAuthenticatedTenantRequest(headers, requestedTenantId, now);
+  const session = await auth.api.getSession({ headers });
+  if (!session?.user?.id) throw new AuthenticationRequiredError();
 
-  const authorization = await Authorization.authorizeTenantOperation(
-    tenant,
+  // Resolve the platform identity, prove tenant access, and authorize in ONE transaction
+  // (previously three). Behavior and security are unchanged; see Authorization.resolveAndAuthorize.
+  const { tenant, authorization } = await Authorization.resolveAndAuthorize(
+    session.user.id,
+    requestedTenantId,
     authorizationRequest,
     now,
   );
 
   return {
-    authUserId,
+    authUserId: session.user.id,
     tenant,
     authorization,
   };

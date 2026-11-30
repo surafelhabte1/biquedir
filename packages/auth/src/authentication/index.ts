@@ -56,6 +56,15 @@ export const auth = betterAuth({
 
   session: {
     modelName: "AuthSession",
+    // Validate the session from a short-lived signed cookie instead of querying the
+    // database on every request. A page that fans out to several API calls then costs
+    // at most one session DB read per minute instead of one per call. The cookie is
+    // signed with BETTER_AUTH_SECRET so it cannot be forged; the trade-off is that a
+    // revoked session keeps working for up to maxAge seconds.
+    cookieCache: {
+      enabled: true,
+      maxAge: 60,
+    },
   },
 
   account: {

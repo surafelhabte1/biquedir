@@ -1,10 +1,17 @@
 import {
+  assertTenantId,
+  prisma,
+  setAuthUserContext,
+  setResolvedTenantContext,
   withTenantTransaction,
   withPlatformUserDiscoveryTransaction,
   type TenantTransaction,
 } from "@biquedir/database";
 
-import type { AuthenticatedTenantContext } from "../tenant-context/index.ts";
+import {
+  TenantContextResolutionError,
+  type AuthenticatedTenantContext,
+} from "../tenant-context/index.ts";
 
 import {
   assertAuthorizationRequest,
@@ -288,4 +295,99 @@ export async function authorizeTenantOperation(
     throw new AuthorizationDeniedError();
   };
   return transaction ? evaluate(transaction) : withTenantTransaction(context.tenantId, evaluate);
+}
+
+/**
+ * Resolve the platform identity, prove tenant access, and authorize one operation in a
+ * SINGLE transaction.
+ *
+ * This replaces the previous chain of three separate transactions (resolve platform user,
+ * check tenant access, authorize) with one. The security model is unchanged:
+ *
+ *   1. The auth-user context is set first with NO tenant scope, so the platform account is
+ *      resolved purely from the verified auth link — the untrusted tenant id cannot influence
+ *      which account is found.
+ *   2. Only then is the requested tenant established as an RLS candidate scope and the active,
+ *      effective TenantAccess proven.
+ *   3. Authorization runs inside the same transaction and independently revalidates access.
+ *
+ * Because RLS policies are permissive, carrying the auth/tenant/platform-user context together
+ * only widens visibility for the reads that already succeeded under the narrower per-step
+ * contexts; it never hides a row, so results are identical to the previous multi-transaction
+ * path.
+ */
+export async function resolveAndAuthorize(
+  authUserId: string,
+  requestedTenantId: string,
+  requestInput: AuthorizationRequest,
+  now: Date = new Date(),
+): Promise<{
+  tenant: AuthenticatedTenantContext;
+  authorization: AuthorizationGrant;
+}> {
+  if (!authUserId) {
+    throw new TenantContextResolutionError(
+      "Authenticated user identity is required.",
+    );
+  }
+
+  let tenantId: string;
+  try {
+    tenantId = assertTenantId(requestedTenantId);
+  } catch {
+    throw new TenantContextResolutionError(
+      "Requested tenant identifier is invalid.",
+    );
+  }
+
+  const request = assertAuthorizationRequest(requestInput);
+
+  return prisma.$transaction(async (tx) => {
+    // Step 1: auth-only context; resolve the global platform identity from its auth link.
+    await setAuthUserContext(tx, authUserId);
+    const platformUser = await tx.platformUserAccount.findUnique({
+      where: { authUserId },
+      select: { userId: true, accountStatus: true },
+    });
+    if (!platformUser || platformUser.accountStatus !== "ACTIVE") {
+      throw new TenantContextResolutionError(
+        "Authenticated identity has no active platform account.",
+      );
+    }
+
+    // Step 2: establish the requested tenant as an RLS candidate scope and prove access.
+    await setResolvedTenantContext(tx, tenantId, platformUser.userId);
+    const tenantAccess = await tx.platformTenantAccess.findFirst({
+      where: {
+        userId: platformUser.userId,
+        tenantId,
+        accessStatus: "ACTIVE",
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+      },
+      select: { tenantAccessId: true, tenantId: true },
+    });
+    if (!tenantAccess) {
+      throw new TenantContextResolutionError(
+        "Authenticated user does not have active access to the requested tenant.",
+      );
+    }
+
+    const context: AuthenticatedTenantContext = {
+      authUserId,
+      userId: platformUser.userId,
+      tenantAccessId: tenantAccess.tenantAccessId,
+      tenantId: tenantAccess.tenantId,
+    };
+
+    // Step 3: authorize within the same transaction (independently revalidates access).
+    const authorization = await authorizeTenantOperation(
+      context,
+      request,
+      now,
+      tx,
+    );
+
+    return { tenant: context, authorization };
+  });
 }
