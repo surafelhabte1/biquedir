@@ -23,7 +23,9 @@ import { enrollCyclePositionOne } from "../../equb/workspace/seed-cycle.js";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 import { requirePlatformAdmin } from "../platform-admin.js";
-import { assignSubscriptionPlan } from "../subscription-plans/subscription-assignment.js";
+import { assignSubscriptionPlan, renewEdirSubscription } from "../subscription-plans/subscription-assignment.js";
+import { assertEqubCycleFrequency, assertEqubCyclePoolAmount, assertEqubPlanPositionLimit, edirSubscriptionPeriod, equbPlanEntitlements, isSubscriptionLapseSuspension } from "../subscription-plans/entitlements.js";
+import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
 import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 
 type Request = { headers: IncomingHttpHeaders };
@@ -125,7 +127,7 @@ export class PlatformWorkspaceManagementController {
       orderBy: { name: "asc" },
     });
     const tenants: { tenantId: string; name: string; tenantCode: string; canCreate: boolean; capacity: number | null; workspaceCount: number }[] = [];
-    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorPhone?: string; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string } }[] = [];
+    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorPhone?: string; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; startedAt: string; expiresAt: string | null } }[] = [];
 
     for (const tenant of tenantRows) {
       if (tenant.tenantType !== product || tenant.lifecycleStatus === "DECOMMISSIONED") continue;
@@ -139,16 +141,17 @@ export class PlatformWorkspaceManagementController {
             }),
             tx.platformSubscription.findMany({
               where: { tenantId: tenant.tenantId, productCode: "EDIR", status: "ACTIVE", edirWorkspaceId: { not: null } },
-              select: { edirWorkspaceId: true, planId: true, billingInterval: true, priceEtb: true, planRef: { select: { name: true, tierName: true } } },
+              select: { edirWorkspaceId: true, planId: true, billingInterval: true, priceEtb: true, startedAt: true, planRef: { select: { name: true, tierName: true } } },
+              orderBy: { startedAt: "desc" },
             }),
           ]);
-          const planByWorkspace = new Map(assignments.map((item) => [item.edirWorkspaceId!, { planId: item.planId, name: item.planRef.name, tierName: item.planRef.tierName, billingInterval: item.billingInterval, priceEtb: item.priceEtb.toFixed(2) }]));
+          const planByWorkspace = new Map(assignments.map((item) => [item.edirWorkspaceId!, { planId: item.planId, name: item.planRef.name, tierName: item.planRef.tierName, billingInterval: item.billingInterval, priceEtb: item.priceEtb.toFixed(2), startedAt: item.startedAt.toISOString(), expiresAt: subscriptionPeriodEnd(item.startedAt, item.billingInterval)?.toISOString() ?? null }] as const).reverse());
           return {
             entitled: tenant.lifecycleStatus === "ACTIVE",
             canCreate: tenant.lifecycleStatus === "ACTIVE",
             capacity: tenant.edirWorkspaceCapacity,
             workspaceCount: rows.length,
-            rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, createdAt: row.createdAt.toISOString(), ...workspaceContact("EDIR", row.profileJson), subscriptionPlan: planByWorkspace.get(row.edirWorkspaceId) })),
+            rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, ...(isSubscriptionLapseSuspension(row) ? { suspensionReason: "SUBSCRIPTION_LAPSED" as const } : {}), createdAt: row.createdAt.toISOString(), ...workspaceContact("EDIR", row.profileJson), subscriptionPlan: planByWorkspace.get(row.edirWorkspaceId) })),
           };
         }
         const rows = await tx.equbWorkspace.findMany({
@@ -297,6 +300,9 @@ export class PlatformWorkspaceManagementController {
         actorUserId,
         { productCode: "EDIR", tenantId, edirWorkspaceId: workspaceId },
         parsed.data.planId,
+        new Date(),
+        // An existing EDIR already has members, so it must meet the plan's minimums.
+        { enforceMinimums: true },
       );
       return {
         workspaceId,
@@ -306,6 +312,42 @@ export class PlatformWorkspaceManagementController {
           tierName: plan.tierName,
           billingInterval: assignment.billingInterval,
           priceEtb: assignment.priceEtb.toFixed(2),
+          startedAt: assignment.startedAt.toISOString(),
+          expiresAt: subscriptionPeriodEnd(assignment.startedAt, assignment.billingInterval)?.toISOString() ?? null,
+        },
+      };
+    });
+  }
+
+  /** Renews an EDIR's current plan for another billing period (see renewEdirSubscription). */
+  @Post(":product/workspaces/:tenantId/:workspaceId/subscription/renew")
+  @Header("Cache-Control", "no-store")
+  async renewEdirWorkspaceSubscription(
+    @Req() request: Request,
+    @Param("product") value: string,
+    @Param("tenantId") tenantId: string,
+    @Param("workspaceId") workspaceId: string,
+  ) {
+    const actorUserId = await this.actor(request);
+    if (this.product(value) !== "EDIR") throw new BadRequestException("Plan renewal applies only to EDIR. EQUB plans cover one cycle.");
+    if (!this.validUuid(tenantId) || !this.validUuid(workspaceId)) throw new BadRequestException("Invalid EDIR workspace.");
+    return withTenantTransaction(tenantId, async (tx) => {
+      const workspace = await tx.edirWorkspace.findFirst({
+        where: { tenantId, edirWorkspaceId: workspaceId, status: { not: "DECOMMISSIONED" } },
+        select: { edirWorkspaceId: true },
+      });
+      if (!workspace) throw new NotFoundException("EDIR workspace not found.");
+      const { assignment, plan } = await renewEdirSubscription(tx, actorUserId, tenantId, workspaceId);
+      return {
+        workspaceId,
+        subscriptionPlan: {
+          planId: plan.planId,
+          name: plan.name,
+          tierName: plan.tierName,
+          billingInterval: assignment.billingInterval,
+          priceEtb: assignment.priceEtb.toFixed(2),
+          startedAt: assignment.startedAt.toISOString(),
+          expiresAt: subscriptionPeriodEnd(assignment.startedAt, assignment.billingInterval)?.toISOString() ?? null,
         },
       };
     });
@@ -337,6 +379,10 @@ export class PlatformWorkspaceManagementController {
       if (!currentStatus) throw new NotFoundException("Organization not found.");
       if (currentStatus === "DECOMMISSIONED") throw new ConflictException("A deleted organization cannot be reactivated.");
       if (currentStatus === status) throw new ConflictException(`Organization is already ${status.toLowerCase()}.`);
+      if (product === "EDIR" && status === "ACTIVE" && (await edirSubscriptionPeriod(tx, tenantId, workspaceId))?.lapsed) {
+        // Activating without a current plan would only be undone by the lapse scheduler.
+        throw new ConflictException("This EDIR's subscription plan has lapsed. Renew the plan or assign a new one; that reactivates the EDIR.");
+      }
       if (product === "EDIR" && status === "ACTIVE") {
         const activeRule = await tx.edirRuleVersion.findFirst({
           where: { tenantId, edirWorkspaceId: workspaceId, status: "ACTIVE" },
@@ -679,6 +725,20 @@ export class PlatformWorkspaceManagementController {
         data: { tenantId, equbWorkspaceId: req.equbWorkspaceId, name: `Cycle ${count + 1}`, lifecycleStatus: "READY", predecessorCycleId: source },
       });
       await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: cycle.equbCycleId }, parsed.data.planId);
+      // The new cycle copies the previous cycle's rules, so check them against the plan
+      // chosen now; otherwise a mismatch would only surface when the cycle is started.
+      const copiedRules = EqubValidation.RulesSchema.safeParse(snapshot.rulePayload);
+      if (!copiedRules.success) throw new ConflictException("The previous cycle's configuration is invalid and cannot be copied.");
+      const newPlan = await equbPlanEntitlements(tx, tenantId, cycle.equbCycleId);
+      try {
+        assertEqubCycleFrequency(newPlan, copiedRules.data.frequencyCode);
+        assertEqubCyclePoolAmount(newPlan, copiedRules.data.contributionAmount, 1, copiedRules.data.memberCapacity);
+        assertEqubPlanPositionLimit(newPlan, copiedRules.data.memberCapacity, 1, copiedRules.data.contributionAmount);
+      } catch (cause) {
+        if (cause instanceof ConflictException)
+          throw new ConflictException(`The previous cycle's settings do not fit the chosen plan: ${cause.message} Choose a matching plan.`);
+        throw cause;
+      }
       await tx.equbCycleRuleSnapshot.create({
         data: {
           tenantId, equbCycleId: cycle.equbCycleId, versionNo: 1,

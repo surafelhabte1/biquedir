@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import type { EligiblePosition } from "../../../../../packages/contracts/src/equb/index";
@@ -45,7 +45,7 @@ function holders(position: EligiblePosition) {
   return [position.memberName, ...position.coMemberNames].join(", ");
 }
 
-export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, price, currency, pickedBuyer, pending, onCancel, onSpin, onSubmit }: SellForIncomeDialogProps) {
+export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, price, currency, pickedBuyer, pending, onCancel, onSpin, onSubmit }: SellForIncomeDialogProps) { const t = useT();
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`;
 
   const [standings, setStandings] = useState<EligiblePosition[]>([]);
@@ -72,7 +72,7 @@ export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, pri
     let active = true;
     setLoading(true);
     load()
-      .catch(err => { if (active) setError(err instanceof Error ? err.message : "Failed to load buyers"); })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : t("Failed to load buyers")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [load]);
@@ -114,15 +114,15 @@ export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, pri
       await load();
       setRegisterPosition("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to register");
+      setError(err instanceof Error ? err.message : t("Failed to register"));
     } finally {
       setRegistering(false);
     }
   }
 
   async function submit() {
-    if (!buyer) { setError("Select a buyer first."); return; }
-    if (!price && !(Number(amount) > 0)) { setError("Enter the sale price."); return; }
+    if (!buyer) { setError(t("Select a buyer first.")); return; }
+    if (!price && !(Number(amount) > 0)) { setError(t("Enter the sale price.")); return; }
     setError("");
     await onSubmit({
       buyerPositionNumber: buyer.positionNumber,
@@ -135,15 +135,15 @@ export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, pri
   const money = (value: string) => new Intl.NumberFormat("en-ET", { style: "currency", currency }).format(Number(value));
 
   return (
-    <Dialog title={`Sell round ${round}`} busy={pending} onClose={onCancel}>
+    <Dialog title={t("Sell round {round}", { round })} busy={pending} onClose={onCancel}>
       {error && <Notice tone="error">{error}</Notice>}
 
       <div className="sell-buyers-section">
-        <strong className="sell-section-label">Registered buyers</strong>
+        <strong className="sell-section-label">{t("Registered buyers")}</strong>
         {loading ? (
-          <p className="ui-muted" style={{ fontSize: "0.85rem" }}>Loading…</p>
+          <p className="ui-muted" style={{ fontSize: "0.85rem" }}>{t("Loading…")}</p>
         ) : registered.length === 0 ? (
-          <p className="ui-muted" style={{ fontSize: "0.85rem" }}>None yet</p>
+          <p className="ui-muted" style={{ fontSize: "0.85rem" }}>{t("None yet")}</p>
         ) : (
           <div className="sell-buyers-list">
             {registered.map(({ request, position }, i) => (
@@ -152,7 +152,7 @@ export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, pri
                 <span className="sell-buyer-name">#{request.requesterPosition} · {position ? holders(position) : request.requesterName}</span>
                 <span className="sell-buyer-date">
                   {position && !position.isEligible
-                    ? BLOCKED[position.reason ?? ""] ?? "not eligible"
+                    ? t(BLOCKED[position.reason ?? ""] ?? "not eligible")
                     : new Date(request.registeredAt).toLocaleDateString("en-ET", { month: "short", day: "numeric" })}
                 </span>
               </div>
@@ -162,29 +162,29 @@ export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, pri
 
         <div className="sell-register-row">
           <Select value={registerPosition} onChange={e => setRegisterPosition(e.target.value)} disabled={registering || loading}>
-            <option value="">Register a buyer…</option>
+            <option value="">{t("Register a buyer…")}</option>
             {canRegister.map(p => (
               <option key={p.positionNumber} value={p.positionNumber}>#{p.positionNumber} · {holders(p)}</option>
             ))}
           </Select>
           <Button type="button" variant="secondary" disabled={!registerPosition || registering} onClick={() => void registerMember()}>
-            {registering ? "…" : "Add"}
+            {registering ? "…" : t("Add")}
           </Button>
         </div>
       </div>
 
-      <Field id="sfi-method" label="Buyer chosen by">
+      <Field id="sfi-method" label={t("Buyer chosen by")}>
         <Select value={method} onChange={e => setMethod(e.target.value as Method)} disabled={pending}>
-          <option value="order">Registration order</option>
-          <option value="spin">Spin among registered buyers</option>
-          <option value="manual">Manual pick</option>
+          <option value="order">{t("Registration order")}</option>
+          <option value="spin">{t("Spin among registered buyers")}</option>
+          <option value="manual">{t("Manual pick")}</option>
         </Select>
       </Field>
 
       {method === "manual" && (
-        <Field id="sfi-manual" label="Buyer">
+        <Field id="sfi-manual" label={t("Buyer")}>
           <Select value={manualPosition} onChange={e => setManualPosition(e.target.value)} disabled={pending}>
-            <option value="">Select a position</option>
+            <option value="">{t("Select a position")}</option>
             {eligible.map(p => <option key={p.positionNumber} value={p.positionNumber}>#{p.positionNumber} · {holders(p)}</option>)}
           </Select>
         </Field>
@@ -194,35 +194,35 @@ export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, pri
         <Notice tone="info">Buyer: #{buyer.positionNumber} · {holders(buyer)}</Notice>
       )}
       {method === "order" && !loading && !buyer && (
-        <Notice tone="info">No registered buyer has paid this round yet.</Notice>
+        <Notice tone="info">{t("No registered buyer has paid this round yet.")}</Notice>
       )}
       {method === "spin" && !loading && !buyer && ready.length < 2 && (
-        <Notice tone="info">A spin needs at least two registered buyers who have paid this round.</Notice>
+        <Notice tone="info">{t("A spin needs at least two registered buyers who have paid this round.")}</Notice>
       )}
 
       {price ? (
-        <Field id="sfi-price" label="Sale price">
+        <Field id="sfi-price" label={t("Sale price")}>
           <Input id="sfi-price" readOnly value={money(price)} />
         </Field>
       ) : (
-        <Field id="sfi-amount" label={`Sale price (${currency})`}>
+        <Field id="sfi-amount" label={t("Sale price ({currency})", { currency })}>
           <Input name="amount" type="number" min={0.01} step={0.01} inputMode="decimal" value={amount} disabled={pending} onChange={e => setAmount(e.target.value)} />
         </Field>
       )}
-      <Field id="sfi-notes" label="Notes" optional>
+      <Field id="sfi-notes" label={t("Notes")} optional>
         <Input name="notes" maxLength={1000} value={notes} disabled={pending} onChange={e => setNotes(e.target.value)} />
       </Field>
 
       <div className="ui-dialog-footer">
-        <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="secondary" disabled={pending} onClick={onCancel}>{t("Cancel")}</Button>
         {method === "spin" && (
           <Button type="button" variant={buyer ? "secondary" : undefined} disabled={pending || ready.length < 2} onClick={() => onSpin(ready)}>
-            {buyer ? "Spin again" : "Spin for buyer"}
+            {buyer ? t("Spin again") : t("Spin for buyer")}
           </Button>
         )}
         {(method !== "spin" || buyer) && (
           <Button type="button" disabled={pending || !buyer} onClick={() => void submit()}>
-            {pending ? "Recording…" : "Confirm sale"}
+            {pending ? t("Recording…") : t("Confirm sale")}
           </Button>
         )}
       </div>

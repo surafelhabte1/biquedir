@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { useState, type FormEvent } from "react";
 import { Button, Field, Input, Notice, Select } from "../../components/ui";
@@ -29,7 +29,7 @@ export function MemberEditDialog({
   roleEditable: boolean;
   onCancel: () => void;
   onUpdated: (membership: EdirContracts.Membership) => void;
-}) {
+}) { const t = useT();
   const [values, setValues] = useState<Values>({
     name: [membership.person.givenName, membership.person.fatherName, membership.person.grandfatherName]
       .filter(Boolean).join(" "),
@@ -84,7 +84,7 @@ export function MemberEditDialog({
       }
       onUpdated(result.value as EdirContracts.Membership);
     } catch {
-      setError("We couldn't update this member. Please try again.");
+      setError(t("We couldn't update this member. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -92,23 +92,23 @@ export function MemberEditDialog({
 
   return (
     <form className="ui-form edir-member-edit-form" noValidate onSubmit={(event) => void submit(event)}>
-      <h3>Edit member information</h3>
+      <h3>{t("Edit member information")}</h3>
       <div className="ui-form-grid">
-        <Field required id="member-edit-name" label="Full name" error={errors.name}>
+        <Field required id="member-edit-name" label={t("Full name")} error={errors.name}>
           <Input
             name="name" placeholder="Dawit Bekele Tadesse" required minLength={2} maxLength={200}
             value={values.name} disabled={busy}
             onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))}
           />
         </Field>
-        <Field required id="member-edit-phone" label="Phone number" error={errors.phone}>
+        <Field required id="member-edit-phone" label={t("Phone number")} error={errors.phone}>
           <Input
             name="phone" type="tel" placeholder="+251911223344" required maxLength={64}
             value={values.phone} disabled={busy}
             onChange={(event) => setValues((current) => ({ ...current, phone: event.target.value }))}
           />
         </Field>
-        <Field id="member-edit-alternatePhone" label="Additional phone number" optional
+        <Field id="member-edit-alternatePhone" label={t("Additional phone number")} optional
           error={errors.alternatePhone}>
           <Input
             name="alternatePhone" type="tel" maxLength={64}
@@ -116,7 +116,7 @@ export function MemberEditDialog({
             onChange={(event) => setValues((current) => ({ ...current, alternatePhone: event.target.value }))}
           />
         </Field>
-        <Field id="member-edit-role" label="Role" required error={errors.role} hint={!roleEditable ? "Your own EDIR role is read-only." : undefined}>
+        <Field id="member-edit-role" label={t("Role")} required error={errors.role} hint={!roleEditable ? t("Your own EDIR role is read-only.") : undefined}>
           <Select
             name="role"
             required
@@ -124,13 +124,13 @@ export function MemberEditDialog({
             disabled={busy || !roleEditable}
             onChange={(event) => setValues((current) => ({ ...current, role: event.target.value as Values["role"] }))}
           >
-            <option value="SECRETARY">Secretary</option>
-            <option value="COLLECTOR">Collector</option>
-            <option value="CHAIRPERSON">Chairperson</option>
-            <option value="MEMBER">Member</option>
+            <option value="SECRETARY">{t("Secretary")}</option>
+            <option value="COLLECTOR">{t("Collector")}</option>
+            <option value="CHAIRPERSON">{t("Chairperson")}</option>
+            <option value="MEMBER">{t("Member")}</option>
           </Select>
         </Field>
-        <Field id="member-edit-status" label="EDIR account status" hint={!roleEditable ? "Your own EDIR account status is read-only." : undefined}>
+        <Field id="member-edit-status" label={t("EDIR account status")} hint={!roleEditable ? t("Your own EDIR account status is read-only.") : undefined}>
           <Select
             name="status"
             required
@@ -138,33 +138,33 @@ export function MemberEditDialog({
             disabled={busy || !roleEditable}
             onChange={(event) => setValues((current) => ({ ...current, status: event.target.value as Values["status"] }))}
           >
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
+            <option value="ACTIVE">{t("Active")}</option>
+            <option value="INACTIVE">{t("Inactive")}</option>
           </Select>
         </Field>
-        <Field id="member-edit-identityType" label="Identifier type" optional error={errors.identityType}>
+        <Field id="member-edit-identityType" label={t("Identifier type")} optional error={errors.identityType}>
           <Select
             name="identityType"
             value={values.identityType}
             disabled={busy}
             onChange={(event) => setValues((current) => ({ ...current, identityType: event.target.value }))}
           >
-            <option value="">No identifier</option>
+            <option value="">{t("No identifier")}</option>
             {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
           </Select>
         </Field>
-        <Field id="member-edit-identityValue" label="Identifier value" optional error={errors.identityValue}>
+        <Field id="member-edit-identityValue" label={t("Identifier value")} optional error={errors.identityValue}>
           <Input
             name="identityValue" maxLength={200} value={values.identityValue} disabled={busy}
             onChange={(event) => setValues((current) => ({ ...current, identityValue: event.target.value }))}
           />
         </Field>
       </div>
-      <p className="ui-help">Index and joining date are fixed membership records and cannot be changed here.</p>
+      <p className="ui-help">{t("Index and joining date are fixed membership records and cannot be changed here.")}</p>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="ui-dialog-footer">
-        <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
-        <Button type="submit" disabled={busy}>{busy ? "Saving..." : "Save changes"}</Button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>{t("Cancel")}</Button>
+        <Button type="submit" disabled={busy}>{busy ? t("Saving...") : t("Save changes")}</Button>
       </div>
     </form>
   );

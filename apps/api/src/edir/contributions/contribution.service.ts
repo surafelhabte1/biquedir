@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
+import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import {
   recordPayment,
@@ -265,6 +266,20 @@ export class EdirContributionService {
         }
       }
       if (!nextPeriod) throw new ConflictException("This contribution schedule has no upcoming collection date.");
+
+      // Early generation is only allowed once at least one member has fully
+      // paid the most recent contribution period that was already generated.
+      const lastPeriod = await tx.edirContributionObligation.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, obligationType: "REGULAR_CONTRIBUTION" },
+        orderBy: { periodStart: "desc" },
+        select: { periodStart: true },
+      });
+      if (lastPeriod?.periodStart) {
+        const paidInLastPeriod = await tx.edirContributionObligation.count({
+          where: { tenantId, edirWorkspaceId: workspace, obligationType: "REGULAR_CONTRIBUTION", periodStart: lastPeriod.periodStart, status: "PAID" },
+        });
+        if (!paidInLastPeriod) throw new ConflictException(`At least one member must pay the ${dateText(lastPeriod.periodStart)} contribution before the next contribution can be generated early.`);
+      }
 
       const memberships = await tx.edirMembership.findMany({
         where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", joinDate: { lte: nextPeriod.start } },
@@ -531,7 +546,7 @@ export class EdirContributionService {
           data: recipients.filter((recipient) => recipient.userRef.phone).map((recipient) => ({ tenantId, communicationEventId: communication.communicationEventId, userId: recipient.userId, addressValue: recipient.userRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
           select: { recipientSnapshotId: true },
         }) : [];
-        if (snapshots.length) await tx.commsDeliveryAttempt.createMany({ data: snapshots.map(({ recipientSnapshotId }) => ({ tenantId, recipientSnapshotId, channel: "SMS", status: "QUEUED" })) });
+        await queueEdirSms(tx, tenantId, workspace, snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId), now);
         queued++;
       }
     }

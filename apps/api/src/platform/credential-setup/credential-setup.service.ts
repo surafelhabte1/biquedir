@@ -380,11 +380,11 @@ export class CredentialSetupService {
         const existingAccount = candidateUserIds.length
           ? await tx.platformUserAccount.findFirst({
               where: { userId: { in: candidateUserIds } },
-              select: { userId: true, authUserId: true },
+              select: { userId: true, authUserId: true, loginIdentifier: true, phone: true, alternatePhone: true },
             })
           : await tx.platformUserAccount.findFirst({
-              where: { OR: [{ loginIdentifier: e164 }, { phone: e164 }] },
-              select: { userId: true, authUserId: true },
+              where: { OR: [{ loginIdentifier: e164 }, { phone: e164 }, { alternatePhone: e164 }] },
+              select: { userId: true, authUserId: true, loginIdentifier: true, phone: true, alternatePhone: true },
             });
         if (existingAccount?.authUserId)
           throw new ConflictException(
@@ -396,7 +396,8 @@ export class CredentialSetupService {
               data: {
                 authUserId: authUser.id,
                 loginIdentifier: e164,
-                phone: e164,
+                phone: existingAccount.phone ?? e164,
+                alternatePhone: existingAccount.alternatePhone,
                 accountStatus: "ACTIVE",
               },
               select: { userId: true },
@@ -411,6 +412,24 @@ export class CredentialSetupService {
               },
               select: { userId: true },
             });
+
+        if (existingAccount) {
+          const previousPhones = [existingAccount.loginIdentifier, existingAccount.phone, existingAccount.alternatePhone]
+            .filter((value): value is string => typeof value === "string" && value !== e164 && /^(?:\+251[79]\d{8}|0[79]\d{8})$/.test(value));
+          for (const previousPhone of previousPhones) {
+            const aliasUsername = phoneValues(previousPhone).username;
+            const existingAlias = await tx.$queryRaw<Array<{ auth_user_id: string }>>`
+              SELECT auth_user_id FROM auth.login_identifier_alias WHERE alias_username=${aliasUsername} FOR UPDATE
+            `;
+            if (existingAlias[0] && existingAlias[0].auth_user_id !== authUser.id)
+              throw new ConflictException("A phone number already belongs to another sign-in account.");
+            await tx.$executeRaw`
+              INSERT INTO auth.login_identifier_alias (alias_username, auth_user_id)
+              VALUES (${aliasUsername}, ${authUser.id}::uuid)
+              ON CONFLICT (alias_username) DO NOTHING
+            `;
+          }
+        }
 
         const groups = new Map<string, WorkspaceCandidates>();
         for (const entry of eligible) {

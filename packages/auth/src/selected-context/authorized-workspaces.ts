@@ -32,6 +32,18 @@ function assignmentMatchesWorkspace(
   return scopeMatches(assignment.domainScope) && scopeMatches(assignment.roleRef.domainScope) && resourceMatches;
 }
 
+/**
+ * Matches the API's subscription lapse suspension (SUBSCRIPTION_LAPSED_REASON in
+ * apps/api/src/platform/subscription-plans/entitlements.ts); kept in sync by hand
+ * because this package cannot import from the API.
+ */
+export function isSubscriptionLapsed(workspace: { status: string; profileJson: unknown }) {
+  const profile = workspace.profileJson;
+  return workspace.status === "SUSPENDED"
+    && !!profile && typeof profile === "object" && !Array.isArray(profile)
+    && (profile as Record<string, unknown>).suspensionReason === "SUBSCRIPTION_LAPSED";
+}
+
 /** Lists only workspaces the authenticated tenant context can access at the requested permission. */
 export async function authorizedProductWorkspaces(
   context: AuthenticatedTenantContext,
@@ -42,7 +54,7 @@ export async function authorizedProductWorkspaces(
 ): Promise<AuthorizedProductWorkspace[]> {
   const evaluate = async (tx: TenantTransaction) => {
     const rows = product === "EDIR"
-      ? await tx.edirWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { edirWorkspaceId: true, name: true, status: true }, orderBy: [{ createdAt: "desc" }, { edirWorkspaceId: "asc" }] })
+      ? await tx.edirWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { edirWorkspaceId: true, name: true, status: true, profileJson: true }, orderBy: [{ createdAt: "desc" }, { edirWorkspaceId: "asc" }] })
       : await tx.equbWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { equbWorkspaceId: true, name: true, status: true }, orderBy: [{ createdAt: "desc" }, { equbWorkspaceId: "asc" }] });
     const assignments = await tx.platformRoleAssignment.findMany({
       where: {
@@ -68,6 +80,8 @@ export async function authorizedProductWorkspaces(
       const workspaceId = "edirWorkspaceId" in row ? row.edirWorkspaceId : row.equbWorkspaceId;
       const membership = membershipByWorkspace.get(workspaceId);
       if (product === "EDIR" && membership && membership.currentStatus !== "ACTIVE") continue;
+      // An EDIR suspended because its subscription lapsed is closed to everyone until it is renewed.
+      if ("profileJson" in row && isSubscriptionLapsed(row)) continue;
       try {
         await authorizeTenantOperation(context, {
           permissionCode,

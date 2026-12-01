@@ -69,6 +69,13 @@ export interface EdirMemberFamilyPage {
     workspaceName: string;
     status: string;
     headLifeStatus: "ALIVE" | "DECEASED";
+    currentHeadName: string;
+    currentHeadEffectiveFrom: string;
+    formerHouseholdHeads: {
+      successionId: string;
+      name: string;
+      effectiveTo: string;
+    }[];
     customSupportTypes: { id: string; name: string }[];
     familyMembers: {
       relationshipId: string;

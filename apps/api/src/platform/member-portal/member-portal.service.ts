@@ -11,6 +11,7 @@ import { EdirContributionService } from "../../edir/contributions/contribution.s
 import { currentEdirFinancialAmountSettings } from "../../edir/settings/financial-amount-settings.service.js";
 import { edirActorRoleLabel } from "../../edir/workspace/edir-operation.js";
 import { paymentBalance, validateInstallment } from "../../finance/payment-recording.js";
+import { assertEdirSubscriptionCurrent } from "../subscription-plans/entitlements.js";
 
 const edirContributions = new EdirContributionService();
 
@@ -48,6 +49,7 @@ export class MemberPortalService {
             headLifeStatus: true,
             joinDate: true,
             createdAt: true,
+            currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } },
             edirWorkspaceRef: { select: { name: true } },
             edirrelationshipByEdirMembershipId: {
               where: { status: "ACTIVE" },
@@ -67,6 +69,13 @@ export class MemberPortalService {
           },
         });
         const membershipIds = memberships.map((row) => row.edirMembershipId);
+        const householdSuccessions = membershipIds.length ? await tx.edirHouseholdHeadSuccession.findMany({
+          where: { tenantId, edirMembershipId: { in: membershipIds } },
+          orderBy: [{ effectiveAt: "asc" }, { successionId: "asc" }],
+          select: { edirMembershipId: true, successionId: true, previousHeadName: true, effectiveAt: true },
+        }) : [];
+        const successionCountByMembership = new Map<string, number>();
+        for (const succession of householdSuccessions) successionCountByMembership.set(succession.edirMembershipId, (successionCountByMembership.get(succession.edirMembershipId) ?? 0) + 1);
         const activeMembershipIds = memberships.filter((row) => row.currentStatus === "ACTIVE").map((row) => row.edirMembershipId);
         const registrationDateByWorkspace = new Map<string, Date>();
         for (const membership of memberships.filter((row) => row.currentStatus === "ACTIVE")) {
@@ -227,10 +236,10 @@ export class MemberPortalService {
             memberNumber: row.memberNumber,
             status: row.currentStatus,
             joinedAt: row.joinDate.toISOString(),
-            familyCount: row.edirrelationshipByEdirMembershipId.length + 1,
+            familyCount: row.edirrelationshipByEdirMembershipId.length + 1 + (successionCountByMembership.get(row.edirMembershipId) ?? 0),
             headLifeStatus: row.headLifeStatus as "ALIVE" | "DECEASED",
             aliveFamilyCount: row.edirrelationshipByEdirMembershipId.filter((relationship) => relationship.lifeStatus === "ALIVE").length + (row.headLifeStatus === "ALIVE" ? 1 : 0),
-            deceasedFamilyCount: row.edirrelationshipByEdirMembershipId.filter((relationship) => relationship.lifeStatus === "DECEASED").length + (row.headLifeStatus === "DECEASED" ? 1 : 0),
+            deceasedFamilyCount: row.edirrelationshipByEdirMembershipId.filter((relationship) => relationship.lifeStatus === "DECEASED").length + (row.headLifeStatus === "DECEASED" ? 1 : 0) + (successionCountByMembership.get(row.edirMembershipId) ?? 0),
             openBenefitCases: row.edirbenefitcaseByEdirMembershipId.length,
             benefitCases: row.edirbenefitcaseByEdirMembershipId.map((benefitCase) => ({
               caseId: benefitCase.benefitCaseId,
@@ -622,6 +631,7 @@ export class MemberPortalService {
           createdAt: true,
           currentStatus: true,
           headLifeStatus: true,
+          currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } },
           edirWorkspaceRef: { select: { name: true, profileJson: true } },
           edirrelationshipByEdirMembershipId: {
             where: { status: { in: ["ACTIVE", "SUSPENDED"] } },
@@ -639,6 +649,13 @@ export class MemberPortalService {
         },
       });
       const membershipIds = memberships.map((membership) => membership.edirMembershipId);
+      const successionHistory = membershipIds.length ? await tx.edirHouseholdHeadSuccession.findMany({
+        where: { tenantId, edirMembershipId: { in: membershipIds } },
+        orderBy: [{ effectiveAt: "asc" }, { successionId: "asc" }],
+        select: { successionId: true, edirMembershipId: true, previousHeadName: true, successorUserId: true, effectiveAt: true },
+      }) : [];
+      const successionsByMembership = new Map<string, typeof successionHistory>();
+      for (const succession of successionHistory) successionsByMembership.set(succession.edirMembershipId, [...(successionsByMembership.get(succession.edirMembershipId) ?? []), succession]);
       const requests = membershipIds.length ? await tx.edirFamilyRelationshipRequest.findMany({
         where: { tenantId, requesterUserId: context.userId!, edirMembershipId: { in: membershipIds }, status: { not: "APPROVED" } },
         orderBy: { submittedAt: "desc" },
@@ -658,6 +675,15 @@ export class MemberPortalService {
           workspaceName: membership.edirWorkspaceRef.name,
           status: membership.currentStatus,
           headLifeStatus: membership.headLifeStatus as "ALIVE" | "DECEASED",
+          currentHeadName: membership.currentHeadUserRef
+            ? [membership.currentHeadUserRef.givenName, membership.currentHeadUserRef.fatherName, membership.currentHeadUserRef.grandfatherName].filter(Boolean).join(" ")
+            : personName,
+          currentHeadEffectiveFrom: (successionsByMembership.get(membership.edirMembershipId)?.at(-1)?.effectiveAt ?? membership.createdAt).toISOString().slice(0, 10),
+          formerHouseholdHeads: (successionsByMembership.get(membership.edirMembershipId) ?? []).map((succession) => ({
+            successionId: succession.successionId,
+            name: succession.previousHeadName,
+            effectiveTo: succession.effectiveAt.toISOString().slice(0, 10),
+          })),
           customSupportTypes: currentEdirFinancialAmountSettings(membership.edirWorkspaceRef.profileJson).customSupportAmounts.map(({ id, name }) => ({ id, name })),
           familyMembers: membership.edirrelationshipByEdirMembershipId.map((relationship) => ({
             relationshipId: relationship.edirRelationshipId,
@@ -928,6 +954,7 @@ export class MemberPortalService {
         include: { obligationIdentityRef: { include: { financepaymentallocationByObligationIdentityId: { include: { paymentRef: { select: { status: true } } } } } } },
       });
       if (!obligationAgain) throw new ForbiddenException();
+      await assertEdirSubscriptionCurrent(tx, tenantId, obligation.edirWorkspaceId);
       if (obligationAgain.status !== "OPEN") throw new ConflictException("Only an outstanding obligation can receive a payment request.");
       const { outstanding: unpaid } = paymentBalance(obligationAgain.amount, obligationAgain.obligationIdentityRef.financepaymentallocationByObligationIdentityId);
       const pending = await tx.edirContributionPaymentRequest.aggregate({ where: { tenantId, edirObligationId: obligation.edirObligationId, status: "PENDING" }, _sum: { amount: true } });
@@ -1022,14 +1049,14 @@ export class MemberPortalService {
       const eventAssistance = await tx.edirEventAssistanceAssignment.findMany({
         where: { tenantId, membershipRef: { is: { userId: context.userId! } } },
         orderBy: [{ createdAt: "desc" }, { assignmentId: "desc" }],
-        include: { membershipRef: { select: { memberNumber: true, edirWorkspaceRef: { select: { name: true } } } }, eventRef: { select: { dateOfDeath: true, subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } },
+        include: { membershipRef: { select: { memberNumber: true, edirWorkspaceRef: { select: { name: true } } } }, eventRef: { select: { dateOfDeath: true, subjectNameSnapshot: true, subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } },
       });
       const name = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null }) => [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
       return {
-        eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, workspaceName: item.membershipRef.edirWorkspaceRef.name, subjectName: item.eventRef.subjectUserRef ? name(item.eventRef.subjectUserRef) : "EDIR member's household", dateOfDeath: item.eventRef.dateOfDeath?.toISOString().slice(0, 10) ?? null, assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, note: item.note, status: item.status })),
+        eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, workspaceName: item.membershipRef.edirWorkspaceRef.name, subjectName: item.eventRef.subjectNameSnapshot ?? (item.eventRef.subjectUserRef ? name(item.eventRef.subjectUserRef) : "EDIR member's household"), dateOfDeath: item.eventRef.dateOfDeath?.toISOString().slice(0, 10) ?? null, assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, note: item.note, status: item.status })),
         memberships: memberships.map((membership) => ({ membershipId: membership.edirMembershipId, memberNumber: membership.memberNumber, memberName: name(membership.userRef), workspaceName: membership.edirWorkspaceRef.name, people: [{ userId: membership.userId, name: name(membership.userRef), relationship: "HEAD_OF_HOUSEHOLD" }, ...membership.edirrelationshipByEdirMembershipId.map((relationship) => ({ userId: relationship.relatedUserId, name: name(relationship.relatedUserRef), relationship: relationship.relationshipType }))] })),
-        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.subjectMembershipRef ? name(event.subjectMembershipRef.userRef) : "-", workspaceName: event.subjectMembershipRef?.edirWorkspaceRef.name ?? "EDIR", subjectName: event.subjectUserRef ? name(event.subjectUserRef) : "-", dateOfDeath: event.dateOfDeath?.toISOString().slice(0, 10) ?? null, description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
-        cases: cases.map((item) => ({ caseId: item.benefitCaseId, eventId: item.deathEventId, membershipId: item.edirMembershipId, memberNumber: item.edirMembershipRef.memberNumber, workspaceName: item.edirMembershipRef.edirWorkspaceRef.name, subjectName: item.deathEventRef?.subjectUserRef ? name(item.deathEventRef.subjectUserRef) : "-", benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), approval: item.edirbenefitapprovalByBenefitCaseId[0] ? { decision: item.edirbenefitapprovalByBenefitCaseId[0].decision, amount: item.edirbenefitapprovalByBenefitCaseId[0].approvedAmount?.toString() ?? null, currency: item.edirbenefitapprovalByBenefitCaseId[0].currency?.trim() ?? "ETB", note: (item.edirbenefitapprovalByBenefitCaseId[0].approvedValueJson as { note?: string } | null)?.note ?? null } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, paymentMethod: fulfillment.paymentMethod, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference, evidence: fulfillment.evidenceFileRef ? { fileId: fulfillment.evidenceFileRef.fileId, filename: fulfillment.evidenceFileRef.filename, mediaType: fulfillment.evidenceFileRef.mediaType } : null })) })),
+        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.householdNameSnapshot ?? (event.subjectMembershipRef ? name(event.subjectMembershipRef.userRef) : "-"), workspaceName: event.subjectMembershipRef?.edirWorkspaceRef.name ?? "EDIR", subjectName: event.subjectNameSnapshot ?? (event.subjectUserRef ? name(event.subjectUserRef) : "-"), dateOfDeath: event.dateOfDeath?.toISOString().slice(0, 10) ?? null, description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
+        cases: cases.map((item) => ({ caseId: item.benefitCaseId, eventId: item.deathEventId, membershipId: item.edirMembershipId, memberNumber: item.edirMembershipRef.memberNumber, workspaceName: item.edirMembershipRef.edirWorkspaceRef.name, memberName: item.deathEventRef?.householdNameSnapshot ?? "-", subjectName: item.deathEventRef?.subjectNameSnapshot ?? (item.deathEventRef?.subjectUserRef ? name(item.deathEventRef.subjectUserRef) : "-"), benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), approval: item.edirbenefitapprovalByBenefitCaseId[0] ? { decision: item.edirbenefitapprovalByBenefitCaseId[0].decision, amount: item.edirbenefitapprovalByBenefitCaseId[0].approvedAmount?.toString() ?? null, currency: item.edirbenefitapprovalByBenefitCaseId[0].currency?.trim() ?? "ETB", note: (item.edirbenefitapprovalByBenefitCaseId[0].approvedValueJson as { note?: string } | null)?.note ?? null } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, paymentMethod: fulfillment.paymentMethod, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference, evidence: fulfillment.evidenceFileRef ? { fileId: fulfillment.evidenceFileRef.fileId, filename: fulfillment.evidenceFileRef.filename, mediaType: fulfillment.evidenceFileRef.mediaType } : null })) })),
       };
     });
   }
@@ -1093,16 +1120,23 @@ export class MemberPortalService {
     if (Number.isNaN(dateOfDeath.getTime()) || dateOfDeath > new Date()) throw new BadRequestException("Date of death must be today or earlier.");
     const context = await this.authorizeMember(authUserId, tenantId, "EDIR");
     return withTenantTransaction(tenantId, async (tx) => {
-      const member = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: body.membershipId as string, userId: context.userId!, currentStatus: "ACTIVE", edirWorkspaceRef: { status: "ACTIVE" } }, select: { edirMembershipId: true, edirWorkspaceId: true, userId: true } });
+      const member = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: body.membershipId as string, userId: context.userId!, currentStatus: "ACTIVE", edirWorkspaceRef: { status: "ACTIVE" } }, select: { edirMembershipId: true, edirWorkspaceId: true, userId: true, currentHeadUserId: true } });
       if (!member) throw new ForbiddenException("This EDIR membership is unavailable.");
       const subjectUserId = body.subjectUserId as string;
       const isMember = member.userId === subjectUserId;
       const relationship = isMember ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: new Date() }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }] } });
       if (!isMember && !relationship) throw new BadRequestException("Select the member or an active family member in this EDIR.");
+      const snapshotAccounts = await tx.platformUserAccount.findMany({
+        where: { userId: { in: [...new Set([subjectUserId, member.currentHeadUserId ?? member.userId])] } },
+        select: { userId: true, givenName: true, fatherName: true, grandfatherName: true },
+      });
+      const name = (account: (typeof snapshotAccounts)[number] | undefined) => account ? [account.givenName, account.fatherName, account.grandfatherName].filter(Boolean).join(" ") : "EDIR member";
+      const subjectAccount = snapshotAccounts.find((account) => account.userId === subjectUserId);
+      const householdAccount = snapshotAccounts.find((account) => account.userId === (member.currentHeadUserId ?? member.userId));
       const now = new Date();
       const version = await tx.edirRuleVersion.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, status: "ACTIVE", effectiveFrom: { lte: now }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] }, orderBy: { versionNo: "desc" } });
       if (!version) throw new ConflictException("The EDIR administrator must activate the EDIR rules before a support request can be opened.");
-      const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: member.edirWorkspaceId, subjectMembershipId: member.edirMembershipId, subjectUserId, dateOfDeath, description: typeof body.description === "string" ? body.description.trim() || null : null, reportedByUserId: context.userId, status: "REPORTED" } });
+      const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: member.edirWorkspaceId, subjectMembershipId: member.edirMembershipId, subjectUserId, subjectNameSnapshot: name(subjectAccount), householdNameSnapshot: name(householdAccount), dateOfDeath, description: typeof body.description === "string" ? body.description.trim() || null : null, reportedByUserId: context.userId, status: "REPORTED" } });
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: member.edirWorkspaceId, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });
       const performedByRole = await edirActorRoleLabel(tx, tenantId, context.userId!, member.edirWorkspaceId);
       const actorRoleDetails = performedByRole ? { performedByRole } : {};

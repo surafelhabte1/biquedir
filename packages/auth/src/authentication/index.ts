@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { username } from "better-auth/plugins";
 import { prisma } from "@biquedir/database";
@@ -68,6 +69,25 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+  },
+
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/username") return;
+      const body = ctx.body as { username?: unknown };
+      const submitted = body.username;
+      if (typeof submitted !== "string") return;
+      const aliasUsername = normalizePhoneUsername(submitted);
+      const aliases = await prisma.$queryRaw<{ username: string | null }[]>`
+        SELECT u.username
+          FROM auth.login_identifier_alias a
+          JOIN auth."user" u ON u.id = a.auth_user_id
+         WHERE a.alias_username = ${aliasUsername}
+         LIMIT 1
+      `;
+      const canonicalUsername = aliases[0]?.username;
+      if (canonicalUsername) body.username = canonicalUsername.startsWith("251") ? `+${canonicalUsername}` : canonicalUsername;
+    }),
   },
 
   plugins: [username({

@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type {
   EqubCollectionRounds, EqubRoundGroup, EqubRoundMemberRow,
@@ -32,7 +32,7 @@ type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow };
 
 export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cycleId }: {
   path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
-}) {
+}) { const t = useT();
   const [data, setData] = useState<EqubCollectionRounds>();
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [target, setTarget] = useState<Target>();
@@ -50,7 +50,7 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
     if (lock.current) return;
     lock.current = true; setPending(true); setError("");
     try { await work(); }
-    catch (e) { setError(e instanceof Error ? e.message : "We couldn't load the saving records."); }
+    catch (e) { setError(e instanceof Error ? e.message : t("We couldn't load the saving records.")); }
     finally { lock.current = false; setPending(false); }
   }
 
@@ -127,32 +127,32 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
     && (data.rounds.length === 0 ? data.positionCount > 0 : (currentRound?.paidPositionCount ?? 0) > 0);
 
   return <div aria-busy={pending}>
-    {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
+    {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>{t("Try again")}</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
     <SectionCard>
-      {!data ? !error && <LoadingState label="Loading saving records..." />
-        : !data.roundsGenerated ? <EmptyState title="No rounds opened yet" action={canRecord ? <Button disabled={pending || !canAddRound} onClick={() => void addRound()}>Add round</Button> : undefined}>{canRecord ? "Add the first round to start collecting." : "No savings rounds have been opened for this cycle yet."}</EmptyState>
+      {!data ? !error && <LoadingState label={t("Loading saving records...")} />
+        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={pending || !canAddRound} onClick={() => void addRound()}>{t("Add round")}</Button> : undefined}>{canRecord ? t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
         : <>
         {canRecord && <DirectoryToolbar
-          action={<Button disabled={pending || !canAddRound} onClick={() => void addRound()}>Add round</Button>}
+          action={<Button disabled={pending || !canAddRound} onClick={() => void addRound()}>{t("Add round")}</Button>}
           search={search} onSearchChange={value => { setSearch(value); setPage(1); }}
           searchPlaceholder="Search member or position"
           filters={[{
-            id: "round-status", label: "Status", value: statusFilter,
+            id: "round-status", label: t("Status"), value: statusFilter,
             onChange: value => { setStatusFilter(value); setPage(1); },
             options: [
-              { value: "UNPAID", label: "Unpaid" },
-              { value: "PAID", label: "Paid" },
-              { value: "IN_REVIEW", label: "In review" },
+              { value: "UNPAID", label: t("Unpaid") },
+              { value: "PAID", label: t("Paid") },
+              { value: "IN_REVIEW", label: t("In review") },
             ],
           }]}
           onClearFilters={() => { setSearch(""); setStatusFilter("ALL"); setPage(1); }}
           idPrefix="equb-rounds"
         />}
         {!visible.length ? <EmptyState
-          title="Nothing matches"
-          action={<Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setPage(1); }}>Clear filters</Button>}
+          title={t("Nothing matches")}
+          action={<Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setPage(1); }}>{t("Clear filters")}</Button>}
         /> : <div className="round-list">
           {visible.map(round => {
             const expanded = open.has(round.roundNo);
@@ -164,7 +164,7 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                 <button type="button" className="round-toggle" aria-expanded={expanded} onClick={() => toggle(round.roundNo)}>
                   <span className="round-caret" aria-hidden="true">{expanded ? "▾" : "▸"}</span>
                   <span className="round-label">{round.label}</span>
-                  {collectingNow && <span className="round-now">Collecting now</span>}
+                  {collectingNow && <span className="round-now">{t("Collecting now")}</span>}
                   <span className="round-meta">
                     {round.settledCount}/{round.memberCount} paid
                     {Number(round.outstandingAmount) > 0 && <> · {money(round.outstandingAmount)} outstanding</>}
@@ -172,7 +172,7 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                 </button>
                 {/* The server decides: newest round, nobody paid, nothing awaiting approval. */}
                 {canRecord && round.canRemove && (
-                  <Button type="button" variant="ghost" disabled={pending} onClick={() => setRoundToRemove(round.roundNo)}>Remove</Button>
+                  <Button type="button" variant="ghost" disabled={pending} onClick={() => setRoundToRemove(round.roundNo)}>{t("Remove")}</Button>
                 )}
               </div>
 
@@ -191,7 +191,7 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                 return <>
                   {!isMemberView && <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem", flexWrap: "wrap" }}>
                     <Input
-                      type="search" placeholder="Search member or position"
+                      type="search" placeholder={t("Search member or position")}
                       value={roundSearch[round.roundNo] ?? ""}
                       onChange={e => setRoundSearch(prev => ({ ...prev, [round.roundNo]: e.target.value }))}
                       style={{ flex: "1 1 180px", minWidth: 0, maxWidth: "260px" }}
@@ -201,26 +201,26 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                       onChange={e => setRoundStatusFilter(prev => ({ ...prev, [round.roundNo]: e.target.value }))}
                       style={{ width: "auto", minWidth: "140px" }}
                     >
-                      <option value="ALL">All statuses</option>
-                      <option value="PAID">Paid</option>
-                      <option value="UNPAID">Unpaid</option>
-                      <option value="IN_REVIEW">In review</option>
+                      <option value="ALL">{t("All statuses")}</option>
+                      <option value="PAID">{t("Paid")}</option>
+                      <option value="UNPAID">{t("Unpaid")}</option>
+                      <option value="IN_REVIEW">{t("In review")}</option>
                     </Select>
                   </div>}
-                  {!filtered.length ? <EmptyState title="No members match" action={<Button variant="secondary" onClick={() => { setRoundSearch(prev => ({ ...prev, [round.roundNo]: "" })); setRoundStatusFilter(prev => ({ ...prev, [round.roundNo]: "ALL" })); }}>Clear</Button>} />
-                  : <DataTable caption={`Members in ${round.label}`}>
+                  {!filtered.length ? <EmptyState title={t("No members match")} action={<Button variant="secondary" onClick={() => { setRoundSearch(prev => ({ ...prev, [round.roundNo]: "" })); setRoundStatusFilter(prev => ({ ...prev, [round.roundNo]: "ALL" })); }}>{t("Clear")}</Button>} />
+                  : <DataTable caption={t("Members in {label}", { label: round.label })}>
                     <thead><tr>
-                      {!isMemberView && <th scope="col">Name</th>}<th scope="col">Position</th><th scope="col">Expected</th>
-                      <th scope="col">Paid</th><th scope="col">Remaining</th><th scope="col">Status</th>
-                      <th scope="col">Action</th>
+                      {!isMemberView && <th scope="col">{t("Name")}</th>}<th scope="col">{t("Position")}</th><th scope="col">{t("Expected")}</th>
+                      <th scope="col">{t("Paid")}</th><th scope="col">{t("Remaining")}</th><th scope="col">{t("Status")}</th>
+                      <th scope="col">{t("Action")}</th>
                     </tr></thead>
                     <tbody>
                       {filtered.map(member => (
                         <tr key={member.userId}>
                           {!isMemberView && <td>
-                            {member.personName ?? "Name unavailable"}
+                            {member.personName ?? t("Name unavailable")}
                             {!!member.coMemberNames.length && (
-                              <span style={{ marginLeft: "0.35rem", fontSize: "0.75rem", padding: "1px 6px", borderRadius: "4px", background: "var(--ui-subtle, #f3f4f6)", color: "var(--ui-muted, #6b7280)", fontWeight: 500 }}>Shared</span>
+                              <span style={{ marginLeft: "0.35rem", fontSize: "0.75rem", padding: "1px 6px", borderRadius: "4px", background: "var(--ui-subtle, #f3f4f6)", color: "var(--ui-muted, #6b7280)", fontWeight: 500 }}>{t("Shared")}</span>
                             )}
                           </td>}
                           <td>{member.positions.join(", ")}</td>
@@ -233,19 +233,19 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                               return <>
                                 <StatusBadge status={state.status} />
                                 {state.note && (
-                                  <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{state.note}</div>
+                                  <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{t(state.note)}</div>
                                 )}
                               </>;
                             })()}
                           </td>
                           <td>
                             {canRecord && <Button type="button" variant="secondary" onClick={() => setTarget({ round, member })}>
-                              {member.hasPendingRequest ? "Review"
-                                : Number(member.outstandingAmount) > 0 ? "Record payment" : "Open"}
+                              {member.hasPendingRequest ? t("Review")
+                                : Number(member.outstandingAmount) > 0 ? t("Record payment") : t("Open")}
                             </Button>}
                             {!canRecord && memberUserId && member.userId === memberUserId && (
                               <Button type="button" variant="secondary" onClick={() => setTarget({ round, member })}>
-                                {Number(member.outstandingAmount) > 0 && !member.hasPendingRequest ? "Report payment" : "View"}
+                                {Number(member.outstandingAmount) > 0 && !member.hasPendingRequest ? t("Report payment") : t("View")}
                               </Button>
                             )}
                           </td>
@@ -254,22 +254,22 @@ export function CollectionsRounds({ path, tenantId, canRecord, memberUserId, cyc
                     </tbody>
                   </DataTable>}
                 </>;
-              })() : <EmptyState title="No members in this round" />}</div>}
+              })() : <EmptyState title={t("No members in this round")} />}</div>}
             </section>;
           })}
         </div>}
         {totalPages > 1 && <div className="round-pager">
-          <Button type="button" variant="secondary" disabled={pending || current === 1} onClick={() => setPage(current - 1)}>Previous</Button>
+          <Button type="button" variant="secondary" disabled={pending || current === 1} onClick={() => setPage(current - 1)}>{t("Previous")}</Button>
           <span>Page {current} of {totalPages}</span>
-          <Button type="button" variant="secondary" disabled={pending || current === totalPages} onClick={() => setPage(current + 1)}>Next</Button>
+          <Button type="button" variant="secondary" disabled={pending || current === totalPages} onClick={() => setPage(current + 1)}>{t("Next")}</Button>
         </div>}
       </>}
     </SectionCard>
 
     {roundToRemove !== null && <ConfirmationDialog
-      title="Remove round?"
-      description={`Remove round ${roundToRemove}? Every member in it is still unpaid, so nothing will be lost.`}
-      confirmLabel="Remove round"
+      title={t("Remove round?")}
+      description={t("Remove round {roundToRemove}? Every member in it is still unpaid, so nothing will be lost.", { roundToRemove })}
+      confirmLabel={t("Remove round")}
       confirmVariant="danger"
       busy={pending}
       onCancel={() => setRoundToRemove(null)}
@@ -332,7 +332,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   rounds: EqubRoundGroup[]; round: EqubRoundGroup; member: EqubRoundMemberRow;
   methods: string[]; currency: string;
   onClose: () => void; onSaved: (message: string) => void;
-}) {
+}) { const t = useT();
   const isMemberSelf = !!memberUserId && member.userId === memberUserId && !canRecord;
   const [details, setDetails] = useState<EqubCollectionCellDetail[]>();
   const [action, setAction] = useState<"none" | "record" | "penalty">("none");
@@ -360,7 +360,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           equbRequest<EqubCollectionCellDetail>(`${path}/obligations/${encodeURIComponent(id)}`),
         )));
       } catch (e) {
-        setError(e instanceof Error ? e.message : "We couldn't load this record.");
+        setError(e instanceof Error ? e.message : t("We couldn't load this record."));
       }
     })();
   }, [path, member.obligationIds.join(",")]);
@@ -369,7 +369,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     if (lock.current) return;
     lock.current = true; setPending(true); setError("");
     try { await work(); }
-    catch (e) { setError(e instanceof Error ? e.message : "We couldn't complete this action."); }
+    catch (e) { setError(e instanceof Error ? e.message : t("We couldn't complete this action.")); }
     finally { lock.current = false; setPending(false); }
   }
 
@@ -418,14 +418,14 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     const data = new FormData(event.currentTarget);
     const thisRound = Number(String(data.get("amount") ?? "0"));
     if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length) {
-      setError("Enter the amount received, or select a penalty to settle.");
+      setError(t("Enter the amount received, or select a penalty to settle."));
       return;
     }
 
     const outstanding = new Map<string, number>();
     for (const detail of details ?? []) outstanding.set(detail.obligationId, Number(detail.outstandingAmount));
     const planned = spread(member.obligationIds, outstanding, thisRound);
-    if (planned.leftover > 0) { setError("That is more than this round still owes."); return; }
+    if (planned.leftover > 0) { setError(t("That is more than this round still owes.")); return; }
 
     const allocations = [...planned.allocations];
     // Anything selected for later rounds rides on the same payment.
@@ -443,7 +443,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       const penalty = unpaidPenalties.find(p => p.savingPenaltyId === penaltyId);
       if (penalty) allocations.push({ obligationId: penaltyId, amount: penalty.outstandingAmount });
     }
-    if (!allocations.length) { setError("Enter the amount received."); return; }
+    if (!allocations.length) { setError(t("Enter the amount received.")); return; }
 
     await run(async () => {
       await equbRequest(`${path}/payments`, {
@@ -464,13 +464,13 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     const data = new FormData(event.currentTarget);
     const thisRound = Number(String(data.get("amount") ?? "0"));
     if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length) {
-      setError("Enter the amount you paid, or select a penalty to settle.");
+      setError(t("Enter the amount you paid, or select a penalty to settle."));
       return;
     }
     const outstanding = new Map<string, number>();
     for (const detail of details ?? []) outstanding.set(detail.obligationId, Number(detail.outstandingAmount));
     const planned = spread(member.obligationIds, outstanding, thisRound);
-    if (planned.leftover > 0) { setError("That is more than this round still owes."); return; }
+    if (planned.leftover > 0) { setError(t("That is more than this round still owes.")); return; }
     const allocations = [...planned.allocations];
     // Later rounds this member chose to pay ahead on, on the same report.
     for (const entry of laterRounds) {
@@ -487,7 +487,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       const penalty = unpaidPenalties.find(p => p.savingPenaltyId === penaltyId);
       if (penalty) allocations.push({ obligationId: penaltyId, amount: penalty.outstandingAmount });
     }
-    if (!allocations.length) { setError("Enter the amount you paid."); return; }
+    if (!allocations.length) { setError(t("Enter the amount you paid.")); return; }
     await run(async () => {
       const memberPortalPath = `/api/member-portal/${encodeURIComponent(tenantId)}/EQUB/payment-requests`;
       const response = await fetch(memberPortalPath, {
@@ -505,7 +505,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       });
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(typeof err?.message === "string" ? err.message : "Could not submit payment report.");
+        throw new Error(typeof err?.message === "string" ? err.message : t("Could not submit payment report."));
       }
       onSaved("Payment sent for approval.");
     });
@@ -516,7 +516,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     const data = new FormData(event.currentTarget);
     const amount = String(data.get("amount") ?? "").trim();
     const reason = String(data.get("reason") ?? "").trim();
-    if (!reason) { setError("Give a reason for the penalty."); return; }
+    if (!reason) { setError(t("Give a reason for the penalty.")); return; }
     await run(async () => {
       await equbRequest(`${path}/penalties`, {
         cycleParticipationId: member.cycleParticipationIds[0],
@@ -530,7 +530,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     if (!confirmation) return;
     const note = confirmationNote.trim();
     if ((confirmation.kind === "waive" || !confirmation.approved) && !note) {
-      setConfirmationError(confirmation.kind === "waive" ? "Enter a reason for waiving this penalty." : "Enter a reason for rejecting this request.");
+      setConfirmationError(confirmation.kind === "waive" ? t("Enter a reason for waiving this penalty.") : t("Enter a reason for rejecting this request."));
       return;
     }
     await run(async () => {
@@ -539,7 +539,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           approved: confirmation.approved, ...(note ? { reviewNote: note } : {}),
         }, "PUT");
         setConfirmation(null);
-        onSaved(confirmation.approved ? "Payment approved and recorded." : "Payment request rejected.");
+        onSaved(confirmation.approved ? t("Payment approved and recorded.") : t("Payment request rejected."));
       } else {
         await equbRequest(`${path}/penalties/${encodeURIComponent(confirmation.penalty.savingPenaltyId)}/waive`, { reason: note }, "PUT");
         setConfirmation(null);
@@ -558,7 +558,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const partlyPaid = Number(member.paidAmount) > 0 && Number(member.outstandingAmount) > 0;
 
   return <Dialog
-    title={member.personName ?? "Member"}
+    title={member.personName ?? t("Member")}
     description={`${round.label} · Position ${positions}${member.coMemberNames.length ? ` · with ${member.coMemberNames.join(", ")}` : ""}`}
     busy={pending}
     placement="right"
@@ -566,11 +566,11 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   >
     {error && <Notice tone="error">{error}</Notice>}
     {confirmation && <ConfirmationDialog
-      title={confirmation.kind === "waive" ? "Waive penalty?" : confirmation.approved ? "Approve payment?" : "Reject payment request?"}
+      title={confirmation.kind === "waive" ? t("Waive penalty?") : confirmation.approved ? t("Approve payment?") : t("Reject payment request?")}
       description={confirmation.kind === "waive"
-        ? `Waive the ${money(confirmation.penalty.amount)} penalty for ${confirmation.penalty.reason}?`
-        : confirmation.approved ? "Approve and record this payment request?" : "Reject this payment request?"}
-      confirmLabel={confirmation.kind === "waive" ? "Waive penalty" : confirmation.approved ? "Approve and record" : "Reject request"}
+        ? t("Waive the {amount} penalty for {reason}?", { amount: money(confirmation.penalty.amount), reason: confirmation.penalty.reason })
+        : confirmation.approved ? t("Approve and record this payment request?") : t("Reject this payment request?")}
+      confirmLabel={confirmation.kind === "waive" ? t("Waive penalty") : confirmation.approved ? t("Approve and record") : t("Reject request")}
       confirmVariant={confirmation.kind === "waive" || !confirmation.approved ? "danger" : "primary"}
       busy={pending}
       onCancel={() => setConfirmation(null)}
@@ -578,7 +578,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     >
       <Field
         id="equb-confirmation-note"
-        label={confirmation.kind === "waive" ? "Reason for waiving" : confirmation.approved ? "Note for the member" : "Reason for rejection"}
+        label={confirmation.kind === "waive" ? t("Reason for waiving") : confirmation.approved ? t("Note for the member") : t("Reason for rejection")}
         optional={confirmation.kind === "payment" && confirmation.approved}
       >
         <Input
@@ -597,35 +597,35 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
 
     {requests.map(request => (
       <div key={request.requestId} style={{ margin: "0 0 1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Reported by the member</h4>
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Reported by the member")}</h4>
         <dl className="ui-config-grid">
-          <div><dt>Amount</dt><dd>{money(request.amount)}</dd></div>
-          <div><dt>Method</dt><dd>{paymentMethodLabel(request.paymentMethod)}</dd></div>
-          <div><dt>Paid on</dt><dd>{formatDate(request.paidAt)}</dd></div>
-          <div><dt>Transaction ID</dt><dd>{request.externalReference ?? "—"}</dd></div>
-          <div><dt>Evidence</dt><dd>{request.evidenceFileId
-            ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(request.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">Open</a>
+          <div><dt>{t("Amount")}</dt><dd>{money(request.amount)}</dd></div>
+          <div><dt>{t("Method")}</dt><dd>{t(paymentMethodLabel(request.paymentMethod))}</dd></div>
+          <div><dt>{t("Paid on")}</dt><dd>{formatDate(request.paidAt, t.locale)}</dd></div>
+          <div><dt>{t("Transaction ID")}</dt><dd>{request.externalReference ?? "—"}</dd></div>
+          <div><dt>{t("Evidence")}</dt><dd>{request.evidenceFileId
+            ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(request.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">{t("Open")}</a>
             : "—"}</dd></div>
-          {request.memberNote && <div style={{ gridColumn: "1 / -1" }}><dt>Member note</dt><dd>{request.memberNote}</dd></div>}
+          {request.memberNote && <div style={{ gridColumn: "1 / -1" }}><dt>{t("Member note")}</dt><dd>{request.memberNote}</dd></div>}
         </dl>
         {canRecord && <div className="ui-actions" style={{ gap: "0.5rem", marginTop: "0.5rem" }}>
-          <Button type="button" disabled={pending} onClick={() => openConfirmation({ kind: "payment", requestId: request.requestId, approved: true })}>Approve and record</Button>
-          <Button type="button" variant="ghost" disabled={pending} onClick={() => openConfirmation({ kind: "payment", requestId: request.requestId, approved: false })}>Reject</Button>
+          <Button type="button" disabled={pending} onClick={() => openConfirmation({ kind: "payment", requestId: request.requestId, approved: true })}>{t("Approve and record")}</Button>
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => openConfirmation({ kind: "payment", requestId: request.requestId, approved: false })}>{t("Reject")}</Button>
         </div>}
       </div>
     ))}
 
     {payments.length > 0 && (
       <div style={{ margin: "0 0 1rem 0" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments</h4>
-        <DataTable caption="Payments recorded for this round">
-          <thead><tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Method</th><th scope="col">Status</th></tr></thead>
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Payments")}</h4>
+        <DataTable caption={t("Payments recorded for this round")}>
+          <thead><tr><th scope="col">{t("Paid on")}</th><th scope="col">{t("Amount")}</th><th scope="col">{t("Method")}</th><th scope="col">{t("Status")}</th></tr></thead>
           <tbody>
             {payments.map(p => (
               <tr key={p.paymentId}>
-                <td>{formatDate(p.paidAt)}</td>
+                <td>{formatDate(p.paidAt, t.locale)}</td>
                 <td>{money(p.amount)}</td>
-                <td>{paymentMethodLabel(p.paymentMethod)}</td>
+                <td>{t(paymentMethodLabel(p.paymentMethod))}</td>
                 <td><StatusBadge status={p.status} /></td>
               </tr>
             ))}
@@ -635,30 +635,30 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     )}
 
     <dl className="ui-config-grid">
-      <div><dt>Status</dt><dd><StatusBadge status={memberStatus(member).status} /></dd></div>
-      <div><dt>Expected</dt><dd>{money(member.expectedAmount)}</dd></div>
-      <div><dt>Paid</dt><dd>{money(member.paidAmount)}</dd></div>
-      <div><dt>Outstanding</dt><dd>{money(member.outstandingAmount)}</dd></div>
+      <div><dt>{t("Status")}</dt><dd><StatusBadge status={memberStatus(member).status} /></dd></div>
+      <div><dt>{t("Expected")}</dt><dd>{money(member.expectedAmount)}</dd></div>
+      <div><dt>{t("Paid")}</dt><dd>{money(member.paidAmount)}</dd></div>
+      <div><dt>{t("Outstanding")}</dt><dd>{money(member.outstandingAmount)}</dd></div>
     </dl>
 
-    {!details ? <LoadingState label="Loading record..." /> : <>
+    {!details ? <LoadingState label={t("Loading record...")} /> : <>
       {canRecord && action === "none" && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.25rem" }}>
         {(Number(member.outstandingAmount) > 0 || unpaidPenalties.length > 0) && (
           <Button type="button" variant="primary" onClick={() => { setAction("record"); setError(""); }}>
-            {partlyPaid ? "Fulfil remaining" : "Add payment"}
+            {partlyPaid ? t("Fulfil remaining") : t("Add payment")}
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={() => { setAction("penalty"); setError(""); }}>Add penalty</Button>
+        <Button type="button" variant="ghost" onClick={() => { setAction("penalty"); setError(""); }}>{t("Add penalty")}</Button>
       </div>}
       {isMemberSelf && action === "none" && (Number(member.outstandingAmount) > 0 || unpaidPenalties.length > 0) && (
         <div className="ui-actions" style={{ marginTop: "1.25rem" }}>
-          <Button type="button" variant="primary" onClick={() => { setAction("record"); setError(""); }}>Report payment</Button>
+          <Button type="button" variant="primary" onClick={() => { setAction("record"); setError(""); }}>{t("Report payment")}</Button>
         </div>
       )}
 
       {action === "record" && <form noValidate onSubmit={isMemberSelf ? reportPayment : recordPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
-        {isMemberSelf && <p className="ui-help">Your collector confirms this before it appears on your record.</p>}
-        <Field id="round-amount" label={isMemberSelf ? `Amount for ${round.label}` : `Saving for ${round.label}`}>
+        {isMemberSelf && <p className="ui-help">{t("Your collector confirms this before it appears on your record.")}</p>}
+        <Field id="round-amount" label={isMemberSelf ? t("Amount for {label}", { label: round.label }) : t("Saving for {label}", { label: round.label })}>
           <Input name="amount" type="number" min={0} step={0.01} value={roundAmount} onChange={e => setRoundAmount(e.target.value)} disabled={pending} autoFocus />
         </Field>
         {/* A penalty is settled in full or not at all, so it is a choice, not an amount. */}
@@ -677,16 +677,16 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
             </label>
           ))}
         </div>}
-        <Field id="round-method" label="Payment method">
+        <Field id="round-method" label={t("Payment method")}>
           <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
-            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
           </Select>
         </Field>
-        <Field required id="round-paid-at" label="Payment date">
+        <Field required id="round-paid-at" label={t("Payment date")}>
           <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
         </Field>
         {isTransfer(method) && <>
-          <Field id="round-reference" label="Transaction ID">
+          <Field id="round-reference" label={t("Transaction ID")}>
             <Input name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
           </Field>
           <EvidenceUpload
@@ -698,7 +698,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         {/* Someone who will miss the next collection can settle it now, on one payment. */}
         {!!laterRounds.length && <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.5rem" }}>
-            <h4 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600 }}>Also cover later rounds</h4>
+            <h4 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600 }}>{t("Also cover later rounds")}</h4>
             {aheadTotal > 0 && <strong>{money(String(aheadTotal))}</strong>}
           </div>
           {laterRounds.map(entry => (
@@ -712,47 +712,47 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
               />
               <Button type="button" variant="ghost" style={{ flexShrink: 0 }} disabled={pending} onClick={() => setAhead(prev => ({
                 ...prev, [String(entry.round.roundNo)]: entry.member.outstandingAmount,
-              }))}>Full</Button>
+              }))}>{t("Full")}</Button>
             </div>
           ))}
         </div>}
 
         {grandTotal > 0 && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.75rem 0", borderTop: "1px solid var(--ui-border, #e5e7eb)", fontWeight: 600 }}>
-          <span>Total</span>
+          <span>{t("Total")}</span>
           <span>{money(String(grandTotal))}</span>
         </div>}
-        {isMemberSelf && <Field id="round-note" label="Note (optional)">
+        {isMemberSelf && <Field id="round-note" label={t("Note (optional)")}>
           <Input name="memberNote" maxLength={500} disabled={pending} />
         </Field>}
         <div className="ui-dialog-footer">
-          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
-          <Button disabled={pending}>{pending ? (isMemberSelf ? "Sending..." : "Recording...") : (isMemberSelf ? "Report payment" : "Record payment")}</Button>
+          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>{t("Back")}</Button>
+          <Button disabled={pending}>{pending ? (isMemberSelf ? t("Sending...") : t("Recording...")) : (isMemberSelf ? t("Report payment") : t("Record payment"))}</Button>
         </div>
       </form>}
 
       {action === "penalty" && <form noValidate onSubmit={addPenalty} style={{ marginTop: "1.25rem" }}>
         <Field
-          id="round-penalty-amount" label="Penalty amount" optional
-          hint={suggested ? `Leave blank to use this cycle's rule (${money(suggested)}).` : undefined}
+          id="round-penalty-amount" label={t("Penalty amount")} optional
+          hint={suggested ? t("Leave blank to use this cycle's rule ({suggested}).", { suggested: money(suggested) }) : undefined}
         >
           <Input name="amount" type="number" min={0.01} step={0.01} defaultValue={suggested ?? ""} disabled={pending} autoFocus />
         </Field>
-        <Field required id="round-penalty-reason" label="Reason">
+        <Field required id="round-penalty-reason" label={t("Reason")}>
           <Input name="reason" required maxLength={500} disabled={pending} />
         </Field>
         {member.obligationIds.length > 1 && (
           <p className="ui-help">Applied to each of this member's {member.obligationIds.length} positions in this round.</p>
         )}
         <div className="ui-dialog-footer">
-          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
-          <Button disabled={pending}>{pending ? "Adding..." : "Add penalty"}</Button>
+          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>{t("Back")}</Button>
+          <Button disabled={pending}>{pending ? t("Adding...") : t("Add penalty")}</Button>
         </div>
       </form>}
 
       {!!penalties.length && <div style={{ marginTop: "1.5rem" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Penalties</h4>
-        <DataTable caption="Penalties">
-          <thead><tr><th scope="col">Amount</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Penalties")}</h4>
+        <DataTable caption={t("Penalties")}>
+          <thead><tr><th scope="col">{t("Amount")}</th><th scope="col">{t("Reason")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Actions")}</th></tr></thead>
           <tbody>
             {penalties.map(p => (
               <tr key={p.savingPenaltyId}>
@@ -760,7 +760,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
                 <td>{p.reason}</td>
                 <td><StatusBadge status={p.status} /></td>
                 <td>{canRecord && p.status !== "WAIVED" && Number(p.paidAmount) === 0 && (
-                  <Button type="button" variant="ghost" disabled={pending} onClick={() => openConfirmation({ kind: "waive", penalty: p })}>Waive</Button>
+                  <Button type="button" variant="ghost" disabled={pending} onClick={() => openConfirmation({ kind: "waive", penalty: p })}>{t("Waive")}</Button>
                 )}</td>
               </tr>
             ))}
@@ -769,21 +769,21 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       </div>}
 
       {!!payments.length && <div style={{ marginTop: "1.5rem" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments</h4>
-        <DataTable caption="Payments against this round">
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Payments")}</h4>
+        <DataTable caption={t("Payments against this round")}>
           <thead><tr>
-            <th scope="col">Date</th><th scope="col">Amount</th><th scope="col">Method</th>
-            <th scope="col">Reference</th><th scope="col">Evidence</th>
+            <th scope="col">{t("Date")}</th><th scope="col">{t("Amount")}</th><th scope="col">{t("Method")}</th>
+            <th scope="col">{t("Reference")}</th><th scope="col">{t("Evidence")}</th>
           </tr></thead>
           <tbody>
             {payments.map(p => (
               <tr key={p.paymentId}>
-                <td>{formatDate(p.paidAt)}</td>
+                <td>{formatDate(p.paidAt, t.locale)}</td>
                 <td>{money(p.amount)}</td>
-                <td>{paymentMethodLabel(p.paymentMethod)}</td>
+                <td>{t(paymentMethodLabel(p.paymentMethod))}</td>
                 <td>{p.externalReference ?? "—"}</td>
                 <td>{p.evidenceFileId
-                  ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(p.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">Open</a>
+                  ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(p.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">{t("Open")}</a>
                   : "—"}</td>
               </tr>
             ))}

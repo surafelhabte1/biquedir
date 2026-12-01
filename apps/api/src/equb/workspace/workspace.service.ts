@@ -817,13 +817,14 @@ export class EqubWorkspaceService {
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
             WITH payout_rows AS (
-              SELECT p.amount, p.status,
-                COALESCE(bool_or(f.fulfilled), false) AS fulfilled,
-                COALESCE(sum(f.amount) FILTER (WHERE f.fulfilled), 0) AS fulfilled_amount
-              FROM equb.payout p
-              LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
-              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
-              GROUP BY p.payout_id, p.amount, p.status
+              SELECT a.payout_authorization_id, a.authorized_amount AS amount, a.status,
+                COALESCE(bool_or(f.fulfilled_at IS NOT NULL), false) AS fulfilled,
+                COALESCE(sum(f.fulfilled_amount) FILTER (WHERE f.fulfilled_at IS NOT NULL), 0) AS fulfilled_amount
+              FROM equb.payout_authorization a
+              LEFT JOIN equb.payout_fulfillment f
+                ON f.payout_authorization_id = a.payout_authorization_id AND f.tenant_id = a.tenant_id
+              WHERE a.tenant_id = ${tenant}::uuid AND a.equb_cycle_id = ${cycleId}::uuid
+              GROUP BY a.payout_authorization_id, a.authorized_amount, a.status
             )
             SELECT
               count(*) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED'))::int AS "authorizedCount",
@@ -1374,121 +1375,21 @@ export class EqubWorkspaceService {
       reviewedAt: row.reviewedAt?.toISOString(),
     };
   }
+  /**
+   * Cycles are never opened directly: every cycle needs a subscription plan, and only
+   * platform administration assigns one, when it approves a cycle request
+   * (see workspace-management approveCycleRequest). A direct create would produce a
+   * cycle with no plan, so none of the plan limits would apply to it.
+   */
   createCycle(
     headers: Headers,
     tenantId: string,
     workspaceId: string,
-    input: unknown,
+    _input: unknown,
   ) {
-    return this.operation(
-      headers,
-      tenantId,
-      "EQUB_CYCLE_CREATE",
-      workspaceId,
-      async (tx, tenant, actor, context) => {
-        const value = this.parse(EqubValidation.CreateCycleSchema, input);
-        // One cycle runs at a time; the next is opened through the request → approval
-        // flow once this one is finished, never by a second direct create.
-        const open = await tx.equbCycle.findFirst({
-          where: { tenantId: tenant, equbWorkspaceId: workspaceId, lifecycleStatus: { notIn: EQUB_FINISHED_STATUSES } },
-          select: { equbCycleId: true },
-        });
-        if (open) throw new ConflictException("Finish the current cycle before opening a new one.");
-        let rules = value.rules;
-        if (value.templateId) {
-          // Reading/reusing template data requires its independent read authority.
-          await Authorization.authorizeTenantOperation(
-            context,
-            {
-              permissionCode: "EQUB_TEMPLATE_READ",
-              productCode: "EQUB",
-              domainScope: "EQUB",
-              resourceType: "EQUB_WORKSPACE",
-              resourceId: workspaceId,
-            },
-            new Date(),
-            tx,
-          );
-          const template = await tx.equbTemplate.findFirst({
-            where: {
-              tenantId: tenant,
-              equbWorkspaceId: workspaceId,
-              equbTemplateId: value.templateId,
-              status: "ACTIVE",
-            },
-          });
-          if (!template) throw new NotFoundException();
-          rules = this.parse(
-            EqubValidation.RulesSchema,
-            template.configurationJson,
-          );
-        }
-        if (!rules) throw new BadRequestException();
-        const row = await tx.equbCycle.create({
-          data: {
-            tenantId: tenant,
-            equbWorkspaceId: workspaceId,
-            name: value.name,
-            equbTemplateId: value.templateId,
-            lifecycleStatus: "READY",
-            startsOn: value.startsOn ? new Date(value.startsOn) : undefined,
-            endsOn: value.endsOn ? new Date(value.endsOn) : undefined,
-          },
-        });
-        await this.snapshot(tx, tenant, row.equbCycleId, 1, rules);
-
-        const ws = await tx.equbWorkspace.findUniqueOrThrow({ where: { equbWorkspaceId: workspaceId }, select: { profileJson: true } });
-        const profile = this.parse(EqubValidation.ProfileSchema, ws.profileJson);
-        const patch: Record<string, unknown> = {};
-        if (!profile.contributionAmount && rules.contributionAmount) patch.contributionAmount = rules.contributionAmount;
-        if (!profile.frequencyCode && rules.frequencyCode) patch.frequencyCode = rules.frequencyCode;
-        if (!profile.frequencyIntervalDays && rules.frequencyIntervalDays) patch.frequencyIntervalDays = rules.frequencyIntervalDays;
-        if (!profile.hospitalityContribution && rules.hospitalityContribution) patch.hospitalityContribution = rules.hospitalityContribution;
-        if (!profile.memberCapacity && rules.memberCapacity) patch.memberCapacity = rules.memberCapacity;
-        if (Object.keys(patch).length) {
-          await tx.equbWorkspace.update({ where: { equbWorkspaceId: workspaceId }, data: { profileJson: { ...(ws.profileJson as Record<string, unknown>), ...patch } as Prisma.InputJsonValue } });
-        }
-
-        const participation = await tx.equbCycleParticipation.create({
-          data: {
-            tenantId: tenant,
-            equbCycleId: row.equbCycleId,
-            userId: actor,
-            participationNo: 1,
-            contributionFraction: 1,
-            currentStatus: "ACTIVE",
-          },
-          select: { cycleParticipationId: true },
-        });
-        await tx.equbParticipationHistory.create({
-          data: {
-            tenantId: tenant,
-            cycleParticipationId: participation.cycleParticipationId,
-            status: "ACTIVE",
-            positionNo: 1,
-            effectiveAt: new Date(),
-            changedByUserId: actor,
-            reason: "Auto-enrolled as cycle creator",
-          },
-        });
-
-        const plan = await equbPlanEntitlements(tx, tenant, row.equbCycleId);
-        assertEqubCycleFrequency(plan, rules.frequencyCode);
-        assertEqubCyclePoolAmount(plan, rules.contributionAmount, 1, rules.memberCapacity);
-        assertEqubPlanPositionLimit(plan, rules.memberCapacity, 1, rules.contributionAmount);
-
-        await this.audit(
-          tx,
-          tenant,
-          actor,
-          "EQUB_CYCLE",
-          row.equbCycleId,
-          "EQUB_CYCLE_CREATED",
-          { workspaceId, versionNo: 1 },
-        );
-        return this.cycle(tx, tenant, workspaceId, row.equbCycleId);
-      },
-    );
+    return this.operation(headers, tenantId, "EQUB_CYCLE_CREATE", workspaceId, async () => {
+      throw new ConflictException("Request a new cycle instead. Platform administration assigns its subscription plan when approving the request.");
+    });
   }
   configure(
     headers: Headers,

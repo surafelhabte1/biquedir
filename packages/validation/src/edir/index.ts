@@ -306,6 +306,11 @@ export const FamilyCreate = z.union([
 ]);
 export const FamilyEnd = z.strictObject({ effectiveTo: z.iso.date() });
 export const FamilyStatus = z.strictObject({ status: z.enum(["ALIVE", "DECEASED"]) });
+export const FamilyHeadSuccession = z.strictObject({
+  relationshipId: z.uuid(),
+  phone: EthiopianPhoneSchema.optional(),
+});
+export const FamilySuccessorPhone = z.strictObject({ phone: EthiopianPhoneSchema });
 export const FamilyList = z.strictObject(MembershipCursor);
 export const FamilyRelationshipRequestCreate = z.strictObject({
   membershipId: z.uuid(),

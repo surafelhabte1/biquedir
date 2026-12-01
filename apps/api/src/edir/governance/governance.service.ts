@@ -12,6 +12,7 @@ import {
   ownedWorkspace,
 } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
+import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 
 function dateText(value: Date | null) {
   return value?.toISOString().slice(0, 10) ?? null;
@@ -287,16 +288,14 @@ export class EdirGovernanceService {
               select: { recipientSnapshotId: true },
             },
           );
-          if (snapshots.length)
-            await tx.commsDeliveryAttempt.createMany({
-              data: snapshots.map(({ recipientSnapshotId }) => ({
-                tenantId,
-                recipientSnapshotId,
-                channel: "SMS",
-                status: "QUEUED",
-              })),
-            });
-          recipientsQueued = snapshots.length;
+          // Queued within the plan's monthly SMS allowance; any recipients over it are recorded as not sent.
+          const sms = await queueEdirSms(
+            tx,
+            tenantId,
+            workspace,
+            snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId),
+          );
+          recipientsQueued = sms.queued;
         }
         await audit(
           tx,
@@ -319,49 +318,6 @@ export class EdirGovernanceService {
           recipientsQueued,
           invitedCount: selectedMembers.length,
         };
-      },
-    );
-  }
-
-  closeMeeting(
-    headers: Headers,
-    tenant: string,
-    workspace: string,
-    meetingId: string,
-  ) {
-    return edirOperation(
-      headers,
-      tenant,
-      "EDIR_MEETING_MANAGE",
-      workspace,
-      async (tx, actor, tenantId) => {
-        if (!SharedValidation.UuidSchema.safeParse(meetingId).success)
-          throw new BadRequestException();
-        const meeting = await tx.edirMeeting.findFirst({
-          where: {
-            tenantId,
-            edirWorkspaceId: workspace,
-            edirMeetingId: meetingId,
-          },
-        });
-        if (!meeting)
-          throw new NotFoundException("Meeting not found in this EDIR.");
-        if (meeting.status === "CLOSED")
-          throw new ConflictException("This meeting is already closed.");
-
-        await tx.edirMeeting.update({
-          where: { edirMeetingId: meetingId },
-          data: { status: "CLOSED" },
-        });
-        await audit(
-          tx,
-          tenantId,
-          actor,
-          "EDIR_MEETING",
-          meetingId,
-          "EDIR_MEETING_CLOSED",
-        );
-        return { meetingId, status: "CLOSED" };
       },
     );
   }

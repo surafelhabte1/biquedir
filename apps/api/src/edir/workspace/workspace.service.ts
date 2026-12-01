@@ -14,6 +14,7 @@ import { hasWorkspaceCapacity } from "./workspace-capacity.js";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 import { paymentCounts } from "../../finance/payment-recording.js";
 import { daysUntil, subscriptionPeriodEnd } from "../../platform/subscription-plans/subscription-period.js";
+import { SUBSCRIPTION_GRACE_DAYS } from "../../platform/subscription-plans/entitlements.js";
 export class EdirWorkspaceService {
   dashboard(headers: Headers, tenant: string, workspaceId: string) {
     return edirOperation(
@@ -35,6 +36,7 @@ export class EdirWorkspaceService {
           recentMembers,
           financialRows,
           activeSubscription,
+          collectionRows,
         ] = await Promise.all([
           tx.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } }),
           tx.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: { not: "ACTIVE" } } }),
@@ -118,7 +120,32 @@ export class EdirWorkspaceService {
             orderBy: { startedAt: "desc" },
             select: { startedAt: true, billingInterval: true },
           }),
+          tx.$queryRaw<Array<{ contribution_expected: Prisma.Decimal; contribution_collected: Prisma.Decimal; penalty_charged: Prisma.Decimal; penalty_paid: Prisma.Decimal }>>`
+            WITH obligations AS (
+              SELECT obligation.obligation_type, obligation.amount,
+                COALESCE((
+                  SELECT SUM(allocation.allocated_amount)
+                  FROM finance.payment_allocation allocation
+                  JOIN finance.payment payment ON payment.payment_id = allocation.payment_id
+                  WHERE allocation.obligation_identity_id = obligation.obligation_identity_id
+                    AND payment.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+                ), 0) AS paid
+              FROM edir.contribution_obligation obligation
+              WHERE obligation.tenant_id = ${tenantId}::uuid
+                AND obligation.edir_workspace_id = ${workspaceId}::uuid
+                AND obligation.status NOT IN ('CANCELLED', 'VOID')
+                AND obligation.due_date >= date_trunc('year', ${now}::timestamptz AT TIME ZONE 'Africa/Addis_Ababa')::date
+                AND obligation.due_date <= (${now}::timestamptz AT TIME ZONE 'Africa/Addis_Ababa')::date
+            )
+            SELECT
+              COALESCE(SUM(amount) FILTER (WHERE obligation_type = 'REGULAR_CONTRIBUTION'), 0) AS contribution_expected,
+              COALESCE(SUM(LEAST(paid, amount)) FILTER (WHERE obligation_type = 'REGULAR_CONTRIBUTION'), 0) AS contribution_collected,
+              COALESCE(SUM(amount) FILTER (WHERE obligation_type <> 'REGULAR_CONTRIBUTION'), 0) AS penalty_charged,
+              COALESCE(SUM(LEAST(paid, amount)) FILTER (WHERE obligation_type <> 'REGULAR_CONTRIBUTION'), 0) AS penalty_paid
+            FROM obligations
+          `,
         ]);
+        const collection = collectionRows[0];
         const subscriptionEnd = activeSubscription ? subscriptionPeriodEnd(activeSubscription.startedAt, activeSubscription.billingInterval) : null;
         const familyMemberIds = [...new Set(pendingFamilyRequestRows.map((request) => request.edirMembershipId))];
         const familyMemberRows = familyMemberIds.length ? await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: { in: familyMemberIds } }, select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [];
@@ -160,10 +187,18 @@ export class EdirWorkspaceService {
           })),
           yearIncomeTotal: financialRows[0]?.year_income.toFixed(2) ?? "0.00",
           yearExpenseTotal: financialRows[0]?.year_expenses.toFixed(2) ?? "0.00",
+          collectionYearToDate: {
+            contributionExpected: collection?.contribution_expected.toFixed(2) ?? "0.00",
+            contributionCollected: collection?.contribution_collected.toFixed(2) ?? "0.00",
+            penaltyCharged: collection?.penalty_charged.toFixed(2) ?? "0.00",
+            penaltyPaid: collection?.penalty_paid.toFixed(2) ?? "0.00",
+          },
           subscriptionExpiry: activeSubscription && subscriptionEnd ? {
             startedAt: activeSubscription.startedAt.toISOString(),
             expiresAt: subscriptionEnd.toISOString(),
             daysRemaining: daysUntil(subscriptionEnd, now),
+            graceEndsAt: new Date(subscriptionEnd.getTime() + SUBSCRIPTION_GRACE_DAYS * 86_400_000).toISOString(),
+            graceDaysRemaining: daysUntil(new Date(subscriptionEnd.getTime() + SUBSCRIPTION_GRACE_DAYS * 86_400_000), now),
           } : null,
         } satisfies EdirContracts.Dashboard;
       },

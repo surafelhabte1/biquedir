@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { useEffect, useRef, useState } from "react";
 import type { EqubCycleCloseout, EqubCycleReconciliation } from "../../../../../packages/contracts/src/equb/index";
@@ -18,7 +18,7 @@ const WORK_STEP: Record<WorkStep, { action: string }> = {
 
 export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canManage, cycleStatus, onFinished }: {
   tenantId: string; workspaceId: string; cycleId: string; canManage: boolean; cycleStatus: string; onFinished: (message: string) => void;
-}) {
+}) { const t = useT();
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`;
   const [state, setState] = useState<EqubCycleReconciliation>();
   const [progress, setProgress] = useState<EqubCycleCloseout>();
@@ -36,7 +36,7 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
       setState(reconciliation);
       setProgress(closeout);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "We couldn't load the cycle totals.");
+      setError(cause instanceof Error ? cause.message : t("We couldn't load the cycle totals."));
     }
   }
   useEffect(() => { void load(); }, [base]);
@@ -50,7 +50,7 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
       await action();
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "We couldn't complete this step.");
+      setError(cause instanceof Error ? cause.message : t("We couldn't complete this step."));
       await load();
     } finally {
       lock.current = false;
@@ -67,7 +67,7 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
       await equbRequest(`${base}/finish`, {}, "POST");
       onFinished("EQUB finished. It is now part of your history.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "We couldn't finish this EQUB.");
+      setError(cause instanceof Error ? cause.message : t("We couldn't finish this EQUB."));
       await load();
     } finally {
       lock.current = false;
@@ -75,8 +75,8 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
     }
   }
 
-  if (error && (!state || !progress)) return <Notice tone="error">{error} <Button variant="ghost" onClick={() => void load()}>Try again</Button></Notice>;
-  if (!state || !progress) return <SectionCard title="Finish this EQUB"><LoadingState label="Loading cycle totals..." /></SectionCard>;
+  if (error && (!state || !progress)) return <Notice tone="error">{error} <Button variant="ghost" onClick={() => void load()}>{t("Try again")}</Button></Notice>;
+  if (!state || !progress) return <SectionCard title={t("Finish this EQUB")}><LoadingState label={t("Loading cycle totals...")} /></SectionCard>;
 
   const activeCycle = cycleStatus === "ACTIVE";
   const difference = Number(state.discrepancyAmount);
@@ -90,86 +90,86 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
     : undefined;
   const canPayMembers = canManage && activeCycle && state.reconciled && netIncome > 0 && !state.distributed;
   const canFinish = canManage && activeCycle && progress.canFinish;
-  const workDescription = workStep === "draw" ? `${progress.steps.draw.remaining} round${progress.steps.draw.remaining === 1 ? "" : "s"} need a winner.`
-    : workStep === "payout" ? `${progress.steps.payout.remaining} winner payment${progress.steps.payout.remaining === 1 ? "" : "s"} left.`
-    : workStep === "contributions" ? `${money(progress.steps.contributions.outstandingAmount, state.currency)} still to collect.`
-    : workStep === "returns" ? `${money(progress.steps.returns.amount, state.currency)} still to return.`
-    : "All round payments and savings returns are done.";
-  const moneyCheckDescription = !state.canReconcile ? "Finish round work first."
-    : state.reconciled ? "Collected savings match the payments."
-    : difference === 0 ? "Amounts match. Save the check."
-    : difference > 0 ? `${money(difference, state.currency)} is not matched. Review payouts.`
-    : `Payments are ${money(Math.abs(difference), state.currency)} more than collections. Review payouts.`;
-  const netIncomeDescription = state.distributed ? "Payout recorded."
-    : netIncome > 0 ? `${money(state.distributable, state.currency)} left to share.`
-    : "No money left to share.";
+  const workDescription = workStep === "draw" ? t(progress.steps.draw.remaining === 1 ? "{count} round needs a winner." : "{count} rounds need a winner.", { count: progress.steps.draw.remaining })
+    : workStep === "payout" ? t(progress.steps.payout.remaining === 1 ? "{count} winner payment left." : "{count} winner payments left.", { count: progress.steps.payout.remaining })
+    : workStep === "contributions" ? t("{amount} still to collect.", { amount: money(progress.steps.contributions.outstandingAmount, state.currency) })
+    : workStep === "returns" ? t("{amount} still to return.", { amount: money(progress.steps.returns.amount, state.currency) })
+    : t("All round payments and savings returns are done.");
+  const moneyCheckDescription = !state.canReconcile ? t("Finish round work first.")
+    : state.reconciled ? t("Collected savings match the payments.")
+    : difference === 0 ? t("Amounts match. Save the check.")
+    : difference > 0 ? t("{amount} is not matched. Review payouts.", { amount: money(difference, state.currency) })
+    : t("Payments are {amount} more than collections. Review payouts.", { amount: money(Math.abs(difference), state.currency) });
+  const netIncomeDescription = state.distributed ? t("Payout recorded.")
+    : netIncome > 0 ? t("{amount} left to share.", { amount: money(state.distributable, state.currency) })
+    : t("No money left to share.");
 
   return <div className="ui-stack">
     {error && <Notice tone="error">{error}</Notice>}
 
-    <SectionCard title="Finish this EQUB">
+    <SectionCard title={t("Finish this EQUB")}>
       <div className="finish-step">
         <div className="finish-step__row">
           <span className="finish-step__number">1</span>
-          <div className="finish-step__copy"><strong>Finish round work</strong><span>{workDescription}</span></div>
-          <StatusBadge status={workStep ? "IN_REVIEW" : "PAID"} label={workStep ? "Needs action" : "Done"} />
-          {workStep && workHref && <a className="ui-button ui-button--secondary" href={workHref}>{WORK_STEP[workStep].action}</a>}
+          <div className="finish-step__copy"><strong>{t("Finish round work")}</strong><span>{workDescription}</span></div>
+          <StatusBadge status={workStep ? "IN_REVIEW" : "PAID"} label={workStep ? t("Needs action") : t("Done")} />
+          {workStep && workHref && <a className="ui-button ui-button--secondary" href={workHref}>{t(WORK_STEP[workStep].action)}</a>}
         </div>
       </div>
 
       <div className="finish-step">
         <div className="finish-step__row">
           <span className="finish-step__number">2</span>
-          <div className="finish-step__copy"><strong>Check the money</strong><span>{moneyCheckDescription}</span></div>
+          <div className="finish-step__copy"><strong>{t("Check the money")}</strong><span>{moneyCheckDescription}</span></div>
           <StatusBadge status={!state.canReconcile ? "PENDING" : state.reconciled ? "PAID" : difference === 0 ? "READY_TO_PAY" : "UNPAID"}
-            label={!state.canReconcile ? "Waiting" : state.reconciled ? "Done" : difference === 0 ? "Ready" : "Review"} />
-          {state.canReconcile && !state.reconciled && difference !== 0 && <a className="ui-button ui-button--secondary" href={equbPath(tenantId, "payouts", workspaceId, cycleId)}>Review payouts</a>}
+            label={!state.canReconcile ? t("Waiting") : state.reconciled ? t("Done") : difference === 0 ? t("Ready") : t("Review")} />
+          {state.canReconcile && !state.reconciled && difference !== 0 && <a className="ui-button ui-button--secondary" href={equbPath(tenantId, "payouts", workspaceId, cycleId)}>{t("Review payouts")}</a>}
           {canManage && activeCycle && state.canReconcile && !state.reconciled && difference === 0 && <Button variant="primary" disabled={pending} onClick={() => void run(() => equbRequest(`${base}/reconcile`, {}, "POST"))}>
-            {pending ? "Checking..." : "Check totals"}
+            {pending ? t("Checking...") : t("Check totals")}
           </Button>}
         </div>
 
         <div className="finish-money-grid">
-          <MoneyItem label="Collected from members" value={state.totals.collectedContributions} currency={state.currency} />
+          <MoneyItem label={t("Collected from members")} value={state.totals.collectedContributions} currency={state.currency} />
           <MoneyItem
-            label="Paid out"
+            label={t("Paid out")}
             value={String(Number(state.totals.payoutsFulfilled) + Number(state.totals.returnedToLeavingMembers))}
             currency={state.currency}
-            detail={`Winners ${money(state.totals.payoutsFulfilled, state.currency)} · Savings returned ${money(state.totals.returnedToLeavingMembers, state.currency)}`}
+            detail={t("Winners {paid} · Savings returned {returned}", { paid: money(state.totals.payoutsFulfilled, state.currency), returned: money(state.totals.returnedToLeavingMembers, state.currency) })}
           />
-          <MoneyItem label="Difference" value={String(Math.abs(difference))} currency={state.currency} emphasis />
+          <MoneyItem label={t("Difference")} value={String(Math.abs(difference))} currency={state.currency} emphasis />
         </div>
 
-        {state.latest && <span className="finish-step__date">Last checked {formatDate(state.latest.reconciledAt)}</span>}
+        {state.latest && <span className="finish-step__date">Last checked {formatDate(state.latest.reconciledAt, t.locale)}</span>}
       </div>
 
       <div className="finish-step finish-step--last">
         <div className="finish-step__row">
           <span className="finish-step__number">3</span>
-          <div className="finish-step__copy"><strong>Finish EQUB</strong><span>{state.distributed ? netIncomeDescription : netIncome > 0 ? netIncomeDescription : canFinish ? "Everything is ready." : "Finish the money check first."}</span></div>
-          <StatusBadge status={progress.canFinish ? "PAID" : "PENDING"} label={progress.canFinish ? "Ready" : "Waiting"} />
+          <div className="finish-step__copy"><strong>{t("Finish EQUB")}</strong><span>{state.distributed ? netIncomeDescription : netIncome > 0 ? netIncomeDescription : canFinish ? t("Everything is ready.") : t("Finish the money check first.")}</span></div>
+          <StatusBadge status={progress.canFinish ? "PAID" : "PENDING"} label={progress.canFinish ? t("Ready") : t("Waiting")} />
           {canPayMembers && <Button variant="primary" disabled={pending} onClick={() => void run(() => equbRequest(`${base}/distribute`, {}, "POST"))}>
-            {pending ? "Saving..." : "Record payout"}
+            {pending ? t("Saving...") : t("Record payout")}
           </Button>}
-          {canFinish && <Button variant="primary" disabled={pending} onClick={() => void finish()}>{pending ? "Finishing..." : "Finish EQUB"}</Button>}
+          {canFinish && <Button variant="primary" disabled={pending} onClick={() => void finish()}>{pending ? t("Finishing...") : t("Finish EQUB")}</Button>}
         </div>
 
         <div className="finish-money-grid finish-money-grid--result">
-          <MoneyItem label="Total income" value={state.totals.income} currency={state.currency} />
-          <MoneyItem label="Expenses" value={state.totals.expenses} currency={state.currency} />
-          <MoneyItem label="Left to share" value={String(Math.max(netIncome, 0))} currency={state.currency} emphasis />
+          <MoneyItem label={t("Total income")} value={state.totals.income} currency={state.currency} />
+          <MoneyItem label={t("Expenses")} value={state.totals.expenses} currency={state.currency} />
+          <MoneyItem label={t("Left to share")} value={String(Math.max(netIncome, 0))} currency={state.currency} emphasis />
         </div>
 
-        {state.distributed && <span className="finish-step__date">Payout recorded.</span>}
+        {state.distributed && <span className="finish-step__date">{t("Payout recorded.")}</span>}
       </div>
 
       {state.members.length > 0 && <details className="finish-member-details">
-        <summary>Member details</summary>
+        <summary>{t("Member details")}</summary>
         <div className="ui-table-scroll">
           <table className="ui-table">
-            <thead><tr><th>Member</th><th>Saved</th><th>Received</th><th>Net income share</th></tr></thead>
+            <thead><tr><th>{t("Member")}</th><th>{t("Saved")}</th><th>{t("Received")}</th><th>{t("Net income share")}</th></tr></thead>
             <tbody>{state.members.map(member => <tr key={member.cycleParticipationId}>
-              <td>{member.personName ?? "Member"} #{member.participationNo}</td>
+              <td>{member.personName ?? t("Member")} #{member.participationNo}</td>
               <td>{money(member.paidAmount, state.currency)}</td>
               <td>{money(member.returnedAmount, state.currency)}</td>
               <td>{money(member.distributionShare, state.currency)}</td>

@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import ExcelJS from "exceljs";
 import { useRef, useState } from "react";
@@ -140,7 +140,7 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
   registrationDateRange: { minimum: string | null; maximum: string | null };
   onClose: () => void;
   onImported: (summary: Pick<EdirContracts.MembershipImportResult, "totalMembers" | "totalFamilyMembers">) => void;
-}) {
+}) { const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [households, setHouseholds] = useState<HouseholdImport[]>([]);
   const [error, setError] = useState("");
@@ -187,7 +187,7 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
       if (!householdKey || !name || !phoneText) throw new Error(`Row ${rowNumber}: Household ID, head name, and phone number are required.`);
       const registrationDate = joinDate ?? new Date().toISOString().slice(0, 10);
       if (dateRange.minimum && registrationDate < dateRange.minimum)
-        throw new Error(`Row ${rowNumber}: joining date must be on or after ${dateRange.minimum} under this EDIR plan.`);
+        throw new Error(t("Row {rowNumber}: joining date must be on or after {minimum} under this EDIR plan.", { rowNumber, minimum: dateRange.minimum }));
       if (groups.has(householdKey.toLocaleLowerCase())) throw new Error(`Row ${rowNumber}: Household ID values must be unique in the Households sheet.`);
       const normalizedPhone = /^\d{9}$/.test(phoneText) && /^[79]/.test(phoneText) ? `0${phoneText}` : phoneText;
       const phoneResult = SharedValidation.EthiopianPhoneSchema.safeParse(normalizedPhone);
@@ -211,9 +211,9 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
       const relationText = cellText(read("Relationship type"));
       const effectiveFrom = dateText(read("Effective from"), rowNumber, "effective from");
       if (![householdKey, familyName, relationText].some(Boolean) && !effectiveFrom) continue;
-      if (!householdKey || !familyName || !relationText) throw new Error(`Family Members row ${rowNumber}: Household ID, family member name, and relationship type are required.`);
+      if (!householdKey || !familyName || !relationText) throw new Error(t("Family Members row {rowNumber}: Household ID, family member name, and relationship type are required.", { rowNumber }));
       const household = groups.get(householdKey.toLocaleLowerCase());
-      if (!household) throw new Error(`Family Members row ${rowNumber}: Household ID "${householdKey}" was not found in the Households sheet.`);
+      if (!household) throw new Error(t("Family Members row {rowNumber}: Household ID \"{householdKey}\" was not found in the Households sheet.", { rowNumber, householdKey }));
       if (household.familyMembers.length >= 1000) throw new Error("Import at most 1,000 family members at a time.");
       household.familyMembers.push({
         name: familyName.replace(/\s+/g, " ").trim(),
@@ -227,7 +227,7 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
       const issue = result.error.issues[0];
       const householdIndex = typeof issue?.path[1] === "number" ? issue.path[1] : null;
       const row = householdIndex === null ? null : firstRows.get([...groups.keys()][householdIndex]!);
-      throw new Error(`${row ? `Row ${row}: ` : ""}${issue?.message ?? "Review the household data."}`);
+      throw new Error(`${row ? `Row ${row}: ` : ""}${issue?.message ?? t("Review the household data.")}`);
     }
     return result.data.households as HouseholdImport[];
   }
@@ -242,7 +242,7 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
       const currentCustomTypes = await loadCurrentCustomTypes();
       setHouseholds(await readWorkbook(selected, currentCustomTypes, registrationDateRange));
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "We couldn't read this workbook."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : t("We couldn't read this workbook.")); }
     finally { setLoading(false); }
   }
 
@@ -253,7 +253,7 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
       const currentCustomTypes = await loadCurrentCustomTypes();
       await createTemplate([...STANDARD_RELATIONSHIPS, ...currentCustomTypes.map((item) => item.name)], registrationDateRange);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load current relationship types.");
+      setError(cause instanceof Error ? cause.message : t("Could not load current relationship types."));
     } finally { setUpdatingRelationships(false); }
   }
 
@@ -267,39 +267,39 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
       const summary = result.value as EdirContracts.MembershipImportResult;
       onImported(summary);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Import failed. Refresh the membership register before retrying.");
+      setError(cause instanceof Error ? cause.message : t("Import failed. Refresh the membership register before retrying."));
     } finally { setBusy(false); }
   }
 
-  return <Dialog title="Import household members" description={workspace.name} size="wide" busy={busy} onClose={onClose}>
+  return <Dialog title={t("Import household members")} description={workspace.name} size="wide" busy={busy} onClose={onClose}>
     {error && <Notice tone="error">{error}</Notice>}
     <div className="edir-member-import-actions">
-      <Button type="button" variant="secondary" disabled={busy || updatingRelationships} onClick={() => void downloadCurrentTemplate()}>{updatingRelationships ? "Updating template..." : "Download XLSX template"}</Button>
+      <Button type="button" variant="secondary" disabled={busy || updatingRelationships} onClick={() => void downloadCurrentTemplate()}>{updatingRelationships ? t("Updating template...") : t("Download XLSX template")}</Button>
     </div>
     <div className="ui-evidence-upload edir-member-import-upload">
       {file ? <div className="ui-evidence-upload-file">
         <span className="ui-evidence-upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 3.75h6l4.25 4.5v12H7a2 2 0 0 1-2-2v-12a2.5 2.5 0 0 1 2-2.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/><path d="M13 4v5h4M8.5 14h7M8.5 17h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg></span>
-        <span className="ui-evidence-upload-filename"><strong title={file.name}>{file.name}</strong><small>{loading ? "Checking workbook..." : error ? "Workbook needs attention" : "Workbook selected"}</small></span>
-        <Button type="button" variant="ghost" disabled={busy || loading} onClick={() => fileRef.current?.click()}>Replace file</Button>
+        <span className="ui-evidence-upload-filename"><strong title={file.name}>{file.name}</strong><small>{loading ? t("Checking workbook...") : error ? t("Workbook needs attention") : t("Workbook selected")}</small></span>
+        <Button type="button" variant="ghost" disabled={busy || loading} onClick={() => fileRef.current?.click()}>{t("Replace file")}</Button>
       </div> : <label className={`ui-evidence-upload-picker${busy ? " is-disabled" : ""}${dragging ? " is-dragging" : ""}`} htmlFor="edir-member-workbook"
         onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={(event) => { event.preventDefault(); setDragging(false); if (!busy) void chooseFile(event.dataTransfer.files.item(0) ?? undefined); }}>
         <input ref={fileRef} id="edir-member-workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={(event) => { void chooseFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
         <span className="ui-evidence-upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14.5v3.75A1.75 1.75 0 0 0 6.75 20h10.5A1.75 1.75 0 0 0 19 18.25V14.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
-        <span className="ui-evidence-upload-copy"><strong>Drop your completed workbook here or browse files</strong><small>Excel workbook (.xlsx) · up to 10 MB · use the template above</small></span>
+        <span className="ui-evidence-upload-copy"><strong>{t("Drop your completed workbook here or browse files")}</strong><small>Excel workbook (.xlsx) · up to 10 MB · use the template above</small></span>
       </label>}
       {file && <input ref={fileRef} id="edir-member-workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(event) => { void chooseFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />}
     </div>
-    {loading ? <LoadingState label="Checking household data..." /> : households.length > 0 ? <section className="edir-member-import-preview">
-      <h3>Ready to import</h3>
+    {loading ? <LoadingState label={t("Checking household data...")} /> : households.length > 0 ? <section className="edir-member-import-preview">
+      <h3>{t("Ready to import")}</h3>
       <p>{households.length} household heads and {households.reduce((total, item) => total + item.familyMembers.length, 0)} family members. All rows are checked before they are saved.</p>
-      <div className="edir-member-import-table"><table className="ui-table"><thead><tr><th>Household head</th><th>Role</th><th>Phone</th><th>Family members</th></tr></thead><tbody>{households.slice(0, 10).map((item) => <tr key={item.householdKey}><td>{item.name}</td><td>{item.role}</td><td>{item.phone}</td><td>{item.familyMembers.length}</td></tr>)}</tbody></table></div>
+      <div className="edir-member-import-table"><table className="ui-table"><thead><tr><th>{t("Household head")}</th><th>{t("Role")}</th><th>{t("Phone")}</th><th>{t("Family members")}</th></tr></thead><tbody>{households.slice(0, 10).map((item) => <tr key={item.householdKey}><td>{item.name}</td><td>{item.role}</td><td>{item.phone}</td><td>{item.familyMembers.length}</td></tr>)}</tbody></table></div>
       {households.length > 10 && <p className="ui-muted">Showing 10 of {households.length} households.</p>}
-    </section> : file && !error ? <EmptyState title="No household rows found">Add household heads to the Households sheet and choose the workbook again.</EmptyState> : <p className="ui-help">Download the template, enter each household head once, then list their relatives on the Family Members sheet using the matching Household ID.</p>}
+    </section> : file && !error ? <EmptyState title={t("No household rows found")}>{t("Add household heads to the Households sheet and choose the workbook again.")}</EmptyState> : <p className="ui-help">{t("Download the template, enter each household head once, then list their relatives on the Family Members sheet using the matching Household ID.")}</p>}
     <div className="ui-dialog-footer">
-      <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
-      <Button type="button" disabled={busy || loading || households.length === 0} onClick={() => void submit()}>{busy ? "Importing..." : `Import ${households.length || "members"}`}</Button>
+      <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>{t("Cancel")}</Button>
+      <Button type="button" disabled={busy || loading || households.length === 0} onClick={() => void submit()}>{busy ? t("Importing...") : `Import ${households.length || "members"}`}</Button>
     </div>
   </Dialog>;
 }

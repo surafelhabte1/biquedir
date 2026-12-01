@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -47,7 +47,7 @@ export function EdirWorkflow({
   after?: string;
   focusMembershipId?: string;
   focusFamilyRequestId?: string;
-}) {
+}) { const t = useT();
   const router = useRouter(),
     [refreshing, startRefresh] = useTransition();
   const [modal, setModal] = useState<"establish" | "member" | "member-import" | "detail" | null>(
@@ -84,7 +84,7 @@ export function EdirWorkflow({
     && members.capacity.activeCount >= members.capacity.maximum;
   const registrationDateRange = members?.capacity ?? null;
   const memberLimitMessage = memberLimitReached
-    ? `This EDIR plan has reached its limit of ${members?.capacity?.maximum} active members.`
+    ? t("This EDIR plan has reached its limit of {maximum} active members.", { maximum: members?.capacity?.maximum ?? "" })
     : undefined;
   const addMemberDisabledMessage = memberLimitMessage;
   function refresh() {
@@ -148,7 +148,7 @@ export function EdirWorkflow({
       } else {
         setNotification({
           tone: "success",
-          text: "Your Edir is active and ready for registration.",
+          text: t("Your Edir is active and ready for registration."),
         });
         refresh();
       }
@@ -195,28 +195,28 @@ export function EdirWorkflow({
   }, [focusMembershipId, focusFamilyRequestId, view, workspace?.workspaceId]);
   const addButton = canAdd ? (
     <Button onClick={() => setModal("member")} disabled={refreshing || memberLimitReached} title={addMemberDisabledMessage}>
-      Add member
+      {t("Add member")}
     </Button>
   ) : undefined;
   function configuration() {
     return (
       <dl className="ui-config-grid">
         <div>
-          <dt>Initial membership status</dt>
-          <dd>Active</dd>
+          <dt>{t("Initial membership status")}</dt>
+          <dd>{t("Active")}</dd>
         </div>
         <div>
-          <dt>Member numbering</dt>
-          <dd>System-assigned, sequential within this Edir</dd>
+          <dt>{t("Member numbering")}</dt>
+          <dd>{t("System-assigned, sequential within this Edir")}</dd>
         </div>
         <div>
-          <dt>Joining date</dt>
-          <dd>Required</dd>
+          <dt>{t("Joining date")}</dt>
+          <dd>{t("Required")}</dd>
         </div>
         {workspace?.rule && (
           <div>
-            <dt>Effective from</dt>
-            <dd>{formatDate(workspace.rule.effectiveFrom)}</dd>
+            <dt>{t("Effective from")}</dt>
+            <dd>{formatDate(workspace.rule.effectiveFrom, t.locale)}</dd>
           </div>
         )}
       </dl>
@@ -230,13 +230,13 @@ export function EdirWorkflow({
           administrator.
         </Notice>
       );
-    if (refreshing) return <LoadingState label="Updating members..." />;
+    if (refreshing) return <LoadingState label={t("Updating members...")} />;
     if (!members)
       return (
         <Notice tone="error">
           We couldn't load members.{" "}
           <Button variant="ghost" onClick={refresh}>
-            Try again
+            {t("Try again")}
           </Button>
         </Notice>
       );
@@ -262,22 +262,22 @@ export function EdirWorkflow({
             searchPlaceholder="Search members"
             filters={[{
               id: "member-status",
-              label: "Status",
+              label: t("Status"),
               value: memberStatusFilter,
               onChange: (value) => { setMemberStatusFilter(value); setMemberTablePage(1); },
               options: memberStatusOptions,
-              allLabel: "All statuses",
+              allLabel: t("All statuses"),
             }]}
             onClearFilters={() => setMemberStatusFilter("ALL")}
             idPrefix="edir-member-directory"
           />
-          {canAdd && <div className="edir-member-directory-actions"><Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>Import XLSX</Button><Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>Add member</Button></div>}
+          {canAdd && <div className="edir-member-directory-actions"><Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>{t("Import XLSX")}</Button><Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>{t("Add member")}</Button></div>}
         </div>}
         {filteredRows.length ? <MembersTable
           members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}
           onView={(member) => void viewMember(member)}
-        /> : <EmptyState title={rows.length ? "No matching members" : "No members yet"}>
-          {rows.length ? "Try changing the search or status filter." : "Add your first member to begin the Edir register."}
+        /> : <EmptyState title={rows.length ? t("No matching members") : t("No members yet")}>
+          {rows.length ? t("Try changing the search or status filter.") : t("Add your first member to begin the Edir register.")}
         </EmptyState>}
         {!preview && filteredRows.length > 0 && <Pagination
           currentPage={memberTablePage}
@@ -291,13 +291,13 @@ export function EdirWorkflow({
         <div className="ui-table-footer">
           {preview ? (
             <a className="ui-button ui-button--ghost" href={membersUrl}>
-              View all members
+              {t("View all members")}
             </a>
           ) : (
             <div className="ui-actions">
               {after && (
                 <a className="ui-button ui-button--secondary" href={membersUrl}>
-                  First page
+                  {t("First page")}
                 </a>
               )}
               {members.hasMore && members.nextCursor && (
@@ -318,8 +318,8 @@ export function EdirWorkflow({
     <div aria-busy={refreshing}>
       {view === "overview" && <PageHeader
         eyebrow={workspace ? "EDIR / Overview" : "EDIR"}
-        title="EDIR dashboard"
-        description={`${workspace?.organizationCode ? `EDIR code: ${workspace.organizationCode}. ` : ""}Membership, contributions, governance, and benefits at a glance.`}
+        title={t("EDIR dashboard")}
+        description={`${workspace?.organizationCode ? t("EDIR code: {organizationCode}. ", { organizationCode: workspace.organizationCode }) : ""}Membership, contributions, governance, and benefits at a glance.`}
         badge={workspace && <StatusBadge status={workspace.status} />}
         actions={
           <>
@@ -338,7 +338,7 @@ export function EdirWorkflow({
       />}
       {data.workspaces.length > 1 && (
         <div className="ui-workspace-control">
-          <label htmlFor="edir-workspace">Current Edir</label>
+          <label htmlFor="edir-workspace">{t("Current Edir")}</label>
           <Select
             id="edir-workspace"
             value={workspace?.workspaceId ?? ""}
@@ -349,7 +349,7 @@ export function EdirWorkflow({
               )
             }
           >
-            {!workspace && <option value="">Choose an Edir</option>}
+            {!workspace && <option value="">{t("Choose an Edir")}</option>}
             {data.workspaces.map((w) => (
               <option key={w.workspaceId} value={w.workspaceId}>
                 {w.name}
@@ -371,16 +371,16 @@ export function EdirWorkflow({
         <Notice tone="error">
           {data.message}{" "}
           <Button variant="ghost" disabled={refreshing} onClick={refresh}>
-            Refresh
+            {t("Refresh")}
           </Button>
         </Notice>
       )}
       {!workspace && !data.message && (
         <EmptyState
-          title="Your Edir starts here"
+          title={t("Your Edir starts here")}
           action={
             actions.establish ? (
-              <Button onClick={openEstablish}>Establish Edir</Button>
+              <Button onClick={openEstablish}>{t("Establish Edir")}</Button>
             ) : undefined
           }
         >
@@ -392,14 +392,14 @@ export function EdirWorkflow({
       )}
       {workspace?.status === "SETUP" && (
         <div className="ui-setup">
-          <ol className="ui-steps" aria-label="Edir setup progress">
+          <ol className="ui-steps" aria-label={t("Edir setup progress")}>
             <li>1. Organization - complete</li>
             <li aria-current="step">2. Registration settings</li>
             <li>3. Ready</li>
           </ol>
           <SectionCard
-            title="Registration settings"
-            description="Confirm how members will be registered."
+            title={t("Registration settings")}
+            description={t("Confirm how members will be registered.")}
           >
             {configuration()}
             {actions.configure ? (
@@ -415,8 +415,8 @@ export function EdirWorkflow({
               >
                 <Field required
                   id="effective-date"
-                  label="Effective from"
-                  hint="Choose today or an earlier date. Joining dates must fall on or after this date."
+                  label={t("Effective from")}
+                  hint={t("Choose today or an earlier date. Joining dates must fall on or after this date.")}
                   error={errors["effective-date"]}
                 >
                   <Input
@@ -430,7 +430,7 @@ export function EdirWorkflow({
                 </Field>
                 <div className="ui-dialog-footer">
                   <Button type="submit" disabled={busy}>
-                    {busy ? "Saving..." : "Save & activate Edir"}
+                    {busy ? t("Saving...") : t("Save & activate Edir")}
                   </Button>
                 </div>
               </form>
@@ -448,12 +448,12 @@ export function EdirWorkflow({
           {view === "overview" && <Tabs
             items={[
               {
-                label: "Overview",
+                label: t("Overview"),
                 href: `${base}${query}`,
                 current: view === "overview",
               },
               {
-                label: "Members",
+                label: t("Members"),
                 href: membersUrl,
                 current: false,
               },
@@ -465,15 +465,15 @@ export function EdirWorkflow({
       {workspace &&
         workspace.status !== "ACTIVE" &&
         workspace.status !== "SETUP" && (
-          <Notice>This Edir is not open for registration.</Notice>
+          <Notice>{t("This Edir is not open for registration.")}</Notice>
         )}
       {data.hasMore && (
-        <p className="ui-help">Showing the first 20 available Edirs.</p>
+        <p className="ui-help">{t("Showing the first 20 available Edirs.")}</p>
       )}
       {modal === "establish" && (
         <Dialog
-          title="Establish an Edir"
-          description="Enter your EDIR details and administrator contact."
+          title={t("Establish an Edir")}
+          description={t("Enter your EDIR details and administrator contact.")}
           busy={busy}
           onClose={close}
         >
@@ -491,10 +491,10 @@ export function EdirWorkflow({
             <WorkspaceSetupFields product="EDIR" idPrefix="edir" errors={errors} disabled={busy} />
             <div className="ui-dialog-footer">
               <Button variant="ghost" disabled={busy} onClick={close}>
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button type="submit" disabled={busy}>
-                {busy ? "Establishing..." : "Establish Edir"}
+                {busy ? t("Establishing...") : t("Establish Edir")}
               </Button>
             </div>
           </form>
@@ -509,12 +509,12 @@ export function EdirWorkflow({
           onClose={close}
           onAdded={(membership) => {
             close();
-            setToast(`Member added (index ${membership.memberNumber}). They can set a password at Sign in → Set up your password with OTP.`);
+            setToast(t("Member added (index {memberNumber}). They can set a password at Sign in → Set up your password with OTP.", { memberNumber: membership.memberNumber }));
             refresh();
           }}
           onAlreadyRegistered={() => {
             close();
-            setNotification({ tone: "success", text: "This person is already in the membership register. The list has been refreshed." });
+            setNotification({ tone: "success", text: t("This person is already in the membership register. The list has been refreshed.") });
             refresh();
           }}
         />
@@ -534,7 +534,7 @@ export function EdirWorkflow({
       )}
       {modal === "detail" && (
         <Dialog
-          title={detail ? personName(detail.person) : "Membership"}
+          title={detail ? personName(detail.person) : t("Membership")}
           description={workspace?.name}
           placement="right"
           size="wide"
@@ -542,23 +542,23 @@ export function EdirWorkflow({
           onClose={close}
         >
           {busy ? (
-            <LoadingState label="Loading membership..." />
+            <LoadingState label={t("Loading membership...")} />
           ) : detailError ? (
             <Notice tone="error">{detailError}</Notice>
           ) : (
             detail && (
               <>
                 {actions.updateMembers && !editingMemberDetails && <div className="edir-member-detail-toolbar">
-                  <Button type="button" variant="secondary" aria-label="Edit member information" onClick={() => setEditingMemberDetails(true)}>
+                  <Button type="button" variant="secondary" aria-label={t("Edit member information")} onClick={() => setEditingMemberDetails(true)}>
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4"/><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z"/></svg>
-                    Edit details
+                    {t("Edit details")}
                   </Button>
                 </div>}
                 {editingMemberDetails ? <>
                   <dl className="ui-config-grid edir-member-readonly-fields">
-                    <div><dt>Index</dt><dd>{detail.memberNumber}</dd></div>
-                    <div><dt>Joining date</dt><dd>{formatDate(detail.joinDate)}</dd></div>
-                    <div><dt>Status</dt><dd><StatusBadge status={detail.status} /></dd></div>
+                    <div><dt>{t("Index")}</dt><dd>{detail.memberNumber}</dd></div>
+                    <div><dt>{t("Joining date")}</dt><dd>{formatDate(detail.joinDate, t.locale)}</dd></div>
+                    <div><dt>{t("Status")}</dt><dd><StatusBadge status={detail.status} /></dd></div>
                   </dl>
                   <MemberEditDialog
                     tenantId={tenantId}
@@ -568,39 +568,39 @@ export function EdirWorkflow({
                     onUpdated={(membership) => {
                       setDetail(membership);
                       setEditingMemberDetails(false);
-                      setNotification({ tone: "success", text: "Member details updated." });
+                      setNotification({ tone: "success", text: t("Member details updated.") });
                       refresh();
                     }}
                   />
                 </> : <dl className="ui-config-grid">
                   <div>
-                    <dt>Head of the household</dt>
+                    <dt>{t("Head of the household")}</dt>
                     <dd>{personName(detail.person)}</dd>
                   </div>
                   <div>
-                    <dt>Index</dt>
+                    <dt>{t("Index")}</dt>
                     <dd>{detail.memberNumber}</dd>
                   </div>
                   <div>
-                    <dt>Role</dt>
-                    <dd>{detail.role ? detail.role.charAt(0) + detail.role.slice(1).toLowerCase() : "Role unavailable"}</dd>
+                    <dt>{t("Role")}</dt>
+                    <dd>{detail.role ? detail.role.charAt(0) + detail.role.slice(1).toLowerCase() : t("Role unavailable")}</dd>
                   </div>
                   <div>
-                    <dt>Joining date</dt>
-                    <dd>{formatDate(detail.joinDate)}</dd>
+                    <dt>{t("Joining date")}</dt>
+                    <dd>{formatDate(detail.joinDate, t.locale)}</dd>
                   </div>
                   <div>
-                    <dt>Status</dt>
+                    <dt>{t("Status")}</dt>
                     <dd>
                       <StatusBadge status={detail.status} />
                     </dd>
                   </div>
                   {actions.updateMembers && <>
-                    <div><dt>Phone</dt><dd>{detail.person.phone || "Not provided"}</dd></div>
-                    <div><dt>Additional phone number</dt><dd>{detail.person.alternatePhone || "Not provided"}</dd></div>
-                    <div><dt>Email</dt><dd>{detail.person.email || "Not provided"}</dd></div>
-                    {actions.readFamily && <div><dt>Total family members</dt><dd>{familyCount ?? "Loading..."}</dd></div>}
-                    <div><dt>Identifier</dt><dd>{detail.person.identityType && detail.person.identityValue ? `${detail.person.identityType}: ${detail.person.identityValue}` : "Not provided"}</dd></div>
+                    <div><dt>{t("Phone")}</dt><dd>{detail.person.phone || "Not provided"}</dd></div>
+                    <div><dt>{t("Additional phone number")}</dt><dd>{detail.person.alternatePhone || "Not provided"}</dd></div>
+                    <div><dt>{t("Email")}</dt><dd>{detail.person.email || "Not provided"}</dd></div>
+                    {actions.readFamily && <div><dt>{t("Total family members")}</dt><dd>{familyCount ?? t("Loading...")}</dd></div>}
+                    <div><dt>{t("Identifier")}</dt><dd>{detail.person.identityType && detail.person.identityValue ? `${detail.person.identityType}: ${detail.person.identityValue}` : t("Not provided")}</dd></div>
                   </>}
                 </dl>}
                 {workspace && (

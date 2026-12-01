@@ -1,7 +1,7 @@
 import { prisma, withAuthUserTransaction, withPlatformUserDiscoveryTransaction, withTenantTransaction } from "@biquedir/database";
 import type { WorkspaceResolution } from "@biquedir/contracts/platform";
 import { hasPlatformEntryAuthority } from "../authorization/index.ts";
-import { authorizedProductWorkspaces } from "../selected-context/authorized-workspaces.ts";
+import { authorizedProductWorkspaces, isSubscriptionLapsed } from "../selected-context/authorized-workspaces.ts";
 
 /** Tenant roles that grant administrative (non-member) access within a tenant. */
 // The secretary is the technical officer; there is no separate administrator role.
@@ -9,7 +9,7 @@ const ADMIN_ROLE_CODES = new Set(["CHAIRPERSON", "SECRETARY", "COLLECTOR"]);
 
 /** Internal input is a verified session's AuthUser ID, never a browser identity. */
 export async function resolveWorkspaceContexts(authUserId: string, now = new Date()): Promise<WorkspaceResolution> {
-  const none: WorkspaceResolution = { state: "NO_ACCESS", platformAvailable: false, tenants: [] };
+  const none: WorkspaceResolution = { state: "NO_ACCESS", platformAvailable: false, tenants: [], workspaces: [] };
   const user = await withAuthUserTransaction(authUserId, (tx) =>
     tx.platformUserAccount.findUnique({ where: { authUserId },
       select: { userId: true, accountStatus: true } }));
@@ -49,26 +49,65 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
     const products: ("EDIR" | "EQUB")[] = [];
     if (edir.length) products.push("EDIR");
     if (equb.length) products.push("EQUB");
+    const workspaces: WorkspaceResolution["workspaces"] = [
+      ...edir.map(workspace => ({
+        tenantId: access.tenantId,
+        tenantName: access.tenantRef.name,
+        product: "EDIR" as const,
+        workspaceId: workspace.workspaceId,
+        workspaceName: workspace.name,
+        role: workspace.role,
+        audience: workspace.audience,
+      })),
+      ...equb.map(workspace => ({
+        tenantId: access.tenantId,
+        tenantName: access.tenantRef.name,
+        product: "EQUB" as const,
+        workspaceId: workspace.workspaceId,
+        workspaceName: workspace.name,
+        role: workspace.role,
+        audience: workspace.audience,
+      })),
+    ];
     if (!products.length) {
-      const inactiveEdirMembership = await withTenantTransaction(access.tenantId, tx => tx.edirMembership.findFirst({
-        where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "INACTIVE" },
-        select: { edirMembershipId: true },
-      }));
-      return inactiveEdirMembership ? { access, products, inactiveEdirMembership: true } : undefined;
+      const [inactiveEdirMembership, memberships] = await withTenantTransaction(access.tenantId, async tx => [
+        await tx.edirMembership.findFirst({
+          where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "INACTIVE" },
+          select: { edirMembershipId: true },
+        }),
+        await tx.edirMembership.findMany({
+          where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "ACTIVE", edirWorkspaceRef: { status: "SUSPENDED" } },
+          select: { edirWorkspaceRef: { select: { status: true, profileJson: true } } },
+        }),
+      ] as const);
+      // Explain the lockout instead of a bare "no access" when the user's EDIR lapsed.
+      const lapsedEdirSubscription = memberships.some(({ edirWorkspaceRef }) => isSubscriptionLapsed(edirWorkspaceRef));
+      return inactiveEdirMembership || lapsedEdirSubscription
+        ? { access, products, workspaces: [], inactiveEdirMembership: !!inactiveEdirMembership, lapsedEdirSubscription }
+        : undefined;
     }
     // Recheck lifecycle before returning; discovery never grants durable authority.
     const active = await withTenantTransaction(access.tenantId, tx => tx.platformTenant.findFirst({
       where: { tenantId: access.tenantId, lifecycleStatus: "ACTIVE" }, select: { tenantId: true } }));
-    return active ? { access, products } : undefined;
+    return active ? { access, products, workspaces } : undefined;
   }));
 
   const tenants: WorkspaceResolution["tenants"] = [];
+  const workspaces: WorkspaceResolution["workspaces"] = [];
   let inactiveEdirMembership = false;
+  let lapsedEdirSubscription = false;
   for (const checked of checks) {
     if (!checked) continue;
     inactiveEdirMembership ||= checked.inactiveEdirMembership === true;
+    lapsedEdirSubscription ||= checked.lapsedEdirSubscription === true;
     const { access, products } = checked;
     if (!products.length) continue;
+    for (const workspace of checked.workspaces) {
+      if (!workspaces.some(existing => existing.tenantId === workspace.tenantId
+        && existing.product === workspace.product && existing.workspaceId === workspace.workspaceId)) {
+        workspaces.push(workspace);
+      }
+    }
     const existing = tenants.find(tenant => tenant.tenantId === access.tenantId);
     if (existing) existing.products = [...new Set([...existing.products, ...products])];
     else {
@@ -87,6 +126,8 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
     state,
     platformAvailable,
     tenants,
-    ...(state === "NO_ACCESS" && inactiveEdirMembership ? { accessReason: "EDIR_MEMBERSHIP_INACTIVE" as const } : {}),
+    workspaces,
+    ...(state === "NO_ACCESS" && lapsedEdirSubscription ? { accessReason: "EDIR_SUBSCRIPTION_LAPSED" as const }
+      : state === "NO_ACCESS" && inactiveEdirMembership ? { accessReason: "EDIR_MEMBERSHIP_INACTIVE" as const } : {}),
   };
 }

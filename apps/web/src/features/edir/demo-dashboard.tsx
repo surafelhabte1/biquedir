@@ -1,12 +1,17 @@
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 import { DataTable, EmptyState, SectionCard } from "../../components/ui";
 import { formatDate } from "../../components/ui/format";
+import { BarChart, MiniMeter } from "../../components/charts";
+import { CHART_COLORS } from "../../components/charts/colors";
+import { getLocale } from "../../i18n/server";
+import { translator } from "../../i18n/translate";
+import { dateLocale, type Locale } from "../../i18n/config";
 
-function meetingDate(value: string) {
+function meetingDate(value: string, locale: Locale) {
   const date = new Date(value);
   return Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Addis_Ababa" }).format(date)
-    : "Unavailable";
+    ? new Intl.DateTimeFormat(dateLocale(locale), { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Addis_Ababa" }).format(date)
+    : locale === "am" ? "አይገኝም" : "Unavailable";
 }
 
 function money(value: string) {
@@ -14,17 +19,14 @@ function money(value: string) {
   return `ETB ${Number.isFinite(amount) ? amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}`;
 }
 
-function financialMonth(value: string) {
+function shortMonth(value: string, locale: Locale) {
   const date = new Date(`${value}-01T00:00:00.000Z`);
-  return Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(date)
-    : value;
+  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(dateLocale(locale), { month: "short", timeZone: "UTC" }).format(date) : value;
 }
 
-const roleLabel = (role: string) => role === "MEMBER" ? "Member" : role.charAt(0) + role.slice(1).toLowerCase();
 const withQuery = (href: string, key: string, value: string) => `${href}${href.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(value)}`;
 
-export function EdirDashboard({ dashboard, membersHref, contributionsHref, obligationsHref, benefitsHref, governanceHref, subscriptionHref }: {
+export async function EdirDashboard({ dashboard, membersHref, contributionsHref, obligationsHref, benefitsHref, governanceHref, subscriptionHref }: {
   dashboard: EdirContracts.Dashboard;
   membersHref: string;
   contributionsHref: string;
@@ -33,8 +35,10 @@ export function EdirDashboard({ dashboard, membersHref, contributionsHref, oblig
   governanceHref: string;
   subscriptionHref: string;
 }) {
+  const locale = await getLocale();
+  const t = translator(locale);
+  const days = (count: number) => t(count === 1 ? "{count} day" : "{count} days", { count });
   const monthlyFinancialTotals = dashboard.monthlyFinancialTotals ?? [];
-  const largestMonthlyTotal = Math.max(1, ...monthlyFinancialTotals.flatMap((item) => [Number(item.income) || 0, Number(item.expenses) || 0]));
   const availableCapital = (Number(dashboard.yearIncomeTotal) || 0) - (Number(dashboard.yearExpenseTotal) || 0);
   // Handle an API process that has not yet restarted onto the current dashboard contract.
   const paymentReviewItems = dashboard.paymentReviewItems ?? [];
@@ -44,86 +48,86 @@ export function EdirDashboard({ dashboard, membersHref, contributionsHref, oblig
   const subscriptionExpiry = dashboard.subscriptionExpiry;
   const reminderDays = subscriptionExpiry?.daysRemaining;
   const showExpiryReminder = typeof reminderDays === "number" && reminderDays >= 0 && reminderDays <= 10;
+  // Expired but still inside the grace period: the EDIR is read-only and suspension is coming.
+  const graceDays = subscriptionExpiry?.graceDaysRemaining;
+  const inGracePeriod = typeof reminderDays === "number" && reminderDays < 0 && typeof graceDays === "number" && graceDays > 0;
+  const addisDate = (value: string) => new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: "medium", timeZone: "Africa/Addis_Ababa" }).format(new Date(value));
   const attentionCards = [
     { label: "Payments awaiting review", count: dashboard.pendingPaymentReviews, tone: "blue", href: contributionsHref, items: paymentReviewItems.map((item) => {
       const registerHref = item.type === "REGULAR_CONTRIBUTION" ? contributionsHref : obligationsHref;
-      return { key: item.requestId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.type.replaceAll("_", " ")}  -  ${money(item.amount)}  -  Submitted ${formatDate(item.submittedAt)}`, href: withQuery(registerHref, "focusPaymentRequest", item.requestId) };
+      return { key: item.requestId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${t(item.type.replaceAll("_", " "))}  -  ${money(item.amount)}  -  ${t("Submitted {date}", { date: formatDate(item.submittedAt, t.locale) })}`, href: withQuery(registerHref, "focusPaymentRequest", item.requestId) };
     }) },
-    { label: "Family requests awaiting review", count: dashboard.pendingFamilyRequests, tone: "violet", href: membersHref, items: familyRequestItems.map((item) => ({ key: item.requestId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.relatedPersonName}  -  ${item.relationshipType.toLowerCase()}  -  Submitted ${formatDate(item.submittedAt)}`, href: withQuery(withQuery(membersHref, "focusMembership", item.membershipId), "focusFamilyRequest", item.requestId) })) },
-    { label: "Open cases", count: dashboard.openBenefitCases, tone: "green", href: benefitsHref, items: benefitCaseItems.map((item) => ({ key: item.caseId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.subjectName}  -  ${item.benefitType.replaceAll("_", " ")}  -  Opened ${formatDate(item.openedAt)}`, href: item.eventId ? withQuery(benefitsHref, "focusEvent", item.eventId) : benefitsHref })) },
-    { label: "Unpaid Penalty Fees", count: dashboard.openObligations, tone: "amber", href: obligationsHref, items: unpaidObligationItems.map((item) => ({ key: item.obligationId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.type.replaceAll("_", " ")}  -  ${money(item.amount)}  -  Due ${formatDate(item.dueDate)}`, href: withQuery(obligationsHref, "focusObligation", item.obligationId) })) },
+    { label: "Family requests awaiting review", count: dashboard.pendingFamilyRequests, tone: "violet", href: membersHref, items: familyRequestItems.map((item) => ({ key: item.requestId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.relatedPersonName}  -  ${t(item.relationshipType.toLowerCase())}  -  ${t("Submitted {date}", { date: formatDate(item.submittedAt, t.locale) })}`, href: withQuery(withQuery(membersHref, "focusMembership", item.membershipId), "focusFamilyRequest", item.requestId) })) },
+    { label: "Open cases", count: dashboard.openBenefitCases, tone: "green", href: benefitsHref, items: benefitCaseItems.map((item) => ({ key: item.caseId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${item.subjectName}  -  ${t(item.benefitType.replaceAll("_", " "))}  -  ${t("Opened {date}", { date: formatDate(item.openedAt, t.locale) })}`, href: item.eventId ? withQuery(benefitsHref, "focusEvent", item.eventId) : benefitsHref })) },
+    { label: "Unpaid Penalty Fees", count: dashboard.openObligations, tone: "amber", href: obligationsHref, items: unpaidObligationItems.map((item) => ({ key: item.obligationId, title: `#${item.memberNumber} ${item.memberName}`, detail: `${t(item.type.replaceAll("_", " "))}  -  ${money(item.amount)}  -  ${t("Due {date}", { date: formatDate(item.dueDate, t.locale) })}`, href: withQuery(obligationsHref, "focusObligation", item.obligationId) })) },
   ];
+
+  const chronologicalMonths = [...monthlyFinancialTotals].reverse();
+  const collection = dashboard.collectionYearToDate;
   const metrics = [
-    { label: "Active members", value: dashboard.activeMembers, hint: `${dashboard.inactiveMembers.toLocaleString()} inactive`, tone: "blue" },
-    { label: "Family requests to review", value: dashboard.pendingFamilyRequests, hint: "Awaiting your decision", tone: "violet" },
-    { label: "Unpaid Penalty Fees", value: dashboard.openObligations, hint: `${money(dashboard.outstandingAmount)} outstanding`, tone: "amber" },
-    { label: "Payments to review", value: dashboard.pendingPaymentReviews, hint: "Member submissions", tone: "blue" },
-    { label: "Open cases", value: dashboard.openBenefitCases, hint: "Awaiting follow-up", tone: "green" },
+    { label: "Active members", value: dashboard.activeMembers, hint: t("{count} inactive", { count: dashboard.inactiveMembers.toLocaleString() }), tone: "blue" },
+    { label: "Family requests to review", value: dashboard.pendingFamilyRequests, hint: t("Awaiting your decision"), tone: "violet" },
+    { label: "Unpaid Penalty Fees", value: dashboard.openObligations, hint: t("{amount} outstanding", { amount: money(dashboard.outstandingAmount) }), tone: "amber" },
+    { label: "Payments to review", value: dashboard.pendingPaymentReviews, hint: t("Member submissions"), tone: "blue" },
+    { label: "Open cases", value: dashboard.openBenefitCases, hint: t("Awaiting follow-up"), tone: "green" },
   ];
 
   return <div className="demo-dashboard edir-live-dashboard">
-    <section className="member-dashboard-metrics edir-dashboard-metrics" aria-label="EDIR summary">
+    <section className="member-dashboard-metrics edir-dashboard-metrics" aria-label={t("EDIR summary")}>
       {metrics.map((metric) => <article className={`member-dashboard-metric member-dashboard-metric--${metric.tone}`} key={metric.label}>
-        <span>{metric.label}</span>
+        <span>{t(metric.label)}</span>
         <strong>{metric.value.toLocaleString()}</strong>
         <small>{metric.hint}</small>
       </article>)}
     </section>
 
+    {inGracePeriod && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder edir-subscription-expiry-reminder--overdue" role="alert">
+      <div><strong>{t("Pay for your next subscription")}</strong><span>{t("Your EDIR plan expired on {expired}. The EDIR is read-only and will be suspended in {days} ({suspended}). After that, officers and members cannot sign in until the plan is renewed.", { expired: addisDate(subscriptionExpiry.expiresAt), days: days(graceDays), suspended: addisDate(subscriptionExpiry.graceEndsAt) })}</span></div>
+      <a href={subscriptionHref}>{t("View subscription")}</a>
+    </aside>}
     {showExpiryReminder && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder" role="status">
-      <div><strong>EDIR plan expires in {reminderDays} {reminderDays === 1 ? "day" : "days"}</strong><span>Plan period ends {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "Africa/Addis_Ababa" }).format(new Date(subscriptionExpiry.expiresAt))}.</span></div>
-      <a href={subscriptionHref}>View subscription</a>
+      <div><strong>{t("EDIR plan expires in {days}", { days: days(reminderDays) })}</strong><span>{t("Plan period ends {date}.", { date: addisDate(subscriptionExpiry.expiresAt) })}</span></div>
+      <a href={subscriptionHref}>{t("View subscription")}</a>
     </aside>}
 
-    <section className="edir-dashboard-attention-section" aria-label="Needs attention">
+    <section className="edir-dashboard-attention-section" aria-label={t("Needs attention")}>
       <div className="edir-dashboard-attention-grid">
         {attentionCards.map((card) => <SectionCard title={card.label} key={card.label} actions={<span className={`edir-dashboard-card-count edir-dashboard-card-count--${card.tone}`}>{card.count.toLocaleString()}</span>}>
-          {card.items.length ? <ul className="edir-dashboard-record-list">{card.items.map((item) => <li key={item.key}><a href={item.href}><span className="edir-dashboard-record-title">{item.title}</span><span className="edir-dashboard-record-detail">{item.detail}</span><span className="edir-dashboard-record-arrow" aria-hidden="true">→</span></a></li>)}</ul> : card.count > 0 ? <p className="ui-muted edir-dashboard-clear">Record details are unavailable. Restart the API server and refresh this page.</p> : <p className="edir-dashboard-empty"><span aria-hidden="true">✓</span> Nothing needs attention</p>}
-          {card.count > 0 && <a className="edir-dashboard-card-link" href={card.href}>View all <span aria-hidden="true">→</span></a>}
+          {card.items.length ? <ul className="edir-dashboard-record-list">{card.items.map((item) => <li key={item.key}><a href={item.href}><span className="edir-dashboard-record-title">{item.title}</span><span className="edir-dashboard-record-detail">{item.detail}</span><span className="edir-dashboard-record-arrow" aria-hidden="true">→</span></a></li>)}</ul> : card.count > 0 ? <p className="ui-muted edir-dashboard-clear">{t("Record details are unavailable. Restart the API server and refresh this page.")}</p> : <p className="edir-dashboard-empty"><span aria-hidden="true">✓</span> {t("Nothing needs attention")}</p>}
+          {card.count > 0 && <a className="edir-dashboard-card-link" href={card.href}>{t("View all")} <span aria-hidden="true">→</span></a>}
         </SectionCard>)}
       </div>
     </section>
 
+    <div className="edir-dashboard-lower-grid edir-dashboard-lower-grid--cashflow">
     <SectionCard title="Monthly cash flow">
       <div className="edir-financial-chart-summary">
         <div className="edir-financial-year-totals">
-          <div className="edir-financial-year-total edir-financial-year-total--income"><span>Year income</span><strong>{money(dashboard.yearIncomeTotal ?? "0")}</strong></div>
-          <div className="edir-financial-year-total edir-financial-year-total--expense"><span>Year expenses</span><strong>{money(dashboard.yearExpenseTotal ?? "0")}</strong></div>
-          <div className={`edir-financial-year-total edir-financial-year-total--capital${availableCapital < 0 ? " is-negative" : ""}`}><span>Available capital (year to date)</span><strong>{money(availableCapital.toFixed(2))}</strong></div>
+          <div className="edir-financial-year-total edir-financial-year-total--income"><span>{t("Year income")}</span><strong>{money(dashboard.yearIncomeTotal ?? "0")}</strong></div>
+          <div className="edir-financial-year-total edir-financial-year-total--expense"><span>{t("Year expenses")}</span><strong>{money(dashboard.yearExpenseTotal ?? "0")}</strong></div>
+          <div className={`edir-financial-year-total edir-financial-year-total--capital${availableCapital < 0 ? " is-negative" : ""}`}><span>{t("Available capital (year to date)")}</span><strong>{money(availableCapital.toFixed(2))}</strong></div>
         </div>
       </div>
-      {monthlyFinancialTotals.length ? <div className="edir-financial-chart-grid" role="list" aria-label="Monthly income and expenses">
-        {monthlyFinancialTotals.map((item) => {
-          const income = Number(item.income) || 0;
-          const expenses = Number(item.expenses) || 0;
-          const incomeFill = income === 0 ? 0 : Math.max(2, income / largestMonthlyTotal * 100);
-          const expenseFill = expenses === 0 ? 0 : Math.max(2, expenses / largestMonthlyTotal * 100);
-          return <article className="edir-financial-month-card" role="listitem" key={item.month} aria-label={`${financialMonth(item.month)}: income ${money(item.income)}, expenses ${money(item.expenses)}`}>
-            <h3>{financialMonth(item.month)}</h3>
-            <div className="edir-financial-series-row"><span>Income</span><div className="edir-financial-series-track" aria-hidden="true"><i className="edir-financial-series-bar edir-financial-series-bar--income" style={{ width: `${incomeFill}%` }} /></div><strong>{money(item.income)}</strong></div>
-            <div className="edir-financial-series-row"><span>Expenses</span><div className="edir-financial-series-track" aria-hidden="true"><i className="edir-financial-series-bar edir-financial-series-bar--expense" style={{ width: `${expenseFill}%` }} /></div><strong>{money(item.expenses)}</strong></div>
-          </article>;
-        })}
-      </div> : <EmptyState title="No financial records">Monthly income and expenses will appear here when recorded.</EmptyState>}
+      {collection && Number(collection.contributionExpected) > 0 && <div className="chart-card-visual"><MiniMeter value={Number(collection.contributionCollected)} total={Number(collection.contributionExpected)} color={CHART_COLORS.blue} label={t("of regular contributions due this year collected ({collected} of {expected})", { collected: money(collection.contributionCollected), expected: money(collection.contributionExpected) })} /></div>}
+      {chronologicalMonths.length ? <div className="edir-financial-trend"><BarChart
+        ariaLabel={t("Monthly income and expenses this year")}
+        categories={chronologicalMonths.map((item) => shortMonth(item.month, locale))}
+        series={[
+          { label: t("Income"), color: CHART_COLORS.green, values: chronologicalMonths.map((item) => Number(item.income) || 0), displays: chronologicalMonths.map((item) => money(item.income)) },
+          { label: t("Expenses"), color: CHART_COLORS.red, values: chronologicalMonths.map((item) => Number(item.expenses) || 0), displays: chronologicalMonths.map((item) => money(item.expenses)) },
+        ]}
+        height={240}
+        showValues
+      /></div> : <EmptyState title="No financial records">Monthly income and expenses will appear here when recorded.</EmptyState>}
     </SectionCard>
 
-    <div className="edir-dashboard-lower-grid">
-      <SectionCard title="Upcoming meetings" description="The next scheduled meetings for this EDIR." actions={<a className="edir-dashboard-link" href={governanceHref}>View schedule <span aria-hidden="true">→</span></a>}>
+      <SectionCard title="Upcoming meetings" description="The next scheduled meetings for this EDIR." actions={<a className="edir-dashboard-link" href={governanceHref}>{t("View schedule")} <span aria-hidden="true">→</span></a>}>
         {dashboard.upcomingMeetings.length ? <DataTable caption="Upcoming EDIR meetings">
-          <thead><tr><th>Meeting</th><th>Type</th><th>Scheduled</th></tr></thead>
+          <thead><tr><th>{t("Meeting")}</th><th>{t("Type")}</th><th>{t("Scheduled")}</th></tr></thead>
           <tbody>{dashboard.upcomingMeetings.map((meeting) => <tr key={meeting.meetingId}>
-            <td>{meeting.title}</td><td>{meeting.meetingType.replaceAll("_", " ").toLowerCase()}</td><td>{meetingDate(meeting.scheduledAt)}</td>
+            <td>{meeting.title}</td><td>{t(meeting.meetingType.replaceAll("_", " ").toLowerCase())}</td><td>{meetingDate(meeting.scheduledAt, locale)}</td>
           </tr>)}</tbody>
         </DataTable> : <EmptyState title="No upcoming meetings">Scheduled meetings will appear here.</EmptyState>}
-      </SectionCard>
-
-      <SectionCard title="Recently added members" description="Latest entries in the membership register." actions={<a className="edir-dashboard-link" href={membersHref}>View all <span aria-hidden="true">→</span></a>}>
-        {dashboard.recentMembers.length ? <div className="edir-dashboard-recent-members-table"><DataTable caption="Recently added EDIR members">
-          <thead><tr><th>Member</th><th>Role</th><th>Added</th></tr></thead>
-          <tbody>{dashboard.recentMembers.map((member) => <tr key={member.membershipId}>
-            <td><span className="edir-dashboard-member-name"><span>#{member.memberNumber}</span>{member.name}</span></td><td>{roleLabel(member.role)}</td><td>{formatDate(member.joinedAt)}</td>
-          </tr>)}</tbody>
-        </DataTable></div> : <EmptyState title="No members recorded">Members will appear here after registration.</EmptyState>}
       </SectionCard>
     </div>
 

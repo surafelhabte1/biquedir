@@ -10,7 +10,7 @@ type Product = "EDIR" | "EQUB";
 type Cycle = { equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: string; subscriptionPlanName?: string | null; subscriptionTierName?: string | null; billingInterval?: string | null; priceEtb?: string | null };
 type CycleRequest = { id: string; tenantId: string; tenantName: string; workspaceId: string; workspaceName: string; status: "PENDING" | "APPROVED" | "REJECTED"; requestedAt: string; reviewedAt?: string; reviewNote?: string; predecessorCycleId?: string; createdCycleId?: string };
 type Tenant = { tenantId: string; name: string; tenantCode: string; canCreate: boolean };
-type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorPhone?: string; registrationRequest?: boolean; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string } };
+type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorPhone?: string; registrationRequest?: boolean; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; startedAt?: string; expiresAt?: string | null } };
 type RegistrationRequest = { id: string; name: string; description?: string; administratorPhone: string; status: "PENDING"; submittedAt: string };
 type SubscriptionPlan = { planId: string; productCode: Product; tierName: string | null; name: string; billingInterval: "MONTHLY" | "YEARLY" | "PER_CYCLE"; priceEtb: string; status: "ACTIVE" | "ARCHIVED" };
 type Directory = { tenants: Tenant[]; workspaces: Workspace[]; registrationRequests: RegistrationRequest[] };
@@ -104,6 +104,40 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     }
   }
 
+  function applyWorkspacePlan(workspace: Workspace, subscriptionPlan: NonNullable<Workspace["subscriptionPlan"]>) {
+    setSelectedWorkspace((current) => current?.id === workspace.id && current.tenantId === workspace.tenantId
+      ? { ...current, subscriptionPlan }
+      : current);
+    setDirectory((current) => ({
+      ...current,
+      workspaces: current.workspaces.map((item) => item.id === workspace.id && item.tenantId === workspace.tenantId
+        ? { ...item, subscriptionPlan }
+        : item),
+    }));
+  }
+  /** The server reactivates an EDIR suspended only for a lapsed plan once it has a current plan again. */
+  function markReactivated(workspace: Workspace) {
+    const reactivate = (item: Workspace) => item.id === workspace.id && item.tenantId === workspace.tenantId
+      ? { ...item, status: "ACTIVE", suspensionReason: undefined }
+      : item;
+    setSelectedWorkspace((current) => current ? reactivate(current) : current);
+    setDirectory((current) => ({ ...current, workspaces: current.workspaces.map(reactivate) }));
+  }
+  async function renewWorkspacePlan(workspace: Workspace) {
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      const response = await fetch(`/api/platform/workspaces/EDIR/workspaces/${encodeURIComponent(workspace.tenantId)}/${encodeURIComponent(workspace.id)}/subscription/renew`, {
+        method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}",
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      const result = await response.json() as { subscriptionPlan: NonNullable<Workspace["subscriptionPlan"]> };
+      applyWorkspacePlan(workspace, result.subscriptionPlan);
+      if (workspace.suspensionReason === "SUBSCRIPTION_LAPSED") markReactivated(workspace);
+      setSuccess(`Plan renewed for ${workspace.name}${result.subscriptionPlan.expiresAt ? ` until ${formatDate(result.subscriptionPlan.expiresAt)}` : ""}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to renew the EDIR subscription plan.");
+    } finally { setBusy(false); }
+  }
   async function assignWorkspacePlan(workspace: Workspace) {
     if (!workspacePlanId) {
       setError("Choose an active monthly or yearly EDIR plan.");
@@ -117,15 +151,8 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       });
       if (!response.ok) throw new Error(await readError(response));
       const result = await response.json() as { subscriptionPlan: NonNullable<Workspace["subscriptionPlan"]> };
-      setSelectedWorkspace((current) => current?.id === workspace.id && current.tenantId === workspace.tenantId
-        ? { ...current, subscriptionPlan: result.subscriptionPlan }
-        : current);
-      setDirectory((current) => ({
-        ...current,
-        workspaces: current.workspaces.map((item) => item.id === workspace.id && item.tenantId === workspace.tenantId
-          ? { ...item, subscriptionPlan: result.subscriptionPlan }
-          : item),
-      }));
+      applyWorkspacePlan(workspace, result.subscriptionPlan);
+      if (workspace.suspensionReason === "SUBSCRIPTION_LAPSED") markReactivated(workspace);
       setSuccess(`Subscription plan assigned to ${workspace.name}.`);
       setWorkspacePlanId(result.subscriptionPlan.planId);
     } catch (cause) {
@@ -453,10 +480,11 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           <div><dt>{product} name</dt><dd>{selectedWorkspace.name}</dd></div>
           <div><dt>Code</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? "Assigned on approval" : "-")}</dd></div>
           <div><dt>{contactRole} phone</dt><dd>{selectedWorkspace.administratorPhone ?? "Not provided"}</dd></div>
-          <div><dt>Status</dt><dd><StatusBadge status={selectedWorkspace.status} /></dd></div>
+          <div><dt>Status</dt><dd><StatusBadge status={selectedWorkspace.status} />{selectedWorkspace.suspensionReason === "SUBSCRIPTION_LAPSED" && <small> Subscription not renewed · renewing reactivates it</small>}</dd></div>
           <div><dt>{selectedWorkspace.registrationRequest ? "Submitted" : "Created"}</dt><dd>{formatDate(selectedWorkspace.createdAt)}</dd></div>
           <div className="platform-workspace-detail-description"><dt>Description</dt><dd>{selectedWorkspace.description || "No description provided."}</dd></div>
           {!selectedWorkspace.registrationRequest && product === "EDIR" && <div><dt>Subscription plan</dt><dd>{selectedWorkspace.subscriptionPlan ? `${selectedWorkspace.subscriptionPlan.tierName ?? selectedWorkspace.subscriptionPlan.name} · ${selectedWorkspace.subscriptionPlan.billingInterval.toLowerCase()} · ETB ${Number(selectedWorkspace.subscriptionPlan.priceEtb).toLocaleString()}` : "No plan assigned"}</dd></div>}
+          {!selectedWorkspace.registrationRequest && product === "EDIR" && selectedWorkspace.subscriptionPlan?.expiresAt && <div><dt>{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? "Plan expired" : "Plan period ends"}</dt><dd>{formatDate(selectedWorkspace.subscriptionPlan.expiresAt)}{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? " · read-only until renewed" : ""}</dd></div>}
         </dl>
         {!selectedWorkspace.registrationRequest && product === "EDIR" && <section className="platform-registration-plan-assignment" aria-label="EDIR subscription plan">
           <Field id="platform-workspace-subscription-plan" label="Assign or change EDIR plan" required>
@@ -466,7 +494,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
             </Select>
           </Field>
           {plansError ? <p className="ui-form-error" role="alert">Plans could not be loaded. {plansError}</p> : plansLoading ? <p className="ui-muted">Loading active EDIR plans...</p> : plans.length === 0 ? <p className="ui-muted">No active monthly or yearly EDIR plans are available.</p> : null}
-          <div className="ui-dialog-footer"><Button type="button" disabled={busy || plansLoading || plans.length === 0 || !workspacePlanId || workspacePlanId === selectedWorkspace.subscriptionPlan?.planId} onClick={() => void assignWorkspacePlan(selectedWorkspace)}>{busy ? "Saving..." : selectedWorkspace.subscriptionPlan ? "Change plan" : "Assign plan"}</Button></div>
+          <div className="ui-dialog-footer">{selectedWorkspace.subscriptionPlan && <Button type="button" variant="secondary" disabled={busy} onClick={() => void renewWorkspacePlan(selectedWorkspace)}>{busy ? "Saving..." : "Renew current plan"}</Button>}<Button type="button" disabled={busy || plansLoading || plans.length === 0 || !workspacePlanId || workspacePlanId === selectedWorkspace.subscriptionPlan?.planId} onClick={() => void assignWorkspacePlan(selectedWorkspace)}>{busy ? "Saving..." : selectedWorkspace.subscriptionPlan ? "Change plan" : "Assign plan"}</Button></div>
         </section>}
         {selectedWorkspace.registrationRequest && <section className="platform-registration-plan-assignment">
           <Field id="platform-registration-plan" label={`Subscription plan · ${product === "EDIR" ? "monthly or yearly" : "per cycle"}`} required>
