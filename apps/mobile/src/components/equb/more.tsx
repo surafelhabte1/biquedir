@@ -1,10 +1,70 @@
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
-import { router } from "expo-router";
-import { ArrowRight, Wallet } from "lucide-react-native";
+import { router, type Href } from "expo-router";
+import {
+  ArrowRight,
+  BookOpen,
+  ClipboardCheck,
+  ClipboardList,
+  History,
+  Settings,
+  UserGroup,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react-native";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
+
+const items: {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  path: Href;
+}[] = [
+  {
+    title: "Members",
+    description: "See who is taking part in this cycle.",
+    icon: UserGroup,
+    path: "/equb/members" as Href,
+  },
+  {
+    title: "Setup",
+    description: "Configure this cycle's amounts, schedule and draw style.",
+    icon: Settings,
+    path: "/equb/setup" as Href,
+  },
+  {
+    title: "Reconcile and close",
+    description: "Settle the cycle's books and close it.",
+    icon: ClipboardCheck,
+    path: "/equb/reconcile" as Href,
+  },
+  {
+    title: "Income and expenses",
+    description: "Review this cycle's recorded income and expenses.",
+    icon: Wallet,
+    path: "/equb/income-expense",
+  },
+  {
+    title: "Bylaws",
+    description: "View and manage your Equb's rules and their versions.",
+    icon: BookOpen,
+    path: "/equb/bylaw" as Href,
+  },
+  {
+    title: "Audit log",
+    description: "Review important activity in your Equb.",
+    icon: ClipboardList,
+    path: "/equb/audit-log" as Href,
+  },
+  {
+    title: "History",
+    description: "Browse this Equb's past cycles.",
+    icon: History,
+    path: "/equb/history" as Href,
+  },
+];
 
 export function More() {
   const { colors } = useTheme();
@@ -13,39 +73,42 @@ export function More() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel="Income and expenses"
-        onPress={() => router.push("/equb/income-expense")}
-        style={[
-          styles.item,
-          { backgroundColor: colors.surface, borderColor: colors.outline },
-        ]}
-      >
-        <View
+      {items.map(({ title, description, icon: Icon, path }) => (
+        <TouchableOpacity
+          key={title}
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          onPress={() => router.push(path)}
           style={[
-            styles.icon,
-            { backgroundColor: colors.secondaryContainer },
+            styles.item,
+            { backgroundColor: colors.surface, borderColor: colors.outline },
           ]}
         >
-          <Wallet size={20} color={colors.primary} />
-        </View>
-        <View style={styles.copy}>
-          <Text
-            disableTranslation
-            style={[styles.title, { color: colors.onSurface }]}
+          <View
+            style={[
+              styles.icon,
+              { backgroundColor: colors.secondaryContainer },
+            ]}
           >
-            Income and expenses
-          </Text>
-          <Text
-            disableTranslation
-            style={[styles.description, { color: colors.onSurfaceVariant }]}
-          >
-            Review this cycle's recorded income and expenses.
-          </Text>
-        </View>
-        <ArrowRight size={18} color={colors.onSurfaceVariant} />
-      </TouchableOpacity>
+            <Icon size={20} color={colors.primary} />
+          </View>
+          <View style={styles.copy}>
+            <Text
+              disableTranslation
+              style={[styles.title, { color: colors.onSurface }]}
+            >
+              {title}
+            </Text>
+            <Text
+              disableTranslation
+              style={[styles.description, { color: colors.onSurfaceVariant }]}
+            >
+              {description}
+            </Text>
+          </View>
+          <ArrowRight size={18} color={colors.onSurfaceVariant} />
+        </TouchableOpacity>
+      ))}
     </ScrollView>
   );
 }

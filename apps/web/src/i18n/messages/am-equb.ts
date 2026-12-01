@@ -526,4 +526,21 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Waive the {amount} penalty for {reason}?": "በ«{reason}» ምክንያት የተጣለውን የ{amount} ቅጣት ይቅር ይባል?",
   "Winner selected: Position #{positionNumber} - {memberName}": "አሸናፊ ተመርጧል፦ ቦታ #{positionNumber} - {memberName}",
   "Winners {paid} · Savings returned {returned}": "ለአሸናፊዎች የተከፈለ {paid} · የተመለሰ ቁጠባ {returned}",
+
+  // Added with the dev merge
+  "Additional saving": "ተጨማሪ ቁጠባ",
+  "Covers the saving and the additional saving together.": "ቁጠባውንና ተጨማሪ ቁጠባውን በአንድ ላይ ይሸፍናል።",
+  "Custom amount": "ብጁ መጠን",
+  "Enter the penalty amount.": "የቅጣቱን መጠን ያስገቡ።",
+  "Paid amount": "የተከፈለ መጠን",
+  "Pay penalty": "ቅጣቱን ክፈል",
+  "Penalty": "ቅጣት",
+  "Round {round} cannot take that much.": "ዙር {round} ያን ያህል መቀበል አይችልም።",
+  "Round {round} opened.": "ዙር {round} ተከፍቷል።",
+  "Round {round} removed.": "ዙር {round} ተወግዷል።",
+  "That is more than this round and its additional saving still owe.": "ይህ ዙሩና ተጨማሪ ቁጠባው ካለባቸው ቀሪ ዕዳ ይበልጣል።",
+  "This round's saving is fully paid. Settle the penalty below.": "የዚህ ዙር ቁጠባ ሙሉ በሙሉ ተከፍሏል። ቅጣቱን ከታች ይክፈሉ።",
+  "of {amount} charged": "ከተጣለው {amount}",
+  "with {names}": "ከ{names} ጋር",
+  "penalty due": "ቅጣት ይጠበቃል",
 };

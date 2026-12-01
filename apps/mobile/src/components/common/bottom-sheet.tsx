@@ -105,6 +105,7 @@ export const Index = () => {
   // the sheet peeking up from the bottom. Skip mounting it at all until the
   // first time it's actually opened.
   const [hasOpened, setHasOpened] = useState(!!props?.show);
+  const { colors } = useTheme();
 
   const snapPoints = useMemo(
     () =>
@@ -165,8 +166,16 @@ export const Index = () => {
         enablePanDownToClose
         onClose={handleClose}
         backdropComponent={renderBackdrop}
+        // A subtle grab handle signals the sheet can be swiped down.
         handleIndicatorStyle={{
-          display: "none",
+          width: 36,
+          height: 4,
+          backgroundColor: colors.outline,
+        }}
+        backgroundStyle={{
+          backgroundColor: colors.surface,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
         }}
       >
         <BottomSheetScrollView>
@@ -191,7 +200,8 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 18,
     gap: 12,
-    backgroundColor: "white",
+    // The sheet's backgroundStyle supplies the themed surface colour.
+    backgroundColor: "transparent",
   },
   contentWrap: {
     gap: 8,

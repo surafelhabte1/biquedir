@@ -8,6 +8,8 @@
 export {
   assertTenantId,
   setTenantContext,
+  setAuthUserContext,
+  setResolvedTenantContext,
 } from "./tenant-context/index.ts";
 
 export {

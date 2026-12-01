@@ -7,12 +7,15 @@ import {
 export const Index = ({
   children,
   hitSlop,
+  activeOpacity = 0.7,
   ...props
 }: TouchableOpacityProps & {
   children?: ReactNode;
 }) => {
   return (
+    // A gentler press fade than React Native's default 0.2.
     <MainTouchableOpacity
+      activeOpacity={activeOpacity}
       hitSlop={
         hitSlop ?? {
           top: 10,

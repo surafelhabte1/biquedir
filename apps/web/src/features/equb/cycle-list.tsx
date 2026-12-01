@@ -12,6 +12,8 @@ export function CycleList({
   tabHref,
   cycleHref,
   historyOnly = false,
+  offerActiveCycleLink = false,
+  hideCycleId,
 }: {
   cycles: EqubCycle[];
   selectedTab?: "active" | "finished";
@@ -19,14 +21,27 @@ export function CycleList({
   cycleHref: (cycle: EqubCycle) => string;
   /** History view: finished cycles only, read-only, with no tabs. */
   historyOnly?: boolean;
+  /**
+   * Show the "an EQUB is currently active — open it" banner. Only useful when the
+   * operator is reviewing a finished cycle and needs a way back to the live one; it
+   * stays hidden while they are already working inside the active EQUB.
+   */
+  offerActiveCycleLink?: boolean;
+  /**
+   * The cycle already in context (the workspace's current cycle). It is kept out of the
+   * history cards so the one you are viewing is not also listed back at you.
+   */
+  hideCycleId?: string;
 }) { const t = useT();
   const [search, setSearch] = useState("");
   const tab = historyOnly ? "finished" : selectedTab;
-  const visibleCycles = cycles.filter(cycle => cycleListGroup(cycle.lifecycleStatus) === tab);
+  const visibleCycles = cycles.filter(cycle => cycleListGroup(cycle.lifecycleStatus) === tab && cycle.equbCycleId !== hideCycleId);
   const query = search.trim().toLocaleLowerCase();
   const matchingCycles = visibleCycles.filter(cycle => !query || equbCycleDate(cycle.createdAt).toLocaleLowerCase().includes(query));
-  // History shows finished cycles only; a running cycle is offered as a single link to it.
-  const activeCycle = historyOnly ? cycles.find(cycle => cycleListGroup(cycle.lifecycleStatus) === "active") : undefined;
+  // History shows finished cycles only; a running cycle is offered as a single link back to
+  // it, but only when the operator arrived here from a finished cycle — not while they are
+  // already in the active EQUB, where the invitation would just point back at itself.
+  const activeCycle = historyOnly && offerActiveCycleLink ? cycles.find(cycle => cycleListGroup(cycle.lifecycleStatus) === "active") : undefined;
 
   return <div className="ui-stack">
     {activeCycle && (

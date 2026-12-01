@@ -1,0 +1,123 @@
+import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
+import { router, type Href } from "expo-router";
+import { useState } from "react";
+import { View } from "react-native";
+import { formatStatus, WorkspaceMessage } from "../workspace-shared";
+import { useParticipants } from "./members-data";
+import {
+  memberStatusOptions,
+  payoutStatusOptions,
+  positionsLabel,
+  savingLabel,
+  type EqubCycle,
+  type EqubParticipation,
+  type MembersScope,
+} from "./types";
+
+// One filter control holds both the member and the payout status, so payout
+// options carry a prefix that is split back out for the request.
+const PAYOUT_PREFIX = "PAYOUT:";
+const filterOptions = [
+  ...memberStatusOptions,
+  ...payoutStatusOptions.map((option) => ({
+    value: `${PAYOUT_PREFIX}${option.value}`,
+    label: `Payout: ${option.label}`,
+  })),
+];
+
+function toQueryFilter(filterValue: string) {
+  if (filterValue.startsWith(PAYOUT_PREFIX)) {
+    return { status: "ALL", payoutStatus: filterValue.slice(PAYOUT_PREFIX.length) };
+  }
+  return { status: filterValue || "ALL", payoutStatus: "ALL" };
+}
+
+export function MembersListScreen({
+  scope,
+  cycle,
+  canRead,
+  canReadPersons,
+}: {
+  scope: MembersScope;
+  cycle: EqubCycle;
+  canRead: boolean;
+  canReadPersons: boolean;
+}) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const query = useParticipants(
+    scope,
+    { page, pageSize, search, ...toQueryFilter(filter) },
+    canRead,
+  );
+
+  if (!canRead) {
+    return (
+      <WorkspaceMessage
+        title="Member access unavailable"
+        description="You do not have permission to view Equb members."
+      />
+    );
+  }
+
+  const restricted = canReadPersons ? "Name unavailable" : "Restricted";
+  const items = (query.data?.items ?? []).map((member: EqubParticipation) => ({
+    id: member.cycleParticipationId,
+    name: member.personName ?? restricted,
+    details: [
+      `Position ${positionsLabel(member)}`,
+      member.phone,
+      `${savingLabel(member, cycle)} / round`,
+      member.role && member.role !== "Member" ? member.role : undefined,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    status: formatStatus(member.currentStatus),
+    onPress: () => router.push(`/equb/member/${member.cycleParticipationId}` as Href),
+  }));
+
+  return (
+    <View style={{ flex: 1 }}>
+      <SearchableFilterListScreen
+        items={items}
+        totalCount={query.data?.totalItems ?? 0}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next);
+          setPage(1);
+        }}
+        loading={query.isLoading}
+        error={query.error && !query.data ? "We could not load Equb members." : undefined}
+        onRetry={() => void query.refetch()}
+        onSearch={(nextSearch, nextFilter) => {
+          setSearch(nextSearch);
+          setFilter(nextFilter);
+          setPage(1);
+        }}
+        // The server already searched and filtered this page.
+        searchTextForItem={() => search}
+        matchesFilter={() => true}
+        defaultPageSize={10}
+        title="Members"
+        itemLabel="members"
+        pageSizeLabel="Members per page"
+        searchPlaceholder="Search name, phone, or position"
+        searchAccessibilityLabel="Search Equb members"
+        clearSearchAccessibilityLabel="Clear member search"
+        filterLabel="Status"
+        filterOptions={filterOptions}
+        emptyTitle="No members yet"
+        emptyMessage={
+          cycle.lifecycleStatus === "READY"
+            ? "Add a member and assign one or more positions in this cycle."
+            : "No positions have been enrolled in this cycle."
+        }
+        noResultsMessage="No members match these filters."
+      />
+    </View>
+  );
+}

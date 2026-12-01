@@ -108,7 +108,15 @@ export class EqubWorkspaceService {
           JOIN equb.saving_penalty penalty ON penalty.obligation_identity_id = a.obligation_identity_id AND penalty.tenant_id = a.tenant_id
           JOIN equb.cycle c ON c.equb_cycle_id = penalty.equb_cycle_id AND c.tenant_id = penalty.tenant_id
           WHERE a.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
-            AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+            AND penalty.status <> 'WAIVED' AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+          UNION ALL
+          SELECT 'INCOME'::text, a.allocated_amount, p.paid_at
+          FROM finance.payment_allocation a
+          JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = a.tenant_id
+          JOIN equb.additional_contribution ac ON ac.obligation_identity_id = a.obligation_identity_id AND ac.tenant_id = a.tenant_id
+          JOIN equb.cycle c ON c.equb_cycle_id = ac.equb_cycle_id AND c.tenant_id = ac.tenant_id
+          WHERE a.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
+            AND ac.status <> 'VOID' AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
           UNION ALL
           SELECT 'EXPENSE'::text, e.amount, e.incurred_at
           FROM equb.cycle_expense e
@@ -817,9 +825,9 @@ export class EqubWorkspaceService {
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
             WITH payout_rows AS (
-              SELECT a.payout_authorization_id, a.authorized_amount AS amount, a.status,
-                COALESCE(bool_or(f.fulfilled_at IS NOT NULL), false) AS fulfilled,
-                COALESCE(sum(f.fulfilled_amount) FILTER (WHERE f.fulfilled_at IS NOT NULL), 0) AS fulfilled_amount
+              SELECT a.authorized_amount, a.status,
+                COALESCE(bool_or(f.status NOT IN ('VOID','REVERSED','CANCELLED')), false) AS fulfilled,
+                COALESCE(sum(f.fulfilled_amount) FILTER (WHERE f.status NOT IN ('VOID','REVERSED','CANCELLED')), 0) AS fulfilled_amount
               FROM equb.payout_authorization a
               LEFT JOIN equb.payout_fulfillment f
                 ON f.payout_authorization_id = a.payout_authorization_id AND f.tenant_id = a.tenant_id
@@ -829,7 +837,7 @@ export class EqubWorkspaceService {
             SELECT
               count(*) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED'))::int AS "authorizedCount",
               count(*) FILTER (WHERE fulfilled)::int AS "fulfilledCount",
-              COALESCE(sum(amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
+              COALESCE(sum(authorized_amount) FILTER (WHERE status IN ('AUTHORIZED','FULFILLED')),0)::text AS "authorizedAmount",
               COALESCE(sum(fulfilled_amount),0)::text AS "fulfilledAmount"
             FROM payout_rows`,
           tx.$queryRaw<Array<{ total: number; awaitingSignature: number; finished: number }>>`
@@ -839,24 +847,31 @@ export class EqubWorkspaceService {
               WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
                 AND current_status = 'ACTIVE'
             ), payout_rounds AS (
-              SELECT p.period, p.status,
-                count(ps.payout_signature_id) FILTER (WHERE ps.signatory_user_id IS NOT NULL)::int AS assigned_signatures,
-                count(ps.payout_signature_id) FILTER (WHERE ps.signatory_user_id IS NOT NULL AND ps.signed_at IS NOT NULL)::int AS signed_signatures
-              FROM equb.payout p
-              LEFT JOIN equb.payout_signature ps
-                ON ps.tenant_id = p.tenant_id AND ps.payout_id = p.payout_id
-              WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
-                AND p.period <= (SELECT total FROM round_limit)
-              GROUP BY p.period, p.status
+              SELECT ta.turn_no,
+                bool_or(
+                  a.status = 'FULFILLED'
+                  OR COALESCE(f.fulfilled_amount, 0) >= a.authorized_amount
+                ) AS finished,
+                bool_or(a.status = 'AUTHORIZED') AS awaiting_signature
+              FROM equb.turn_assignment ta
+              LEFT JOIN equb.payout_authorization a
+                ON a.tenant_id = ta.tenant_id AND a.equb_turn_assignment_id = ta.equb_turn_assignment_id
+              LEFT JOIN LATERAL (
+                SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (
+                  WHERE pf.status NOT IN ('VOID','REVERSED','CANCELLED')
+                ), 0) AS fulfilled_amount
+                FROM equb.payout_fulfillment pf
+                WHERE pf.tenant_id = a.tenant_id
+                  AND pf.payout_authorization_id = a.payout_authorization_id
+              ) f ON true
+              WHERE ta.tenant_id = ${tenant}::uuid AND ta.equb_cycle_id = ${cycleId}::uuid
+                AND ta.status = 'ACTIVE' AND ta.turn_no <= (SELECT total FROM round_limit)
+              GROUP BY ta.turn_no
             )
             SELECT rl.total,
-              count(*) FILTER (WHERE rounds.status = 'FULFILLED')::int AS finished,
+              count(*) FILTER (WHERE rounds.finished)::int AS finished,
               count(*) FILTER (
-                WHERE rounds.status NOT IN ('FULFILLED', 'REJECTED', 'VOID', 'CANCELLED', 'REVERSED')
-                  AND (
-                    rounds.assigned_signatures > rounds.signed_signatures
-                    OR (rounds.status = 'AUTHORIZED' AND rounds.assigned_signatures = 0)
-                  )
+                WHERE rounds.awaiting_signature AND NOT rounds.finished
               )::int AS "awaitingSignature"
             FROM round_limit rl
             LEFT JOIN payout_rounds rounds ON true
@@ -866,10 +881,46 @@ export class EqubWorkspaceService {
             FROM equb.cycle_expense
             WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid AND status = 'RECORDED'
               AND category <> ${MEMBER_DISTRIBUTION_CATEGORY}`,
+          // Income includes manually recorded entries, collected additional savings, and paid
+          // penalties, matching the cycle Income page and reconciliation fund.
           tx.$queryRaw<Array<{ count: number; amount: string }>>`
-            SELECT count(*)::int AS count, COALESCE(sum(amount),0)::text AS amount
-            FROM equb.cycle_income
-            WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid`,
+            SELECT
+              ((SELECT count(*) FROM equb.cycle_income
+                  WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid)
+                + (SELECT count(*) FROM equb.additional_contribution ac
+                  JOIN finance.payment_allocation a ON a.tenant_id = ac.tenant_id AND a.obligation_identity_id = ac.obligation_identity_id
+                  JOIN finance.payment p ON p.tenant_id = a.tenant_id AND p.payment_id = a.payment_id
+                  WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
+                    AND ac.status <> 'VOID' AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED'))
+                + (SELECT count(*) FROM equb.saving_penalty sp
+                  JOIN finance.payment_allocation a ON a.tenant_id = sp.tenant_id AND a.obligation_identity_id = sp.obligation_identity_id
+                  JOIN finance.payment p ON p.tenant_id = a.tenant_id AND p.payment_id = a.payment_id
+                  WHERE sp.tenant_id = ${tenant}::uuid AND sp.equb_cycle_id = ${cycleId}::uuid
+                    AND sp.status <> 'WAIVED' AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')))::int AS count,
+              (
+                COALESCE((SELECT sum(amount) FROM equb.cycle_income
+                  WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid), 0)
+                + COALESCE((
+                  SELECT sum(LEAST(collected, amount)) FROM (
+                    SELECT ac.amount,
+                      COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
+                    FROM equb.additional_contribution ac
+                    LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = ac.obligation_identity_id AND a.tenant_id = ac.tenant_id
+                    LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = ac.tenant_id
+                    WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid AND ac.status <> 'VOID'
+                    GROUP BY ac.additional_contribution_id, ac.amount
+                  ) add_sum), 0)
+                + COALESCE((
+                  SELECT sum(LEAST(collected, amount)) FROM (
+                    SELECT sp.amount,
+                      COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
+                    FROM equb.saving_penalty sp
+                    LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = sp.obligation_identity_id AND a.tenant_id = sp.tenant_id
+                    LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = sp.tenant_id
+                    WHERE sp.tenant_id = ${tenant}::uuid AND sp.equb_cycle_id = ${cycleId}::uuid AND sp.status <> 'WAIVED'
+                    GROUP BY sp.saving_penalty_id, sp.amount
+                  ) penalty_sum), 0)
+              )::text AS amount`,
           tx.equbCycleReconciliation.findFirst({
             where: { tenantId: tenant, equbCycleId: cycleId },
             orderBy: { createdAt: "desc" },
@@ -923,7 +974,7 @@ export class EqubWorkspaceService {
       tx.$queryRaw<Array<{ count: number }>>`
         SELECT count(DISTINCT p.period)::int AS count
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
           AND p.status NOT IN ('REVERSED','CANCELLED','VOID')`,
       tx.$queryRaw<Array<{ outstanding: string }>>`
@@ -1000,7 +1051,7 @@ export class EqubWorkspaceService {
    * and operating expenses are reported separately as supporting figures.
    */
   private async financialTotals(tx: TenantTransaction, tenant: string, cycleId: string) {
-    const [contrib, payout, returned, expense, income] = await Promise.all([
+    const [contrib, payout, returned, expense, income, additional, penaltyIncome] = await Promise.all([
       tx.$queryRaw<Array<{ collected: string }>>`
         WITH obligations AS (
           SELECT s.amount,
@@ -1017,7 +1068,7 @@ export class EqubWorkspaceService {
       tx.$queryRaw<Array<{ fulfilled: string }>>`
         SELECT COALESCE(sum(f.amount), 0)::text AS fulfilled
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid`,
       tx.$queryRaw<Array<{ returned: string }>>`
         SELECT COALESCE(sum(amount), 0)::text AS returned
@@ -1033,13 +1084,43 @@ export class EqubWorkspaceService {
         SELECT COALESCE(sum(amount),0)::text AS amount
         FROM equb.cycle_income
         WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid`,
+      // Collected additional expense is cycle income (the "running costs" fund), capped per
+      // obligation like the saving so an overpayment can never inflate it.
+      tx.$queryRaw<Array<{ collected: string }>>`
+        WITH additional AS (
+          SELECT ac.amount,
+            COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
+          FROM equb.additional_contribution ac
+          LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = ac.obligation_identity_id AND a.tenant_id = ac.tenant_id
+          LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = ac.tenant_id
+          WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
+            AND ac.status <> 'VOID'
+          GROUP BY ac.additional_contribution_id, ac.amount
+        )
+        SELECT COALESCE(sum(LEAST(collected, amount)),0)::text AS collected FROM additional`,
+      tx.$queryRaw<Array<{ collected: string }>>`
+        WITH penalties AS (
+          SELECT sp.amount,
+            COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
+          FROM equb.saving_penalty sp
+          LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = sp.obligation_identity_id AND a.tenant_id = sp.tenant_id
+          LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = sp.tenant_id
+          WHERE sp.tenant_id = ${tenant}::uuid AND sp.equb_cycle_id = ${cycleId}::uuid AND sp.status <> 'WAIVED'
+          GROUP BY sp.saving_penalty_id, sp.amount
+        )
+        SELECT COALESCE(sum(LEAST(collected, amount)),0)::text AS collected FROM penalties`,
     ]);
     const collectedContributions = contrib[0]?.collected ?? "0";
     const payoutsFulfilled = payout[0]?.fulfilled ?? "0";
     const returnedToLeavingMembers = returned[0]?.returned ?? "0";
     const expenses = expense[0]?.expenses ?? "0";
     const distributed = expense[0]?.distributed ?? "0";
-    const incomeAmount = income[0]?.amount ?? "0";
+    // Fund income includes manually recorded income, additional savings, and paid penalties.
+    const incomeAmount = (
+      Number(income[0]?.amount ?? 0)
+      + Number(additional[0]?.collected ?? 0)
+      + Number(penaltyIncome[0]?.collected ?? 0)
+    ).toFixed(2);
     const expectedTotal = Number(collectedContributions).toFixed(2);
     const recordedTotal = (Number(payoutsFulfilled) + Number(returnedToLeavingMembers)).toFixed(2);
     const discrepancyAmount = (Number(expectedTotal) - Number(recordedTotal)).toFixed(2);
@@ -1098,7 +1179,7 @@ export class EqubWorkspaceService {
       LEFT JOIN LATERAL (
         SELECT COALESCE(sum(f.amount), 0) AS amount
         FROM equb.payout p
-        JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+        JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
         WHERE p.tenant_id = cp.tenant_id AND p.equb_cycle_id = cp.equb_cycle_id
           AND p.winner_position = cp.participation_no
       ) ret ON true
@@ -1609,26 +1690,27 @@ export class EqubWorkspaceService {
       ) contributions ON true
       LEFT JOIN LATERAL (
         SELECT CASE
-          WHEN count(pa.authorization_id) = 0 THEN CASE WHEN EXISTS (
-            SELECT 1 FROM equb.turn_assignment ta WHERE ta.tenant_id = cp.tenant_id
-              AND ta.equb_cycle_id = cp.equb_cycle_id AND ta.cycle_participation_id = cp.cycle_participation_id
-              AND ta.status = 'ACTIVE'
-          ) THEN 'ORDER_ASSIGNED' ELSE 'NOT_SCHEDULED' END
-          WHEN sum(COALESCE(fulfillment.amount, 0)) >= sum(p.amount) THEN 'PAID'
+          WHEN count(ta.equb_turn_assignment_id) = 0 THEN 'NOT_SCHEDULED'
+          WHEN count(pa.payout_authorization_id) = 0 THEN 'ORDER_ASSIGNED'
+          WHEN bool_or(pa.status = 'FULFILLED')
+            OR sum(COALESCE(fulfillment.amount, 0)) >= sum(pa.authorized_amount) THEN 'PAID'
           WHEN sum(COALESCE(fulfillment.amount, 0)) > 0 THEN 'PARTIALLY_PAID'
           ELSE 'AUTHORIZED'
         END AS status
         FROM equb.turn_assignment ta
-        JOIN equb.payout p ON p.equb_cycle_id = ta.equb_cycle_id AND p.period = ta.turn_no
-        LEFT JOIN equb.payout_authorization pa ON pa.payout_id = p.payout_id AND pa.tenant_id = p.tenant_id
+        LEFT JOIN equb.payout_authorization pa
+          ON pa.tenant_id = ta.tenant_id AND pa.equb_turn_assignment_id = ta.equb_turn_assignment_id
         LEFT JOIN LATERAL (
-          SELECT CASE WHEN pf.fulfilled THEN p.amount ELSE 0 END AS amount
-          FROM equb.payout_fulfillment pf WHERE pf.tenant_id = p.tenant_id AND pf.payout_id = p.payout_id
+          SELECT COALESCE(sum(pf.fulfilled_amount) FILTER (
+            WHERE pf.status NOT IN ('VOID','REVERSED','CANCELLED')
+          ), 0) AS amount
+          FROM equb.payout_fulfillment pf
+          WHERE pf.tenant_id = pa.tenant_id
+            AND pf.payout_authorization_id = pa.payout_authorization_id
         ) fulfillment ON true
         WHERE ta.tenant_id = cp.tenant_id AND ta.equb_cycle_id = cp.equb_cycle_id
           AND ta.cycle_participation_id = cp.cycle_participation_id
           AND ta.status = 'ACTIVE'
-          AND p.status NOT IN ('REVERSED','CANCELLED','VOID')
       ) payout ON true
       WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
         AND (${participationId ?? null}::uuid IS NULL OR cp.cycle_participation_id = ${participationId ?? null}::uuid)
@@ -1899,7 +1981,7 @@ export class EqubWorkspaceService {
           COALESCE((
             SELECT sum(f.amount)
             FROM equb.payout p
-            JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
+            JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id AND f.fulfilled
             WHERE p.tenant_id = ${tenant}::uuid AND p.equb_cycle_id = ${cycleId}::uuid
               AND p.winner_position IN (${Prisma.join(positions)})
           ), 0)::text AS received`;
@@ -2924,11 +3006,11 @@ export class EqubWorkspaceService {
           LEFT JOIN platform.user_account selector_user ON selector_user.user_id = CASE WHEN p.selected_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p.selected_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access selector_access ON selector_access.user_id = selector_user.user_id AND selector_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account selector_person ON selector_person.user_id = selector_access.user_id
-          LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_approval a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_user ON authorizer_user.user_id = CASE WHEN a.authorized_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN a.authorized_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access authorizer_access ON authorizer_access.user_id = authorizer_user.user_id AND authorizer_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_person ON authorizer_person.user_id = authorizer_access.user_id
-          LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_user ON fulfiller_user.user_id = CASE WHEN f.fulfilled_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN f.fulfilled_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access fulfiller_access ON fulfiller_access.user_id = fulfiller_user.user_id AND fulfiller_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_person ON fulfiller_person.user_id = fulfiller_access.user_id
@@ -3258,11 +3340,11 @@ export class EqubWorkspaceService {
           LEFT JOIN platform.user_account selector_user ON selector_user.user_id = CASE WHEN p.selected_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN p.selected_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access selector_access ON selector_access.user_id = selector_user.user_id AND selector_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account selector_person ON selector_person.user_id = selector_access.user_id
-          LEFT JOIN equb.payout_authorization a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_approval a ON a.payout_id = p.payout_id AND a.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_user ON authorizer_user.user_id = CASE WHEN a.authorized_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN a.authorized_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access authorizer_access ON authorizer_access.user_id = authorizer_user.user_id AND authorizer_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account authorizer_person ON authorizer_person.user_id = authorizer_access.user_id
-          LEFT JOIN equb.payout_fulfillment f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
+          LEFT JOIN equb.payout_disbursement f ON f.payout_id = p.payout_id AND f.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_user ON fulfiller_user.user_id = CASE WHEN f.fulfilled_by ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN f.fulfilled_by::uuid ELSE NULL END
           LEFT JOIN platform.tenant_access fulfiller_access ON fulfiller_access.user_id = fulfiller_user.user_id AND fulfiller_access.tenant_id = p.tenant_id
           LEFT JOIN platform.user_account fulfiller_person ON fulfiller_person.user_id = fulfiller_access.user_id
@@ -3475,31 +3557,73 @@ export class EqubWorkspaceService {
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       const currency = cycle.snapshot.rules.currency || "ETB";
       const rows = await tx.$queryRaw<Array<any>>`
-        SELECT
-          ci.cycle_income_id AS "cycleIncomeId",
-          ci.round_no AS "roundNo",
-          ci.source,
-          ci.income_name AS "incomeName",
-          ci.category,
-          ci.description,
-          ci.buyer_position AS "buyerPosition",
-          ci.amount::text AS amount,
-          ci.currency,
-          ci.received_at AS "receivedAt",
-          ci.created_at AS "createdAt",
-          COALESCE(u.login_identifier, 'System User') AS "recordedByName"
-        FROM equb.cycle_income ci
-        LEFT JOIN platform.user_account u ON u.user_id = ci.recorded_by_user_id
-        WHERE ci.tenant_id = ${tenant}::uuid AND ci.equb_cycle_id = ${cycleId}::uuid
-        ORDER BY COALESCE(ci.received_at, ci.created_at) DESC
-      `;
-      const totals = await tx.$queryRaw<Array<{ count: number; amount: string }>>`
-        SELECT count(*)::int AS count, COALESCE(sum(amount),0)::text AS amount
-        FROM equb.cycle_income
-        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+        WITH income_entries AS (
+          SELECT ci.cycle_income_id::text AS "cycleIncomeId",
+            ci.round_no AS "roundNo", ci.source,
+            ci.income_name AS "incomeName", ci.category, ci.description,
+            ci.buyer_position AS "buyerPosition", ci.amount::text AS amount,
+            ci.currency, ci.received_at AS "receivedAt", ci.created_at AS "createdAt",
+            COALESCE(u.login_identifier, 'System User') AS "recordedByName"
+          FROM equb.cycle_income ci
+          LEFT JOIN platform.user_account u ON u.user_id = ci.recorded_by_user_id
+          WHERE ci.tenant_id = ${tenant}::uuid AND ci.equb_cycle_id = ${cycleId}::uuid
+
+          UNION ALL
+
+          SELECT ('additional-' || pay.payment_id::text || '-' || ac.additional_contribution_id::text) AS "cycleIncomeId",
+            si.due_session_no AS "roundNo", 'ADDITIONAL_SAVING' AS source,
+            'Additional saving' AS "incomeName", 'Additional saving' AS category,
+            concat_ws(' ', 'Position ' || cp.participation_no::text,
+              NULLIF(concat_ws(' ', member.given_name, member.father_name, member.grandfather_name), '')) AS description,
+            NULL::integer AS "buyerPosition", allocation.allocated_amount::text AS amount,
+            pay.currency, pay.paid_at AS "receivedAt", pay.created_at AS "createdAt",
+            COALESCE(recorder.login_identifier, payer.login_identifier, 'System User') AS "recordedByName"
+          FROM equb.additional_contribution ac
+          JOIN equb.contribution_schedule_item si
+            ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
+          JOIN equb.cycle_participation cp
+            ON cp.tenant_id = ac.tenant_id AND cp.cycle_participation_id = ac.cycle_participation_id
+          JOIN platform.user_account member ON member.user_id = cp.user_id
+          JOIN finance.payment_allocation allocation
+            ON allocation.tenant_id = ac.tenant_id AND allocation.obligation_identity_id = ac.obligation_identity_id
+          JOIN finance.payment pay ON pay.tenant_id = allocation.tenant_id AND pay.payment_id = allocation.payment_id
+          LEFT JOIN platform.user_account recorder ON recorder.user_id = pay.recorded_by_user_id
+          LEFT JOIN platform.user_account payer ON payer.user_id = pay.payer_user_id
+          WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
+            AND ac.status <> 'VOID' AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+
+          UNION ALL
+
+          SELECT ('penalty-' || pay.payment_id::text || '-' || penalty.saving_penalty_id::text) AS "cycleIncomeId",
+            si.due_session_no AS "roundNo", 'PENALTY' AS source,
+            'Penalty' AS "incomeName", 'Penalty / Fine' AS category,
+            concat_ws(' ', 'Position ' || cp.participation_no::text,
+              NULLIF(concat_ws(' ', member.given_name, member.father_name, member.grandfather_name), '')) AS description,
+            NULL::integer AS "buyerPosition", allocation.allocated_amount::text AS amount,
+            pay.currency, pay.paid_at AS "receivedAt", pay.created_at AS "createdAt",
+            COALESCE(recorder.login_identifier, payer.login_identifier, 'System User') AS "recordedByName"
+          FROM equb.saving_penalty penalty
+          LEFT JOIN equb.contribution_schedule_item si
+            ON si.tenant_id = penalty.tenant_id AND si.equb_obligation_id = penalty.equb_obligation_id
+          JOIN equb.cycle_participation cp
+            ON cp.tenant_id = penalty.tenant_id AND cp.cycle_participation_id = penalty.cycle_participation_id
+          JOIN platform.user_account member ON member.user_id = cp.user_id
+          JOIN finance.payment_allocation allocation
+            ON allocation.tenant_id = penalty.tenant_id AND allocation.obligation_identity_id = penalty.obligation_identity_id
+          JOIN finance.payment pay ON pay.tenant_id = allocation.tenant_id AND pay.payment_id = allocation.payment_id
+          LEFT JOIN platform.user_account recorder ON recorder.user_id = pay.recorded_by_user_id
+          LEFT JOIN platform.user_account payer ON payer.user_id = pay.payer_user_id
+          WHERE penalty.tenant_id = ${tenant}::uuid AND penalty.equb_cycle_id = ${cycleId}::uuid
+            AND penalty.status <> 'WAIVED' AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+        )
+        SELECT entries.*,
+          count(*) OVER ()::int AS "totalCount",
+          COALESCE(sum(entries.amount::numeric) OVER (), 0)::text AS "totalAmount"
+        FROM income_entries entries
+        ORDER BY COALESCE(entries."receivedAt", entries."createdAt") DESC, entries."cycleIncomeId"
       `;
       return {
-        summary: { totalCount: totals[0]?.count ?? 0, totalAmount: totals[0]?.amount ?? "0", currency },
+        summary: { totalCount: rows[0]?.totalCount ?? 0, totalAmount: rows[0]?.totalAmount ?? "0", currency },
         income: rows.map(r => ({
           cycleIncomeId: r.cycleIncomeId,
           roundNo: r.roundNo,
@@ -3593,11 +3717,11 @@ export class EqubWorkspaceService {
         
         // Insert authorization record
         await tx.$executeRaw`
-          DELETE FROM equb.payout_authorization 
+          DELETE FROM equb.payout_approval 
           WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
         `;
         await tx.$executeRaw`
-          INSERT INTO equb.payout_authorization (
+          INSERT INTO equb.payout_approval (
             tenant_id, payout_id, authorized, authorized_by, authorized_at, notes
           ) VALUES (
             ${tenant}::uuid, ${payoutId}::uuid, ${data.approved}, ${actor}, NOW(), ${data.notes || null}
@@ -3669,11 +3793,11 @@ export class EqubWorkspaceService {
         
         // Insert fulfillment record
         await tx.$executeRaw`
-          DELETE FROM equb.payout_fulfillment 
+          DELETE FROM equb.payout_disbursement 
           WHERE tenant_id = ${tenant}::uuid AND payout_id = ${payoutId}::uuid
         `;
         await tx.$executeRaw`
-          INSERT INTO equb.payout_fulfillment (
+          INSERT INTO equb.payout_disbursement (
             tenant_id, payout_id, fulfilled, fulfilled_by, fulfilled_at, 
             payment_method, payment_reference, payment_evidence, notes
           ) VALUES (
@@ -3932,7 +4056,7 @@ export class EqubWorkspaceService {
             CONCAT_WS(' ', bp.given_name, bp.father_name) AS "buyer",
             tt.original_payout_amount::text AS "originalAmount",
             tt.sale_price::text AS "salePrice",
-            tt.discount_amount::text AS "discountAmount",
+            (tt.original_payout_amount - tt.sale_price)::text AS "discountAmount",
             tt.currency,
             tt.status,
             tt.requested_at AS "requestedAt",

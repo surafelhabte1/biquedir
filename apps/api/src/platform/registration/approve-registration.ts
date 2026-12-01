@@ -70,9 +70,14 @@ export async function approveRegistration(
     where: { registrationRequestId },
     data: { status: "APPROVED", reviewedAt: new Date(), reviewNotes: `Approved as ${tenantCode}.`, passwordHash: null },
   });
-  if (product === "EQUB") {
-    await tx.$queryRaw`SELECT set_config('app.equb_approval_request_id', ${registrationRequestId}, true)`;
-  }
+  // Signal the approval context before touching platform.user_account. Its RLS read policy allows
+  // reads while this flag is set, which is required for the INSERT ... RETURNING below (and the
+  // existing-account lookup) to see rows the secretary is not yet linked to. Set for both products
+  // here so EDIR is covered too (not only EQUB), ahead of the shared account create.
+  const approvalConfigKey = product === "EQUB"
+    ? "app.equb_approval_request_id"
+    : "app.edir_approval_request_id";
+  await tx.$queryRaw`SELECT set_config(${approvalConfigKey}, ${registrationRequestId}, true)`;
 
   // Find or create the secretary's platform account by phone.
   const existing = await tx.platformUserAccount.findFirst({

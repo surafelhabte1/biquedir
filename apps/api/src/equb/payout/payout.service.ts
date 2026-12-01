@@ -160,7 +160,7 @@ export class EqubPayoutService {
       ) collected ON true
       LEFT JOIN LATERAL (
         SELECT sum(COALESCE(pf.amount, 0)) AS total
-        FROM equb.payout_fulfillment pf
+        FROM equb.payout_disbursement pf
         WHERE pf.payout_id = pay.payout_id AND pf.tenant_id = pay.tenant_id AND pf.fulfilled
       ) paid ON true
       LEFT JOIN LATERAL (
@@ -301,7 +301,7 @@ export class EqubPayoutService {
             pf.payment_reference AS reference,
             pf.payment_evidence AS evidence,
             u.login_identifier AS "recordedBy"
-          FROM equb.payout_fulfillment pf
+          FROM equb.payout_disbursement pf
           LEFT JOIN platform.user_account u ON u.user_id::text = pf.fulfilled_by
           WHERE pf.payout_id = ${payoutId}::uuid AND pf.tenant_id = ${tenant}::uuid AND pf.fulfilled
           ORDER BY pf.fulfilled_at DESC`,
@@ -401,7 +401,7 @@ export class EqubPayoutService {
         throw new ConflictException(`That would pay more than the pot of ${pot.toString()}.`);
 
       await tx.$executeRaw`
-        INSERT INTO equb.payout_fulfillment (
+        INSERT INTO equb.payout_disbursement (
           tenant_id, payout_id, fulfilled, fulfilled_by, fulfilled_at,
           payment_method, payment_reference, payment_evidence, notes, amount
         ) VALUES (

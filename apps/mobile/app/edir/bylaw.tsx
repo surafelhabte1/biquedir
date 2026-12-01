@@ -1,4 +1,4 @@
-import { EdirDefaultPage } from "@/src/components/edir/default-page";
+import { BylawScreen } from "@/src/components/common/bylaw/bylaw-screen";
 import { EdirWorkspaceRoute } from "@/src/components/edir/edir-workspace";
 
 export default function EdirBylawRoute() {
@@ -7,10 +7,21 @@ export default function EdirBylawRoute() {
       selectedTab="bylaw"
       title="ByLaw"
       showBackIcon
-      renderContent={() => (
-        <EdirDefaultPage
-          title="ByLaw"
-          description="Your organization's bylaws will be available here."
+      renderContent={({ data, tenantId }) => (
+        <BylawScreen
+          scope={{
+            product: "edir",
+            tenantId,
+            workspaceId: data.workspace?.workspaceId ?? "",
+          }}
+          canRead={
+            Boolean(data.workspace?.workspaceId) &&
+            data.actions?.readBylaws === true
+          }
+          canManage={
+            Boolean(data.workspace?.workspaceId) &&
+            data.actions?.configure === true
+          }
         />
       )}
     />

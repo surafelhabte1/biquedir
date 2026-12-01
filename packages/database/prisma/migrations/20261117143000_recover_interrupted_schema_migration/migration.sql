@@ -1,6 +1,67 @@
 -- Completes the non-transactional portion of 20261117142350 after a failed partial apply.
 -- Each operation is guarded so it can run against databases with a partially applied FK set.
 BEGIN;
+
+-- Reshape equb.payout_authorization / equb.payout_fulfillment back to the turn-assignment shape
+-- that schema.prisma and the API (equb/workspace/workspace.service.ts) use: payout_authorization
+-- keyed by payout_authorization_id with equb_cycle_id / cycle_participation_id / equb_turn_assignment_id
+-- / approver_user_id / authorized_amount, and payout_fulfillment keyed by payout_fulfillment_id with
+-- payout_authorization_id / fulfilled_amount. Migration 20261103170000 had created a payout-centric
+-- shape (authorization_id / payout_id), and the migration that reshaped them back (20261117142350)
+-- was removed, so a clean replay would otherwise leave columns the current code reads missing. The
+-- payout-centric flow keeps its own tables (payout_approval / payout_disbursement, added by
+-- 20261120160000). Guarded on the old shape so this only runs when the reshape has not happened yet,
+-- and the FK re-adds below then apply because the baseline columns now exist.
+DO $reshape$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'equb' AND table_name = 'payout_authorization' AND column_name = 'authorization_id') THEN
+    DROP TABLE IF EXISTS "equb"."payout_fulfillment" CASCADE;
+    DROP TABLE IF EXISTS "equb"."payout_authorization" CASCADE;
+
+    CREATE TABLE "equb"."payout_authorization" (
+      "payout_authorization_id" UUID NOT NULL DEFAULT gen_random_uuid(),
+      "tenant_id" UUID NOT NULL,
+      "equb_cycle_id" UUID NOT NULL,
+      "cycle_participation_id" UUID NOT NULL,
+      "equb_turn_assignment_id" UUID NOT NULL,
+      "authorized_amount" DECIMAL(19,4) NOT NULL CHECK ("authorized_amount" >= 0),
+      "currency" CHAR(3) NOT NULL DEFAULT 'ETB',
+      "approver_user_id" UUID NOT NULL,
+      "authorized_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+      "status" TEXT NOT NULL,
+      CONSTRAINT "payout_authorization_pkey" PRIMARY KEY ("payout_authorization_id")
+    );
+    ALTER TABLE "equb"."payout_authorization" ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE "equb"."payout_authorization" FORCE ROW LEVEL SECURITY;
+    CREATE POLICY "tenant_isolation" ON "equb"."payout_authorization"
+      USING ("tenant_id" = app.current_tenant_id())
+      WITH CHECK ("tenant_id" = app.current_tenant_id());
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "equb"."payout_authorization" TO biquedir_app;
+
+    CREATE TABLE "equb"."payout_fulfillment" (
+      "payout_fulfillment_id" UUID NOT NULL DEFAULT gen_random_uuid(),
+      "tenant_id" UUID NOT NULL,
+      "payout_authorization_id" UUID NOT NULL,
+      "fulfilled_amount" DECIMAL(19,4) NOT NULL CHECK ("fulfilled_amount" >= 0),
+      "currency" CHAR(3) NOT NULL DEFAULT 'ETB',
+      "fulfillment_method" TEXT,
+      "external_reference" TEXT,
+      "fulfilled_at" TIMESTAMPTZ(6),
+      "status" TEXT NOT NULL,
+      "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+      CONSTRAINT "payout_fulfillment_pkey" PRIMARY KEY ("payout_fulfillment_id")
+    );
+    ALTER TABLE "equb"."payout_fulfillment" ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE "equb"."payout_fulfillment" FORCE ROW LEVEL SECURITY;
+    CREATE POLICY "tenant_isolation" ON "equb"."payout_fulfillment"
+      USING ("tenant_id" = app.current_tenant_id())
+      WITH CHECK ("tenant_id" = app.current_tenant_id());
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "equb"."payout_fulfillment" TO biquedir_app;
+  END IF;
+END
+$reshape$;
+
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'collection_reference_edir_meeting_id_fkey' AND conrelid = to_regclass('finance.collection_reference')) THEN ALTER TABLE "finance"."collection_reference" ADD CONSTRAINT "collection_reference_edir_meeting_id_fkey" FOREIGN KEY ("edir_meeting_id") REFERENCES "edir"."meeting"("edir_meeting_id") ON DELETE SET NULL ON UPDATE CASCADE; END IF; END $recovery$;
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bylaw_document_tenant_id_fkey' AND conrelid = to_regclass('platform.bylaw_document')) THEN ALTER TABLE "platform"."bylaw_document" ADD CONSTRAINT "bylaw_document_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "platform"."tenant"("tenant_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bylaw_document_created_by_user_id_fkey' AND conrelid = to_regclass('platform.bylaw_document')) THEN ALTER TABLE "platform"."bylaw_document" ADD CONSTRAINT "bylaw_document_created_by_user_id_fkey" FOREIGN KEY ("created_by_user_id") REFERENCES "platform"."user_account"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
@@ -169,12 +230,12 @@ DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'turn_assignment_selection_result_id_fkey' AND conrelid = to_regclass('equb.turn_assignment')) THEN ALTER TABLE "equb"."turn_assignment" ADD CONSTRAINT "turn_assignment_selection_result_id_fkey" FOREIGN KEY ("selection_result_id") REFERENCES "equb"."selection_result"("selection_result_id") ON DELETE SET NULL ON UPDATE CASCADE; END IF; END $recovery$;
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'turn_assignment_supersedes_turn_assignment_id_fkey' AND conrelid = to_regclass('equb.turn_assignment')) THEN ALTER TABLE "equb"."turn_assignment" ADD CONSTRAINT "turn_assignment_supersedes_turn_assignment_id_fkey" FOREIGN KEY ("supersedes_turn_assignment_id") REFERENCES "equb"."turn_assignment"("equb_turn_assignment_id") ON DELETE SET NULL ON UPDATE CASCADE; END IF; END $recovery$;
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_tenant_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "platform"."tenant"("tenant_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
-DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_equb_cycle_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_equb_cycle_id_fkey" FOREIGN KEY ("equb_cycle_id") REFERENCES "equb"."cycle"("equb_cycle_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
-DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_cycle_participation_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_cycle_participation_id_fkey" FOREIGN KEY ("cycle_participation_id") REFERENCES "equb"."cycle_participation"("cycle_participation_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
-DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_equb_turn_assignment_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_equb_turn_assignment_id_fkey" FOREIGN KEY ("equb_turn_assignment_id") REFERENCES "equb"."turn_assignment"("equb_turn_assignment_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
-DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_approver_user_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_approver_user_id_fkey" FOREIGN KEY ("approver_user_id") REFERENCES "platform"."user_account"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
+DO $recovery$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'equb' AND table_name = 'payout_authorization' AND column_name = 'equb_cycle_id') AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_equb_cycle_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_equb_cycle_id_fkey" FOREIGN KEY ("equb_cycle_id") REFERENCES "equb"."cycle"("equb_cycle_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
+DO $recovery$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'equb' AND table_name = 'payout_authorization' AND column_name = 'cycle_participation_id') AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_cycle_participation_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_cycle_participation_id_fkey" FOREIGN KEY ("cycle_participation_id") REFERENCES "equb"."cycle_participation"("cycle_participation_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
+DO $recovery$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'equb' AND table_name = 'payout_authorization' AND column_name = 'equb_turn_assignment_id') AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_equb_turn_assignment_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_equb_turn_assignment_id_fkey" FOREIGN KEY ("equb_turn_assignment_id") REFERENCES "equb"."turn_assignment"("equb_turn_assignment_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
+DO $recovery$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'equb' AND table_name = 'payout_authorization' AND column_name = 'approver_user_id') AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_authorization_approver_user_id_fkey' AND conrelid = to_regclass('equb.payout_authorization')) THEN ALTER TABLE "equb"."payout_authorization" ADD CONSTRAINT "payout_authorization_approver_user_id_fkey" FOREIGN KEY ("approver_user_id") REFERENCES "platform"."user_account"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_fulfillment_tenant_id_fkey' AND conrelid = to_regclass('equb.payout_fulfillment')) THEN ALTER TABLE "equb"."payout_fulfillment" ADD CONSTRAINT "payout_fulfillment_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "platform"."tenant"("tenant_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
-DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_fulfillment_payout_authorization_id_fkey' AND conrelid = to_regclass('equb.payout_fulfillment')) THEN ALTER TABLE "equb"."payout_fulfillment" ADD CONSTRAINT "payout_fulfillment_payout_authorization_id_fkey" FOREIGN KEY ("payout_authorization_id") REFERENCES "equb"."payout_authorization"("payout_authorization_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
+DO $recovery$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'equb' AND table_name = 'payout_fulfillment' AND column_name = 'payout_authorization_id') AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payout_fulfillment_payout_authorization_id_fkey' AND conrelid = to_regclass('equb.payout_fulfillment')) THEN ALTER TABLE "equb"."payout_fulfillment" ADD CONSTRAINT "payout_fulfillment_payout_authorization_id_fkey" FOREIGN KEY ("payout_authorization_id") REFERENCES "equb"."payout_authorization"("payout_authorization_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cycle_reconciliation_tenant_id_fkey' AND conrelid = to_regclass('equb.cycle_reconciliation')) THEN ALTER TABLE "equb"."cycle_reconciliation" ADD CONSTRAINT "cycle_reconciliation_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "platform"."tenant"("tenant_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cycle_reconciliation_equb_cycle_id_fkey' AND conrelid = to_regclass('equb.cycle_reconciliation')) THEN ALTER TABLE "equb"."cycle_reconciliation" ADD CONSTRAINT "cycle_reconciliation_equb_cycle_id_fkey" FOREIGN KEY ("equb_cycle_id") REFERENCES "equb"."cycle"("equb_cycle_id") ON DELETE RESTRICT ON UPDATE CASCADE; END IF; END $recovery$;
 DO $recovery$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cycle_reconciliation_closed_by_user_id_fkey' AND conrelid = to_regclass('equb.cycle_reconciliation')) THEN ALTER TABLE "equb"."cycle_reconciliation" ADD CONSTRAINT "cycle_reconciliation_closed_by_user_id_fkey" FOREIGN KEY ("closed_by_user_id") REFERENCES "platform"."user_account"("user_id") ON DELETE SET NULL ON UPDATE CASCADE; END IF; END $recovery$;

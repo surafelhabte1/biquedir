@@ -32,12 +32,23 @@ function formatDate(dateString?: string | null, locale: "en" | "am" = "en") {
 
 const INCOME_CATEGORIES = [
   "Round sale",
+  "Additional saving",
   "Penalty / Fine",
   "Interest earned",
   "Donation",
   "Registration fee",
   "Miscellaneous / Other",
 ];
+const RECORDABLE_INCOME_CATEGORIES = INCOME_CATEGORIES.filter(category =>
+  category !== "Additional saving" && category !== "Penalty / Fine",
+);
+
+function sourceLabel(source: string) {
+  if (source === "ROUND_SALE") return "Round sale";
+  if (source === "ADDITIONAL_SAVING") return "Additional saving";
+  if (source === "PENALTY") return "Penalty";
+  return "Recorded income";
+}
 
 interface CycleIncomeProps {
   tenantId: string;
@@ -149,7 +160,7 @@ export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: 
               <tr>
                 <th>{t("Income / Category")}</th>
                 <th>{t("Source")}</th>
-                <th>{t("Description")}</th>
+                <th>{t("Reason")}</th>
                 <th>{t("Amount")}</th>
                 <th>{t("Date")}</th>
                 <th>{t("Recorded by")}</th>
@@ -167,7 +178,7 @@ export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: 
                     </div>
                   </td>
                   <td>
-                    <span style={{ fontSize: "0.8125rem" }}>{item.source === "ROUND_SALE" ? t("Round sale") : t("Additional")}</span>
+                    <span style={{ fontSize: "0.8125rem" }}>{t(sourceLabel(item.source))}</span>
                   </td>
                   <td><span style={{ fontSize: "0.875rem" }}>{item.description || "-"}</span></td>
                   <td style={{ whiteSpace: "nowrap", fontWeight: 600 }}>{money(item.amount, item.currency || currency)}</td>
@@ -242,7 +253,7 @@ function RecordIncomeDialog({
           </Field>
           <Field id="income-category" label={t("Category")}>
             <Select id="income-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-              {INCOME_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {RECORDABLE_INCOME_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </Field>
         </div>

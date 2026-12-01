@@ -235,7 +235,7 @@ export function CycleExpenses({
             <thead>
               <tr>
                 <th>{t("Expense Name / Category")}</th>
-                <th>{t("Description")}</th>
+                <th>{t("Reason")}</th>
                 <th>{t("Amount")}</th>
                 <th>{t("Date")}</th>
                 <th>{t("Recorded by")}</th>

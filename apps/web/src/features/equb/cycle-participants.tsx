@@ -512,7 +512,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
             <Field id="register-holder-share" label={t("This member's share")} hint={t("A full saving is 1.00.")}>
               <Input
-                type="number" min={0.0001} max={1} step={0.01} value={holderShare} disabled={pending}
+                type="number" min={0.0001} max={1} step={0.0001} value={holderShare} disabled={pending}
                 onChange={e => setHolderShare(e.target.value)}
               />
             </Field>
@@ -523,7 +523,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                   {co.personName}
                 </span>
                 <Input
-                  type="number" min={0.0001} max={1} step={0.01} value={String(co.fraction)}
+                  type="number" min={0.0001} max={1} step={0.0001} value={String(co.fraction)}
                   disabled={pending} style={{ flex: "0 0 5.5rem", width: "5.5rem" }}
                   onChange={e => setShareHolders(prev => prev.map((c, j) => j === i ? { ...c, fraction: Number(e.target.value) } : c))}
                 />
@@ -539,7 +539,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               <Field id="enroll-share-holder-share" label={t("Their share")}
                 hint={`${fromParts(leftParts)} of this position is free.`}>
                 <Input
-                  type="number" min={0.0001} max={1} step={0.01} value={pendingCoShare} disabled={pending}
+                  type="number" min={0.0001} max={1} step={0.0001} value={pendingCoShare} disabled={pending}
                   onChange={e => setPendingCoShare(e.target.value)}
                 />
               </Field>
@@ -770,7 +770,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           return <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
             <Field id="edit-holder-share" label={t("This member's share")} hint={t("A full saving is 1.00.")}>
               <Input
-                name="savingAmount" type="number" min={0.01} max={1} step={0.01}
+                name="savingAmount" type="number" min={0.0001} max={1} step={0.0001}
                 value={holderShare} disabled={pending || !canEdit}
                 onChange={e => setHolderShare(e.target.value)}
               />
@@ -785,7 +785,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                     {co.personName}
                   </span>
                   <Input
-                    type="number" min={0.01} max={1} step={0.01} value={String(co.fraction)}
+                    type="number" min={0.0001} max={1} step={0.0001} value={String(co.fraction)}
                     disabled={pending || !canEdit}
                     style={{ flex: "0 0 5.5rem", width: "5.5rem" }}
                     onChange={e => setEditCoMembers(prev => prev.map((row, i) =>
@@ -807,7 +807,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               </Field>
               <Field id="share-holder-share" label={t("Their share")} hint={`${free.toFixed(2)} of this position is free.`}>
                 <Input
-                  type="number" min={0.01} max={1} step={0.01} value={pendingCoShare} disabled={pending}
+                  type="number" min={0.0001} max={1} step={0.0001} value={pendingCoShare} disabled={pending}
                   onChange={e => setPendingCoShare(e.target.value)} />
               </Field>
               <div className="ui-actions">

@@ -117,6 +117,7 @@ export interface EqubSavingPenalty {
   roundNo?: number | null;
   amount: string;
   paidAmount: string;
+  paidAt?: string | null;
   outstandingAmount: string;
   currency: string;
   reason: string;
@@ -184,6 +185,10 @@ export interface EqubCollectionCellDetail {
   outstandingAmount: string;
   penaltyAmount: string;
   penaltyOutstanding: string;
+  /** The additional expense charged with this round (its own obligation, paid alongside). */
+  additionalId?: string | null;
+  additionalAmount: string;
+  additionalOutstanding: string;
   totalOutstanding: string;
   currency: string;
   status: string;
@@ -211,7 +216,13 @@ export interface EqubRoundMemberRow {
   expectedAmount: string;
   paidAmount: string;
   outstandingAmount: string;
+  penaltyChargedAmount: string;
+  penaltyPaidAmount: string;
   penaltyOutstanding: string;
+  /** The additional expense ("additional saving") for this round, kept apart from the saving. */
+  additionalExpectedAmount: string;
+  additionalPaidAmount: string;
+  additionalOutstandingAmount: string;
   currency: string;
   paymentMethod?: string | null;
   status: string;
@@ -250,6 +261,8 @@ export interface EqubSavingPaymentAllocation {
 }
 export interface EqubSavingPayment {
   paymentId: string;
+  /** Portion of the receipt allocated to the round saving or its additional saving. */
+  source?: "SAVING" | "ADDITIONAL_SAVING";
   amount: string;
   currency: string;
   paymentMethod: string;

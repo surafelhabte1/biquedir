@@ -182,11 +182,46 @@ export class EqubSavingsService {
    * A position's amount is the base saving times its own fraction plus its
    * share holders' fractions, so a shared position still owes one full saving.
    */
+  /**
+   * The additional expense ("hospitality"/"Additional Expense" from setup) charged alongside a
+   * saving round. It is its own obligation so a member can pay it together with the saving, yet it
+   * stays out of the pot and the draw eligibility (which read only the saving schedule item) and is
+   * booked as cycle income. No charge is created when the cycle sets no additional amount.
+   */
+  private async createAdditionalCharge(
+    tx: TenantTransaction,
+    tenant: string,
+    cycleId: string,
+    cycleParticipationId: string,
+    equbObligationId: string,
+    rules: { hospitalityContribution?: string; currency: string },
+  ) {
+    if (!rules.hospitalityContribution) return;
+    const amount = new Prisma.Decimal(rules.hospitalityContribution);
+    if (amount.lessThanOrEqualTo(0)) return;
+    const identity = await tx.financeObligationIdentity.create({
+      data: { tenantId: tenant, domain: "EQUB", obligationType: "EQUB_ADDITIONAL", status: "ACTIVE" },
+      select: { obligationIdentityId: true },
+    });
+    await tx.equbAdditionalContribution.create({
+      data: {
+        obligationIdentityId: identity.obligationIdentityId,
+        tenantId: tenant,
+        equbCycleId: cycleId,
+        cycleParticipationId,
+        equbObligationId,
+        amount,
+        currency: rules.currency,
+        status: "OUTSTANDING",
+      },
+    });
+  }
+
   private async generateRounds(
     tx: TenantTransaction,
     tenant: string,
     cycleId: string,
-    rules: { contributionAmount: string; currency: string; frequencyCode: string; frequencyIntervalDays?: number },
+    rules: { contributionAmount: string; currency: string; frequencyCode: string; frequencyIntervalDays?: number; hospitalityContribution?: string },
     startsOn: Date | null,
   ) {
     const positions = await tx.$queryRaw<Array<{ cycleParticipationId: string; participationNo: number; weight: string }>>`
@@ -237,7 +272,7 @@ export class EqubSavingsService {
         data: { tenantId: tenant, domain: "EQUB", obligationType: "EQUB_SAVING", status: "ACTIVE" },
         select: { obligationIdentityId: true },
       });
-      await tx.equbContributionScheduleItem.create({
+      const scheduleItem = await tx.equbContributionScheduleItem.create({
         data: {
           obligationIdentityId: identity.obligationIdentityId,
           tenantId: tenant,
@@ -249,7 +284,9 @@ export class EqubSavingsService {
           currency: rules.currency,
           status: "PENDING",
         },
+        select: { equbObligationId: true },
       });
+      await this.createAdditionalCharge(tx, tenant, cycleId, position.cycleParticipationId, scheduleItem.equbObligationId, rules);
       created += 1;
     }
     return { created, round, roundCapacity };
@@ -305,14 +342,24 @@ export class EqubSavingsService {
           "A member has reported a payment for this round and it is still awaiting approval, so the round cannot be removed. Decide on that report first.",
         );
 
-      // Penalties hang off the round, so they go with it.
+      // Penalties and the additional charge hang off the round, so they go with it. Their own
+      // obligation identities are removed too, after the rows that reference them.
+      const additionals = await tx.equbAdditionalContribution.findMany({
+        where: { tenantId: tenant, equbObligationId: { in: obligationIds } },
+        select: { obligationIdentityId: true },
+      });
       await tx.equbSavingPenalty.deleteMany({
+        where: { tenantId: tenant, equbObligationId: { in: obligationIds } },
+      });
+      await tx.equbAdditionalContribution.deleteMany({
         where: { tenantId: tenant, equbObligationId: { in: obligationIds } },
       });
       await tx.equbContributionScheduleItem.deleteMany({
         where: { tenantId: tenant, equbCycleId: cycleId, dueSessionNo: round },
       });
-      await tx.financeObligationIdentity.deleteMany({ where: { obligationIdentityId: { in: identityIds } } });
+      await tx.financeObligationIdentity.deleteMany({
+        where: { obligationIdentityId: { in: [...identityIds, ...additionals.map((row) => row.obligationIdentityId)] } },
+      });
       await this.audit(tx, tenant, actor, cycleId, "EQUB_SAVING_ROUND_REMOVED", { round, removed: items.length });
       return { round, removed: items.length };
     });
@@ -322,7 +369,7 @@ export class EqubSavingsService {
     tx: TenantTransaction,
     tenant: string,
     cycleId: string,
-    rules: { contributionAmount: string; currency: string; frequencyCode: string; frequencyIntervalDays?: number },
+    rules: { contributionAmount: string; currency: string; frequencyCode: string; frequencyIntervalDays?: number; hospitalityContribution?: string },
     startsOn: Date | null,
     /** Fill gaps in rounds that are already open, without opening later ones. */
     openRoundsOnly = false,
@@ -396,7 +443,7 @@ export class EqubSavingsService {
           select: { obligationIdentityId: true },
         });
 
-        await tx.equbContributionScheduleItem.create({
+        const scheduleItem = await tx.equbContributionScheduleItem.create({
           data: {
             obligationIdentityId: identity.obligationIdentityId,
             tenantId: tenant,
@@ -408,7 +455,9 @@ export class EqubSavingsService {
             currency: rules.currency,
             status: "PENDING",
           },
+          select: { equbObligationId: true },
         });
+        await this.createAdditionalCharge(tx, tenant, cycleId, position.cycleParticipationId, scheduleItem.equbObligationId, rules);
       }
     }
   }
@@ -464,7 +513,9 @@ export class EqubSavingsService {
       const rows = await tx.$queryRaw<Array<{
         roundNo: number | null; dueDate: string | null; userId: string; personName: string | null;
         cycleParticipationId: string; participationNo: number; obligationId: string;
-        expectedAmount: string; paidAmount: string; penaltyOutstanding: string;
+        expectedAmount: string; paidAmount: string;
+        penaltyCharged: string; penaltyPaid: string;
+        additionalCharged: string; additionalPaid: string;
         paymentMethod: string | null; rawStatus: string; coMemberNames: string | null;
         hasPendingRequest: boolean;
       }>>`
@@ -477,7 +528,10 @@ export class EqubSavingsService {
           si.equb_obligation_id AS "obligationId",
           si.amount::text AS "expectedAmount",
           COALESCE(paid.total, 0)::text AS "paidAmount",
-          COALESCE(pen.outstanding, 0)::text AS "penaltyOutstanding",
+          COALESCE(pen.charged, 0)::text AS "penaltyCharged",
+          COALESCE(pen.paid, 0)::text AS "penaltyPaid",
+          COALESCE(addl.charged, 0)::text AS "additionalCharged",
+          COALESCE(addl.paid, 0)::text AS "additionalPaid",
           paid.method AS "paymentMethod",
           si.status AS "rawStatus",
           co.names AS "coMemberNames",
@@ -500,17 +554,46 @@ export class EqubSavingsService {
             AND ${ACTIVE_PAYMENT}
         ) paid ON true
         LEFT JOIN LATERAL (
-          SELECT sum(sp.amount) - COALESCE(sum((
-            SELECT COALESCE(sum(a2.allocated_amount), 0)
-            FROM finance.payment_allocation a2
-            JOIN finance.payment pay2 ON pay2.payment_id = a2.payment_id AND pay2.tenant_id = a2.tenant_id
-            WHERE a2.obligation_identity_id = sp.obligation_identity_id AND a2.tenant_id = sp.tenant_id
-              AND pay2.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
-          )), 0) AS outstanding
+          SELECT COALESCE(sum(sp.amount), 0) AS charged,
+            COALESCE(sum((
+              SELECT COALESCE(sum(a2.allocated_amount), 0)
+              FROM finance.payment_allocation a2
+              JOIN finance.payment pay2 ON pay2.payment_id = a2.payment_id AND pay2.tenant_id = a2.tenant_id
+              WHERE a2.obligation_identity_id = sp.obligation_identity_id AND a2.tenant_id = sp.tenant_id
+                AND pay2.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+            )), 0) AS paid
           FROM equb.saving_penalty sp
-          WHERE sp.equb_obligation_id = si.equb_obligation_id AND sp.tenant_id = si.tenant_id
+          WHERE sp.tenant_id = si.tenant_id AND sp.equb_cycle_id = si.equb_cycle_id
             AND sp.status <> 'WAIVED'
+            AND (
+              sp.equb_obligation_id = si.equb_obligation_id
+              OR (
+                sp.equb_obligation_id IS NULL
+                AND sp.cycle_participation_id = si.cycle_participation_id
+                AND 1 = (
+                  SELECT count(*)
+                  FROM equb.contribution_schedule_item only_round
+                  WHERE only_round.tenant_id = si.tenant_id
+                    AND only_round.equb_cycle_id = si.equb_cycle_id
+                    AND only_round.cycle_participation_id = si.cycle_participation_id
+                    AND only_round.status NOT IN ('CANCELLED','VOID')
+                )
+              )
+            )
         ) pen ON true
+        LEFT JOIN LATERAL (
+          SELECT COALESCE(sum(ac.amount), 0) AS charged,
+            COALESCE(sum((
+              SELECT COALESCE(sum(a3.allocated_amount), 0)
+              FROM finance.payment_allocation a3
+              JOIN finance.payment pay3 ON pay3.payment_id = a3.payment_id AND pay3.tenant_id = a3.tenant_id
+              WHERE a3.obligation_identity_id = ac.obligation_identity_id AND a3.tenant_id = ac.tenant_id
+                AND pay3.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+            )), 0) AS paid
+          FROM equb.additional_contribution ac
+          WHERE ac.equb_obligation_id = si.equb_obligation_id AND ac.tenant_id = si.tenant_id
+            AND ac.status <> 'VOID'
+        ) addl ON true
         LEFT JOIN LATERAL (
           SELECT string_agg(
             COALESCE(NULLIF(ccp.person_name, ''), concat_ws(' ', cop.given_name, cop.father_name)),
@@ -555,7 +638,9 @@ export class EqubSavingsService {
             positions: [],
             coMemberNames: [],
             obligationIds: [],
-            expectedAmount: "0", paidAmount: "0", outstandingAmount: "0", penaltyOutstanding: "0",
+            expectedAmount: "0", paidAmount: "0", outstandingAmount: "0",
+            penaltyChargedAmount: "0", penaltyPaidAmount: "0", penaltyOutstanding: "0",
+            additionalExpectedAmount: "0", additionalPaidAmount: "0", additionalOutstandingAmount: "0",
             currency: rules.currency,
             paymentMethod: null,
             status: "PENDING",
@@ -577,8 +662,14 @@ export class EqubSavingsService {
         if (expected.greaterThan(0) && paid.greaterThanOrEqualTo(expected)) group.paidPositionCount += 1;
         member.expectedAmount = new Prisma.Decimal(member.expectedAmount).plus(expected).toString();
         member.paidAmount = new Prisma.Decimal(member.paidAmount).plus(paid).toString();
-        member.penaltyOutstanding = new Prisma.Decimal(member.penaltyOutstanding)
-          .plus(Prisma.Decimal.max(new Prisma.Decimal(0), new Prisma.Decimal(row.penaltyOutstanding))).toString();
+        member.additionalExpectedAmount = new Prisma.Decimal(member.additionalExpectedAmount ?? 0)
+          .plus(new Prisma.Decimal(row.additionalCharged)).toString();
+        member.additionalPaidAmount = new Prisma.Decimal(member.additionalPaidAmount ?? 0)
+          .plus(new Prisma.Decimal(row.additionalPaid)).toString();
+        member.penaltyChargedAmount = new Prisma.Decimal(member.penaltyChargedAmount ?? 0)
+          .plus(new Prisma.Decimal(row.penaltyCharged)).toString();
+        member.penaltyPaidAmount = new Prisma.Decimal(member.penaltyPaidAmount ?? 0)
+          .plus(new Prisma.Decimal(row.penaltyPaid)).toString();
         if (row.paymentMethod && !member.paymentMethod) member.paymentMethod = row.paymentMethod;
         if (row.hasPendingRequest) member.hasPendingRequest = true;
         if (row.rawStatus === "MISSED") member.status = "MISSED";
@@ -588,16 +679,31 @@ export class EqubSavingsService {
         for (const member of group.members) {
           const expected = new Prisma.Decimal(member.expectedAmount);
           const paid = new Prisma.Decimal(member.paidAmount);
+          const addExpected = new Prisma.Decimal(member.additionalExpectedAmount ?? 0);
+          const addPaid = new Prisma.Decimal(member.additionalPaidAmount ?? 0);
+          const penaltyExpected = new Prisma.Decimal(member.penaltyChargedAmount ?? 0);
+          const penaltyPaid = new Prisma.Decimal(member.penaltyPaidAmount ?? 0);
           member.outstandingAmount = Prisma.Decimal.max(new Prisma.Decimal(0), expected.minus(paid)).toString();
+          member.additionalOutstandingAmount = Prisma.Decimal.max(new Prisma.Decimal(0), addExpected.minus(addPaid)).toString();
+          member.penaltyOutstanding = Prisma.Decimal.max(
+            new Prisma.Decimal(0),
+            penaltyExpected.minus(penaltyPaid),
+          ).toString();
           member.positions.sort((a, b) => a - b);
-          // A missed round keeps its mark; a penalty is attached to it.
+          // The saving and additional amount settle the position; a remaining penalty keeps the
+          // member's overall collection status unpaid. A missed round keeps its mark.
+          const savingFull = paid.greaterThanOrEqualTo(expected) && expected.greaterThan(0);
+          const additionalFull = addPaid.greaterThanOrEqualTo(addExpected);
+          const penaltyFull = penaltyExpected.lessThanOrEqualTo(penaltyPaid);
           if (member.status !== "MISSED") {
-            member.status = paid.greaterThanOrEqualTo(expected) && expected.greaterThan(0) ? "PAID"
-              : paid.greaterThan(0) ? "PARTIALLY_PAID" : "PENDING";
+            member.status = savingFull && additionalFull && penaltyFull ? "PAID"
+              : paid.greaterThan(0) || addPaid.greaterThan(0) || penaltyPaid.greaterThan(0) ? "PARTIALLY_PAID" : "PENDING";
           }
-          group.expectedAmount = new Prisma.Decimal(group.expectedAmount).plus(expected).toString();
-          group.paidAmount = new Prisma.Decimal(group.paidAmount).plus(paid).toString();
-          group.outstandingAmount = new Prisma.Decimal(group.outstandingAmount).plus(member.outstandingAmount).toString();
+          // Round totals combine saving, additional saving, and penalties.
+          group.expectedAmount = new Prisma.Decimal(group.expectedAmount).plus(expected).plus(addExpected).plus(penaltyExpected).toString();
+          group.paidAmount = new Prisma.Decimal(group.paidAmount).plus(paid).plus(addPaid).plus(penaltyPaid).toString();
+          group.outstandingAmount = new Prisma.Decimal(group.outstandingAmount)
+            .plus(member.outstandingAmount).plus(member.additionalOutstandingAmount).plus(member.penaltyOutstanding).toString();
           if (member.status === "PAID") group.settledCount += 1;
         }
         group.memberCount = group.members.length;
@@ -695,8 +801,23 @@ export class EqubSavingsService {
                 AND pay2.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
             )), 0) AS paid
           FROM equb.saving_penalty sp
-          WHERE sp.equb_obligation_id = si.equb_obligation_id AND sp.tenant_id = si.tenant_id
+          WHERE sp.tenant_id = si.tenant_id AND sp.equb_cycle_id = si.equb_cycle_id
             AND sp.status <> 'WAIVED'
+            AND (
+              sp.equb_obligation_id = si.equb_obligation_id
+              OR (
+                sp.equb_obligation_id IS NULL
+                AND sp.cycle_participation_id = si.cycle_participation_id
+                AND 1 = (
+                  SELECT count(*)
+                  FROM equb.contribution_schedule_item only_round
+                  WHERE only_round.tenant_id = si.tenant_id
+                    AND only_round.equb_cycle_id = si.equb_cycle_id
+                    AND only_round.cycle_participation_id = si.cycle_participation_id
+                    AND only_round.status NOT IN ('CANCELLED','VOID')
+                )
+              )
+            )
         ) pen ON true
         WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
           AND cp.current_status = 'ACTIVE'
@@ -796,23 +917,31 @@ export class EqubSavingsService {
       // Reported-but-unapproved payments ride along so an officer can review them from
       // the same place they collect, instead of a separate queue.
       const pendingForPosition = await this.requestRows(tx, tenant, cycleId, round.cycleParticipationId, "PENDING");
-      const pendingRequests = pendingForPosition.filter((request) =>
-        request.allocations.some((allocation) => allocation.obligationId === obligationId),
-      );
-      const [paid, penalties, payments, positions] = await Promise.all([
+      const [paid, penalties, payments, positions, additionalRows] = await Promise.all([
         tx.$queryRaw<Array<{ total: string }>>`
           SELECT COALESCE(sum(a.allocated_amount), 0)::text AS total
           FROM finance.payment_allocation a
           JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
           WHERE a.tenant_id = ${tenant}::uuid
             AND a.obligation_identity_id = ${round.obligationIdentityId}::uuid AND ${ACTIVE_PAYMENT}`,
-        this.penaltyRows(tx, tenant, round.cycleParticipationId),
+        this.penaltyRows(tx, tenant, round.equbObligationId),
         this.obligationPayments(tx, tenant, round.obligationIdentityId),
         tx.$queryRaw<Array<{ positions: string | null }>>`
           SELECT string_agg(p2.participation_no::text, ', ' ORDER BY p2.participation_no) AS positions
           FROM equb.cycle_participation p2
           WHERE p2.tenant_id = ${tenant}::uuid AND p2.equb_cycle_id = ${cycleId}::uuid
             AND p2.user_id = ${round.cycleParticipationRef.userId}::uuid AND p2.current_status = 'ACTIVE'`,
+        // The additional expense charged with this round (its own obligation, paid alongside).
+        tx.$queryRaw<Array<{ additionalContributionId: string; obligationIdentityId: string; amount: string; paid: string }>>`
+          SELECT ac.additional_contribution_id AS "additionalContributionId",
+            ac.obligation_identity_id AS "obligationIdentityId", ac.amount::text AS amount,
+            COALESCE(sum(a.allocated_amount) FILTER (WHERE pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0)::text AS paid
+          FROM equb.additional_contribution ac
+          LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = ac.obligation_identity_id AND a.tenant_id = ac.tenant_id
+          LEFT JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = ac.tenant_id
+          WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_obligation_id = ${obligationId}::uuid AND ac.status <> 'VOID'
+          GROUP BY ac.additional_contribution_id, ac.obligation_identity_id, ac.amount
+          LIMIT 1`,
       ]);
 
       const person = round.cycleParticipationRef.userRef;
@@ -825,6 +954,23 @@ export class EqubSavingsService {
       const penaltyOutstanding = penalties
         .filter((row) => row.status !== "WAIVED")
         .reduce((sum, row) => sum.plus(row.outstandingAmount), new Prisma.Decimal(0));
+      const additionalRow = additionalRows[0];
+      const pendingObligationIds = new Set([
+        obligationId,
+        ...penalties.map((penalty) => penalty.savingPenaltyId),
+        ...(additionalRow ? [additionalRow.additionalContributionId] : []),
+      ]);
+      const pendingRequests = pendingForPosition.filter((request) =>
+        request.allocations.some((allocation) => pendingObligationIds.has(allocation.obligationId)),
+      );
+      const additionalPayments = additionalRow
+        ? await this.obligationPayments(tx, tenant, additionalRow.obligationIdentityId)
+        : [];
+      const additionalAmount = new Prisma.Decimal(additionalRow?.amount ?? 0);
+      const additionalOutstanding = Prisma.Decimal.max(
+        new Prisma.Decimal(0),
+        additionalAmount.minus(new Prisma.Decimal(additionalRow?.paid ?? 0)),
+      );
       const graceDays = rules.penaltyGraceDays ?? 0;
       const overdueFrom = round.dueDate ? new Date(round.dueDate) : null;
       if (overdueFrom) overdueFrom.setUTCDate(overdueFrom.getUTCDate() + graceDays);
@@ -852,11 +998,17 @@ export class EqubSavingsService {
         outstandingAmount: outstanding.toString(),
         penaltyAmount: penaltyCharged.toString(),
         penaltyOutstanding: penaltyOutstanding.toString(),
-        totalOutstanding: outstanding.plus(penaltyOutstanding).toString(),
+        additionalId: additionalRow?.additionalContributionId ?? null,
+        additionalAmount: additionalAmount.toString(),
+        additionalOutstanding: additionalOutstanding.toString(),
+        totalOutstanding: outstanding.plus(additionalOutstanding).plus(penaltyOutstanding).toString(),
         currency: round.currency || rules.currency,
         status: received.greaterThanOrEqualTo(expected) ? "PAID"
           : received.greaterThan(0) ? "PARTIALLY_PAID" : round.status,
-        payments,
+        payments: [
+          ...payments.map((payment) => ({ ...payment, source: "SAVING" as const })),
+          ...additionalPayments.map((payment) => ({ ...payment, source: "ADDITIONAL_SAVING" as const })),
+        ],
         pendingRequests,
         penalties: penalties.map((row) => ({ ...row, amount: row.amount.toString(), paidAmount: row.paidAmount.toString(), outstandingAmount: row.outstandingAmount.toString() })),
         paymentMethods: rules.paymentMethods?.length ? rules.paymentMethods : DEFAULT_METHODS,
@@ -867,10 +1019,10 @@ export class EqubSavingsService {
     });
   }
 
-  private async penaltyRows(tx: TenantTransaction, tenant: string, participationId: string) {
+  private async penaltyRows(tx: TenantTransaction, tenant: string, obligationId: string) {
     const rows = await tx.$queryRaw<Array<{
       savingPenaltyId: string; equbObligationId: string | null; roundNo: number | null;
-      amount: string; paidAmount: string; currency: string; reason: string; status: string;
+      amount: string; paidAmount: string; paidAt: string | null; currency: string; reason: string; status: string;
       createdAt: string; createdByName: string | null; waivedAt: string | null; waiveReason: string | null;
     }>>`
       SELECT sp.saving_penalty_id AS "savingPenaltyId",
@@ -878,6 +1030,7 @@ export class EqubSavingsService {
         si.due_session_no AS "roundNo",
         sp.amount::text AS amount,
         COALESCE(paid.total, 0)::text AS "paidAmount",
+        paid."paidAt"::text AS "paidAt",
         sp.currency AS currency,
         sp.reason AS reason,
         sp.status AS status,
@@ -890,13 +1043,34 @@ export class EqubSavingsService {
         ON si.equb_obligation_id = sp.equb_obligation_id AND si.tenant_id = sp.tenant_id
       LEFT JOIN platform.user_account u ON u.user_id = sp.created_by_user_id
       LEFT JOIN LATERAL (
-        SELECT sum(a.allocated_amount) AS total
+        SELECT sum(a.allocated_amount) AS total, max(pay.paid_at) AS "paidAt"
         FROM finance.payment_allocation a
         JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
         WHERE a.obligation_identity_id = sp.obligation_identity_id AND a.tenant_id = sp.tenant_id
           AND ${ACTIVE_PAYMENT}
       ) paid ON true
-      WHERE sp.tenant_id = ${tenant}::uuid AND sp.cycle_participation_id = ${participationId}::uuid
+      WHERE sp.tenant_id = ${tenant}::uuid
+        AND (
+          sp.equb_obligation_id = ${obligationId}::uuid
+          OR (
+            sp.equb_obligation_id IS NULL
+            AND sp.cycle_participation_id = (
+              SELECT target.cycle_participation_id
+              FROM equb.contribution_schedule_item target
+              WHERE target.tenant_id = ${tenant}::uuid
+                AND target.equb_obligation_id = ${obligationId}::uuid
+              LIMIT 1
+            )
+            AND 1 = (
+              SELECT count(*)
+              FROM equb.contribution_schedule_item only_round
+              WHERE only_round.tenant_id = ${tenant}::uuid
+                AND only_round.equb_cycle_id = sp.equb_cycle_id
+                AND only_round.cycle_participation_id = sp.cycle_participation_id
+                AND only_round.status NOT IN ('CANCELLED','VOID')
+            )
+          )
+        )
       ORDER BY sp.created_at ASC`;
     return rows.map((row) => {
       const amount = new Prisma.Decimal(row.amount);
@@ -907,6 +1081,7 @@ export class EqubSavingsService {
         roundNo: row.roundNo,
         amount,
         paidAmount,
+        paidAt: row.paidAt,
         outstandingAmount: row.status === "WAIVED"
           ? new Prisma.Decimal(0)
           : Prisma.Decimal.max(new Prisma.Decimal(0), amount.minus(paidAmount)),
@@ -972,51 +1147,12 @@ export class EqubSavingsService {
   addPenalty(
     headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown,
   ) {
-    return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
-      const body = input as { cycleParticipationId?: unknown; amount?: unknown; reason?: unknown };
-      const participationId = String(body.cycleParticipationId ?? "");
-      const parsed = EqubValidation.AddSavingPenaltySchema.safeParse({ amount: body.amount, reason: body.reason });
-      if (!parsed.success)
-        throw new BadRequestException(parsed.error.issues[0]?.message ?? "Give a reason for the penalty.");
-      if (!SharedValidation.UuidSchema.safeParse(participationId).success)
-        throw new BadRequestException("cycleParticipationId is required.");
-      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
-      const participation = await tx.equbCycleParticipation.findFirst({
-        where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
-        select: { cycleParticipationId: true },
-      });
-      if (!participation) throw new NotFoundException("Member not found in this cycle.");
-
-      const suggested = this.suggestedPenalty(rules, rules.contributionAmount);
-      const amount = parsed.data.amount ?? suggested;
-      if (!amount)
-        throw new BadRequestException(
-          "This cycle has no penalty rule configured, so enter the penalty amount explicitly.",
-        );
-
-      const identity = await tx.financeObligationIdentity.create({
-        data: { tenantId: tenant, domain: "EQUB", obligationType: "EQUB_SAVING_PENALTY", status: "ACTIVE" },
-        select: { obligationIdentityId: true },
-      });
-      const penalty = await tx.equbSavingPenalty.create({
-        data: {
-          obligationIdentityId: identity.obligationIdentityId,
-          tenantId: tenant,
-          equbCycleId: cycleId,
-          cycleParticipationId: participationId,
-          amount,
-          currency: rules.currency,
-          reason: parsed.data.reason,
-          status: "OUTSTANDING",
-          createdByUserId: actor,
-        },
-        select: { savingPenaltyId: true, amount: true, status: true },
-      });
-      await this.audit(tx, tenant, actor, penalty.savingPenaltyId, "EQUB_SAVING_PENALTY_ADDED", {
-        cycleId, cycleParticipationId: participationId, amount: penalty.amount.toString(), reason: parsed.data.reason,
-      });
-      return { savingPenaltyId: penalty.savingPenaltyId, amount: penalty.amount.toString(), status: penalty.status };
-    });
+    const body = input as { obligationId?: unknown; equbObligationId?: unknown } | null;
+    const obligationId = String(body?.obligationId ?? body?.equbObligationId ?? "");
+    if (!SharedValidation.UuidSchema.safeParse(obligationId).success) {
+      throw new BadRequestException("A penalty must be linked to a specific round.");
+    }
+    return this.addPenaltyForObligation(headers, tenantId, workspaceId, cycleId, obligationId, input);
   }
 
   addPenaltyForObligation(
@@ -1446,7 +1582,7 @@ export class EqubSavingsService {
     // settle both together (AC-502-05) while staying reported apart (AC-405-07).
     // Multi-position members have obligations across participations, so we match by
     // tenant + cycle + id only, then verify the user via the participation lookup above.
-    const [rounds, penalties] = await Promise.all([
+    const [rounds, penalties, additionals] = await Promise.all([
       tx.equbContributionScheduleItem.findMany({
         where: {
           tenantId: tenant,
@@ -1465,6 +1601,15 @@ export class EqubSavingsService {
         },
         select: { savingPenaltyId: true, obligationIdentityId: true, amount: true, cycleParticipationId: true, roundRef: { select: { dueSessionNo: true } } },
       }),
+      tx.equbAdditionalContribution.findMany({
+        where: {
+          tenantId: tenant,
+          equbCycleId: cycleId,
+          additionalContributionId: { in: obligationIds },
+          status: { notIn: ["VOID"] },
+        },
+        select: { additionalContributionId: true, obligationIdentityId: true, amount: true, cycleParticipationId: true, roundRef: { select: { dueSessionNo: true } } },
+      }),
     ]);
     const obligations = [
       ...rounds.map((row) => ({
@@ -1473,6 +1618,13 @@ export class EqubSavingsService {
         obligationIdentityId: row.obligationIdentityId,
         amount: row.amount,
         label: `round ${row.dueSessionNo ?? "?"}`,
+      })),
+      ...additionals.map((row) => ({
+        kind: "ADDITIONAL" as const,
+        targetId: row.additionalContributionId,
+        obligationIdentityId: row.obligationIdentityId,
+        amount: row.amount,
+        label: `the additional expense for round ${row.roundRef?.dueSessionNo ?? "?"}`,
       })),
       ...penalties.map((row) => ({
         kind: "PENALTY" as const,
@@ -1487,6 +1639,7 @@ export class EqubSavingsService {
     const participationIds = new Set([
       ...rounds.map((r) => r.cycleParticipationId),
       ...penalties.map((p) => p.cycleParticipationId),
+      ...additionals.map((a) => a.cycleParticipationId),
     ]);
     const ownerCheck = await tx.equbCycleParticipation.findMany({
       where: { cycleParticipationId: { in: [...participationIds] }, tenantId: tenant },
@@ -1508,7 +1661,7 @@ export class EqubSavingsService {
 
     let total = new Prisma.Decimal(0);
     const planned: Array<{
-      kind: "ROUND" | "PENALTY"; identityId: string; targetId: string;
+      kind: "ROUND" | "PENALTY" | "ADDITIONAL"; identityId: string; targetId: string;
       amount: Prisma.Decimal; settles: boolean;
     }> = [];
     for (const allocation of input.allocations) {
@@ -1554,6 +1707,12 @@ export class EqubSavingsService {
       if (entry.kind === "ROUND") {
         await tx.equbContributionScheduleItem.update({
           where: { equbObligationId: entry.targetId },
+          data: { status: entry.settles ? "PAID" : "PARTIALLY_PAID" },
+        });
+      } else if (entry.kind === "ADDITIONAL") {
+        // The additional expense can be part paid alongside the saving, like a round.
+        await tx.equbAdditionalContribution.update({
+          where: { additionalContributionId: entry.targetId },
           data: { status: entry.settles ? "PAID" : "PARTIALLY_PAID" },
         });
       } else {

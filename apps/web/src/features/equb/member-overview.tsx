@@ -1,5 +1,5 @@
 "use client";
-import { SectionCard, EmptyState, StatusBadge } from "../../components/ui";
+import { SectionCard, EmptyState } from "../../components/ui";
 import type { MemberSavingCycle } from "./member-savings";
 import { useT } from "../../i18n/client";
 
@@ -13,14 +13,30 @@ function money(value?: string, currency = "ETB") {
  * what they still owe, any penalty, and a donut of their own rounds (paid vs left).
  * It intentionally shows only this member's figures — never the whole cycle.
  */
-export function MemberOverview({ cycles }: { cycles: MemberSavingCycle[] }) {
-  const t = useT();
-  // Prefer the live cycle; fall back to the most recent one on record.
-  const cycle = cycles.find(c => ["ACTIVE", "READY"].includes(c.cycleStatus)) ?? cycles[0];
-  if (!cycle) return <EmptyState title={t("No EQUB yet")}>{t("You are not part of any EQUB cycle.")}</EmptyState>;
+export function MemberOverview({ cycles, selectedCycleId }: { cycles: MemberSavingCycle[]; selectedCycleId?: string }) { const t = useT();
+  // Show the cycle the member selected (e.g. opened from History); otherwise prefer the live
+  // cycle and fall back to the most recent one on record. The whole workspace follows this one
+  // cycle, so Overview, Collections and Draw always agree on which cycle is in view.
+  const selectedCycle = (selectedCycleId && cycles.find(c => c.cycleId === selectedCycleId))
+    ?? cycles.find(c => ["ACTIVE", "READY"].includes(c.cycleStatus))
+    ?? cycles[0];
+  if (!selectedCycle) return <EmptyState title={t("No EQUB yet")}>{t("You are not part of any EQUB cycle.")}</EmptyState>;
 
-  const roundsTotal = cycle.rounds.length;
-  const roundsPaid = cycle.rounds.filter(r => r.status === "PAID").length;
+  // The API returns one entry per position. Summarize every position in the selected cycle so
+  // members with multiple seats see their full personal balance, not whichever position came first.
+  const positions = [...new Map(cycles
+    .filter(item => item.cycleId === selectedCycle.cycleId)
+    .map(item => [item.cycleParticipationId, item])).values()];
+  const sum = (value: (position: MemberSavingCycle) => string | undefined) =>
+    positions.reduce((total, position) => total + Number(value(position) ?? 0), 0);
+  const roundsByNumber = new Map<string, MemberSavingCycle["rounds"]>();
+  for (const position of positions) for (const round of position.rounds) {
+    const key = round.roundNo === null ? round.obligationId : String(round.roundNo);
+    roundsByNumber.set(key, [...(roundsByNumber.get(key) ?? []), round]);
+  }
+
+  const roundsTotal = roundsByNumber.size;
+  const roundsPaid = [...roundsByNumber.values()].filter(rounds => rounds.every(round => round.status === "PAID")).length;
   const roundsRemaining = Math.max(0, roundsTotal - roundsPaid);
   const paidPct = roundsTotal ? (roundsPaid / roundsTotal) * 100 : 0;
   const chartBackground = roundsTotal
@@ -28,9 +44,12 @@ export function MemberOverview({ cycles }: { cycles: MemberSavingCycle[] }) {
     : "var(--ui-border)";
 
   const metrics = [
-    { label: t("Saved so far"), value: money(cycle.paidAmount, cycle.currency), hint: t("of {amount} expected", { amount: money(cycle.expectedAmount, cycle.currency) }), tone: "green" },
-    { label: t("Still to pay"), value: money(cycle.outstandingAmount, cycle.currency), hint: t("across your rounds"), tone: "amber" },
-    { label: t("Penalty owed"), value: money(cycle.penaltyOutstandingAmount, cycle.currency), hint: t("outstanding penalties"), tone: "amber" },
+    { label: t("Saved so far"), value: money(String(sum(position => position.paidAmount)), selectedCycle.currency), hint: t("of {amount} expected", { amount: money(String(sum(position => position.expectedAmount)), selectedCycle.currency) }), tone: "green" },
+    { label: t("Still to pay"), value: money(String(sum(position => position.outstandingAmount)), selectedCycle.currency), hint: t("across your rounds"), tone: "amber" },
+    { label: t("Penalty owed"), value: money(String(sum(position => position.penaltyOutstandingAmount)), selectedCycle.currency), hint: t("outstanding penalties"), tone: "amber" },
+    ...(sum(position => position.additionalChargedAmount) > 0
+      ? [{ label: t("Additional saving"), value: money(String(sum(position => position.additionalOutstandingAmount)), selectedCycle.currency), hint: t("of {amount} charged", { amount: money(String(sum(position => position.additionalChargedAmount)), selectedCycle.currency) }), tone: "amber" }]
+      : []),
     { label: t("Rounds paid"), value: t("{paid} of {total}", { paid: roundsPaid, total: roundsTotal }), hint: t("{count} remaining", { count: roundsRemaining }), tone: "blue" },
   ];
 
@@ -40,10 +59,6 @@ export function MemberOverview({ cycles }: { cycles: MemberSavingCycle[] }) {
   ];
 
   return <div className="ui-workflow equb-live-overview edir-live-dashboard">
-    <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: "0 0 0.75rem 0", fontSize: "1rem", fontWeight: 600 }}>
-      <span>{cycle.cycleName} · {t("Position {number}", { number: cycle.participationNo })}</span>
-      <StatusBadge status={cycle.cycleStatus} />
-    </h3>
     <section className="member-dashboard-metrics edir-dashboard-metrics equb-overview-metrics" aria-label={t("Your EQUB summary")}>
       {metrics.map(metric => <article className={`member-dashboard-metric member-dashboard-metric--${metric.tone}`} key={metric.label}>
         <span>{t(metric.label)}</span><strong>{metric.value}</strong><small>{metric.hint}</small>

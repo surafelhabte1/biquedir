@@ -102,9 +102,11 @@ export const Select = ({
                   disabled={disabled}
                   error={Boolean(errorMessage)}
                   dense
-                  underlineColor={colors.onSurfaceVariant}
+                  underlineColor={colors.outline}
+                  outlineColor={colors.outline}
+                  activeOutlineColor={colors.primary}
                   theme={{
-                    colors: { onSurfaceVariant: colors.inverseSurface },
+                    colors: { onSurfaceVariant: colors.onSurfaceVariant },
                   }}
                   style={{
                     fontSize: scale(13),
@@ -116,13 +118,14 @@ export const Select = ({
                   contentStyle={{
                     height: 45,
                     paddingVertical: 0,
-                    fontSize: scale(14),
+                    fontSize: scale(13),
+                    fontFamily: "PlusJakartaSans",
                   }}
                   outlineStyle={
                     mode === textInputMode.OUTLINE
                       ? {
-                          borderRadius: 16,
-                          borderWidth: 1,
+                          borderRadius: 12,
+                          borderWidth: errorMessage ? 1.5 : 1,
                           height: 50,
                         }
                       : undefined
@@ -133,9 +136,9 @@ export const Select = ({
                       icon={() =>
                         icon?.elt ?? (
                           <ChevronDown
-                            size={scale(icon?.size ?? 20)}
+                            size={scale(icon?.size ?? 18)}
                             color={icon?.color ?? colors.onSurfaceVariant}
-                            strokeWidth={1}
+                            strokeWidth={1.75}
                           />
                         )
                       }
