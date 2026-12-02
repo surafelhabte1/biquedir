@@ -5,7 +5,7 @@ export default function EdirMoreRoute() {
   return (
     <EdirWorkspaceRoute
       selectedTab="more"
-      renderContent={() => <EdirMore />}
+      renderContent={({ data }) => <EdirMore workspace={data.workspace} />}
     />
   );
 }
