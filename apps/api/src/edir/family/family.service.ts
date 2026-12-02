@@ -172,6 +172,7 @@ async function transition(
   actor: string,
   row: Prisma.EdirRelationshipGetPayload<{ select: typeof fields }>,
   action: string,
+  details: Prisma.InputJsonObject = {},
 ) {
   await tx.edirRelationshipHistory.create({
     data: {
@@ -191,6 +192,7 @@ async function transition(
     "EDIR_FAMILY_RELATIONSHIP",
     row.edirRelationshipId,
     action,
+    details,
   );
 }
 export class EdirFamilyService {
@@ -623,6 +625,188 @@ export class EdirFamilyService {
           "EDIR_FAMILY_ESTABLISHED",
         );
         return dto(row);
+      },
+    );
+  }
+  update(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    relationship: string,
+    body: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_FAMILY_MANAGE",
+      workspace,
+      async (tx, actor, tenantId, now, context) => {
+        const parsed = EdirValidation.FamilyUpdate.safeParse(body);
+        if (
+          !parsed.success ||
+          !SharedValidation.UuidSchema.safeParse(relationship).success
+        )
+          throw new BadRequestException();
+        const { ws, row: owner } = await member(
+          tx,
+          tenantId,
+          workspace,
+          membership,
+          true,
+        );
+        if (ws.status !== "ACTIVE" || owner.currentStatus !== "ACTIVE")
+          throw new ConflictException(
+            "Membership is not open for family registration.",
+          );
+        if (parsed.data.relationshipType.startsWith("CUSTOM_SUPPORT:")) {
+          const customSupportId = parsed.data.relationshipType.slice(
+            "CUSTOM_SUPPORT:".length,
+          );
+          if (
+            !currentEdirFinancialAmountSettings(ws.profileJson).customSupportAmounts.some(
+              (item) => item.id === customSupportId,
+            )
+          )
+            throw new BadRequestException(
+              "Choose a custom family relationship configured in EDIR Amount settings.",
+            );
+        }
+        await Authorization.authorizeTenantOperation(
+          context,
+          {
+            permissionCode: "PERSON_CREATE",
+            domainScope: "EDIR",
+            productCode: "EDIR",
+            resourceType: "EDIR_WORKSPACE",
+            resourceId: workspace,
+          },
+          now,
+          tx,
+        );
+        await tx.$queryRaw`SELECT edir_relationship_id FROM edir.relationship WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid AND edir_relationship_id=${relationship}::uuid FOR UPDATE`;
+        const row = await tx.edirRelationship.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+            edirRelationshipId: relationship,
+          },
+          select: fields,
+        });
+        if (!row) throw new NotFoundException();
+        if (
+          !(["ACTIVE", "SUSPENDED"] as string[]).includes(row.status) ||
+          row.effectiveTo
+        )
+          throw new ConflictException(
+            "An ended relationship cannot be edited.",
+          );
+
+        const effectiveFrom = inputDate(parsed.data.effectiveFrom, now);
+        const normalizedName = parsed.data.relatedPersonName
+          .trim()
+          .replace(/\s+/g, " ");
+        const [givenName = "", fatherName, ...grandfatherNames] =
+          normalizedName.split(" ");
+        const grandfatherName = grandfatherNames.join(" ") || null;
+        if (
+          givenName.length > 200 ||
+          (fatherName?.length ?? 0) > 200 ||
+          (grandfatherName?.length ?? 0) > 200
+        )
+          throw new BadRequestException(
+            "Keep each part of the person's name within 200 characters.",
+          );
+
+        const currentName = [
+          row.relatedUserRef.givenName,
+          row.relatedUserRef.fatherName,
+          row.relatedUserRef.grandfatherName,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const nameChanged =
+          currentName.trim().replace(/\s+/g, " ").toLocaleLowerCase() !==
+          normalizedName.toLocaleLowerCase();
+        if (nameChanged) {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_FAMILY_PERSON:${tenantId}:${normalizedName.toLocaleLowerCase()}`}, 0))::text`;
+          const duplicate = await tx.$queryRaw<{ userId: string }[]>`
+            SELECT ua.user_id AS "userId"
+            FROM platform.user_account ua
+            JOIN platform.tenant_access ta
+              ON ta.user_id = ua.user_id
+             AND ta.tenant_id = ${tenantId}::uuid
+             AND ta.access_status = 'ACTIVE'
+            WHERE ua.user_id <> ${row.relatedUserId}::uuid
+              AND lower(regexp_replace(btrim(concat_ws(' ', ua.given_name, ua.father_name, ua.grandfather_name)), '[[:space:]]+', ' ', 'g')) = lower(${normalizedName})
+            LIMIT 1
+          `;
+          if (duplicate.length)
+            throw new ConflictException(
+              "More than one person has this name. Ask your administrator to resolve the matching records.",
+            );
+        }
+
+        const overlapping = await tx.edirRelationship.findFirst({
+          where: {
+            tenantId,
+            edirMembershipId: membership,
+            relatedUserId: row.relatedUserId,
+            relationshipType: parsed.data.relationshipType,
+            edirRelationshipId: { not: relationship },
+            OR: [
+              { effectiveTo: null },
+              { effectiveTo: { gte: effectiveFrom } },
+            ],
+          },
+          select: { edirRelationshipId: true },
+        });
+        if (overlapping)
+          throw new ConflictException(
+            "An overlapping relationship already exists.",
+          );
+
+        const nextName = normalizedName;
+        await transition(
+          tx,
+          tenantId,
+          workspace,
+          actor,
+          row,
+          "EDIR_FAMILY_UPDATED",
+          {
+            before: {
+              name: currentName,
+              relationshipType: row.relationshipType,
+              effectiveFrom: date(row.effectiveFrom),
+            },
+            after: {
+              name: nextName,
+              relationshipType: parsed.data.relationshipType,
+              effectiveFrom: parsed.data.effectiveFrom,
+            },
+          },
+        );
+        if (nameChanged) {
+          await tx.platformUserAccount.update({
+            where: { userId: row.relatedUserId },
+            data: {
+              givenName,
+              fatherName: fatherName || null,
+              grandfatherName,
+            },
+          });
+        }
+        const updated = await tx.edirRelationship.update({
+          where: { edirRelationshipId: relationship },
+          data: {
+            relationshipType: parsed.data.relationshipType,
+            effectiveFrom,
+          },
+          select: fields,
+        });
+        return dto(updated);
       },
     );
   }

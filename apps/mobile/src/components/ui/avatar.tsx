@@ -1,6 +1,6 @@
-import { LucideIcon } from "lucide-react-native";
+import { LucideIcon, UserRound } from "lucide-react-native";
 import { StyleProp, ViewStyle } from "react-native";
-import { Avatar } from "react-native-paper";
+import { Avatar, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 
 export const initials = (name: string) =>
@@ -34,12 +34,36 @@ export const Index = ({
   iconColor,
 }: Props) => {
   const avatarSize = scale(size);
+  const { colors } = useTheme();
 
   if (type === "IMAGE") {
+    if (!image) {
+      return (
+        <Avatar.Icon
+          size={avatarSize}
+          color={colors.onSecondaryContainer}
+          icon={() => (
+            <UserRound
+              size={scale(20)}
+              color={colors.onSecondaryContainer}
+            />
+          )}
+          style={[
+            {
+              borderRadius: 16,
+              marginRight: 10,
+              backgroundColor: colors.secondaryContainer,
+            },
+            containerStyle,
+          ]}
+        />
+      );
+    }
+
     return (
       <Avatar.Image
         size={avatarSize}
-        source={image || require("@/assets/images/default-placeholder.png")}
+        source={image}
         style={[
           {
             borderRadius: 16,

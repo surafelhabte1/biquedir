@@ -22,8 +22,7 @@ function mapMember(member: Membership): WorkspaceMemberListItem {
   return {
     id: member.membershipId,
     name,
-    details: `Member #${member.memberNumber}  -  Joined ${new Date(`${member.joinDate}T00:00:00`).toLocaleDateString()}`,
-    status: member.status,
+    details: `Member #${member.memberNumber}`,
     searchText: [
       person.givenName,
       person.fatherName,
@@ -52,7 +51,7 @@ export function Members({
   const [criteria, setCriteria] = useState<{
     search: string;
     status: "ALL" | "ACTIVE" | "INACTIVE";
-  } | null>(null);
+  }>({ search: "", status: "ALL" });
   const workspaceId = data.workspace?.workspaceId;
   const query = useQuery({
     queryKey: [
@@ -70,12 +69,10 @@ export function Members({
         workspaceId!,
         page,
         pageSize,
-        criteria?.search,
-        criteria?.status === "ALL" ? undefined : criteria?.status,
+        criteria.search,
+        criteria.status === "ALL" ? undefined : criteria.status,
       ),
-    enabled: Boolean(
-      criteria && tenantId && workspaceId && data.actions?.readMembers,
-    ),
+    enabled: Boolean(tenantId && workspaceId && data.actions?.readMembers),
     retry: false,
   });
   const memberships = query.data?.memberships ?? [];
@@ -110,9 +107,7 @@ export function Members({
         setPageSize(nextPageSize);
         setPage(1);
       }}
-      searchBeforeFetch
-      hasSearchCriteria={criteria !== null}
-      loading={query.isFetching && criteria !== null}
+      loading={query.isFetching}
       error={
         query.isError && !query.data
           ? "Could not load the membership register."

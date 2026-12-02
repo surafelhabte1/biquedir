@@ -14,7 +14,7 @@ export type BottomSheetPropsType = {
   skipPartiallyExpanded?: boolean;
   onClose?: () => void;
   showCloseIcon?: boolean;
-  snapPoints?: string[];
+  snapPoints?: string[] | "auto";
 };
 
 const defaultBottomSheetProps: BottomSheetPropsType = {
