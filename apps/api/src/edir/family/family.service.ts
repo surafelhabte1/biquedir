@@ -14,6 +14,7 @@ import {
   audit,
 } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
+import { createInAppNotifications } from "../../platform/notifications/in-app.js";
 
 const fields = {
   edirRelationshipId: true,
@@ -743,6 +744,7 @@ export class EdirFamilyService {
           Relationship: request.relationshipType,
         },
       );
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: parsed.data.decision === "APPROVED" ? "EDIR_FAMILY_REQUEST_APPROVED" : "EDIR_FAMILY_REQUEST_REJECTED", userIds: [request.requesterUserId ?? owner.userId], payload: { requestId, relatedPersonName: request.relatedPersonName, relationshipType: request.relationshipType, reviewNote: parsed.data.reviewNote || null }, now });
       return { requestId: updated.requestId, status: updated.status, reviewedAt: updated.reviewedAt?.toISOString() ?? null, reviewNote: updated.reviewNote };
     });
   }

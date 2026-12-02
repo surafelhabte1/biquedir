@@ -144,6 +144,16 @@ export interface Dashboard {
   yearExpenseTotal: string;
   /** Year to date, for obligations already due: what was billed against what was paid. */
   collectionYearToDate?: { contributionExpected: string; contributionCollected: string; penaltyCharged: string; penaltyPaid: string };
+  /** The same financial summary in the Ethiopian calendar (year from Meskerem 1, Ethiopian months; month keys like "2019-03"). */
+  ethiopianYear?: {
+    year: number;
+    startDate: string;
+    incomeTotal: string;
+    expenseTotal: string;
+    /** Newest month first. */
+    months: { month: string; income: string; expenses: string }[];
+    collection: { contributionExpected: string; contributionCollected: string; penaltyCharged: string; penaltyPaid: string };
+  };
   subscriptionExpiry: {
     startedAt: string;
     expiresAt: string;

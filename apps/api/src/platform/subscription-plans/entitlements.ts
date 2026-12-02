@@ -2,6 +2,7 @@ import { ConflictException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { subscriptionPeriodEnd } from "./subscription-period.js";
+import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 
 type Db = Prisma.TransactionClient;
 
@@ -43,8 +44,21 @@ export async function assertEdirMemberCapacity(
   if (capacity.activeCount + additionalActiveMembers > capacity.maximum) {
     throw new ConflictException(`This EDIR plan allows up to ${capacity.maximum} active members. Increase the plan limit before adding more members.`);
   }
+  const projected = capacity.activeCount + additionalActiveMembers;
+  if (additionalActiveMembers > 0 && projected >= Math.ceil(capacity.maximum * MEMBER_LIMIT_WARNING_SHARE)) {
+    // Once per EDIR per limit: an upgrade conversation before registrations get blocked.
+    const workspace = await db.edirWorkspace.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId }, select: { name: true } });
+    await notifyPlatformAdmins({
+      eventType: "PLATFORM_MEMBER_LIMIT_NEAR", product: "EDIR", tenantId, workspaceId,
+      dedupeKey: `member-limit:${workspaceId}:${capacity.maximum}`,
+      payload: { organizationName: workspace?.name ?? "", activeMembers: projected, maximum: capacity.maximum },
+    });
+  }
   return capacity;
 }
+
+/** Platform admins are told once an EDIR reaches this share of its plan member limit. */
+const MEMBER_LIMIT_WARNING_SHARE = 0.9;
 
 export async function edirMemberCapacity(db: Db, tenantId: string, workspaceId: string, asOf = new Date()) {
   const [plan, activeCount] = await Promise.all([
@@ -270,6 +284,16 @@ export async function queueEdirSms(
       })),
     ],
   });
+  if (skippedIds.length && skipReason.errorCode === "SMS_ALLOWANCE_EXCEEDED") {
+    // Once per EDIR per month: tell platform admins the allowance ran out.
+    const month = new Date(now.getTime() + 3 * 3_600_000).toISOString().slice(0, 7);
+    const workspace = await db.edirWorkspace.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId }, select: { name: true } });
+    await notifyPlatformAdmins({
+      eventType: "PLATFORM_SMS_ALLOWANCE_USED_UP", product: "EDIR", tenantId, workspaceId,
+      dedupeKey: `sms-allowance:${workspaceId}:${month}`,
+      payload: { organizationName: workspace?.name ?? "", allowance, skipped: skippedIds.length, month },
+    });
+  }
   return { queued: queuedIds.length, skipped: skippedIds.length };
 }
 

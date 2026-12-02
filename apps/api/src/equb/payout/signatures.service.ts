@@ -1,5 +1,6 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
+import { createInAppNotifications } from "../../platform/notifications/in-app.js";
 import {
   BadRequestException, ConflictException, ForbiddenException,
   NotFoundException, UnauthorizedException,
@@ -157,6 +158,7 @@ export class EqubPayoutSignatureService {
       );
 
       const issued: Array<{ role: SignatureRole; code: string; label: string | null }> = [];
+      const signers: Array<{ userId: string; role: SignatureRole }> = [];
       for (const role of SIGNATURE_ROLES) {
         if (signed.has(role)) continue;
         // Skip officer roles that have no one assigned — no code, no row.
@@ -183,6 +185,10 @@ export class EqubPayoutSignatureService {
           },
         });
         issued.push({ role, code, label });
+        if (userId && userId !== actor) signers.push({ userId, role });
+      }
+      for (const signer of signers) {
+        await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_SIGNATURE_NEEDED", userIds: [signer.userId], payload: { cycleId, payoutId, round: payout.period, role: signer.role } });
       }
 
       await tx.auditAuditEvent.create({

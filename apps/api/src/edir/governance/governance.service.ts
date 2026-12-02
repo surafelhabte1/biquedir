@@ -13,6 +13,7 @@ import {
 } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
+import { createInAppNotifications } from "../../platform/notifications/in-app.js";
 
 function dateText(value: Date | null) {
   return value?.toISOString().slice(0, 10) ?? null;
@@ -296,6 +297,15 @@ export class EdirGovernanceService {
             snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId),
           );
           recipientsQueued = sms.queued;
+          // In-app: every invited member with an active account, phone or not.
+          await createInAppNotifications(tx, {
+            tenantId,
+            workspaceId: workspace,
+            communicationEventId: event.communicationEventId,
+            eventType: "EDIR_MEETING_SCHEDULED",
+            userIds: selectedMembers.filter((member) => member.userRef.accountStatus === "ACTIVE").map((member) => member.userId),
+            payload: { meetingId: meeting.edirMeetingId, title: meeting.title, meetingType: meeting.meetingType, scheduledAt: meeting.scheduledAt!.toISOString(), location: meeting.location },
+          });
         }
         await audit(
           tx,

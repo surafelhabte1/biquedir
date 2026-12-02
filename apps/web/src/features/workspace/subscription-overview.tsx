@@ -1,6 +1,7 @@
 "use client"; import { useT } from "../../i18n/client"; import { translator, type Translate } from "../../i18n/translate";
 
 import { SectionCard, StatusBadge, SummaryMetric } from "../../components/ui";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type Plan = {
   assignmentId: string;
@@ -52,8 +53,7 @@ export type TenantSubscriptionOverview = {
 };
 
 function formatDate(value: string, locale: "en" | "am" = "en") {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "-" : new Intl.DateTimeFormat(locale === "am" ? "am-ET" : "en", { dateStyle: "medium", timeZone: "Africa/Addis_Ababa" }).format(date);
+  return formatEthiopian(value, locale);
 }
 
 function periodProgress(startedAt: string, expiresAt: string | null, t: Translate = translator("en")) {

@@ -5,6 +5,7 @@ import type { EligiblePosition } from "../../../../../packages/contracts/src/equ
 import { Button, Field, Input, Notice, Select } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 interface BuyRequest {
   buyRequestId: string;
@@ -153,7 +154,7 @@ export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, pri
                 <span className="sell-buyer-date">
                   {position && !position.isEligible
                     ? t(BLOCKED[position.reason ?? ""] ?? "not eligible")
-                    : new Date(request.registeredAt).toLocaleDateString("en-ET", { month: "short", day: "numeric" })}
+                    : formatEthiopian(request.registeredAt, t.locale, "monthDay")}
                 </span>
               </div>
             ))}

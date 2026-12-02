@@ -17,17 +17,13 @@ import {
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 function money(amount: string | number, currency: string) {
   return new Intl.NumberFormat("en-ET", { style: "currency", currency: currency || "ETB" }).format(Number(amount) || 0);
 }
 function formatDate(dateString?: string | null, locale: "en" | "am" = "en") {
-  if (!dateString) return "-";
-  try {
-    return new Intl.DateTimeFormat(locale === "am" ? "am-ET" : "en-ET", { dateStyle: "medium" }).format(new Date(dateString));
-  } catch {
-    return dateString;
-  }
+  return formatEthiopian(dateString, locale);
 }
 
 const INCOME_CATEGORIES = [

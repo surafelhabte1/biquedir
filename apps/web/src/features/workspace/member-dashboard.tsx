@@ -6,6 +6,7 @@ import { CHART_COLORS } from "../../components/charts/colors";
 import { getLocale } from "../../i18n/server";
 import { translator, type Translate } from "../../i18n/translate";
 import { dateLocale, type Locale } from "../../i18n/config";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 function money(value: string, currency: string) {
   return new Intl.NumberFormat("en-ET", { style: "currency", currency }).format(Number(value));
@@ -17,7 +18,7 @@ function edirMoney(value: string) {
 function meetingDateTime(value: string, locale: Locale) {
   const date = new Date(value);
   return Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat(dateLocale(locale), { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Addis_Ababa" }).format(date)
+    ? formatEthiopian(value, locale, "weekdayDateTime")
     : locale === "am" ? "ሰዓቱ አይገኝም" : "Time unavailable";
 }
 
@@ -114,7 +115,7 @@ function EdirMemberOverview({ dashboard, tenantId, t, locale }: { dashboard: Ext
 
     <SectionCard title="Upcoming meetings" description="Scheduled meetings you are invited to attend.">
       {dashboard.upcomingMeetings.length ? <ul className="member-upcoming-meetings">{dashboard.upcomingMeetings.map((meeting) => <li key={meeting.meetingId}><a href={`/workspace/${encodeURIComponent(tenantId)}/edir/governance?focusMeeting=${encodeURIComponent(meeting.meetingId)}`}>
-        <span className="member-meeting-date" aria-hidden="true">{new Intl.DateTimeFormat(dateLocale(locale), { month: "short", day: "numeric", timeZone: "Africa/Addis_Ababa" }).format(new Date(meeting.scheduledAt))}</span>
+        <span className="member-meeting-date" aria-hidden="true">{formatEthiopian(meeting.scheduledAt, locale, "monthDay")}</span>
         <span className="member-meeting-info"><strong>{meeting.title}</strong><small>{meeting.workspaceName}  -  {t(meeting.meetingType.replaceAll("_", " ").toLowerCase())}</small><small>{meetingDateTime(meeting.scheduledAt, locale)}{meeting.location ? `  -  ${meeting.location}` : ""}</small></span>
       </a></li>)}</ul> : <EmptyState title="No upcoming meetings">Invited meetings will appear here when they are scheduled.</EmptyState>}
     </SectionCard>

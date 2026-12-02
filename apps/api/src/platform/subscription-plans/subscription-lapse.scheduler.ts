@@ -1,6 +1,10 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { prisma, withTenantTransaction } from "@biquedir/database";
-import { suspendEdirIfLapsed } from "./entitlements.js";
+import { edirSubscriptionPeriod, suspendEdirIfLapsed } from "./entitlements.js";
+import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
+
+/** Platform admins are told when an EDIR plan has this many days or fewer left. */
+const EXPIRY_WARNING_DAYS = 10;
 
 /** Lapses are measured in days, so checking every few minutes is plenty. */
 const SWEEP_INTERVAL_MS = 5 * 60_000;
@@ -39,13 +43,15 @@ export class SubscriptionLapseScheduler implements OnModuleInit, OnModuleDestroy
           const workspaces = await withTenantTransaction(tenantId, (tx) =>
             tx.edirWorkspace.findMany({
               where: { tenantId, status: "ACTIVE", subscriptionAssignments: { some: { status: "ACTIVE" } } },
-              select: { edirWorkspaceId: true },
+              select: { edirWorkspaceId: true, name: true },
             }),
           );
-          for (const { edirWorkspaceId } of workspaces) {
+          for (const { edirWorkspaceId, name } of workspaces) {
             const now = new Date();
+            const period = await withTenantTransaction(tenantId, (tx) => edirSubscriptionPeriod(tx, tenantId, edirWorkspaceId, now));
             const suspended = await withTenantTransaction(tenantId, (tx) => suspendEdirIfLapsed(tx, tenantId, edirWorkspaceId, now));
             if (suspended) this.logger.log(`Suspended EDIR ${edirWorkspaceId}: subscription grace period ended.`);
+            await this.notifyAdmins(tenantId, edirWorkspaceId, name, period, suspended, now);
           }
         } catch (error) {
           this.logger.error(`Could not check subscription lapses for tenant ${tenantId}.`, error instanceof Error ? error.stack : String(error));
@@ -55,6 +61,34 @@ export class SubscriptionLapseScheduler implements OnModuleInit, OnModuleDestroy
       this.logger.error("Subscription lapse sweep failed.", error instanceof Error ? error.stack : String(error));
     } finally {
       this.running = false;
+    }
+  }
+
+  /**
+   * Tells platform admins when an EDIR plan is about to end, has ended (read-only grace
+   * period) or the EDIR was suspended. Each stage is sent once per subscription period.
+   */
+  private async notifyAdmins(
+    tenantId: string,
+    workspaceId: string,
+    organizationName: string,
+    period: Awaited<ReturnType<typeof edirSubscriptionPeriod>>,
+    suspended: boolean,
+    now: Date,
+  ) {
+    if (!period?.expiresAt) return;
+    const periodKey = `${workspaceId}:${period.expiresAt.toISOString()}`;
+    const common = { product: "EDIR" as const, tenantId, workspaceId };
+    const payload = { organizationName, expiresAt: period.expiresAt.toISOString(), graceEndsAt: period.graceEndsAt?.toISOString() ?? null };
+    if (suspended) {
+      await notifyPlatformAdmins({ ...common, eventType: "PLATFORM_WORKSPACE_SUSPENDED", dedupeKey: `edir-suspended:${periodKey}`, payload: { ...payload, reason: "SUBSCRIPTION_LAPSED" } });
+    } else if (period.expired) {
+      await notifyPlatformAdmins({ ...common, eventType: "PLATFORM_SUBSCRIPTION_EXPIRED", dedupeKey: `edir-expired:${periodKey}`, payload });
+    } else {
+      const daysRemaining = Math.ceil((period.expiresAt.getTime() - now.getTime()) / 86_400_000);
+      if (daysRemaining <= EXPIRY_WARNING_DAYS) {
+        await notifyPlatformAdmins({ ...common, eventType: "PLATFORM_SUBSCRIPTION_EXPIRING", dedupeKey: `edir-expiring:${periodKey}`, payload: { ...payload, daysRemaining } });
+      }
     }
   }
 }

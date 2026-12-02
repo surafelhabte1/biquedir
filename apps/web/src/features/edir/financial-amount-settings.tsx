@@ -7,6 +7,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { validationMessage } from "../../components/ui/forms";
 import { edirAction } from "./actions";
+import { formatEthiopian, formatEthiopianTime } from "../../i18n/ethiopian.ts";
 
 type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM";
 type ContributionSchedule = { version: number; amount: string; currency: string; interval: ContributionInterval; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string };
@@ -69,7 +70,7 @@ export function EdirContributionScheduleSettings({ tenantId, workspaceId, initia
   return <div className="edir-contribution-schedule-settings">
     <SectionCard title={t("Regular contributions")} actions={canEdit && <Button type="button" variant="secondary" onClick={() => { setError(""); setEditing((value) => !value); }}>{editing ? t("Cancel") : schedule ? t("Edit") : t("Configure")}</Button>}>
       {loadError && <p role="alert" className="ui-form-error">{t("We couldn't load the contribution schedule. Refresh and try again.")}</p>}
-      {!editing && schedule && <div><strong>ETB {Number(schedule.amount).toLocaleString("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong><p className="ui-muted">{schedule.interval === "CUSTOM" ? `Every ${schedule.customIntervalDays ?? 1} days` : t(intervalLabel[schedule.interval])}  -  Effective {schedule.effectiveFrom}  -  First payment {schedule.firstDueDate ?? t("Not set")}  -  {schedule.collectionTime}</p></div>}
+      {!editing && schedule && <div><strong>ETB {Number(schedule.amount).toLocaleString("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong><p className="ui-muted">{schedule.interval === "CUSTOM" ? `Every ${schedule.customIntervalDays ?? 1} days` : t(intervalLabel[schedule.interval])}  -  {t("Effective {date}", { date: formatEthiopian(schedule.effectiveFrom, t.locale) })}  -  {t("First payment {date}", { date: schedule.firstDueDate ? formatEthiopian(schedule.firstDueDate, t.locale) : t("Not set") })}  -  {formatEthiopianTime(`${schedule.effectiveFrom}T${schedule.collectionTime}:00+03:00`, t.locale)}</p></div>}
       {editing && canEdit && <form className="edir-finance-schedule" onSubmit={requestSave}>
         <Field id="edir-setting-contribution-amount" label={t("Contribution amount (ETB)")} required><Input id="edir-setting-contribution-amount" name="amount" type="number" min="0.01" step="0.0001" required defaultValue={schedule?.amount ?? ""} placeholder={t("For example, 250")} /></Field>
         <Field id="edir-setting-contribution-interval" label={t("Collection interval")} required><Select id="edir-setting-contribution-interval" name="interval" value={interval} onChange={(event) => setInterval(event.target.value as ContributionInterval)}><option value="WEEKLY">{t("Weekly")}</option><option value="MONTHLY">{t("Monthly")}</option><option value="QUARTERLY">{t("Quarterly")}</option><option value="YEARLY">{t("Yearly")}</option><option value="CUSTOM">{t("Custom interval")}</option></Select></Field>

@@ -6,11 +6,12 @@ import { CHART_COLORS } from "../../components/charts/colors";
 import { getLocale } from "../../i18n/server";
 import { translator } from "../../i18n/translate";
 import { dateLocale, type Locale } from "../../i18n/config";
+import { formatEthiopian, ethiopianMonthKeyLabel } from "../../i18n/ethiopian.ts";
 
 function meetingDate(value: string, locale: Locale) {
   const date = new Date(value);
   return Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat(dateLocale(locale), { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Africa/Addis_Ababa" }).format(date)
+    ? formatEthiopian(value, locale, "dateTime")
     : locale === "am" ? "አይገኝም" : "Unavailable";
 }
 
@@ -38,8 +39,14 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
   const locale = await getLocale();
   const t = translator(locale);
   const days = (count: number) => t(count === 1 ? "{count} day" : "{count} days", { count });
-  const monthlyFinancialTotals = dashboard.monthlyFinancialTotals ?? [];
-  const availableCapital = (Number(dashboard.yearIncomeTotal) || 0) - (Number(dashboard.yearExpenseTotal) || 0);
+  // Prefer the Ethiopian-calendar year (from Meskerem 1, Ethiopian months); fall back to the
+  // Gregorian figures if the running API does not provide them yet.
+  const ethiopianYear = dashboard.ethiopianYear;
+  const monthlyFinancialTotals = ethiopianYear?.months ?? dashboard.monthlyFinancialTotals ?? [];
+  const yearIncome = ethiopianYear?.incomeTotal ?? dashboard.yearIncomeTotal ?? "0";
+  const yearExpenses = ethiopianYear?.expenseTotal ?? dashboard.yearExpenseTotal ?? "0";
+  const monthLabel = (month: string) => ethiopianYear ? ethiopianMonthKeyLabel(month, locale).split(" ")[0]! : shortMonth(month, locale);
+  const availableCapital = (Number(yearIncome) || 0) - (Number(yearExpenses) || 0);
   // Handle an API process that has not yet restarted onto the current dashboard contract.
   const paymentReviewItems = dashboard.paymentReviewItems ?? [];
   const familyRequestItems = dashboard.familyRequestItems ?? [];
@@ -51,7 +58,7 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
   // Expired but still inside the grace period: the EDIR is read-only and suspension is coming.
   const graceDays = subscriptionExpiry?.graceDaysRemaining;
   const inGracePeriod = typeof reminderDays === "number" && reminderDays < 0 && typeof graceDays === "number" && graceDays > 0;
-  const addisDate = (value: string) => new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: "medium", timeZone: "Africa/Addis_Ababa" }).format(new Date(value));
+  const addisDate = (value: string) => formatEthiopian(value, locale);
   const attentionCards = [
     { label: "Payments awaiting review", count: dashboard.pendingPaymentReviews, tone: "blue", href: contributionsHref, items: paymentReviewItems.map((item) => {
       const registerHref = item.type === "REGULAR_CONTRIBUTION" ? contributionsHref : obligationsHref;
@@ -63,7 +70,7 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
   ];
 
   const chronologicalMonths = [...monthlyFinancialTotals].reverse();
-  const collection = dashboard.collectionYearToDate;
+  const collection = ethiopianYear?.collection ?? dashboard.collectionYearToDate;
   const metrics = [
     { label: "Active members", value: dashboard.activeMembers, hint: t("{count} inactive", { count: dashboard.inactiveMembers.toLocaleString() }), tone: "blue" },
     { label: "Family requests to review", value: dashboard.pendingFamilyRequests, hint: t("Awaiting your decision"), tone: "violet" },
@@ -103,15 +110,15 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
     <SectionCard title="Monthly cash flow">
       <div className="edir-financial-chart-summary">
         <div className="edir-financial-year-totals">
-          <div className="edir-financial-year-total edir-financial-year-total--income"><span>{t("Year income")}</span><strong>{money(dashboard.yearIncomeTotal ?? "0")}</strong></div>
-          <div className="edir-financial-year-total edir-financial-year-total--expense"><span>{t("Year expenses")}</span><strong>{money(dashboard.yearExpenseTotal ?? "0")}</strong></div>
+          <div className="edir-financial-year-total edir-financial-year-total--income"><span>{t("Year income")}</span><strong>{money(yearIncome)}</strong></div>
+          <div className="edir-financial-year-total edir-financial-year-total--expense"><span>{t("Year expenses")}</span><strong>{money(yearExpenses)}</strong></div>
           <div className={`edir-financial-year-total edir-financial-year-total--capital${availableCapital < 0 ? " is-negative" : ""}`}><span>{t("Available capital (year to date)")}</span><strong>{money(availableCapital.toFixed(2))}</strong></div>
         </div>
       </div>
       {collection && Number(collection.contributionExpected) > 0 && <div className="chart-card-visual"><MiniMeter value={Number(collection.contributionCollected)} total={Number(collection.contributionExpected)} color={CHART_COLORS.blue} label={t("of regular contributions due this year collected ({collected} of {expected})", { collected: money(collection.contributionCollected), expected: money(collection.contributionExpected) })} /></div>}
       {chronologicalMonths.length ? <div className="edir-financial-trend"><BarChart
         ariaLabel={t("Monthly income and expenses this year")}
-        categories={chronologicalMonths.map((item) => shortMonth(item.month, locale))}
+        categories={chronologicalMonths.map((item) => monthLabel(item.month))}
         series={[
           { label: t("Income"), color: CHART_COLORS.green, values: chronologicalMonths.map((item) => Number(item.income) || 0), displays: chronologicalMonths.map((item) => money(item.income)) },
           { label: t("Expenses"), color: CHART_COLORS.red, values: chronologicalMonths.map((item) => Number(item.expenses) || 0), displays: chronologicalMonths.map((item) => money(item.expenses)) },

@@ -7,6 +7,7 @@ import { validationMessage } from "../../components/ui/forms";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { edirAction } from "./actions";
 import type { Operation } from "../../lib/edir";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type Member = { membershipId: string; memberNumber: string; name: string; phone?: string | null; role?: string };
 type Attendance = { membershipId: string; memberNumber: string; memberName: string; status: string };
@@ -28,7 +29,7 @@ function normalizeGovernanceData(value: GovernancePayload): GovernanceData {
   };
 }
 
-const dateLabel = (date: string | null | undefined, locale: "en" | "am" = "en") => date ? new Intl.DateTimeFormat(locale === "am" ? "am-ET" : "en", { dateStyle: "medium", timeStyle: date.includes("T") ? "short" : undefined }).format(new Date(date)) : "-";
+const dateLabel = (date: string | null | undefined, locale: "en" | "am" = "en") => formatEthiopian(date, locale, date?.includes("T") ? "dateTime" : "date");
 const TABLE_PAGE_SIZE = 10;
 const totalPages = (count: number) => Math.max(1, Math.ceil(count / TABLE_PAGE_SIZE));
 const pageSlice = <T,>(items: T[], page: number) => items.slice((page - 1) * TABLE_PAGE_SIZE, page * TABLE_PAGE_SIZE);
@@ -250,7 +251,8 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
       const parsed = EdirValidation.OneOffObligationCreate.safeParse({
         membershipIds: absentMembers.map((member) => member.membershipId),
         type: "PENALTY",
-        reason: t("Absent from meeting: {title}", { title: selected.title }),
+        // Saved as data and matched by the API to pick the absence amount, so it stays in English.
+        reason: `Absent from meeting: ${selected.title}`,
         amount: data.amountSettings?.penaltyAmounts.MEETING_ABSENCE ?? "",
         currency: "ETB",
         dueDate: (selected.heldAt ?? new Date().toISOString()).slice(0, 10),

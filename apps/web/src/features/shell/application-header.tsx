@@ -5,19 +5,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ProfileDropdown } from "./profile-dropdown";
 import type { NavigationItem } from "./navigation";
 import { useLocale, useT } from "../../i18n/client";
+import { formatEthiopian } from "../../i18n/ethiopian";
 import { LanguageSwitch } from "../../i18n/language-switch";
+import { NotificationBell } from "./notification-bell";
 
-const ETHIOPIAN_WEEKDAYS = [
-  "Ehud",
-  "Segno",
-  "Maksegno",
-  "Rebue",
-  "Hamus",
-  "Arb",
-  "Kidame",
-] as const;
-
-const AMHARIC_WEEKDAYS = ["እሑድ", "ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ"] as const;
 
 export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo, switchOrganizationHref, showLanguageSwitch = false }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string }; switchOrganizationHref?: string; showLanguageSwitch?: boolean }) {
   const t = useT();
@@ -44,28 +35,8 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
   const [dateLabel, setDateLabel] = useState("");
 
   useEffect(() => {
-    const weekdays = locale === "am" ? AMHARIC_WEEKDAYS : ETHIOPIAN_WEEKDAYS;
-    const formatter = new Intl.DateTimeFormat(locale === "am" ? "am-ET-u-ca-ethiopic" : "en-ET-u-ca-ethiopic", {
-      calendar: "ethiopic",
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-    });
-    const now = new Date();
-    setDateLabel(
-      formatter
-        .formatToParts(now)
-        .filter((part) => part.type !== "era")
-        .map((part) =>
-          part.type === "weekday"
-            ? weekdays[now.getDay()]
-            : part.value,
-        )
-        .join("")
-        .replace(/\s+/g, " ")
-        .trim(),
-    );
+    // Same Ethiopian-calendar format as the rest of the app.
+    setDateLabel(formatEthiopian(new Date(), locale, "weekdayDate"));
   }, [locale]);
 
   return (
@@ -81,6 +52,7 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
       </div>
       <div className="header-actions">
         {showLanguageSwitch && <LanguageSwitch />}
+        {showLanguageSwitch ? <NotificationBell /> : <NotificationBell scope="platform" />}
         {switchTo && <a className="header-switch-link" href={switchTo.href}>{t(switchTo.label)}</a>}
         <ProfileDropdown
           name={profileName}

@@ -21,6 +21,7 @@ import {
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 function money(amount: string | number, currency: string) {
   return new Intl.NumberFormat("en-ET", {
@@ -30,13 +31,7 @@ function money(amount: string | number, currency: string) {
 }
 
 function formatDate(dateString: string, locale: "en" | "am" = "en") {
-  try {
-    return new Intl.DateTimeFormat(locale === "am" ? "am-ET" : "en-ET", {
-      dateStyle: "medium",
-    }).format(new Date(dateString));
-  } catch {
-    return dateString;
-  }
+  return formatEthiopian(dateString, locale, "date", dateString);
 }
 
 const EXPENSE_CATEGORIES = [

@@ -11,6 +11,7 @@ import {
   Select,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 /* ── Types ──────────────────────────────────────────────────── */
 
@@ -78,10 +79,8 @@ async function api<T>(url: string, body?: unknown, method?: string): Promise<T> 
 
 /* ── Parse helpers ──────────────────────────────────────────── */
 
-function fmtDate(v: string | null) {
-  if (!v) return "—";
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString("en-ET", { dateStyle: "medium" });
+function fmtDate(v: string | null, locale: "en" | "am" = "en") {
+  return formatEthiopian(v, locale, "date", v || "—");
 }
 
 function parseBody(body: unknown): SubArticle[] {
@@ -460,8 +459,8 @@ export function BylawPage({
   }
 
   function versionLabel(v: VersionItem, i: number) {
-    const from = fmtDate(v.effectiveFrom);
-    const to = i === 0 ? "present" : fmtDate(versions[i - 1]?.effectiveFrom ?? null);
+    const from = fmtDate(v.effectiveFrom, t.locale);
+    const to = i === 0 ? t("present") : fmtDate(versions[i - 1]?.effectiveFrom ?? null, t.locale);
     const tag = current && v.versionId === current.versionId ? " (Current)" : "";
     return `Version ${v.versionNumber}${tag} — ${from} – ${to}`;
   }
@@ -551,7 +550,7 @@ export function BylawPage({
                 </Select>
               </div>
             ) : versions.length === 1 ? (
-              <p className="rules-version-single">Version 1 — Effective {fmtDate(display.effectiveFrom)}</p>
+              <p className="rules-version-single">Version 1 — Effective {fmtDate(display.effectiveFrom, t.locale)}</p>
             ) : null}
             {isViewingCurrent && !readOnly && (
               <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>

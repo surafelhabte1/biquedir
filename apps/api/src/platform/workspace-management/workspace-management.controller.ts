@@ -27,6 +27,8 @@ import { assignSubscriptionPlan, renewEdirSubscription } from "../subscription-p
 import { assertEqubCycleFrequency, assertEqubCyclePoolAmount, assertEqubPlanPositionLimit, edirSubscriptionPeriod, equbPlanEntitlements, isSubscriptionLapseSuspension } from "../subscription-plans/entitlements.js";
 import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
 import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
+import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
+import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds } from "../notifications/in-app.js";
 
 type Request = { headers: IncomingHttpHeaders };
 type Product = "EDIR" | "EQUB";
@@ -210,7 +212,10 @@ export class PlatformWorkspaceManagementController {
     }
     const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Choose a subscription plan before approving this registration.");
-    return prisma.$transaction((tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId));
+    const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
+    const result = await prisma.$transaction((tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId));
+    await notifyPlatformAdmins({ eventType: "PLATFORM_REGISTRATION_REVIEWED", product, exceptUserId: actorUserId, payload: { requestId, organizationName: registrationName, decision: "APPROVED" } });
+    return result;
   }
 
   @Patch(":product/registrations/:requestId/status")
@@ -227,7 +232,8 @@ export class PlatformWorkspaceManagementController {
     if (!body || typeof body !== "object" || (body as Record<string, unknown>).status !== "REJECTED") {
       throw new BadRequestException("A pending registration can only be rejected or approved.");
     }
-    return prisma.$transaction(async (tx) => {
+    const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
+    const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT registration_request_id FROM platform.registration_request WHERE registration_request_id=${requestId}::uuid AND product_code=${product} FOR UPDATE`;
       const result = await tx.platformRegistrationRequest.updateMany({
         where: { registrationRequestId: requestId, productCode: product, status: "PENDING" },
@@ -244,6 +250,8 @@ export class PlatformWorkspaceManagementController {
       });
       return { requestId, status: "REJECTED" };
     });
+    await notifyPlatformAdmins({ eventType: "PLATFORM_REGISTRATION_REVIEWED", product, exceptUserId: actorUserId, payload: { requestId, organizationName: registrationName, decision: "REJECTED" } });
+    return result;
   }
 
   @Delete(":product/registrations/:requestId")
@@ -256,7 +264,8 @@ export class PlatformWorkspaceManagementController {
     const actorUserId = await this.actor(request);
     const product = this.product(value);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) throw new BadRequestException("Invalid registration request.");
-    return prisma.$transaction(async (tx) => {
+    const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
+    const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT registration_request_id FROM platform.registration_request WHERE registration_request_id=${requestId}::uuid AND product_code=${product} FOR UPDATE`;
       const result = await tx.platformRegistrationRequest.deleteMany({
         where: { registrationRequestId: requestId, productCode: product, status: "PENDING" },
@@ -272,6 +281,8 @@ export class PlatformWorkspaceManagementController {
       });
       return { requestId, deleted: true };
     });
+    await notifyPlatformAdmins({ eventType: "PLATFORM_REGISTRATION_DELETED", product, exceptUserId: actorUserId, payload: { requestId, organizationName: registrationName } });
+    return result;
   }
 
   @Post(":product/workspaces/:tenantId/:workspaceId/subscription")
@@ -288,7 +299,7 @@ export class PlatformWorkspaceManagementController {
     if (!this.validUuid(tenantId) || !this.validUuid(workspaceId)) throw new BadRequestException("Invalid EDIR workspace.");
     const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Choose an active monthly or yearly EDIR plan.");
-    return withTenantTransaction(tenantId, async (tx) => {
+    const result = await withTenantTransaction(tenantId, async (tx) => {
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspaceId}::uuid FOR UPDATE`;
       const workspace = await tx.edirWorkspace.findFirst({
         where: { tenantId, edirWorkspaceId: workspaceId, status: { not: "DECOMMISSIONED" } },
@@ -304,6 +315,7 @@ export class PlatformWorkspaceManagementController {
         // An existing EDIR already has members, so it must meet the plan's minimums.
         { enforceMinimums: true },
       );
+      await createInAppNotifications(tx, { tenantId, workspaceId, eventType: "EDIR_PLAN_UPDATED", userIds: await edirOfficerUserIds(tx, tenantId, workspaceId), payload: { planName: plan.name, expiresAt: subscriptionPeriodEnd(assignment.startedAt, assignment.billingInterval)?.toISOString() ?? null, renewed: false } });
       return {
         workspaceId,
         subscriptionPlan: {
@@ -317,6 +329,8 @@ export class PlatformWorkspaceManagementController {
         },
       };
     });
+    await notifyPlatformAdmins({ eventType: "PLATFORM_PLAN_ASSIGNED", product: "EDIR", tenantId, workspaceId, exceptUserId: actorUserId, payload: { organizationName: await this.organizationName("EDIR", tenantId, workspaceId), planName: result.subscriptionPlan.name, expiresAt: result.subscriptionPlan.expiresAt, renewed: false } });
+    return result;
   }
 
   /** Renews an EDIR's current plan for another billing period (see renewEdirSubscription). */
@@ -331,13 +345,14 @@ export class PlatformWorkspaceManagementController {
     const actorUserId = await this.actor(request);
     if (this.product(value) !== "EDIR") throw new BadRequestException("Plan renewal applies only to EDIR. EQUB plans cover one cycle.");
     if (!this.validUuid(tenantId) || !this.validUuid(workspaceId)) throw new BadRequestException("Invalid EDIR workspace.");
-    return withTenantTransaction(tenantId, async (tx) => {
+    const result = await withTenantTransaction(tenantId, async (tx) => {
       const workspace = await tx.edirWorkspace.findFirst({
         where: { tenantId, edirWorkspaceId: workspaceId, status: { not: "DECOMMISSIONED" } },
         select: { edirWorkspaceId: true },
       });
       if (!workspace) throw new NotFoundException("EDIR workspace not found.");
       const { assignment, plan } = await renewEdirSubscription(tx, actorUserId, tenantId, workspaceId);
+      await createInAppNotifications(tx, { tenantId, workspaceId, eventType: "EDIR_PLAN_UPDATED", userIds: await edirOfficerUserIds(tx, tenantId, workspaceId), payload: { planName: plan.name, expiresAt: subscriptionPeriodEnd(assignment.startedAt, assignment.billingInterval)?.toISOString() ?? null, renewed: true } });
       return {
         workspaceId,
         subscriptionPlan: {
@@ -351,6 +366,8 @@ export class PlatformWorkspaceManagementController {
         },
       };
     });
+    await notifyPlatformAdmins({ eventType: "PLATFORM_PLAN_ASSIGNED", product: "EDIR", tenantId, workspaceId, exceptUserId: actorUserId, payload: { organizationName: await this.organizationName("EDIR", tenantId, workspaceId), planName: result.subscriptionPlan.name, expiresAt: result.subscriptionPlan.expiresAt, renewed: true } });
+    return result;
   }
 
   @Patch(":product/workspaces/:tenantId/:workspaceId/status")
@@ -367,7 +384,7 @@ export class PlatformWorkspaceManagementController {
     if (!this.validUuid(tenantId) || !this.validUuid(workspaceId)) throw new BadRequestException("Invalid organization.");
     const status = body && typeof body === "object" ? (body as Record<string, unknown>).status : undefined;
     if (status !== "ACTIVE" && status !== "SUSPENDED") throw new BadRequestException("Status must be ACTIVE or SUSPENDED.");
-    return withTenantTransaction(tenantId, async (tx) => {
+    const result = await withTenantTransaction(tenantId, async (tx) => {
       let currentStatus: string | undefined;
       if (product === "EDIR") {
         await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspaceId}::uuid FOR UPDATE`;
@@ -414,6 +431,8 @@ export class PlatformWorkspaceManagementController {
       });
       return { tenantId, workspaceId, status };
     });
+    await notifyPlatformAdmins({ eventType: "PLATFORM_WORKSPACE_STATUS_CHANGED", product, tenantId, workspaceId, exceptUserId: actorUserId, payload: { organizationName: await this.organizationName(product, tenantId, workspaceId), status: result.status } });
+    return result;
   }
 
   @Delete(":product/workspaces/:tenantId/:workspaceId")
@@ -427,7 +446,8 @@ export class PlatformWorkspaceManagementController {
     const actorUserId = await this.actor(request);
     const product = this.product(value);
     if (!this.validUuid(tenantId) || !this.validUuid(workspaceId)) throw new BadRequestException("Invalid organization.");
-    return withTenantTransaction(tenantId, async (tx) => {
+    const deletedName = await this.organizationName(product, tenantId, workspaceId);
+    const result = await withTenantTransaction(tenantId, async (tx) => {
       await tx.$queryRaw`SELECT tenant_id FROM platform.tenant WHERE tenant_id=${tenantId}::uuid FOR UPDATE`;
       const tenant = await tx.platformTenant.findFirst({ where: { tenantId, tenantType: product }, select: { lifecycleStatus: true } });
       if (!tenant) throw new NotFoundException("Organization not found.");
@@ -460,6 +480,8 @@ export class PlatformWorkspaceManagementController {
       });
       return { tenantId, workspaceId, deleted: true, removedFromDirectory: true };
     });
+    await notifyPlatformAdmins({ eventType: "PLATFORM_WORKSPACE_DELETED", product, tenantId, workspaceId, exceptUserId: actorUserId, payload: { organizationName: deletedName } });
+    return result;
   }
 
   @Patch(":product/entitlements/:tenantId")
@@ -704,7 +726,7 @@ export class PlatformWorkspaceManagementController {
     if (!this.validUuid(tenantId) || !this.validUuid(requestId)) throw new BadRequestException("Invalid request.");
     const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Choose an EQUB per-cycle subscription plan before approving this cycle.");
-    return withTenantTransaction(tenantId, async (tx) => {
+    const result = await withTenantTransaction(tenantId, async (tx) => {
       await tx.$queryRaw`SELECT equb_cycle_request_id FROM equb.cycle_request WHERE tenant_id=${tenantId}::uuid AND equb_cycle_request_id=${requestId}::uuid FOR UPDATE`;
       const req = await tx.equbCycleRequest.findFirst({ where: { tenantId, equbCycleRequestId: requestId } });
       if (!req) throw new NotFoundException("Request not found.");
@@ -770,8 +792,12 @@ export class PlatformWorkspaceManagementController {
           contextJson: { workspaceId: req.equbWorkspaceId, createdCycleId: cycle.equbCycleId, predecessorCycleId: source },
         },
       });
+      await createInAppNotifications(tx, { tenantId, sourceDomain: "EQUB", workspaceId: req.equbWorkspaceId, eventType: "EQUB_CYCLE_REQUEST_APPROVED", userIds: await equbOfficerUserIds(tx, tenantId, req.equbWorkspaceId), payload: { cycleId: cycle.equbCycleId, cycleName: cycle.name } });
       return { requestId, status: "APPROVED", createdCycleId: cycle.equbCycleId };
     });
+    const approvedWorkspace = await this.cycleRequestWorkspace(tenantId, requestId);
+    await notifyPlatformAdmins({ eventType: "PLATFORM_CYCLE_REQUEST_REVIEWED", product: "EQUB", tenantId, workspaceId: approvedWorkspace, exceptUserId: actorUserId, payload: { requestId, organizationName: approvedWorkspace ? await this.organizationName("EQUB", tenantId, approvedWorkspace) : "", decision: "APPROVED" } });
+    return result;
   }
 
   @Post(":product/cycle-requests/:tenantId/:requestId/reject")
@@ -788,7 +814,7 @@ export class PlatformWorkspaceManagementController {
     if (!this.validUuid(tenantId) || !this.validUuid(requestId)) throw new BadRequestException("Invalid request.");
     const note = body && typeof body === "object" ? String((body as Record<string, unknown>).reviewNote ?? "").trim() : "";
     if (!note) throw new BadRequestException("Give a reason for rejecting the request.");
-    return withTenantTransaction(tenantId, async (tx) => {
+    const result = await withTenantTransaction(tenantId, async (tx) => {
       await tx.$queryRaw`SELECT equb_cycle_request_id FROM equb.cycle_request WHERE tenant_id=${tenantId}::uuid AND equb_cycle_request_id=${requestId}::uuid FOR UPDATE`;
       const req = await tx.equbCycleRequest.findFirst({ where: { tenantId, equbCycleRequestId: requestId } });
       if (!req) throw new NotFoundException("Request not found.");
@@ -805,7 +831,30 @@ export class PlatformWorkspaceManagementController {
           contextJson: { workspaceId: req.equbWorkspaceId },
         },
       });
+      await createInAppNotifications(tx, { tenantId, sourceDomain: "EQUB", workspaceId: req.equbWorkspaceId, eventType: "EQUB_CYCLE_REQUEST_REJECTED", userIds: await equbOfficerUserIds(tx, tenantId, req.equbWorkspaceId), payload: { reviewNote: note.slice(0, 300) } });
       return { requestId, status: "REJECTED" };
     });
+    const rejectedWorkspace = await this.cycleRequestWorkspace(tenantId, requestId);
+    await notifyPlatformAdmins({ eventType: "PLATFORM_CYCLE_REQUEST_REVIEWED", product: "EQUB", tenantId, workspaceId: rejectedWorkspace, exceptUserId: actorUserId, payload: { requestId, organizationName: rejectedWorkspace ? await this.organizationName("EQUB", tenantId, rejectedWorkspace) : "", decision: "REJECTED", reviewNote: note.slice(0, 300) } });
+    return result;
+  }
+
+  /** Organization (workspace) name for notification text; empty if it cannot be read. */
+  private async organizationName(product: string, tenantId: string, workspaceId: string) {
+    try {
+      return await withTenantTransaction(tenantId, async (tx) => product === "EDIR"
+        ? (await tx.edirWorkspace.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId }, select: { name: true } }))?.name ?? ""
+        : (await tx.equbWorkspace.findFirst({ where: { tenantId, equbWorkspaceId: workspaceId }, select: { name: true } }))?.name ?? "");
+    } catch {
+      return "";
+    }
+  }
+
+  private async cycleRequestWorkspace(tenantId: string, requestId: string) {
+    try {
+      return await withTenantTransaction(tenantId, async (tx) => (await tx.equbCycleRequest.findFirst({ where: { tenantId, equbCycleRequestId: requestId }, select: { equbWorkspaceId: true } }))?.equbWorkspaceId ?? null);
+    } catch {
+      return null;
+    }
   }
 }

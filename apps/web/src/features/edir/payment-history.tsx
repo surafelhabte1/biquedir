@@ -1,6 +1,7 @@
 "use client"; import { useT } from "../../i18n/client";
 
 import { PaymentEvidencePreview } from "./payment-evidence-preview";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type EvidenceFile = { fileId: string; filename: string; mediaType: string };
 export type PaymentHistoryItem = {
@@ -23,9 +24,7 @@ function formatAmount(amount: string | null, currency?: string | null) {
 }
 
 function formatDate(value?: string | null, locale: "en" | "am" = "en") {
-  if (!value) return "-";
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleDateString() : "-";
+  return formatEthiopian(value, locale);
 }
 
 function label(value: string) {

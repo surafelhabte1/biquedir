@@ -15,6 +15,7 @@ import { generateOrganizationCode } from "../../platform/workspace-management/wo
 import { paymentCounts } from "../../finance/payment-recording.js";
 import { daysUntil, subscriptionPeriodEnd } from "../../platform/subscription-plans/subscription-period.js";
 import { SUBSCRIPTION_GRACE_DAYS } from "../../platform/subscription-plans/entitlements.js";
+import { ethiopianMonthKeyOf, ethiopianYearStart } from "./ethiopian-year.js";
 export class EdirWorkspaceService {
   dashboard(headers: Headers, tenant: string, workspaceId: string) {
     return edirOperation(
@@ -146,6 +147,80 @@ export class EdirWorkspaceService {
           `,
         ]);
         const collection = collectionRows[0];
+        // Ethiopian-calendar view of the same figures: the year runs from Meskerem 1 and
+        // months are Ethiopian months. Totals are taken per Addis Ababa day and grouped here.
+        const ethiopian = ethiopianYearStart(now);
+        const [ethiopianDays, ethiopianCollectionRows] = await Promise.all([
+          tx.$queryRaw<Array<{ day: string; income: Prisma.Decimal; expenses: Prisma.Decimal }>>`
+            WITH records AS (
+              SELECT direction, amount, occurred_at
+              FROM edir.financial_entry
+              WHERE tenant_id = ${tenantId}::uuid AND edir_workspace_id = ${workspaceId}::uuid
+              UNION ALL
+              SELECT 'INCOME'::text, allocation.allocated_amount, payment.paid_at
+              FROM finance.payment_allocation allocation
+              JOIN finance.payment payment ON payment.payment_id = allocation.payment_id
+              JOIN finance.obligation_identity identity ON identity.obligation_identity_id = allocation.obligation_identity_id
+              JOIN edir.contribution_obligation obligation ON obligation.obligation_identity_id = identity.obligation_identity_id
+              WHERE obligation.tenant_id = ${tenantId}::uuid
+                AND obligation.edir_workspace_id = ${workspaceId}::uuid
+                AND payment.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+              UNION ALL
+              SELECT 'EXPENSE'::text, fulfillment.fulfilled_amount, COALESCE(fulfillment.fulfilled_at, fulfillment.created_at)
+              FROM edir.benefit_fulfillment fulfillment
+              JOIN edir.benefit_case benefit_case ON benefit_case.benefit_case_id = fulfillment.benefit_case_id
+              WHERE benefit_case.tenant_id = ${tenantId}::uuid
+                AND benefit_case.edir_workspace_id = ${workspaceId}::uuid
+                AND fulfillment.fulfillment_type = 'CASH'
+                AND fulfillment.status = 'COMPLETED'
+                AND fulfillment.fulfilled_amount IS NOT NULL
+            )
+            SELECT to_char((occurred_at AT TIME ZONE 'Africa/Addis_Ababa')::date, 'YYYY-MM-DD') AS day,
+              COALESCE(SUM(amount) FILTER (WHERE direction = 'INCOME'), 0) AS income,
+              COALESCE(SUM(amount) FILTER (WHERE direction = 'EXPENSE'), 0) AS expenses
+            FROM records
+            WHERE (occurred_at AT TIME ZONE 'Africa/Addis_Ababa')::date >= ${ethiopian.startDate}::date
+            GROUP BY 1
+          `,
+          tx.$queryRaw<Array<{ contribution_expected: Prisma.Decimal; contribution_collected: Prisma.Decimal; penalty_charged: Prisma.Decimal; penalty_paid: Prisma.Decimal }>>`
+            WITH obligations AS (
+              SELECT obligation.obligation_type, obligation.amount,
+                COALESCE((
+                  SELECT SUM(allocation.allocated_amount)
+                  FROM finance.payment_allocation allocation
+                  JOIN finance.payment payment ON payment.payment_id = allocation.payment_id
+                  WHERE allocation.obligation_identity_id = obligation.obligation_identity_id
+                    AND payment.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+                ), 0) AS paid
+              FROM edir.contribution_obligation obligation
+              WHERE obligation.tenant_id = ${tenantId}::uuid
+                AND obligation.edir_workspace_id = ${workspaceId}::uuid
+                AND obligation.status NOT IN ('CANCELLED', 'VOID')
+                AND obligation.due_date >= ${ethiopian.startDate}::date
+                AND obligation.due_date <= ${ethiopian.today}::date
+            )
+            SELECT
+              COALESCE(SUM(amount) FILTER (WHERE obligation_type = 'REGULAR_CONTRIBUTION'), 0) AS contribution_expected,
+              COALESCE(SUM(LEAST(paid, amount)) FILTER (WHERE obligation_type = 'REGULAR_CONTRIBUTION'), 0) AS contribution_collected,
+              COALESCE(SUM(amount) FILTER (WHERE obligation_type <> 'REGULAR_CONTRIBUTION'), 0) AS penalty_charged,
+              COALESCE(SUM(LEAST(paid, amount)) FILTER (WHERE obligation_type <> 'REGULAR_CONTRIBUTION'), 0) AS penalty_paid
+            FROM obligations
+          `,
+        ]);
+        const ethiopianMonths = new Map<string, { income: Prisma.Decimal; expenses: Prisma.Decimal }>();
+        const currentMonth = ethiopianMonthKeyOf(ethiopian.today);
+        for (let month = 1; month <= Number(currentMonth.slice(5)); month++) {
+          ethiopianMonths.set(`${ethiopian.ethiopianYear}-${String(month).padStart(2, "0")}`, { income: new Prisma.Decimal(0), expenses: new Prisma.Decimal(0) });
+        }
+        let ethiopianYearIncome = new Prisma.Decimal(0);
+        let ethiopianYearExpenses = new Prisma.Decimal(0);
+        for (const row of ethiopianDays) {
+          const bucket = ethiopianMonths.get(ethiopianMonthKeyOf(row.day));
+          ethiopianYearIncome = ethiopianYearIncome.plus(row.income);
+          ethiopianYearExpenses = ethiopianYearExpenses.plus(row.expenses);
+          if (bucket) { bucket.income = bucket.income.plus(row.income); bucket.expenses = bucket.expenses.plus(row.expenses); }
+        }
+        const ethiopianCollection = ethiopianCollectionRows[0];
         const subscriptionEnd = activeSubscription ? subscriptionPeriodEnd(activeSubscription.startedAt, activeSubscription.billingInterval) : null;
         const familyMemberIds = [...new Set(pendingFamilyRequestRows.map((request) => request.edirMembershipId))];
         const familyMemberRows = familyMemberIds.length ? await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: { in: familyMemberIds } }, select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [];
@@ -187,6 +262,19 @@ export class EdirWorkspaceService {
           })),
           yearIncomeTotal: financialRows[0]?.year_income.toFixed(2) ?? "0.00",
           yearExpenseTotal: financialRows[0]?.year_expenses.toFixed(2) ?? "0.00",
+          ethiopianYear: {
+            year: ethiopian.ethiopianYear,
+            startDate: ethiopian.startDate,
+            incomeTotal: ethiopianYearIncome.toFixed(2),
+            expenseTotal: ethiopianYearExpenses.toFixed(2),
+            months: [...ethiopianMonths].reverse().map(([month, totals]) => ({ month, income: totals.income.toFixed(2), expenses: totals.expenses.toFixed(2) })),
+            collection: {
+              contributionExpected: ethiopianCollection?.contribution_expected.toFixed(2) ?? "0.00",
+              contributionCollected: ethiopianCollection?.contribution_collected.toFixed(2) ?? "0.00",
+              penaltyCharged: ethiopianCollection?.penalty_charged.toFixed(2) ?? "0.00",
+              penaltyPaid: ethiopianCollection?.penalty_paid.toFixed(2) ?? "0.00",
+            },
+          },
           collectionYearToDate: {
             contributionExpected: collection?.contribution_expected.toFixed(2) ?? "0.00",
             contributionCollected: collection?.contribution_collected.toFixed(2) ?? "0.00",

@@ -1,4 +1,4 @@
-"use client"; import { useT } from "../../i18n/client";
+"use client"; import { useT } from "../../i18n/client"; import { formatEthiopianClock } from "../../i18n/ethiopian.ts";
 import { useState, type FormEvent } from "react";
 import type { EqubFinancialAmountSettings, EqubWorkspace } from "../../../../../packages/contracts/src/equb/index";
 import { Button, Field, Input, Select, SectionCard, Notice, Toast } from "../../components/ui";
@@ -120,7 +120,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
         <div><dt>{t("Additional contribution")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
         <div><dt>{t("Max positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
         <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
-        <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime || "Not set"}</dd></div>
+        <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
         <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
         <div><dt>{t("Bank account")}</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
       </dl>
@@ -143,7 +143,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
           <div><dt>{t("Additional Expense")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
           <div><dt>{t("Max positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
           <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
-          <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime || "Not set"}</dd></div>
+          <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
           <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
           <div><dt>{t("Payment deadline")}</dt><dd>{p.paymentDeadlineHours != null ? `${p.paymentDeadlineHours} hours before draw` : t("Not set")}</dd></div>
           <div><dt>{t("Guarantor required")}</dt><dd>{p.guarantorRequired != null ? (p.guarantorRequired ? t("Yes") : t("No")) : t("Not set")}</dd></div>

@@ -745,4 +745,8 @@ export const amEdir: Readonly<Record<string, string>> = {
   "Penalty assigned to {count} absent members.": "ለ{count} የቀሩ አባላት ቅጣት ተመድቧል።",
   "{count} family request sent to your EDIR administrator for review.": "{count} የቤተሰብ ምዝገባ ጥያቄ ለዕድር አስተዳዳሪዎ ተልኳል።",
   "{count} family requests sent to your EDIR administrator for review.": "{count} የቤተሰብ ምዝገባ ጥያቄዎች ለዕድር አስተዳዳሪዎ ተልከዋል።",
+  "reported": "ሪፖርት ተደርጓል",
+  "Effective {date}": "ተግባራዊ የሚሆነው {date}",
+  "First payment {date}": "የመጀመሪያ ክፍያ {date}",
+  "present": "እስካሁን",
 };

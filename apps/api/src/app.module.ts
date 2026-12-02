@@ -18,6 +18,8 @@ import { MemberResolveController } from "./platform/members/member-resolve.contr
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
 import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
 import { PlatformOverviewController } from "./platform/platform-overview.controller.js";
+import { NotificationsController } from "./platform/notifications/notifications.controller.js";
+import { PlatformNotificationsController } from "./platform/notifications/platform-notifications.controller.js";
 import { PlatformSubscriptionPlanController } from "./platform/subscription-plans/subscription-plan.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
 import { RegistrationController } from "./platform/registration/registration.controller.js";
@@ -44,6 +46,8 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     PlatformFilesController,
     PlatformWorkspaceManagementController,
     PlatformOverviewController,
+    NotificationsController,
+    PlatformNotificationsController,
     PlatformSubscriptionPlanController,
     TenantSettingsController,
     RegistrationController,

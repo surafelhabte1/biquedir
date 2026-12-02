@@ -9,6 +9,7 @@ import { EdirValidation } from "../../../../../packages/validation/src/index.js"
 import { edirAction } from "./actions";
 import { PaymentEvidencePreview } from "./payment-evidence-preview";
 import { isTransfer, paymentMethodLabel, paymentMethodOptions } from "../../lib/payment-methods";
+import { formatEthiopian, ethiopianMonthKey, ethiopianMonthKeyLabel } from "../../i18n/ethiopian.ts";
 
 type Direction = "INCOME" | "EXPENSE";
 type Entry = { entryId: string; direction: Direction; category: string; description: string; amount: string; occurredAt: string; recordedAt?: string; reference: string | null; source: "MANUAL" | "MEMBER_PAYMENT" | "BENEFIT_SUPPORT"; paymentMethod?: string | null; evidenceFileId?: string | null; evidenceFilename?: string | null; evidenceMediaType?: string | null };
@@ -20,7 +21,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   BENEFIT_SUPPORT: "Member support", MEETING: "Meeting", OPERATIONS: "Operations", OTHER_EXPENSE: "Other expense",
 };
 function amountLabel(value: string) { const amount = Number(value); return `ETB ${Number.isFinite(amount) ? amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}`; }
-function dateTimeLabel(value: string, locale: "en" | "am" = "en") { const date = new Date(value); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(locale === "am" ? "am-ET" : "en", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Addis_Ababa" }).format(date) : "-"; }
+function dateTimeLabel(value: string, locale: "en" | "am" = "en") { const date = new Date(value); return Number.isFinite(date.getTime()) ? formatEthiopian(value, locale, "dateTime") : "-"; }
 function newestFirst(left: Entry, right: Entry) {
   const byRecordedAt = Date.parse(right.recordedAt ?? right.occurredAt) - Date.parse(left.recordedAt ?? left.occurredAt);
   if (Number.isFinite(byRecordedAt) && byRecordedAt !== 0) return byRecordedAt;
@@ -33,13 +34,12 @@ function ethiopiaDateTimeInputValue(value = new Date()) {
   return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
 }
 function ethiopiaDateTimeIso(value: string) { return value ? new Date(`${value}:00+03:00`).toISOString() : ""; }
+// Entries are grouped by Ethiopian calendar month.
 function monthKey(value: string) {
-  const parts = new Intl.DateTimeFormat("en", { year: "numeric", month: "2-digit", timeZone: "Africa/Addis_Ababa" }).formatToParts(new Date(value));
-  return `${parts.find((part) => part.type === "year")?.value ?? "0000"}-${parts.find((part) => part.type === "month")?.value ?? "00"}`;
+  return ethiopianMonthKey(value);
 }
 function monthLabel(key: string, locale: "en" | "am" = "en") {
-  const [year, month] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat(locale === "am" ? "am-ET" : "en", { month: "long", year: "numeric", timeZone: "Africa/Addis_Ababa" }).format(new Date(Date.UTC(year, month - 1, 15)));
+  return ethiopianMonthKeyLabel(key, locale);
 }
 
 export function EdirFinancialRegister({ tenantId, workspaceId, direction, initial, canManage }: { tenantId: string; workspaceId: string; direction: Direction; initial: RegisterData; canManage: boolean }) { const t = useT(); const categoryLabel = translateValues(CATEGORY_LABEL, t);

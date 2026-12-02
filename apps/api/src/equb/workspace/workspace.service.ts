@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
+import { createInAppNotifications, equbParticipantUserIds, personName } from "../../platform/notifications/in-app.js";
+import { notifyPlatformAdmins } from "../../platform/notifications/platform-notifications.js";
 import {
   BadRequestException,
   ConflictException,
@@ -1422,6 +1424,8 @@ export class EqubWorkspaceService {
           data: { tenantId: tenant, equbWorkspaceId: workspaceId, predecessorCycleId: predecessor.equbCycleId, requestedByUserId: actor, status: "PENDING" },
         });
         await this.audit(tx, tenant, actor, "EQUB_CYCLE_REQUEST", row.equbCycleRequestId, "EQUB_CYCLE_REQUESTED", { workspaceId, predecessorCycleId: predecessor.equbCycleId });
+        const requestingWorkspace = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId }, select: { name: true } });
+        await notifyPlatformAdmins({ eventType: "PLATFORM_CYCLE_REQUESTED", product: "EQUB", tenantId: tenant, workspaceId, payload: { requestId: row.equbCycleRequestId, organizationName: requestingWorkspace?.name ?? "" } });
         return this.cycleRequestContract(row);
       },
     );
@@ -3448,10 +3452,21 @@ export class EqubWorkspaceService {
           position: winner.positionNumber,
           memberId: winner.memberId,
         });
+        await this.notifyWinner(tx, tenant, workspaceId, cycleId, round, winner.positionNumber, winner.memberId, pot.toString());
 
         return this.currentPayout(headers, tenantId, workspaceId, cycleId);
       },
     );
+  }
+
+  /** Tells the winning position it won the round, and announces the winner to everyone else. */
+  private async notifyWinner(tx: TenantTransaction, tenant: string, workspaceId: string, cycleId: string, round: number, positionNumber: number, winnerUserId: string | null, pot: string) {
+    const winnerRows = await tx.equbCycleParticipation.findMany({ where: { tenantId: tenant, equbCycleId: cycleId, participationNo: positionNumber, currentStatus: "ACTIVE" }, select: { cycleParticipationId: true } });
+    const winners = new Set(await equbParticipantUserIds(tx, tenant, cycleId, winnerRows.map((row) => row.cycleParticipationId)));
+    const winnerAccount = winnerUserId ? await tx.platformUserAccount.findFirst({ where: { userId: winnerUserId }, select: { givenName: true, fatherName: true, grandfatherName: true } }) : null;
+    await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_YOU_WON", userIds: [...winners], payload: { cycleId, round, position: positionNumber, amount: pot } });
+    const others = (await equbParticipantUserIds(tx, tenant, cycleId)).filter((userId) => !winners.has(userId));
+    await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_WINNER_ANNOUNCED", userIds: others, payload: { cycleId, round, position: positionNumber, winnerName: personName(winnerAccount) } });
   }
 
   /** Settles a round's pending buy requests once the round has a winner. */
@@ -3541,6 +3556,7 @@ export class EqubWorkspaceService {
           memberId: buyer.memberId,
           amount: price,
         });
+        await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_TURN_BOUGHT", userIds: await equbParticipantUserIds(tx, tenant, cycleId, [buyer.cycleParticipationId]), payload: { cycleId, round, position: buyer.positionNumber, price: String(price) } });
 
         return this.currentPayout(headers, tenantId, workspaceId, cycleId);
       },
@@ -3994,6 +4010,8 @@ export class EqubWorkspaceService {
           buyerName: buyer.memberName,
           salePrice: buyAmount,
         });
+        await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_TURN_SOLD", userIds: await equbParticipantUserIds(tx, tenant, cycleId, [sellerParticipationId]), payload: { cycleId, round: period, position: winnerPosition, buyerPosition: targetPosition, buyerName: buyer.memberName, price: buyAmount === undefined || buyAmount === null ? null : String(buyAmount) } });
+        await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_TURN_BOUGHT", userIds: await equbParticipantUserIds(tx, tenant, cycleId, [buyerParticipationId]), payload: { cycleId, round: period, position: winnerPosition, price: buyAmount === undefined || buyAmount === null ? null : String(buyAmount) } });
 
         return this.currentPayout(headers, tenantId, workspaceId, cycleId);
       },
