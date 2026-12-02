@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
+import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
+import { createInAppNotifications } from "../../platform/notifications/in-app.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import {
   recordPayment,
@@ -157,6 +159,7 @@ export class EdirContributionService {
       if (parsed.data.decision === "REJECTED") {
         await tx.edirContributionPaymentRequest.update({ where: { requestId }, data: { status: "REJECTED", reviewedAt: now, reviewedByUserId: actor, reviewNote: parsed.data.reviewNote || null } });
         await audit(tx, tenantId, actor, "EDIR_PAYMENT_REQUEST", requestId, "EDIR_PAYMENT_REQUEST_REJECTED");
+        await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_REQUEST_REJECTED", userIds: [request.membership.userId], payload: { requestId, amount: request.amount.toString(), obligationType: request.obligation.obligationType, reviewNote: parsed.data.reviewNote || null }, now });
         return { requestId, status: "REJECTED" };
       }
       const allocations = request.obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId;
@@ -194,6 +197,7 @@ export class EdirContributionService {
         "Payment method": request.paymentMethod,
         "Paid at": request.paidAt.toISOString(),
       });
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_REQUEST_APPROVED", userIds: [request.membership.userId], payload: { requestId, amount: paymentAmount.toString(), obligationType: request.obligation.obligationType, settled, remaining: outstanding.minus(paymentAmount).toString() }, now });
       return { requestId, status: "APPROVED", paymentId: paymentId, settled };
     });
   }
@@ -266,6 +270,20 @@ export class EdirContributionService {
       }
       if (!nextPeriod) throw new ConflictException("This contribution schedule has no upcoming collection date.");
 
+      // Early generation is only allowed once at least one member has fully
+      // paid the most recent contribution period that was already generated.
+      const lastPeriod = await tx.edirContributionObligation.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, obligationType: "REGULAR_CONTRIBUTION" },
+        orderBy: { periodStart: "desc" },
+        select: { periodStart: true },
+      });
+      if (lastPeriod?.periodStart) {
+        const paidInLastPeriod = await tx.edirContributionObligation.count({
+          where: { tenantId, edirWorkspaceId: workspace, obligationType: "REGULAR_CONTRIBUTION", periodStart: lastPeriod.periodStart, status: "PAID" },
+        });
+        if (!paidInLastPeriod) throw new ConflictException(`At least one member must pay the ${dateText(lastPeriod.periodStart)} contribution before the next contribution can be generated early.`);
+      }
+
       const memberships = await tx.edirMembership.findMany({
         where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", joinDate: { lte: nextPeriod.start } },
         select: { edirMembershipId: true, joinDate: true },
@@ -328,7 +346,7 @@ export class EdirContributionService {
       }
       if (!configuredAmount || Number(configuredAmount) <= 0) throw new ConflictException("Configure a fixed amount for this obligation or penalty type in EDIR Amount settings before recording it.");
       const fixedAmount = new Prisma.Decimal(configuredAmount);
-      const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" }, select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
+      const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" }, select: { edirMembershipId: true, userId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       if (memberships.length !== parsed.data.membershipIds.length) throw new NotFoundException("One or more selected members are unavailable or inactive in this EDIR.");
       const rules = await effectiveRules(tx, tenantId, workspace, now);
       if (!rules) throw new ConflictException("No effective EDIR rules are configured.");
@@ -364,6 +382,7 @@ export class EdirContributionService {
         currency: "ETB",
         dueDate: parsed.data.dueDate,
       });
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PENALTY_FEE_ASSIGNED", userIds: memberships.map((membership) => membership.userId), payload: { amount: fixedAmount.toString(), obligationType: parsed.data.type, reason: obligationReason, dueDate: parsed.data.dueDate }, now });
       return { createdCount: rows.length };
     });
   }
@@ -419,6 +438,7 @@ export class EdirContributionService {
         "Paid at": paidAt.toISOString(),
         "External reference": parsed.data.externalReference || null,
       });
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_RECORDED", userIds: [member.userId], payload: { paymentId, amount: paymentAmount.toString(), obligationType: obligation.obligationType, settled, remaining: outstanding.minus(paymentAmount).toString(), paidAt: paidAt.toISOString() }, now });
       return { paymentId, obligationId: obligation.edirObligationId, amount: paymentAmount.toString(), paidAt: paidAt.toISOString(), settled };
     });
   }
@@ -498,6 +518,11 @@ export class EdirContributionService {
       where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { accountStatus: "ACTIVE", phone: { not: null } } } },
       select: { userId: true, userRef: { select: { phone: true } } },
     });
+    // In-app reminders reach every active member, including those without a phone number.
+    const inAppRecipients = await tx.edirMembership.findMany({
+      where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { accountStatus: "ACTIVE" } } },
+      select: { userId: true },
+    });
     let queued = 0;
     for (const version of schedules) {
       const schedule = scheduleValue(version);
@@ -531,7 +556,8 @@ export class EdirContributionService {
           data: recipients.filter((recipient) => recipient.userRef.phone).map((recipient) => ({ tenantId, communicationEventId: communication.communicationEventId, userId: recipient.userId, addressValue: recipient.userRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
           select: { recipientSnapshotId: true },
         }) : [];
-        if (snapshots.length) await tx.commsDeliveryAttempt.createMany({ data: snapshots.map(({ recipientSnapshotId }) => ({ tenantId, recipientSnapshotId, channel: "SMS", status: "QUEUED" })) });
+        await queueEdirSms(tx, tenantId, workspace, snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId), now);
+        await createInAppNotifications(tx, { tenantId, workspaceId: workspace, communicationEventId: communication.communicationEventId, eventType: "EDIR_CONTRIBUTION_DUE_REMINDER", userIds: inAppRecipients.map(({ userId }) => userId), payload: { workspaceName: workspaceRow.name, interval: schedule.interval, customIntervalDays: schedule.customIntervalDays ?? null, amount: schedule.amount, currency: "ETB", dueDate: dateText(periodStart), collectionTime: schedule.collectionTime }, now });
         queued++;
       }
     }

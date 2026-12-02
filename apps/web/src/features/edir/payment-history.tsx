@@ -1,6 +1,7 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { PaymentEvidencePreview } from "./payment-evidence-preview";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type EvidenceFile = { fileId: string; filename: string; mediaType: string };
 export type PaymentHistoryItem = {
@@ -22,10 +23,8 @@ function formatAmount(amount: string | null, currency?: string | null) {
   return `${formatted} ${currency?.trim() || "ETB"}`;
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return "-";
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleDateString() : "-";
+function formatDate(value?: string | null, locale: "en" | "am" = "en") {
+  return formatEthiopian(value, locale);
 }
 
 function label(value: string) {
@@ -36,7 +35,7 @@ export function PaymentHistory({ tenantId, payments, title = "Payment history" }
   tenantId: string;
   payments: PaymentHistoryItem[];
   title?: string;
-}) {
+}) { const t = useT();
   if (!payments.length) return null;
   const chronologicalPayments = payments
     .map((payment, originalIndex) => ({ payment, originalIndex, timestamp: payment.date ? Date.parse(payment.date) : Number.NaN }))
@@ -48,14 +47,14 @@ export function PaymentHistory({ tenantId, payments, title = "Payment history" }
   return <section className="edir-payment-history">
     <h3>{title}</h3>
     <ol>{chronologicalPayments.map(({ payment, originalIndex }, index) => <li key={`${payment.date ?? "payment"}-${originalIndex}`}>
-      <div className="edir-payment-history-heading"><span>{payments.length === 1 ? "Payment" : `Payment ${index + 1}`}</span><strong>{formatAmount(payment.amount, payment.currency)}</strong></div>
+      <div className="edir-payment-history-heading"><span>{payments.length === 1 ? t("Payment") : `Payment ${index + 1}`}</span><strong>{formatAmount(payment.amount, payment.currency)}</strong></div>
       <dl>
-        {payment.date && <div><dt>Paid date</dt><dd>{formatDate(payment.date)}</dd></div>}
-        {payment.method && <div><dt>Payment method</dt><dd>{label(payment.method)}</dd></div>}
-        {payment.reference && <div><dt>Transaction ID</dt><dd>{payment.reference}</dd></div>}
-        {payment.status && <div><dt>Status</dt><dd>{label(payment.status)}</dd></div>}
+        {payment.date && <div><dt>{t("Paid date")}</dt><dd>{formatDate(payment.date, t.locale)}</dd></div>}
+        {payment.method && <div><dt>{t("Payment method")}</dt><dd>{label(payment.method)}</dd></div>}
+        {payment.reference && <div><dt>{t("Transaction ID")}</dt><dd>{payment.reference}</dd></div>}
+        {payment.status && <div><dt>{t("Status")}</dt><dd>{label(payment.status)}</dd></div>}
       </dl>
-      {!!payment.evidence?.length && <div className="edir-payment-history-evidence"><strong>Evidence for this payment</strong><div className="edir-evidence-preview-list">{payment.evidence.map((file) => <PaymentEvidencePreview key={file.fileId} tenantId={tenantId} fileId={file.fileId} filename={file.filename} mediaType={file.mediaType} />)}</div></div>}
+      {!!payment.evidence?.length && <div className="edir-payment-history-evidence"><strong>{t("Evidence for this payment")}</strong><div className="edir-evidence-preview-list">{payment.evidence.map((file) => <PaymentEvidencePreview key={file.fileId} tenantId={tenantId} fileId={file.fileId} filename={file.filename} mediaType={file.mediaType} />)}</div></div>}
     </li>)}</ol>
   </section>;
 }

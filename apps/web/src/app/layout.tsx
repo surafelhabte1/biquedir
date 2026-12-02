@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { HistoryRefresh } from "../features/auth/history-refresh";
+import { I18nProvider } from "../i18n/client";
+import { getLocale } from "../i18n/server";
 
 const appSans = localFont({
   src: "./fonts/plus-jakarta-sans.woff2",
@@ -16,16 +18,19 @@ export const metadata: Metadata = {
   description: "Sign in to BIQUEDIR",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const locale = await getLocale();
   return (
-    <html lang="en" className={appSans.variable}>
+    <html lang={locale} className={appSans.variable}>
       <body>
-        <HistoryRefresh />
-        {children}
+        <I18nProvider locale={locale}>
+          <HistoryRefresh />
+          {children}
+        </I18nProvider>
       </body>
     </html>
   );

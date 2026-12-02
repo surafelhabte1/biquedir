@@ -2,7 +2,7 @@
 // 4px rounded data-ends. The title names the measure, so no legend is needed.
 export function TenantBars({ title, data, format }: {
   title: string;
-  data: { label: string; value: number; display: string }[];
+  data: { id: string; label: string; value: number; display: string }[];
   format?: string;
 }) {
   const max = Math.max(1, ...data.map(d => d.value));
@@ -11,7 +11,7 @@ export function TenantBars({ title, data, format }: {
       <h3 className="tenant-bars-title">{title}{format ? <span className="ui-muted"> ({format})</span> : null}</h3>
       <ul className="tenant-bars-list">
         {data.map(item => (
-          <li key={item.label} className="tenant-bar-row">
+          <li key={item.id} className="tenant-bar-row">
             <span className="tenant-bar-label" title={item.label}>{item.label}</span>
             <span className="tenant-bar-track">
               <span className="tenant-bar-fill" style={{ width: `${Math.round((item.value / max) * 100)}%` }} aria-hidden="true" />

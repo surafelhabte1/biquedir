@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -34,7 +34,7 @@ function segmentColor(index: number, total: number) {
   return `hsl(${hue} 58% ${index % 2 === 0 ? 38 : 48}%)`;
 }
 
-export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode = "PER_ROUND", onConfirmWinner, onSellForIncome, onSellTurn, buyerSpin, onBuyerPicked, onBuyerSpinCancel, refreshKey = 0 }: PayoutDrawProps) {
+export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode = "PER_ROUND", onConfirmWinner, onSellForIncome, onSellTurn, buyerSpin, onBuyerPicked, onBuyerSpinCancel, refreshKey = 0 }: PayoutDrawProps) { const t = useT();
   const upfront = drawMode === "UPFRONT";
   const router = useRouter();
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycleId)}`;
@@ -468,7 +468,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
 
   const reset = () => { setWinnerIndex(null); setSseWinner(null); };
 
-  const roundLabel = (no: number | null) => no === null ? "Waiting for draw"
+  const roundLabel = (no: number | null) => no === null ? t("Waiting for draw")
     : rounds.find(r => r.roundNo === no)?.label ?? `Round ${no}`;
   const isDrawnRound = selectedRound !== null && drawnRounds.has(selectedRound);
   const settledWinner = selectedRound !== null ? winnersByRound.get(selectedRound) : undefined;
@@ -488,7 +488,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     ? rounds.length > 0 && drawnCount >= rounds.length
     : positionCount > 0 && drawnRounds.size >= positionCount;
   const upfrontHeader = allDrawn
-    ? "All positions drawn"
+    ? t("All positions drawn")
     : `Drawn ${drawnCount} of ${rounds.length} · ${rounds.length - drawnCount} left`;
 
   // One descriptive status the officer and member both read, instead of a bare
@@ -500,22 +500,22 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
   const hasDrawableRound = !upfront && rounds.some(r => !drawnRounds.has(r.roundNo));
   const nobodyPaidYet = selectedRound !== null && !isDrawnRound && eligible.length === 0 && eligiblePositions.length > 0;
   const emptyMessage = allDrawn
-    ? "Draw complete — every position has won."
+    ? t("Draw complete — every position has won.")
     : noRoundOpen
-      ? "Open the first round in Collections to begin."
+      ? t("Open the first round in Collections to begin.")
       : selectedRound === null
-        ? "Open the next round in Collections to keep drawing."
+        ? t("Open the next round in Collections to keep drawing.")
         : nobodyPaidYet
-          ? "Collect this round’s payment in Collections first."
+          ? t("Collect this round’s payment in Collections first.")
           : eligiblePositions.length === 0
-            ? "Add members to this cycle before drawing."
+            ? t("Add members to this cycle before drawing.")
             : "";
   // Shared header label for whenever the round selector is not shown — identical text on
   // the officer and member sides, round-centric while a round is drawable, otherwise a
   // plain "nothing to draw" status.
   const headLabel = !hasDrawableRound
-    ? (allDrawn ? "All positions drawn" : noRoundOpen ? "No round open yet" : "No round open to draw")
-    : selectedRound === null ? "No round open to draw"
+    ? (allDrawn ? t("All positions drawn") : noRoundOpen ? t("No round open yet") : t("No round open to draw"))
+    : selectedRound === null ? t("No round open to draw")
     : isSpinning ? `Drawing ${roundLabel(selectedRound)}…`
     : isDrawnRound ? `${roundLabel(selectedRound)} — drawn`
     : roundLabel(selectedRound);
@@ -569,8 +569,8 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
         {allDrawn ? (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.45rem", padding: "2.25rem 1rem", textAlign: "center" }}>
             <span aria-hidden="true" style={{ width: "2.75rem", height: "2.75rem", borderRadius: "50%", background: "var(--ui-success-soft, #dcfce7)", color: "var(--ui-success, #16a34a)", display: "grid", placeItems: "center", fontSize: "1.4rem", fontWeight: 700 }}>✓</span>
-            <strong style={{ fontSize: "1.05rem" }}>Draw finished</strong>
-            <span className="ui-muted" style={{ fontSize: "0.9rem" }}>All positions have been drawn.</span>
+            <strong style={{ fontSize: "1.05rem" }}>{t("Draw finished")}</strong>
+            <span className="ui-muted" style={{ fontSize: "0.9rem" }}>{t("All positions have been drawn.")}</span>
           </div>
         ) : (
           <div className="draw-panel-list">
@@ -578,7 +578,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
               <input
                 className="draw-panel-search"
                 type="text"
-                placeholder="Search…"
+                placeholder={t("Search…")}
                 value={listFilter}
                 onChange={e => setListFilter(e.target.value)}
               />
@@ -594,7 +594,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
                 </div>
               ))}
               {filteredEligible.length === 0 && !loadingEligible && (
-                <p className="draw-panel-empty">{eligible.length === 0 ? emptyMessage : "No match for your search."}</p>
+                <p className="draw-panel-empty">{eligible.length === 0 ? emptyMessage : t("No match for your search.")}</p>
               )}
             </div>
           </div>
@@ -602,41 +602,41 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
 
         {canManage && buyerSpin && (
           <div className="draw-panel-foot">
-            <Button type="button" variant="secondary" onClick={onBuyerSpinCancel} disabled={isSpinning}>Back to draw</Button>
+            <Button type="button" variant="secondary" onClick={onBuyerSpinCancel} disabled={isSpinning}>{t("Back to draw")}</Button>
           </div>
         )}
         {canManage && !buyerSpin && !upfront && onSellForIncome && selectedRound && (
           <div className="draw-panel-foot">
-            <Button type="button" variant="secondary" onClick={() => onSellForIncome(selectedRound)} disabled={isSpinning}>Sell this round</Button>
+            <Button type="button" variant="secondary" onClick={() => onSellForIncome(selectedRound)} disabled={isSpinning}>{t("Sell this round")}</Button>
           </div>
         )}
       </div>
 
       {selected && selectedRound && canManage && buyerSpin && (
-        <Dialog title="Buyer drawn" onClose={reset}>
+        <Dialog title={t("Buyer drawn")} onClose={reset}>
           <div className="draw-winner">
             <span className="draw-winner-position">{selected.positionNumber}</span>
             <strong className="draw-winner-name">{[selected.memberName, ...selected.coMemberNames].join(", ")}</strong>
             <span className="draw-winner-round">Round {buyerSpin.round}</span>
           </div>
           <div className="ui-dialog-footer">
-            <Button type="button" variant="secondary" onClick={reset}>Spin again</Button>
-            <Button type="button" onClick={() => onBuyerPicked?.(selected)}>Use this buyer</Button>
+            <Button type="button" variant="secondary" onClick={reset}>{t("Spin again")}</Button>
+            <Button type="button" onClick={() => onBuyerPicked?.(selected)}>{t("Use this buyer")}</Button>
           </div>
         </Dialog>
       )}
 
       {liveWinner && (
-        <Dialog title="Winner" onClose={canManage && !saving ? dismissWinner : () => {}}>
+        <Dialog title={t("Winner")} onClose={canManage && !saving ? dismissWinner : () => {}}>
           <div className="draw-winner draw-winner--reveal">
-            <span className="draw-winner-badge">Winner</span>
+            <span className="draw-winner-badge">{t("Winner")}</span>
             <span className="draw-winner-position">{liveWinner.positionNumber}</span>
             <strong className="draw-winner-name">{liveWinner.name}</strong>
             <span className="draw-winner-round">{roundLabel(liveWinner.round)}</span>
           </div>
           {canManage && !upfront && (
             <div className="ui-dialog-footer">
-              <Button type="button" disabled={saving} onClick={goToPayout}>{saving ? "Saving…" : "Go to payout"}</Button>
+              <Button type="button" disabled={saving} onClick={goToPayout}>{saving ? t("Saving…") : t("Go to payout")}</Button>
             </div>
           )}
         </Dialog>

@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { SignOutButton } from "../auth/sign-out-button";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
 import type { MembershipRole } from "../../../../../packages/contracts/src/edir/index.ts";
-import { availableProductTypes, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readTenantContext, readWorkspaceResolution, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
+import { availableProductTypes, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readTenantContext, readWorkspaceResolution, tenantsForProduct, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
 import { PublicFrame } from "../shell/public-frame";
 import { ApplicationShell } from "../shell/application-shell";
 import { edirNavigation } from "../edir/navigation";
@@ -12,22 +12,25 @@ import { EqubWorkspaceView } from "../equb/equb-workspace";
 import type { EqubView } from "../equb/presentation";
 import { SectionCard } from "../../components/ui";
 import { memberNavigation } from "./member-navigation";
+import { getT } from "../../i18n/server";
 
-export function AccessDenied({ message }: { message?: string } = {}) {
-  return <PublicFrame><section className="card"><h1>Access unavailable</h1><p className="intro">{message ?? "You don't have access to this organization or product."}</p><a className="ui-button ui-button--primary" href="/welcome">Return to your available destinations</a><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
+export async function AccessDenied({ message }: { message?: string } = {}) {
+  const t = await getT();
+  return <PublicFrame><section className="card"><h1>{t("Access unavailable")}</h1><p className="intro">{message ? t(message) : t("You don't have access to this organization or product.")}</p><a className="ui-button ui-button--primary" href="/welcome">{t("Return to your available destinations")}</a><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
 }
 
-export function ServiceUnavailable({ message }: { message?: string } = {}) {
+export async function ServiceUnavailable({ message }: { message?: string } = {}) {
+  const t = await getT();
   return (
     <PublicFrame>
       <section className="card">
-        <h1>Service unavailable</h1>
+        <h1>{t("Service unavailable")}</h1>
         <p className="intro" role="alert">
-          {message ?? "The backend API service is currently unreachable. Please ensure the API server is running on port 3002 (pnpm dev:api)."}
+          {message ? t(message) : t("The backend API service is currently unreachable. Please ensure the API server is running on port 3002 (pnpm dev:api).")}
         </p>
         <div style={{ marginTop: "1.5rem" }}>
           <a className="ui-button ui-button--primary" href="" style={{ textDecoration: "none" }}>
-            Retry connection
+            {t("Retry connection")}
           </a>
         </div>
       </section>
@@ -95,23 +98,80 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
       ? memberDashboard.value.memberName || memberDashboard.value.personName
       : tenantName;
   const resolvedPageTitle = pageTitle ?? (audience === "MEMBER" ? "My Overview" : title === "EQUB" || title === "EDIR" && children ? "" : "Overview");
-  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}-${hideCycleId ?? ""}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} hideCycleId={hideCycleId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
+  return <ApplicationShell englishOnly={title === "Platform Administration"} context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}-${hideCycleId ?? ""}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} hideCycleId={hideCycleId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
 const WORKSPACE_LABEL: Record<"EDIR" | "EQUB", string> = { EDIR: "EDIR", EQUB: "EQUB" };
+const WORKSPACE_DESCRIPTION: Record<"EDIR" | "EQUB", string> = {
+  EDIR: "Member records, contributions, meetings, and community support.",
+  EQUB: "Savings cycles, member positions, and payout management.",
+};
 
-export function ContextSelector({ resolution }: { resolution: WorkspaceResolution }) {
+export async function ContextSelector({ resolution }: { resolution: WorkspaceResolution }) {
+  const t = await getT();
   if (resolution.state === "NO_ACCESS") {
-    const message = resolution.accessReason === "EDIR_MEMBERSHIP_INACTIVE"
+    const message = resolution.accessReason === "EDIR_SUBSCRIPTION_LAPSED"
+      ? "This EDIR is suspended because its subscription plan was not renewed. Access will return as soon as the plan is renewed. Contact your EDIR administrator."
+      : resolution.accessReason === "EDIR_MEMBERSHIP_INACTIVE"
       ? "Your EDIR account is inactive, so access to this EDIR is disabled. Contact your EDIR administrator to reactivate it."
       : "You're signed in, but no workspace is available to you. Contact your administrator for access.";
-    return <PublicFrame><section className="card"><h1>No workspace access</h1><p className="intro">{message}</p><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
+    return <PublicFrame><section className="card"><h1>{t("No workspace access")}</h1><p className="intro">{t(message)}</p><div className="destination-account"><SignOutButton /></div></section></PublicFrame>;
   }
   const products = availableProductTypes(resolution);
-  return <PublicFrame><section className="card destination-card"><h1>Choose a workspace</h1>
-    <nav aria-label="Workspaces" className="workspace-choices">
-    {products.map(product => <a className="destination-link" key={product} href={workspaceLandingPath(product)}><span>{WORKSPACE_LABEL[product]}</span><span aria-hidden="true">→</span></a>)}
-    {resolution.platformAvailable && <a className="destination-link" href="/platform"><span>Platform Administration</span><span aria-hidden="true">→</span></a>}
-    </nav><div className="destination-account"><SignOutButton /></div>
-  </section></PublicFrame>;
+  const destinations = [
+    ...products.map(product => ({
+      key: product,
+      label: WORKSPACE_LABEL[product],
+      description: t(WORKSPACE_DESCRIPTION[product]),
+      href: workspaceLandingPath(product),
+      count: resolution.workspaces?.length
+        ? resolution.workspaces.filter(workspace => workspace.product === product).length
+        : tenantsForProduct(resolution, product).length,
+      countLabel: "",
+    })),
+    ...(resolution.platformAvailable ? [{
+      key: "PLATFORM",
+      label: t("Platform Administration"),
+      description: t("Manage platform organizations, plans, and access."),
+      href: "/platform",
+      count: null,
+      countLabel: "",
+    }] : []),
+  ];
+  return (
+    <PublicFrame>
+      <section className="card destination-card" aria-labelledby="destination-title">
+        <div className="destination-heading">
+          <span className="destination-eyebrow">{t("BIQUEDIR DESTINATIONS")}</span>
+          <h1 id="destination-title">{t("Choose a workspace")}</h1>
+          <p>{t("Select the type of organization you want to open.")}</p>
+        </div>
+        <nav aria-label={t("Workspaces")} className="destination-grid">
+          {destinations.map(destination => (
+            <a className={`destination-product-card destination-product-card--${destination.key.toLowerCase()}`} key={destination.key} href={destination.href}>
+              <span className="destination-product-top">
+                <span className="destination-product-icon" aria-hidden="true">
+                  {destination.key === "EDIR" ? (
+                    <svg viewBox="0 0 24 24"><path d="M12 21V10M5 21v-4a3 3 0 0 1 3-3h4M19 21v-4a3 3 0 0 0-3-3h-4M12 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" /></svg>
+                  ) : destination.key === "EQUB" ? (
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M16 8.5c-.8-.8-2-1.2-3.4-1.2-1.8 0-3.1.9-3.1 2.2 0 3.4 6.9 1.3 6.9 4.8 0 1.4-1.4 2.5-3.4 2.5-1.5 0-2.9-.5-3.9-1.5M12 5.5v13" /></svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h1m4 0h1m-6 4h1m4 0h1m-5 7v-4h4v4" /></svg>
+                  )}
+                </span>
+                <span className="destination-product-arrow" aria-hidden="true" />
+              </span>
+              <span className="destination-product-label">{destination.label}</span>
+              <span className="destination-product-description">{destination.description}</span>
+              <span className="destination-product-footer">
+                {destination.count !== null && <span>{t(destination.count === 1 ? "{count} workspace" : "{count} workspaces", { count: destination.count })}</span>}
+                <strong>{t("Continue")}</strong>
+              </span>
+            </a>
+          ))}
+        </nav>
+        <div className="destination-account"><SignOutButton /></div>
+      </section>
+    </PublicFrame>
+  );
 }

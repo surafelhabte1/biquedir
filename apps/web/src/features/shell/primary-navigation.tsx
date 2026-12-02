@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { NavigationItem } from "./navigation";
+import { useT } from "../../i18n/client";
 
 function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
   const paths: Record<NavigationItem["icon"], React.ReactNode> = {
@@ -25,6 +26,7 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
 }
 
 export function PrimaryNavigation({ context, brandName, items, desktopCollapsed, mobileOpen, onDesktopToggle, onMobileClose }: { context: string; brandName: string; items: NavigationItem[]; desktopCollapsed: boolean; mobileOpen: boolean; onDesktopToggle: () => void; onMobileClose: () => void }) {
+  const t = useT();
   const pathname = usePathname();
   const search = useSearchParams();
   const currentCycle = search.get("cycle");
@@ -43,25 +45,25 @@ export function PrimaryNavigation({ context, brandName, items, desktopCollapsed,
 
   const renderItem = (item: NavigationItem) => (
     <li key={item.href}>
-      <a href={item.href} title={item.label} aria-label={item.label} aria-current={isActive(item.href) ? "page" : undefined} onClick={onMobileClose}>
-        <NavigationIcon name={item.icon} /><span className="navigation-label">{item.label}</span>
+      <a href={item.href} title={t(item.label)} aria-label={t(item.label)} aria-current={isActive(item.href) ? "page" : undefined} onClick={onMobileClose}>
+        <NavigationIcon name={item.icon} /><span className="navigation-label">{t(item.label)}</span>
       </a>
     </li>
   );
 
   return (
     <>
-      {mobileOpen && <button className="sidebar-backdrop" type="button" aria-label="Close sidebar" onClick={onMobileClose} />}
+      {mobileOpen && <button className="sidebar-backdrop" type="button" aria-label={t("Close sidebar")} onClick={onMobileClose} />}
       <aside className="primary-navigation" data-mobile-open={mobileOpen} data-desktop-collapsed={desktopCollapsed}>
         <div className="sidebar-brand">
           <Link href="/" title={brandName} className="sidebar-brand-copy">
             <span className="brand-mark" aria-hidden="true">B</span>
             <span className="sidebar-brand-text">
               <span className="sidebar-platform-name">{brandName}</span>
-              <span className="sidebar-context">{context}</span>
+              <span className="sidebar-context">{t(context)}</span>
             </span>
           </Link>
-          <button className="desktop-navigation-toggle" type="button" aria-label={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!desktopCollapsed} title={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={onDesktopToggle}>
+          <button className="desktop-navigation-toggle" type="button" aria-label={desktopCollapsed ? t("Expand sidebar") : t("Collapse sidebar")} aria-expanded={!desktopCollapsed} title={desktopCollapsed ? t("Expand sidebar") : t("Collapse sidebar")} onClick={onDesktopToggle}>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <rect x="3" y="4" width="18" height="16" rx="2" />
               <path d="M9 4v16" />
@@ -69,11 +71,11 @@ export function PrimaryNavigation({ context, brandName, items, desktopCollapsed,
             </svg>
           </button>
         </div>
-        <nav className="sidebar-navigation" aria-label={`${context} primary navigation`}>
+        <nav className="sidebar-navigation" aria-label={t("{context} primary navigation", { context: t(context) })}>
           {ungrouped.length > 0 && <ul>{ungrouped.map(renderItem)}</ul>}
           {groups.map(group => (
             <div className="sidebar-group" key={group}>
-              <p className="sidebar-group-label">{group}</p>
+              <p className="sidebar-group-label">{t(group)}</p>
               <ul>{visible.filter(item => item.group === group).map(renderItem)}</ul>
             </div>
           ))}

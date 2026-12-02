@@ -376,8 +376,8 @@ async function main() {
       ),
     );
     assert.deepEqual(statuses.sort(), [201, 409]);
-    const draft = await cycle(rules, false);
-    await http(`${draft.path}/activate`, "POST", {}, 409);
+    const emptyDraft = await cycle(rules, false);
+    await http(`${emptyDraft.path}/activate`, "POST", {}, 409);
     const invalid = await cycle();
     await http(
       `${invalid.path}/participants`,

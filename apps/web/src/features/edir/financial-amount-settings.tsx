@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -7,6 +7,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { validationMessage } from "../../components/ui/forms";
 import { edirAction } from "./actions";
+import { formatEthiopian, formatEthiopianTime } from "../../i18n/ethiopian.ts";
 
 type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM";
 type ContributionSchedule = { version: number; amount: string; currency: string; interval: ContributionInterval; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string };
@@ -15,7 +16,7 @@ const localDate = () => new Date().toISOString().slice(0, 10);
 const nextLocalDate = (date: string) => { const value = new Date(`${date}T00:00:00.000Z`); value.setUTCDate(value.getUTCDate() + 1); return value.toISOString().slice(0, 10); };
 const intervalLabel: Record<ContributionInterval, string> = { WEEKLY: "Weekly", MONTHLY: "Monthly", QUARTERLY: "Quarterly", YEARLY: "Yearly", CUSTOM: "Custom interval" };
 
-export function EdirContributionScheduleSettings({ tenantId, workspaceId, initial, loadError = false, canEdit = true }: { tenantId: string; workspaceId: string; initial: ContributionSchedule | null; loadError?: boolean; canEdit?: boolean }) {
+export function EdirContributionScheduleSettings({ tenantId, workspaceId, initial, loadError = false, canEdit = true }: { tenantId: string; workspaceId: string; initial: ContributionSchedule | null; loadError?: boolean; canEdit?: boolean }) { const t = useT();
   const router = useRouter();
   const today = localDate();
   const startingEffectiveDate = initial?.effectiveFrom && initial.effectiveFrom > today ? initial.effectiveFrom : today;
@@ -58,27 +59,27 @@ export function EdirContributionScheduleSettings({ tenantId, workspaceId, initia
       const savedEffective = saved.effectiveFrom > today ? saved.effectiveFrom : today;
       setFirstDueDate(saved.firstDueDate && saved.firstDueDate >= (savedEffective === today ? nextLocalDate(today) : savedEffective) ? saved.firstDueDate : (savedEffective === today ? nextLocalDate(today) : savedEffective));
       setEditing(false);
-      setToast("Regular contribution schedule saved.");
+      setToast(t("Regular contribution schedule saved."));
       router.refresh();
     } catch {
-      setError("We couldn't save the contribution schedule. Try again.");
+      setError(t("We couldn't save the contribution schedule. Try again."));
     } finally { setBusy(false); }
   }
 
   const dueDateMin = effectiveFrom === today ? nextLocalDate(today) : effectiveFrom;
   return <div className="edir-contribution-schedule-settings">
-    <SectionCard title="Regular contributions" actions={canEdit && <Button type="button" variant="secondary" onClick={() => { setError(""); setEditing((value) => !value); }}>{editing ? "Cancel" : schedule ? "Edit" : "Configure"}</Button>}>
-      {loadError && <p role="alert" className="ui-form-error">We couldn't load the contribution schedule. Refresh and try again.</p>}
-      {!editing && schedule && <div><strong>ETB {Number(schedule.amount).toLocaleString("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong><p className="ui-muted">{schedule.interval === "CUSTOM" ? `Every ${schedule.customIntervalDays ?? 1} days` : intervalLabel[schedule.interval]}  -  Effective {schedule.effectiveFrom}  -  First payment {schedule.firstDueDate ?? "Not set"}  -  {schedule.collectionTime}</p></div>}
+    <SectionCard title={t("Regular contributions")} actions={canEdit && <Button type="button" variant="secondary" onClick={() => { setError(""); setEditing((value) => !value); }}>{editing ? t("Cancel") : schedule ? t("Edit") : t("Configure")}</Button>}>
+      {loadError && <p role="alert" className="ui-form-error">{t("We couldn't load the contribution schedule. Refresh and try again.")}</p>}
+      {!editing && schedule && <div><strong>ETB {Number(schedule.amount).toLocaleString("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong><p className="ui-muted">{schedule.interval === "CUSTOM" ? `Every ${schedule.customIntervalDays ?? 1} days` : t(intervalLabel[schedule.interval])}  -  {t("Effective {date}", { date: formatEthiopian(schedule.effectiveFrom, t.locale) })}  -  {t("First payment {date}", { date: schedule.firstDueDate ? formatEthiopian(schedule.firstDueDate, t.locale) : t("Not set") })}  -  {formatEthiopianTime(`${schedule.effectiveFrom}T${schedule.collectionTime}:00+03:00`, t.locale)}</p></div>}
       {editing && canEdit && <form className="edir-finance-schedule" onSubmit={requestSave}>
-        <Field id="edir-setting-contribution-amount" label="Contribution amount (ETB)" required><Input id="edir-setting-contribution-amount" name="amount" type="number" min="0.01" step="0.0001" required defaultValue={schedule?.amount ?? ""} placeholder="For example, 250" /></Field>
-        <Field id="edir-setting-contribution-interval" label="Collection interval" required><Select id="edir-setting-contribution-interval" name="interval" value={interval} onChange={(event) => setInterval(event.target.value as ContributionInterval)}><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option><option value="QUARTERLY">Quarterly</option><option value="YEARLY">Yearly</option><option value="CUSTOM">Custom interval</option></Select></Field>
-        {interval === "CUSTOM" && <Field id="edir-setting-contribution-custom-days" label="Repeat every (days)" required><Input id="edir-setting-contribution-custom-days" name="customIntervalDays" type="number" min="1" max="3650" step="1" required defaultValue={schedule?.interval === "CUSTOM" ? schedule.customIntervalDays ?? 30 : 30} /></Field>}
-        <Field id="edir-setting-contribution-effective" label="Effective from" required><Input id="edir-setting-contribution-effective" name="effectiveFrom" type="date" required min={today} value={effectiveFrom} onChange={(event) => { const nextEffective = event.target.value; const nextDueMin = nextEffective === today ? nextLocalDate(today) : nextEffective; setEffectiveFrom(nextEffective); if (firstDueDate < nextDueMin) setFirstDueDate(nextDueMin); }} /></Field>
-        <Field id="edir-setting-contribution-first-due" label="First payment due" required><Input id="edir-setting-contribution-first-due" name="firstDueDate" type="date" required min={effectiveFrom === today ? dueDateMin : effectiveFrom} value={firstDueDate} onChange={(event) => setFirstDueDate(event.target.value)} /></Field>
-        <Field id="edir-setting-contribution-time" label="Collection time" required><Input id="edir-setting-contribution-time" name="collectionTime" type="time" required defaultValue={schedule?.collectionTime ?? "09:00"} /></Field>
+        <Field id="edir-setting-contribution-amount" label={t("Contribution amount (ETB)")} required><Input id="edir-setting-contribution-amount" name="amount" type="number" min="0.01" step="0.0001" required defaultValue={schedule?.amount ?? ""} placeholder={t("For example, 250")} /></Field>
+        <Field id="edir-setting-contribution-interval" label={t("Collection interval")} required><Select id="edir-setting-contribution-interval" name="interval" value={interval} onChange={(event) => setInterval(event.target.value as ContributionInterval)}><option value="WEEKLY">{t("Weekly")}</option><option value="MONTHLY">{t("Monthly")}</option><option value="QUARTERLY">{t("Quarterly")}</option><option value="YEARLY">{t("Yearly")}</option><option value="CUSTOM">{t("Custom interval")}</option></Select></Field>
+        {interval === "CUSTOM" && <Field id="edir-setting-contribution-custom-days" label={t("Repeat every (days)")} required><Input id="edir-setting-contribution-custom-days" name="customIntervalDays" type="number" min="1" max="3650" step="1" required defaultValue={schedule?.interval === "CUSTOM" ? schedule.customIntervalDays ?? 30 : 30} /></Field>}
+        <Field id="edir-setting-contribution-effective" label={t("Effective from")} required><Input id="edir-setting-contribution-effective" name="effectiveFrom" type="date" required min={today} value={effectiveFrom} onChange={(event) => { const nextEffective = event.target.value; const nextDueMin = nextEffective === today ? nextLocalDate(today) : nextEffective; setEffectiveFrom(nextEffective); if (firstDueDate < nextDueMin) setFirstDueDate(nextDueMin); }} /></Field>
+        <Field id="edir-setting-contribution-first-due" label={t("First payment due")} required><Input id="edir-setting-contribution-first-due" name="firstDueDate" type="date" required min={effectiveFrom === today ? dueDateMin : effectiveFrom} value={firstDueDate} onChange={(event) => setFirstDueDate(event.target.value)} /></Field>
+        <Field id="edir-setting-contribution-time" label={t("Collection time")} required><Input id="edir-setting-contribution-time" name="collectionTime" type="time" required defaultValue={schedule?.collectionTime ?? "09:00"} /></Field>
         {error && <p className="ui-form-error" role="alert">{error}</p>}
-        <div className="edir-finance-schedule-action"><Button type="submit" disabled={busy}>{schedule ? "Save schedule" : "Set contribution schedule"}</Button></div>
+        <div className="edir-finance-schedule-action"><Button type="submit" disabled={busy}>{schedule ? t("Save schedule") : t("Set contribution schedule")}</Button></div>
       </form>}
     </SectionCard>
     {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
@@ -109,7 +110,7 @@ type CustomAmountGroup = "obligation" | "support";
 type AmountSection = "obligations" | "penalties" | "support";
 type Confirmation = { kind: "delete"; group: CustomAmountGroup; id: string; name: string };
 
-export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: { tenantId: string; workspaceId: string; initial: FixedAmountSettings }) {
+export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: { tenantId: string; workspaceId: string; initial: FixedAmountSettings }) { const t = useT();
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState("");
@@ -156,14 +157,14 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
       customSupportAmounts: customSupport,
     };
     const parsed = EdirValidation.EdirFixedAmountSettingsSectionUpdate.safeParse(next);
-    if (!parsed.success) { setErrors((current) => ({ ...current, [section]: parsed.error.issues[0]?.message ?? "Enter valid amounts in this section." })); return; }
+    if (!parsed.success) { setErrors((current) => ({ ...current, [section]: parsed.error.issues[0]?.message ?? t("Enter valid amounts in this section.") })); return; }
     void confirmSave(section, parsed.data);
   }
   async function confirmSave(section: AmountSection, payload: unknown) {
     const parsed = EdirValidation.EdirFixedAmountSettingsSectionUpdate.safeParse(payload);
     if (!parsed.success) {
       setConfirmation(null);
-      setErrors((current) => ({ ...current, [section]: parsed.error.issues[0]?.message ?? "Enter valid amounts in this section." }));
+      setErrors((current) => ({ ...current, [section]: parsed.error.issues[0]?.message ?? t("Enter valid amounts in this section.") }));
       return;
     }
     setConfirmation(null);
@@ -174,7 +175,7 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
       setEditing((current) => ({ ...current, [section]: false }));
       setDirty((current) => ({ ...current, [section]: false }));
       setToast(`${section[0].toUpperCase() + section.slice(1)} amounts saved.`);
-    } catch { setErrors((current) => ({ ...current, [section]: "We couldn't save this section. Try again." })); }
+    } catch { setErrors((current) => ({ ...current, [section]: t("We couldn't save this section. Try again.") })); }
     finally { setBusy(null); }
   }
   async function confirmDelete(group: CustomAmountGroup, id: string, name: string) {
@@ -191,7 +192,7 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
       removeCustom(group, id);
       setToast(`${name || "Custom type"} deleted.`);
     } catch {
-      setErrors((current) => ({ ...current, [section]: "We couldn't delete this custom type. Try again." }));
+      setErrors((current) => ({ ...current, [section]: t("We couldn't delete this custom type. Try again.") }));
     } finally { setBusy(null); }
   }
   const grouped = amountFields.reduce<Record<string, typeof amountFields>>((groups, field) => {
@@ -214,27 +215,27 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
         const section = group === "Obligations" ? "obligations" : group === "Penalties" ? "penalties" : "support";
         const customItems = group === "Obligations" ? customObligations : customSupport;
         const isEditing = !!editing[section];
-        return <form key={group} className="ui-form" onChange={() => setDirty((current) => ({ ...current, [section]: true }))} onSubmit={(event) => requestSave(event, section)}><SectionCard title={group} actions={<div className="edir-amount-section-actions"><Button type="button" disabled={!!busy || (isEditing && !dirty[section])} onClick={(event) => { if (isEditing) event.currentTarget.form?.requestSubmit(); else { setDirty((current) => ({ ...current, [section]: false })); setEditing((current) => ({ ...current, [section]: true })); } }}>{isEditing ? "Save" : "Edit"}</Button>{customGroup && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => addCustom(customGroup)}>Add custom type</Button>}</div>}>
+        return <form key={group} className="ui-form" onChange={() => setDirty((current) => ({ ...current, [section]: true }))} onSubmit={(event) => requestSave(event, section)}><SectionCard title={group} actions={<div className="edir-amount-section-actions"><Button type="button" disabled={!!busy || (isEditing && !dirty[section])} onClick={(event) => { if (isEditing) event.currentTarget.form?.requestSubmit(); else { setDirty((current) => ({ ...current, [section]: false })); setEditing((current) => ({ ...current, [section]: true })); } }}>{isEditing ? t("Save") : t("Edit")}</Button>{customGroup && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => addCustom(customGroup)}>{t("Add custom type")}</Button>}</div>}>
           <div className="edir-amount-setting-list">{fields.map((field) => {
             const id = `edir-amount-${field.key.replaceAll(".", "-")}`;
             return <div className="edir-amount-setting-row edir-standard-amount-row" key={field.key}>
               <strong>{field.label}</strong>
-              <Field id={id} label="Amount (ETB)" required><Input id={id} name={field.key} type="number" min="0.01" step="0.01" required readOnly={!isEditing} defaultValue={fieldValue(field.key)} /></Field>
+              <Field id={id} label={t("Amount (ETB)")} required><Input id={id} name={field.key} type="number" min="0.01" step="0.01" required readOnly={!isEditing} defaultValue={fieldValue(field.key)} /></Field>
             </div>;
           })}
           {customGroup && <div className="edir-custom-amount-list">{customItems.map((item) => {
             return <div className="edir-amount-setting-row edir-standard-amount-row edir-custom-amount-row" key={item.id}>
               {isEditing
-                ? <Field id={`edir-custom-${customGroup}-${item.id}-name`} label="Type name" required><Input id={`edir-custom-${customGroup}-${item.id}-name`} required minLength={2} maxLength={100} value={item.name} onChange={(event) => updateCustom(customGroup, item.id, "name", event.target.value)} /></Field>
+                ? <Field id={`edir-custom-${customGroup}-${item.id}-name`} label={t("Type name")} required><Input id={`edir-custom-${customGroup}-${item.id}-name`} required minLength={2} maxLength={100} value={item.name} onChange={(event) => updateCustom(customGroup, item.id, "name", event.target.value)} /></Field>
                 : <strong>{item.name}</strong>}
-              <Field id={`edir-custom-${customGroup}-${item.id}-amount`} label="Amount (ETB)" required><Input id={`edir-custom-${customGroup}-${item.id}-amount`} required type="number" min="0.01" step="0.01" readOnly={!isEditing} value={item.amount} onChange={(event) => updateCustom(customGroup, item.id, "amount", event.target.value)} /></Field>
+              <Field id={`edir-custom-${customGroup}-${item.id}-amount`} label={t("Amount (ETB)")} required><Input id={`edir-custom-${customGroup}-${item.id}-amount`} required type="number" min="0.01" step="0.01" readOnly={!isEditing} value={item.amount} onChange={(event) => updateCustom(customGroup, item.id, "amount", event.target.value)} /></Field>
             </div>;
           })}</div>}
           </div>
           {errors[section] && <p className="ui-form-error" role="alert">{errors[section]}</p>}
         </SectionCard></form>;
       })}
-    {confirmation?.kind === "delete" && <Dialog title="Delete custom type?" description={`${confirmation.name || "This custom type"} and its saved amount will be deleted from this EDIR.`} onClose={() => !busy && setConfirmation(null)} busy={!!busy}><div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={!!busy} onClick={() => setConfirmation(null)}>Cancel</Button><Button type="button" variant="destructive" disabled={!!busy} onClick={() => void confirmDelete(confirmation.group, confirmation.id, confirmation.name)}>Delete type</Button></div></Dialog>}
+    {confirmation?.kind === "delete" && <Dialog title={t("Delete custom type?")} description={`${confirmation.name || "This custom type"} and its saved amount will be deleted from this EDIR.`} onClose={() => !busy && setConfirmation(null)} busy={!!busy}><div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={!!busy} onClick={() => setConfirmation(null)}>{t("Cancel")}</Button><Button type="button" variant="destructive" disabled={!!busy} onClick={() => void confirmDelete(confirmation.group, confirmation.id, confirmation.name)}>{t("Delete type")}</Button></div></Dialog>}
     {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
   </div>;
 }

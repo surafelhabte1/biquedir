@@ -176,27 +176,44 @@ export async function approveRegistration(
       await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId);
     }
 
-    const secretaryRole = await tx.platformRole.findFirst({
-      where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },
-      select: { roleId: true },
+  }
+
+  // The registration account must receive the product officer assignment as
+  // well as tenant access. Workspace discovery authorizes against this role
+  // assignment; EDIR membership alone is not an access grant.
+  const secretaryRole = await tx.platformRole.findFirst({
+    where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },
+    select: { roleId: true },
+  });
+  const activeAccess = await tx.platformTenantAccess.findFirst({
+    where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
+    select: { tenantAccessId: true },
+  });
+  if (!secretaryRole || !activeAccess) {
+    throw new ConflictException("The registered secretary's organization access could not be configured.");
+  }
+  const activeSecretaryAssignment = await tx.platformRoleAssignment.findFirst({
+    where: {
+      tenantId,
+      userId: secretary.userId,
+      tenantAccessId: activeAccess.tenantAccessId,
+      roleId: secretaryRole.roleId,
+      effectiveFrom: { lte: new Date() },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+    },
+    select: { roleAssignmentId: true },
+  });
+  if (!activeSecretaryAssignment) {
+    await tx.platformRoleAssignment.create({
+      data: {
+        tenantId,
+        userId: secretary.userId,
+        tenantAccessId: activeAccess.tenantAccessId,
+        roleId: secretaryRole.roleId,
+        domainScope: product,
+        assignedByUserId: actorUserId,
+      },
     });
-    if (secretaryRole) {
-      const access = await tx.platformTenantAccess.findFirst({
-        where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
-        select: { tenantAccessId: true },
-      });
-      if (access) {
-        await tx.platformRoleAssignment.create({
-          data: {
-            tenantId,
-            userId: secretary.userId,
-            tenantAccessId: access.tenantAccessId,
-            roleId: secretaryRole.roleId,
-            assignedByUserId: actorUserId,
-          },
-        });
-      }
-    }
   }
 
   await tx.auditAuditEvent.create({

@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type {
   EqubCycle, PayoutTable, PayoutRow, PayoutDetail, PayoutSignatureSlot,
@@ -23,7 +23,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
   tenantId: string; workspaceId: string; cycle: EqubCycle; canManage: boolean;
-}) {
+}) { const t = useT();
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}`;
   const path = `${base}/payout-records`;
   const [table, setTable] = useState<PayoutTable>();
@@ -40,7 +40,7 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
     if (lock.current) return;
     lock.current = true; setPending(true); setError("");
     try { await work(); }
-    catch (e) { setError(e instanceof Error ? e.message : "We couldn't load the payout records."); }
+    catch (e) { setError(e instanceof Error ? e.message : t("We couldn't load the payout records.")); }
     finally { lock.current = false; setPending(false); }
   }
 
@@ -78,30 +78,30 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
   });
 
   return <div aria-busy={pending}>
-    {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>Try again</Button></Notice>}
+    {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>{t("Try again")}</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
-    {!!table?.exitSettlements.length && <SectionCard title="Savings to return">
-      <DataTable caption="Savings returned to members who left">
+    {!!table?.exitSettlements.length && <SectionCard title={t("Savings to return")}>
+      <DataTable caption={t("Savings returned to members who left")}>
         <thead><tr>
-          <th scope="col">Member</th><th scope="col">Positions</th>
-          <th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Action</th>
+          <th scope="col">{t("Member")}</th><th scope="col">{t("Positions")}</th>
+          <th scope="col">{t("Amount")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Action")}</th>
         </tr></thead>
         <tbody>{table.exitSettlements.map(item => <tr key={item.exitSettlementId}>
           <td>{item.memberName}</td>
           <td>{item.positions.join(", ") || "—"}</td>
           <td>{money(item.amount)}</td>
-          <td><StatusBadge status={item.status === "DUE" ? "UNPAID" : "PAID"} label={item.status === "DUE" ? "To return" : "Paid"} /></td>
+          <td><StatusBadge status={item.status === "DUE" ? "UNPAID" : "PAID"} label={item.status === "DUE" ? t("To return") : t("Paid")} /></td>
           <td>{item.status === "DUE" && canManage
-            ? <Button type="button" variant="secondary" disabled={pending} onClick={() => setExitSettlementId(item.exitSettlementId)}>Record payment</Button>
-            : <span className="ui-muted">{item.status === "DUE" ? "To return" : item.paidAt ? formatDate(item.paidAt) : "Paid"}</span>}</td>
+            ? <Button type="button" variant="secondary" disabled={pending} onClick={() => setExitSettlementId(item.exitSettlementId)}>{t("Record payment")}</Button>
+            : <span className="ui-muted">{item.status === "DUE" ? t("To return") : item.paidAt ? formatDate(item.paidAt, t.locale) : t("Paid")}</span>}</td>
         </tr>)}</tbody>
       </DataTable>
     </SectionCard>}
 
     <SectionCard>
-      {!table ? !error && <LoadingState label="Loading payouts..." />
-        : !table.rows.length ? <EmptyState title="No winner payouts yet">Draw a winner to open a payout.</EmptyState>
+      {!table ? !error && <LoadingState label={t("Loading payouts...")} />
+        : !table.rows.length ? <EmptyState title={t("No winner payouts yet")}>{t("Draw a winner to open a payout.")}</EmptyState>
         : <>
           <DirectoryToolbar
             search={search}
@@ -110,25 +110,25 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
             filters={[
               {
                 id: "payout-status",
-                label: "Status",
+                label: t("Status"),
                 value: statusFilter,
                 onChange: setStatusFilter,
                 options: [
-                  { value: "FINISHED", label: "Finished" },
-                  { value: "PART_PAID", label: "Part paid" },
-                  { value: "READY_TO_PAY", label: "Ready to pay" },
-                  { value: "AWAITING_SIGNATURES", label: "Awaiting signatures" },
+                  { value: "FINISHED", label: t("Finished") },
+                  { value: "PART_PAID", label: t("Part paid") },
+                  { value: "READY_TO_PAY", label: t("Ready to pay") },
+                  { value: "AWAITING_SIGNATURES", label: t("Awaiting signatures") },
                 ],
               },
               {
                 id: "payout-decision",
-                label: "Method",
+                label: t("Method"),
                 value: decisionFilter,
                 onChange: setDecisionFilter,
                 options: [
-                  { value: "DRAWN", label: "Drawn" },
-                  { value: "SOLD", label: "Sold" },
-                  { value: "TRANSFERRED", label: "Transferred" },
+                  { value: "DRAWN", label: t("Drawn") },
+                  { value: "SOLD", label: t("Sold") },
+                  { value: "TRANSFERRED", label: t("Transferred") },
                 ],
               },
             ]}
@@ -137,16 +137,16 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
           />
           {!filtered.length ? (
             <EmptyState
-              title="Nothing matches"
-              action={<Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setDecisionFilter("ALL"); }}>Clear filters</Button>}
+              title={t("Nothing matches")}
+              action={<Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setDecisionFilter("ALL"); }}>{t("Clear filters")}</Button>}
             >
               No payouts match the current search or filter.
             </EmptyState>
           ) : (
-            <DataTable caption="Payouts by round">
+            <DataTable caption={t("Payouts by round")}>
               <thead><tr>
-                <th scope="col">Round</th><th scope="col">Winner</th><th scope="col">Pot</th>
-                <th scope="col">Amount paid</th><th scope="col">Status</th><th scope="col">Action</th>
+                <th scope="col">{t("Round")}</th><th scope="col">{t("Winner")}</th><th scope="col">{t("Pot")}</th>
+                <th scope="col">{t("Amount paid")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Action")}</th>
               </tr></thead>
               <tbody>
                 {filtered.map(row => (
@@ -157,7 +157,7 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
                     <td>{money(row.paidAmount)}</td>
                     <td><StatusBadge status={rowStatus(row)} /></td>
                     <td>
-                      <Button type="button" variant="secondary" onClick={() => setOpenId(row.payoutId)}>Open</Button>
+                      <Button type="button" variant="secondary" onClick={() => setOpenId(row.payoutId)}>{t("Open")}</Button>
                     </td>
                   </tr>
                 ))}
@@ -179,7 +179,7 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
       currency={table.currency}
       path={path}
       onClose={() => setExitSettlementId(undefined)}
-      onPaid={() => { setExitSettlementId(undefined); setSuccess("Savings return recorded."); void run(() => load()); }}
+      onPaid={() => { setExitSettlementId(undefined); setSuccess(t("Savings return recorded.")); void run(() => load()); }}
     />}
   </div>;
 }
@@ -190,7 +190,7 @@ function ExitSettlementPaymentDialog({ settlement, currency, path, onClose, onPa
   path: string;
   onClose: () => void;
   onPaid: () => void;
-}) {
+}) { const t = useT();
   const [paymentMethod, setPaymentMethod] = useState("CASH");
   const [externalReference, setExternalReference] = useState("");
   const [pending, setPending] = useState(false);
@@ -208,28 +208,28 @@ function ExitSettlementPaymentDialog({ settlement, currency, path, onClose, onPa
       );
       onPaid();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not record the payment.");
+      setError(cause instanceof Error ? cause.message : t("Could not record the payment."));
     } finally {
       setPending(false);
     }
   }
 
-  return <Dialog title="Return savings" onClose={onClose}>
+  return <Dialog title={t("Return savings")} onClose={onClose}>
     <form onSubmit={submit} className="ui-stack">
       {error && <Notice tone="error">{error}</Notice>}
       <p style={{ margin: 0 }}><strong>{settlement.memberName}</strong> · Position{settlement.positions.length === 1 ? "" : "s"} {settlement.positions.join(", ")}</p>
       <p style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700 }}>{new Intl.NumberFormat("en-ET", { style: "currency", currency }).format(Number(settlement.amount))}</p>
-      <Field id="exit-return-method" label="Payment method">
+      <Field id="exit-return-method" label={t("Payment method")}>
         <Select id="exit-return-method" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}>
-          {paymentMethodOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {paymentMethodOptions.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
         </Select>
       </Field>
-      <Field id="exit-return-reference" label="Reference (optional)">
+      <Field id="exit-return-reference" label={t("Reference (optional)")}>
         <Input id="exit-return-reference" value={externalReference} onChange={event => setExternalReference(event.target.value)} maxLength={200} />
       </Field>
       <div className="ui-dialog-footer">
-        <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={pending}>{pending ? "Saving..." : "Confirm payment"}</Button>
+        <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>{t("Cancel")}</Button>
+        <Button type="submit" variant="primary" disabled={pending}>{pending ? t("Saving...") : t("Confirm payment")}</Button>
       </div>
     </form>
   </Dialog>;
@@ -239,7 +239,7 @@ function ExitSettlementPaymentDialog({ settlement, currency, path, onClose, onPa
 function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payoutId, currency, onClose, onSaved }: {
   base: string; path: string; tenantId: string; workspaceId: string; cycleId: string; payoutId: string; currency: string;
   onClose: () => void; onSaved: (message: string) => void;
-}) {
+}) { const t = useT();
   const [detail, setDetail] = useState<PayoutDetail>();
   const [action, setAction] = useState<"none" | "pay" | "sell" | "keep">("none");
   const [method, setMethod] = useState("CASH");
@@ -257,7 +257,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
   useEffect(() => {
     void (async () => {
       try { await load(); }
-      catch (e) { setError(e instanceof Error ? e.message : "We couldn't load this payout."); }
+      catch (e) { setError(e instanceof Error ? e.message : t("We couldn't load this payout.")); }
     })();
   }, [path, payoutId]);
 
@@ -265,7 +265,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
     if (lock.current) return;
     lock.current = true; setPending(true); setError("");
     try { await work(); }
-    catch (e) { setError(e instanceof Error ? e.message : "We couldn't complete this action."); }
+    catch (e) { setError(e instanceof Error ? e.message : t("We couldn't complete this action.")); }
     finally { lock.current = false; setPending(false); }
   }
 
@@ -288,12 +288,12 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
 
   async function sign(role: string) {
     const code = (signing[role] ?? "").trim();
-    if (!/^\d{6}$/.test(code)) { setError("Enter the six digit code."); return; }
+    if (!/^\d{6}$/.test(code)) { setError(t("Enter the six digit code.")); return; }
     await run(async () => {
       await equbRequest(signatures, { role, code });
       setSigning(prev => ({ ...prev, [role]: "" }));
       await load();
-      onSaved(`${ROLE_LABEL[role] ?? role} signed.`);
+      onSaved(t("{role} signed.", { role: t(ROLE_LABEL[role] ?? role) }));
     });
   }
 
@@ -330,7 +330,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
     : 0;
 
   return <Dialog
-    title={detail ? `Round ${detail.period} payout` : "Payout"}
+    title={detail ? `Round ${detail.period} payout` : t("Payout")}
     busy={pending}
     placement="right"
     size="wide"
@@ -338,35 +338,35 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
   >
     {error && <Notice tone="error">{error}</Notice>}
     {confirmFinish && <ConfirmationDialog
-      title="Finish payout?"
-      description="This payout will be closed even if the pot never filled."
-      confirmLabel="Finish payout"
+      title={t("Finish payout?")}
+      description={t("This payout will be closed even if the pot never filled.")}
+      confirmLabel={t("Finish payout")}
       confirmVariant="danger"
       busy={pending}
       onCancel={() => setConfirmFinish(false)}
       onConfirm={() => { setConfirmFinish(false); void finish(); }}
     />}
-    {!detail ? <LoadingState label="Loading payout..." /> : <>
+    {!detail ? <LoadingState label={t("Loading payout...")} /> : <>
       <dl className="ui-config-grid">
-        <div><dt>Winner</dt><dd>{detail.winnerName ?? "No winner"}</dd></div>
+        <div><dt>{t("Winner")}</dt><dd>{detail.winnerName ?? t("No winner")}</dd></div>
         {detail.winnerPosition != null && (
-          <div><dt>Position</dt><dd>{detail.winnerPosition}</dd></div>
+          <div><dt>{t("Position")}</dt><dd>{detail.winnerPosition}</dd></div>
         )}
-        <div><dt>How</dt><dd>{DECISION_LABEL[detail.decision] ?? detail.decision}</dd></div>
-        <div><dt>Pot</dt><dd>{money(detail.potAmount)}</dd></div>
-        <div><dt>Collected</dt><dd>{money(detail.collectedAmount)}</dd></div>
-        <div><dt>Paid to winner</dt><dd>{money(detail.paidAmount)}</dd></div>
-        <div><dt>Still to pay</dt><dd>{money(detail.outstandingAmount)}</dd></div>
-        {detail.decidedAt && <div><dt>Decided</dt><dd>{formatDate(detail.decidedAt)}</dd></div>}
-        {detail.decidedBy && <div><dt>Decided by</dt><dd>{detail.decidedBy}</dd></div>}
+        <div><dt>{t("How")}</dt><dd>{t(DECISION_LABEL[detail.decision] ?? detail.decision)}</dd></div>
+        <div><dt>{t("Pot")}</dt><dd>{money(detail.potAmount)}</dd></div>
+        <div><dt>{t("Collected")}</dt><dd>{money(detail.collectedAmount)}</dd></div>
+        <div><dt>{t("Paid to winner")}</dt><dd>{money(detail.paidAmount)}</dd></div>
+        <div><dt>{t("Still to pay")}</dt><dd>{money(detail.outstandingAmount)}</dd></div>
+        {detail.decidedAt && <div><dt>{t("Decided")}</dt><dd>{formatDate(detail.decidedAt, t.locale)}</dd></div>}
+        {detail.decidedBy && <div><dt>{t("Decided by")}</dt><dd>{detail.decidedBy}</dd></div>}
         {/* A turn that moved between members reads as from and to. */}
         {detail.transferredFromName && (
-          <div style={{ gridColumn: "1 / -1" }}><dt>Turn moved</dt>
+          <div style={{ gridColumn: "1 / -1" }}><dt>{t("Turn moved")}</dt>
             <dd>{detail.transferredFromName} → {detail.transferredToName ?? "—"}</dd></div>
         )}
         {/* A shared position is paid to all its holders, each by their share. */}
         {detail.holders.length > 1 && (
-          <div style={{ gridColumn: "1 / -1" }}><dt>Shared between</dt>
+          <div style={{ gridColumn: "1 / -1" }}><dt>{t("Shared between")}</dt>
             <dd>{detail.holders.map(holder => (
               <div key={holder.name}>{holder.name} · {Math.round(Number(holder.fraction) * 100)}% · {money(holder.amount)}</div>
             ))}</dd></div>
@@ -376,10 +376,10 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
       {/* Sell decision — must come BEFORE signatures. Once sold, the payout switches to SOLD and signatures authorize payment to the buyer. */}
       {detail.decision === "DRAWN" && !detail.finished && Number(detail.paidAmount) === 0 && !detail.signatures.some((s: PayoutSignatureSlot) => s.signed) && action !== "sell" && (
         <div style={{ marginTop: "1.25rem", padding: "1rem", border: "1px solid var(--ui-border, #e5e7eb)", borderRadius: "var(--ui-radius, 0.5rem)", background: "var(--ui-surface-alt, #f9fafb)" }}>
-          <p style={{ margin: 0, fontWeight: 600, fontSize: "0.95rem" }}>Do you want to sell this turn?</p>
+          <p style={{ margin: 0, fontWeight: 600, fontSize: "0.95rem" }}>{t("Do you want to sell this turn?")}</p>
           <div style={{ display: "flex", gap: "0.5rem" }}>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => { setAction("sell"); setError(""); }}>Sell turn</Button>
-            <Button type="button" variant="ghost" disabled={pending} onClick={() => { setAction("keep"); setError(""); }}>Keep</Button>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => { setAction("sell"); setError(""); }}>{t("Sell turn")}</Button>
+            <Button type="button" variant="ghost" disabled={pending} onClick={() => { setAction("keep"); setError(""); }}>{t("Keep")}</Button>
           </div>
         </div>
       )}
@@ -409,20 +409,20 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
       {/* Signatures — only show after the sell/keep decision is settled (decision !== DRAWN, or user chose keep, or already has signatures/payments) */}
       {(detail.decision !== "DRAWN" || action === "keep" || detail.signatures.some((s: PayoutSignatureSlot) => s.signed) || Number(detail.paidAmount) > 0 || detail.finished) && (
       <div style={{ marginTop: "1.5rem" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Signatures</h4>
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Signatures")}</h4>
         {!detail.finished && !fullySigned && (
-          <p className="ui-help">All listed roles must sign before the pot can be handed over.</p>
+          <p className="ui-help">{t("All listed roles must sign before the pot can be handed over.")}</p>
         )}
-        <DataTable caption="Payout signatures">
-          <thead><tr><th scope="col">Role</th><th scope="col">Who</th><th scope="col">Signed</th><th scope="col">Code</th></tr></thead>
+        <DataTable caption={t("Payout signatures")}>
+          <thead><tr><th scope="col">{t("Role")}</th><th scope="col">{t("Who")}</th><th scope="col">{t("Signed")}</th><th scope="col">{t("Code")}</th></tr></thead>
           <tbody>
             {detail.signatures.map(slot => (
               <tr key={slot.role}>
-                <td>{ROLE_LABEL[slot.role] ?? slot.role}</td>
-                <td>{slot.label ?? (slot.codeIssued ? "No one holds this role" : "—")}</td>
+                <td>{t(ROLE_LABEL[slot.role] ?? slot.role)}</td>
+                <td>{slot.label ?? (slot.codeIssued ? t("No one holds this role") : "—")}</td>
                 <td>{slot.signed
-                  ? <>Yes{slot.signedAt && <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{formatDate(slot.signedAt)}</div>}</>
-                  : "No"}</td>
+                  ? <>Yes{slot.signedAt && <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{formatDate(slot.signedAt, t.locale)}</div>}</>
+                  : t("No")}</td>
                 <td>
                   {slot.signed ? "—" : !slot.assigned ? "—" : slot.codeIssued ? (
                     <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
@@ -431,9 +431,9 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
                         disabled={pending} placeholder="000000"
                         onChange={e => setSigning(prev => ({ ...prev, [slot.role]: e.target.value }))}
                       />
-                      <Button type="button" variant="ghost" disabled={pending} onClick={() => void sign(slot.role)}>Sign</Button>
+                      <Button type="button" variant="ghost" disabled={pending} onClick={() => void sign(slot.role)}>{t("Sign")}</Button>
                     </div>
-                  ) : "Not issued"}
+                  ) : t("Not issued")}
                 </td>
               </tr>
             ))}
@@ -442,30 +442,30 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
         {!detail.finished && !fullySigned && (
           <div className="ui-actions" style={{ marginTop: "0.5rem" }}>
             <Button type="button" variant="secondary" disabled={pending} onClick={() => void requestCodes()}>
-              {codes ? "Reissue codes" : "Request codes"}
+              {codes ? t("Reissue codes") : t("Request codes")}
             </Button>
           </div>
         )}
         {!!codes?.length && <Notice>
           Codes are shown here until messaging is configured:{" "}
-          {codes.map(entry => `${ROLE_LABEL[entry.role] ?? entry.role} ${entry.code}`).join(" · ")}
+          {codes.map(entry => `${t(ROLE_LABEL[entry.role] ?? entry.role)} ${entry.code}`).join(" · ")}
         </Notice>}
       </div>
       )}
 
       {!!detail.disbursements.length && <div style={{ marginTop: "1.5rem" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Payments to the winner</h4>
-        <DataTable caption="Payments to the winner">
+        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Payments to the winner")}</h4>
+        <DataTable caption={t("Payments to the winner")}>
           <thead><tr>
-            <th scope="col">Date</th><th scope="col">Amount</th><th scope="col">Method</th>
-            <th scope="col">Reference</th><th scope="col">Recorded by</th>
+            <th scope="col">{t("Date")}</th><th scope="col">{t("Amount")}</th><th scope="col">{t("Method")}</th>
+            <th scope="col">{t("Reference")}</th><th scope="col">{t("Recorded by")}</th>
           </tr></thead>
           <tbody>
             {detail.disbursements.map(row => (
               <tr key={row.fulfillmentId}>
-                <td>{formatDate(row.paidAt)}</td>
+                <td>{formatDate(row.paidAt, t.locale)}</td>
                 <td>{money(row.amount)}</td>
-                <td>{paymentMethodLabel(row.paymentMethod)}</td>
+                <td>{t(paymentMethodLabel(row.paymentMethod))}</td>
                 <td>{row.reference ?? "—"}</td>
                 <td>{row.recordedBy ?? "—"}</td>
               </tr>
@@ -482,10 +482,10 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
           disabled={pending || !fullySigned || available <= 0}
           onClick={() => { setAction("pay"); setError(""); }}
         >
-          {Number(detail.paidAmount) > 0 ? "Add payment" : "Pay the winner"}
+          {Number(detail.paidAmount) > 0 ? t("Add payment") : t("Pay the winner")}
         </Button>
         {Number(detail.paidAmount) > 0 && (
-          <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirmFinish(true)}>Finish</Button>
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirmFinish(true)}>{t("Finish")}</Button>
         )}
       </div>}
       {action === "keep" && !detail.finished && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>
@@ -499,29 +499,29 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
       </div>}
 
       {!detail.finished && fullySigned && available <= 0 && action !== "pay" && (
-        <Notice>Everything collected has been paid out. More can be handed over as late savings arrive.</Notice>
+        <Notice>{t("Everything collected has been paid out. More can be handed over as late savings arrive.")}</Notice>
       )}
       </>
       )}
 
       {action === "pay" && <form noValidate onSubmit={disburse} style={{ marginTop: "1.25rem" }}>
-        <Field id="payout-amount" label="Amount" hint={`${money(String(available))} collected and not yet paid out.`}>
+        <Field id="payout-amount" label={t("Amount")} hint={`${money(String(available))} collected and not yet paid out.`}>
           <Input name="amount" type="number" min={0.01} step={0.01} max={available} defaultValue={String(available)} disabled={pending} autoFocus />
         </Field>
-        <Field id="payout-method" label="Payment method">
+        <Field id="payout-method" label={t("Payment method")}>
           <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
-            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
           </Select>
         </Field>
         {isTransfer(method) && <>
-          <Field id="payout-reference" label="Transaction ID">
+          <Field id="payout-reference" label={t("Transaction ID")}>
             <Input name="reference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
           </Field>
           <EvidenceUpload id="payout-evidence" tenantId={tenantId} hint={evidenceHint(method)} value={evidenceFileId} disabled={pending} onChange={setEvidenceFileId} />
         </>}
         <div className="ui-dialog-footer">
-          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>Back</Button>
-          <Button disabled={pending}>{pending ? "Recording..." : "Record payment"}</Button>
+          <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>{t("Back")}</Button>
+          <Button disabled={pending}>{pending ? t("Recording...") : t("Record payment")}</Button>
         </div>
       </form>}
     </>}

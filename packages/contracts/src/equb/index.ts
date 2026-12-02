@@ -307,7 +307,9 @@ export interface EqubSavingMemberPage {
 }
 export interface EqubSavingRequest {
   requestId: string;
-  positions: number[];
+  /** The position the request was submitted against. */
+  cycleParticipationId: string;
+  participationNo: number;
   submittedByUserId: string;
   submittedByName?: string | null;
   amount: string;
@@ -579,9 +581,8 @@ export interface PayoutTable {
 
 export interface EqubParticipationExitSettlement {
   exitSettlementId: string;
+  /** Position numbers the member left; one settlement can cover several. */
   positions: number[];
-  cycleParticipationId: string;
-  participationNo: number;
   memberName: string;
   amount: string;
   currency: string;

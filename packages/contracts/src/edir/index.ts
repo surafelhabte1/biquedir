@@ -142,10 +142,25 @@ export interface Dashboard {
   monthlyFinancialTotals: { month: string; income: string; expenses: string }[];
   yearIncomeTotal: string;
   yearExpenseTotal: string;
+  /** Year to date, for obligations already due: what was billed against what was paid. */
+  collectionYearToDate?: { contributionExpected: string; contributionCollected: string; penaltyCharged: string; penaltyPaid: string };
+  /** The same financial summary in the Ethiopian calendar (year from Meskerem 1, Ethiopian months; month keys like "2019-03"). */
+  ethiopianYear?: {
+    year: number;
+    startDate: string;
+    incomeTotal: string;
+    expenseTotal: string;
+    /** Newest month first. */
+    months: { month: string; income: string; expenses: string }[];
+    collection: { contributionExpected: string; contributionCollected: string; penaltyCharged: string; penaltyPaid: string };
+  };
   subscriptionExpiry: {
     startedAt: string;
     expiresAt: string;
     daysRemaining: number;
+    /** After expiry the EDIR is read-only until this moment, then it is suspended. */
+    graceEndsAt: string;
+    graceDaysRemaining: number;
   } | null;
 }
 /** Presentation hints only: never substitute for fresh operation authorization. */
@@ -187,6 +202,22 @@ export interface FamilyPage {
   hasMore: boolean;
   nextCursor: string | null;
   totalFamilyMembers: number;
+  currentHead: {
+    userId: string;
+    person: Membership["person"];
+    phone: string | null;
+  };
+  successionHistory: {
+    successionId: string;
+    previousHeadUserId: string;
+    successorUserId: string;
+    previousHeadName: string;
+    successorName: string;
+    previousPhone: string | null;
+    successorPhone: string | null;
+    effectiveAt: string;
+    recordedAt: string;
+  }[];
 }
 export interface FamilyDetail extends FamilyRelationship {
   history: {

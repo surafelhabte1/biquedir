@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { RegistrationRequestSchema } from "../../../../../packages/validation/src/platform/index.js";
 import { Button, Field, Input, Notice } from "../../components/ui";
+import { useT } from "../../i18n/client";
 
 type Product = "EDIR" | "EQUB";
 type Values = { name: string; description: string; phone: string };
@@ -16,13 +17,14 @@ const fieldForIssue: Record<string, FieldName> = {
 };
 
 export function RegistrationForm() {
+  const t = useT();
   const [product, setProduct] = useState<Product>("EDIR");
   const [values, setValues] = useState<Values>(emptyValues);
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const contactRole = product === "EDIR" ? "Secretary" : "Admin";
+  const contactRole = t(product === "EDIR" ? "Secretary" : "Admin");
 
   const parse = (current: Values) => RegistrationRequestSchema.safeParse({
     product,
@@ -34,7 +36,8 @@ export function RegistrationForm() {
     if (!touched[field]) return undefined;
     const result = parse(values);
     if (result.success) return undefined;
-    return result.error.issues.find((issue) => fieldForIssue[issue.path.map(String).join(".")] === field)?.message;
+    const message = result.error.issues.find((issue) => fieldForIssue[issue.path.map(String).join(".")] === field)?.message;
+    return message ? t(message) : undefined;
   }
   function update(field: FieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -60,12 +63,12 @@ export function RegistrationForm() {
         body: JSON.stringify(result.data),
       });
       const payload = await response.json().catch(() => null) as { message?: string } | null;
-      if (!response.ok) throw new Error(typeof payload?.message === "string" ? payload.message : "We couldn't submit the request. Please try again.");
+      if (!response.ok) throw new Error(typeof payload?.message === "string" ? t(payload.message) : t("We couldn't submit the request. Please try again."));
       setSubmitted(true);
       setValues(emptyValues);
       setTouched({});
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "We couldn't submit the request. Please try again.");
+      setError(cause instanceof Error ? cause.message : t("We couldn't submit the request. Please try again."));
     } finally {
       setPending(false);
     }
@@ -73,7 +76,7 @@ export function RegistrationForm() {
 
   return (
     <div className="registration-flow">
-      <div className="registration-tabs" role="tablist" aria-label="Choose product">
+      <div className="registration-tabs" role="tablist" aria-label={t("Choose product")}>
         {(["EDIR", "EQUB"] as const).map((option) => (
           <button
             key={option}
@@ -85,28 +88,28 @@ export function RegistrationForm() {
             disabled={pending}
             onClick={() => { setProduct(option); setSubmitted(false); setError(""); }}
           >
-            {option}
+            {t(option)}
           </button>
         ))}
       </div>
       <div id="registration-panel" role="tabpanel" aria-labelledby={`register-tab-${product.toLowerCase()}`}>
-        <p className="intro registration-intro">Request a {product} account. The BIQUEDIR team will review your request and contact you before access is enabled.</p>
-        {submitted && <Notice tone="success">Your {product} registration request was submitted for review. If approved, the {contactRole.toLowerCase()} can verify this phone number with the OTP and set a password.</Notice>}
+        <p className="intro registration-intro">{t("Request a {product} account. The BIQUEDIR team will review your request and contact you before access is enabled.", { product: t(product) })}</p>
+        {submitted && <Notice tone="success">{t("Your {product} registration request was submitted for review. If approved, the {role} can verify this phone number with the OTP and set a password.", { product: t(product), role: product === "EDIR" ? t("secretary") : t("admin") })}</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
         <form onSubmit={(event) => void submit(event)} aria-busy={pending} noValidate>
-          <Field id="registration-name" label={`${product} name`} required error={fieldError("name")}>
+          <Field id="registration-name" label={t("{product} name", { product: t(product) })} required error={fieldError("name")}>
             <Input name="name" required maxLength={200} value={values.name} disabled={pending} onChange={(event) => update("name", event.target.value)} onBlur={() => touch("name")} />
           </Field>
-          <Field id="registration-description" label="Description" optional error={fieldError("description")}>
+          <Field id="registration-description" label={t("Description")} optional error={fieldError("description")}>
             <Input name="description" maxLength={1000} value={values.description} disabled={pending} onChange={(event) => update("description", event.target.value)} onBlur={() => touch("description")} />
           </Field>
-          <Field id="registration-phone" label={`${contactRole} phone number`} required hint="Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." error={fieldError("phone")}>
+          <Field id="registration-phone" label={t("{role} phone number", { role: contactRole })} required hint={t("Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits.")} error={fieldError("phone")}>
             <Input name="phone" type="tel" inputMode="tel" required maxLength={13} value={values.phone} disabled={pending} onChange={(event) => update("phone", event.target.value)} onBlur={() => touch("phone")} />
           </Field>
-          <Button type="submit" disabled={pending}>{pending ? "Submitting..." : `Submit ${product} request`}</Button>
+          <Button type="submit" disabled={pending}>{pending ? t("Submitting...") : t("Submit {product} request", { product: t(product) })}</Button>
         </form>
       </div>
-      <p className="registration-login-link">Already registered? <a href="/login">Sign in</a></p>
+      <p className="registration-login-link">{t("Already registered?")} <a href="/login">{t("Sign in")}</a></p>
     </div>
   );
 }

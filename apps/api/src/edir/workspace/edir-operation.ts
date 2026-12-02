@@ -18,6 +18,11 @@ import {
   AuthenticationRequiredError,
   resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
+import {
+  assertEdirSubscriptionCurrent,
+  isSubscriptionLapseSuspension,
+  suspendEdirIfLapsed,
+} from "../../platform/subscription-plans/entitlements.js";
 export async function edirOperation<T>(
   headers: Headers,
   tenantId: string,
@@ -76,14 +81,23 @@ export async function edirOperation<T>(
         throw new BadRequestException();
       if (workspaceId) {
         await tx.$executeRaw`SELECT set_config('app.edir_workspace_id', ${workspaceId}, true)`;
+        // Treat the EDIR as suspended the moment its grace period passes. The request below
+        // is refused, which rolls this change back; the subscription scheduler persists it.
+        await suspendEdirIfLapsed(tx, resolved.tenant.tenantId, workspaceId, now);
         const workspace = await tx.edirWorkspace.findFirst({
           where: { tenantId: resolved.tenant.tenantId, edirWorkspaceId: workspaceId },
-          select: { status: true },
+          select: { status: true, profileJson: true },
         });
         if (!workspace || workspace.status === "DECOMMISSIONED") throw new NotFoundException();
+        if (isSubscriptionLapseSuspension(workspace)) {
+          throw new ForbiddenException("This EDIR is suspended because its subscription plan was not renewed. Contact platform administration to renew the plan.");
+        }
         if (workspace.status === "SUSPENDED" && !permissionCode.endsWith("_READ")) {
           throw new ConflictException("This EDIR is suspended. Contact platform administration to reactivate it.");
         }
+        // An expired plan works like a suspension: everything stays readable, nothing changes until renewal.
+        if (!permissionCode.endsWith("_READ"))
+          await assertEdirSubscriptionCurrent(tx, resolved.tenant.tenantId, workspaceId, now);
         const inactiveMembership = await tx.edirMembership.findFirst({
           where: { tenantId: resolved.tenant.tenantId, edirWorkspaceId: workspaceId, userId: resolved.tenant.userId, currentStatus: "INACTIVE" },
           select: { edirMembershipId: true },

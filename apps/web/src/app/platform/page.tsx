@@ -20,7 +20,7 @@ export default async function PlatformLanding() {
     <ContextLanding
       title="Platform Administration"
     >
-      <PlatformOverview />
+      <PlatformOverview cookie={cookie} />
     </ContextLanding>
   );
 }

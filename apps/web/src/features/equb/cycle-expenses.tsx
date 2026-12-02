@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { useEffect, useState } from "react";
 import type {
@@ -21,6 +21,7 @@ import {
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 function money(amount: string | number, currency: string) {
   return new Intl.NumberFormat("en-ET", {
@@ -29,14 +30,8 @@ function money(amount: string | number, currency: string) {
   }).format(Number(amount) || 0);
 }
 
-function formatDate(dateString: string) {
-  try {
-    return new Intl.DateTimeFormat("en-ET", {
-      dateStyle: "medium",
-    }).format(new Date(dateString));
-  } catch {
-    return dateString;
-  }
+function formatDate(dateString: string, locale: "en" | "am" = "en") {
+  return formatEthiopian(dateString, locale, "date", dateString);
 }
 
 const EXPENSE_CATEGORIES = [
@@ -63,7 +58,7 @@ export function CycleExpenses({
   workspaceId,
   cycle,
   canManage = true,
-}: CycleExpensesProps) {
+}: CycleExpensesProps) { const t = useT();
   const [data, setData] = useState<EqubExpensesResponse | null>(null);
   const [selectedRound, setSelectedRound] = useState<string>("1");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -89,7 +84,7 @@ export function CycleExpenses({
         setSelectedRound(String(res.currentRound));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load expenses");
+      setError(err instanceof Error ? err.message : t("Failed to load expenses"));
     } finally {
       setLoading(false);
     }
@@ -139,7 +134,7 @@ export function CycleExpenses({
   const filterConfigs: DirectorySelectFilter[] = [
     {
       id: "round",
-      label: "Round",
+      label: t("Round"),
       value: selectedRound,
       onChange: handleRoundChange,
       options: (data?.availableRounds ?? [1]).map((r) => ({
@@ -147,12 +142,12 @@ export function CycleExpenses({
         label: `Round ${r}${data?.currentRound === r ? " (Current)" : ""}`,
       })),
       allValue: "all",
-      allLabel: "All Rounds",
+      allLabel: t("All Rounds"),
       includeAllOption: true,
     },
     {
       id: "category",
-      label: "Category",
+      label: t("Category"),
       value: categoryFilter,
       onChange: (val) => {
         setCategoryFilter(val);
@@ -163,7 +158,7 @@ export function CycleExpenses({
         label: cat,
       })),
       allValue: "ALL",
-      allLabel: "All Categories",
+      allLabel: t("All Categories"),
       includeAllOption: true,
     },
   ];
@@ -174,14 +169,14 @@ export function CycleExpenses({
         <Notice tone="error">
           {error}{" "}
           <Button variant="ghost" onClick={() => void loadExpenses()}>
-            Try again
+            {t("Try again")}
           </Button>
         </Notice>
       )}
 
       {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
-      <SectionCard title="Expenses">
+      <SectionCard title={t("Expenses")}>
         <div style={{ marginBottom: "1.25rem" }}>
           <DirectoryToolbar
             search={search}
@@ -195,31 +190,31 @@ export function CycleExpenses({
             idPrefix="expenses-toolbar"
             action={<>
               {data?.summary && <div className="equb-financial-total">
-                <span className="ui-muted">Total expenses</span>
+                <span className="ui-muted">{t("Total expenses")}</span>
                 <strong>{money(data.summary.totalAmount, currency)}</strong>
               </div>}
               {canManage && <Button type="button" onClick={() => setShowRecordModal(true)}>
-                Record expense
+                {t("Record expense")}
               </Button>}
             </>}
           />
         </div>
 
         {loading ? (
-          <LoadingState label="Loading expenses..." />
+          <LoadingState label={t("Loading expenses...")} />
         ) : filteredExpenses.length === 0 ? (
           <EmptyState
-            title="No expenses found"
+            title={t("No expenses found")}
           >
             {data?.expenses.length === 0
               ? selectedRound === "all"
-                ? "No expenses have been recorded for this cycle yet."
-                : `No expenses have been recorded for Round ${selectedRound}.`
-              : "No expenses match the current search or filter criteria."}
+                ? t("No expenses have been recorded for this cycle yet.")
+                : t("No expenses have been recorded for Round {round}.", { round: selectedRound })
+              : t("No expenses match the current search or filter criteria.")}
           </EmptyState>
         ) : (
           <DirectoryTable
-            caption="Expenses"
+            caption={t("Expenses")}
             pagination={{
               currentPage: safePage,
               totalPages,
@@ -234,12 +229,12 @@ export function CycleExpenses({
           >
             <thead>
               <tr>
-                <th>Expense Name / Category</th>
-                <th>Reason</th>
-                <th>Amount</th>
-                <th>Date</th>
-                <th>Recorded by</th>
-                <th>Supporting evidence</th>
+                <th>{t("Expense Name / Category")}</th>
+                <th>{t("Reason")}</th>
+                <th>{t("Amount")}</th>
+                <th>{t("Date")}</th>
+                <th>{t("Recorded by")}</th>
+                <th>{t("Supporting evidence")}</th>
               </tr>
             </thead>
             <tbody>
@@ -259,7 +254,7 @@ export function CycleExpenses({
                   <td style={{ whiteSpace: "nowrap", fontWeight: 600 }}>
                     {money(item.amount, item.currency || currency)}
                   </td>
-                  <td style={{ whiteSpace: "nowrap" }}>{formatDate(item.date)}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{formatDate(item.date, t.locale)}</td>
                   <td>
                     <span style={{ fontSize: "0.875rem" }}>{item.recordedByName}</span>
                   </td>
@@ -291,7 +286,7 @@ export function CycleExpenses({
             if (newRes.currentRound) {
               setSelectedRound(String(newRes.currentRound));
             }
-            setSuccess("Expense recorded successfully.");
+            setSuccess(t("Expense recorded successfully."));
           }}
           baseEndpoint={base}
         />
@@ -315,7 +310,7 @@ function RecordExpenseDialog({
   onClose: () => void;
   onSuccess: (res: EqubExpensesResponse) => void;
   baseEndpoint: string;
-}) {
+}) { const t = useT();
   const [expenseName, setExpenseName] = useState("");
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [roundNo, setRoundNo] = useState(String(defaultRound));
@@ -350,19 +345,19 @@ function RecordExpenseDialog({
       const res = await equbRequest<EqubExpensesResponse>(baseEndpoint, payload, "POST");
       onSuccess(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to record expense");
+      setError(err instanceof Error ? err.message : t("Failed to record expense"));
     } finally {
       setPending(false);
     }
   };
 
   return (
-    <Dialog title="Record Expense" onClose={onClose}>
+    <Dialog title={t("Record Expense")} onClose={onClose}>
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
         {error && <Notice tone="error">{error}</Notice>}
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-          <Field id="expense-name" label="Expense Name">
+          <Field id="expense-name" label={t("Expense Name")}>
             <Input
               id="expense-name"
               value={expenseName}
@@ -372,7 +367,7 @@ function RecordExpenseDialog({
             />
           </Field>
 
-          <Field id="expense-category" label="Category">
+          <Field id="expense-category" label={t("Category")}>
             <Select id="expense-category" value={category} onChange={(e) => setCategory(e.target.value)}>
               {EXPENSE_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
@@ -384,7 +379,7 @@ function RecordExpenseDialog({
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem" }}>
-          <Field id="expense-round" label="Round / Period">
+          <Field id="expense-round" label={t("Round / Period")}>
             <Input
               id="expense-round"
               type="number"
@@ -408,7 +403,7 @@ function RecordExpenseDialog({
             />
           </Field>
 
-          <Field id="expense-date" label="Date Incurred">
+          <Field id="expense-date" label={t("Date Incurred")}>
             <Input
               id="expense-date"
               type="date"
@@ -419,17 +414,17 @@ function RecordExpenseDialog({
           </Field>
         </div>
 
-        <Field id="expense-description" label="Description">
+        <Field id="expense-description" label={t("Description")}>
           <Input
             id="expense-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Details of expense, vendor, receipt reference..."
+            placeholder={t("Details of expense, vendor, receipt reference...")}
             required
           />
         </Field>
 
-        <Field id="expense-evidence" label="Supporting Evidence">
+        <Field id="expense-evidence" label={t("Supporting Evidence")}>
           <Input
             id="expense-evidence"
             value={evidence}
@@ -440,10 +435,10 @@ function RecordExpenseDialog({
 
         <div className="ui-dialog-footer" style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end", marginTop: "1rem" }}>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving..." : "Record Expense"}
+            {pending ? t("Saving...") : t("Record Expense")}
           </Button>
         </div>
       </form>
