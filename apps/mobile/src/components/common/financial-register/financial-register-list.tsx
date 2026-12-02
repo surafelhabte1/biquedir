@@ -2,12 +2,14 @@ import {
   SearchableFilterListScreen,
   type WorkspaceMemberFilterOption,
 } from "@/src/components/common/workspace-members";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
-import type { FinancialDirection, FinancialRegisterEntry } from "./types";
+import { ChevronRight } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import type { FinancialDirection, FinancialRegisterEntry } from "./types";
 
 function label(value: string) {
   return value
@@ -38,24 +40,29 @@ function dateLabel(value: string) {
 function EntryCard({
   entry,
   direction,
+  onPress,
 }: {
   entry: FinancialRegisterEntry;
   direction: FinancialDirection;
+  onPress: () => void;
 }) {
   const { colors } = useTheme();
   return (
-    <View
-      className="rounded-2xl border px-3 py-3.5"
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`View transaction details for ${entry.title}`}
+      onPress={onPress}
+      className="rounded-lg border p-5"
       style={{
         backgroundColor: colors.surface,
         borderColor: colors.outlineVariant,
       }}
     >
-      <View className="flex-row items-start justify-between gap-3">
+      <View className="flex-row items-center gap-3">
         <View className="min-w-0 flex-1 gap-1">
           <Text
             disableTranslation
-            numberOfLines={2}
+            numberOfLines={1}
             className="text-sm"
             style={{
               color: colors.onSurface,
@@ -66,34 +73,62 @@ function EntryCard({
           </Text>
           <Text
             disableTranslation
-            className="text-xs"
+            className="text-sm"
+            style={{
+              color: direction === "INCOME" ? colors.primary : colors.error,
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          >
+            {amount(entry.amount, entry.currency)}
+          </Text>
+        </View>
+        <ChevronRight size={18} color={colors.onSurfaceVariant} />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function TransactionDetails({
+  entry,
+  direction,
+}: {
+  entry: FinancialRegisterEntry;
+  direction: FinancialDirection;
+}) {
+  const { colors } = useTheme();
+  const fields = [
+    { label: "Type", value: direction === "INCOME" ? "Income" : "Expense" },
+    { label: "Amount", value: amount(entry.amount, entry.currency) },
+    { label: "Category", value: label(entry.category) },
+    { label: "Date", value: dateLabel(entry.date) },
+    ...(entry.status ? [{ label: "Status", value: label(entry.status) }] : []),
+    ...(entry.details ? [{ label: "Details", value: entry.details }] : []),
+  ];
+
+  return (
+    <View className="gap-3 px-1 pb-4">
+      {fields.map((field) => (
+        <View
+          key={field.label}
+          className="flex-row items-start justify-between gap-6 rounded-md p-5"
+          style={{ backgroundColor: colors.surfaceVariant }}
+        >
+          <Text
+            disableTranslation
+            className="text-sm"
             style={{ color: colors.onSurfaceVariant }}
           >
-            {[label(entry.category), dateLabel(entry.date), entry.details]
-              .filter(Boolean)
-              .join(" · ")}
+            {field.label}
           </Text>
-          {entry.status ? (
-            <Text
-              disableTranslation
-              className="text-xs"
-              style={{ color: colors.onSurfaceVariant }}
-            >
-              {label(entry.status)}
-            </Text>
-          ) : null}
+          <Text
+            disableTranslation
+            className="flex-1 text-right text-sm"
+            style={{ color: colors.onSurface }}
+          >
+            {field.value}
+          </Text>
         </View>
-        <Text
-          disableTranslation
-          className="text-sm"
-          style={{
-            color: direction === "INCOME" ? colors.primary : colors.error,
-            fontFamily: "PlusJakartaSansSemiBold",
-          }}
-        >
-          {amount(entry.amount, entry.currency)}
-        </Text>
-      </View>
+      ))}
     </View>
   );
 }
@@ -116,6 +151,7 @@ export function FinancialRegisterList({
   onRetry?: () => void;
 }) {
   const { colors } = useTheme();
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const categories = useMemo(
@@ -170,7 +206,9 @@ export function FinancialRegisterList({
         defaultPageSize={10}
         clientSidePagination
         title={`${title} register`}
-        itemLabel={direction === "INCOME" ? "income entries" : "expense entries"}
+        itemLabel={
+          direction === "INCOME" ? "income entries" : "expense entries"
+        }
         searchPlaceholder={`Search ${title.toLocaleLowerCase()}`}
         searchAccessibilityLabel={`Search ${title.toLocaleLowerCase()}`}
         searchPromptTitle={`Search ${title.toLocaleLowerCase()}`}
@@ -200,7 +238,23 @@ export function FinancialRegisterList({
         }
         matchesFilter={(entry, filter) => entry.category === filter}
         renderItem={(entry) => (
-          <EntryCard entry={entry} direction={direction} />
+          <EntryCard
+            entry={entry}
+            direction={direction}
+            onPress={() =>
+              openBottomSheet({
+                title: <Text disableTranslation>{entry.title}</Text>,
+                snapPoints: ["65%"],
+                children: (
+                  <TransactionDetails entry={entry} direction={direction} />
+                ),
+                containerStyle: {
+                  header: { paddingHorizontal: 10 },
+                  body: { paddingHorizontal: 10 },
+                },
+              })
+            }
+          />
         )}
       />
     </View>
