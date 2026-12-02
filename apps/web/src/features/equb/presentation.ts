@@ -31,7 +31,7 @@ export const ruleLabels: Record<keyof EqubRules, string> = {
   selectionMethod: "How the winner is decided", drawMode: "Draw style", missedContributionRules: "What happens when a round is missed", penalties: "Penalties",
   drawOrderRules: "Draw order rules", payoutConditions: "Payout conditions", cycleCompletionRules: "When the cycle is finished",
   penaltyType: "Late payment penalty", penaltyValue: "Penalty charged", penaltyGraceDays: "Days late before a penalty applies",
-  roundSalePrice: "Price to buy a round",
+  roundSalePrice: "Price to buy a round", officerRoles: "Officer roles",
 };
 export function ruleValue(key: keyof EqubRules, value: EqubRules[keyof EqubRules]) {
   if (value === undefined) return "Not specified";

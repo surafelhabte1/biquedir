@@ -135,7 +135,7 @@ export async function approveRegistration(
         userId: secretary.userId,
         memberNumber: "1",
         currentStatus: "ACTIVE",
-        memberRole: "SECRETARY",
+        memberRole: "CHAIRPERSON",
         joinDate: utcDayStart(new Date()),
       },
       select: { edirMembershipId: true },
@@ -176,11 +176,11 @@ export async function approveRegistration(
       await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId);
     }
 
-    const secretaryRole = await tx.platformRole.findFirst({
-      where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },
+    const chairpersonRole = await tx.platformRole.findFirst({
+      where: { tenantId, roleCode: "CHAIRPERSON", status: "ACTIVE" },
       select: { roleId: true },
     });
-    if (secretaryRole) {
+    if (chairpersonRole) {
       const access = await tx.platformTenantAccess.findFirst({
         where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
         select: { tenantAccessId: true },
@@ -191,7 +191,7 @@ export async function approveRegistration(
             tenantId,
             userId: secretary.userId,
             tenantAccessId: access.tenantAccessId,
-            roleId: secretaryRole.roleId,
+            roleId: chairpersonRole.roleId,
             assignedByUserId: actorUserId,
           },
         });

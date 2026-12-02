@@ -19,7 +19,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { EdirValidation, EqubValidation, PlatformValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
 import { approveRegistration } from "../registration/approve-registration.js";
-import { enrollCyclePositionOne } from "../../equb/workspace/seed-cycle.js";
+import { enrollCyclePositionOne, carryForwardMembers } from "../../equb/workspace/seed-cycle.js";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 import { requirePlatformAdmin } from "../platform-admin.js";
@@ -668,7 +668,7 @@ export class PlatformWorkspaceManagementController {
         select: { equbCycleId: true },
       });
       if (open) throw new ConflictException("The workspace already has an unfinished cycle.");
-      // Carry the finished cycle's rules forward; the secretary is enrolled as the
+      // Carry the finished cycle's rules forward; the chairperson is enrolled as the
       // first member (as in a brand-new equb) and adds the rest of the roster.
       const source = req.predecessorCycleId ?? (await tx.equbCycle.findFirst({ where: { tenantId, equbWorkspaceId: req.equbWorkspaceId }, orderBy: { createdAt: "desc" }, select: { equbCycleId: true } }))?.equbCycleId;
       if (!source) throw new ConflictException("No previous cycle to copy rules from.");
@@ -688,16 +688,18 @@ export class PlatformWorkspaceManagementController {
           rulePayload: snapshot.rulePayload as Prisma.InputJsonValue,
         },
       });
-      const secretary = await tx.$queryRaw<Array<{ userId: string }>>`
+      const chairperson = await tx.$queryRaw<Array<{ userId: string }>>`
         SELECT ra.user_id AS "userId"
           FROM platform.role_assignment ra
           JOIN platform.role r ON r.role_id = ra.role_id
          WHERE ra.tenant_id = ${tenantId}::uuid
-           AND r.role_code = 'SECRETARY' AND r.status = 'ACTIVE'
+           AND r.role_code = 'CHAIRPERSON' AND r.status = 'ACTIVE'
            AND ra.effective_from <= NOW()
            AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
          LIMIT 1`;
-      if (secretary[0]) await enrollCyclePositionOne(tx, tenantId, cycle.equbCycleId, secretary[0].userId);
+      if (chairperson[0]) await enrollCyclePositionOne(tx, tenantId, cycle.equbCycleId, chairperson[0].userId);
+      // Carry over the members the officer ticked to continue on the predecessor cycle.
+      await carryForwardMembers(tx, tenantId, cycle.equbCycleId, source, chairperson[0] ? [chairperson[0].userId] : [], actorUserId);
       await tx.equbCycleRequest.update({
         where: { equbCycleRequestId: requestId },
         data: { status: "APPROVED", reviewedByUserId: actorUserId, reviewedAt: new Date(), createdCycleId: cycle.equbCycleId },

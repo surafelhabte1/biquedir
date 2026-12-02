@@ -1351,6 +1351,8 @@ model EqubCycleParticipation {
   participationNo                                    Int                            @map("participation_no")
   contributionFraction                               Decimal                        @default(1) @map("contribution_fraction") @db.Decimal(8, 4)
   currentStatus                                      String                         @map("current_status")
+  continueNextCycle                                  Boolean                        @default(false) @map("continue_next_cycle")
+  carriedOver                                        Boolean                        @default(false) @map("carried_over")
   joinedAt                                           DateTime                       @default(now()) @map("joined_at") @db.Timestamptz(6)
   createdAt                                          DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
   tenantRef                                          PlatformTenant                 @relation("EqubCycleParticipation_tenantId", fields: [tenantId], references: [tenantId])

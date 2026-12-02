@@ -104,7 +104,21 @@ export class EqubPayoutSignatureService {
    * name rather than the word for the job. A role nobody holds resolves to nothing,
    * which is reported rather than hidden.
    */
-  private async officerHolders(tx: TenantTransaction, tenant: string) {
+  private async officerHolders(tx: TenantTransaction, tenant: string, cycleId: string) {
+    // Only officer roles enabled in this cycle's general settings require a signature. Roles the
+    // EQUB turned off are hidden here, so no signature slot is created for them. Legacy cycles with
+    // no officerRoles saved fall back to all three.
+    const snap = await tx.equbCycleRuleSnapshot.findFirst({
+      where: { tenantId: tenant, equbCycleId: cycleId },
+      orderBy: { versionNo: "desc" },
+      select: { rulePayload: true },
+    });
+    const configured = (snap?.rulePayload as { officerRoles?: unknown } | null)?.officerRoles;
+    const enabled = new Set<string>(
+      Array.isArray(configured) && configured.length
+        ? configured.map((role) => String(role).toUpperCase())
+        : ["CHAIRPERSON", "SECRETARY", "COLLECTOR"],
+    );
     const rows = await tx.$queryRaw<Array<{
       roleCode: string; userId: string | null; name: string | null;
     }>>`
@@ -129,6 +143,7 @@ export class EqubPayoutSignatureService {
     const holders = new Map<string, { userId: string | null; name: string | null }>();
     for (const row of rows) {
       const role = row.roleCode.toUpperCase();
+      if (!enabled.has(role)) continue; // role turned off for this EQUB
       // First assignment wins; a role held by several people still needs one signature.
       if (!holders.has(role)) holders.set(role, { userId: row.userId, name: row.name });
     }
@@ -151,7 +166,7 @@ export class EqubPayoutSignatureService {
       });
       const signed = new Set(existing.filter((row) => row.signedAt).map((row) => row.role));
 
-      const holders = await this.officerHolders(tx, tenant);
+      const holders = await this.officerHolders(tx, tenant, cycleId);
       const unassigned = SIGNATURE_ROLES.filter(
         (role) => role !== "WINNER" && !signed.has(role) && !holders.has(role),
       );

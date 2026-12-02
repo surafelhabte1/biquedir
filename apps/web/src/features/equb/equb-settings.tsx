@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { EqubFinancialAmountSettings, EqubWorkspace } from "../../../../../packages/contracts/src/equb/index";
 import { Button, Field, Input, Select, SectionCard, Notice, Toast } from "../../components/ui";
 import { equbRequest } from "./request";
@@ -22,6 +22,12 @@ const FREQUENCIES = [
   { code: "CUSTOM", label: "Custom interval" },
 ];
 const frequencyLabel = (code: string) => FREQUENCIES.find(f => f.code === code)?.label ?? code;
+const OFFICER_ROLES = [
+  ["CHAIRPERSON", "Chairperson"],
+  ["SECRETARY", "Secretary"],
+  ["COLLECTOR", "Collector"],
+] as const;
+type OfficerRole = typeof OFFICER_ROLES[number][0];
 
 const penaltyFields = [
   { key: "LATE_PAYMENT", label: "Late payment" },
@@ -39,9 +45,10 @@ const feeFields = [
 
 /* ── General Settings ─────────────────────────────────────── */
 
-function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequencies, planLimits, canEdit = true, onSaved, onActivated }: {
+function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, canEdit = true, onSaved, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
   cycleStatus?: string; cycleId?: string;
+  cycleOfficerRoles?: OfficerRole[];
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
   onSaved?: (w: EqubWorkspace) => void;
@@ -59,6 +66,35 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
   const [freqCode, setFreqCode] = useState(p.frequencyCode ?? "");
   const [maxPositions, setMaxPositions] = useState(p.memberCapacity == null ? "" : String(p.memberCapacity));
   const [intervalDays, setIntervalDays] = useState(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : "");
+  const [officerRoles, setOfficerRoles] = useState<OfficerRole[]>(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code));
+  const [lockedRoles, setLockedRoles] = useState<OfficerRole[]>([]);
+  const [roleLoadError, setRoleLoadError] = useState("");
+  const [rolesChecked, setRolesChecked] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    equbRequest<{ roles: string[] }>(`${path}/officer-roles`)
+      .then(({ roles }) => {
+        if (!active) return;
+        const assigned = (roles ?? []).map(role => role.toUpperCase()).filter((role): role is OfficerRole =>
+          OFFICER_ROLES.some(([code]) => code === role),
+        );
+        setLockedRoles(assigned);
+        setOfficerRoles(current => Array.from(new Set([...current, ...assigned])));
+        setRolesChecked(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setRoleLoadError("Could not check which officer roles are already assigned. Reload the page and try again.");
+        setRolesChecked(true);
+      });
+    return () => { active = false; };
+  }, [path]);
+
+  function toggleOfficerRole(role: OfficerRole) {
+    if (lockedRoles.includes(role)) return;
+    setOfficerRoles(current => current.includes(role) ? current.filter(item => item !== role) : [...current, role]);
+  }
 
   // An equb cannot run without a saving amount and a frequency, so both are required.
   const amountValid = amount.trim() !== "" && Number(amount) > 0;
@@ -96,6 +132,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
       bankAccountInfo: str("bankAccountInfo") || null,
       guarantorRequired: data.get("guarantorRequired") === "true",
       drawMode: str("drawMode") === "UPFRONT" ? "UPFRONT" : "PER_ROUND",
+      officerRoles: Array.from(new Set([...officerRoles, ...lockedRoles])),
     };
     setBusy(true); setError("");
     try {
@@ -117,6 +154,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
       <dl className="ui-config-grid">
         <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
         <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
+        <div><dt>Officer roles</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || "Not set"}</dd></div>
         <div><dt>Additional contribution</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
         <div><dt>Max positions</dt><dd>{p.memberCapacity ?? "Not set"}</dd></div>
         <div><dt>Meeting day</dt><dd>{p.meetingDay ? dayLabel(p.meetingDay) : "Not set"}</dd></div>
@@ -131,13 +169,14 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
     <SectionCard title="General settings" actions={!editing
       ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
       : alreadySetUp
-        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); setError(""); setEditing(false); }}>Cancel</Button>
+        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>Cancel</Button>
         : undefined}>
       {error && <Notice tone="error">{error}</Notice>}
       {!editing ? (
         <dl className="ui-config-grid">
           <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
           <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
+          <div><dt>Officer roles</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || "Not set"}</dd></div>
           {p.frequencyCode === "CUSTOM" && p.frequencyIntervalDays && <div><dt>Custom interval</dt><dd>{p.frequencyIntervalDays} days</dd></div>}
           <div><dt>Draw style</dt><dd>{p.drawMode === "UPFRONT" ? "All at once (day one)" : "Each round"}</dd></div>
           <div><dt>Additional Expense</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
@@ -180,6 +219,18 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
             <Field id="eq-memberCapacity" label="Max positions" optional hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? `This plan allows up to ${planLimits.participantLimit.toLocaleString()} participants.` : undefined}>
               <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
             </Field>
+            <Field id="eq-officerRoles" label="Officer roles" className="equb-officer-role-field">
+              <div className="equb-officer-role-options">
+                {OFFICER_ROLES.map(([code, label]) => {
+                  const assigned = lockedRoles.includes(code);
+                  return <label className="equb-officer-role-option" key={code} title={assigned ? "This role is already assigned and must remain enabled." : undefined}>
+                    <input type="checkbox" checked={officerRoles.includes(code) || assigned} disabled={busy || assigned} onChange={() => toggleOfficerRole(code)} />
+                    <span>{label}{assigned ? " (assigned)" : ""}</span>
+                  </label>;
+                })}
+              </div>
+            </Field>
+            {roleLoadError && <Notice tone="error">{roleLoadError}</Notice>}
             <Field id="eq-meetingDay" label="Meeting day" optional>
               <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
                 <option value="">Not set</option>
@@ -207,7 +258,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
           </div>
           <div className="ui-dialog-footer">
             {!canSave && <span className="ui-help">Fill the required fields (marked *) to save.</span>}
-            <Button type="submit" disabled={busy || !canSave}>{busy ? "Saving..." : "Save"}</Button>
+            <Button type="submit" disabled={busy || !canSave || !rolesChecked || Boolean(roleLoadError)}>{busy ? "Saving..." : !rolesChecked ? "Checking roles..." : "Save"}</Button>
           </div>
         </fieldset>
       </form>
@@ -352,9 +403,10 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
 
 /* ── Combined Settings Page ────────────────────────────────── */
 
-export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, allowedFrequencies, planLimits, canEdit = true, onWorkspaceUpdated, onActivated }: {
+export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, canEdit = true, onWorkspaceUpdated, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
   cycleStatus?: string; cycleId?: string;
+  cycleOfficerRoles?: OfficerRole[];
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
   onWorkspaceUpdated?: (w: EqubWorkspace) => void;
@@ -362,17 +414,18 @@ export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, allowe
 }) {
   const [amounts, setAmounts] = useState<EqubFinancialAmountSettings | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-
-  if (!loaded) {
-    setLoaded(true);
+  useEffect(() => {
+    let active = true;
+    setAmounts(null);
+    setLoadError(false);
     equbRequest<EqubFinancialAmountSettings>(`${path}/financial-amount-settings`)
-      .then(setAmounts)
-      .catch(() => setLoadError(true));
-  }
+      .then((settings) => { if (active) setAmounts(settings); })
+      .catch(() => { if (active) setLoadError(true); });
+    return () => { active = false; };
+  }, [path]);
 
   return <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} allowedFrequencies={allowedFrequencies} planLimits={planLimits} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
+    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}:${cycleOfficerRoles?.join(",") ?? ""}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} cycleOfficerRoles={cycleOfficerRoles} allowedFrequencies={allowedFrequencies} planLimits={planLimits} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
     {loadError && <Notice tone="error">Could not load financial amount settings.</Notice>}
     {amounts && <FinancialSettings path={path} initial={amounts} canEdit={canEdit} onSaved={setAmounts} />}
   </div>;

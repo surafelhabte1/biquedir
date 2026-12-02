@@ -8,6 +8,8 @@ export interface EqubRules {
   /** Maximum participation-position capacity, not distinct Person count. */
   memberCapacity?: number;
   allowMultiplePositions?: boolean;
+  /** Officer roles this EQUB uses; unselected roles are hidden from assignment and signatures. */
+  officerRoles?: ("CHAIRPERSON" | "SECRETARY" | "COLLECTOR")[];
   sessionSchedule?: string;
   /** Day of week the cycle meets (MONDAY..SUNDAY); used to schedule rounds. */
   meetingDay?: string;
@@ -45,6 +47,7 @@ export interface EqubWorkspace {
     frequencyIntervalDays?: number;
     hospitalityContribution?: string;
     memberCapacity?: number;
+    officerRoles?: ("CHAIRPERSON" | "SECRETARY" | "COLLECTOR")[];
     venue?: string;
     sessionSchedule?: string;
     description?: string;
@@ -99,6 +102,12 @@ export interface EqubParticipation {
   currency?: string;
   payoutStatus?: string;
   shareHolders?: EqubShareHolder[];
+  /** Ticked to continue into the next cycle (shown from the second-last round). */
+  continueNextCycle?: boolean;
+  /** This participation was carried over from the previous cycle. */
+  carriedOver?: boolean;
+  /** May be removed cleanly: true until the member records their first payment. */
+  removable?: boolean;
 }
 /** One round's saving obligation for a single position. */
 export interface EqubSavingRound {
@@ -348,6 +357,8 @@ export interface EqubParticipantPage {
   totalItems: number;
   page: number;
   pageSize: number;
+  /** True from the second-last round on: the Participants page shows the continue checkboxes. */
+  selectionWindowOpen?: boolean;
 }
 export interface EqubContributionHistoryItem {
   obligationId: string;
