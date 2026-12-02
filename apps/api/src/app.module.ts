@@ -23,6 +23,7 @@ import { RegistrationController } from "./platform/registration/registration.con
 import { CredentialSetupController } from "./platform/credential-setup/credential-setup.controller.js";
 import { MemberPortalController } from "./platform/member-portal/member-portal.controller.js";
 import { EdirContributionScheduler } from "./edir/contributions/contribution-scheduler.service.js";
+import { SmsDispatchScheduler } from "./comms/sms-dispatch.scheduler.js";
 import { AdminAuditController } from "./platform/audit/admin-audit.controller.js";
 import { BylawController } from "./platform/bylaws/bylaw.controller.js";
 import { RequestContextMiddleware } from "./bootstrap/request-context.js";
@@ -49,7 +50,7 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     AdminAuditController,
     BylawController,
   ],
-  providers: [EdirContributionScheduler],
+  providers: [EdirContributionScheduler, SmsDispatchScheduler],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

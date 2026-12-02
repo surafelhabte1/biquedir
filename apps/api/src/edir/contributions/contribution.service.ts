@@ -4,6 +4,7 @@ import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
+import { queueSms } from "../../comms/emit-sms.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import {
@@ -194,6 +195,21 @@ export class EdirContributionService {
         "Payment method": request.paymentMethod,
         "Paid at": request.paidAt.toISOString(),
       });
+      // SMS: notify the member their payment request was approved.
+      const approvedMember = await tx.platformUserAccount.findFirst({
+        where: { userId: request.membership.userId, accountStatus: "ACTIVE", phone: { not: null } },
+        select: { userId: true, phone: true },
+      });
+      if (approvedMember?.phone) {
+        await queueSms(tx, {
+          tenantId, sourceDomain: "EDIR",
+          sourceEntityType: "EDIR_PAYMENT_REQUEST", sourceEntityId: requestId,
+          eventType: "EDIR_PAYMENT_REQUEST_APPROVED", subject: "EDIR payment approved",
+          message: `Your EDIR payment of ${paymentAmount.toFixed(2)} ${request.currency} has been approved and recorded.`,
+          recipients: [{ userId: approvedMember.userId, phone: approvedMember.phone, roleContext: "EDIR_MEMBER" }],
+          createdByUserId: actor,
+        });
+      }
       return { requestId, status: "APPROVED", paymentId: paymentId, settled };
     });
   }
@@ -419,6 +435,21 @@ export class EdirContributionService {
         "Paid at": paidAt.toISOString(),
         "External reference": parsed.data.externalReference || null,
       });
+      // SMS: notify the member their payment was recorded.
+      const paidMember = await tx.platformUserAccount.findFirst({
+        where: { userId: member.userId, accountStatus: "ACTIVE", phone: { not: null } },
+        select: { userId: true, phone: true },
+      });
+      if (paidMember?.phone) {
+        await queueSms(tx, {
+          tenantId, sourceDomain: "EDIR",
+          sourceEntityType: "FINANCE_PAYMENT", sourceEntityId: paymentId,
+          eventType: "EDIR_CONTRIBUTION_PAYMENT_RECORDED", subject: "EDIR payment recorded",
+          message: `Your EDIR payment of ${paymentAmount.toFixed(2)} ${obligation.currency} has been recorded. Thank you.`,
+          recipients: [{ userId: paidMember.userId, phone: paidMember.phone, roleContext: "EDIR_MEMBER" }],
+          createdByUserId: actor,
+        });
+      }
       return { paymentId, obligationId: obligation.edirObligationId, amount: paymentAmount.toString(), paidAt: paidAt.toISOString(), settled };
     });
   }

@@ -15,6 +15,7 @@ import {
 } from "@biquedir/database";
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import { OFFICER_ROLES, setOfficerRole, ensureEqubMemberWorkspaceAccess } from "../../platform/roles/officer-roles.js";
+import { queueSms, type SmsRecipient } from "../../comms/emit-sms.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
   currentEqubFinancialAmountSettings,
@@ -1389,6 +1390,18 @@ export class EqubWorkspaceService {
           data: { lifecycleStatus: "COMPLETED", endsOn: cycle.endsOn ? undefined : new Date() },
         });
         await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_CYCLE_FINISHED", { workspaceId });
+        // SMS: notify everyone that the cycle is complete.
+        await queueSms(tx, {
+          tenantId: tenant,
+          sourceDomain: "EQUB",
+          sourceEntityType: "EQUB_CYCLE",
+          sourceEntityId: cycleId,
+          eventType: "EQUB_CYCLE_FINISHED",
+          subject: "EQUB cycle completed",
+          message: `The EQUB cycle "${cycle.name}" has been completed. Thank you for participating.`,
+          recipients: await this.cycleAudience(tx, tenant, cycleId),
+          createdByUserId: actor,
+        });
         return this.cycle(tx, tenant, workspaceId, cycleId);
       },
     );
@@ -3492,6 +3505,36 @@ export class EqubWorkspaceService {
     );
   }
 
+  /**
+   * SMS recipients for a cycle: every active participant, plus the tenant's officers
+   * (chairperson/secretary/collector), deduped, each with an active phone.
+   */
+  private async cycleAudience(
+    tx: TenantTransaction,
+    tenant: string,
+    cycleId: string,
+  ): Promise<SmsRecipient[]> {
+    const participants = await tx.$queryRaw<Array<{ userId: string; phone: string | null }>>`
+      SELECT cp.user_id AS "userId", u.phone AS phone
+      FROM equb.cycle_participation cp
+      JOIN platform.user_account u ON u.user_id = cp.user_id
+      WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
+        AND cp.current_status = 'ACTIVE' AND u.account_status = 'ACTIVE' AND u.phone IS NOT NULL`;
+    const officers = await tx.$queryRaw<Array<{ userId: string; phone: string | null }>>`
+      SELECT DISTINCT ra.user_id AS "userId", u.phone AS phone
+      FROM platform.role_assignment ra
+      JOIN platform.role r ON r.role_id = ra.role_id
+      JOIN platform.user_account u ON u.user_id = ra.user_id
+      WHERE ra.tenant_id = ${tenant}::uuid
+        AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
+        AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+        AND u.account_status = 'ACTIVE' AND u.phone IS NOT NULL`;
+    const byUser = new Map<string, SmsRecipient>();
+    for (const p of participants) if (p.phone) byUser.set(p.userId, { userId: p.userId, phone: p.phone, roleContext: "EQUB_PARTICIPANT" });
+    for (const o of officers) if (o.phone && !byUser.has(o.userId)) byUser.set(o.userId, { userId: o.userId, phone: o.phone, roleContext: "EQUB_OFFICER" });
+    return [...byUser.values()];
+  }
+
   selectWinner(
     headers: Headers,
     tenantId: string,
@@ -3547,6 +3590,23 @@ export class EqubWorkspaceService {
           period: round,
           position: winner.positionNumber,
           memberId: winner.memberId,
+        });
+
+        // SMS: announce the draw result to all cycle participants and officers.
+        const [winnerRow] = await tx.$queryRaw<Array<{ name: string | null }>>`
+          SELECT COALESCE(NULLIF(concat_ws(' ', given_name, father_name), ''), login_identifier) AS name
+          FROM platform.user_account WHERE user_id = ${winner.memberId}::uuid`;
+        const winnerName = winnerRow?.name ?? `position #${winner.positionNumber}`;
+        await queueSms(tx, {
+          tenantId: tenant,
+          sourceDomain: "EQUB",
+          sourceEntityType: "EQUB_PAYOUT",
+          sourceEntityId: cycleId,
+          eventType: "EQUB_DRAW_WINNER_SELECTED",
+          subject: "EQUB draw result",
+          message: `EQUB draw: round ${round} winner is ${winnerName} (position #${winner.positionNumber}).`,
+          recipients: await this.cycleAudience(tx, tenant, cycleId),
+          createdByUserId: actor,
         });
 
         return this.currentPayout(headers, tenantId, workspaceId, cycleId);

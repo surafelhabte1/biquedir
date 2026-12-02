@@ -256,6 +256,11 @@ export class EdirGovernanceService {
             (member) =>
               member.userRef.accountStatus === "ACTIVE" && member.userRef.phone,
           );
+          const whenLabel = new Intl.DateTimeFormat("en-GB", {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: "Africa/Addis_Ababa",
+          }).format(meeting.scheduledAt!);
           const event = await tx.commsCommunicationEvent.create({
             data: {
               tenantId,
@@ -265,6 +270,7 @@ export class EdirGovernanceService {
               eventType: "EDIR_MEETING_SCHEDULED",
               subject: `EDIR meeting: ${meeting.title}`,
               contentPayload: {
+                message: `EDIR meeting "${meeting.title}" is scheduled for ${whenLabel}${meeting.location ? ` at ${meeting.location}` : ""}.`,
                 title: meeting.title,
                 meetingType: meeting.meetingType,
                 scheduledAt: meeting.scheduledAt!.toISOString(),

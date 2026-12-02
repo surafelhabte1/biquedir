@@ -13,6 +13,7 @@ import { withTenantTransaction, Prisma, type TenantTransaction } from "@biquedir
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import type { EqubContracts } from "@biquedir/contracts";
 import { recordPayment, allocatePayment } from "../../finance/payment-recording.js";
+import { queueSms } from "../../comms/emit-sms.js";
 import {
   AuthenticationRequiredError,
   resolveAuthorizedRequest,
@@ -1742,6 +1743,31 @@ export class EqubSavingsService {
     return { paymentId: paymentId, amount: total.toString(), rounds: planned.length };
   }
 
+  /** Queue an SMS to a single EQUB member, if they have an active phone. */
+  private async notifyMember(
+    tx: TenantTransaction,
+    tenant: string,
+    userId: string,
+    opts: { eventType: string; subject: string; message: string; sourceEntityType: string; sourceEntityId: string; createdByUserId: string },
+  ) {
+    const account = await tx.platformUserAccount.findFirst({
+      where: { userId, accountStatus: "ACTIVE", phone: { not: null } },
+      select: { userId: true, phone: true },
+    });
+    if (!account?.phone) return;
+    await queueSms(tx, {
+      tenantId: tenant,
+      sourceDomain: "EQUB",
+      sourceEntityType: opts.sourceEntityType,
+      sourceEntityId: opts.sourceEntityId,
+      eventType: opts.eventType,
+      subject: opts.subject,
+      message: opts.message,
+      recipients: [{ userId: account.userId, phone: account.phone, roleContext: "EQUB_PARTICIPANT" }],
+      createdByUserId: opts.createdByUserId,
+    });
+  }
+
   recordPayment(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown) {
     return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
       const parsed = EqubValidation.RecordSavingPaymentSchema.safeParse(input);
@@ -1777,6 +1803,15 @@ export class EqubSavingsService {
       });
       await this.audit(tx, tenant, actor, result.paymentId, "EQUB_SAVING_RECORDED", {
         cycleId, cycleParticipationId: value.cycleParticipationId, ...result,
+      });
+      // SMS: notify the member whose round was paid.
+      await this.notifyMember(tx, tenant, participation.userId, {
+        eventType: "EQUB_SAVING_PAYMENT_RECORDED",
+        subject: "EQUB payment recorded",
+        message: "Your EQUB saving payment has been recorded. Thank you.",
+        sourceEntityType: "EQUB_PAYMENT",
+        sourceEntityId: result.paymentId,
+        createdByUserId: actor,
       });
       return result;
     });
@@ -1864,6 +1899,15 @@ export class EqubSavingsService {
         },
       });
       await this.audit(tx, tenant, actor, requestId, "EQUB_SAVING_REQUEST_APPROVED", { cycleId, ...result });
+      // SMS: notify the member who submitted the request that it was approved.
+      await this.notifyMember(tx, tenant, request.submittedByUserId, {
+        eventType: "EQUB_SAVING_REQUEST_APPROVED",
+        subject: "EQUB payment approved",
+        message: "Your EQUB payment request has been approved and recorded.",
+        sourceEntityType: "EQUB_PAYMENT",
+        sourceEntityId: result.paymentId,
+        createdByUserId: actor,
+      });
       return { requestId, status: "APPROVED" as const, ...result };
     });
   }
