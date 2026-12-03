@@ -36,7 +36,7 @@ function EqubWorkspace() {
   const [activeTab, setActiveTab] = useState("overview");
   const tenantId = tenant?.id?.trim();
 
-  const { data, error, isLoading, isFetching, refetch } = useQuery({
+  const { data, error, isLoading, isFetching, isRefetching, refetch } = useQuery({
     queryKey: ["equb-workspace", tenantId],
     queryFn: () => {
       if (!tenantId) {
@@ -182,7 +182,13 @@ function EqubWorkspace() {
               if (selectedRoute.key === "more") {
                 return <More />;
               }
-              return <EqubOverview data={data} />;
+              return (
+                <EqubOverview
+                  data={data}
+                  refreshing={isRefetching}
+                  onRefresh={() => void refetch()}
+                />
+              );
             }}
             activeColor={colors.primary}
             inactiveColor={colors.onSurfaceVariant}

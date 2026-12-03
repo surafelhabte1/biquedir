@@ -10,8 +10,14 @@ import {
   styles,
   WorkspaceMessage,
 } from "./workspace-shared";
-import { View } from "react-native";
+import { RefreshControl, View } from "react-native";
 import { useTheme } from "react-native-paper";
+import {
+  CheckCircle2,
+  FileText,
+  UsersRound,
+  Wallet,
+} from "lucide-react-native";
 
 type Activity = NonNullable<
   EqubWorkspaceDataResult["overview"]
@@ -60,7 +66,15 @@ function ActivityRow({ activity }: { activity: Activity }) {
   );
 }
 
-export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
+export function EqubOverview({
+  data,
+  refreshing,
+  onRefresh,
+}: {
+  data: EqubWorkspaceDataResult;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
   const { colors } = useTheme();
   const { workspace, cycle, overview } = data;
 
@@ -118,6 +132,14 @@ export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
   return (
     <FlatList<Activity>
       data={overview.recentActivities ?? []}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+        />
+      }
       renderItem={({ item }) => <ActivityRow activity={item} />}
       keyExtractor={(activity, index) =>
         `${activity.action}-${activity.occurredAt}-${index}`
@@ -135,29 +157,27 @@ export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
               label="Participants"
               value={String(participants.people)}
               hint={`${participants.positions} active positions`}
+              icon={UsersRound}
             />
             <Metric
               label="Collected"
-              value={formatMoney(
-                contributions.collectedAmount,
-                contributions.currency,
-              )}
+              value={formatMoney(contributions.collectedAmount, undefined)}
               hint={`${Math.round(collectionRate)}% of expected contributions`}
+              icon={Wallet}
             />
           </View>
           <View style={styles.metrics}>
             <Metric
               label="Outstanding"
-              value={formatMoney(
-                contributions.outstandingAmount,
-                contributions.currency,
-              )}
+              value={formatMoney(contributions.outstandingAmount, undefined)}
               hint={`${contributions.missedCount} missed contributions`}
+              icon={FileText}
             />
             <Metric
               label="Payouts fulfilled"
               value={String(payouts.fulfilledCount)}
               hint={`${payouts.authorizedCount} authorized`}
+              icon={CheckCircle2}
             />
           </View>
 
@@ -181,15 +201,8 @@ export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
                 disableTranslation
                 style={[styles.body, { color: colors.onSurfaceVariant }]}
               >
-                {formatMoney(
-                  contributions.collectedAmount,
-                  contributions.currency,
-                )}{" "}
-                of{" "}
-                {formatMoney(
-                  contributions.expectedAmount,
-                  contributions.currency,
-                )}
+                {formatMoney(contributions.collectedAmount, undefined)} of{" "}
+                {formatMoney(contributions.expectedAmount, undefined)}
               </Text>
               <Text
                 disableTranslation
@@ -274,10 +287,7 @@ export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
             />
             <InfoRow
               label="Outstanding contributions"
-              value={formatMoney(
-                contributions.outstandingAmount,
-                contributions.currency,
-              )}
+              value={formatMoney(contributions.outstandingAmount, undefined)}
             />
             {overview.reconciliation.latestStatus ? (
               <InfoRow
@@ -286,7 +296,7 @@ export function EqubOverview({ data }: { data: EqubWorkspaceDataResult }) {
                   overview.reconciliation.discrepancyAmount
                     ? ` · ${formatMoney(
                         overview.reconciliation.discrepancyAmount,
-                        contributions.currency,
+                        undefined,
                       )} discrepancy`
                     : ""
                 }`}

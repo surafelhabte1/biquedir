@@ -24,6 +24,7 @@ export type FlatListProps<T> = {
   apiEndpoint?: string;
   data?: T[];
   header?: ReactElement | string | undefined;
+  refreshControl?: ReactElement;
   renderItem: ListRenderItem<T>;
   enableFetch?: boolean;
   emptyDataTitle: string | ReactElement;
@@ -53,6 +54,7 @@ const FlatList = <T,>({
   apiEndpoint,
   data,
   header,
+  refreshControl,
   renderItem,
   enableFetch,
   emptyDataTitle,
@@ -261,14 +263,15 @@ const FlatList = <T,>({
             removeClippedSubviews
             extraData={isFetching}
             refreshControl={
-              shouldFetch ? (
+              refreshControl ??
+              (shouldFetch ? (
                 <RefreshControl
                   refreshing={refreshing}
                   onRefresh={handleRefresh}
                   tintColor={colors.primary}
                   colors={[colors.primary]}
                 />
-              ) : undefined
+              ) : undefined)
             }
             ListFooterComponent={
               isLoadingMore ? (
