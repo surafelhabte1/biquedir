@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
-import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
+import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import {
@@ -155,6 +155,8 @@ export class EdirContributionService {
         },
       });
       if (!request) throw new NotFoundException("The payment request was not found in this EDIR.");
+      if (["PENALTY", "REGULAR_CONTRIBUTION"].includes(request.obligation.obligationType))
+        await assertEdirFeature(tx, tenantId, workspace, "penaltyAndRegularFeeTracking");
       if (request.status !== "PENDING") throw new ConflictException("This payment request has already been reviewed.");
       if (parsed.data.decision === "REJECTED") {
         await tx.edirContributionPaymentRequest.update({ where: { requestId }, data: { status: "REJECTED", reviewedAt: now, reviewedByUserId: actor, reviewNote: parsed.data.reviewNote || null } });
@@ -204,6 +206,7 @@ export class EdirContributionService {
 
   configure(headers: Headers, tenant: string, workspace: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_CONFIGURE", workspace, async (tx, actor, tenantId, now) => {
+      await assertEdirFeature(tx, tenantId, workspace, "penaltyAndRegularFeeTracking");
       const parsed = EdirValidation.ContributionSchedule.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the contribution schedule fields.");
       const effectiveFrom = new Date(`${parsed.data.effectiveFrom}T00:00:00.000Z`);
@@ -241,6 +244,7 @@ export class EdirContributionService {
 
   generateNext(headers: Headers, tenant: string, workspace: string) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_CONFIGURE", workspace, async (tx, actor, tenantId, now) => {
+      await assertEdirFeature(tx, tenantId, workspace, "penaltyAndRegularFeeTracking");
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       if (workspaceRow.status !== "ACTIVE") throw new ConflictException("Only an active EDIR can generate contributions.");
@@ -319,6 +323,8 @@ export class EdirContributionService {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now) => {
       const parsed = EdirValidation.OneOffObligationCreate.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the obligation fields.");
+      if (parsed.data.type === "PENALTY")
+        await assertEdirFeature(tx, tenantId, workspace, "penaltyAndRegularFeeTracking");
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const amountSettings = currentEdirFinancialAmountSettings(workspaceRow.profileJson);
@@ -397,6 +403,8 @@ export class EdirContributionService {
         include: { obligationIdentityRef: { include: { financepaymentallocationByObligationIdentityId: { include: { paymentRef: { select: { amount: true, status: true } } } } } } },
       });
       if (!obligation) throw new NotFoundException("The selected obligation is unavailable for this member.");
+      if (["PENALTY", "REGULAR_CONTRIBUTION"].includes(obligation.obligationType))
+        await assertEdirFeature(tx, tenantId, workspace, "penaltyAndRegularFeeTracking");
       const pendingRequest = await tx.edirContributionPaymentRequest.findFirst({ where: { tenantId, edirObligationId: obligation.edirObligationId, status: "PENDING" }, select: { requestId: true } });
       if (pendingRequest) throw new ConflictException("Review the member's pending payment request before recording another payment.");
       const { outstanding } = paymentBalance(obligation.amount, obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId);

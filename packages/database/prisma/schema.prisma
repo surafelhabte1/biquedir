@@ -118,6 +118,7 @@ model PlatformTenant {
   bylawVersions                             PlatformBylawVersion[]            @relation("PlatformBylawVersion_tenantId")
   bylawArticles                             PlatformBylawArticle[]            @relation("PlatformBylawArticle_tenantId")
   subscriptionAssignments                   PlatformSubscription[]            @relation("PlatformSubscription_tenantId")
+  subscriptionInstallments                  PlatformSubscriptionInstallment[] @relation("PlatformSubscriptionInstallment_tenantId")
 
   @@map("tenant")
   @@schema("platform")
@@ -190,6 +191,9 @@ model PlatformUserAccount {
   edirOfficeHolderByUserId                          EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_userId")
   edirDeathEventBySubjectUserId                     EdirDeathEvent[]                  @relation("EdirDeathEvent_subjectUserId")
   equbCycleParticipationByUserId                    EqubCycleParticipation[]          @relation("EqubCycleParticipation_userId")
+  platformSubscriptionInstallmentsRecorded           PlatformSubscriptionInstallment[] @relation("PlatformSubscriptionInstallment_paidByUserId")
+  platformSubscriptionInstallmentsSubmitted          PlatformSubscriptionInstallment[] @relation("PlatformSubscriptionInstallment_submittedByUserId")
+  platformSubscriptionInstallmentsReviewed           PlatformSubscriptionInstallment[] @relation("PlatformSubscriptionInstallment_reviewedByUserId")
   equbPositionShareHolderByUserId                   EqubPositionShareHolder[]         @relation("EqubPositionShareHolder_userId")
   equbPayoutSignatureBySignatoryUserId              EqubPayoutSignature[]             @relation("EqubPayoutSignature_signatoryUserId")
   equbSavingRequestBySubmittedByUserId              EqubSavingPaymentRequest[]        @relation("EqubSavingPaymentRequest_submittedByUserId")
@@ -2081,6 +2085,7 @@ model RecordsFileObject {
   edirpaymentrequestByEvidenceFileId        EdirContributionPaymentRequest[] @relation("EdirContributionPaymentRequest_evidenceFileId")
   edirfinancialentryByEvidenceFileId        EdirFinancialEntry[]             @relation("EdirFinancialEntry_evidenceFileId")
   edirbenefitfulfillmentByEvidenceFileId    EdirBenefitFulfillment[]         @relation("EdirBenefitFulfillment_evidenceFileId")
+  platformSubscriptionInstallmentByEvidenceFileId PlatformSubscriptionInstallment[] @relation("PlatformSubscriptionInstallment_evidenceFileId")
 
   @@unique([tenantId, objectKey])
   @@map("file_object")
@@ -2569,6 +2574,7 @@ model PlatformSubscription {
   edirWorkspaceId  String?                  @map("edir_workspace_id") @db.Uuid
   equbCycleId      String?                  @map("equb_cycle_id") @db.Uuid
   billingInterval  String                   @map("billing_interval") @db.VarChar(20)
+  billingMode      String                   @default("PER_CYCLE") @map("billing_mode") @db.VarChar(12)
   priceEtb         Decimal                  @map("price_etb") @db.Decimal(14, 2)
   planSnapshot     Json                     @map("plan_snapshot") @db.JsonB
   status           String                   @default("ACTIVE") @db.VarChar(12)
@@ -2580,11 +2586,47 @@ model PlatformSubscription {
   planRef          PlatformSubscriptionPlan @relation("PlatformSubscription_planId", fields: [planId], references: [planId])
   edirWorkspaceRef EdirWorkspace?           @relation("PlatformSubscription_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
   equbCycleRef     EqubCycle?               @relation("PlatformSubscription_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  installments     PlatformSubscriptionInstallment[] @relation("PlatformSubscriptionInstallment_subscriptionId")
 
   @@index([tenantId, productCode, status], map: "ix_platform_subscription_tenant_status")
   @@index([edirWorkspaceId, status], map: "ix_platform_subscription_edir_status")
   @@index([equbCycleId, status], map: "ix_platform_subscription_cycle_status")
   @@map("subscription_assignment")
+  @@schema("platform")
+}
+
+model PlatformSubscriptionInstallment {
+  installmentId   String              @id @default(dbgenerated("gen_random_uuid()")) @map("installment_id") @db.Uuid
+  tenantId        String              @map("tenant_id") @db.Uuid
+  subscriptionId  String              @map("subscription_id") @db.Uuid
+  installmentNo   Int                 @map("installment_no")
+  amountEtb       Decimal             @map("amount_etb") @db.Decimal(14, 2)
+  dueAfterRound   Int                 @default(0) @map("due_after_round")
+  dueAt           DateTime?           @map("due_at") @db.Timestamptz(6)
+  status          String              @default("SCHEDULED") @db.VarChar(12)
+  paymentMethod   String?             @map("payment_method") @db.VarChar(40)
+  paymentDate     DateTime?            @map("payment_date") @db.Timestamptz(6)
+  evidenceFileId  String?             @map("evidence_file_id") @db.Uuid
+  submittedAt     DateTime?            @map("submitted_at") @db.Timestamptz(6)
+  submittedByUserId String?            @map("submitted_by_user_id") @db.Uuid
+  reviewedAt      DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  reviewedByUserId String?             @map("reviewed_by_user_id") @db.Uuid
+  reviewNote      String?              @map("review_note") @db.VarChar(500)
+  paidAt          DateTime?           @map("paid_at") @db.Timestamptz(6)
+  paidByUserId    String?             @map("paid_by_user_id") @db.Uuid
+  paymentReference String?            @map("payment_reference") @db.VarChar(200)
+  notes           String?             @db.VarChar(500)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenantRef       PlatformTenant      @relation("PlatformSubscriptionInstallment_tenantId", fields: [tenantId], references: [tenantId])
+  subscriptionRef PlatformSubscription @relation("PlatformSubscriptionInstallment_subscriptionId", fields: [subscriptionId], references: [subscriptionId], onDelete: Cascade)
+  paidByRef       PlatformUserAccount? @relation("PlatformSubscriptionInstallment_paidByUserId", fields: [paidByUserId], references: [userId])
+  submittedByRef  PlatformUserAccount? @relation("PlatformSubscriptionInstallment_submittedByUserId", fields: [submittedByUserId], references: [userId])
+  reviewedByRef   PlatformUserAccount? @relation("PlatformSubscriptionInstallment_reviewedByUserId", fields: [reviewedByUserId], references: [userId])
+  evidenceFileRef RecordsFileObject?   @relation("PlatformSubscriptionInstallment_evidenceFileId", fields: [evidenceFileId], references: [fileId])
+
+  @@unique([subscriptionId, installmentNo], map: "uq_platform_subscription_installment_no")
+  @@index([tenantId, subscriptionId, status, installmentNo], map: "ix_platform_subscription_installment_status")
+  @@map("subscription_installment")
   @@schema("platform")
 }
 

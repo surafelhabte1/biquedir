@@ -3,6 +3,7 @@ import { am } from "./messages/am.ts";
 import { amEdir } from "./messages/am-edir.ts";
 import { amEqub } from "./messages/am-equb.ts";
 import { amErrors } from "./messages/am-errors.ts";
+import { amPlatform } from "./messages/am-platform.ts";
 
 export type TranslateVars = Record<string, string | number>;
 /**
@@ -12,7 +13,7 @@ export type TranslateVars = Record<string, string | number>;
  */
 export type Translate = ((text: string, vars?: TranslateVars) => string) & { readonly locale: Locale };
 
-const dictionaries: Record<Locale, Readonly<Record<string, string>>> = { en: {}, am: { ...amErrors, ...amEqub, ...amEdir, ...am } };
+const dictionaries: Record<Locale, Readonly<Record<string, string>>> = { en: {}, am: { ...amErrors, ...amEqub, ...amEdir, ...amPlatform, ...am } };
 
 export function translator(locale: Locale): Translate {
   const dictionary = dictionaries[locale];

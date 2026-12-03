@@ -11,7 +11,7 @@ import { EdirContributionService } from "../../edir/contributions/contribution.s
 import { currentEdirFinancialAmountSettings } from "../../edir/settings/financial-amount-settings.service.js";
 import { edirActorRoleLabel } from "../../edir/workspace/edir-operation.js";
 import { paymentBalance, validateInstallment } from "../../finance/payment-recording.js";
-import { assertEdirSubscriptionCurrent } from "../subscription-plans/entitlements.js";
+import { assertEdirFeature, assertEdirSubscriptionCurrent } from "../subscription-plans/entitlements.js";
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds, personName } from "../notifications/in-app.js";
 
 const edirContributions = new EdirContributionService();
@@ -991,6 +991,8 @@ export class MemberPortalService {
         include: { edirMembershipRef: { select: { edirMembershipId: true, edirWorkspaceId: true, userId: true } }, obligationIdentityRef: { include: { financepaymentallocationByObligationIdentityId: { include: { paymentRef: { select: { status: true } } } } } } },
       });
       if (!obligation) throw new ForbiddenException("This obligation is unavailable for your EDIR membership.");
+      if (["PENALTY", "REGULAR_CONTRIBUTION"].includes(obligation.obligationType))
+        await assertEdirFeature(tx, tenantId, obligation.edirWorkspaceId, "penaltyAndRegularFeeTracking");
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${obligation.edirWorkspaceId}::uuid FOR UPDATE`;
       const obligationAgain = await tx.edirContributionObligation.findFirst({
         where: { tenantId, edirObligationId: obligation.edirObligationId },
@@ -1053,6 +1055,7 @@ export class MemberPortalService {
         select: { edirMembershipId: true, edirWorkspaceId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, edirWorkspaceRef: { select: { profileJson: true } } },
       });
       if (!membership) throw new ForbiddenException();
+      await assertEdirSubscriptionCurrent(tx, tenantId, membership.edirWorkspaceId);
       const customSupportIds = new Set(currentEdirFinancialAmountSettings(membership.edirWorkspaceRef.profileJson).customSupportAmounts.map((item) => item.id));
       if (requests.some((request) => request.relationshipType.startsWith("CUSTOM_SUPPORT:") && !customSupportIds.has(request.relationshipType.slice("CUSTOM_SUPPORT:".length)))) {
         throw new BadRequestException("Choose a custom relationship configured in EDIR Amount settings.");
@@ -1154,6 +1157,8 @@ export class MemberPortalService {
         include: { eventRef: { select: { subjectMembershipId: true, subjectNameSnapshot: true } } },
       });
       if (!coordinator) throw new ForbiddenException("Only the assigned activity coordinator can add members.");
+      await assertEdirSubscriptionCurrent(tx, tenantId, coordinator.edirWorkspaceId);
+      await assertEdirFeature(tx, tenantId, coordinator.edirWorkspaceId, "deathPayoutTracking");
       const membershipIds = body.membershipIds as string[];
       if (coordinator.eventRef.subjectMembershipId && membershipIds.includes(coordinator.eventRef.subjectMembershipId)) throw new BadRequestException("The affected household cannot be assigned to support itself.");
       const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: coordinator.edirWorkspaceId, currentStatus: "ACTIVE", edirMembershipId: { in: membershipIds } }, select: { edirMembershipId: true } });
@@ -1184,6 +1189,8 @@ export class MemberPortalService {
     return withTenantTransaction(tenantId, async (tx) => {
       const member = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: body.membershipId as string, userId: context.userId!, currentStatus: "ACTIVE", edirWorkspaceRef: { status: "ACTIVE" } }, select: { edirMembershipId: true, edirWorkspaceId: true, userId: true, currentHeadUserId: true } });
       if (!member) throw new ForbiddenException("This EDIR membership is unavailable.");
+      await assertEdirSubscriptionCurrent(tx, tenantId, member.edirWorkspaceId);
+      await assertEdirFeature(tx, tenantId, member.edirWorkspaceId, "deathPayoutTracking");
       const subjectUserId = body.subjectUserId as string;
       const isMember = member.userId === subjectUserId;
       const relationship = isMember ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: new Date() }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }] } });

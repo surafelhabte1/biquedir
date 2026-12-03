@@ -20,6 +20,7 @@ export async function approveRegistration(
   product: Product,
   registrationRequestId: string,
   subscriptionPlanId?: string,
+  equbBillingMode: "PER_CYCLE" | "PER_ROUND" = "PER_CYCLE",
 ) {
   const locked = await tx.$queryRaw<{ registration_request_id: string }[]>`
     SELECT registration_request_id
@@ -173,7 +174,7 @@ export async function approveRegistration(
     workspaceCode = workspace.organizationCode;
     const firstCycleId = await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile, secretary.userId);
     if (subscriptionPlanId) {
-      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId);
+      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId, new Date(), { billingMode: equbBillingMode });
     }
 
   }

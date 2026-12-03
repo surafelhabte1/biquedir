@@ -67,6 +67,7 @@ export class PlatformWorkspaceManagementController {
     name: string,
     profile: Prisma.InputJsonValue,
     subscriptionPlanId: string,
+    equbBillingMode: "PER_CYCLE" | "PER_ROUND" = "PER_CYCLE",
   ) {
     const { tenantId } = tenant;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${product + "_WORKSPACE:" + tenantId}, 0))::text`;
@@ -91,7 +92,7 @@ export class PlatformWorkspaceManagementController {
       await assignSubscriptionPlan(tx, actorUserId, { productCode: "EDIR", tenantId, edirWorkspaceId: id }, subscriptionPlanId);
     } else {
       const firstCycleId = await seedWorkspaceFirstCycle(tx, tenantId, id, profile);
-      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId);
+      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId, new Date(), { billingMode: equbBillingMode });
     }
     await tx.auditAuditEvent.create({
       data: {
@@ -213,7 +214,7 @@ export class PlatformWorkspaceManagementController {
     const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Choose a subscription plan before approving this registration.");
     const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
-    const result = await prisma.$transaction((tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId));
+    const result = await prisma.$transaction((tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId, parsed.data.billingMode));
     await notifyPlatformAdmins({ eventType: "PLATFORM_REGISTRATION_REVIEWED", product, exceptUserId: actorUserId, payload: { requestId, organizationName: registrationName, decision: "APPROVED" } });
     return result;
   }
@@ -312,8 +313,6 @@ export class PlatformWorkspaceManagementController {
         { productCode: "EDIR", tenantId, edirWorkspaceId: workspaceId },
         parsed.data.planId,
         new Date(),
-        // An existing EDIR already has members, so it must meet the plan's minimums.
-        { enforceMinimums: true },
       );
       await createInAppNotifications(tx, { tenantId, workspaceId, eventType: "EDIR_PLAN_UPDATED", userIds: await edirOfficerUserIds(tx, tenantId, workspaceId), payload: { planName: plan.name, expiresAt: subscriptionPeriodEnd(assignment.startedAt, assignment.billingInterval)?.toISOString() ?? null, renewed: false } });
       return {
@@ -548,7 +547,7 @@ export class PlatformWorkspaceManagementController {
     const input = body as Record<string, unknown>;
     const tenantId = typeof input.tenantId === "string" ? input.tenantId : "";
     const name = typeof input.name === "string" ? input.name.trim() : "";
-    const planSelection = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse({ planId: input.planId });
+    const planSelection = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse({ planId: input.planId, billingMode: input.billingMode });
     if (!planSelection.success) throw new BadRequestException("Choose an active subscription plan before creating this organization.");
     if (tenantId && !this.validUuid(tenantId)) {
       throw new BadRequestException("Choose an organization and enter a name between 2 and 200 characters.");
@@ -566,7 +565,7 @@ export class PlatformWorkspaceManagementController {
           select: { tenantId: true, tenantType: true, name: true, tenantCode: true },
         });
         if (!tenant) throw new BadRequestException(`The selected organization is not an active ${product} tenant.`);
-        return this.createWorkspaceInTenant(tx, actorUserId, product, tenant, name, profile, planSelection.data.planId);
+        return this.createWorkspaceInTenant(tx, actorUserId, product, tenant, name, profile, planSelection.data.planId, planSelection.data.billingMode);
       });
     }
 
@@ -587,7 +586,7 @@ export class PlatformWorkspaceManagementController {
         },
         select: { registrationRequestId: true },
       });
-      return approveRegistration(tx, actorUserId, product, registration.registrationRequestId, planSelection.data.planId);
+      return approveRegistration(tx, actorUserId, product, registration.registrationRequestId, planSelection.data.planId, planSelection.data.billingMode);
     });
   }
 
@@ -598,11 +597,11 @@ export class PlatformWorkspaceManagementController {
     if (this.product(value) !== "EQUB") throw new BadRequestException("Cycles apply only to EQUB.");
     if (!this.validUuid(tenantId)) throw new BadRequestException("Invalid organization.");
     return withTenantTransaction(tenantId, async (tx) => {
-      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: Date; subscriptionPlanName: string | null; subscriptionTierName: string | null; billingInterval: string | null; priceEtb: string | null }>>`
+      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: Date; subscriptionId: string | null; subscriptionPlanName: string | null; subscriptionTierName: string | null; billingInterval: string | null; billingMode: string | null; priceEtb: string | null }>>`
         SELECT cy.equb_cycle_id AS "equbCycleId", cy.name, cy.lifecycle_status AS "lifecycleStatus",
           cy.equb_workspace_id AS "equbWorkspaceId", w.name AS "workspaceName", cy.created_at AS "createdAt",
-          sa.plan_snapshot->>'name' AS "subscriptionPlanName", sa.plan_snapshot->>'tierName' AS "subscriptionTierName",
-          sa.billing_interval AS "billingInterval", sa.price_etb::text AS "priceEtb",
+          sa.subscription_id AS "subscriptionId", sa.plan_snapshot->>'name' AS "subscriptionPlanName", sa.plan_snapshot->>'tierName' AS "subscriptionTierName",
+          sa.billing_interval AS "billingInterval", sa.billing_mode AS "billingMode", sa.price_etb::text AS "priceEtb",
           COALESCE(progress.finished_rounds, 0)::int AS "finishedRounds",
           COALESCE(progress.rounds_total, 0)::int AS "collectionRoundsTotal",
           progress.current_round AS "currentCollectionRound"
@@ -635,7 +634,132 @@ export class PlatformWorkspaceManagementController {
         ) progress ON true
         WHERE cy.tenant_id = ${tenantId}::uuid
         ORDER BY cy.created_at DESC`;
-      return { cycles: cycles.map((c) => ({ ...c, createdAt: c.createdAt.toISOString() })) };
+      const subscriptionIds = cycles.flatMap((cycle) => cycle.subscriptionId ? [cycle.subscriptionId] : []);
+      const installments = subscriptionIds.length ? await tx.platformSubscriptionInstallment.findMany({
+        where: { tenantId, subscriptionId: { in: subscriptionIds } },
+        orderBy: { installmentNo: "asc" },
+        select: { installmentId: true, subscriptionId: true, installmentNo: true, amountEtb: true, dueAfterRound: true, dueAt: true, status: true, paidAt: true, paymentReference: true, notes: true, paymentMethod: true, paymentDate: true, evidenceFileId: true, submittedAt: true, submittedByUserId: true, reviewedAt: true, reviewNote: true },
+      }) : [];
+      const installmentsBySubscription = new Map<string, typeof installments>();
+      for (const installment of installments) installmentsBySubscription.set(installment.subscriptionId, [...(installmentsBySubscription.get(installment.subscriptionId) ?? []), installment]);
+      return { cycles: cycles.map((cycle) => ({
+        ...cycle,
+        priceEtb: cycle.priceEtb,
+        createdAt: cycle.createdAt.toISOString(),
+        installments: cycle.subscriptionId ? (installmentsBySubscription.get(cycle.subscriptionId) ?? []).map((installment) => ({
+          ...installment,
+          amountEtb: installment.amountEtb.toFixed(2),
+          dueAt: installment.dueAt?.toISOString() ?? null,
+          paidAt: installment.paidAt?.toISOString() ?? null,
+        })) : [],
+      })) };
+    });
+  }
+
+  @Post(":product/subscriptions/:subscriptionId/installments/:installmentId/review")
+  @Header("Cache-Control", "no-store")
+  async reviewEqubSubscriptionInstallment(
+    @Req() request: Request,
+    @Param("product") value: string,
+    @Param("subscriptionId") subscriptionId: string,
+    @Param("installmentId") installmentId: string,
+    @Body() body: unknown,
+  ) {
+    const actorUserId = await this.actor(request);
+    if (this.product(value) !== "EQUB") throw new BadRequestException("Round installments apply only to EQUB.");
+    if (!this.validUuid(subscriptionId) || !this.validUuid(installmentId)) throw new BadRequestException("Invalid installment.");
+    const input = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    const decision = input.decision === "APPROVE" ? "APPROVE" : input.decision === "REJECT" ? "REJECT" : null;
+    const reviewNote = typeof input.reviewNote === "string" ? input.reviewNote.trim() : "";
+    if (!decision) throw new BadRequestException("Choose approve or reject.");
+    if (reviewNote.length > 500) throw new BadRequestException("Review note is too long.");
+    const existing = await prisma.platformSubscriptionInstallment.findFirst({
+      where: { installmentId, subscriptionId, status: "SUBMITTED", subscriptionRef: { is: { productCode: "EQUB", billingMode: "PER_ROUND" } } },
+      select: {
+        tenantId: true,
+        subscriptionRef: {
+          select: {
+            equbCycleId: true,
+            equbCycleRef: { select: { equbWorkspaceId: true, name: true } },
+          },
+        },
+      },
+    });
+    if (!existing) throw new NotFoundException("This payment is not currently due or has already been recorded.");
+    return withTenantTransaction(existing.tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT installment_id FROM platform.subscription_installment WHERE tenant_id=${existing.tenantId}::uuid AND installment_id=${installmentId}::uuid FOR UPDATE`;
+      const changed = await tx.platformSubscriptionInstallment.updateMany({
+        where: { tenantId: existing.tenantId, subscriptionId, installmentId, status: "SUBMITTED" },
+        data: decision === "APPROVE"
+          ? { status: "PAID", paidAt: new Date(), paidByUserId: actorUserId, reviewedAt: new Date(), reviewedByUserId: actorUserId, reviewNote: reviewNote || null }
+          : { status: "REJECTED", reviewedAt: new Date(), reviewedByUserId: actorUserId, reviewNote: reviewNote || null },
+      });
+      if (changed.count !== 1) throw new ConflictException("This payment has already been recorded.");
+      const installment = await tx.platformSubscriptionInstallment.findFirstOrThrow({ where: { tenantId: existing.tenantId, installmentId } });
+      await tx.auditAuditEvent.create({
+        data: {
+          tenantId: existing.tenantId, actorUserId, effectiveActorUserId: actorUserId,
+          domain: "PLATFORM", resourceType: "SUBSCRIPTION_INSTALLMENT", resourceId: installmentId,
+          action: decision === "APPROVE" ? "EQUB_SUBSCRIPTION_INSTALLMENT_APPROVED" : "EQUB_SUBSCRIPTION_INSTALLMENT_REJECTED", correlationId: randomUUID(),
+          contextJson: { subscriptionId, installmentNo: installment.installmentNo, amountEtb: installment.amountEtb.toFixed(2), paymentReference: installment.paymentReference, paymentMethod: installment.paymentMethod, reviewNote: reviewNote || null },
+        },
+      });
+      const cycle = existing.subscriptionRef.equbCycleRef;
+      const cycleId = existing.subscriptionRef.equbCycleId;
+      if (cycle && cycleId) {
+        await createInAppNotifications(tx, {
+          tenantId: existing.tenantId,
+          sourceDomain: "EQUB",
+          workspaceId: cycle.equbWorkspaceId,
+          eventType: decision === "APPROVE" ? "EQUB_SUBSCRIPTION_INSTALLMENT_APPROVED" : "EQUB_SUBSCRIPTION_INSTALLMENT_REJECTED",
+          userIds: await equbOfficerUserIds(tx, existing.tenantId, cycle.equbWorkspaceId),
+          payload: {
+            cycleId,
+            cycleName: cycle.name,
+            installmentNo: installment.installmentNo,
+            amountEtb: installment.amountEtb.toFixed(2),
+            reviewNote: reviewNote || null,
+          },
+        });
+      }
+      return { installmentId, status: decision === "APPROVE" ? "PAID" : "REJECTED", reviewedAt: new Date().toISOString() };
+    });
+  }
+
+  @Patch(":product/subscriptions/:subscriptionId/billing-mode")
+  @Header("Cache-Control", "no-store")
+  async changeEqubSubscriptionBillingMode(
+    @Req() request: Request,
+    @Param("product") value: string,
+    @Param("subscriptionId") subscriptionId: string,
+    @Body() body: unknown,
+  ) {
+    const actorUserId = await this.actor(request);
+    if (this.product(value) !== "EQUB") throw new BadRequestException("This billing option applies only to EQUB.");
+    if (!this.validUuid(subscriptionId)) throw new BadRequestException("Invalid subscription.");
+    const billingMode = body && typeof body === "object" ? (body as Record<string, unknown>).billingMode : undefined;
+    if (billingMode !== "PER_CYCLE" && billingMode !== "PER_ROUND") throw new BadRequestException("Choose per-cycle or per-round billing.");
+    const existing = await prisma.platformSubscription.findFirst({
+      where: { subscriptionId, productCode: "EQUB", status: "ACTIVE" },
+      select: { tenantId: true, equbCycleId: true, billingMode: true },
+    });
+    if (!existing?.equbCycleId) throw new NotFoundException("Active EQUB subscription not found.");
+    return withTenantTransaction(existing.tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${existing.tenantId}::uuid AND equb_cycle_id=${existing.equbCycleId}::uuid FOR UPDATE`;
+      const cycle = await tx.equbCycle.findFirst({ where: { tenantId: existing.tenantId, equbCycleId: existing.equbCycleId }, select: { lifecycleStatus: true } });
+      if (!cycle || cycle.lifecycleStatus !== "READY") throw new ConflictException("Billing can only be changed before the cycle is activated.");
+      const installmentCount = await tx.platformSubscriptionInstallment.count({ where: { tenantId: existing.tenantId, subscriptionId } });
+      if (installmentCount > 0) throw new ConflictException("Billing cannot be changed after the installment schedule is created.");
+      const updated = await tx.platformSubscription.update({ where: { subscriptionId }, data: { billingMode } });
+      await tx.auditAuditEvent.create({
+        data: {
+          tenantId: existing.tenantId, actorUserId, effectiveActorUserId: actorUserId,
+          domain: "PLATFORM", resourceType: "SUBSCRIPTION_ASSIGNMENT", resourceId: subscriptionId,
+          action: "EQUB_SUBSCRIPTION_BILLING_MODE_CHANGED", correlationId: randomUUID(),
+          contextJson: { previousBillingMode: existing.billingMode, newBillingMode: billingMode, cycleId: existing.equbCycleId },
+        },
+      });
+      return { subscriptionId, billingMode: updated.billingMode };
     });
   }
 
@@ -746,7 +870,7 @@ export class PlatformWorkspaceManagementController {
       const cycle = await tx.equbCycle.create({
         data: { tenantId, equbWorkspaceId: req.equbWorkspaceId, name: `Cycle ${count + 1}`, lifecycleStatus: "READY", predecessorCycleId: source },
       });
-      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: cycle.equbCycleId }, parsed.data.planId);
+      await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: cycle.equbCycleId }, parsed.data.planId, req.requestedAt, { billingMode: parsed.data.billingMode, periodStart: req.requestedAt });
       // The new cycle copies the previous cycle's rules, so check them against the plan
       // chosen now; otherwise a mismatch would only surface when the cycle is started.
       const copiedRules = EqubValidation.RulesSchema.safeParse(snapshot.rulePayload);

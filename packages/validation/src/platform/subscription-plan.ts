@@ -49,13 +49,10 @@ export const SubscriptionPlanSchema = z.strictObject({
   description: z.string().trim().max(500).optional(),
   billingInterval: z.enum(["MONTHLY", "YEARLY", "PER_CYCLE"]),
   priceEtb: money,
-  minMemberCount: z.number().int().min(1).max(100000).nullable().optional(),
   memberLimit: z.number().int().min(1).max(100000).nullable(),
-  minPoolEtb: money.nullable().optional(),
   maxPoolEtb: money.nullable().optional(),
   participantLimit: z.number().int().min(1).max(100000).nullable(),
   cycleFrequency: z.enum(["MONTHLY_BIWEEKLY", "DAILY_WEEKLY", "CUSTOM"]).nullable().optional(),
-  minTenureYears: z.number().int().min(0).max(200).nullable().optional(),
   maxTenureYears: z.number().int().min(0).max(200).nullable().optional(),
   includedSms: z.number().int().min(0).max(1000000).nullable().optional(),
   extraSmsPriceEtb: money.nullable().optional(),
@@ -64,19 +61,14 @@ export const SubscriptionPlanSchema = z.strictObject({
   if (plan.productCode === "EDIR") {
     if (plan.billingInterval === "PER_CYCLE") context.addIssue({ code: "custom", path: ["billingInterval"], message: "EDIR plans must bill monthly or yearly." });
     if (plan.participantLimit !== null) context.addIssue({ code: "custom", path: ["participantLimit"], message: "Participant capacity applies to EQUB plans only." });
-    if (plan.minPoolEtb != null || plan.maxPoolEtb != null || plan.cycleFrequency != null) context.addIssue({ code: "custom", path: ["cycleFrequency"], message: "Pool amount and cycle frequency apply to EQUB plans only." });
-    if (plan.minMemberCount == null && plan.memberLimit == null) context.addIssue({ code: "custom", path: ["memberLimit"], message: "Set at least one EDIR membership limit; leave the maximum empty for unlimited." });
-    if (plan.minMemberCount != null && plan.memberLimit != null && plan.minMemberCount > plan.memberLimit) context.addIssue({ code: "custom", path: ["memberLimit"], message: "Maximum memberships must be at least the minimum." });
+    if (plan.maxPoolEtb != null || plan.cycleFrequency != null) context.addIssue({ code: "custom", path: ["cycleFrequency"], message: "Pool amount and cycle frequency apply to EQUB plans only." });
     if (plan.features == null) context.addIssue({ code: "custom", path: ["features"], message: "Configure the EDIR features included in this plan." });
   } else {
     if (plan.billingInterval !== "PER_CYCLE") context.addIssue({ code: "custom", path: ["billingInterval"], message: "EQUB plans are billed per cycle." });
     if (plan.memberLimit !== null) context.addIssue({ code: "custom", path: ["memberLimit"], message: "Member capacity applies to EDIR plans only." });
-    if (plan.minMemberCount == null || plan.minPoolEtb == null || plan.cycleFrequency == null) context.addIssue({ code: "custom", path: ["minPoolEtb"], message: "Set participant capacity, pool amount range, and cycle frequency for EQUB plans." });
-    if (plan.minMemberCount != null && plan.participantLimit != null && plan.minMemberCount > plan.participantLimit) context.addIssue({ code: "custom", path: ["participantLimit"], message: "Maximum participants must be at least the minimum." });
-    if (plan.maxPoolEtb != null && plan.minPoolEtb != null && Number(plan.maxPoolEtb) < Number(plan.minPoolEtb)) context.addIssue({ code: "custom", path: ["maxPoolEtb"], message: "Maximum pool amount must be at least the minimum." });
+    if (plan.cycleFrequency == null) context.addIssue({ code: "custom", path: ["cycleFrequency"], message: "Set the cycle frequency for this EQUB plan." });
     if (plan.features != null) context.addIssue({ code: "custom", path: ["features"], message: "EDIR feature settings apply to EDIR plans only." });
   }
-  if (plan.maxTenureYears != null && plan.minTenureYears != null && plan.maxTenureYears < plan.minTenureYears) context.addIssue({ code: "custom", path: ["maxTenureYears"], message: "Maximum operating age must be at least the minimum." });
 });
 
 export type EdirSubscriptionFeatures = z.infer<typeof EdirSubscriptionFeaturesSchema>;
@@ -85,4 +77,5 @@ export const SubscriptionPlanStatusSchema = z.enum(["ACTIVE", "ARCHIVED"]);
 
 export const SubscriptionPlanAssignmentSchema = z.strictObject({
   planId: z.uuid(),
+  billingMode: z.enum(["PER_CYCLE", "PER_ROUND"]).optional().default("PER_CYCLE"),
 });

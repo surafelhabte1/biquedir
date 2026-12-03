@@ -1,6 +1,6 @@
 "use client"; import { useT } from "../../i18n/client"; import { translator, type Translate } from "../../i18n/translate";
 
-import { SectionCard, StatusBadge, SummaryMetric } from "../../components/ui";
+import { DataTable, SectionCard, StatusBadge, SummaryMetric } from "../../components/ui";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type Plan = {
@@ -8,22 +8,21 @@ type Plan = {
   tierName: string | null;
   planName: string;
   billingInterval: string;
+  billingMode?: "PER_CYCLE" | "PER_ROUND";
   priceEtb: string;
   startedAt: string;
   expiresAt: string | null;
   description: string | null;
-  minMemberCount: number | null;
   memberLimit: number | null;
-  minPoolEtb: number | null;
   maxPoolEtb: number | null;
   participantLimit: number | null;
   cycleFrequency: string | null;
-  minTenureYears: number | null;
   maxTenureYears: number | null;
   includedSms: number | null;
   extraSmsPriceEtb: number | null;
   features: Record<string, unknown>;
   includedFeatures: Array<{ key: string; label: string }>;
+  installments?: Array<{ installmentId: string; installmentNo: number; amountEtb: string; dueAfterRound: number; dueAt: string | null; status: string; paidAt: string | null; paymentReference: string | null }>;
   usage?: {
     activeMembers?: number;
     memberLimit?: number | null;
@@ -120,7 +119,7 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                     </div>
                     <div className="platform-subscription-price">
                       <strong>ETB {Number(item.plan.priceEtb).toLocaleString()}</strong>
-                      <span>{item.plan.billingInterval === "PER_CYCLE" ? t("per cycle") : `per ${item.plan.billingInterval.toLowerCase()}`}</span>
+                      <span>{item.plan.billingMode === "PER_ROUND" ? t("per round") : item.plan.billingInterval === "PER_CYCLE" ? t("per cycle") : `per ${item.plan.billingInterval.toLowerCase()}`}</span>
                     </div>
                   </div>
                   {item.plan.description && <p className="platform-subscription-description">{item.plan.description}</p>}
@@ -128,13 +127,12 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                     <div><dt>{t("Assigned on")}</dt><dd>{formatDate(item.plan.startedAt, t.locale)}</dd></div>
                     {initial.product === "EDIR" ? <>
                       <div><dt>{t("Maximum active members")}</dt><dd>{item.plan.memberLimit == null ? t("Unlimited") : item.plan.memberLimit.toLocaleString()}</dd></div>
-                      {(item.plan.minTenureYears != null || item.plan.maxTenureYears != null) && <div><dt>{t("EDIR age range")}</dt><dd>{item.plan.minTenureYears ?? 0}–{item.plan.maxTenureYears ?? t("No limit")} {item.plan.maxTenureYears === 1 && item.plan.minTenureYears === 1 ? "year" : "years"}</dd></div>}
+                      {item.plan.maxTenureYears != null && <div><dt>{t("Maximum EDIR age")}</dt><dd>{t("Up to {count} years", { count: item.plan.maxTenureYears })}</dd></div>}
                       {item.plan.includedSms != null && <div><dt>{t("Included SMS / month")}</dt><dd>{item.plan.includedSms.toLocaleString()}</dd></div>}
                       {item.plan.extraSmsPriceEtb != null && <div><dt>{t("Additional SMS price")}</dt><dd>{etb(item.plan.extraSmsPriceEtb)}</dd></div>}
                     </> : <>
                       <div><dt>{t("Maximum participants")}</dt><dd>{item.plan.participantLimit == null ? t("Unlimited") : item.plan.participantLimit.toLocaleString()}</dd></div>
                       <div><dt>{t("Cycle frequency")}</dt><dd>{t(frequencyLabel(item.plan.cycleFrequency))}</dd></div>
-                      {item.plan.minPoolEtb != null && <div><dt>{t("Minimum cycle pool")}</dt><dd>{etb(item.plan.minPoolEtb)}</dd></div>}
                       <div><dt>{t("Maximum cycle pool")}</dt><dd>{item.plan.maxPoolEtb == null ? t("Unlimited") : etb(item.plan.maxPoolEtb)}</dd></div>
                     </>}
                   </dl>
@@ -157,6 +155,31 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                       {item.plan.participantLimit != null && <div className="platform-subscription-meter" role="progressbar" aria-label={t("Participant plan usage")} aria-valuemin={0} aria-valuemax={item.plan.participantLimit} aria-valuenow={Math.min(item.plan.participantLimit, item.plan.usage?.activeParticipants ?? 0)}><i style={{ width: `${item.plan.participantLimit > 0 ? Math.min(100, (item.plan.usage?.activeParticipants ?? 0) / item.plan.participantLimit * 100) : 0}%` }} /></div>}
                     </div>}
                   </section>
+                  {initial.product === "EQUB" && item.plan.billingMode === "PER_ROUND" && <section className="platform-subscription-usage platform-subscription-round-schedule">
+                    <h4>{t("Round payment schedule")}</h4>
+                    {item.plan.installments?.length ? (() => {
+                      const installments = item.plan.installments!;
+                      const paidCount = installments.filter((installment) => installment.status === "PAID").length;
+                      const progress = Math.round((paidCount / installments.length) * 100);
+                      return <>
+                        <div className="platform-subscription-round-progress">
+                          <span>{t("Paid")}: <strong>{paidCount} / {installments.length}</strong></span>
+                          <div role="progressbar" aria-label={t("Round payment progress")} aria-valuemin={0} aria-valuemax={installments.length} aria-valuenow={paidCount}><i style={{ width: `${progress}%` }} /></div>
+                        </div>
+                        <div className="platform-subscription-round-table-wrap">
+                          <DataTable caption={t("Round payment schedule")}>
+                            <thead><tr><th scope="col">{t("Payment")}</th><th scope="col">{t("Due")}</th><th scope="col">{t("Amount")}</th><th scope="col">{t("Status")}</th></tr></thead>
+                            <tbody>{installments.map((installment) => <tr key={installment.installmentId} data-payment-due={installment.status === "DUE" ? "true" : undefined}>
+                              <td><strong>{t("Payment {number}", { number: installment.installmentNo })}</strong></td>
+                              <td>{installment.dueAt ? formatDate(installment.dueAt, t.locale) : installment.dueAfterRound > 0 ? t("After draw {number}", { number: installment.dueAfterRound }) : t("Due at cycle request")}</td>
+                              <td><strong>{etb(Number(installment.amountEtb))}</strong></td>
+                              <td><StatusBadge status={installment.status} /></td>
+                            </tr>)}</tbody>
+                          </DataTable>
+                        </div>
+                      </>;
+                    })() : <p className="ui-muted">{t("Installments will be shown when the cycle is activated.")}</p>}
+                  </section>}
                   <section className="platform-subscription-period" aria-label={t("Subscription period")}>
                     <div><div><span>{t("Subscription period")}</span><strong>{item.plan.expiresAt ? formatDate(item.plan.expiresAt, t.locale) : t("Cycle end date not set")}</strong></div>
                       {item.plan.expiresAt && <small>{periodProgress(item.plan.startedAt, item.plan.expiresAt, t)?.remaining}</small>}

@@ -8,4 +8,19 @@ export interface PlatformOverviewStats {
   /** Workspaces created in each of the last 12 months, oldest first. */
   monthlyNewWorkspaces: { month: string; edir: number; equb: number }[];
   recentWorkspaces: { name: string; product: "EDIR" | "EQUB"; tenantName: string; status: string; createdAt: string; planName: string | null }[];
+  /** EQUB per-round installments submitted and waiting for platform review. */
+  pendingRoundPayments: {
+    tenantId: string;
+    tenantName: string;
+    workspaceId: string;
+    workspaceName: string;
+    cycleId: string;
+    cycleName: string;
+    subscriptionId: string;
+    installmentId: string;
+    installmentNo: number;
+    amountEtb: string;
+    paymentMethod: string | null;
+    submittedAt: string;
+  }[];
 }

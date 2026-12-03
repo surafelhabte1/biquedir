@@ -4,7 +4,7 @@ import { EdirValidation } from "@biquedir/validation";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { validateInstallment } from "../../finance/payment-recording.js";
-import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
+import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications, membershipUserId } from "../../platform/notifications/in-app.js";
 
 const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
@@ -142,6 +142,7 @@ export class EdirBenefitService {
     const dateOfDeath = new Date(`${data.dateOfDeath}T00:00:00.000Z`);
     if (Number.isNaN(dateOfDeath.getTime()) || dateOfDeath > new Date()) throw new BadRequestException("Date of death must be today or earlier.");
     return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_UPDATE", workspace, async (tx, actor, tenantId, now) => {
+      await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       const member = await ensureWorkspaceMember(tx, tenantId, workspace, data.membershipId as string);
       const subjectUserId = data.subjectUserId as string;
       const isMember = member.userId === subjectUserId;
@@ -186,6 +187,7 @@ export class EdirBenefitService {
     if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the support details.");
     const data = parsed.data;
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+      await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, deathEventId: eventId }, include: { edirbenefitcaseByDeathEventId: { take: 1 } } });
       const benefitCase = event?.edirbenefitcaseByDeathEventId[0];
@@ -242,6 +244,7 @@ export class EdirBenefitService {
     if (data.note !== undefined && (typeof data.note !== "string" || data.note.trim().length > 500)) throw new BadRequestException("Keep the activity note within 500 characters.");
     if (data.activityType === "OTHER" && (typeof data.note !== "string" || !data.note.trim())) throw new BadRequestException("Describe the other activity.");
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+      await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       const scheduledDate = new Date(data.scheduledDate as string);
       if (Number.isNaN(scheduledDate.getTime()) || scheduledDate < now) throw new BadRequestException("Activity date and time must be now or later.");
       const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, deathEventId: eventId }, select: { deathEventId: true, subjectMembershipId: true } });
@@ -267,6 +270,7 @@ export class EdirBenefitService {
     const data = input as { decision?: unknown; amount?: unknown; note?: unknown };
     if (!data || !["APPROVED", "REJECTED"].includes(String(data.decision))) throw new BadRequestException("Choose approve or reject.");
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+      await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const item = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId }, include: { eligibleRelationshipRef: { select: { relationshipType: true } } } });
       if (!item) throw new NotFoundException();

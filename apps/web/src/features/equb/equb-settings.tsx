@@ -39,11 +39,12 @@ const feeFields = [
 
 /* ── General Settings ─────────────────────────────────────── */
 
-function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequencies, planLimits, canEdit = true, onSaved, onActivated }: {
+function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequencies, planLimits, maxPositionsLocked = false, canEdit = true, onSaved, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
   cycleStatus?: string; cycleId?: string;
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
+  maxPositionsLocked?: boolean;
   onSaved?: (w: EqubWorkspace) => void;
   onActivated?: () => void;
 }) { const t = useT();
@@ -177,8 +178,8 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, allowedFrequen
             <Field id="eq-hospitalityContribution" label={t("Additional Expense (ETB)")} optional hint={t("Collected with each saving for running costs")}>
               <Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={p.hospitalityContribution ?? ""} />
             </Field>
-            <Field id="eq-memberCapacity" label={t("Max positions")} optional hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
-              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
+            <Field id="eq-memberCapacity" label={t("Max positions")} optional hint={maxPositionsLocked ? t("Locked after the first per-round payment is submitted or a saving round is generated.") : poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
+              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} readOnly={maxPositionsLocked} onChange={e => setMaxPositions(e.target.value)} />
             </Field>
             <Field id="eq-meetingDay" label={t("Meeting day")} optional>
               <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
@@ -352,11 +353,12 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
 
 /* ── Combined Settings Page ────────────────────────────────── */
 
-export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, allowedFrequencies, planLimits, canEdit = true, onWorkspaceUpdated, onActivated }: {
+export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, allowedFrequencies, planLimits, maxPositionsLocked = false, canEdit = true, onWorkspaceUpdated, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
   cycleStatus?: string; cycleId?: string;
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
+  maxPositionsLocked?: boolean;
   onWorkspaceUpdated?: (w: EqubWorkspace) => void;
   onActivated?: () => void;
 }) { const t = useT();
@@ -372,7 +374,7 @@ export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, allowe
   }
 
   return <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} allowedFrequencies={allowedFrequencies} planLimits={planLimits} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
+    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} allowedFrequencies={allowedFrequencies} planLimits={planLimits} maxPositionsLocked={maxPositionsLocked} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
     {loadError && <Notice tone="error">{t("Could not load financial amount settings.")}</Notice>}
     {amounts && <FinancialSettings path={path} initial={amounts} canEdit={canEdit} onSaved={setAmounts} />}
   </div>;

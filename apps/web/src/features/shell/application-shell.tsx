@@ -4,14 +4,9 @@ import { useState } from "react";
 import { ApplicationHeader } from "./application-header";
 import { PrimaryNavigation } from "./primary-navigation";
 import type { NavigationItem } from "./navigation";
-import { I18nProvider, useT } from "../../i18n/client";
+import { useT } from "../../i18n/client";
 
-/**
- * `englishOnly` keeps a section (Platform Administration) in English and hides
- * the language switch, whatever language the browser has chosen.
- */
-export function ApplicationShell({ englishOnly = false, ...props }: ShellProps & { englishOnly?: boolean }) {
-  if (englishOnly) return <I18nProvider locale="en"><div lang="en" className="language-scope"><ShellLayout {...props} showLanguageSwitch={false} /></div></I18nProvider>;
+export function ApplicationShell(props: ShellProps) {
   return <ShellLayout {...props} showLanguageSwitch />;
 }
 
@@ -48,6 +43,7 @@ function ShellLayout({ context, organization, profileName = null, profileRole = 
           switchTo={switchTo}
           switchOrganizationHref={switchOrganizationHref}
           showLanguageSwitch={showLanguageSwitch}
+          notificationScope={context === "Platform Administration" ? "platform" : "tenant"}
         />
         <main id="main-content" className="application-content" tabIndex={-1}>
           {children}

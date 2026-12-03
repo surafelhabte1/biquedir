@@ -199,6 +199,7 @@ export interface FamilyRelationship {
 }
 export interface FamilyPage {
   relationships: FamilyRelationship[];
+  headLifeStatus: "ALIVE" | "DECEASED";
   hasMore: boolean;
   nextCursor: string | null;
   totalFamilyMembers: number;

@@ -254,6 +254,7 @@ export class EdirFamilyService {
         const relationships = rows.slice(0, parsed.data.limit).map(dto);
         return {
           relationships,
+          headLifeStatus: owner.headLifeStatus as "ALIVE" | "DECEASED",
           currentHead: {
             userId: currentHead.userId,
             person: { givenName: currentHead.givenName, fatherName: currentHead.fatherName, grandfatherName: currentHead.grandfatherName, phone: householdAccount?.phone ?? currentHead.phone, alternatePhone: householdAccount?.alternatePhone ?? currentHead.alternatePhone },
