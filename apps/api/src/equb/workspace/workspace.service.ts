@@ -1021,13 +1021,15 @@ export class EqubWorkspaceService {
     const payoutDone = drawDone && roundsPaid >= roundsTotal;
     const contributionsDone = Number(outstandingAmount) <= 0;
     const returnsDone = Number(returnAmount) <= 0;
-    // Reconciliation and distribution are the final steps: they only open once the
-    // rounds are drawn, paid and settled. Reconciliation must balance; any positive
-    // net income must be paid out before the cycle can close.
+    // Record the comparison only after all rounds and member balances settle.
+    // A discrepancy may be accepted at close; positive net income is distributed
+    // only when the comparison balances.
     const operationsComplete = drawDone && payoutDone && contributionsDone && returnsDone;
-    const reconciled = reconciliation?.status === "BALANCED"
+    const comparisonChecked = (reconciliation?.status === "BALANCED" || reconciliation?.status === "DISCREPANCY")
       && new Prisma.Decimal(reconciliation.expectedTotal ?? 0).equals(totals.expectedTotal)
-      && new Prisma.Decimal(reconciliation.recordedTotal ?? 0).equals(totals.recordedTotal)
+      && new Prisma.Decimal(reconciliation.recordedTotal ?? 0).equals(totals.recordedTotal);
+    const reconciled = comparisonChecked
+      && reconciliation?.status === "BALANCED"
       && new Prisma.Decimal(totals.discrepancyAmount).isZero();
     const netIncome = Number(totals.totals.income) - Number(totals.totals.expenses);
     const distributeDone = netIncome <= 0 || Number(totals.totals.distributed) > 0;
@@ -1035,11 +1037,14 @@ export class EqubWorkspaceService {
       : !payoutDone ? "payout" as const
       : !contributionsDone ? "contributions" as const
       : !returnsDone ? "returns" as const
-      : !reconciled ? "reconcile" as const
-      : !distributeDone ? "distribute" as const
+      : !comparisonChecked ? "reconcile" as const
+      : reconciled && !distributeDone ? "distribute" as const
       : null;
     return {
       roundsTotal, roundsDrawn, roundsPaid, outstandingAmount, currency,
+      comparisonChecked,
+      comparisonDifference: totals.discrepancyAmount,
+      reconciliationStatus: reconciliation?.status ?? undefined,
       steps: {
         draw: { done: drawDone, remaining: Math.max(0, roundsTotal - roundsDrawn) },
         payout: { done: payoutDone, remaining: Math.max(0, roundsTotal - roundsPaid) },
@@ -1049,7 +1054,10 @@ export class EqubWorkspaceService {
         distribute: { done: distributeDone, netIncome: netIncome.toFixed(2) },
       },
       nextStep,
-      canFinish: operationsComplete && reconciled && distributeDone,
+      // A saved comparison with a discrepancy is still closable once all round
+      // payouts and member obligations are settled. Net income is distributed
+      // only when the comparison balances.
+      canFinish: operationsComplete && comparisonChecked && (!reconciled || distributeDone),
     };
   }
   /**
@@ -1260,6 +1268,7 @@ export class EqubWorkspaceService {
       cycleStatus: cycle.lifecycleStatus,
       currency,
       canReconcile,
+      comparisonChecked: state.comparisonChecked,
       totals: totals.totals,
       expectedTotal: totals.expectedTotal,
       recordedTotal: totals.recordedTotal,
@@ -1390,12 +1399,17 @@ export class EqubWorkspaceService {
           throw new ConflictException("Only an active cycle can be finished.");
         const state = await this.closeoutState(tx, tenant, cycleId, cycle.snapshot.rules.currency);
         if (!state.canFinish)
-          throw new ConflictException("Every round must be drawn and paid out, all contributions settled, and the cycle reconciled, before closing.");
+          throw new ConflictException("Draw and pay every round, settle contributions and returns, then record the money check before closing.");
         await tx.equbCycle.update({
           where: { equbCycleId: cycleId },
           data: { lifecycleStatus: "COMPLETED", endsOn: cycle.endsOn ? undefined : new Date() },
         });
-        await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_CYCLE_FINISHED", { workspaceId });
+        await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_CYCLE_FINISHED", {
+          workspaceId,
+          comparisonChecked: state.comparisonChecked,
+          reconciliationStatus: state.reconciliationStatus,
+          discrepancyAmount: state.comparisonDifference,
+        });
         // SMS: notify everyone that the cycle is complete.
         await queueSms(tx, {
           tenantId: tenant,

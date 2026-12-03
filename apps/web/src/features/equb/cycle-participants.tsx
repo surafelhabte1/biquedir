@@ -198,17 +198,30 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         },
         "PUT"
       );
-      // The position grid pre-selects the member's current numbers; a newly ticked
-      // free slot is the swap target (the existing endpoint moves this one row).
+      const heldNow = heldPositionCount(activePosition);
+      // Increasing a full saving adds a position. Use the count endpoint so the
+      // selected free position is added without trying to move an existing one;
+      // that endpoint also supports adding positions after cycle activation.
+      if (canEdit && !editHasCoMember && positionCount > heldNow) {
+        await equbRequest(
+          `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/positions`,
+          {
+            positionCount,
+            participationNos: pickedPositions.filter(no => !ownPositions(activePosition).includes(no)),
+          },
+          "PUT"
+        );
+      }
+      // A same-count reassignment is only valid before activation. The form locks
+      // the position picker after activation, while still allowing added positions.
       const wantedPosition = pickedPositions.find(no => !ownPositions(activePosition).includes(no)) ?? 0;
-      if (canEdit && wantedPosition && !ownPositions(activePosition).includes(wantedPosition)) {
+      if (canEdit && cycle.lifecycleStatus === "READY" && positionCount <= heldNow && wantedPosition) {
         await equbRequest(
           `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/position`,
           { participationNo: wantedPosition },
           "PUT"
         );
       }
-      const heldNow = heldPositionCount(activePosition);
       const wasShared = (activePosition.contributionFraction ?? 1) !== 1
         || (activePosition.shareHolders ?? []).length > 0;
       if (canEdit && editHasCoMember) {
@@ -230,7 +243,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           "PUT"
         );
       }
-      if (canEdit && !editHasCoMember && positionCount !== heldNow) {
+      if (canEdit && !editHasCoMember && positionCount < heldNow) {
         await equbRequest(
           `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/positions`,
           { positionCount },
@@ -334,7 +347,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     setPendingCoShare("");
     setHolderShare("1");
     setSavingChoice(value);
-    setPickedPositions([]);
+    setPickedPositions(forEdit && activePosition ? ownPositions(activePosition) : []);
     // Custom keeps its own number; the named choices set it directly.
     if (value !== "custom") setPositionCount(Number(value));
     else setPositionCount(current => (current > 3 ? current : 4));
@@ -529,7 +542,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               <Select name="identityType" defaultValue="" disabled={pending}>
                 <option value="">{t("None")}</option>
                 {PlatformValidation.IdentifierTypeSchema.options.map(type => (
-                  <option key={type} value={type}>{type}</option>
+                  <option key={type} value={type}>{t(type)}</option>
                 ))}
               </Select>
             </Field>
@@ -675,6 +688,12 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
       <dl className="ui-config-grid">
         <div><dt>{t("Full name")}</dt><dd>{activePosition.personName ?? (actions.includes("PERSON_READ") ? t("Name unavailable") : t("Restricted"))}</dd></div>
         <div><dt>{t("Phone")}</dt><dd>{activePosition.phone ?? (actions.includes("PERSON_READ") ? t("Not provided") : t("Restricted"))}</dd></div>
+        {actions.includes("PERSON_READ") ? <>
+          <div><dt>{t("Identifier type")}</dt><dd>{activePosition.identityType ? t(activePosition.identityType) : t("Not provided")}</dd></div>
+          <div><dt>{t("ID photo")}</dt><dd>{activePosition.identityValue
+            ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(activePosition.identityValue)}`} target="_blank" rel="noreferrer">{t("View ID photo")}</a>
+            : t("No ID photo attached")}</dd></div>
+        </> : <div><dt>{t("Identity details")}</dt><dd>{t("Restricted")}</dd></div>}
         {activePosition.alternatePhone && (
           <div><dt>{t("Additional phone")}</dt><dd>{activePosition.alternatePhone}</dd></div>
         )}
@@ -752,22 +771,20 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         <Field id="edit-participant-role" label={t("Role")} hint={t("Role can't be changed here.")}>
           {/* Display-only: a disabled control is not submitted, so the role is carried
               forward through the hidden input below. */}
-          <>
-            <Select defaultValue={activePosition.role ?? "Member"} disabled>
-              <option value="Member">{t("Member")}</option>
-              <option value="Collector">{t("Collector")}</option>
-              <option value="Secretary">{t("Secretary")}</option>
-              <option value="Chairperson">{t("Chairperson")}</option>
-            </Select>
-            <input type="hidden" name="role" value={activePosition.role ?? "Member"} />
-          </>
+          <Select defaultValue={activePosition.role ?? "Member"} disabled>
+            <option value="Member">{t("Member")}</option>
+            <option value="Collector">{t("Collector")}</option>
+            <option value="Secretary">{t("Secretary")}</option>
+            <option value="Chairperson">{t("Chairperson")}</option>
+          </Select>
         </Field>
+        <input type="hidden" name="role" value={activePosition.role ?? "Member"} />
         <div className="ui-form-grid">
           <Field id="edit-identityType" label={t("Identifier type")} optional>
             <Select name="identityType" defaultValue={activePosition.identityType ?? ""} disabled={pending}>
               <option value="">{t("None")}</option>
               {PlatformValidation.IdentifierTypeSchema.options.map(type => (
-                <option key={type} value={type}>{type}</option>
+                <option key={type} value={type}>{t(type)}</option>
               ))}
             </Select>
           </Field>
@@ -810,7 +827,11 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           return <Field
             id="edit-position"
             label={mine.length > 1 ? t("Positions") : t("Position")}
-            hint={t("Choosing a position another member holds swaps the two.")}
+            hint={cycle.lifecycleStatus !== "READY"
+              ? positionCount > heldPositionCount(activePosition)
+                ? t("Choose a free position for the additional full saving.")
+                : t("Position assignments are fixed after activation.")
+              : t("Choosing a position another member holds swaps the two.")}
           >
             <div style={{
               display: "flex", gap: "0.35rem", overflowX: "auto", padding: "0.25rem 0",
@@ -822,7 +843,9 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 // Positions this member already holds stay selectable; a slot someone
                 // else holds is off limits, and once the count is met the rest close.
                 const otherHolder = holder && !mine.includes(no);
-                const disabled = pending || !canEdit || !!otherHolder || (!chosen && full);
+                const canAddAfterActivation = positionCount > heldPositionCount(activePosition);
+                const lockedAfterActivation = cycle.lifecycleStatus !== "READY" && !canAddAfterActivation;
+                const disabled = pending || !canEdit || !!otherHolder || (!chosen && full) || lockedAfterActivation;
                 return <label
                   key={no}
                   title={otherHolder ? t("Held by {name}", { name: holder.name }) : chosen ? t("Chosen") : t("Free")}

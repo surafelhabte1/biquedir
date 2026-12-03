@@ -223,7 +223,7 @@ export class EqubSavingsService {
     tx: TenantTransaction,
     tenant: string,
     cycleId: string,
-    rules: { contributionAmount: string; currency: string; frequencyCode: string; frequencyIntervalDays?: number; hospitalityContribution?: string },
+    rules: { contributionAmount: string; currency: string; frequencyCode: string; frequencyIntervalDays?: number; hospitalityContribution?: string; memberCapacity?: number },
     startsOn: Date | null,
   ) {
     const positions = await tx.$queryRaw<Array<{ cycleParticipationId: string; participationNo: number; weight: string }>>`
@@ -238,6 +238,10 @@ export class EqubSavingsService {
         AND cp.current_status = 'ACTIVE'
       ORDER BY cp.participation_no ASC`;
     if (!positions.length) throw new ConflictException("Enrol at least one member before opening saving records.");
+    if (rules.memberCapacity === undefined)
+      throw new ConflictException("Set the available positions in Setup before opening a saving round.");
+    if (positions.length !== rules.memberCapacity)
+      throw new ConflictException(`Enroll exactly ${rules.memberCapacity} positions before opening a saving round. Currently ${positions.length} of ${rules.memberCapacity} positions are filled. One member may hold multiple positions.`);
 
     // One full saving earns one position, so every position owes exactly the base
     // saving and its shares must already add up to one. Refuse rather than quietly
@@ -495,6 +499,9 @@ export class EqubSavingsService {
 
   generateSchedule(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
     return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
+      // Serialize against member enrollment and position-count edits so the roster
+      // cannot change between checking capacity and creating obligations.
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
       const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Saving rounds can only be generated for a ready or active cycle.");
@@ -775,6 +782,7 @@ export class EqubSavingsService {
       return {
         rounds: ordered,
         positionCount,
+        maximumPositions: rules.memberCapacity,
         savingPerRound: rules.contributionAmount,
         currency: rules.currency,
         roundsGenerated: ordered.length > 0,
@@ -1262,7 +1270,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.WaiveSavingPenaltySchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("Give a reason for waiving this penalty.");
       if (!SharedValidation.UuidSchema.safeParse(penaltyId).success) throw new BadRequestException();
-      await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       const penalty = await tx.equbSavingPenalty.findFirst({
         where: { savingPenaltyId: penaltyId, tenantId: tenant, equbCycleId: cycleId },
         select: { savingPenaltyId: true, status: true, obligationIdentityId: true, cycleParticipationId: true, amount: true },
@@ -1823,7 +1831,7 @@ export class EqubSavingsService {
       if (!parsed.success)
         throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the payment details.");
       const value = parsed.data;
-      const { cycle } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Savings can only be recorded for a ready or active cycle.");
       const participation = await tx.equbCycleParticipation.findFirst({
@@ -1857,7 +1865,7 @@ export class EqubSavingsService {
       await this.notifyMember(tx, tenant, participation.userId, {
         eventType: "EQUB_SAVING_PAYMENT_RECORDED",
         subject: "EQUB payment recorded",
-        message: "Your EQUB saving payment has been recorded. Thank you.",
+        message: `Your EQUB payment of ${new Prisma.Decimal(result.amount).toFixed(2)} ${rules.currency} has been recorded. Thank you.`,
         sourceEntityType: "EQUB_PAYMENT",
         sourceEntityId: result.paymentId,
         createdByUserId: actor,
@@ -1914,7 +1922,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.ReviewSavingRequestSchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("State whether the request is approved.");
       if (!SharedValidation.UuidSchema.safeParse(requestId).success) throw new BadRequestException();
-      await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       const request = await tx.equbSavingPaymentRequest.findFirst({
         where: { requestId, tenantId: tenant, equbCycleId: cycleId, status: "PENDING" },
       });
@@ -1958,7 +1966,7 @@ export class EqubSavingsService {
       await this.notifyMember(tx, tenant, request.submittedByUserId, {
         eventType: "EQUB_SAVING_REQUEST_APPROVED",
         subject: "EQUB payment approved",
-        message: "Your EQUB payment request has been approved and recorded.",
+        message: `Your EQUB payment of ${new Prisma.Decimal(result.amount).toFixed(2)} ${rules.currency} has been approved and recorded.`,
         sourceEntityType: "EQUB_PAYMENT",
         sourceEntityId: result.paymentId,
         createdByUserId: actor,

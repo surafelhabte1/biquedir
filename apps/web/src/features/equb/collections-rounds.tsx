@@ -150,10 +150,16 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const currentRound = data?.rounds.find(round => round.isCurrent);
   // One round at a time: the next round only opens once the latest round has been drawn.
   const latestRound = data?.rounds.reduce<EqubRoundGroup | undefined>((latest, round) => !latest || round.roundNo > latest.roundNo ? round : latest, undefined);
+  const positionsMatchCapacity = data?.maximumPositions !== undefined
+    && data.positionCount === data.maximumPositions;
   const canAddRound = !!data
+    && positionsMatchCapacity
     && data.rounds.length < data.positionCount
     && (data.rounds.length === 0 ? data.positionCount > 0 : !!latestRound?.drawn);
   const addRoundHint = !data || canAddRound ? undefined
+    : data.maximumPositions === undefined ? t("Set available positions in Setup before opening a round.")
+    : data.positionCount < data.maximumPositions ? t("Fill all {maximumPositions} positions before opening a round. Currently {positionCount} of {maximumPositions} are filled. One member may hold multiple positions.", { positionCount: data.positionCount, maximumPositions: data.maximumPositions })
+    : data.positionCount > data.maximumPositions ? t("The active position count is above the configured limit. Correct the positions in Members or Setup before opening a round.")
     : data.rounds.length >= data.positionCount ? t("All rounds are open.")
     : data.rounds.length > 0 && !latestRound?.drawn ? t("Draw this round's winner before opening the next round.")
     : undefined;
