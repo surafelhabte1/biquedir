@@ -189,20 +189,27 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const totalPages = Math.max(1, Math.ceil(filtered.length / ROUNDS_PER_PAGE));
   const current = Math.min(page, totalPages);
   const visible = filtered.slice((current - 1) * ROUNDS_PER_PAGE, current * ROUNDS_PER_PAGE);
-  // A round can advance only after its saving payment has started and its winner
-  // has been drawn. Per-round plans also require the matching subscription payment.
+  // One round at a time: the next round only opens once the latest round has been drawn
+  // and its saving payment has started. Per-round plans also require the matching
+  // subscription payment.
   const latestRound = data?.rounds.reduce<EqubRoundGroup | undefined>(
     (latest, round) => !latest || round.roundNo > latest.roundNo ? round : latest,
     undefined,
   );
+  const positionsMatchCapacity = data?.maximumPositions !== undefined
+    && data.positionCount === data.maximumPositions;
   const installment = data?.subscriptionInstallment;
   const isPerRoundBilling = data?.subscriptionBillingMode === "PER_ROUND" || !!installment;
   const installmentPaid = installment?.status === "PAID";
   const canAddRound = !!data
+    && positionsMatchCapacity
     && data.rounds.length < data.positionCount
     && (data.rounds.length === 0 || (!!latestRound?.drawn && (latestRound.paidPositionCount ?? 0) > 0))
     && (!isPerRoundBilling || installmentPaid);
   const addRoundHint = !data || canAddRound ? undefined
+    : data.maximumPositions === undefined ? t("Set available positions in Setup before opening a round.")
+    : data.positionCount < data.maximumPositions ? t("Fill all {maximumPositions} positions before opening a round. Currently {positionCount} of {maximumPositions} are filled. One member may hold multiple positions.", { positionCount: data.positionCount, maximumPositions: data.maximumPositions })
+    : data.positionCount > data.maximumPositions ? t("The active position count is above the configured limit. Correct the positions in Members or Setup before opening a round.")
     : data.rounds.length >= data.positionCount ? t("All rounds are open.")
     : latestRound && !latestRound.drawn ? t("Draw this round's winner before opening the next round.")
     : latestRound && latestRound.paidPositionCount === 0 ? t("Record at least one member's saving payment before opening the next round.")

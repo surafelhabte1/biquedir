@@ -744,9 +744,12 @@ export class PlatformWorkspaceManagementController {
       select: { tenantId: true, equbCycleId: true, billingMode: true },
     });
     if (!existing?.equbCycleId) throw new NotFoundException("Active EQUB subscription not found.");
+    // Capture after the guard so the type is a plain string inside the transaction closure,
+    // where TypeScript no longer carries the property narrowing from the check above.
+    const equbCycleId = existing.equbCycleId;
     return withTenantTransaction(existing.tenantId, async (tx) => {
-      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${existing.tenantId}::uuid AND equb_cycle_id=${existing.equbCycleId}::uuid FOR UPDATE`;
-      const cycle = await tx.equbCycle.findFirst({ where: { tenantId: existing.tenantId, equbCycleId: existing.equbCycleId }, select: { lifecycleStatus: true } });
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${existing.tenantId}::uuid AND equb_cycle_id=${equbCycleId}::uuid FOR UPDATE`;
+      const cycle = await tx.equbCycle.findFirst({ where: { tenantId: existing.tenantId, equbCycleId }, select: { lifecycleStatus: true } });
       if (!cycle || cycle.lifecycleStatus !== "READY") throw new ConflictException("Billing can only be changed before the cycle is activated.");
       const installmentCount = await tx.platformSubscriptionInstallment.count({ where: { tenantId: existing.tenantId, subscriptionId } });
       if (installmentCount > 0) throw new ConflictException("Billing cannot be changed after the installment schedule is created.");

@@ -8,6 +8,20 @@
  */
 export const am: Readonly<Record<string, string>> = {
   "ID photo": "የመታወቂያ ፎቶ",
+  "National ID": "ብሔራዊ መታወቂያ",
+  "Driver licence": "የመንጃ ፈቃድ",
+  "Passport": "ፓስፖርት",
+  "Identity details": "የመታወቂያ ዝርዝሮች",
+  "View ID photo": "የመታወቂያ ፎቶ ይመልከቱ",
+  "No ID photo attached": "የመታወቂያ ፎቶ አልተያያዘም",
+  "Choose a document": "ሰነድ ይምረጡ",
+  "Uploading document…": "ሰነዱ በመጫን ላይ…",
+  "Uploading…": "በመጫን ላይ…",
+  "Document attached": "ሰነድ ተያይዟል",
+  "PDF, JPEG, or PNG · up to 5 MB": "PDF፣ JPEG ወይም PNG · እስከ 5 MB",
+  "Attach a JPEG or PNG image, or a PDF.": "የJPEG ወይም PNG ምስል፣ ወይም PDF ያያይዙ።",
+  "The file must be 5 MB or smaller.": "የፋይሉ መጠን 5 MB ወይም ከዚያ በታች መሆን አለበት።",
+  "We couldn't upload that file.": "ያንን ፋይል መጫን አልተቻለም።",
   // Products and roles
   "EDIR": "እድር",
   "EQUB": "እቁብ",

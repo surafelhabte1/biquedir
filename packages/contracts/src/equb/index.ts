@@ -2,7 +2,7 @@ export {
   getEqubOverviewSteps,
   subtractMoneyAmounts,
   type EqubOverviewStepKey,
-} from "./overview";
+} from "./overview.js";
 
 export interface EqubRules {
   contributionAmount: string;
@@ -265,6 +265,7 @@ export interface EqubRoundGroup {
 export interface EqubCollectionRounds {
   rounds: EqubRoundGroup[];
   positionCount: number;
+  maximumPositions?: number;
   savingPerRound: string;
   currency: string;
   roundsGenerated: boolean;
@@ -427,9 +428,9 @@ export interface EqubCycleOverview {
 }
 
 /**
- * The close-out checklist for an active cycle. The officer clears one step at a
- * time; `nextStep` is the single action still open, and `canFinish` turns true
- * only when every step is done.
+ * The close-out checklist for an active cycle. Payouts and member obligations
+ * must be settled, then the comparison must be saved. A saved discrepancy can
+ * be accepted at close; net income is distributed only after a balanced check.
  */
 export interface EqubCycleCloseout {
   roundsTotal: number;
@@ -437,6 +438,10 @@ export interface EqubCycleCloseout {
   roundsPaid: number;
   outstandingAmount: string;
   currency: string;
+  /** A saved BALANCED or DISCREPANCY comparison matching current totals. */
+  comparisonChecked: boolean;
+  comparisonDifference: string;
+  reconciliationStatus?: string;
   steps: {
     draw: { done: boolean; remaining: number };
     payout: { done: boolean; remaining: number };
@@ -452,15 +457,17 @@ export interface EqubCycleCloseout {
 /**
  * The reconciliation for a cycle, the final "Reconcile and close" step. It
  * compares the money collected from members against what was actually paid out,
- * and surfaces income and expenses as supporting totals. Reconciliation is
- * successful — `BALANCED` — only when `discrepancyAmount` is zero; a successful
- * reconciliation is required before the cycle can be closed.
+ * and surfaces income and expenses as supporting totals. `BALANCED` means the
+ * discrepancy is zero. A recorded discrepancy can be accepted at close after
+ * all round payouts and member obligations are settled.
  */
 export interface EqubCycleReconciliation {
   cycleStatus: string;
   currency: string;
   /** True once every round is drawn and paid out and all contributions are settled. */
   canReconcile: boolean;
+  /** True when the latest saved comparison still matches the current totals. */
+  comparisonChecked: boolean;
   totals: {
     collectedContributions: string;
     payoutsFulfilled: string;
