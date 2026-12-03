@@ -1,18 +1,28 @@
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { router } from "expo-router";
 import {
   ArrowRight,
   BookOpen,
   ClipboardList,
-  HandCoins,
   Landmark,
   Settings,
   UserGroup,
+  type LucideIcon,
 } from "lucide-react-native";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import type { Workspace } from "../../../../../packages/contracts/src/edir";
+import { RegistrationSettingsDetails } from "./dashboard/registration-settings-details";
+
+type MoreMenuItem = {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  onPress: () => void;
+};
 
 const items = [
   {
@@ -47,18 +57,65 @@ const items = [
   },
 ] as const;
 
-export function EdirMore() {
+export function EdirMore({ workspace }: { workspace: Workspace | null }) {
   const { colors } = useTheme();
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const menuItems: MoreMenuItem[] = items.map(({ path, ...item }) => ({
+    ...item,
+    onPress: () => router.push(path),
+  }));
+
+  if (workspace) {
+    menuItems.push({
+      title: "Registration configuration",
+      description: "View the registration settings currently in effect.",
+      icon: Settings,
+      onPress: () =>
+        openBottomSheet({
+          title: (
+            <View className="flex-1 gap-1">
+              <Text
+                disableTranslation
+                className="text-sm"
+                style={{
+                  color: colors.onSurface,
+                  fontFamily: "PlusJakartaSansSemiBold",
+                }}
+              >
+                Registration configuration
+              </Text>
+              <Text
+                disableTranslation
+                className="text-xs"
+                style={{ color: colors.onSurfaceVariant }}
+              >
+                View the registration settings currently in effect.
+              </Text>
+            </View>
+          ),
+          children: (
+            <View className="mx-4">
+              <RegistrationSettingsDetails workspace={workspace} />
+            </View>
+          ),
+          snapPoints: ["50%"],
+          containerStyle: {
+            header: { paddingHorizontal: 10 },
+            body: { paddingHorizontal: 10 },
+          },
+        }),
+    });
+  }
 
   return (
     <ScrollView
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {items.map(({ title, description, icon: Icon, path }) => (
+      {menuItems.map(({ title, description, icon: Icon, onPress }) => (
         <TouchableOpacity
           key={title}
-          onPress={() => router.push(path)}
+          onPress={onPress}
           accessibilityRole="button"
           accessibilityLabel={title}
           style={[

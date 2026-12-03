@@ -13,7 +13,6 @@ import { useEdirDashboard } from "./dashboard-data";
 import { DashboardMetrics } from "./dashboard-metrics";
 import { MonthlyCashFlow } from "./monthly-cash-flow";
 import { RecentMembersCard } from "./recent-members-card";
-import { RegistrationSettingsCard } from "./registration-settings-card";
 import { SubscriptionExpiryBanner } from "./subscription-expiry-banner";
 import { UpcomingMeetingsCard } from "./upcoming-meetings-card";
 
@@ -93,8 +92,6 @@ export function EdirOverviewScreen({ data }: { data: EdirData }) {
           <RecentMembersCard members={dashboard.data.recentMembers} />
         </>
       )}
-
-      <RegistrationSettingsCard workspace={workspace} />
     </ScrollView>
   );
 }

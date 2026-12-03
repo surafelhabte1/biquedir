@@ -304,6 +304,10 @@ export const FamilyCreate = z.union([
   z.strictObject({ ...FamilyRelationshipFields, relatedUserId: z.uuid() }),
   z.strictObject({ ...FamilyRelationshipFields, relatedPersonName: text(300) }),
 ]);
+export const FamilyUpdate = z.strictObject({
+  ...FamilyRelationshipFields,
+  relatedPersonName: text(300),
+});
 export const FamilyEnd = z.strictObject({ effectiveTo: z.iso.date() });
 export const FamilyStatus = z.strictObject({ status: z.enum(["ALIVE", "DECEASED"]) });
 export const FamilyHeadSuccession = z.strictObject({

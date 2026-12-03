@@ -1,39 +1,133 @@
 import { Text } from "@/src/components/ui/text";
+import {
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  UsersRound,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type { EdirDashboard } from "./dashboard-data";
-import { money, useToneColors, type DashboardTone } from "./format";
+import { money } from "./format";
 
-type MetricItem = { label: string; value: number; hint: string; tone: DashboardTone };
+type MetricItem = {
+  label: string;
+  value: number;
+  hint: string;
+  icon: LucideIcon;
+  // Display only: true when the number is work waiting for the admin.
+  // It tints the value and border and shows a dot; it never changes a figure.
+  attention?: boolean;
+};
 
 function MetricTile({ metric }: { metric: MetricItem }) {
   const { colors } = useTheme();
-  const tone = useToneColors(metric.tone);
+  const Icon = metric.icon;
+  const highlighted = Boolean(metric.attention);
+  const valueText = metric.value.toLocaleString();
+
   return (
-    <View style={[styles.tile, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
-      <View style={[styles.accent, { backgroundColor: tone.bg }]} />
-      <Text disableTranslation style={[styles.label, { color: colors.onSurfaceVariant }]}>
-        {metric.label}
-      </Text>
-      <Text disableTranslation style={[styles.value, { color: colors.onSurface }]}>
-        {metric.value.toLocaleString()}
-      </Text>
-      <Text disableTranslation numberOfLines={2} style={[styles.hint, { color: colors.onSurfaceVariant }]}>
-        {metric.hint}
-      </Text>
+    <View
+      accessible
+      accessibilityLabel={`${metric.label}: ${valueText}. ${metric.hint}`}
+      style={[
+        styles.tile,
+        {
+          backgroundColor: colors.surface,
+          borderColor: highlighted ? colors.primary : colors.primary,
+        },
+      ]}
+    >
+      {highlighted ? (
+        <View style={[styles.dot, { backgroundColor: colors.primary }]} />
+      ) : null}
+
+      <View
+        style={[
+          styles.iconSection,
+          { backgroundColor: colors.primaryContainer },
+        ]}
+      >
+        <View style={[styles.icon, { backgroundColor: colors.surface }]}>
+          <Icon size={19} color={colors.primary} strokeWidth={2.2} />
+        </View>
+      </View>
+
+      <View style={styles.body}>
+        <Text
+          disableTranslation
+          numberOfLines={1}
+          style={[
+            styles.value,
+            { color: highlighted ? colors.primary : colors.onSurface },
+          ]}
+        >
+          {valueText}
+        </Text>
+        <Text
+          disableTranslation
+          numberOfLines={2}
+          style={[styles.label, { color: colors.onSurface }]}
+        >
+          {metric.label}
+        </Text>
+      </View>
+
+      <View
+        style={[styles.hintBadge, { backgroundColor: colors.surfaceVariant }]}
+      >
+        <Text
+          disableTranslation
+          numberOfLines={2}
+          style={[styles.hint, { color: colors.onSurfaceVariant }]}
+        >
+          {metric.hint}
+        </Text>
+      </View>
     </View>
   );
 }
 
-// Summary tiles, two per row.
+// Summary tiles, wrapping to fill each row.
 export function DashboardMetrics({ dashboard }: { dashboard: EdirDashboard }) {
   const metrics: MetricItem[] = [
-    { label: "Active members", value: dashboard.activeMembers, hint: `${dashboard.inactiveMembers.toLocaleString()} inactive`, tone: "blue" },
-    { label: "Family requests to review", value: dashboard.pendingFamilyRequests, hint: "Awaiting your decision", tone: "violet" },
-    { label: "Unpaid Penalty Fees", value: dashboard.openObligations, hint: `${money(dashboard.outstandingAmount)} outstanding`, tone: "amber" },
-    { label: "Payments to review", value: dashboard.pendingPaymentReviews, hint: "Member submissions", tone: "blue" },
-    { label: "Open cases", value: dashboard.openBenefitCases, hint: "Awaiting follow-up", tone: "green" },
+    {
+      label: "Active members",
+      value: dashboard.activeMembers,
+      hint: `${dashboard.inactiveMembers.toLocaleString()} inactive`,
+      icon: UsersRound,
+    },
+    {
+      label: "Family requests to review",
+      value: dashboard.pendingFamilyRequests,
+      hint: "Awaiting your decision",
+      icon: FileText,
+      attention: dashboard.pendingFamilyRequests > 0,
+    },
+    {
+      label: "Unpaid Penalty Fees",
+      value: dashboard.openObligations,
+      hint: `${money(dashboard.outstandingAmount)} outstanding`,
+      icon: Wallet,
+      attention: dashboard.openObligations > 0,
+    },
+    {
+      label: "Payments to review",
+      value: dashboard.pendingPaymentReviews,
+      hint: "Member submissions",
+      icon: CreditCard,
+      attention: dashboard.pendingPaymentReviews > 0,
+    },
+    {
+      label: "Open cases",
+      value: dashboard.openBenefitCases,
+      hint: "Awaiting follow-up",
+      icon: CheckCircle2,
+      attention: dashboard.openBenefitCases > 0,
+    },
   ];
   return (
     <View accessibilityLabel="EDIR summary" style={styles.grid}>
@@ -45,19 +139,73 @@ export function DashboardMetrics({ dashboard }: { dashboard: EdirDashboard }) {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 12 },
   tile: {
-    flexGrow: 1,
     flexBasis: "45%",
+    flexGrow: 1,
+    minHeight: 160,
+    alignItems: "center",
+    justifyContent: "space-between",
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
-    paddingTop: 16,
-    gap: 4,
+    borderRadius: 20,
+    paddingBottom: 14,
     overflow: "hidden",
   },
-  accent: { position: "absolute", top: 0, left: 0, right: 0, height: 4 },
-  label: { fontSize: scale(11) },
-  value: { fontSize: scale(20), fontFamily: "PlusJakartaSansBold" },
-  hint: { fontSize: scale(10) },
+  dot: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  icon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconSection: {
+    width: "100%",
+    minHeight: 72,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 12,
+    borderTopLeftRadius: 19,
+    borderTopRightRadius: 19,
+  },
+  body: {
+    alignSelf: "stretch",
+    alignItems: "center",
+    gap: 2,
+    marginTop: 12,
+    paddingHorizontal: 14,
+  },
+  value: {
+    fontSize: scale(26),
+    lineHeight: scale(32),
+    letterSpacing: -0.5,
+    fontFamily: "PlusJakartaSansBold",
+    textAlign: "center",
+  },
+  label: {
+    fontSize: scale(12),
+    lineHeight: scale(16),
+    fontFamily: "PlusJakartaSansSemiBold",
+    textAlign: "center",
+  },
+  hint: {
+    fontSize: scale(10.5),
+    lineHeight: scale(14),
+    textAlign: "center",
+  },
+  hintBadge: {
+    alignSelf: "center",
+    marginTop: 6,
+    maxWidth: "100%",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
 });

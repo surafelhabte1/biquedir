@@ -1,5 +1,6 @@
 import { Index as Header } from "@/src/components/common/header";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
+import { Index as Avatar } from "@/src/components/ui/avatar";
 import {
   FormWrapper,
   type FieldConfig,
@@ -19,7 +20,6 @@ import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import type {
   FamilyPage,
   FamilyRelationship,
-  FamilyType,
   Membership,
 } from "../../../../../packages/contracts/src/edir";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +30,7 @@ import { scale } from "react-native-size-matters";
 import { useCallback, useEffect, useState } from "react";
 import {
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
   UserRound,
   UserRoundPlus,
@@ -39,7 +40,7 @@ import type { MenuItemtype } from "@/src/components/common/menu";
 import { Select } from "@/src/components/ui/select";
 import { z } from "zod";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
-const relationshipTypes: { value: FamilyType; label: string }[] = [
+const relationshipTypes: { value: string; label: string }[] = [
   { value: "SPOUSE", label: "Spouse" },
   { value: "CHILD", label: "Child" },
   { value: "FATHER", label: "Father" },
@@ -48,7 +49,7 @@ const relationshipTypes: { value: FamilyType; label: string }[] = [
 
 type FamilyRelationshipValues = {
   relatedPersonName: string;
-  relationshipType: FamilyType;
+  relationshipType: string;
   effectiveFrom: string;
 };
 
@@ -59,7 +60,19 @@ function relationshipSchema(serverDate: string) {
       .trim()
       .min(1, "Enter the family member's name.")
       .max(300),
-    relationshipType: z.enum(["SPOUSE", "CHILD", "FATHER", "MOTHER"]),
+    relationshipType: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .refine(
+        (value) =>
+          relationshipTypes.some((type) => type.value === value) ||
+          /^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+            value,
+          ),
+        "Choose a valid family relationship type.",
+      ),
     effectiveFrom: z.iso
       .date()
       .refine((value) => value <= serverDate, "Date cannot be in the future."),
@@ -84,8 +97,8 @@ function RelationshipTypeField({
   error,
   errorMessage,
 }: {
-  value: FamilyType;
-  onChangeText: (value: FamilyType) => void;
+  value: string;
+  onChangeText: (value: string) => void;
   error?: boolean;
   errorMessage?: string;
 }) {
@@ -96,8 +109,14 @@ function RelationshipTypeField({
       onPress: () => onChangeText(option),
     }),
   );
-  const label =
-    relationshipTypes.find((type) => type.value === value)?.label ?? "Spouse";
+  if (value.startsWith("CUSTOM_SUPPORT:")) {
+    options.push({
+      title: "Custom support",
+      value,
+      onPress: () => onChangeText(value),
+    });
+  }
+  const label = familyRelationshipLabel(value);
 
   return (
     <Select
@@ -204,11 +223,15 @@ const familyFields: FieldConfig<FamilyRelationshipValues>[] = [
 
 function FamilyRelationshipForm({
   serverDate,
+  mode,
+  initialValues,
   onSubmit,
   onSaved,
   onCancel,
 }: {
   serverDate: string;
+  mode: "add" | "edit";
+  initialValues?: FamilyRelationshipValues;
   onSubmit: (input: FamilyRelationshipValues) => Promise<boolean>;
   onSaved: () => void;
   onCancel: () => void;
@@ -217,14 +240,20 @@ function FamilyRelationshipForm({
   return (
     <View style={{ flex: 1, paddingHorizontal: 0 }}>
       <FormWrapper<FamilyRelationshipValues>
-        headerTitle="Add family relationship"
+        headerTitle={
+          mode === "edit"
+            ? "Edit family relationship"
+            : "Add family relationship"
+        }
         headerShown={false}
         submitButtonPosition="footer"
-        defaultValues={{
-          relatedPersonName: "",
-          relationshipType: "SPOUSE",
-          effectiveFrom: serverDate,
-        }}
+        defaultValues={
+          initialValues ?? {
+            relatedPersonName: "",
+            relationshipType: "SPOUSE",
+            effectiveFrom: serverDate,
+          }
+        }
         schema={relationshipSchema(serverDate)}
         fields={familyFields.map((field) =>
           field.name === "effectiveFrom"
@@ -234,7 +263,7 @@ function FamilyRelationshipForm({
               }
             : field,
         )}
-        buttonTitle="Save"
+        buttonTitle={mode === "edit" ? "Save changes" : "Save"}
         cancelButtonTitle="Cancel"
         onCancel={onCancel}
         buttonTitleStyle={{
@@ -251,7 +280,10 @@ function FamilyRelationshipForm({
             } catch (error) {
               Toast.show({
                 type: "error",
-                text1: "Could not add family relationship",
+                text1:
+                  mode === "edit"
+                    ? "Could not update family relationship"
+                    : "Could not add family relationship",
                 text2:
                   error instanceof Error ? error.message : "Please try again.",
               });
@@ -267,6 +299,27 @@ function FamilyRelationshipForm({
   );
 }
 
+function FamilyRelationshipBackHeader({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel="Return to Family Relationships"
+      onPress={onPress}
+      style={styles.familySheetHeaderAction}
+    >
+      <ChevronLeft size={18} color={colors.primary} />
+      <Text
+        disableTranslation
+        numberOfLines={1}
+        style={[styles.familySheetHeaderText, { color: colors.primary }]}
+      >
+        Return to Family Relationships
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
 function FamilyRelationshipsSheet({
   tenantId,
   workspaceId,
@@ -274,7 +327,11 @@ function FamilyRelationshipsSheet({
   serverDate,
   canRead,
   canAdd,
+  canEdit,
+  canDelete,
   onAdd,
+  onUpdate,
+  onDelete,
 }: {
   tenantId: string;
   workspaceId: string;
@@ -282,10 +339,27 @@ function FamilyRelationshipsSheet({
   serverDate: string;
   canRead: boolean;
   canAdd: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
   onAdd: (input: FamilyRelationshipValues) => Promise<boolean>;
+  onUpdate: (
+    relationshipId: string,
+    input: FamilyRelationshipValues,
+  ) => Promise<boolean>;
+  onDelete: (relationship: FamilyRelationship) => Promise<boolean>;
 }) {
   const { colors } = useTheme();
-  const [adding, setAdding] = useState(false);
+  const setBottomSheetProps = useBottomSheetStore(
+    (state) => state.setBottomSheetProps,
+  );
+  const openModal = useModalStore((state) => state.openModal);
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
+  const [formMode, setFormMode] = useState<"add" | "edit" | null>(null);
+  const [selectedRelationship, setSelectedRelationship] =
+    useState<FamilyRelationship | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [relationships, setRelationships] = useState<FamilyRelationship[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -331,17 +405,148 @@ function FamilyRelationshipsSheet({
     void loadRelationships();
   }, [loadRelationships]);
 
-  if (adding) {
+  useEffect(() => {
+    if (formMode === "add") {
+      setBottomSheetProps({ title: "Add family relationship" });
+    } else if (formMode === "edit") {
+      setBottomSheetProps({ title: "Edit family relationship" });
+    } else if (selectedRelationship) {
+      setBottomSheetProps({
+        title: (
+          <FamilyRelationshipBackHeader
+            onPress={() => {
+              setFormMode(null);
+              setSelectedRelationship(null);
+            }}
+          />
+        ),
+      });
+    } else {
+      setBottomSheetProps({ title: "Family relationships" });
+    }
+  }, [formMode, selectedRelationship, setBottomSheetProps]);
+
+  if (formMode && (formMode === "add" || selectedRelationship)) {
+    const editingRelationship =
+      formMode === "edit" ? selectedRelationship : null;
     return (
       <FamilyRelationshipForm
         serverDate={serverDate}
-        onSubmit={onAdd}
-        onCancel={() => setAdding(false)}
+        mode={formMode}
+        initialValues={
+          editingRelationship
+            ? {
+                relatedPersonName: familyPersonName(editingRelationship.person),
+                relationshipType: editingRelationship.relationshipType,
+                effectiveFrom: editingRelationship.effectiveFrom,
+              }
+            : undefined
+        }
+        onSubmit={(input) =>
+          editingRelationship
+            ? onUpdate(editingRelationship.relationshipId, input)
+            : onAdd(input)
+        }
+        onCancel={() => setFormMode(null)}
         onSaved={() => {
-          setAdding(false);
+          setFormMode(null);
+          setSelectedRelationship(null);
           void loadRelationships();
         }}
       />
+    );
+  }
+
+  if (selectedRelationship) {
+    const relationship = selectedRelationship;
+    const relationshipLabel = familyRelationshipLabel(
+      relationship.relationshipType,
+    );
+    const canManageSelected = canManageRelationship(relationship) && canDelete;
+    const canEditSelected = canManageRelationship(relationship) && canEdit;
+    return (
+      <View style={[styles.content, { padding: 10 }]}>
+        <Text
+          disableTranslation
+          style={[styles.eyebrow, { color: colors.primary }]}
+        >
+          FAMILY MEMBER
+        </Text>
+        <Text
+          disableTranslation
+          style={[styles.title, { color: colors.onSurface }]}
+        >
+          {familyPersonName(relationship.person)}
+        </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.outline },
+          ]}
+        >
+          <DetailRow label="Relationship" value={relationshipLabel} />
+          <DetailRow label="Status" value={relationship.status} />
+          <DetailRow label="Life status" value={relationship.lifeStatus} />
+          <DetailRow
+            label="Effective from"
+            value={relationship.effectiveFrom}
+          />
+          <DetailRow
+            label="Effective to"
+            value={relationship.effectiveTo ?? "Present"}
+          />
+          {relationship.person.phone ? (
+            <DetailRow label="Phone number" value={relationship.person.phone} />
+          ) : null}
+        </View>
+        <View style={styles.familyActions}>
+          {canEditSelected ? (
+            <Button
+              title="Edit"
+              onPress={() => setFormMode("edit")}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+              style={{ marginBottom: 0 }}
+            />
+          ) : null}
+          {canManageSelected ? (
+            <Button
+              title="Delete"
+              onPress={() => {
+                openConfirmationModal({
+                  title: "Delete family member?",
+                  content: `Remove ${familyPersonName(relationship.person)} from the current family register? Their relationship history will be preserved.`,
+                  okButtonText: "Delete",
+                  cancelButtonText: "Cancel",
+                  onOk: async () => {
+                    setDeleting(true);
+                    try {
+                      if (await onDelete(relationship)) {
+                        setSelectedRelationship(null);
+                        void loadRelationships();
+                      }
+                    } finally {
+                      setDeleting(false);
+                    }
+                  },
+                  onCancel: () => {},
+                });
+                openModal({
+                  content: <ConfirmationModal />,
+                  showLoadingSpin: false,
+                  widthPercent: 90,
+                });
+              }}
+              loading={deleting}
+              disabled={deleting}
+              mode={buttonMode.TEXT}
+              textColor={colors.error}
+              style={{ marginBottom: 0 }}
+            />
+          ) : null}
+        </View>
+      </View>
     );
   }
 
@@ -350,7 +555,7 @@ function FamilyRelationshipsSheet({
       {canAdd && (
         <Button
           title="Add family relationship"
-          onPress={() => setAdding(true)}
+          onPress={() => setFormMode("add")}
           mode={buttonMode.OUTLINE}
           tranparent
           icon={() => <UserRoundPlus size={16} color={colors.primary} />}
@@ -406,6 +611,7 @@ function FamilyRelationshipsSheet({
           <FamilyRelationshipRow
             key={relationship.relationshipId}
             relationship={relationship}
+            onPress={() => setSelectedRelationship(relationship)}
           />
         ))
       )}
@@ -424,28 +630,67 @@ function FamilyRelationshipsSheet({
   );
 }
 
+function familyPersonName(person: FamilyRelationship["person"]) {
+  return [person.givenName, person.fatherName, person.grandfatherName]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function familyRelationshipLabel(relationshipType: string) {
+  return (
+    relationshipTypes.find((type) => type.value === relationshipType)?.label ??
+    (relationshipType.startsWith("CUSTOM_SUPPORT:")
+      ? "Custom support"
+      : relationshipType)
+  );
+}
+
+function canManageRelationship(relationship: FamilyRelationship) {
+  return (
+    ["ACTIVE", "SUSPENDED"].includes(relationship.status) &&
+    relationship.effectiveTo === null
+  );
+}
+
 function FamilyRelationshipRow({
   relationship,
+  onPress,
 }: {
   relationship: FamilyRelationship;
+  onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const relationshipLabel =
-    relationshipTypes.find(
-      (type) => type.value === relationship.relationshipType,
-    )?.label ?? relationship.relationshipType;
-  const fullName =
-    relationship.person.displayName ||
-    [
-      relationship.person.givenName,
-      relationship.person.fatherName,
-      relationship.person.grandfatherName,
-    ]
-      .filter(Boolean)
-      .join(" ");
+  const relationshipLabel = familyRelationshipLabel(
+    relationship.relationshipType,
+  );
+  const fullName = familyPersonName(relationship.person);
 
   return (
-    <View style={[styles.familyRow, { borderTopColor: colors.outline }]}>
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`View details for ${fullName}`}
+      onPress={onPress}
+      style={[
+        styles.familyRow,
+        {
+          borderColor: colors.outline,
+          borderWidth: 1,
+          marginBottom: 10,
+          marginHorizontal: 0,
+          borderRadius: 8,
+        },
+      ]}
+    >
+      <Avatar
+        type="TEXT"
+        title={fullName}
+        size={38}
+        containerStyle={{
+          marginRight: 0,
+          borderRadius: 50,
+          backgroundColor: colors.primary,
+        }}
+      />
       <View style={styles.familyRowContent}>
         <Text
           disableTranslation
@@ -460,23 +705,11 @@ function FamilyRelationshipRow({
             { color: colors.onSurfaceVariant },
           ]}
         >
-          {relationshipLabel}  -  {relationship.status.toLowerCase()}
-        </Text>
-        <Text
-          disableTranslation
-          style={[
-            styles.familyRelationshipLabel,
-            { color: colors.onSurfaceVariant },
-          ]}
-        >
-          Since {relationship.effectiveFrom}
-          {relationship.effectiveTo
-            ? `  -  Until ${relationship.effectiveTo}`
-            : ""}
+          {relationshipLabel} - {relationship.status.toLowerCase()}
         </Text>
       </View>
       <ChevronRight size={18} color={colors.onSurfaceVariant} />
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -520,7 +753,7 @@ function MemberDetails({
   const { colors } = useTheme();
   const person = membership.person;
   const fullName =
-    person.displayName ||
+    person.givenName ||
     [person.givenName, person.fatherName, person.grandfatherName]
       .filter(Boolean)
       .join(" ");
@@ -781,11 +1014,18 @@ export default function MemberDetail() {
     workspaceData.actions?.manageFamily &&
     workspaceData.actions?.createPerson,
   );
+  const canEditFamilyRelationship = canAddFamilyRelationship;
+  const canDeleteFamilyRelationship = Boolean(
+    membership?.status === "ACTIVE" &&
+    workspaceData?.workspace?.status === "ACTIVE" &&
+    workspaceData.serverDate &&
+    workspaceData.actions?.manageFamily,
+  );
   const canOpenFamilyRelationships = canReadFamily || canAddFamilyRelationship;
 
   const createFamilyRelationship = async (input: {
     relatedPersonName: string;
-    relationshipType: FamilyType;
+    relationshipType: string;
     effectiveFrom: string;
   }) => {
     if (!tenantId || !workspaceId || !membership || creatingFamilyRelationship)
@@ -820,16 +1060,90 @@ export default function MemberDetail() {
     }
   };
 
+  const updateFamilyRelationship = async (
+    relationshipId: string,
+    input: FamilyRelationshipValues,
+  ) => {
+    if (!tenantId || !workspaceId || !membership) return false;
+    try {
+      await apiRequest(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/family/${encodeURIComponent(relationshipId)}`,
+        { method: "PATCH", data: input },
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["edir-members"] }),
+      ]);
+      Toast.show({
+        type: "success",
+        text1: "Family relationship updated",
+        text2: "The updated details were saved to the family register.",
+      });
+      return true;
+    } catch (familyError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not update family relationship",
+        text2:
+          familyError instanceof Error
+            ? familyError.message
+            : "Please try again.",
+      });
+      return false;
+    }
+  };
+
+  const deleteFamilyRelationship = async (relationship: FamilyRelationship) => {
+    if (!tenantId || !workspaceId || !membership || !workspaceData?.serverDate)
+      return false;
+    try {
+      await apiRequest(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/family/${encodeURIComponent(relationship.relationshipId)}/end`,
+        {
+          method: "POST",
+          data: { effectiveTo: workspaceData.serverDate },
+        },
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["edir-workspace", tenantId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
+        }),
+      ]);
+      Toast.show({
+        type: "success",
+        text1: "Family member removed",
+        text2: "The relationship history was preserved.",
+      });
+      return true;
+    } catch (familyError) {
+      Toast.show({
+        type: "error",
+        text1: "Could not remove family member",
+        text2:
+          familyError instanceof Error
+            ? familyError.message
+            : "Please try again.",
+      });
+      return false;
+    }
+  };
+
   const openFamilyRelationships = () => {
     if (!canOpenFamilyRelationships || !tenantId || !workspaceId) return;
     openBottomSheet({
       title: "Family relationships",
-      snapPoints: ["100%"],
-      fitToContents: true,
+      snapPoints: "auto",
+      showCloseIcon: true,
       containerStyle: {
         body: {
           borderTopLeftRadius: 16,
           borderTopRightRadius: 16,
+          paddingHorizontal: 10,
         },
         header: {
           paddingHorizontal: 16,
@@ -843,7 +1157,11 @@ export default function MemberDetail() {
           serverDate={workspaceData?.serverDate ?? ""}
           canRead={canReadFamily}
           canAdd={canAddFamilyRelationship}
+          canEdit={canEditFamilyRelationship}
+          canDelete={canDeleteFamilyRelationship}
           onAdd={createFamilyRelationship}
+          onUpdate={updateFamilyRelationship}
+          onDelete={deleteFamilyRelationship}
         />
       ),
     });
@@ -1059,13 +1377,26 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 8,
   },
+  familySheetHeaderAction: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  familySheetHeaderText: {
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  familyActions: {
+    gap: 0,
+  },
   familyRow: {
-    minHeight: 76,
+    minHeight: 50,
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
     gap: 12,
   },
   familyRowContent: {

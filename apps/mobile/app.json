@@ -8,10 +8,12 @@
     "scheme": "biquedir",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.yourcompany.biquedir"
     },
     "android": {
       "icon": "./assets/images/icon.png",
+      "package": "com.yourcompany.biquedir",
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -38,7 +40,18 @@
         }
       ],
       "expo-localization",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "37.0.0",
+            "minSdkVersion": 24
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

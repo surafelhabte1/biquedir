@@ -9,42 +9,107 @@ import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react-native";
 
 export function Metric({
   label,
   value,
   hint,
+  icon,
 }: {
   label: string;
   value: string;
   hint: string;
+  icon?: LucideIcon;
 }) {
   const { colors } = useTheme();
+  const Icon = icon;
   return (
     <View
       style={[
         styles.metric,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        Icon ? styles.metricWithIcon : undefined,
+        {
+          backgroundColor: colors.surface,
+          borderColor: Icon ? colors.primary : colors.outline,
+        },
       ]}
     >
-      <Text
-        disableTranslation
-        style={[styles.metricLabel, { color: colors.onSurfaceVariant }]}
-      >
-        {label}
-      </Text>
-      <Text
-        disableTranslation
-        style={[styles.metricValue, { color: colors.onSurface }]}
-      >
-        {value}
-      </Text>
-      <Text
-        disableTranslation
-        style={[styles.metricHint, { color: colors.onSurfaceVariant }]}
-      >
-        {hint}
-      </Text>
+      {Icon ? (
+        <View
+          style={[
+            styles.metricIconSection,
+            { backgroundColor: colors.primaryContainer },
+          ]}
+        >
+          <View
+            style={[
+              styles.metricIcon,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.outlineVariant,
+              },
+            ]}
+          >
+            <Icon size={17} color={colors.primary} strokeWidth={2} />
+          </View>
+        </View>
+      ) : null}
+      {Icon ? (
+        <>
+          <View style={styles.metricContentWithIcon}>
+            <Text
+              disableTranslation
+              style={[styles.metricValueWithIcon, { color: colors.onSurface }]}
+            >
+              {value}
+            </Text>
+            <Text
+              disableTranslation
+              style={[styles.metricLabelWithIcon, { color: colors.onSurface }]}
+            >
+              {label}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.metricHintBadge,
+              { backgroundColor: colors.surfaceVariant },
+            ]}
+          >
+            <Text
+              disableTranslation
+              style={[
+                styles.metricHintWithIcon,
+                { color: colors.onSurfaceVariant },
+              ]}
+            >
+              {hint}
+            </Text>
+          </View>
+        </>
+      ) : (
+        <>
+          <Text
+            disableTranslation
+            style={[styles.metricLabel, { color: colors.onSurfaceVariant }]}
+          >
+            {label}
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.metricValue, { color: colors.onSurface }]}
+          >
+            {value}
+          </Text>
+          <Text
+            disableTranslation
+            style={[styles.metricHint, { color: colors.onSurfaceVariant }]}
+          >
+            {hint}
+          </Text>
+        </>
+      )}
     </View>
   );
 }
@@ -188,7 +253,12 @@ export function WorkspaceMemberCard({
       .join("") || "?";
   const content = (
     <View style={styles.memberRow}>
-      <View style={[styles.memberAvatar, { backgroundColor: colors.primaryContainer }]}>
+      <View
+        style={[
+          styles.memberAvatar,
+          { backgroundColor: colors.primaryContainer },
+        ]}
+      >
         <Text
           disableTranslation
           style={[styles.memberInitials, { color: colors.onPrimaryContainer }]}
@@ -197,42 +267,42 @@ export function WorkspaceMemberCard({
         </Text>
       </View>
       <View style={styles.memberBody}>
-      <Text
-        disableTranslation
-        numberOfLines={1}
-        style={[styles.memberName, { color: colors.onSurface }]}
-      >
-        {name}
-      </Text>
-      <View style={styles.memberFooter}>
         <Text
           disableTranslation
-          style={[styles.memberDetails, { color: colors.onSurfaceVariant }]}
+          numberOfLines={1}
+          style={[styles.memberName, { color: colors.onSurface }]}
         >
-          {details}
+          {name}
         </Text>
-        {status ? (
+        <View style={styles.memberFooter}>
           <Text
             disableTranslation
-            style={[
-              styles.memberStatus,
-              {
-                color:
-                  status.toUpperCase() === "ACTIVE"
-                    ? colors.primary
-                    : colors.onErrorContainer,
-                backgroundColor:
-                  status.toUpperCase() === "ACTIVE"
-                    ? colors.primaryContainer
-                    : colors.errorContainer,
-                marginTop: 0,
-              },
-            ]}
+            style={[styles.memberDetails, { color: colors.onSurfaceVariant }]}
           >
-            {status}
+            {details}
           </Text>
-        ) : null}
-      </View>
+          {status ? (
+            <Text
+              disableTranslation
+              style={[
+                styles.memberStatus,
+                {
+                  color:
+                    status.toUpperCase() === "ACTIVE"
+                      ? colors.primary
+                      : colors.onErrorContainer,
+                  backgroundColor:
+                    status.toUpperCase() === "ACTIVE"
+                      ? colors.primaryContainer
+                      : colors.errorContainer,
+                  marginTop: 0,
+                },
+              ]}
+            >
+              {status}
+            </Text>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -270,7 +340,7 @@ export function formatMoney(value?: string, currency = "ETB") {
         amount,
       )
     : (value ?? "0");
-  return `${currency} ${formatted}`;
+  return `${formatted}`;
 }
 
 const styles = StyleSheet.create({
@@ -281,6 +351,66 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 14,
     justifyContent: "center",
+  },
+  metricWithIcon: {
+    minHeight: 148,
+    padding: 0,
+    alignItems: "center",
+    justifyContent: "space-between",
+    overflow: "hidden",
+    borderWidth: 1,
+    borderRadius: 16,
+  },
+  metricIconSection: {
+    width: "100%",
+    minHeight: 60,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 10,
+    borderTopLeftRadius: 15,
+    borderTopRightRadius: 15,
+  },
+  metricIcon: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderRadius: 12,
+  },
+  metricContentWithIcon: {
+    alignSelf: "stretch",
+    alignItems: "center",
+    gap: 2,
+    marginTop: 8,
+    paddingHorizontal: 12,
+  },
+  metricValueWithIcon: {
+    fontSize: scale(22),
+    lineHeight: scale(27),
+    letterSpacing: -0.4,
+    fontFamily: "PlusJakartaSansBold",
+    textAlign: "center",
+  },
+  metricLabelWithIcon: {
+    fontSize: scale(11),
+    lineHeight: scale(15),
+    fontFamily: "PlusJakartaSansSemiBold",
+    textAlign: "center",
+  },
+  metricHintWithIcon: {
+    fontSize: scale(10),
+    lineHeight: scale(13),
+    textAlign: "center",
+  },
+  metricHintBadge: {
+    alignSelf: "center",
+    marginTop: 4,
+    marginBottom: 10,
+    maxWidth: "100%",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   metricLabel: {
     fontSize: scale(11),

@@ -1,4 +1,9 @@
-import type { EqubCycleOverview } from "../../../../../packages/contracts/src/equb/index";
+import {
+  getEqubOverviewSteps,
+  subtractMoneyAmounts,
+  type EqubCycleOverview,
+  type EqubOverviewStepKey,
+} from "../../../../../packages/contracts/src/equb/index";
 import { Button, SectionCard } from "../../components/ui";
 import { money } from "../../components/ui/format";
 import { useT } from "../../i18n/client";
@@ -8,21 +13,6 @@ const roundStatuses = [
   { key: "finished", label: "Finished", color: "#16845b" },
   { key: "remaining", label: "Remaining", color: "#90a4b5" },
 ] as const;
-
-function subtractMoneyAmounts(income: string, expenses: string) {
-  const toTenThousandths = (value: string) => {
-    const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
-    if (!match) return 0n;
-    const fraction = (match[3] ?? "").padEnd(4, "0").slice(0, 4);
-    const amount = BigInt(match[2]) * 10_000n + BigInt(fraction);
-    return match[1] ? -amount : amount;
-  };
-  const net = toTenThousandths(income) - toTenThousandths(expenses);
-  const absolute = net < 0n ? -net : net;
-  const whole = absolute / 10_000n;
-  const fraction = String(absolute % 10_000n).padStart(4, "0");
-  return `${net < 0n ? "-" : ""}${whole}.${fraction}`;
-}
 
 export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, drawHref, setupHref, membersHref, bylawsHref, reconcileHref, onStartCollecting, canStartCollecting = false, startPending = false }: {
   overview: EqubCycleOverview;
@@ -38,7 +28,7 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
   startPending?: boolean;
 }) {
   const t = useT();
-  const { cycle, participants, contributions, roundProgress } = overview;
+  const { participants, contributions, roundProgress } = overview;
   let start = 0;
   const segments = roundStatuses.map(({ key, color }) => {
     const end = roundProgress.total ? start + roundProgress[key] / roundProgress.total * 100 : start;
@@ -51,18 +41,22 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
     : "var(--ui-border)";
   const netIncome = subtractMoneyAmounts(overview.income.amount, overview.expenses.amount);
   const netIncomeTone = netIncome.startsWith("-") ? "amber" : "green";
-  const finishedCycle = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(cycle.lifecycleStatus.toUpperCase());
-  const closedCycle = ["CLOSED", "CANCELLED", "ARCHIVED"].includes(cycle.lifecycleStatus.toUpperCase());
-  const collectionComplete = Number(contributions.expectedAmount) > 0 && Number(contributions.outstandingAmount) <= 0;
-  const flowSteps = [
-    { label: "Setup", href: setupHref, done: true },
-    { label: "Members", href: membersHref, done: participants.positions > 0 },
-    { label: "Bylaws", href: bylawsHref, done: !!cycle.snapshot?.versionNo },
-    { label: "Collection", href: savingsHref, done: collectionComplete || finishedCycle },
-    { label: "Draw", href: drawHref, done: (roundProgress.total > 0 && roundProgress.remaining === 0) || finishedCycle },
-    { label: "Payout/signatures", href: payoutsHref, done: (roundProgress.total > 0 && roundProgress.finished === roundProgress.total) || closedCycle },
-    { label: "Reconcile and close", href: reconcileHref, done: finishedCycle },
-  ].filter(step => !step.done).slice(0, 4);
+  const stepDestinations: Record<
+    EqubOverviewStepKey,
+    { label: string; href: string }
+  > = {
+    setup: { label: "Setup", href: setupHref },
+    members: { label: "Members", href: membersHref },
+    bylaws: { label: "Bylaws", href: bylawsHref },
+    collection: { label: "Collection", href: savingsHref },
+    draw: { label: "Draw", href: drawHref },
+    payout: { label: "Payout/signatures", href: payoutsHref },
+    reconcile: { label: "Reconcile and close", href: reconcileHref },
+  };
+  const flowSteps = getEqubOverviewSteps(overview)
+    .filter((step) => !step.done)
+    .slice(0, 4)
+    .map(({ key }) => stepDestinations[key]);
 
   const metrics = [
     { label: "Collected", value: money(contributions.collectedAmount, contributions.currency), hint: t("of {amount} expected", { amount: money(contributions.expectedAmount, contributions.currency) }), tone: "green", hero: true },

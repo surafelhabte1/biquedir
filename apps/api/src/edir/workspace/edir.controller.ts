@@ -544,6 +544,25 @@ export class EdirController {
       body,
     );
   }
+  @Patch(":workspaceId/memberships/:membershipId/family/:relationshipId")
+  @Header("Cache-Control", "no-store")
+  familyUpdate(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Param("relationshipId") relationship: string,
+    @Body() body: unknown,
+  ) {
+    return this.family.update(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+      relationship,
+      body,
+    );
+  }
   @Patch(":workspaceId/memberships/:membershipId/family/:relationshipId/status")
   @Header("Cache-Control", "no-store")
   familyStatus(

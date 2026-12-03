@@ -11,7 +11,12 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { StyleSheet, View, ViewStyle } from "react-native";
+import {
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  ViewStyle,
+} from "react-native";
 import { useTheme } from "react-native-paper";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { X } from "lucide-react-native";
@@ -106,14 +111,14 @@ export const Index = () => {
   // first time it's actually opened.
   const [hasOpened, setHasOpened] = useState(!!props?.show);
   const { colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
+  const autoSize = props.fitToContents === true || props.snapPoints === "auto";
 
   const snapPoints = useMemo(
-    () =>
-      props.snapPoints
-        ? props.snapPoints
-        : props.fitToContents
-          ? ["75%"]
-          : ["40%"],
+    () => {
+      if (props.snapPoints === "auto") return ["100%"];
+      return props.snapPoints ?? (props.fitToContents ? ["100%"] : ["40%"]);
+    },
     [props.fitToContents, props.snapPoints],
   );
 
@@ -161,8 +166,9 @@ export const Index = () => {
         // passing `undefined` here (whenever a caller only sets snapPoints)
         // silently leaves dynamic sizing on and fights the fixed snap point,
         // breaking BottomSheetScrollView's scrolling. Must be explicitly
-        // false unless a caller opts into fitToContents.
-        enableDynamicSizing={props.fitToContents === true}
+        // false unless a caller opts into automatic sizing.
+        enableDynamicSizing={autoSize}
+        maxDynamicContentSize={autoSize ? windowHeight : undefined}
         enablePanDownToClose
         onClose={handleClose}
         backdropComponent={renderBackdrop}

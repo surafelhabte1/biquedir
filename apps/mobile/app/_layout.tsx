@@ -193,7 +193,7 @@ export default function RootLayout() {
               className="flex-1 flex-col justify-between"
               // edges={["top", "left", "right", "bottom"]}
             >
-              <Stack screenOptions={{ headerShown: false }}>
+              <Stack screenOptions={{ headerShown: false, animation: "none" }}>
                 <Stack.Screen name="index" />
                 <Stack.Screen name="contexts" />
                 <Stack.Screen name="platform" />
