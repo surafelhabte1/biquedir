@@ -5,12 +5,12 @@ import { Text } from "@/src/components/ui/text";
 import type {
   EqubRoundGroup,
   EqubRoundMemberRow,
-} from "../../../../../packages/contracts/src/equb";
+} from "../../../../../../packages/contracts/src/equb";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import { formatMoney, formatStatus, styles } from "./workspace-shared";
+import { formatMoney, formatStatus, styles } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
-import { StatusIndicator } from "../common/status";
+import { StatusIndicator } from "../../common/status";
 
 export function CollectionRoundDetails({
   round,

@@ -14,7 +14,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
-import { Collection } from "./collection";
+import { Collection } from "./collection/collection";
 import { DrawTab } from "./draw/draw-tab";
 import { RaisedTabButton, RaisedTabPlaceholder } from "./raised-tab-icon";
 import { EqubOverview } from "./overview";
@@ -36,19 +36,20 @@ function EqubWorkspace() {
   const [activeTab, setActiveTab] = useState("overview");
   const tenantId = tenant?.id?.trim();
 
-  const { data, error, isLoading, isFetching, isRefetching, refetch } = useQuery({
-    queryKey: ["equb-workspace", tenantId],
-    queryFn: () => {
-      if (!tenantId) {
-        throw new Error(
-          "Select an Equb organization before loading its workspace.",
-        );
-      }
-      return loadEqubWorkspace(tenantId);
-    },
-    enabled: Boolean(tenantId),
-    retry: false,
-  });
+  const { data, error, isLoading, isFetching, isRefetching, refetch } =
+    useQuery({
+      queryKey: ["equb-workspace", tenantId],
+      queryFn: () => {
+        if (!tenantId) {
+          throw new Error(
+            "Select an Equb organization before loading its workspace.",
+          );
+        }
+        return loadEqubWorkspace(tenantId);
+      },
+      enabled: Boolean(tenantId),
+      retry: false,
+    });
 
   const routes: EqubTab[] = [
     {

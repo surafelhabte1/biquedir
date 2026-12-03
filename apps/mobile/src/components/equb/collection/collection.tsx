@@ -7,19 +7,19 @@ import type {
   EqubCollectionRounds,
   EqubCycle,
   EqubRoundGroup,
-} from "../../../../../packages/contracts/src/equb";
+} from "../../../../../../packages/contracts/src/equb";
 import { useQuery } from "@tanstack/react-query";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { router } from "expo-router";
-import { workspacePath } from "./workspace-data";
+import { workspacePath } from "../workspace-data";
 import {
   formatMoney,
   LoadingWorkspace,
   SectionTitle,
   styles,
   WorkspaceMessage,
-} from "./workspace-shared";
+} from "../workspace-shared";
 
 export function Collection({
   tenantId,

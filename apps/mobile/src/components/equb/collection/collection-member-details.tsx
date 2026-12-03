@@ -14,17 +14,17 @@ import type {
   EqubRoundGroup,
   EqubRoundMemberRow,
   EqubSavingRequest,
-} from "../../../../../packages/contracts/src/equb";
+} from "../../../../../../packages/contracts/src/equb";
 import Toast from "@/src/utils/toast";
 import { CollectionPaymentForm } from "./collection-payment-form";
 import { CollectionPenaltyForm } from "./collection-penalty-form";
-import { workspacePath } from "./workspace-data";
+import { workspacePath } from "../workspace-data";
 import {
   formatMoney,
   LoadingWorkspace,
   styles,
   WorkspaceMessage,
-} from "./workspace-shared";
+} from "./../workspace-shared";
 import { scale } from "react-native-size-matters";
 
 type EntryForm = "payment" | "penalty" | null;

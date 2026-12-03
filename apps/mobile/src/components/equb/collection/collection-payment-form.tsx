@@ -16,15 +16,15 @@ import { View } from "react-native";
 import {
   SavingPaymentMethods,
   paymentMethodNeedsReference,
-} from "../../../../../packages/validation/src/equb";
+} from "../../../../../../packages/validation/src/equb";
 import type {
   EqubCollectionCellDetail,
   EqubRoundMemberRow,
-} from "../../../../../packages/contracts/src/equb";
+} from "../../../../../../packages/contracts/src/equb";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
-import { workspacePath } from "./workspace-data";
-import { formatMoney } from "./workspace-shared";
+import { workspacePath } from "../workspace-data";
+import { formatMoney } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 

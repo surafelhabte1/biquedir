@@ -16,7 +16,7 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { formatLabel, type EventMembership } from "./events-support-model";
-import { DateField } from "../../equb/collection-payment-form";
+import { DateField } from "../../equb/collection/collection-payment-form";
 
 type ReportEventValues = {
   membershipId: string;

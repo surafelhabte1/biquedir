@@ -11,10 +11,10 @@ import { Text } from "@/src/components/ui/text";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import type { EqubRoundMemberRow } from "../../../../../packages/contracts/src/equb";
+import type { EqubRoundMemberRow } from "../../../../../../packages/contracts/src/equb";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
-import { workspacePath } from "./workspace-data";
+import { workspacePath } from "../workspace-data";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 
