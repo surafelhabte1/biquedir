@@ -1,6 +1,7 @@
 import type { EqubCycleOverview } from "../../../../../packages/contracts/src/equb/index";
 import { Button, SectionCard } from "../../components/ui";
 import { money } from "../../components/ui/format";
+import { useT } from "../../i18n/client";
 
 const roundStatuses = [
   { key: "awaitingSignature", label: "Awaiting", color: "#a76a00" },
@@ -36,6 +37,7 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
   canStartCollecting?: boolean;
   startPending?: boolean;
 }) {
+  const t = useT();
   const { cycle, participants, contributions, roundProgress } = overview;
   let start = 0;
   const segments = roundStatuses.map(({ key, color }) => {
@@ -63,19 +65,19 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
   ].filter(step => !step.done).slice(0, 4);
 
   const metrics = [
-    { label: "Collected", value: money(contributions.collectedAmount, contributions.currency), hint: `of ${money(contributions.expectedAmount, contributions.currency)} expected`, tone: "green", hero: true },
-    { label: "Members", value: participants.people.toLocaleString(), hint: `${participants.positions.toLocaleString()} active positions`, tone: "blue" },
-    { label: "Outstanding contributions", value: money(contributions.outstandingAmount, contributions.currency), hint: `${contributions.missedCount.toLocaleString()} overdue`, tone: "amber" },
-    { label: "Paid out", value: money(overview.payouts.fulfilledAmount, overview.payouts.currency), hint: "to winners so far", tone: "blue" },
-    { label: "Total income", value: money(overview.income.amount, overview.income.currency), hint: `${overview.income.count.toLocaleString()} recorded`, tone: "blue" },
-    { label: "Total expense", value: money(overview.expenses.amount, overview.expenses.currency), hint: `${overview.expenses.count.toLocaleString()} recorded`, tone: "amber" },
-    { label: "Net revenue", value: money(netIncome, overview.income.currency), hint: "Total income less total expense", tone: netIncomeTone },
+    { label: "Collected", value: money(contributions.collectedAmount, contributions.currency), hint: t("of {amount} expected", { amount: money(contributions.expectedAmount, contributions.currency) }), tone: "green", hero: true },
+    { label: "Members", value: participants.people.toLocaleString(), hint: t("{count} active positions", { count: participants.positions.toLocaleString() }), tone: "blue" },
+    { label: "Outstanding contributions", value: money(contributions.outstandingAmount, contributions.currency), hint: t("{count} overdue", { count: contributions.missedCount.toLocaleString() }), tone: "amber" },
+    { label: "Paid out", value: money(overview.payouts.fulfilledAmount, overview.payouts.currency), hint: t("to winners so far"), tone: "blue" },
+    { label: "Total income", value: money(overview.income.amount, overview.income.currency), hint: t("{count} recorded", { count: overview.income.count.toLocaleString() }), tone: "blue" },
+    { label: "Total expense", value: money(overview.expenses.amount, overview.expenses.currency), hint: t("{count} recorded", { count: overview.expenses.count.toLocaleString() }), tone: "amber" },
+    { label: "Net revenue", value: money(netIncome, overview.income.currency), hint: t("Total income less total expense"), tone: netIncomeTone },
   ] as { label: string; value: string; hint: string; tone: string; hero?: boolean }[];
 
   return <div className="ui-workflow equb-live-overview edir-live-dashboard">
-    <section className="member-dashboard-metrics edir-dashboard-metrics equb-overview-metrics" aria-label="EQUB summary">
+    <section className="member-dashboard-metrics edir-dashboard-metrics equb-overview-metrics" aria-label={t("EQUB summary")}>
       {metrics.map(metric => <article className={`member-dashboard-metric member-dashboard-metric--${metric.tone}${metric.hero ? " equb-overview-metric--hero" : ""}`} key={metric.label}>
-        <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.hint}</small>
+        <span>{t(metric.label)}</span><strong>{metric.value}</strong><small>{metric.hint}</small>
       </article>)}
     </section>
 
@@ -83,11 +85,11 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
       <SectionCard title="Round progress">
         <div className="equb-round-progress">
           <div className="equb-round-chart" aria-hidden="true" style={{ background: chartBackground }}>
-            <div className="equb-round-chart-center"><strong>{roundProgress.total}</strong><span>rounds</span></div>
+            <div className="equb-round-chart-center"><strong>{roundProgress.total}</strong><span>{t("rounds")}</span></div>
           </div>
-          <ul className="equb-round-legend" aria-label="Round counts">
+          <ul className="equb-round-legend" aria-label={t("Round counts")}>
             {roundStatuses.map(({ key, label, color }) => <li key={key}>
-              <span className="equb-round-legend-label"><i aria-hidden="true" style={{ background: color }} />{label}</span>
+              <span className="equb-round-legend-label"><i aria-hidden="true" style={{ background: color }} />{t(label)}</span>
               <span className="equb-round-legend-value">
                 <strong>{roundProgress[key]}</strong>
                 {roundProgress.total ? <em>{Math.round(roundProgress[key] / roundProgress.total * 100)}%</em> : null}
@@ -98,16 +100,16 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
       </SectionCard>
 
       <SectionCard title="Next steps" actions={canStartCollecting && onStartCollecting
-        ? <Button variant="primary" disabled={startPending} onClick={onStartCollecting}>{startPending ? "Starting…" : "Next step"}</Button>
+        ? <Button variant="primary" disabled={startPending} onClick={onStartCollecting}>{startPending ? t("Starting…") : t("Next step")}</Button>
         : undefined}>
         {flowSteps.length ? <ol className="equb-next-steps">
           {flowSteps.map((step, index) => <li className={index === 0 ? "is-next" : "is-upcoming"} key={step.label}>
             <a href={step.href}>
-              <span>{step.label}</span>
-              <span className="equb-next-step-state">{index === 0 ? "Next" : "Upcoming"}</span>
+              <span>{t(step.label)}</span>
+              <span className="equb-next-step-state">{index === 0 ? t("Next") : t("Upcoming")}</span>
             </a>
           </li>)}
-        </ol> : <p className="ui-muted equb-next-steps-complete">All steps are complete.</p>}
+        </ol> : <p className="ui-muted equb-next-steps-complete">{t("All steps are complete.")}</p>}
       </SectionCard>
     </div>
 

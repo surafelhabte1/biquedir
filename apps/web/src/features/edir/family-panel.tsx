@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Button,
@@ -11,6 +11,7 @@ import {
   DataTable,
   StatusBadge,
   Pagination,
+  Dialog,
 } from "../../components/ui";
 import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
@@ -53,7 +54,7 @@ export function FamilyPanel({
   focusRequestId?: string;
   onBusyChange: (busy: boolean) => void;
   onFamilyCountChange: (count: number) => void;
-}) {
+}) { const t = useT();
   const [mode, setMode] = useState<"list" | "batch" | "create" | "detail" | "end">("list");
   const [page, setPage] = useState<EdirContracts.FamilyPage | null>(null),
     [detail, setDetail] = useState<EdirContracts.FamilyDetail | null>(null);
@@ -63,6 +64,10 @@ export function FamilyPanel({
   const [drafts, setDrafts] = useState<FamilyDraft[]>([]);
   const [customSupportTypes, setCustomSupportTypes] = useState<CustomSupportType[]>([]);
   const [headLifeStatus, setHeadLifeStatus] = useState(membership.headLifeStatus);
+  const [successorRelationship, setSuccessorRelationship] = useState<EdirContracts.FamilyRelationship | null>(null);
+  const [phoneUpdateTarget, setPhoneUpdateTarget] = useState<EdirContracts.FamilyPage["successionHistory"][number] | null>(null);
+  const [successorPhone, setSuccessorPhone] = useState("");
+  const [successorError, setSuccessorError] = useState("");
   const [familyTablePage, setFamilyTablePage] = useState(1);
   const [familyPageSize, setFamilyPageSize] = useState(10);
   const [relationshipType, setRelationshipType] = useState("SPOUSE");
@@ -95,9 +100,9 @@ export function FamilyPanel({
   const relationshipLabel = (type: string) => {
     if (type.startsWith("CUSTOM_SUPPORT:")) {
       const custom = customSupportTypes.find((item) => item.id === type.slice("CUSTOM_SUPPORT:".length));
-      return custom?.name ?? "Custom relationship";
+      return custom?.name ?? t("Custom relationship");
     }
-    return label(type);
+    return t(label(type));
   };
   useEffect(() => {
     let current = true;
@@ -130,7 +135,7 @@ export function FamilyPanel({
         else setError(requestResult.message);
       })
       .catch(() => {
-        if (current) setError("Family records are unavailable. Please retry.");
+        if (current) setError(t("Family records are unavailable. Please retry."));
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -164,7 +169,7 @@ export function FamilyPanel({
     return Object.keys(invalid).length ? null : new FormData(e.currentTarget);
   }
   async function run(
-    operation: "familyDetail" | "familyCreate" | "familyStatus" | "householdHeadStatus" | "familyEnd" | "familyRequestDecision",
+    operation: "familyDetail" | "familyCreate" | "familyStatus" | "householdHeadStatus" | "householdHeadSuccession" | "householdSuccessorPhone" | "familyEnd" | "familyRequestDecision",
     relationshipId?: string,
     body?: unknown,
     detailMode: "detail" | "end" = "detail",
@@ -173,6 +178,14 @@ export function FamilyPanel({
     if (operation === "familyStatus" || operation === "householdHeadStatus") {
       const parsed = EdirValidation.FamilyStatus.safeParse(body);
       if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
+      body = parsed.data;
+    } else if (operation === "householdHeadSuccession") {
+      const parsed = EdirValidation.FamilyHeadSuccession.safeParse(body);
+      if (!parsed.success) { setError(validationMessage(parsed.error.issues)); return; }
+      body = parsed.data;
+    } else if (operation === "householdSuccessorPhone") {
+      const parsed = EdirValidation.FamilySuccessorPhone.safeParse(body);
+      if (!parsed.success) { setSuccessorError(validationMessage(parsed.error.issues)); return; }
       body = parsed.data;
     } else if (operation === "familyRequestDecision") {
       const parsed = EdirValidation.FamilyRelationshipRequestDecision.safeParse(body);
@@ -191,7 +204,8 @@ export function FamilyPanel({
         { membershipId: membership.membershipId, ...(operation === "familyRequestDecision" ? { requestId: relationshipId } : { relationshipId }), body },
       );
       if (!result.ok) {
-        setError(result.message);
+        if (operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") setSuccessorError(result.message);
+        else setError(result.message);
         return;
       }
       if (operation === "familyDetail") {
@@ -201,20 +215,33 @@ export function FamilyPanel({
         const status = (body as { status: string }).status;
         if (operation === "householdHeadStatus") setHeadLifeStatus(status as "ALIVE" | "DECEASED");
         setSuccess(operation === "householdHeadStatus"
-          ? `Head of the household marked ${status.toLowerCase()}.`
-          : `Family member marked ${status.toLowerCase()}.`);
+          ? t("Head of the household marked {status}.", { status: status.toLowerCase() })
+          : t("Family member marked {status}.", { status: status.toLowerCase() }));
+        setRevision((value) => value + 1);
+      } else if (operation === "householdHeadSuccession") {
+        setHeadLifeStatus("ALIVE");
+        setSuccess(t("Household successor assigned. The existing membership and its history remain in place."));
+        setSuccessorRelationship(null);
+        setSuccessorPhone("");
+        setSuccessorError("");
+        setRevision((value) => value + 1);
+      } else if (operation === "householdSuccessorPhone") {
+        setSuccess(t("Successor phone number updated."));
+        setPhoneUpdateTarget(null);
+        setSuccessorPhone("");
+        setSuccessorError("");
         setRevision((value) => value + 1);
       } else if (operation === "familyRequestDecision") {
         const decision = (body as { decision: "APPROVED" | "REJECTED" }).decision;
-        setSuccess(decision === "APPROVED" ? "Family request approved and added to the member's register." : "Family request rejected.");
+        setSuccess(decision === "APPROVED" ? t("Family request approved and added to the member's register.") : t("Family request rejected."));
         setRevision((value) => value + 1);
       } else {
         setSuccess(
           operation === "familyEnd"
-            ? "Relationship removed from the current register. Its history is preserved."
+            ? t("Relationship removed from the current register. Its history is preserved.")
             : continuing
-              ? "Relationship continued in a new period. The previous record remains in history."
-              : "Relationship recorded.",
+              ? t("Relationship continued in a new period. The previous record remains in history.")
+              : t("Relationship recorded."),
         );
         setCursor(undefined);
         setRevision((value) => value + 1);
@@ -225,7 +252,8 @@ export function FamilyPanel({
         setFamilyTablePage(1);
       }
     } catch {
-      setError("We couldn't complete this action. Please retry.");
+      if (operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") setSuccessorError(t("We couldn't complete this action. Please retry."));
+      else setError(t("We couldn't complete this action. Please retry."));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -233,7 +261,7 @@ export function FamilyPanel({
     }
   }
   const relationships = page?.relationships ?? [];
-  const headOfHousehold: EdirContracts.FamilyRelationship & { isHeadOfHousehold: boolean } = {
+  const headOfHousehold: EdirContracts.FamilyRelationship & { isHeadOfHousehold: boolean; isHistoricalHouseholdHead: boolean } = {
     relationshipId: "head-of-household",
     membershipId: membership.membershipId,
     relatedUserId: membership.userId,
@@ -242,12 +270,31 @@ export function FamilyPanel({
     effectiveTo: null,
     status: "ACTIVE",
     lifeStatus: headLifeStatus,
-    person: membership.person,
+    person: page?.currentHead.person ?? membership.person,
     isHeadOfHousehold: true,
+    isHistoricalHouseholdHead: false,
   };
+  const historicalHeads = (page?.successionHistory ?? []).map((entry) => ({
+    relationshipId: `historical-head-${entry.successionId}`,
+    membershipId: membership.membershipId,
+    relatedUserId: entry.previousHeadUserId,
+    relationshipType: "HEAD_OF_HOUSEHOLD",
+    effectiveFrom: page?.successionHistory.find((prior) => prior.successorUserId === entry.previousHeadUserId)?.effectiveAt.slice(0, 10) ?? membership.joinDate,
+    effectiveTo: entry.effectiveAt.slice(0, 10),
+    status: "ENDED",
+    lifeStatus: "DECEASED" as const,
+    person: {
+      givenName: entry.previousHeadName,
+      fatherName: "",
+      grandfatherName: "",
+      phone: entry.previousPhone,
+    },
+    isHeadOfHousehold: false,
+    isHistoricalHouseholdHead: true,
+  }));
   const displayRelationships = cursor
-    ? relationships.map((relationship) => ({ ...relationship, isHeadOfHousehold: false }))
-    : [headOfHousehold, ...relationships.map((relationship) => ({ ...relationship, isHeadOfHousehold: false }))];
+    ? relationships.map((relationship) => ({ ...relationship, isHeadOfHousehold: false, isHistoricalHouseholdHead: false }))
+    : [headOfHousehold, ...historicalHeads, ...relationships.map((relationship) => ({ ...relationship, isHeadOfHousehold: false, isHistoricalHouseholdHead: false }))];
   const visibleRelationships = displayRelationships.slice(
     (familyTablePage - 1) * familyPageSize,
     familyTablePage * familyPageSize,
@@ -304,14 +351,14 @@ export function FamilyPanel({
         setRevision((value) => value + 1);
         setCursor(undefined);
         setFamilyTablePage(1);
-        setSuccess(`${completed.size} family relationship${completed.size === 1 ? "" : "s"} recorded.`);
+        setSuccess(t(completed.size === 1 ? "{count} family relationship recorded." : "{count} family relationships recorded.", { count: completed.size }));
       }
       if (failures === 0) {
         setMode("list");
         setDrafts([]);
       }
     } catch {
-      setError("We couldn't save the family relationships. Retry the rows that remain in the form.");
+      setError(t("We couldn't save the family relationships. Retry the rows that remain in the form."));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -324,8 +371,8 @@ export function FamilyPanel({
     return day.toISOString().slice(0, 10);
   }
   return (
-    <section className="ui-family-panel" aria-label="Family">
-      <h3>Family / Related persons</h3>
+    <section className="ui-family-panel" aria-label={t("Family")}>
+      <h3>{t("Family / Related persons")}</h3>
       {error && <Notice tone="error">{error}</Notice>}
       {success && (
         <Notice tone="success" onDismiss={() => setSuccess("")}>
@@ -335,19 +382,19 @@ export function FamilyPanel({
       {(mode === "list" || mode === "batch") && (
         <>
           {requests?.requests.some((request) => request.status === "PENDING") && (
-            <section className="ui-family-requests" aria-label="Member family requests">
-              <h4>Member-submitted requests</h4>
-              <DataTable caption="Pending family relationship requests">
-                <thead><tr><th>Name</th><th>Relationship</th><th>Effective from</th><th>Submitted</th><th>Review</th></tr></thead>
+            <section className="ui-family-requests" aria-label={t("Member family requests")}>
+              <h4>{t("Member-submitted requests")}</h4>
+              <DataTable caption={t("Pending family relationship requests")}>
+                <thead><tr><th>{t("Name")}</th><th>{t("Relationship")}</th><th>{t("Effective from")}</th><th>{t("Submitted")}</th><th>{t("Review")}</th></tr></thead>
                 <tbody>{requests.requests.filter((request) => request.status === "PENDING").map((request) => (
                   <tr key={request.requestId} data-family-request-id={request.requestId} className={request.requestId === focusRequestId ? "ui-family-request-focused" : undefined}>
                     <td>{request.relatedPersonName}</td>
                     <td>{relationshipLabel(request.relationshipType)}</td>
-                    <td>{formatDate(request.effectiveFrom)}</td>
-                    <td>{formatDate(request.submittedAt)}</td>
+                    <td>{formatDate(request.effectiveFrom, t.locale)}</td>
+                    <td>{formatDate(request.submittedAt, t.locale)}</td>
                     <td><div className="ui-actions">
-                      {actions.manageFamily && actions.createPerson && <Button type="button" disabled={busy} onClick={() => void run("familyRequestDecision", request.requestId, { decision: "APPROVED" })}>Approve</Button>}
-                      {actions.manageFamily && <Button type="button" variant="ghost" disabled={busy} onClick={() => void run("familyRequestDecision", request.requestId, { decision: "REJECTED" })}>Reject</Button>}
+                      {actions.manageFamily && actions.createPerson && <Button type="button" disabled={busy} onClick={() => void run("familyRequestDecision", request.requestId, { decision: "APPROVED" })}>{t("Approve")}</Button>}
+                      {actions.manageFamily && <Button type="button" variant="ghost" disabled={busy} onClick={() => void run("familyRequestDecision", request.requestId, { decision: "REJECTED" })}>{t("Reject")}</Button>}
                     </div></td>
                   </tr>
                 ))}</tbody>
@@ -376,110 +423,142 @@ export function FamilyPanel({
             )}
           {mode === "batch" && (
             <form className="ui-family-entry" noValidate onSubmit={saveDrafts}>
-              <DataTable caption="New family relationships">
-                <thead><tr><th>Name</th><th>Relationship</th><th>Effective from</th></tr></thead>
+              <DataTable caption={t("New family relationships")}>
+                <thead><tr><th>{t("Name")}</th><th>{t("Relationship")}</th><th>{t("Effective from")}</th></tr></thead>
                 <tbody>
                   {drafts.map((draft, index) => (
                     <tr key={draft.key}>
-                      <td data-label="Person">
+                      <td data-label={t("Person")}>
                         <div className="ui-field">
                           <Input
-                            aria-label="Family member name"
+                            aria-label={t("Family member name")}
                             aria-invalid={Boolean(draft.error)}
                             value={draft.name}
                             onChange={(event) => {
                               const name = event.target.value;
                               updateDraft(draft.key, { name, error: "" });
                             }}
-                            placeholder="Enter a person's name"
+                            placeholder={t("Enter a person's name")}
                             maxLength={200}
                             disabled={busy}
                           />
                           {draft.error && <p className="ui-field-error" role="alert">{draft.error}</p>}
                         </div>
                       </td>
-                      <td data-label="Relationship">
-                        <Select aria-label={`Relationship type for row ${index + 1}`} value={draft.relationshipType} onChange={(event) => updateDraft(draft.key, { relationshipType: event.target.value })} disabled={busy}>
+                      <td data-label={t("Relationship")}>
+                        <Select aria-label={t("Relationship type for row {index}", { index: index + 1 })} value={draft.relationshipType} onChange={(event) => updateDraft(draft.key, { relationshipType: event.target.value })} disabled={busy}>
                           {Object.entries(types).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                           {customSupportTypes.map((item) => <option key={item.id} value={`CUSTOM_SUPPORT:${item.id}`}>{item.name}</option>)}
                         </Select>
                       </td>
-                      <td data-label="Effective from"><Input aria-label={`Effective date for row ${index + 1}`} type="date" required max={today} value={draft.effectiveFrom} onChange={(event) => updateDraft(draft.key, { effectiveFrom: event.target.value })} disabled={busy} /></td>
+                      <td data-label={t("Effective from")}><Input aria-label={t("Effective date for row {index}", { index: index + 1 })} type="date" required max={today} value={draft.effectiveFrom} onChange={(event) => updateDraft(draft.key, { effectiveFrom: event.target.value })} disabled={busy} /></td>
                     </tr>
                   ))}
                 </tbody>
               </DataTable>
               <div className="ui-family-entry-add">
                 <Button type="button" variant="secondary" disabled={busy} onClick={() => setDrafts((current) => [...current, newDraft()])}>
-                  <span aria-hidden="true">+</span> Add another family member
+                  <span aria-hidden="true">+</span> {t("Add another family member")}
                 </Button>
               </div>
               <div className="ui-dialog-footer">
-                <Button type="button" variant="ghost" disabled={busy} onClick={() => { setDrafts([]); setMode("list"); }}>Cancel</Button>
-                <Button type="submit" disabled={busy || !drafts.length}>{busy ? "Saving..." : drafts.length === 1 ? "Save relationship" : "Save relationships"}</Button>
+                <Button type="button" variant="ghost" disabled={busy} onClick={() => { setDrafts([]); setMode("list"); }}>{t("Cancel")}</Button>
+                <Button type="submit" disabled={busy || !drafts.length}>{busy ? t("Saving...") : drafts.length === 1 ? t("Save relationship") : t("Save relationships")}</Button>
               </div>
             </form>
           )}
           {!actions.readFamily ? (
             <Notice>
-              Family read access is required to view this register.
+              {t("Family read access is required to view this register.")}
             </Notice>
           ) : loading ? (
-            <LoadingState label="Loading family..." />
+            <LoadingState label={t("Loading family...")} />
           ) : page ? (
             <>
               {displayRelationships.length > 0 && (
                 <>
-                <DataTable caption="Family / related persons">
+                <DataTable caption={t("Family / related persons")}>
                   <thead>
                     <tr>
-                      <th>Related person</th>
-                      <th>Relationship</th>
-                      <th>Recorded period</th>
-                      <th>Status</th>
+                      <th>{t("Related person")}</th>
+                      <th>{t("Relationship")}</th>
+                      <th>{t("Recorded period")}</th>
+                      <th>{t("Status")}</th>
+                      {actions.manageFamily && <th>{t("Action")}</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {visibleRelationships.map((row) => (
                       <tr
                         key={row.relationshipId}
-                        className={row.isHeadOfHousehold ? undefined : "ui-family-row"}
-                        tabIndex={row.isHeadOfHousehold ? undefined : 0}
-                        role={row.isHeadOfHousehold ? undefined : "button"}
-                        aria-label={row.isHeadOfHousehold ? undefined : `View ${personName(row.person)} relationship details`}
-                        onClick={row.isHeadOfHousehold ? undefined : () => void run("familyDetail", row.relationshipId)}
+                        className={row.isHeadOfHousehold || row.isHistoricalHouseholdHead ? undefined : "ui-family-row"}
+                        tabIndex={row.isHeadOfHousehold || row.isHistoricalHouseholdHead ? undefined : 0}
+                        role={row.isHeadOfHousehold || row.isHistoricalHouseholdHead ? undefined : "button"}
+                        aria-label={row.isHeadOfHousehold || row.isHistoricalHouseholdHead ? undefined : `View ${personName(row.person)} relationship details`}
+                        onClick={row.isHeadOfHousehold || row.isHistoricalHouseholdHead ? undefined : () => void run("familyDetail", row.relationshipId)}
                         onKeyDown={(event) => {
-                          if (row.isHeadOfHousehold) return;
+                          if (row.isHeadOfHousehold || row.isHistoricalHouseholdHead) return;
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
                             void run("familyDetail", row.relationshipId);
                           }
                         }}
                       >
-                        <td data-label="Related person">{personName(row.person)}</td>
-                        <td data-label="Relationship">{relationshipLabel(row.relationshipType)}</td>
-                        <td data-label="Recorded period">{formatDate(row.effectiveFrom)}<span className="ui-family-date-end">{row.effectiveTo ? ` to ${formatDate(row.effectiveTo)}` : " to present"}</span></td>
-                        <td data-label="Status" onClick={(event) => event.stopPropagation()}>
+                        <td data-label={t("Related person")}>{personName(row.person)}</td>
+                        <td data-label={t("Relationship")}>{row.isHistoricalHouseholdHead ? t("Former head") : relationshipLabel(row.relationshipType)}</td>
+                        <td data-label={t("Recorded period")}>{formatDate(row.effectiveFrom, t.locale)}<span className="ui-family-date-end">{row.effectiveTo ? ` ${t("to {date}", { date: formatDate(row.effectiveTo, t.locale) })}` : ` ${t("to present")}`}</span></td>
+                        <td data-label={t("Status")} onClick={(event) => event.stopPropagation()}>
                           {actions.manageFamily && row.lifeStatus !== "DECEASED" && (row.isHeadOfHousehold || row.status !== "ENDED") ? (
                             <Select
-                              aria-label={`Life status for ${personName(row.person)}`}
+                              aria-label={t("Life status for {person}", { person: personName(row.person) })}
                               value={row.lifeStatus}
                               disabled={busy}
                               onClick={(event) => event.stopPropagation()}
                               onKeyDown={(event) => event.stopPropagation()}
                               onChange={(event) => void run(row.isHeadOfHousehold ? "householdHeadStatus" : "familyStatus", row.relationshipId, { status: event.target.value })}
                             >
-                              <option value="ALIVE">Alive</option>
-                              <option value="DECEASED">Deceased</option>
+                              <option value="ALIVE">{t("Alive")}</option>
+                              <option value="DECEASED">{t("Deceased")}</option>
                             </Select>
                           ) : (
                             <StatusBadge status={row.lifeStatus} />
                           )}
                         </td>
+                        {actions.manageFamily && (
+                          <td data-label={t("Action")} onClick={(event) => event.stopPropagation()}>
+                          {!row.isHeadOfHousehold && !row.isHistoricalHouseholdHead && headLifeStatus === "DECEASED" && row.status === "ACTIVE" && !row.effectiveTo && row.lifeStatus === "ALIVE" ? (
+                              <Button type="button" variant="secondary" disabled={busy || workspace.status !== "ACTIVE"} onClick={() => {
+                                setSuccess("");
+                                setError("");
+                                setSuccessorError("");
+                                setSuccessorRelationship(row);
+                                setSuccessorPhone("");
+                              }}>{t("Assign successor")}</Button>
+                            ) : row.isHistoricalHouseholdHead ? (
+                              <span aria-hidden="true">-</span>
+                            ) : row.isHeadOfHousehold && page?.successionHistory.length ? (
+                              <span>{t("Successor assigned")}</span>
+                            ) : <span aria-hidden="true">-</span>}
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
                 </DataTable>
+              {page.successionHistory.length > 0 && (
+                <section className="ui-family-requests" aria-label={t("Household head succession history")}>
+                  <h4>{t("Head of household history")}</h4>
+                  <DataTable caption={t("Household head succession history")}>
+                    <thead><tr><th>{t("Previous head")}</th><th>{t("Successor")}</th><th>{t("Successor phone")}</th><th>{t("Recorded")}</th>{actions.manageFamily && <th>{t("Action")}</th>}</tr></thead>
+                    <tbody>{page.successionHistory.map((entry) => (
+                      <tr key={entry.successionId}>
+                        <td>{entry.previousHeadName}</td><td>{entry.successorName}</td><td>{entry.successorPhone ?? "-"}</td><td>{formatDate(entry.recordedAt, t.locale)}</td>
+                        {actions.manageFamily && <td>{entry.successorUserId === page.currentHead.userId ? <Button type="button" variant="secondary" disabled={busy || workspace.status !== "ACTIVE"} onClick={() => { setSuccessorError(""); setSuccessorPhone(""); setPhoneUpdateTarget(entry); }}>{t("Add / update phone")}</Button> : <span aria-hidden="true">-</span>}</td>}
+                      </tr>
+                    ))}</tbody>
+                  </DataTable>
+                </section>
+              )}
                 <Pagination
                   currentPage={familyTablePage}
                   totalPages={Math.max(1, Math.ceil(displayRelationships.length / familyPageSize))}
@@ -525,6 +604,44 @@ export function FamilyPanel({
           )}
         </>
       )}
+      {successorRelationship && (
+        <Dialog title={t("Assign household successor")} description={`Assign ${personName(successorRelationship.person)} as the new head of this household.`} busy={busy} onClose={() => { setSuccessorRelationship(null); setSuccessorPhone(""); setSuccessorError(""); }}>
+          <form noValidate onSubmit={(event) => {
+            event.preventDefault();
+            const parsed = EdirValidation.FamilyHeadSuccession.safeParse({ relationshipId: successorRelationship.relationshipId, ...(successorPhone.trim() ? { phone: successorPhone } : {}) });
+            if (!parsed.success) { setSuccessorError(validationMessage(parsed.error.issues)); return; }
+            void run("householdHeadSuccession", undefined, parsed.data);
+          }}>
+            <Notice>{t("Enter a phone to use it for the household SMS and sign-in number. Leave it blank to keep the existing household number for both.")}</Notice>
+            {successorError && <Notice tone="error">{successorError}</Notice>}
+            <Field id="successor-phone" label={t("Successor phone number")}>
+              <Input id="successor-phone" type="tel" inputMode="tel" autoComplete="tel" value={successorPhone} onChange={(event) => setSuccessorPhone(event.target.value)} placeholder="09 or +251" disabled={busy} />
+            </Field>
+            <div className="ui-dialog-footer">
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setSuccessorRelationship(null); setSuccessorPhone(""); setSuccessorError(""); }}>{t("Cancel")}</Button>
+              <Button type="submit" disabled={busy}>{busy ? t("Assigning...") : t("Confirm successor")}</Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+      {phoneUpdateTarget && (
+        <Dialog title={t("Add successor phone number")} description={t("Set the phone used for {successorName}'s household SMS and sign-in.", { successorName: phoneUpdateTarget.successorName })} busy={busy} onClose={() => { if (!busy) { setPhoneUpdateTarget(null); setSuccessorPhone(""); setSuccessorError(""); } }}>
+          <form noValidate onSubmit={(event) => {
+            event.preventDefault();
+            const parsed = EdirValidation.FamilySuccessorPhone.safeParse({ phone: successorPhone });
+            if (!parsed.success) { setSuccessorError(validationMessage(parsed.error.issues)); return; }
+            void run("householdSuccessorPhone", undefined, parsed.data);
+          }}>
+            <Field id="successor-phone-update" label={t("Successor phone number")} required error={successorError}>
+              <Input id="successor-phone-update" type="tel" inputMode="tel" autoComplete="tel" value={successorPhone} onChange={(event) => { setSuccessorPhone(event.target.value); setSuccessorError(""); }} placeholder="09 or +251" disabled={busy} required />
+            </Field>
+            <div className="ui-dialog-footer">
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setPhoneUpdateTarget(null); setSuccessorPhone(""); setSuccessorError(""); }}>{t("Cancel")}</Button>
+              <Button type="submit" disabled={busy || !successorPhone.trim()}>{busy ? t("Saving...") : t("Save phone number")}</Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
       {mode === "create" && person && (
         <form
           noValidate
@@ -548,13 +665,13 @@ export function FamilyPanel({
         >
           {continuing && (
             <Notice>
-              This starts a new relationship period after the previous one ended. The earlier record stays in the history.
+              {t("This starts a new relationship period after the previous one ended. The earlier record stays in the history.")}
             </Notice>
           )}
           <p>
-            <strong>{personName(person)}</strong> is the related person.
+            {t("{name} is the related person.", { name: personName(person) })}
           </p>
-          <Field id="family-type" label="Relationship">
+          <Field id="family-type" label={t("Relationship")}>
             <Select name="relationshipType" value={relationshipType} onChange={(event) => setRelationshipType(event.target.value)} disabled={busy}>
               {Object.entries(types).map(([value, text]) => (
                 <option key={value} value={value}>
@@ -566,7 +683,7 @@ export function FamilyPanel({
           </Field>
           <Field required
             id="family-from"
-            label="Effective from"
+            label={t("Effective from")}
             error={errors["family-from"]}
           >
             <Input
@@ -589,7 +706,7 @@ export function FamilyPanel({
               Back to relationship
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Saving..." : continuing ? "Save extended period" : "Save relationship"}
+              {busy ? t("Saving...") : continuing ? t("Save extended period") : t("Save relationship")}
             </Button>
           </div>
         </form>
@@ -601,32 +718,32 @@ export function FamilyPanel({
           </h4>
           <dl className="ui-config-grid">
             <div>
-              <dt>Effective from</dt>
-              <dd>{formatDate(detail.effectiveFrom)}</dd>
+              <dt>{t("Effective from")}</dt>
+              <dd>{formatDate(detail.effectiveFrom, t.locale)}</dd>
             </div>
             <div>
-              <dt>Effective to</dt>
+              <dt>{t("Effective to")}</dt>
               <dd>
                 {detail.effectiveTo
-                  ? formatDate(detail.effectiveTo)
-                  : "Current"}
+                  ? formatDate(detail.effectiveTo, t.locale)
+                  : t("Current")}
               </dd>
             </div>
             <div>
-              <dt>Status</dt>
+              <dt>{t("Status")}</dt>
               <dd>
                 <StatusBadge status={detail.lifeStatus} />
               </dd>
             </div>
           </dl>
-          <h4>History</h4>
+          <h4>{t("History")}</h4>
           <ul>
             {detail.history.map((h, index) => (
               <li key={index}>
-                {h.status === "ACTIVE" ? "Established" : "Ended"}:{" "}
-                {formatDate(h.effectiveFrom)}
-                {h.effectiveTo && ` - ${formatDate(h.effectiveTo)}`}  -  Recorded{" "}
-                {formatDate(h.recordedAt)}
+                {h.status === "ACTIVE" ? t("Established") : t("Ended")}:{" "}
+                {formatDate(h.effectiveFrom, t.locale)}
+                {h.effectiveTo && ` - ${formatDate(h.effectiveTo, t.locale)}`}  -  Recorded{" "}
+                {formatDate(h.recordedAt, t.locale)}
               </li>
             ))}
           </ul>
@@ -647,11 +764,11 @@ export function FamilyPanel({
               }}
             >
               <p className="ui-help">
-                This removes the relationship from the current register while preserving its history. The end date includes that day.
+                {t("This removes the relationship from the current register while preserving its history. The end date includes that day.")}
               </p>
               <Field required
                 id="family-to"
-                label="Effective to"
+                label={t("Effective to")}
                 error={errors["family-to"]}
               >
                 <Input
@@ -673,14 +790,14 @@ export function FamilyPanel({
                   Back to relationship
                 </Button>
                 <Button type="submit" disabled={busy}>
-                  {busy ? "Removing..." : "Confirm removal"}
+                  {busy ? t("Removing...") : t("Confirm removal")}
                 </Button>
               </div>
             </form>
           ) : (
             <div className="ui-dialog-footer">
               <Button variant="ghost" disabled={busy} onClick={back}>
-                Back to family
+                {t("Back to family")}
               </Button>
               {actions.manageFamily && detail.status === "ENDED" && nextDate(detail.effectiveTo ?? detail.effectiveFrom) <= today && (
                 <Button

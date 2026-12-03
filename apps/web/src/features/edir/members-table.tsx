@@ -1,3 +1,5 @@
+"use client"; import { useT } from "../../i18n/client";
+
 import { DirectoryTable, StatusBadge } from "../../components/ui";
 import { personName } from "./workflow-state";
 import { formatDate } from "../../components/ui/format";
@@ -14,16 +16,16 @@ export function MembersTable({
 }: {
   members: EdirContracts.Membership[];
   onView: (member: EdirContracts.Membership) => void;
-}) {
+}) { const t = useT();
   return (
-    <DirectoryTable caption="Edir members">
+    <DirectoryTable caption={t("Edir members")}>
       <thead>
         <tr>
-          <th scope="col">Head of the household</th>
-          <th scope="col">Index</th>
-          <th scope="col">Role</th>
-          <th scope="col">Joining date</th>
-          <th scope="col">Status</th>
+          <th scope="col">{t("Head of the household")}</th>
+          <th scope="col">{t("Index")}</th>
+          <th scope="col">{t("Role")}</th>
+          <th scope="col">{t("Joining date")}</th>
+          <th scope="col">{t("Status")}</th>
         </tr>
       </thead>
       <tbody>
@@ -44,8 +46,8 @@ export function MembersTable({
           >
             <td>{personName(member.person)}</td>
             <td>{member.memberNumber}</td>
-            <td>{membershipRoleLabel[member.role]}</td>
-            <td>{formatDate(member.joinDate)}</td>
+            <td>{t(membershipRoleLabel[member.role])}</td>
+            <td>{formatDate(member.joinDate, t.locale)}</td>
             <td>
               <StatusBadge status={member.status} />
             </td>

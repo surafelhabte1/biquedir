@@ -116,11 +116,6 @@ export class EdirController {
   meetingAttendance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {
     return this.governance.recordAttendance(fromNodeHeaders(req.headers), tenant, workspace, meetingId, body);
   }
-  @Patch(":workspaceId/meetings/:meetingId/close")
-  @Header("Cache-Control", "no-store")
-  closeMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string) {
-    return this.governance.closeMeeting(fromNodeHeaders(req.headers), tenant, workspace, meetingId);
-  }
   @Get(":workspaceId/governance")
   @Header("Cache-Control", "no-store")
   governanceList(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
@@ -417,6 +412,32 @@ export class EdirController {
     @Body() body: unknown,
   ) {
     return this.members.updateHouseholdHeadLifeStatus(
+      fromNodeHeaders(req.headers), tenant, workspace, membership, body,
+    );
+  }
+  @Post(":workspaceId/memberships/:membershipId/household-head/successor")
+  @Header("Cache-Control", "no-store")
+  assignHouseholdHeadSuccessor(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Body() body: unknown,
+  ) {
+    return this.family.assignHouseholdHeadSuccessor(
+      fromNodeHeaders(req.headers), tenant, workspace, membership, body,
+    );
+  }
+  @Patch(":workspaceId/memberships/:membershipId/household-head/successor/phone")
+  @Header("Cache-Control", "no-store")
+  updateHouseholdSuccessorPhone(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @Body() body: unknown,
+  ) {
+    return this.family.updateHouseholdSuccessorPhone(
       fromNodeHeaders(req.headers), tenant, workspace, membership, body,
     );
   }

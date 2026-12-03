@@ -1,3 +1,4 @@
+import { T } from "../../../../../i18n/t";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccessDenied, ContextLanding, ServiceUnavailable } from "../../../../../features/workspace/context-view";
@@ -41,6 +42,6 @@ export default async function EdirAmountSettingsPage({ params, searchParams }: {
     else schedule = (await contributionsResponse.json() as { schedule?: typeof schedule }).schedule ?? null;
   }
   return <ContextLanding title="EDIR" tenantName={context.value.workspaceName ?? context.value.tenantName} tenantId={tenantId} workspaceId={workspaceId ?? undefined} audience={context.value.audience} tenantRole={context.value.role} membershipRole={context.value.membershipRole} pageTitle="Amount settings">
-    {workspaceId ? <><EdirContributionScheduleSettings tenantId={tenantId} workspaceId={workspaceId} initial={schedule} loadError={scheduleLoadError} />{loadError ? <p className="ui-muted" role="alert">We couldn't load EDIR amount settings. Refresh and try again.</p> : <EdirFinancialAmountSettings tenantId={tenantId} workspaceId={workspaceId} initial={initial} />}</> : <p className="ui-muted">Select an EDIR workspace to configure its amounts.</p>}
+    {workspaceId ? <><EdirContributionScheduleSettings tenantId={tenantId} workspaceId={workspaceId} initial={schedule} loadError={scheduleLoadError} />{loadError ? <p className="ui-muted" role="alert"><T text="We couldn't load EDIR amount settings. Refresh and try again." /></p> : <EdirFinancialAmountSettings tenantId={tenantId} workspaceId={workspaceId} initial={initial} />}</> : <p className="ui-muted"><T text="Select an EDIR workspace to configure its amounts." /></p>}
   </ContextLanding>;
 }

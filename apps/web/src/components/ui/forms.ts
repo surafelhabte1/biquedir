@@ -1,3 +1,5 @@
+import { translateClientMessage as tm } from "../../i18n/client-message.ts";
+
 export type ValidationIssue = {
   path: readonly PropertyKey[];
   message: string;
@@ -11,13 +13,13 @@ export function validationFieldErrors(
   for (const issue of issues) {
     const path = issue.path.map(String).join(".");
     const field = fields[path] ?? fields[String(issue.path[0])];
-    if (field && !errors[field]) errors[field] = issue.message;
+    if (field && !errors[field]) errors[field] = tm(issue.message);
   }
   return errors;
 }
 
 export function validationMessage(issues: readonly ValidationIssue[]): string {
-  return issues[0]?.message ?? "Check the required fields and try again.";
+  return tm(issues[0]?.message ?? "Check the required fields and try again.");
 }
 
 export function formErrors(form: HTMLFormElement): Record<string, string> {

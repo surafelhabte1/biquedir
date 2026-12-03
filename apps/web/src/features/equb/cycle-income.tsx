@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { EqubCycle, EqubIncomeResponse, RecordIncomeInput } from "../../../../../packages/contracts/src/equb/index";
@@ -17,17 +17,13 @@ import {
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 function money(amount: string | number, currency: string) {
   return new Intl.NumberFormat("en-ET", { style: "currency", currency: currency || "ETB" }).format(Number(amount) || 0);
 }
-function formatDate(dateString?: string | null) {
-  if (!dateString) return "-";
-  try {
-    return new Intl.DateTimeFormat("en-ET", { dateStyle: "medium" }).format(new Date(dateString));
-  } catch {
-    return dateString;
-  }
+function formatDate(dateString?: string | null, locale: "en" | "am" = "en") {
+  return formatEthiopian(dateString, locale);
 }
 
 const INCOME_CATEGORIES = [
@@ -58,7 +54,7 @@ interface CycleIncomeProps {
   canManage?: boolean;
 }
 
-export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: CycleIncomeProps) {
+export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: CycleIncomeProps) { const t = useT();
   const [data, setData] = useState<EqubIncomeResponse | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -78,7 +74,7 @@ export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: 
     try {
       setData(await equbRequest<EqubIncomeResponse>(base));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load income");
+      setError(err instanceof Error ? err.message : t("Failed to load income"));
     } finally {
       setLoading(false);
     }
@@ -104,22 +100,22 @@ export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: 
   const filterConfigs: DirectorySelectFilter[] = [
     {
       id: "category",
-      label: "Category",
+      label: t("Category"),
       value: categoryFilter,
       onChange: (val) => { setCategoryFilter(val); setCurrentPage(1); },
       options: INCOME_CATEGORIES.map((c) => ({ value: c, label: c })),
       allValue: "ALL",
-      allLabel: "All Categories",
+      allLabel: t("All Categories"),
       includeAllOption: true,
     },
   ];
 
   return (
     <div className="ui-stack" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-      {error && <Notice tone="error">{error} <Button variant="ghost" onClick={() => void loadIncome()}>Try again</Button></Notice>}
+      {error && <Notice tone="error">{error} <Button variant="ghost" onClick={() => void loadIncome()}>{t("Try again")}</Button></Notice>}
       {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
 
-      <SectionCard title="Income">
+      <SectionCard title={t("Income")}>
         <div style={{ marginBottom: "1.25rem" }}>
           <DirectoryToolbar
             search={search}
@@ -130,23 +126,23 @@ export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: 
             idPrefix="income-toolbar"
             action={<>
               {data?.summary && <div className="equb-financial-total">
-                <span className="ui-muted">Total income</span>
+                <span className="ui-muted">{t("Total income")}</span>
                 <strong>{money(data.summary.totalAmount, currency)}</strong>
               </div>}
-              {canManage && <Button type="button" onClick={() => setShowRecordModal(true)}>Record income</Button>}
+              {canManage && <Button type="button" onClick={() => setShowRecordModal(true)}>{t("Record income")}</Button>}
             </>}
           />
         </div>
 
         {loading ? (
-          <LoadingState label="Loading income..." />
+          <LoadingState label={t("Loading income...")} />
         ) : filtered.length === 0 ? (
-          <EmptyState title="No income found">
-            {data?.income.length === 0 ? "No income has been recorded for this cycle yet." : "No income matches the current search or filter."}
+          <EmptyState title={t("No income found")}>
+            {data?.income.length === 0 ? t("No income has been recorded for this cycle yet.") : t("No income matches the current search or filter.")}
           </EmptyState>
         ) : (
           <DirectoryTable
-            caption="Income"
+            caption={t("Income")}
             pagination={{
               currentPage: safePage,
               totalPages,
@@ -158,12 +154,12 @@ export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: 
           >
             <thead>
               <tr>
-                <th>Income / Category</th>
-                <th>Source</th>
-                <th>Reason</th>
-                <th>Amount</th>
-                <th>Date</th>
-                <th>Recorded by</th>
+                <th>{t("Income / Category")}</th>
+                <th>{t("Source")}</th>
+                <th>{t("Reason")}</th>
+                <th>{t("Amount")}</th>
+                <th>{t("Date")}</th>
+                <th>{t("Recorded by")}</th>
               </tr>
             </thead>
             <tbody>
@@ -178,11 +174,11 @@ export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: 
                     </div>
                   </td>
                   <td>
-                    <span style={{ fontSize: "0.8125rem" }}>{sourceLabel(item.source)}</span>
+                    <span style={{ fontSize: "0.8125rem" }}>{t(sourceLabel(item.source))}</span>
                   </td>
                   <td><span style={{ fontSize: "0.875rem" }}>{item.description || "-"}</span></td>
                   <td style={{ whiteSpace: "nowrap", fontWeight: 600 }}>{money(item.amount, item.currency || currency)}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>{formatDate(item.receivedAt || item.createdAt)}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{formatDate(item.receivedAt || item.createdAt, t.locale)}</td>
                   <td><span style={{ fontSize: "0.875rem" }}>{item.recordedByName}</span></td>
                 </tr>
               ))}
@@ -196,7 +192,7 @@ export function CycleIncome({ tenantId, workspaceId, cycle, canManage = true }: 
           cycle={cycle}
           baseEndpoint={base}
           onClose={() => setShowRecordModal(false)}
-          onSuccess={(res) => { setShowRecordModal(false); setData(res); setSuccess("Income recorded successfully."); }}
+          onSuccess={(res) => { setShowRecordModal(false); setData(res); setSuccess(t("Income recorded successfully.")); }}
         />
       )}
     </div>
@@ -213,7 +209,7 @@ function RecordIncomeDialog({
   baseEndpoint: string;
   onClose: () => void;
   onSuccess: (res: EqubIncomeResponse) => void;
-}) {
+}) { const t = useT();
   const [incomeName, setIncomeName] = useState("");
   const [category, setCategory] = useState(INCOME_CATEGORIES[1]);
   const [amount, setAmount] = useState("");
@@ -237,21 +233,21 @@ function RecordIncomeDialog({
     try {
       onSuccess(await equbRequest<EqubIncomeResponse>(baseEndpoint, payload, "POST"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to record income");
+      setError(err instanceof Error ? err.message : t("Failed to record income"));
     } finally {
       setPending(false);
     }
   };
 
   return (
-    <Dialog title="Record income" onClose={onClose}>
+    <Dialog title={t("Record income")} onClose={onClose}>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
         {error && <Notice tone="error">{error}</Notice>}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-          <Field id="income-name" label="Income name">
+          <Field id="income-name" label={t("Income name")}>
             <Input id="income-name" value={incomeName} onChange={(e) => setIncomeName(e.target.value)} placeholder="e.g. Late payment penalty" required />
           </Field>
-          <Field id="income-category" label="Category">
+          <Field id="income-category" label={t("Category")}>
             <Select id="income-category" value={category} onChange={(e) => setCategory(e.target.value)}>
               {RECORDABLE_INCOME_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
@@ -261,16 +257,16 @@ function RecordIncomeDialog({
           <Field id="income-amount" label={`Amount (${cycle.snapshot?.rules?.currency || "ETB"})`}>
             <Input id="income-amount" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required />
           </Field>
-          <Field id="income-date" label="Date received">
+          <Field id="income-date" label={t("Date received")}>
             <Input id="income-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </Field>
         </div>
-        <Field id="income-description" label="Description" optional>
-          <Input id="income-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Details or reference..." />
+        <Field id="income-description" label={t("Description")} optional>
+          <Input id="income-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("Details or reference...")} />
         </Field>
         <div className="ui-dialog-footer" style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={pending}>{pending ? "Saving..." : "Record income"}</Button>
+          <Button type="button" variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
+          <Button type="submit" disabled={pending}>{pending ? t("Saving...") : t("Record income")}</Button>
         </div>
       </form>
     </Dialog>

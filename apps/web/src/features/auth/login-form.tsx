@@ -4,8 +4,10 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "../../lib/auth/client";
 import { Button, Field, Input, Notice, PasswordInput } from "../../components/ui";
 import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace.js";
+import { useT } from "../../i18n/client";
 
 export function LoginForm() {
+  const t = useT();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [identifier, setIdentifier] = useState("");
@@ -35,7 +37,7 @@ export function LoginForm() {
         ? await authClient.signIn.email({ email: loginIdentifier, password })
         : await authClient.signIn.username({ username: loginIdentifier, password });
       if (result.error) {
-        let message = "Unable to sign in. Check your email or phone number and password, then try again.";
+        let message = t("Unable to sign in. Check your email or phone number and password, then try again.");
         if (!loginIdentifier.includes("@")) {
           try {
             const statusResponse = await fetch("/api/registration-requests/login-status", {
@@ -46,7 +48,7 @@ export function LoginForm() {
             });
             const status = await statusResponse.json().catch(() => null) as { pending?: boolean } | null;
             if (statusResponse.ok && status?.pending) {
-              message = "Your registration is awaiting platform approval. You can sign in after it has been approved.";
+              message = t("Your registration is awaiting platform approval. You can sign in after it has been approved.");
             }
           } catch {
             // Preserve the regular sign-in error when the status check is unavailable.
@@ -58,13 +60,13 @@ export function LoginForm() {
         return;
       }
     } catch {
-      setError("Unable to sign in. Please try again.");
+      setError(t("Unable to sign in. Please try again."));
     }
     setPending(false);
   }
   return (
     <form onSubmit={submit} aria-busy={pending}>
-      <Field required id="identifier" label="Email or phone number" error={showPhoneFormatError ? "Enter 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits." : undefined}><Input
+      <Field required id="identifier" label={t("Email or phone number")} error={showPhoneFormatError ? t("Enter 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits.") : undefined}><Input
         id="identifier"
         name="identifier"
         type="text"
@@ -75,7 +77,7 @@ export function LoginForm() {
         onChange={(event) => { setIdentifier(event.target.value); setError(""); }}
         onBlur={() => setIdentifierTouched(true)}
       /></Field>
-      <Field id="password" label="Password"><PasswordInput
+      <Field id="password" label={t("Password")}><PasswordInput
         id="password"
         name="password"
         autoComplete="current-password"
@@ -84,7 +86,7 @@ export function LoginForm() {
       /></Field>
       {error && <Notice tone="error">{error}</Notice>}
       <Button type="submit" disabled={pending}>
-        {pending ? "Signing in..." : "Sign in"}
+        {pending ? t("Signing in...") : t("Sign in")}
       </Button>
     </form>
   );

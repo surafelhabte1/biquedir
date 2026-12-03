@@ -17,6 +17,9 @@ import { EqubPayoutController } from "./equb/payout/payout.controller.js";
 import { MemberResolveController } from "./platform/members/member-resolve.controller.js";
 import { EqubJsonMiddleware } from "./equb/workspace/equb-json.middleware.js";
 import { PlatformWorkspaceManagementController } from "./platform/workspace-management/workspace-management.controller.js";
+import { PlatformOverviewController } from "./platform/platform-overview.controller.js";
+import { NotificationsController } from "./platform/notifications/notifications.controller.js";
+import { PlatformNotificationsController } from "./platform/notifications/platform-notifications.controller.js";
 import { PlatformSubscriptionPlanController } from "./platform/subscription-plans/subscription-plan.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
 import { RegistrationController } from "./platform/registration/registration.controller.js";
@@ -24,6 +27,7 @@ import { CredentialSetupController } from "./platform/credential-setup/credentia
 import { MemberPortalController } from "./platform/member-portal/member-portal.controller.js";
 import { EdirContributionScheduler } from "./edir/contributions/contribution-scheduler.service.js";
 import { SmsDispatchScheduler } from "./comms/sms-dispatch.scheduler.js";
+import { SubscriptionLapseScheduler } from "./platform/subscription-plans/subscription-lapse.scheduler.js";
 import { AdminAuditController } from "./platform/audit/admin-audit.controller.js";
 import { BylawController } from "./platform/bylaws/bylaw.controller.js";
 import { RequestContextMiddleware } from "./bootstrap/request-context.js";
@@ -42,6 +46,9 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     MemberResolveController,
     PlatformFilesController,
     PlatformWorkspaceManagementController,
+    PlatformOverviewController,
+    NotificationsController,
+    PlatformNotificationsController,
     PlatformSubscriptionPlanController,
     TenantSettingsController,
     RegistrationController,
@@ -50,7 +57,7 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     AdminAuditController,
     BylawController,
   ],
-  providers: [EdirContributionScheduler, SmsDispatchScheduler],
+  providers: [EdirContributionScheduler, SmsDispatchScheduler, SubscriptionLapseScheduler],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

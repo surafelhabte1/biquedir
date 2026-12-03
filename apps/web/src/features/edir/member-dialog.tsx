@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 import { useReducer, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../../components/ui/dialog";
 import { Button, Field, Input, Notice, EmptyState, Select } from "../../components/ui";
@@ -41,7 +41,7 @@ export function MemberDialog({
   onPersonSelected?: (person: PersonCandidate) => void;
   onBusyChange?: (busy: boolean) => void;
   createOnly?: boolean;
-}) {
+}) { const t = useT();
   const initialState = onPersonSelected && !createOnly
     ? initialMemberWorkflow
     : createOnly
@@ -91,13 +91,13 @@ export function MemberDialog({
       );
       const body = await response.json().catch(() => null);
       if (!response.ok) {
-        setError(body?.message ?? "We couldn't check that number.");
+        setError(body?.message ?? t("We couldn't check that number."));
         return;
       }
       if (body.alreadyEnrolled) {
         // Already a member here, so there is nothing to add. Changing what they
         // pay is a different action on their existing membership.
-        setError(`This number is already ${body.enrolledLabel ?? "a member"} of this Edir.`);
+        setError(body.enrolledLabel ? t("This number is already {label} of this Edir.", { label: body.enrolledLabel }) : t("This number is already a member of this Edir."));
         return;
       }
       if (body.status === "NEW") dispatch({ type: "resolvedNew", phone: body.phone });
@@ -110,7 +110,7 @@ export function MemberDialog({
           .join(" ") || null,
       });
     } catch {
-      setError("We couldn't check that number.");
+      setError(t("We couldn't check that number."));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -138,7 +138,7 @@ export function MemberDialog({
       if (result.ok) await complete(result.value);
       else setError(result.message);
     } catch {
-      setError("We couldn't complete this action. Please try again.");
+      setError(t("We couldn't complete this action. Please try again."));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -168,10 +168,10 @@ export function MemberDialog({
   }
   const title =
     state.step === "create"
-      ? onPersonSelected ? "Create a person" : "Add member"
+      ? onPersonSelected ? t("Create a person") : t("Add member")
       : state.step === "registration"
-        ? "Register membership"
-        : "Add member";
+        ? t("Register membership")
+        : t("Add member");
   const content = (
     <>
       {error && <Notice tone="error">{error}</Notice>}
@@ -204,8 +204,8 @@ export function MemberDialog({
               <div className="ui-search-row">
                 <Field required
                   id="person-search"
-                  label="Find a person"
-                  hint="Search names already recorded for your organization."
+                  label={t("Find a person")}
+                  hint={t("Search names already recorded for your organization.")}
                   error={errors["person-search"]}
                 >
                   <Input
@@ -219,14 +219,14 @@ export function MemberDialog({
                   />
                 </Field>
                 <Button type="submit" disabled={busy}>
-                  {busy ? "Searching..." : "Search"}
+                  {busy ? t("Searching...") : t("Search")}
                 </Button>
               </div>
             </form>
           )}
           {state.searched && !state.candidates.length && (
-            <EmptyState title="No matching people">
-              Try another name, or create a person if they are not yet recorded.
+            <EmptyState title={t("No matching people")}>
+              {t("Try another name, or create a person if they are not yet recorded.")}
             </EmptyState>
           )}
           {!!state.candidates.length && (
@@ -254,7 +254,7 @@ export function MemberDialog({
           )}
           {state.hasMore && (
             <p className="ui-help">
-              More matches are available. Refine the name to narrow your search.
+              {t("More matches are available. Refine the name to narrow your search.")}
             </p>
           )}
           <div className="ui-dialog-footer">
@@ -278,14 +278,14 @@ export function MemberDialog({
         <form noValidate onSubmit={lookupPhone}>
           <Field required
             id="lookup-phone"
-            label="Phone number"
-            hint="One account per member, so this is checked first."
+            label={t("Phone number")}
+            hint={t("One account per member, so this is checked first.")}
             error={errors["lookup-phone"]}
           >
             <Input name="phone" type="tel" required maxLength={64} disabled={busy} autoFocus placeholder="09xxxxxxxx" />
           </Field>
           <div className="ui-dialog-footer">
-            <Button disabled={busy}>{busy ? "Checking..." : "Next"}</Button>
+            <Button disabled={busy}>{busy ? t("Checking...") : t("Next")}</Button>
           </div>
         </form>
       )}
@@ -374,54 +374,54 @@ export function MemberDialog({
           }}
         >
           {onPersonSelected && <p className="ui-help">
-            Record their details, then establish the relationship.
+            {t("Record their details, then establish the relationship.")}
           </p>}
-          <Field required id="person-name" label="Full name" error={errors["person-name"]}><Input name="name" required minLength={2} maxLength={200} disabled={busy} autoFocus /></Field>
-          <Field required={!onPersonSelected} optional={!!onPersonSelected} id="person-phone" label="Phone" error={errors["person-phone"]}>
+          <Field required id="person-name" label={t("Full name")} error={errors["person-name"]}><Input name="name" required minLength={2} maxLength={200} disabled={busy} autoFocus /></Field>
+          <Field required={!onPersonSelected} optional={!!onPersonSelected} id="person-phone" label={t("Phone")} error={errors["person-phone"]}>
             <Input name="phone" type="tel" required={!onPersonSelected} maxLength={64} defaultValue={state.phone} disabled={busy} placeholder="09xxxxxxxx" />
           </Field>
-          <Field id="person-alternatePhone" label="Additional phone" optional error={errors["person-alternatePhone"]}>
+          <Field id="person-alternatePhone" label={t("Additional phone")} optional error={errors["person-alternatePhone"]}>
             <Input name="alternatePhone" type="tel" maxLength={64} disabled={busy} />
           </Field>
           {!onPersonSelected && (
-            <Field id="person-role" label="Role">
+            <Field id="person-role" label={t("Role")}>
               <Select name="role" defaultValue="Member" disabled={busy}>
-                <option value="Member">Member</option>
-                <option value="Collector">Collector</option>
-                <option value="Secretary">Secretary</option>
-                <option value="Chairperson">Chairperson</option>
+                <option value="Member">{t("Member")}</option>
+                <option value="Collector">{t("Collector")}</option>
+                <option value="Secretary">{t("Secretary")}</option>
+                <option value="Chairperson">{t("Chairperson")}</option>
               </Select>
             </Field>
           )}
           <div className="ui-form-grid">
-            <Field id="person-identityType" label="Identifier type" optional error={errors["person-identityType"]}>
+            <Field id="person-identityType" label={t("Identifier type")} optional error={errors["person-identityType"]}>
               <Select name="identityType" defaultValue="" disabled={busy}>
-                <option value="">None</option>
+                <option value="">{t("None")}</option>
                 {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
               </Select>
             </Field>
             <EvidenceUpload
               id="person-identityValue"
               tenantId={tenantId}
-              label="ID photo"
-              hint="Upload a photo of the ID (JPEG, PNG or PDF)."
+              label={t("ID photo")}
+              hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
               value={idPhoto}
               onChange={(fileId) => setIdPhoto(fileId)}
               disabled={busy}
             />
             <input type="hidden" name="identityValue" value={idPhoto ?? ""} />
           </div>
-          <Field required id="person-joinDate" label="Joining date" hint={registrationDateRange?.minimum ? `The plan allows joining dates from ${registrationDateRange.minimum} onward, including future dates.` : undefined} error={errors["person-joinDate"]}>
+          <Field required id="person-joinDate" label={t("Joining date")} hint={registrationDateRange?.minimum ? t("The plan allows joining dates from {minimum} onward, including future dates.", { minimum: registrationDateRange.minimum }) : undefined} error={errors["person-joinDate"]}>
             <Input name="joinDate" type="date" required defaultValue={defaultJoinDate}
               min={registrationDateRange?.minimum ?? undefined}
               disabled={busy} />
           </Field>
           <div className="ui-dialog-footer">
             {onPersonSelected && <Button variant="ghost" disabled={busy} onClick={createOnly ? onClose : back}>
-              {createOnly ? "Cancel" : "Back to search"}
+              {createOnly ? t("Cancel") : t("Back to search")}
             </Button>}
             <Button type="submit" disabled={busy}>
-              {busy ? "Creating member..." : "Create & add member"}
+              {busy ? t("Creating member...") : t("Create & add member")}
             </Button>
           </div>
         </form>
@@ -440,7 +440,7 @@ export function MemberDialog({
         >
           <div className="ui-selected-person">
             <div>
-              <p className="ui-eyebrow">Member</p>
+              <p className="ui-eyebrow">{t("Member")}</p>
               <strong>{state.person ? personName(state.person) : state.resolvedName ?? state.phone}</strong>
               {!state.person && (
                 <p className="ui-help">
@@ -451,17 +451,17 @@ export function MemberDialog({
             </div>
           </div>
           <dl className="ui-config-grid">
-            <div><dt>Member number</dt><dd>Assigned automatically on registration</dd></div>
+            <div><dt>{t("Member number")}</dt><dd>{t("Assigned automatically on registration")}</dd></div>
           </dl>
-          <Field required id="membership-joinDate" label="Joining date" hint={registrationDateRange?.minimum ? `The plan allows joining dates from ${registrationDateRange.minimum} onward, including future dates.` : undefined}>
+          <Field required id="membership-joinDate" label={t("Joining date")} hint={registrationDateRange?.minimum ? t("The plan allows joining dates from {minimum} onward, including future dates.", { minimum: registrationDateRange.minimum }) : undefined}>
             <Input name="joinDate" type="date" required defaultValue={defaultJoinDate}
               min={registrationDateRange?.minimum ?? undefined}
               disabled={busy} />
           </Field>
           <div className="ui-dialog-footer">
-            <Button type="button" variant="secondary" disabled={busy} onClick={back}>Back</Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={back}>{t("Back")}</Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Adding..." : "Register membership"}
+              {busy ? t("Adding...") : t("Register membership")}
             </Button>
           </div>
         </form>
@@ -469,7 +469,7 @@ export function MemberDialog({
     </>
   );
   return onPersonSelected ? (
-    <section aria-label="Find a related person">{content}</section>
+    <section aria-label={t("Find a related person")}>{content}</section>
   ) : (
     <Dialog
       title={title}

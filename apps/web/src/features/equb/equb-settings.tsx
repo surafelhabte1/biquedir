@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../i18n/client";
+import { formatEthiopianClock } from "../../i18n/ethiopian.ts";
 import { useEffect, useState, type FormEvent } from "react";
 import type { EqubFinancialAmountSettings, EqubWorkspace } from "../../../../../packages/contracts/src/equb/index";
 import { Button, Field, Input, Select, SectionCard, Notice, Toast } from "../../components/ui";
@@ -53,7 +55,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
   onSaved?: (w: EqubWorkspace) => void;
   onActivated?: () => void;
-}) {
+}) { const t = useT();
   const p = workspace.profile;
   const alreadySetUp = Boolean(p.contributionAmount && p.frequencyCode);
   const [busy, setBusy] = useState(false);
@@ -144,121 +146,121 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
         onActivated?.();
       }
       setEditing(false);
-      setToast("Settings saved.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not save."); }
+      setToast(t("Settings saved."));
+    } catch (e) { setError(e instanceof Error ? e.message : t("Could not save.")); }
     finally { setBusy(false); }
   }
 
   if (!canEdit) {
-    return <SectionCard title="General settings">
+    return <SectionCard title={t("General settings")}>
       <dl className="ui-config-grid">
-        <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
-        <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
-        <div><dt>Officer roles</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || "Not set"}</dd></div>
-        <div><dt>Additional contribution</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
-        <div><dt>Max positions</dt><dd>{p.memberCapacity ?? "Not set"}</dd></div>
-        <div><dt>Meeting day</dt><dd>{p.meetingDay ? dayLabel(p.meetingDay) : "Not set"}</dd></div>
-        <div><dt>Meeting time</dt><dd>{p.meetingTime || "Not set"}</dd></div>
-        <div><dt>Venue</dt><dd>{p.venue || "Not set"}</dd></div>
-        <div><dt>Bank account</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
+        <div><dt>{t("Saving per round")}</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : t("Not set")}</dd></div>
+        <div><dt>{t("Saving frequency")}</dt><dd>{p.frequencyCode ? t(frequencyLabel(p.frequencyCode)) : t("Not set")}</dd></div>
+        <div><dt>{t("Officer roles")}</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || t("Not set")}</dd></div>
+        <div><dt>{t("Additional contribution")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
+        <div><dt>{t("Max positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
+        <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
+        <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
+        <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
+        <div><dt>{t("Bank account")}</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
       </dl>
     </SectionCard>;
   }
 
   return <>
-    <SectionCard title="General settings" actions={!editing
-      ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>Edit</Button>
+    <SectionCard title={t("General settings")} actions={!editing
+      ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>{t("Edit")}</Button>
       : alreadySetUp
-        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>Cancel</Button>
+        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>{t("Cancel")}</Button>
         : undefined}>
       {error && <Notice tone="error">{error}</Notice>}
       {!editing ? (
         <dl className="ui-config-grid">
-          <div><dt>Saving per round</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : "Not set"}</dd></div>
-          <div><dt>Saving frequency</dt><dd>{p.frequencyCode ? frequencyLabel(p.frequencyCode) : "Not set"}</dd></div>
-          <div><dt>Officer roles</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || "Not set"}</dd></div>
-          {p.frequencyCode === "CUSTOM" && p.frequencyIntervalDays && <div><dt>Custom interval</dt><dd>{p.frequencyIntervalDays} days</dd></div>}
-          <div><dt>Draw style</dt><dd>{p.drawMode === "UPFRONT" ? "All at once (day one)" : "Each round"}</dd></div>
-          <div><dt>Additional Expense</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : "Not set"}</dd></div>
-          <div><dt>Max positions</dt><dd>{p.memberCapacity ?? "Not set"}</dd></div>
-          <div><dt>Meeting day</dt><dd>{p.meetingDay ? dayLabel(p.meetingDay) : "Not set"}</dd></div>
-          <div><dt>Meeting time</dt><dd>{p.meetingTime || "Not set"}</dd></div>
-          <div><dt>Venue</dt><dd>{p.venue || "Not set"}</dd></div>
-          <div><dt>Payment deadline</dt><dd>{p.paymentDeadlineHours != null ? `${p.paymentDeadlineHours} hours before draw` : "Not set"}</dd></div>
-          <div><dt>Guarantor required</dt><dd>{p.guarantorRequired != null ? (p.guarantorRequired ? "Yes" : "No") : "Not set"}</dd></div>
-          <div><dt>Bank account</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
+          <div><dt>{t("Saving per round")}</dt><dd>{p.contributionAmount ? `ETB ${p.contributionAmount}` : t("Not set")}</dd></div>
+          <div><dt>{t("Saving frequency")}</dt><dd>{p.frequencyCode ? t(frequencyLabel(p.frequencyCode)) : t("Not set")}</dd></div>
+          <div><dt>{t("Officer roles")}</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || t("Not set")}</dd></div>
+          {p.frequencyCode === "CUSTOM" && p.frequencyIntervalDays && <div><dt>{t("Custom interval")}</dt><dd>{p.frequencyIntervalDays} days</dd></div>}
+          <div><dt>{t("Draw style")}</dt><dd>{p.drawMode === "UPFRONT" ? t("All at once (day one)") : t("Each round")}</dd></div>
+          <div><dt>{t("Additional Expense")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
+          <div><dt>{t("Max positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
+          <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
+          <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
+          <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
+          <div><dt>{t("Payment deadline")}</dt><dd>{p.paymentDeadlineHours != null ? `${p.paymentDeadlineHours} hours before draw` : t("Not set")}</dd></div>
+          <div><dt>{t("Guarantor required")}</dt><dd>{p.guarantorRequired != null ? (p.guarantorRequired ? t("Yes") : t("No")) : t("Not set")}</dd></div>
+          <div><dt>{t("Bank account")}</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
         </dl>
       ) : (
       <form className="ui-form" onSubmit={submit}>
         <fieldset disabled={busy}>
           <div className="ui-form-grid">
-            <Field id="eq-contributionAmount" label="Saving per round (ETB)" required hint={planLimits?.maximumPoolEtb != null ? `Maximum ETB ${maxSavingAmount.toFixed(2)} for ${plannedPositions} planned ${plannedPositions === 1 ? "position" : "positions"} under this plan.` : undefined} error={!amountValid && amount !== "" ? "Enter an amount greater than 0." : undefined}>
+            <Field id="eq-contributionAmount" label={t("Saving per round (ETB)")} required hint={planLimits?.maximumPoolEtb != null ? `Maximum ETB ${maxSavingAmount.toFixed(2)} for ${plannedPositions} planned ${plannedPositions === 1 ? "position" : "positions"} under this plan.` : undefined} error={!amountValid && amount !== "" ? t("Enter an amount greater than 0.") : undefined}>
               <Input name="contributionAmount" type="number" min={0.01} max={maxSavingAmount} step={0.01} inputMode="decimal" required value={amount} onChange={e => setAmount(e.target.value)} />
             </Field>
-            <Field id="eq-frequencyCode" label="Saving frequency" required hint={allowedFrequencies?.length ? "Options are limited by this cycle's subscription plan." : undefined}>
+            <Field id="eq-frequencyCode" label={t("Saving frequency")} required hint={allowedFrequencies?.length ? t("Options are limited by this cycle's subscription plan.") : undefined}>
               <Select name="frequencyCode" required value={freqCode} onChange={e => setFreqCode(e.target.value)}>
-                <option value="">Select frequency</option>
-                {currentFrequencyUnavailable && <option value={freqCode} disabled>{frequencyLabel(freqCode)} (not allowed by plan)</option>}
-                {frequencyOptions.map(f => <option key={f.code} value={f.code}>{f.label}</option>)}
+                <option value="">{t("Select frequency")}</option>
+                {currentFrequencyUnavailable && <option value={freqCode} disabled>{t("{frequency} (not allowed by plan)", { frequency: t(frequencyLabel(freqCode)) })}</option>}
+                {frequencyOptions.map(f => <option key={f.code} value={f.code}>{t(f.label)}</option>)}
               </Select>
             </Field>
             {freqCode === "CUSTOM" && (
-              <Field id="eq-frequencyIntervalDays" label="Custom interval (days)" required>
+              <Field id="eq-frequencyIntervalDays" label={t("Custom interval (days)")} required>
                 <Input name="frequencyIntervalDays" type="number" min={1} max={100000} step={1} required value={intervalDays} onChange={e => setIntervalDays(e.target.value)} />
               </Field>
             )}
-            <Field id="eq-drawMode" label="Draw style" hint="Each round: draw a winner every round. All at once: draw the whole order on day one.">
+            <Field id="eq-drawMode" label={t("Draw style")} hint={t("Each round: draw a winner every round. All at once: draw the whole order on day one.")}>
               <Select name="drawMode" defaultValue={p.drawMode ?? "PER_ROUND"}>
-                <option value="PER_ROUND">Each round</option>
+                <option value="PER_ROUND">{t("Each round")}</option>
                 <option value="UPFRONT">All at once (day one)</option>
               </Select>
             </Field>
-            <Field id="eq-hospitalityContribution" label="Additional Expense (ETB)" optional hint="Collected with each saving for running costs">
+            <Field id="eq-hospitalityContribution" label={t("Additional Expense (ETB)")} optional hint={t("Collected with each saving for running costs")}>
               <Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={p.hospitalityContribution ?? ""} />
             </Field>
-            <Field id="eq-memberCapacity" label="Max positions" optional hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? `This plan allows up to ${planLimits.participantLimit.toLocaleString()} participants.` : undefined}>
+            <Field id="eq-memberCapacity" label={t("Max positions")} optional hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
               <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
             </Field>
-            <Field id="eq-officerRoles" label="Officer roles" className="equb-officer-role-field">
+            <Field id="eq-officerRoles" label={t("Officer roles")} className="equb-officer-role-field">
               <div className="equb-officer-role-options">
                 {OFFICER_ROLES.map(([code, label]) => {
                   const assigned = lockedRoles.includes(code);
-                  return <label className="equb-officer-role-option" key={code} title={assigned ? "This role is already assigned and must remain enabled." : undefined}>
+                  return <label className="equb-officer-role-option" key={code} title={assigned ? t("This role is already assigned and must remain enabled.") : undefined}>
                     <input type="checkbox" checked={officerRoles.includes(code) || assigned} disabled={busy || assigned} onChange={() => toggleOfficerRole(code)} />
-                    <span>{label}{assigned ? " (assigned)" : ""}</span>
+                    <span>{t(label)}{assigned ? ` ${t("(assigned)")}` : ""}</span>
                   </label>;
                 })}
               </div>
             </Field>
             {roleLoadError && <Notice tone="error">{roleLoadError}</Notice>}
-            <Field id="eq-meetingDay" label="Meeting day" optional>
+            <Field id="eq-meetingDay" label={t("Meeting day")} optional>
               <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
-                <option value="">Not set</option>
-                {DAYS.map(d => <option key={d} value={d}>{dayLabel(d)}</option>)}
+                <option value="">{t("Not set")}</option>
+                {DAYS.map(d => <option key={d} value={d}>{t(dayLabel(d))}</option>)}
               </Select>
             </Field>
-            <Field id="eq-meetingTime" label="Meeting time" optional>
+            <Field id="eq-meetingTime" label={t("Meeting time")} optional>
               <Input name="meetingTime" type="time" defaultValue={p.meetingTime ?? ""} />
             </Field>
-            <Field id="eq-venue" label="Venue" optional>
+            <Field id="eq-venue" label={t("Venue")} optional>
               <Input name="venue" maxLength={300} defaultValue={p.venue ?? ""} />
             </Field>
-            <Field id="eq-paymentDeadlineHours" label="Payment deadline" optional hint="Hours before draw">
+            <Field id="eq-paymentDeadlineHours" label={t("Payment deadline")} optional hint={t("Hours before draw")}>
               <Input name="paymentDeadlineHours" type="number" min={0} max={720} step={1} defaultValue={p.paymentDeadlineHours ?? ""} />
             </Field>
-            <Field id="eq-guarantorRequired" label="Guarantor required" optional>
+            <Field id="eq-guarantorRequired" label={t("Guarantor required")} optional>
               <Select name="guarantorRequired" defaultValue={p.guarantorRequired ? "true" : "false"}>
-                <option value="false">No</option>
-                <option value="true">Yes</option>
+                <option value="false">{t("No")}</option>
+                <option value="true">{t("Yes")}</option>
               </Select>
             </Field>
-            <Field id="eq-bankAccountInfo" label="Bank account" optional>
-              <Input name="bankAccountInfo" maxLength={500} defaultValue={p.bankAccountInfo ?? ""} placeholder="Joint account number" />
+            <Field id="eq-bankAccountInfo" label={t("Bank account")} optional>
+              <Input name="bankAccountInfo" maxLength={500} defaultValue={p.bankAccountInfo ?? ""} placeholder={t("Joint account number")} />
             </Field>
           </div>
           <div className="ui-dialog-footer">
             {!canSave && <span className="ui-help">Fill the required fields (marked *) to save.</span>}
-            <Button type="submit" disabled={busy || !canSave || !rolesChecked || Boolean(roleLoadError)}>{busy ? "Saving..." : !rolesChecked ? "Checking roles..." : "Save"}</Button>
+            <Button type="submit" disabled={busy || !canSave || !rolesChecked || Boolean(roleLoadError)}>{busy ? t("Saving...") : !rolesChecked ? t("Checking roles...") : t("Save")}</Button>
           </div>
         </fieldset>
       </form>
@@ -273,7 +275,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
 function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
   path: string; initial: EqubFinancialAmountSettings; canEdit?: boolean;
   onSaved?: (a: EqubFinancialAmountSettings) => void;
-}) {
+}) { const t = useT();
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState("");
@@ -327,7 +329,7 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
       setDirty(c => ({ ...c, [section]: false }));
       setToast(`${section.charAt(0).toUpperCase() + section.slice(1)} amounts saved.`);
     } catch (e) {
-      setErrors(c => ({ ...c, [section]: e instanceof Error ? e.message : "Could not save." }));
+      setErrors(c => ({ ...c, [section]: e instanceof Error ? e.message : t("Could not save.") }));
     } finally { setBusy(null); }
   }
 
@@ -339,15 +341,15 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
       removeCustom(group, id);
       setToast(`${name || "Custom type"} deleted.`);
     } catch (e) {
-      setErrors(c => ({ ...c, [section]: e instanceof Error ? e.message : "Could not delete." }));
+      setErrors(c => ({ ...c, [section]: e instanceof Error ? e.message : t("Could not delete.") }));
     } finally { setBusy(null); }
   }
 
   const sections: { title: string; section: AmountSection; group: CustomGroup;
     fields: readonly { key: string; label: string }[];
     amountKey: string; customItems: CustomAmount[] }[] = [
-    { title: "Penalty amounts", section: "penalties", group: "penalty", fields: penaltyFields, amountKey: "penaltyAmounts", customItems: customPenalties },
-    { title: "Fee amounts", section: "fees", group: "fee", fields: feeFields, amountKey: "feeAmounts", customItems: customFees },
+    { title: t("Penalty amounts"), section: "penalties", group: "penalty", fields: penaltyFields, amountKey: "penaltyAmounts", customItems: customPenalties },
+    { title: t("Fee amounts"), section: "fees", group: "fee", fields: feeFields, amountKey: "feeAmounts", customItems: customFees },
   ];
 
   return <>
@@ -355,21 +357,21 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
       const isEditing = !!editing[section];
       return <form key={section} className="ui-form" onChange={() => setDirty(c => ({ ...c, [section]: true }))} onSubmit={e => requestSave(e, section)}>
         <SectionCard title={title} actions={canEdit && <div style={{ display: "flex", gap: "0.5rem" }}>
-          {isEditing && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => { setEditing(c => ({ ...c, [section]: false })); setDirty(c => ({ ...c, [section]: false })); }}>Cancel</Button>}
+          {isEditing && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => { setEditing(c => ({ ...c, [section]: false })); setDirty(c => ({ ...c, [section]: false })); }}>{t("Cancel")}</Button>}
           <Button type="button" disabled={!!busy} onClick={e => {
             if (isEditing) e.currentTarget.form?.requestSubmit();
             else { setDirty(c => ({ ...c, [section]: false })); setEditing(c => ({ ...c, [section]: true })); }
-          }}>{isEditing ? "Save" : "Edit"}</Button>
-          {canEdit && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => addCustom(group)}>Add custom type</Button>}
+          }}>{isEditing ? t("Save") : t("Edit")}</Button>
+          {canEdit && <Button type="button" variant="secondary" disabled={!!busy} onClick={() => addCustom(group)}>{t("Add custom type")}</Button>}
         </div>}>
           {!isEditing ? (
             <dl className="ui-config-grid">
               {fields.map(field => {
                 const val = (initial as any)[amountKey]?.[field.key] ?? "";
-                return <div key={field.key}><dt>{field.label}</dt><dd>{etb(val)}</dd></div>;
+                return <div key={field.key}><dt>{t(field.label)}</dt><dd>{etb(val)}</dd></div>;
               })}
               {customItems.map(item => (
-                <div key={item.id}><dt>{item.name || "Custom"}</dt><dd>{etb(item.amount)}</dd></div>
+                <div key={item.id}><dt>{item.name || t("Custom")}</dt><dd>{etb(item.amount)}</dd></div>
               ))}
             </dl>
           ) : (
@@ -378,16 +380,16 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
                 const id = `eq-amount-${amountKey}-${field.key}`;
                 const defaultVal = (initial as any)[amountKey]?.[field.key] ?? "";
                 return <div className="edir-amount-setting-row edir-standard-amount-row" key={field.key}>
-                  <strong>{field.label}</strong>
+                  <strong>{t(field.label)}</strong>
                   <Input id={id} name={`${amountKey}.${field.key}`} type="number" min="0.01" step="0.01" defaultValue={defaultVal} placeholder="0.00" />
                 </div>;
               })}
               {customItems.length > 0 && <div className="edir-custom-amount-list">
                 {customItems.map(item => (
                   <div className="edir-amount-setting-row edir-standard-amount-row edir-custom-amount-row" key={item.id}>
-                    <Input id={`eq-custom-${group}-${item.id}-name`} required minLength={2} maxLength={100} value={item.name} onChange={e => updateCustom(group, item.id, "name", e.target.value)} placeholder="Type name" />
+                    <Input id={`eq-custom-${group}-${item.id}-name`} required minLength={2} maxLength={100} value={item.name} onChange={e => updateCustom(group, item.id, "name", e.target.value)} placeholder={t("Type name")} />
                     <Input id={`eq-custom-${group}-${item.id}-amount`} type="number" min="0.01" step="0.01" value={item.amount} onChange={e => updateCustom(group, item.id, "amount", e.target.value)} placeholder="0.00" />
-                    <Button type="button" variant="ghost" onClick={() => void confirmDelete(group, item.id, item.name)}>Remove</Button>
+                    <Button type="button" variant="ghost" onClick={() => void confirmDelete(group, item.id, item.name)}>{t("Remove")}</Button>
                   </div>
                 ))}
               </div>}
@@ -411,7 +413,7 @@ export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleO
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
   onWorkspaceUpdated?: (w: EqubWorkspace) => void;
   onActivated?: () => void;
-}) {
+}) { const t = useT();
   const [amounts, setAmounts] = useState<EqubFinancialAmountSettings | null>(null);
   const [loadError, setLoadError] = useState(false);
   useEffect(() => {
@@ -426,7 +428,7 @@ export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleO
 
   return <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
     <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}:${cycleOfficerRoles?.join(",") ?? ""}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} cycleOfficerRoles={cycleOfficerRoles} allowedFrequencies={allowedFrequencies} planLimits={planLimits} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
-    {loadError && <Notice tone="error">Could not load financial amount settings.</Notice>}
+    {loadError && <Notice tone="error">{t("Could not load financial amount settings.")}</Notice>}
     {amounts && <FinancialSettings path={path} initial={amounts} canEdit={canEdit} onSaved={setAmounts} />}
   </div>;
 }

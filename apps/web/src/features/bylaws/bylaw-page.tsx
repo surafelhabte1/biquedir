@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Button,
@@ -11,6 +11,7 @@ import {
   Select,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
+import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 /* ── Types ──────────────────────────────────────────────────── */
 
@@ -78,10 +79,8 @@ async function api<T>(url: string, body?: unknown, method?: string): Promise<T> 
 
 /* ── Parse helpers ──────────────────────────────────────────── */
 
-function fmtDate(v: string | null) {
-  if (!v) return "—";
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString("en-ET", { dateStyle: "medium" });
+function fmtDate(v: string | null, locale: "en" | "am" = "en") {
+  return formatEthiopian(v, locale, "date", v || "—");
 }
 
 function parseBody(body: unknown): SubArticle[] {
@@ -145,15 +144,15 @@ function ArticleFormFields({
 }: {
   article: DraftArticle;
   onChange: (fn: (a: DraftArticle) => DraftArticle) => void;
-}) {
+}) { const t = useT();
   return (
     <div className="rules-article-form">
-      <Field required id={`art-title-${article.id}`} label="Title">
+      <Field required id={`art-title-${article.id}`} label={t("Title")}>
         <Input
           value={article.title}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange((a) => ({ ...a, title: e.target.value }))}
           required
-          placeholder="Article title"
+          placeholder={t("Article title")}
         />
       </Field>
 
@@ -175,12 +174,12 @@ function ArticleFormFields({
                   ...a,
                   subs: a.subs.map((s) => s.id === sub.id ? { ...s, text: e.target.value } : s),
                 }))}
-                placeholder="Sub-article text"
+                placeholder={t("Sub-article text")}
               />
               <button
                 type="button"
                 className="rules-remove-btn"
-                title="Remove sub-article"
+                title={t("Remove sub-article")}
                 onClick={() => onChange((a) => ({
                   ...a,
                   subs: a.subs.filter((s) => s.id !== sub.id).map((s, i) => ({ ...s, number: `${a.number}.${i + 1}` })),
@@ -201,12 +200,12 @@ function ArticleFormFields({
                           ? { ...s, points: s.points.map((p) => p.id === pt.id ? { ...p, text: e.target.value } : p) }
                           : s),
                       }))}
-                      placeholder="Point text"
+                      placeholder={t("Point text")}
                     />
                     <button
                       type="button"
                       className="rules-remove-btn"
-                      title="Remove point"
+                      title={t("Remove point")}
                       onClick={() => onChange((a) => ({
                         ...a,
                         subs: a.subs.map((s) => s.id === sub.id
@@ -251,7 +250,7 @@ export function BylawPage({
   product: "equb" | "edir";
   workspaceId: string;
   readOnly?: boolean;
-}) {
+}) { const t = useT();
   const base = `/api/${product}/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/rules`;
   const isEdir = product === "edir";
 
@@ -307,7 +306,7 @@ export function BylawPage({
       }
     } catch (e: unknown) {
       if (g !== gen.current) return;
-      setError(e instanceof Error ? e.message : "Failed to load.");
+      setError(e instanceof Error ? e.message : t("Failed to load."));
     } finally {
       if (g === gen.current) setLoaded(true);
     }
@@ -344,7 +343,7 @@ export function BylawPage({
           setNextVersionArticles(nextData.articles ?? []);
         } catch {}
       }
-    } catch { setError("Could not load this version."); }
+    } catch { setError(t("Could not load this version.")); }
     finally { setBusy(false); }
   }
 
@@ -352,9 +351,9 @@ export function BylawPage({
 
   async function handlePublish(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!draftTitle.trim()) { setError("Enter a document title."); return; }
-    if (draftArticles.length === 0) { setError("Add at least one article."); return; }
-    if (draftArticles.some((a) => !a.title.trim())) { setError("Every article needs a title."); return; }
+    if (!draftTitle.trim()) { setError(t("Enter a document title.")); return; }
+    if (draftArticles.length === 0) { setError(t("Add at least one article.")); return; }
+    if (draftArticles.some((a) => !a.title.trim())) { setError(t("Every article needs a title.")); return; }
 
     setBusy(true); setError("");
     try {
@@ -364,12 +363,12 @@ export function BylawPage({
         preamble: draftPreamble.trim() ? { plainText: draftPreamble.trim() } : undefined,
         articles: draftArticles.map((a) => ({ articleNumber: a.number, title: a.title, body: draftToBody(a) })),
       });
-      setNotice("Rules published.");
+      setNotice(t("Rules published."));
       setDraftArticles([emptyArticle("1")]);
       setDraftTitle("");
       setDraftPreamble("");
       await load();
-    } catch (e: unknown) { setError(e instanceof Error ? e.message : "Failed."); }
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : t("Failed.")); }
     finally { setBusy(false); }
   }
 
@@ -378,7 +377,7 @@ export function BylawPage({
   async function handleSaveEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editingArticle || !editDraft) return;
-    if (!editDraft.title.trim()) { setError("Article title is required."); return; }
+    if (!editDraft.title.trim()) { setError(t("Article title is required.")); return; }
     setBusy(true); setError("");
     try {
       const result = await api<RulesData>(`${base}/articles/${editingArticle.articleId}`, { title: editDraft.title, body: draftToBody(editDraft) }, "PATCH");
@@ -389,9 +388,9 @@ export function BylawPage({
       setViewingVersion(null);
       setChanges([]);
       setNextVersionArticles([]);
-      setNotice("Article updated — new version created.");
+      setNotice(t("Article updated — new version created."));
       try { const r = await api<{ versions: VersionItem[] }>(`${base}/versions`); setVersions(r.versions ?? []); } catch {}
-    } catch (e: unknown) { setError(e instanceof Error ? e.message : "Failed."); }
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : t("Failed.")); }
     finally { setBusy(false); }
   }
 
@@ -400,7 +399,7 @@ export function BylawPage({
   async function handleAddArticle(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!addDraft) return;
-    if (!addDraft.title.trim()) { setError("Article title is required."); return; }
+    if (!addDraft.title.trim()) { setError(t("Article title is required.")); return; }
     setBusy(true); setError("");
     try {
       const result = await api<RulesData>(`${base}/articles`, { articleNumber: addDraft.number, title: addDraft.title, body: draftToBody(addDraft) });
@@ -411,9 +410,9 @@ export function BylawPage({
       setViewingVersion(null);
       setChanges([]);
       setNextVersionArticles([]);
-      setNotice("Article added — new version created.");
+      setNotice(t("Article added — new version created."));
       try { const r = await api<{ versions: VersionItem[] }>(`${base}/versions`); setVersions(r.versions ?? []); } catch {}
-    } catch (e: unknown) { setError(e instanceof Error ? e.message : "Failed."); }
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : t("Failed.")); }
     finally { setBusy(false); }
   }
 
@@ -430,9 +429,9 @@ export function BylawPage({
       setViewingVersion(null);
       setChanges([]);
       setNextVersionArticles([]);
-      setNotice("Article removed — new version created.");
+      setNotice(t("Article removed — new version created."));
       try { const r = await api<{ versions: VersionItem[] }>(`${base}/versions`); setVersions(r.versions ?? []); } catch {}
-    } catch (e: unknown) { setError(e instanceof Error ? e.message : "Failed."); }
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : t("Failed.")); }
     finally { setBusy(false); }
   }
 
@@ -460,8 +459,8 @@ export function BylawPage({
   }
 
   function versionLabel(v: VersionItem, i: number) {
-    const from = fmtDate(v.effectiveFrom);
-    const to = i === 0 ? "present" : fmtDate(versions[i - 1]?.effectiveFrom ?? null);
+    const from = fmtDate(v.effectiveFrom, t.locale);
+    const to = i === 0 ? t("present") : fmtDate(versions[i - 1]?.effectiveFrom ?? null, t.locale);
     const tag = current && v.versionId === current.versionId ? " (Current)" : "";
     return `Version ${v.versionNumber}${tag} — ${from} – ${to}`;
   }
@@ -483,8 +482,8 @@ export function BylawPage({
       {/* ── Empty state ── */}
       {!current && mode !== "create" && (
         <SectionCard>
-          <EmptyState title="No rules published">
-            {!readOnly && <Button onClick={() => setMode("create")}>Add rules</Button>}
+          <EmptyState title={t("No rules published")}>
+            {!readOnly && <Button onClick={() => setMode("create")}>{t("Add rules")}</Button>}
           </EmptyState>
         </SectionCard>
       )}
@@ -492,13 +491,13 @@ export function BylawPage({
       {/* ── Create form ── */}
       {mode === "create" && !current && !readOnly && (
         <form onSubmit={handlePublish} noValidate>
-          <SectionCard title="Add Rules">
+          <SectionCard title={t("Add Rules")}>
             <fieldset disabled={busy} className="rules-form">
               <div className="rules-form-row">
-                <Field required id="rules-title" label="Document title">
+                <Field required id="rules-title" label={t("Document title")}>
                   <Input value={draftTitle} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDraftTitle(e.target.value)} required placeholder={isEdir ? "የመረዳጃ እድር መተዳደሪያ ደንብ" : "የእቁብ መተዳደሪያ ደንብ"} />
                 </Field>
-                <Field id="rules-effective" label="Effective date">
+                <Field id="rules-effective" label={t("Effective date")}>
                   <Input type="date" value={draftEffective} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDraftEffective(e.target.value)} />
                 </Field>
               </div>
@@ -513,7 +512,7 @@ export function BylawPage({
                   <div className="rules-create-card-head">
                     <span className="rules-create-card-num">አንቀጽ {article.number}</span>
                     {draftArticles.length > 1 && (
-                      <button type="button" className="rules-remove-btn" onClick={() => removeCreateArticle(article.id)}>Remove</button>
+                      <button type="button" className="rules-remove-btn" onClick={() => removeCreateArticle(article.id)}>{t("Remove")}</button>
                     )}
                   </div>
                   <ArticleFormFields
@@ -525,7 +524,7 @@ export function BylawPage({
 
               <div className="ui-actions">
                 <Button type="button" variant="secondary" onClick={addCreateArticle}>+ Add article</Button>
-                <Button disabled={busy}>{busy ? "Publishing…" : "Publish rules"}</Button>
+                <Button disabled={busy}>{busy ? t("Publishing…") : t("Publish rules")}</Button>
               </div>
             </fieldset>
           </SectionCard>
@@ -541,7 +540,7 @@ export function BylawPage({
               <div className="rules-version-field">
                 <Select
                   id="rules-version"
-                  aria-label="Version"
+                  aria-label={t("Version")}
                   value={selectedVersionId ?? ""}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) => void switchVersion(e.target.value)}
                 >
@@ -551,7 +550,7 @@ export function BylawPage({
                 </Select>
               </div>
             ) : versions.length === 1 ? (
-              <p className="rules-version-single">Version 1 — Effective {fmtDate(display.effectiveFrom)}</p>
+              <p className="rules-version-single">Version 1 — Effective {fmtDate(display.effectiveFrom, t.locale)}</p>
             ) : null}
             {isViewingCurrent && !readOnly && (
               <Button variant="secondary" onClick={() => { setAddDraft(emptyArticle(String((current.articles?.length ?? 0) + 1))); setAddingArticle(true); }}>+ Add article</Button>
@@ -582,10 +581,10 @@ export function BylawPage({
                       {ch === "removed" ? <span className="rules-doc-removed-title">{article.title}</span> : article.title}
                     </h3>
                     <div className="rules-doc-article-actions">
-                      {ch === "modified" && <span className="rules-tag rules-tag--amended">Amended</span>}
-                      {ch === "removed" && <span className="rules-tag rules-tag--removed">Removed</span>}
+                      {ch === "modified" && <span className="rules-tag rules-tag--amended">{t("Amended")}</span>}
+                      {ch === "removed" && <span className="rules-tag rules-tag--removed">{t("Removed")}</span>}
                       {isViewingCurrent && !readOnly && (
-                        <Button variant="ghost" onClick={() => { setEditDraft(articleToDraft(article)); setEditingArticle(article); }}>Edit</Button>
+                        <Button variant="ghost" onClick={() => { setEditDraft(articleToDraft(article)); setEditingArticle(article); }}>{t("Edit")}</Button>
                       )}
                     </div>
                   </div>
@@ -602,7 +601,7 @@ export function BylawPage({
                         )}
                       </div>
                     ))}
-                    {subs.length === 0 && <p className="ui-muted">No sub-articles.</p>}
+                    {subs.length === 0 && <p className="ui-muted">{t("No sub-articles.")}</p>}
                   </div>
                 </div>
               );
@@ -620,7 +619,7 @@ export function BylawPage({
                       {r.title}
                     </h3>
                     <div className="rules-doc-article-actions">
-                      <span className="rules-tag rules-tag--new">New</span>
+                      <span className="rules-tag rules-tag--new">{t("New")}</span>
                     </div>
                   </div>
                   {subs.length > 0 && (
@@ -655,10 +654,10 @@ export function BylawPage({
               <div className="ui-dialog-footer rules-edit-footer">
                 {displayArticles.length > 1 && (
                   <Button type="button" variant="danger" disabled={busy} onClick={() => { setEditingArticle(null); setEditDraft(null); setRemovingArticle(editingArticle); }}>
-                    Remove article
+                    {t("Remove article")}
                   </Button>
                 )}
-                <Button disabled={busy}>{busy ? "Saving…" : "Save (creates new version)"}</Button>
+                <Button disabled={busy}>{busy ? t("Saving…") : t("Save (creates new version)")}</Button>
               </div>
             </fieldset>
           </form>
@@ -672,7 +671,7 @@ export function BylawPage({
             <fieldset disabled={busy}>
               <ArticleFormFields article={addDraft} onChange={(fn) => setAddDraft((d) => d ? fn(d) : d)} />
               <div className="ui-dialog-footer">
-                <Button disabled={busy}>{busy ? "Adding…" : "Add article (creates new version)"}</Button>
+                <Button disabled={busy}>{busy ? t("Adding…") : t("Add article (creates new version)")}</Button>
               </div>
             </fieldset>
           </form>
@@ -681,15 +680,15 @@ export function BylawPage({
 
       {/* ── Remove confirmation dialog ── */}
       {removingArticle && (
-        <Dialog title="Remove article?" onClose={() => setRemovingArticle(null)}>
+        <Dialog title={t("Remove article?")} onClose={() => setRemovingArticle(null)}>
           <p>
-            Remove <strong>አንቀጽ {removingArticle.articleNumber}: {removingArticle.title}</strong>?
+            {t("Remove")} <strong>አንቀጽ {removingArticle.articleNumber}: {removingArticle.title}</strong>?
           </p>
-          <p className="ui-muted">This creates a new version. The article will still be visible in previous versions.</p>
+          <p className="ui-muted">{t("This creates a new version. The article will still be visible in previous versions.")}</p>
           <div className="ui-dialog-footer">
-            <Button variant="secondary" onClick={() => setRemovingArticle(null)}>Cancel</Button>
+            <Button variant="secondary" onClick={() => setRemovingArticle(null)}>{t("Cancel")}</Button>
             <Button variant="danger" disabled={busy} onClick={() => void handleRemoveArticle()}>
-              {busy ? "Removing…" : "Remove"}
+              {busy ? t("Removing…") : t("Remove")}
             </Button>
           </div>
         </Dialog>

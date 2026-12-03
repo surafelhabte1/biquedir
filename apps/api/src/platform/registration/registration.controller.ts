@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Header, Post } from "@nestjs/common";
 import { PlatformValidation, SharedValidation } from "@biquedir/validation";
 import { prisma } from "@biquedir/database";
+import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 
 @Controller("api/registration-requests")
 export class RegistrationController {
@@ -47,6 +48,10 @@ export class RegistrationController {
         administratorPhone: request.phone,
       },
       select: { registrationRequestId: true },
+    });
+    await notifyPlatformAdmins({
+      eventType: "PLATFORM_REGISTRATION_SUBMITTED", product: request.product,
+      payload: { requestId: created.registrationRequestId, organizationName: request.name, phone: request.phone },
     });
     return { requestId: created.registrationRequestId, status: "PENDING" };
   }

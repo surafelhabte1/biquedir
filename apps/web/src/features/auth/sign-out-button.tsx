@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { authClient } from "../../lib/auth/client";
 import { Button } from "../../components/ui";
+import { useT } from "../../i18n/client";
 
 export function SignOutButton() {
+  const t = useT();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   async function signOut() {
@@ -15,14 +17,14 @@ export function SignOutButton() {
       if (result.error) throw new Error("Sign-out failed");
       window.location.replace("/login");
     } catch {
-      setError("Unable to sign out. Please try again.");
+      setError(t("Unable to sign out. Please try again."));
       setPending(false);
     }
   }
   return (
     <>
       <Button variant="ghost" onClick={signOut} disabled={pending}>
-        {pending ? "Signing out..." : "Sign out"}
+        {pending ? t("Signing out...") : t("Sign out")}
       </Button>
       {error && <p className="error" role="alert">
         {error}

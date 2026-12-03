@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { EqubWorkspace, EqubCycle, EqubCycleOverview, CurrentPayout, EligiblePosition } from "../../../../../packages/contracts/src/equb/index";
@@ -25,7 +25,7 @@ import { AuditLogTable, type AuditLogEntry } from "../audit/audit-log-table";
 import { BylawPage } from "../bylaws/bylaw-page";
 
 type Page<T> = { items: T[]; nextCursor?: string; canCreateWorkspace?: boolean };
-export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus = "active", view = "overview", memberUserId, hideCycleId }: { tenantId: string; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; view?: EqubView; memberUserId?: string; hideCycleId?: string }) {
+export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus = "active", view = "overview", memberUserId, hideCycleId }: { tenantId: string; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; view?: EqubView; memberUserId?: string; hideCycleId?: string }) { const t = useT();
   const router = useRouter();
   const base = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces`;
   const [workspaces, setWorkspaces] = useState<Page<EqubWorkspace>>({ items: [] });
@@ -60,7 +60,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   async function run(work: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true; setPending(true); setError("");
-    try { await work(); } catch (e) { setError(e instanceof Error ? e.message : "EQUB service unavailable."); }
+    try { await work(); } catch (e) { setError(e instanceof Error ? e.message : t("EQUB service unavailable.")); }
     finally { lock.current = false; setPending(false); }
   }
   async function load() {
@@ -101,7 +101,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         setCycleOverview(overview);
       } catch (cause) {
         if (current !== generation.current) return;
-        setError(cause instanceof Error ? cause.message : "Unable to load the EQUB overview.");
+        setError(cause instanceof Error ? cause.message : t("Unable to load the EQUB overview."));
       }
     }
     setLoaded(true);
@@ -109,7 +109,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   useEffect(() => {
     let active = true;
     setPending(true); setError("");
-    void load().catch(e => { if (active) setError(e instanceof Error ? e.message : "EQUB service unavailable."); })
+    void load().catch(e => { if (active) setError(e instanceof Error ? e.message : t("EQUB service unavailable.")); })
       .finally(() => { if (active) setPending(false); });
     return () => { active = false; generation.current++; };
   }, [tenantId, workspaceId, cycleId, view]);
@@ -117,7 +117,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     if (!selected || !cycle) return;
     await run(async () => {
       await equbRequest(`${base}/${encodeURIComponent(selected.equbWorkspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}/activate`, {});
-      setSuccess("Cycle activated. Collections can begin.");
+      setSuccess(t("Cycle activated. Collections can begin."));
       await load();
     });
   }
@@ -129,7 +129,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     try {
       const workspace = await equbRequest<EqubWorkspace>(base, workspaceFormPayload(data));
       setEstablishing(false); router.push(equbPath(tenantId, "overview", workspace.equbWorkspaceId));
-    } catch (e) { setDialogError(e instanceof Error ? e.message : "We couldn't establish this EQUB."); }
+    } catch (e) { setDialogError(e instanceof Error ? e.message : t("We couldn't establish this EQUB.")); }
     finally { lock.current = false; setPending(false); }
   }
   
@@ -140,7 +140,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       const current = await equbRequest<CurrentPayout>(`${base}/${selected.equbWorkspaceId}/cycles/${cycle.equbCycleId}/payouts/current`);
       setCurrentPayout(current);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load payout data");
+      setError(err instanceof Error ? err.message : t("Failed to load payout data"));
     }
   }, [base, selected?.equbWorkspaceId, cycle?.equbCycleId]);
 
@@ -180,12 +180,12 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         { positionNumber: position.positionNumber, memberId: position.memberId, round }
       );
       setCurrentPayout(updated);
-      setSuccess(`Winner selected: Position #${position.positionNumber} - ${position.memberName}`);
+      setSuccess(t("Winner selected: Position #{positionNumber} - {memberName}", { positionNumber: position.positionNumber, memberName: position.memberName }));
       // Refresh the draw so the winner leaves the eligible list right away — the winner
       // card holds its own captured copy, so it stays put while the list updates.
       setDrawRefresh(k => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to select winner");
+      setError(err instanceof Error ? err.message : t("Failed to select winner"));
       // The draw page keeps the round open when the winner was not recorded.
       throw err;
     }
@@ -202,7 +202,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
       setShowSellForIncome(false);
       setPickedBuyer(null);
       setDrawRefresh(n => n + 1);
-      setSuccess(`Round sold for equb income to position #${data.buyerPositionNumber}.`);
+      setSuccess(t("Round sold for equb income to position #{buyerPositionNumber}.", { buyerPositionNumber: data.buyerPositionNumber }));
     });
   };
   
@@ -237,26 +237,26 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     />;
   };
   return <div className="ui-workflow equb-workspace" aria-busy={pending}>
-    {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(load)}>Try again</Button></Notice>}
+    {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(load)}>{t("Try again")}</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
-    {!loaded && !error && <LoadingState label="Loading EQUB workspace..." />}
-    {loaded && !selected && !error && <EmptyState title="No EQUB has been established">{workspaces.canCreateWorkspace ? "Establish an EQUB workspace to get started." : "An authorized operator must establish a workspace for this organization."}</EmptyState>}
+    {!loaded && !error && <LoadingState label={t("Loading EQUB workspace...")} />}
+    {loaded && !selected && !error && <EmptyState title={t("No EQUB has been established")}>{workspaces.canCreateWorkspace ? t("Establish an EQUB workspace to get started.") : t("An authorized operator must establish a workspace for this organization.")}</EmptyState>}
     {selected && loaded && <>
-      {(workspaces.items.length > 1 || workspaces.nextCursor) &&<div className="ui-workspace-control"><Field id="equb-workspace" label="EQUB workspace"><Select value={selected.equbWorkspaceId} disabled={pending} onChange={event => router.push(equbPath(tenantId, view, event.target.value))}>{!workspaces.items.some(w => w.equbWorkspaceId === selected.equbWorkspaceId) && <option value={selected.equbWorkspaceId}>{selected.name}</option>}{workspaces.items.map(w => <option key={w.equbWorkspaceId} value={w.equbWorkspaceId}>{w.name}</option>)}</Select></Field>{workspaces.nextCursor && <Button variant="ghost" disabled={pending} onClick={() => void run(async () => { const page = await equbRequest<Page<EqubWorkspace>>(`${base}?cursor=${encodeURIComponent(workspaces.nextCursor!)}`); setWorkspaces({ ...page, canCreateWorkspace: workspaces.canCreateWorkspace, items: [...workspaces.items, ...page.items] }); })}>More workspaces</Button>}</div>}
+      {(workspaces.items.length > 1 || workspaces.nextCursor) &&<div className="ui-workspace-control"><Field id="equb-workspace" label={t("EQUB workspace")}><Select value={selected.equbWorkspaceId} disabled={pending} onChange={event => router.push(equbPath(tenantId, view, event.target.value))}>{!workspaces.items.some(w => w.equbWorkspaceId === selected.equbWorkspaceId) && <option value={selected.equbWorkspaceId}>{selected.name}</option>}{workspaces.items.map(w => <option key={w.equbWorkspaceId} value={w.equbWorkspaceId}>{w.name}</option>)}</Select></Field>{workspaces.nextCursor && <Button variant="ghost" disabled={pending} onClick={() => void run(async () => { const page = await equbRequest<Page<EqubWorkspace>>(`${base}?cursor=${encodeURIComponent(workspaces.nextCursor!)}`); setWorkspaces({ ...page, canCreateWorkspace: workspaces.canCreateWorkspace, items: [...workspaces.items, ...page.items] }); })}>{t("More workspaces")}</Button>}</div>}
       {showNextEqubRequest && <CycleRequestPanel key={`request-${selected.equbWorkspaceId}-${cycle!.equbCycleId}`} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} canRequest={can("EQUB_CYCLE_CREATE")} />}
       {view === "overview" && (!can("EQUB_CYCLE_READ")
-        ? <Notice>You don't have access to EQUB records. Contact your administrator.</Notice>
+        ? <Notice>{t("You don't have access to EQUB records. Contact your administrator.")}</Notice>
         : cycle && cycleOverview
           ? renderCycleDashboard()
           : cycle
-            ? error ? null : <LoadingState label="Loading EQUB overview..." />
-            : error ? null : <EmptyState title="No EQUB cycle is available" action={<a className="ui-button ui-button--secondary" href={href("configuration")}>Set up an EQUB</a>}>Create the first cycle to begin.</EmptyState>)}
+            ? error ? null : <LoadingState label={t("Loading EQUB overview...")} />
+            : error ? null : <EmptyState title={t("No EQUB cycle is available")} action={<a className="ui-button ui-button--secondary" href={href("configuration")}>{t("Set up an EQUB")}</a>}>{t("Create the first cycle to begin.")}</EmptyState>)}
       {view === "cycles" && (cycleId ? cycle ? <>
-        {cycleOverview ? renderCycleDashboard() : error ? null : <LoadingState label="Loading cycle overview..." />}
-      </> : !error && <Notice>You don't have access to this EQUB.</Notice> : (!can("EQUB_CYCLE_READ") ? <Notice>You don't have access to EQUB records. Contact your administrator.</Notice> : cyclesFailed ? <Notice>EQUB history couldn't be loaded. Use Try again above to refresh this view.</Notice> : <CycleList historyOnly offerActiveCycleLink={cycleStatus === "finished"} hideCycleId={hideCycleId} cycles={cycles.items} cycleHref={item => memberUserId ? equbPath(tenantId, "overview", selected.equbWorkspaceId, item.equbCycleId) : href("cycles", item.equbCycleId)} />))}
+        {cycleOverview ? renderCycleDashboard() : error ? null : <LoadingState label={t("Loading cycle overview...")} />}
+      </> : !error && <Notice>{t("You don't have access to this EQUB.")}</Notice> : (!can("EQUB_CYCLE_READ") ? <Notice>{t("You don't have access to EQUB records. Contact your administrator.")}</Notice> : cyclesFailed ? <Notice>{t("EQUB history couldn't be loaded. Use Try again above to refresh this view.")}</Notice> : <CycleList historyOnly offerActiveCycleLink={cycleStatus === "finished"} hideCycleId={hideCycleId} cycles={cycles.items} cycleHref={item => memberUserId ? equbPath(tenantId, "overview", selected.equbWorkspaceId, item.equbCycleId) : href("cycles", item.equbCycleId)} />))}
 
-      {view === "participants" && (cycle && can("EQUB_PARTICIPATION_READ") ? <CycleParticipants key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} refresh={load} /> : <EmptyState title={cycle ? "Member access unavailable" : "Choose an EQUB"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View history</a>}>{cycle ? "Contact your administrator for access to this EQUB's members." : "Open an EQUB from the overview to view its members."}</EmptyState>)}
-      {view === "savings" && (cycle && can("EQUB_SAVING_READ") ? <CycleSavings key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={isFinished ? actions.filter(a => a !== "EQUB_SAVING_RECORD") : actions} memberUserId={memberUserId} /> : !cycle && can("EQUB_CYCLE_READ") && !cyclesFailed ? <CycleList cycles={cycles.items} selectedTab={cycleStatus} tabHref={tab => equbPath(tenantId, "savings", selected.equbWorkspaceId, undefined, tab)} cycleHref={item => equbPath(tenantId, "savings", selected.equbWorkspaceId, item.equbCycleId)} /> : <EmptyState title={cycle ? "Savings access unavailable" : "Choose an EQUB"} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View history</a>}>{cycle ? "Ask your administrator for access to this EQUB's savings." : "Open an EQUB from the overview to track its savings."}</EmptyState>)}
+      {view === "participants" && (cycle && can("EQUB_PARTICIPATION_READ") ? <CycleParticipants key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={actions} refresh={load} /> : <EmptyState title={cycle ? t("Member access unavailable") : t("Choose an EQUB")} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>{t("View history")}</a>}>{cycle ? t("Contact your administrator for access to this EQUB's members.") : t("Open an EQUB from the overview to view its members.")}</EmptyState>)}
+      {view === "savings" && (cycle && can("EQUB_SAVING_READ") ? <CycleSavings key={cycle.equbCycleId} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} cycle={cycle} actions={isFinished ? actions.filter(a => a !== "EQUB_SAVING_RECORD") : actions} memberUserId={memberUserId} /> : !cycle && can("EQUB_CYCLE_READ") && !cyclesFailed ? <CycleList cycles={cycles.items} selectedTab={cycleStatus} tabHref={tab => equbPath(tenantId, "savings", selected.equbWorkspaceId, undefined, tab)} cycleHref={item => equbPath(tenantId, "savings", selected.equbWorkspaceId, item.equbCycleId)} /> : <EmptyState title={cycle ? t("Savings access unavailable") : t("Choose an EQUB")} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>{t("View history")}</a>}>{cycle ? t("Ask your administrator for access to this EQUB's savings.") : t("Open an EQUB from the overview to track its savings.")}</EmptyState>)}
       {/* Drawing a winner and handing over the pot are separate jobs, so the draw
           stands alone and the payout keeps the status, history and sign-off. */}
       {view === "draw" && !cycle && selected && can("EQUB_CYCLE_READ") && !cyclesFailed && (
@@ -307,7 +307,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
                 if (updated?.status) setCurrentPayout(updated);
                 setShowSellDialog(false);
                 setDrawRefresh(n => n + 1);
-                setSuccess("The turn has been sold.");
+                setSuccess(t("The turn has been sold."));
               }}
             />
           )}
@@ -348,8 +348,8 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           canManage={!isFinished}
         />
       ) : (
-        <EmptyState title="Choose an EQUB" action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View history</a>}>
-          Select an EQUB from the overview to view its expenses.
+        <EmptyState title={t("Choose an EQUB")} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>{t("View history")}</a>}>
+          {t("Select an EQUB from the overview to view its expenses.")}
         </EmptyState>
       ))}
       {view === "income" && (cycle ? (
@@ -361,8 +361,8 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           canManage={!isFinished}
         />
       ) : (
-        <EmptyState title="Choose an EQUB" action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View history</a>}>
-          Select an EQUB from the overview to manage its income.
+        <EmptyState title={t("Choose an EQUB")} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>{t("View history")}</a>}>
+          {t("Select an EQUB from the overview to manage its income.")}
         </EmptyState>
       ))}
       {view === "reconcile" && (cycle ? (
@@ -376,8 +376,8 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           onFinished={message => { setSuccess(message); void run(load); }}
         />
       ) : (
-        <EmptyState title="Choose an EQUB" action={<a className="ui-button ui-button--secondary" href={href("cycles")}>View history</a>}>
-          Select an EQUB from the overview to reconcile and close it.
+        <EmptyState title={t("Choose an EQUB")} action={<a className="ui-button ui-button--secondary" href={href("cycles")}>{t("View history")}</a>}>
+          {t("Select an EQUB from the overview to reconcile and close it.")}
         </EmptyState>
       ))}
       {view === "rules" && selected?.equbWorkspaceId && (
@@ -387,6 +387,6 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         <AuditLogTable events={auditEvents} error={auditError} />
       )}
     </>}
-    {establishing && <Dialog title="Establish EQUB" busy={pending} onClose={() => setEstablishing(false)}>{dialogError && <Notice tone="error">{dialogError}</Notice>}<form noValidate data-equb-establish onSubmit={establish}><fieldset disabled={pending}><WorkspaceSetupFields product="EQUB" idPrefix="workspace" errors={errors} disabled={pending} /><div className="ui-dialog-footer"><Button disabled={pending}>{pending ? "Establishing..." : "Establish EQUB"}</Button></div></fieldset></form></Dialog>}
+    {establishing && <Dialog title={t("Establish EQUB")} busy={pending} onClose={() => setEstablishing(false)}>{dialogError && <Notice tone="error">{dialogError}</Notice>}<form noValidate data-equb-establish onSubmit={establish}><fieldset disabled={pending}><WorkspaceSetupFields product="EQUB" idPrefix="workspace" errors={errors} disabled={pending} /><div className="ui-dialog-footer"><Button disabled={pending}>{pending ? t("Establishing...") : t("Establish EQUB")}</Button></div></fieldset></form></Dialog>}
   </div>;
 }

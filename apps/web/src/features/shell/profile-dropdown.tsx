@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SignOutButton } from "../auth/sign-out-button";
+import { useT } from "../../i18n/client";
 
 export function ProfileDropdown({ name, phone, role, switchOrganizationHref }: {
   name?: string | null;
@@ -9,6 +10,7 @@ export function ProfileDropdown({ name, phone, role, switchOrganizationHref }: {
   role: string;
   switchOrganizationHref?: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -38,10 +40,10 @@ export function ProfileDropdown({ name, phone, role, switchOrganizationHref }: {
         ref={triggerRef}
         className="profile-menu-trigger"
         type="button"
-        aria-label="Profile options"
+        aria-label={t("Profile options")}
         aria-expanded={open}
         aria-controls="profile-menu-panel"
-        title="Profile options"
+        title={t("Profile options")}
         onClick={() => setOpen((v) => !v)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -50,14 +52,14 @@ export function ProfileDropdown({ name, phone, role, switchOrganizationHref }: {
         </svg>
       </button>
       {open && (
-        <div id="profile-menu-panel" className="profile-menu-panel" role="group" aria-label="Profile actions">
+        <div id="profile-menu-panel" className="profile-menu-panel" role="group" aria-label={t("Profile actions")}>
           <div className="profile-menu-identity">
             {name && <span className="profile-menu-name">{name}</span>}
-            <span className="profile-menu-phone">{phone ?? "Not set"}</span>
-            {role && <span className="profile-menu-role">{role}</span>}
+            <span className="profile-menu-phone">{phone ?? t("Not set")}</span>
+            {role && <span className="profile-menu-role">{t(role)}</span>}
           </div>
-          {switchOrganizationHref && <a href={switchOrganizationHref} onClick={() => setOpen(false)}>Switch organization</a>}
-          <a href="/settings" onClick={() => setOpen(false)}>Settings</a>
+          {switchOrganizationHref && <a href={switchOrganizationHref} onClick={() => setOpen(false)}>{t("Switch organization")}</a>}
+          <a href="/settings" onClick={() => setOpen(false)}>{t("Settings")}</a>
           <div className="profile-menu-signout"><SignOutButton /></div>
         </div>
       )}

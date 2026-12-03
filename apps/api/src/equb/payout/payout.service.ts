@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
+import { createInAppNotifications, equbParticipantUserIds } from "../../platform/notifications/in-app.js";
 import {
   BadRequestException, ConflictException, ForbiddenException,
   NotFoundException, UnauthorizedException,
@@ -446,6 +447,12 @@ export class EqubPayoutService {
           createdByUserId: actor,
         });
       }
+      const paidPayout = await tx.$queryRaw<Array<{ period: number; winnerPosition: number | null }>>`
+        SELECT period, winner_position AS "winnerPosition" FROM equb.payout
+        WHERE payout_id = ${payoutId}::uuid AND tenant_id = ${tenant}::uuid`;
+      const winnerPosition = paidPayout[0]?.winnerPosition;
+      const winnerRows = winnerPosition === null || winnerPosition === undefined ? [] : await tx.equbCycleParticipation.findMany({ where: { tenantId: tenant, equbCycleId: cycleId, participationNo: winnerPosition, currentStatus: "ACTIVE" }, select: { cycleParticipationId: true } });
+      await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_PAYOUT_PAID", userIds: await equbParticipantUserIds(tx, tenant, cycleId, winnerRows.map((row) => row.cycleParticipationId)), payload: { cycleId, payoutId, round: paidPayout[0]?.period ?? null, amount: amount.toString(), paid: paid.toString(), finished: finish } });
       return this.detail(headers, tenantId, workspaceId, cycleId, payoutId);
     });
   }

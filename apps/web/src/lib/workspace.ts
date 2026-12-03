@@ -97,6 +97,12 @@ export function productPath(tenantId: string, product: "EDIR" | "EQUB") {
   return `/workspace/${encodeURIComponent(tenantId)}/${product.toLowerCase()}`;
 }
 
+export function workspaceContextPath(workspace: { tenantId: string; product: "EDIR" | "EQUB"; workspaceId: string }) {
+  if (!workspace.workspaceId) return productPath(workspace.tenantId, workspace.product);
+  const key = workspace.product === "EDIR" ? "edir" : "equb";
+  return `${productPath(workspace.tenantId, workspace.product)}?${key}=${encodeURIComponent(workspace.workspaceId)}`;
+}
+
 // Product-first workspace landing (tenant list), shown before a tenant is selected.
 export function workspaceLandingPath(product: ProductCode) {
   return `/workspaces/${product.toLowerCase()}`;
@@ -107,7 +113,11 @@ const PRODUCT_ORDER: ProductCode[] = ["EQUB", "EDIR"];
 
 export function availableProductTypes(resolution: WorkspaceResolution): ProductCode[] {
   const set = new Set<ProductCode>();
-  for (const tenant of resolution.tenants) for (const product of tenant.products) set.add(product);
+  if (resolution.workspaces?.length) {
+    for (const workspace of resolution.workspaces) set.add(workspace.product);
+  } else {
+    for (const tenant of resolution.tenants) for (const product of tenant.products) set.add(product);
+  }
   return PRODUCT_ORDER.filter(product => set.has(product));
 }
 
@@ -128,7 +138,9 @@ export function workspaceSwitchTarget(resolution: WorkspaceResolution, currentPr
 }
 
 export function hasContextChoice(resolution: WorkspaceResolution): boolean {
-  return Number(resolution.platformAvailable) + resolution.tenants.reduce((count, tenant) => count + tenant.products.length, 0) > 1;
+  const count = resolution.workspaces?.length
+    ?? resolution.tenants.reduce((total, tenant) => total + tenant.products.length, 0);
+  return Number(resolution.platformAvailable) + count > 1;
 }
 
 // Presentation only: the authorized discovery response still determines destinations.

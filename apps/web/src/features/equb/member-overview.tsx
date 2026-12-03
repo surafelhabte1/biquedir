@@ -1,6 +1,7 @@
 "use client";
 import { SectionCard, EmptyState } from "../../components/ui";
 import type { MemberSavingCycle } from "./member-savings";
+import { useT } from "../../i18n/client";
 
 function money(value?: string, currency = "ETB") {
   return new Intl.NumberFormat("en-ET", { style: "currency", currency, maximumFractionDigits: 0 })
@@ -12,14 +13,14 @@ function money(value?: string, currency = "ETB") {
  * what they still owe, any penalty, and a donut of their own rounds (paid vs left).
  * It intentionally shows only this member's figures — never the whole cycle.
  */
-export function MemberOverview({ cycles, selectedCycleId }: { cycles: MemberSavingCycle[]; selectedCycleId?: string }) {
+export function MemberOverview({ cycles, selectedCycleId }: { cycles: MemberSavingCycle[]; selectedCycleId?: string }) { const t = useT();
   // Show the cycle the member selected (e.g. opened from History); otherwise prefer the live
   // cycle and fall back to the most recent one on record. The whole workspace follows this one
   // cycle, so Overview, Collections and Draw always agree on which cycle is in view.
   const selectedCycle = (selectedCycleId && cycles.find(c => c.cycleId === selectedCycleId))
     ?? cycles.find(c => ["ACTIVE", "READY"].includes(c.cycleStatus))
     ?? cycles[0];
-  if (!selectedCycle) return <EmptyState title="No EQUB yet">You are not part of any EQUB cycle.</EmptyState>;
+  if (!selectedCycle) return <EmptyState title={t("No EQUB yet")}>{t("You are not part of any EQUB cycle.")}</EmptyState>;
 
   // The API returns one entry per position. Summarize every position in the selected cycle so
   // members with multiple seats see their full personal balance, not whichever position came first.
@@ -43,36 +44,36 @@ export function MemberOverview({ cycles, selectedCycleId }: { cycles: MemberSavi
     : "var(--ui-border)";
 
   const metrics = [
-    { label: "Saved so far", value: money(String(sum(position => position.paidAmount)), selectedCycle.currency), hint: `of ${money(String(sum(position => position.expectedAmount)), selectedCycle.currency)} expected`, tone: "green" },
-    { label: "Still to pay", value: money(String(sum(position => position.outstandingAmount)), selectedCycle.currency), hint: "across your rounds", tone: "amber" },
-    { label: "Penalty owed", value: money(String(sum(position => position.penaltyOutstandingAmount)), selectedCycle.currency), hint: "outstanding penalties", tone: "amber" },
+    { label: t("Saved so far"), value: money(String(sum(position => position.paidAmount)), selectedCycle.currency), hint: t("of {amount} expected", { amount: money(String(sum(position => position.expectedAmount)), selectedCycle.currency) }), tone: "green" },
+    { label: t("Still to pay"), value: money(String(sum(position => position.outstandingAmount)), selectedCycle.currency), hint: t("across your rounds"), tone: "amber" },
+    { label: t("Penalty owed"), value: money(String(sum(position => position.penaltyOutstandingAmount)), selectedCycle.currency), hint: t("outstanding penalties"), tone: "amber" },
     ...(sum(position => position.additionalChargedAmount) > 0
-      ? [{ label: "Additional saving", value: money(String(sum(position => position.additionalOutstandingAmount)), selectedCycle.currency), hint: `of ${money(String(sum(position => position.additionalChargedAmount)), selectedCycle.currency)} charged`, tone: "amber" }]
+      ? [{ label: t("Additional saving"), value: money(String(sum(position => position.additionalOutstandingAmount)), selectedCycle.currency), hint: t("of {amount} charged", { amount: money(String(sum(position => position.additionalChargedAmount)), selectedCycle.currency) }), tone: "amber" }]
       : []),
-    { label: "Rounds paid", value: `${roundsPaid} of ${roundsTotal}`, hint: `${roundsRemaining} remaining`, tone: "blue" },
+    { label: t("Rounds paid"), value: t("{paid} of {total}", { paid: roundsPaid, total: roundsTotal }), hint: t("{count} remaining", { count: roundsRemaining }), tone: "blue" },
   ];
 
   const legend = [
-    { label: "Paid", color: "#16845b", value: roundsPaid },
-    { label: "Remaining", color: "#90a4b5", value: roundsRemaining },
+    { label: t("Paid"), color: "#16845b", value: roundsPaid },
+    { label: t("Remaining"), color: "#90a4b5", value: roundsRemaining },
   ];
 
   return <div className="ui-workflow equb-live-overview edir-live-dashboard">
-    <section className="member-dashboard-metrics edir-dashboard-metrics equb-overview-metrics" aria-label="Your EQUB summary">
+    <section className="member-dashboard-metrics edir-dashboard-metrics equb-overview-metrics" aria-label={t("Your EQUB summary")}>
       {metrics.map(metric => <article className={`member-dashboard-metric member-dashboard-metric--${metric.tone}`} key={metric.label}>
-        <span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.hint}</small>
+        <span>{t(metric.label)}</span><strong>{metric.value}</strong><small>{metric.hint}</small>
       </article>)}
     </section>
 
     <div className="equb-overview-panels edir-dashboard-lower-grid">
-      <SectionCard title="Your rounds">
+      <SectionCard title={t("Your rounds")}>
         <div className="equb-round-progress">
           <div className="equb-round-chart" aria-hidden="true" style={{ background: chartBackground }}>
-            <div className="equb-round-chart-center"><strong>{roundsTotal}</strong><span>rounds</span></div>
+            <div className="equb-round-chart-center"><strong>{roundsTotal}</strong><span>{t("rounds")}</span></div>
           </div>
-          <ul className="equb-round-legend" aria-label="Your round counts">
+          <ul className="equb-round-legend" aria-label={t("Your round counts")}>
             {legend.map(item => <li key={item.label}>
-              <span className="equb-round-legend-label"><i aria-hidden="true" style={{ background: item.color }} />{item.label}</span>
+              <span className="equb-round-legend-label"><i aria-hidden="true" style={{ background: item.color }} />{t(item.label)}</span>
               <strong>{item.value}</strong>
             </li>)}
           </ul>

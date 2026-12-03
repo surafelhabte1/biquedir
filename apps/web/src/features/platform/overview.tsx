@@ -1,55 +1,105 @@
-import { SectionCard } from "../../components/ui";
-import { DemoActivityFeed, DemoBadge, DemoBars, DemoMetric } from "../dashboard/demo-widgets";
+import type { PlatformOverviewStats } from "../../../../../packages/contracts/src/platform/platform-overview.ts";
+import { Notice, SectionCard } from "../../components/ui";
+import { formatDate } from "../../components/ui/format";
+import { BarChart, MiniSplit } from "../../components/charts";
+import { CHART_COLORS } from "../../components/charts/colors";
+import { getApiOrigin } from "../../lib/api-origin";
+import { DemoBadge, DemoMetric } from "../dashboard/demo-widgets";
 
-const tenants = [
-  { name: "Abay Community Association", code: "ABA-0148", products: "EDIR  -  EQUB", plan: "Growth", status: "Active", tone: "success" as const },
-  { name: "Selam Mutual Society", code: "SMS-0137", products: "EDIR", plan: "Standard", status: "Active", tone: "success" as const },
-  { name: "Hidar Equb Cooperative", code: "HEC-0162", products: "EQUB", plan: "Standard", status: "Review", tone: "warning" as const },
-  { name: "Unity Neighborhood Group", code: "UNG-0164", products: "EDIR  -  EQUB", plan: "Growth", status: "Onboarding", tone: "neutral" as const },
-];
+function shortMonth(value: string) {
+  const date = new Date(`${value}-01T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(date) : value;
+}
 
-export function PlatformOverview() {
+async function readOverviewStats(cookie: string): Promise<PlatformOverviewStats | null> {
+  try {
+    const response = await fetch(`${getApiOrigin()}/api/platform/overview`, { headers: { cookie }, cache: "no-store" });
+    if (!response.ok) return null;
+    return await response.json() as PlatformOverviewStats;
+  } catch {
+    return null;
+  }
+}
+
+const statusTone = (status: string) => status === "ACTIVE" ? "success" as const : status === "SUSPENDED" ? "danger" as const : "neutral" as const;
+const statusLabel = (status: string) => status.charAt(0) + status.slice(1).toLowerCase();
+
+export async function PlatformOverview({ cookie }: { cookie: string }) {
+  const stats = await readOverviewStats(cookie);
+  if (!stats) return <div className="ui-workflow demo-dashboard"><Notice tone="error">The platform overview could not be loaded. Restart the API server and refresh this page.</Notice></div>;
+
+  const { tenants, workspaces, pendingRegistrations, edirSubscriptions, monthlyNewWorkspaces, recentWorkspaces } = stats;
+  const newThisPeriod = monthlyNewWorkspaces.reduce((total, item) => total + item.edir + item.equb, 0);
+  const edirTotal = workspaces.EDIR.active + workspaces.EDIR.suspended + workspaces.EDIR.other;
+  const equbTotal = workspaces.EQUB.active + workspaces.EQUB.suspended + workspaces.EQUB.other;
+  const pendingTotal = pendingRegistrations.EDIR + pendingRegistrations.EQUB;
+  const attention = [
+    { count: pendingRegistrations.EDIR, tone: "amber", title: "EDIR registrations", detail: "Registration requests awaiting approval", href: "/platform/edir" },
+    { count: pendingRegistrations.EQUB, tone: "amber", title: "EQUB registrations", detail: "Registration requests awaiting approval", href: "/platform/equb" },
+    { count: edirSubscriptions.inGrace, tone: "red", title: "EDIRs in grace period", detail: "Plan expired; read-only until renewed", href: "/platform/edir" },
+    { count: edirSubscriptions.lapsed, tone: "red", title: "EDIRs suspended for non-renewal", detail: "Officers and members cannot sign in", href: "/platform/edir" },
+    { count: edirSubscriptions.expiringSoon, tone: "violet", title: "Plans expiring soon", detail: "EDIR plans ending within 10 days", href: "/platform/edir" },
+    { count: edirSubscriptions.noPlan, tone: "blue", title: "EDIRs without a plan", detail: "No active subscription assigned", href: "/platform/edir" },
+  ];
+
   return (
     <div className="ui-workflow demo-dashboard">
       <div className="demo-metrics-grid">
-        <DemoMetric label="Active tenants" value="248" change="+8.2%" note="Compared with last month" tone="blue" icon="▣" />
-        <DemoMetric label="EDIR enabled" value="184" change="+12" note="Across active organizations" tone="green" icon="◉" />
-        <DemoMetric label="EQUB enabled" value="161" change="+9" note="Across active organizations" tone="violet" icon="◌" />
-        <DemoMetric label="Onboarding queue" value="12" note="4 awaiting approval" tone="amber" icon="◷" />
+        <DemoMetric label="Active tenants" value={tenants.active.toLocaleString()} note={`${tenants.total.toLocaleString()} organizations in total`} tone="blue" icon="▣" />
+        <DemoMetric label="EDIR workspaces" value={edirTotal.toLocaleString()} note={`${workspaces.EDIR.active.toLocaleString()} active · ${workspaces.EDIR.suspended.toLocaleString()} suspended`} tone="green" icon="◉" />
+        <DemoMetric label="EQUB workspaces" value={equbTotal.toLocaleString()} note={`${workspaces.EQUB.active.toLocaleString()} active · ${workspaces.EQUB.suspended.toLocaleString()} suspended`} tone="violet" icon="◌" />
+        <DemoMetric label="Onboarding queue" value={pendingTotal.toLocaleString()} note={`${pendingRegistrations.EDIR} EDIR · ${pendingRegistrations.EQUB} EQUB awaiting approval`} tone="amber" icon="◷" />
       </div>
 
       <div className="demo-dashboard-grid">
-        <SectionCard title="Tenant growth" description="Active tenants over the last six months.">
-          <DemoBars title="Tenant growth" items={[{ label: "May", value: 154, display: "154" }, { label: "Jun", value: 172, display: "172" }, { label: "Jul", value: 188, display: "188" }, { label: "Aug", value: 207, display: "207" }, { label: "Sep", value: 226, display: "226" }, { label: "Oct", value: 248, display: "248" }]} />
-          <div className="demo-chart-legend"><span><i className="demo-legend-dot" />Active tenants</span><span>+61 this period</span></div>
+        <SectionCard title="Tenant growth">
+          <p className="overview-chart-note">{newThisPeriod.toLocaleString()} workspaces created in the last 12 months</p>
+          <BarChart
+            ariaLabel="New EDIR and EQUB workspaces per month, last 12 months"
+            categories={monthlyNewWorkspaces.map((item) => shortMonth(item.month))}
+            series={[
+              { label: "EDIR", color: CHART_COLORS.blue, values: monthlyNewWorkspaces.map((item) => item.edir) },
+              { label: "EQUB", color: CHART_COLORS.orange, values: monthlyNewWorkspaces.map((item) => item.equb) },
+            ]}
+            height={190}
+            emptyMessage="No workspaces were created in the last 12 months."
+          />
         </SectionCard>
-        <SectionCard title="Service health" description="Provider and platform connection status.">
+        <SectionCard title="Service health">
           <ul className="demo-service-list">
             <li><span className="demo-service-mark">SMS</span><span><strong>SMS delivery</strong><small>Primary provider  -  99.8% delivery</small></span><DemoBadge tone="success">Operational</DemoBadge></li>
             <li><span className="demo-service-mark">PAY</span><span><strong>Payment references</strong><small>Reconciliation gateway  -  99.9% uptime</small></span><DemoBadge tone="success">Operational</DemoBadge></li>
             <li><span className="demo-service-mark">PUSH</span><span><strong>Push notifications</strong><small>2 queues need attention</small></span><DemoBadge tone="warning">Degraded</DemoBadge></li>
           </ul>
         </SectionCard>
-        <SectionCard title="Tenant directory" description="Recently active organizations and their enabled products.">
-          <div className="demo-table-wrap"><table className="demo-table"><thead><tr><th>Organization</th><th>Products</th><th>Package</th><th>Status</th></tr></thead><tbody>{tenants.map((tenant) => <tr key={tenant.code}><td><strong>{tenant.name}</strong><small>{tenant.code}</small></td><td>{tenant.products}</td><td>{tenant.plan}</td><td><DemoBadge tone={tenant.tone}>{tenant.status}</DemoBadge></td></tr>)}</tbody></table></div>
+        <SectionCard title="Tenant directory">
+          {recentWorkspaces.length ? <div className="demo-table-wrap"><table className="demo-table">
+            <thead><tr><th>Workspace</th><th>Product</th><th>Plan</th><th>Status</th></tr></thead>
+            <tbody>{recentWorkspaces.map((workspace) => <tr key={`${workspace.product}-${workspace.tenantName}-${workspace.name}-${workspace.createdAt}`}>
+              <td><strong>{workspace.name}</strong><small>{workspace.tenantName} · {formatDate(workspace.createdAt)}</small></td>
+              <td>{workspace.product}</td>
+              <td>{workspace.planName ?? "—"}</td>
+              <td><DemoBadge tone={statusTone(workspace.status)}>{statusLabel(workspace.status)}</DemoBadge></td>
+            </tr>)}</tbody>
+          </table></div> : <p className="ui-muted">No workspaces yet.</p>}
         </SectionCard>
-        <SectionCard title="Needs attention" description="Items requiring platform operations review.">
+        <SectionCard title="Needs attention">
+          <div className="chart-card-visual"><MiniSplit ariaLabel="EDIR subscription health" segments={[
+            { label: "Current", value: edirSubscriptions.current, color: CHART_COLORS.blue },
+            { label: "Expiring soon", value: edirSubscriptions.expiringSoon, color: CHART_COLORS.yellow },
+            { label: "In grace", value: edirSubscriptions.inGrace, color: CHART_COLORS.orange },
+            { label: "Suspended", value: edirSubscriptions.lapsed, color: CHART_COLORS.red },
+            { label: "No plan", value: edirSubscriptions.noPlan, color: CHART_COLORS.muted },
+          ]} /></div>
           <ul className="demo-attention-list">
-            <li><span className="demo-attention-count demo-attention-count--amber">4</span><span><strong>Tenant approvals</strong><small>Onboarding requests awaiting review</small></span><span className="demo-row-arrow">›</span></li>
-            <li><span className="demo-attention-count demo-attention-count--red">2</span><span><strong>Provider incidents</strong><small>Notification queues reporting delays</small></span><span className="demo-row-arrow">›</span></li>
-            <li><span className="demo-attention-count demo-attention-count--blue">16</span><span><strong>Support cases</strong><small>3 cases marked high priority</small></span><span className="demo-row-arrow">›</span></li>
-            <li><span className="demo-attention-count demo-attention-count--violet">7</span><span><strong>Entitlements</strong><small>Packages approaching renewal</small></span><span className="demo-row-arrow">›</span></li>
+            {attention.map((item) => <li key={item.title}><a className="platform-attention-link" href={item.href}>
+              <span className={`demo-attention-count demo-attention-count--${item.tone}`}>{item.count}</span>
+              <span><strong>{item.title}</strong><small>{item.detail}</small></span>
+              <span className="demo-row-arrow">›</span>
+            </a></li>)}
           </ul>
         </SectionCard>
       </div>
-      <SectionCard title="Recent platform activity" description="Latest administrative and audit events.">
-        <DemoActivityFeed items={[
-          { title: "Tenant approved", detail: "Mekdes Community Equb  -  EDIR and EQUB enabled", time: "12 min ago", tone: "green" },
-          { title: "Package updated", detail: "Growth package  -  entitlements revised by Platform Admin", time: "48 min ago", tone: "violet" },
-          { title: "Support access expired", detail: "Case SUP-2408  -  temporary tenant access closed", time: "2 hours ago", tone: "amber" },
-          { title: "Provider status changed", detail: "Push notifications  -  delivery delay detected", time: "3 hours ago", tone: "blue" },
-        ]} />
-      </SectionCard>
     </div>
   );
 }

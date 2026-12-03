@@ -176,27 +176,45 @@ export async function approveRegistration(
       await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId);
     }
 
-    const chairpersonRole = await tx.platformRole.findFirst({
-      where: { tenantId, roleCode: "CHAIRPERSON", status: "ACTIVE" },
-      select: { roleId: true },
+  }
+
+  // The registration account must receive the product officer assignment as
+  // well as tenant access. Workspace discovery authorizes against this role
+  // assignment; EDIR membership alone is not an access grant. The first creator
+  // is the chairperson (all officer roles share the same operational permissions).
+  const chairpersonRole = await tx.platformRole.findFirst({
+    where: { tenantId, roleCode: "CHAIRPERSON", status: "ACTIVE" },
+    select: { roleId: true },
+  });
+  const activeAccess = await tx.platformTenantAccess.findFirst({
+    where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
+    select: { tenantAccessId: true },
+  });
+  if (!chairpersonRole || !activeAccess) {
+    throw new ConflictException("The registered chairperson's organization access could not be configured.");
+  }
+  const activeChairpersonAssignment = await tx.platformRoleAssignment.findFirst({
+    where: {
+      tenantId,
+      userId: secretary.userId,
+      tenantAccessId: activeAccess.tenantAccessId,
+      roleId: chairpersonRole.roleId,
+      effectiveFrom: { lte: new Date() },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
+    },
+    select: { roleAssignmentId: true },
+  });
+  if (!activeChairpersonAssignment) {
+    await tx.platformRoleAssignment.create({
+      data: {
+        tenantId,
+        userId: secretary.userId,
+        tenantAccessId: activeAccess.tenantAccessId,
+        roleId: chairpersonRole.roleId,
+        domainScope: product,
+        assignedByUserId: actorUserId,
+      },
     });
-    if (chairpersonRole) {
-      const access = await tx.platformTenantAccess.findFirst({
-        where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
-        select: { tenantAccessId: true },
-      });
-      if (access) {
-        await tx.platformRoleAssignment.create({
-          data: {
-            tenantId,
-            userId: secretary.userId,
-            tenantAccessId: access.tenantAccessId,
-            roleId: chairpersonRole.roleId,
-            assignedByUserId: actorUserId,
-          },
-        });
-      }
-    }
   }
 
   await tx.auditAuditEvent.create({

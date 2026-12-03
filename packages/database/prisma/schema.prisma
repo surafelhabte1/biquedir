@@ -38,6 +38,7 @@ model PlatformTenant {
   edirworkspaceByTenantId                   EdirWorkspace[]                   @relation("EdirWorkspace_tenantId")
   edirruleversionByTenantId                 EdirRuleVersion[]                 @relation("EdirRuleVersion_tenantId")
   edirmembershipByTenantId                  EdirMembership[]                  @relation("EdirMembership_tenantId")
+  edirhouseholdheadsuccessionByTenantId     EdirHouseholdHeadSuccession[]     @relation("EdirHouseholdHeadSuccession_tenantId")
   edirmembershiphistoryByTenantId           EdirMembershipHistory[]           @relation("EdirMembershipHistory_tenantId")
   edirrelationshipByTenantId                EdirRelationship[]                @relation("EdirRelationship_tenantId")
   edircontributionobligationByTenantId      EdirContributionObligation[]      @relation("EdirContributionObligation_tenantId")
@@ -96,6 +97,8 @@ model PlatformTenant {
   commsdeliveryattemptByTenantId            CommsDeliveryAttempt[]            @relation("CommsDeliveryAttempt_tenantId")
   commsacknowledgementByTenantId            CommsAcknowledgement[]            @relation("CommsAcknowledgement_tenantId")
   commsnotificationpreferenceByTenantId     CommsNotificationPreference[]     @relation("CommsNotificationPreference_tenantId")
+  commsInAppNotificationByTenantId          CommsInAppNotification[]          @relation("CommsInAppNotification_tenantId")
+  platformAdminNotificationByTenantId       PlatformAdminNotification[]       @relation("PlatformAdminNotification_tenantId")
   recordsimportbatchByTenantId              RecordsImportBatch[]              @relation("RecordsImportBatch_tenantId")
   recordssourcerecordByTenantId             RecordsSourceRecord[]             @relation("RecordsSourceRecord_tenantId")
   recordsimportedfactByTenantId             RecordsImportedFact[]             @relation("RecordsImportedFact_tenantId")
@@ -179,6 +182,10 @@ model PlatformUserAccount {
    * Memberships and records that refer to this human.
    */
   edirMembershipByUserId                            EdirMembership[]                  @relation("EdirMembership_userId")
+  edirHouseholdHeadByMembership                     EdirMembership[]                  @relation("EdirMembership_currentHeadUserId")
+  edirHouseholdHeadSuccessionPrevious               EdirHouseholdHeadSuccession[]     @relation("EdirHouseholdHeadSuccession_previousHeadUserId")
+  edirHouseholdHeadSuccessionSuccessor              EdirHouseholdHeadSuccession[]     @relation("EdirHouseholdHeadSuccession_successorUserId")
+  edirHouseholdHeadSuccessionActor                  EdirHouseholdHeadSuccession[]     @relation("EdirHouseholdHeadSuccession_actorUserId")
   edirRelationshipByRelatedUserId                   EdirRelationship[]                @relation("EdirRelationship_relatedUserId")
   edirOfficeHolderByUserId                          EdirOfficeHolderAssignment[]      @relation("EdirOfficeHolderAssignment_userId")
   edirDeathEventBySubjectUserId                     EdirDeathEvent[]                  @relation("EdirDeathEvent_subjectUserId")
@@ -239,6 +246,8 @@ model PlatformUserAccount {
   recordsfileobjectByCreatedByUserId                RecordsFileObject[]               @relation("RecordsFileObject_createdByUserId")
   commscommunicationeventByCreatedByUserId          CommsCommunicationEvent[]         @relation("CommsCommunicationEvent_createdByUserId")
   commsnotificationpreferenceByUserId               CommsNotificationPreference[]     @relation("CommsNotificationPreference_userId")
+  commsInAppNotificationByUserId                    CommsInAppNotification[]          @relation("CommsInAppNotification_userId")
+  platformAdminNotificationByUserId                 PlatformAdminNotification[]       @relation("PlatformAdminNotification_userId")
   recordsimportbatchByOperatorUserId                RecordsImportBatch[]              @relation("RecordsImportBatch_operatorUserId")
   recordsimportedfactByEnteredByUserId              RecordsImportedFact[]             @relation("RecordsImportedFact_enteredByUserId")
   recordsverificationrecordByVerifierUserId         RecordsVerificationRecord[]       @relation("RecordsVerificationRecord_verifierUserId")
@@ -510,6 +519,7 @@ model EdirWorkspace {
   tenantRef                                    PlatformTenant                   @relation("EdirWorkspace_tenantId", fields: [tenantId], references: [tenantId])
   edirruleversionByEdirWorkspaceId             EdirRuleVersion[]                @relation("EdirRuleVersion_edirWorkspaceId")
   edirmembershipByEdirWorkspaceId              EdirMembership[]                 @relation("EdirMembership_edirWorkspaceId")
+  edirhouseholdheadsuccessionByEdirWorkspaceId EdirHouseholdHeadSuccession[]    @relation("EdirHouseholdHeadSuccession_edirWorkspaceId")
   edirrelationshipByEdirWorkspaceId            EdirRelationship[]               @relation("EdirRelationship_edirWorkspaceId")
   edirmeetingByEdirWorkspaceId                 EdirMeeting[]                    @relation("EdirMeeting_edirWorkspaceId")
   edirgovernancedecisionByEdirWorkspaceId      EdirGovernanceDecision[]         @relation("EdirGovernanceDecision_edirWorkspaceId")
@@ -668,6 +678,7 @@ model EdirMembership {
   memberNumber                                  String                           @map("member_number")
   currentStatus                                 String                           @map("current_status")
   headLifeStatus                                String                           @default("ALIVE") @map("head_life_status") @db.VarChar(16)
+  currentHeadUserId                             String?                          @map("current_head_user_id") @db.Uuid
   memberRole                                    String                           @default("MEMBER") @map("member_role") @db.VarChar(24)
   joinDate                                      DateTime                         @map("join_date") @db.Date
   exitDate                                      DateTime?                        @map("exit_date") @db.Date
@@ -676,6 +687,8 @@ model EdirMembership {
   tenantRef                                     PlatformTenant                   @relation("EdirMembership_tenantId", fields: [tenantId], references: [tenantId])
   edirWorkspaceRef                              EdirWorkspace                    @relation("EdirMembership_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
   userRef                                       PlatformUserAccount              @relation("EdirMembership_userId", fields: [userId], references: [userId])
+  currentHeadUserRef                            PlatformUserAccount?             @relation("EdirMembership_currentHeadUserId", fields: [currentHeadUserId], references: [userId])
+  householdHeadSuccessionHistory                EdirHouseholdHeadSuccession[]    @relation("EdirHouseholdHeadSuccession_edirMembershipId")
   edirmembershiphistoryByEdirMembershipId       EdirMembershipHistory[]          @relation("EdirMembershipHistory_edirMembershipId")
   edirrelationshipByEdirMembershipId            EdirRelationship[]               @relation("EdirRelationship_edirMembershipId")
   edircontributionobligationByEdirMembershipId  EdirContributionObligation[]     @relation("EdirContributionObligation_edirMembershipId")
@@ -694,6 +707,32 @@ model EdirMembership {
   @@unique([edirWorkspaceId, userId])
   @@index([tenantId, userId], map: "ix_edir_membership_person")
   @@map("membership")
+  @@schema("edir")
+}
+
+model EdirHouseholdHeadSuccession {
+  successionId       String              @id @default(dbgenerated("gen_random_uuid()")) @map("succession_id") @db.Uuid
+  tenantId           String              @map("tenant_id") @db.Uuid
+  edirWorkspaceId    String              @map("edir_workspace_id") @db.Uuid
+  edirMembershipId   String              @map("edir_membership_id") @db.Uuid
+  previousHeadUserId String              @map("previous_head_user_id") @db.Uuid
+  successorUserId    String              @map("successor_user_id") @db.Uuid
+  actorUserId        String              @map("actor_user_id") @db.Uuid
+  previousHeadName   String              @map("previous_head_name")
+  successorName      String              @map("successor_name")
+  previousPhone      String?             @map("previous_phone")
+  successorPhone     String?             @map("successor_phone")
+  effectiveAt        DateTime            @default(now()) @map("effective_at") @db.Timestamptz(6)
+  recordedAt         DateTime            @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  tenantRef          PlatformTenant      @relation("EdirHouseholdHeadSuccession_tenantId", fields: [tenantId], references: [tenantId])
+  workspaceRef       EdirWorkspace       @relation("EdirHouseholdHeadSuccession_edirWorkspaceId", fields: [edirWorkspaceId], references: [edirWorkspaceId])
+  membershipRef      EdirMembership      @relation("EdirHouseholdHeadSuccession_edirMembershipId", fields: [edirMembershipId], references: [edirMembershipId])
+  previousHeadRef    PlatformUserAccount @relation("EdirHouseholdHeadSuccession_previousHeadUserId", fields: [previousHeadUserId], references: [userId])
+  successorRef       PlatformUserAccount @relation("EdirHouseholdHeadSuccession_successorUserId", fields: [successorUserId], references: [userId])
+  actorRef           PlatformUserAccount @relation("EdirHouseholdHeadSuccession_actorUserId", fields: [actorUserId], references: [userId])
+
+  @@index([edirMembershipId, recordedAt(sort: Desc)], map: "ix_edir_household_head_succession")
+  @@map("household_head_succession")
   @@schema("edir")
 }
 
@@ -1038,6 +1077,8 @@ model EdirDeathEvent {
   edirWorkspaceId                String                          @map("edir_workspace_id") @db.Uuid
   subjectMembershipId            String?                         @map("subject_membership_id") @db.Uuid
   subjectUserId                  String?                         @map("subject_user_id") @db.Uuid
+  subjectNameSnapshot            String?                         @map("subject_name_snapshot") @db.Text
+  householdNameSnapshot          String?                         @map("household_name_snapshot") @db.Text
   dateOfDeath                    DateTime?                       @map("date_of_death") @db.Date
   description                    String?                         @db.Text
   reportedAt                     DateTime                        @default(now()) @map("reported_at") @db.Timestamptz(6)
@@ -2081,6 +2122,7 @@ model CommsCommunicationEvent {
   createdByUserRef                             PlatformUserAccount?     @relation("CommsCommunicationEvent_createdByUserId", fields: [createdByUserId], references: [userId])
   commsrecipientsnapshotByCommunicationEventId CommsRecipientSnapshot[] @relation("CommsRecipientSnapshot_communicationEventId")
   commsacknowledgementByCommunicationEventId   CommsAcknowledgement[]   @relation("CommsAcknowledgement_communicationEventId")
+  commsInAppNotificationByCommunicationEventId CommsInAppNotification[] @relation("CommsInAppNotification_communicationEventId")
 
   @@map("communication_event")
   @@schema("comms")
@@ -2138,6 +2180,45 @@ model CommsAcknowledgement {
 
   @@unique([communicationEventId, recipientSnapshotId, acknowledgementType])
   @@map("acknowledgement")
+  @@schema("comms")
+}
+
+model PlatformAdminNotification {
+  notificationId String              @id @default(dbgenerated("gen_random_uuid()")) @map("notification_id") @db.Uuid
+  userId         String              @map("user_id") @db.Uuid
+  eventType      String              @map("event_type")
+  product        String?
+  tenantId       String?             @map("tenant_id") @db.Uuid
+  workspaceId    String?             @map("workspace_id") @db.Uuid
+  payload        Json                @default("{}") @db.JsonB
+  dedupeKey      String?             @map("dedupe_key")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt         DateTime?           @map("read_at") @db.Timestamptz(6)
+  userRef        PlatformUserAccount @relation("PlatformAdminNotification_userId", fields: [userId], references: [userId])
+  tenantRef      PlatformTenant?     @relation("PlatformAdminNotification_tenantId", fields: [tenantId], references: [tenantId])
+
+  @@index([userId, createdAt(sort: Desc)], map: "ix_platform_admin_notification_user")
+  @@map("admin_notification")
+  @@schema("platform")
+}
+
+model CommsInAppNotification {
+  notificationId        String                   @id @default(dbgenerated("gen_random_uuid()")) @map("notification_id") @db.Uuid
+  tenantId              String                   @map("tenant_id") @db.Uuid
+  userId                String                   @map("user_id") @db.Uuid
+  communicationEventId  String?                  @map("communication_event_id") @db.Uuid
+  sourceDomain          String                   @map("source_domain")
+  workspaceId           String?                  @map("workspace_id") @db.Uuid
+  eventType             String                   @map("event_type")
+  payload               Json                     @default("{}") @db.JsonB
+  createdAt             DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt                DateTime?                @map("read_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant           @relation("CommsInAppNotification_tenantId", fields: [tenantId], references: [tenantId])
+  userRef               PlatformUserAccount      @relation("CommsInAppNotification_userId", fields: [userId], references: [userId])
+  communicationEventRef CommsCommunicationEvent? @relation("CommsInAppNotification_communicationEventId", fields: [communicationEventId], references: [communicationEventId])
+
+  @@index([tenantId, userId, createdAt(sort: Desc)], map: "ix_comms_in_app_notification_user")
+  @@map("in_app_notification")
   @@schema("comms")
 }
 

@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 
 import { useState, type FormEvent } from "react";
 import type { EdirMemberFamilyPage as FamilyPageData } from "../../../../../packages/contracts/src/platform/member-portal.ts";
@@ -20,7 +20,7 @@ const relationshipTypes = [
 ] as const;
 const householdRelationshipLabel = "Head of the household";
 
-export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; initialData: FamilyPageData }) {
+export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; initialData: FamilyPageData }) { const t = useT();
   const [data, setData] = useState(initialData);
   const [membershipId, setMembershipId] = useState(initialData.memberships[0]?.membershipId ?? "");
   const [drafts, setDrafts] = useState<RequestDraft[]>([newRequestDraft()]);
@@ -35,14 +35,26 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
   const familyRows = data.memberships.flatMap((membership) => [
     {
       relationshipId: `household-${membership.membershipId}`,
-      name: data.personName || data.memberName,
+      name: membership.currentHeadName || data.personName || data.memberName,
       relationshipType: "HEAD_OF_HOUSEHOLD",
-      effectiveFrom: membership.registeredAt,
+      effectiveFrom: membership.currentHeadEffectiveFrom || membership.registeredAt,
       status: membership.headLifeStatus,
       workspaceName: membership.workspaceName,
       memberNumber: membership.memberNumber,
       customSupportTypes: membership.customSupportTypes ?? [],
     },
+    ...membership.formerHouseholdHeads.map((formerHead) => ({
+      relationshipId: `former-household-${formerHead.successionId}`,
+      name: formerHead.name,
+      relationshipType: "FORMER_HEAD_OF_HOUSEHOLD",
+      effectiveFrom: membership.registeredAt,
+      effectiveTo: formerHead.effectiveTo,
+      status: "DECEASED",
+      lifeStatus: "DECEASED" as const,
+      workspaceName: membership.workspaceName,
+      memberNumber: membership.memberNumber,
+      customSupportTypes: membership.customSupportTypes ?? [],
+    })),
     ...membership.familyMembers.map((familyMember) => ({
       ...familyMember,
       status: familyMember.lifeStatus,
@@ -65,10 +77,11 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
   const customSupportTypes = selectedMembership?.customSupportTypes ?? [];
   function relationshipLabel(value: string, customTypes: { id: string; name: string }[] = customSupportTypes) {
     if (value === "HEAD_OF_HOUSEHOLD") return householdRelationshipLabel;
+    if (value === "FORMER_HEAD_OF_HOUSEHOLD") return t("Former head");
     if (value.startsWith("CUSTOM_SUPPORT:")) {
-      return customTypes.find((item) => item.id === value.slice("CUSTOM_SUPPORT:".length))?.name ?? "Custom relationship";
+      return customTypes.find((item) => item.id === value.slice("CUSTOM_SUPPORT:".length))?.name ?? t("Custom relationship");
     }
-    return relationshipTypes.find(([type]) => type === value)?.[1] ?? value;
+    return t(relationshipTypes.find(([type]) => type === value)?.[1] ?? value);
   }
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const matchingFamilyRows = familyRows.filter((row) =>
@@ -102,7 +115,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
     if (invalid) {
       setDrafts((current) => current.map((draft) => ({
         ...draft,
-        error: draft.name.trim().length < 2 ? "Enter at least 2 characters for the name." : !draft.effectiveFrom ? "Choose an effective date." : "",
+        error: draft.name.trim().length < 2 ? t("Enter at least 2 characters for the name.") : !draft.effectiveFrom ? t("Choose an effective date.") : "",
       })));
       return;
     }
@@ -126,10 +139,10 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
       const submittedCount = drafts.length;
       setDrafts([newRequestDraft()]);
       setDialogOpen(false);
-      setSuccess(`${submittedCount} family request${submittedCount === 1 ? "" : "s"} sent to your EDIR administrator for review.`);
+      setSuccess(t(submittedCount === 1 ? "{count} family request sent to your EDIR administrator for review." : "{count} family requests sent to your EDIR administrator for review.", { count: submittedCount }));
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Your family request could not be submitted.");
+      setError(cause instanceof Error ? cause.message : t("Your family request could not be submitted."));
     } finally {
       setBusy(false);
     }
@@ -146,27 +159,27 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
             search={search}
             onSearchChange={(value) => { setSearch(value); setCurrentPage(1); }}
             searchPlaceholder="Search family members"
-            action={<Button type="button" onClick={() => { setError(""); setDialogOpen(true); }}>Add family member</Button>}
+            action={<Button type="button" onClick={() => { setError(""); setDialogOpen(true); }}>{t("Add family member")}</Button>}
           />
         </div>
-      {visibleFamilyRows.length ? <DataTable caption="Family members and pending requests">
-        <thead><tr><th>EDIR</th><th>Family member</th><th>Relationship</th><th>Effective from</th><th>Status</th></tr></thead>
+      {visibleFamilyRows.length ? <DataTable caption={t("Family members and pending requests")}>
+        <thead><tr><th>EDIR</th><th>{t("Family member")}</th><th>{t("Relationship")}</th><th>{t("Effective from")}</th><th>{t("Status")}</th></tr></thead>
         <tbody>{visibleFamilyRows.map((row) => <tr key={row.relationshipId}>
           <td>{row.workspaceName}<small className="member-family-index">Index {row.memberNumber}</small></td>
           <td>{row.name}</td>
           <td>{relationshipLabel(row.relationshipType, row.customSupportTypes)}</td>
-          <td>{formatDate(row.effectiveFrom)}</td>
+          <td>{formatDate(row.effectiveFrom, t.locale)}</td>
           <td><StatusBadge status={row.status} /></td>
         </tr>)}</tbody>
-      </DataTable> : <EmptyState title={familyRows.length ? "No matching family members" : "No family members recorded"}>
-        {familyRows.length ? "Try another name, EDIR, or relationship." : "Use Add family member to submit a request to your EDIR administrator."}
+      </DataTable> : <EmptyState title={familyRows.length ? t("No matching family members") : t("No family members recorded")}>
+        {familyRows.length ? t("Try another name, EDIR, or relationship.") : t("Use Add family member to submit a request to your EDIR administrator.")}
       </EmptyState>}
       {matchingFamilyRows.length > 0 && <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={matchingFamilyRows.length} pageSize={pageSize} pageSizeOptions={[5, 10, 20, 50]} onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} />}
       </section>
 
-      {dialogOpen && <Dialog title="Request family members" description="Submit one or more requests to your EDIR administrator. Approved relationships are added to your family register." size="wide" busy={busy} onClose={() => setDialogOpen(false)}>
+      {dialogOpen && <Dialog title={t("Request family members")} description={t("Submit one or more requests to your EDIR administrator. Approved relationships are added to your family register.")} size="wide" busy={busy} onClose={() => setDialogOpen(false)}>
         <form className="member-family-request-form" noValidate onSubmit={(event) => void submit(event)}>
-          {data.memberships.length > 1 && <Field id="member-family-membership" label="EDIR membership" required>
+          {data.memberships.length > 1 && <Field id="member-family-membership" label={t("EDIR membership")} required>
             <Select value={membershipId} onChange={(event) => {
               const nextId = event.target.value;
               const nextCustomTypes = data.memberships.find((membership) => membership.membershipId === nextId)?.customSupportTypes ?? [];
@@ -178,27 +191,27 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
           </Field>}
           <div className="member-family-request-rows">
             {drafts.map((draft, index) => <div className="member-family-request-row" key={draft.key}>
-              <Field id={`member-family-name-${draft.key}`} label="Family member name" required error={draft.error}>
+              <Field id={`member-family-name-${draft.key}`} label={t("Family member name")} required error={draft.error}>
                 <Input value={draft.name} onChange={(event) => updateDraft(draft.key, { name: event.target.value, error: "" })} minLength={2} maxLength={300} required disabled={busy} />
               </Field>
-              <Field id={`member-family-type-${draft.key}`} label="Relationship" required>
+              <Field id={`member-family-type-${draft.key}`} label={t("Relationship")} required>
                 <Select value={draft.relationshipType} onChange={(event) => updateDraft(draft.key, { relationshipType: event.target.value })} disabled={busy}>
                   {relationshipTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   {customSupportTypes.map((item) => <option key={item.id} value={`CUSTOM_SUPPORT:${item.id}`}>{item.name}</option>)}
                 </Select>
               </Field>
-              <Field id={`member-family-date-${draft.key}`} label="Effective from" required>
+              <Field id={`member-family-date-${draft.key}`} label={t("Effective from")} required>
                 <Input type="date" value={draft.effectiveFrom} max={today()} onChange={(event) => updateDraft(draft.key, { effectiveFrom: event.target.value, error: "" })} required disabled={busy} />
               </Field>
-              {drafts.length > 1 && <Button type="button" variant="ghost" className="member-family-remove-row" aria-label={`Remove family request ${index + 1}`} disabled={busy} onClick={() => setDrafts((current) => current.filter((item) => item.key !== draft.key))}>Remove</Button>}
+              {drafts.length > 1 && <Button type="button" variant="ghost" className="member-family-remove-row" aria-label={t("Remove family request {index}", { index: index + 1 })} disabled={busy} onClick={() => setDrafts((current) => current.filter((item) => item.key !== draft.key))}>{t("Remove")}</Button>}
             </div>)}
           </div>
           <div className="member-family-request-actions">
-            <Button type="button" variant="secondary" disabled={busy || drafts.length >= 25} onClick={() => setDrafts((current) => [...current, newRequestDraft()])}><span aria-hidden="true">+</span> Add another family member</Button>
-            <Button type="submit" disabled={busy || !membershipId}>{busy ? "Sending requests..." : drafts.length === 1 ? "Send family request" : `Send ${drafts.length} family requests`}</Button>
+            <Button type="button" variant="secondary" disabled={busy || drafts.length >= 25} onClick={() => setDrafts((current) => [...current, newRequestDraft()])}><span aria-hidden="true">+</span> {t("Add another family member")}</Button>
+            <Button type="submit" disabled={busy || !membershipId}>{busy ? t("Sending requests...") : drafts.length === 1 ? t("Send family request") : `Send ${drafts.length} family requests`}</Button>
           </div>
         </form>
       </Dialog>}
-    </> : <EmptyState title="No active EDIR memberships">Your family register will be available when your EDIR membership is active.</EmptyState>}
+    </> : <EmptyState title={t("No active EDIR memberships")}>{t("Your family register will be available when your EDIR membership is active.")}</EmptyState>}
   </div>;
 }

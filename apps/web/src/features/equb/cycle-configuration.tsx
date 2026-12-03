@@ -1,4 +1,4 @@
-"use client";
+"use client"; import { useT } from "../../i18n/client";
 import { useRef, useState, type FormEvent } from "react";
 import type { EqubCycle, EqubRules } from "../../../../../packages/contracts/src/equb/index";
 import { Button, Field, Input, Select, Notice, SectionCard } from "../../components/ui";
@@ -20,7 +20,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false, onSaved, onDirtyChange }: {
   path: string; cycle?: EqubCycle; cycles?: EqubCycle[]; canSubmit?: boolean;
   onSaved: (cycle: EqubCycle) => void; onDirtyChange?: (dirty: boolean) => void;
-}) {
+}) { const t = useT();
   const priorCycles = cycles.filter(c => c.equbCycleId !== cycle?.equbCycleId);
   const lastCycle = priorCycles[priorCycles.length - 1];
   const [continueFromId, setContinueFromId] = useState(cycle ? "" : (lastCycle?.equbCycleId ?? ""));
@@ -70,7 +70,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
         cycle ? { rules, ...(startsOn ? { startsOn } : {}) } : { name: startsOn!, startsOn, rules },
       );
       onSaved(saved);
-    } catch (e) { setError(e instanceof Error ? e.message : "We couldn't save these settings."); }
+    } catch (e) { setError(e instanceof Error ? e.message : t("We couldn't save these settings.")); }
     finally { lock.current = false; setBusy(false); }
   }
   return <SectionCard>
@@ -78,20 +78,21 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
     <form className="equb-configuration" noValidate onSubmit={submit} onChange={() => onDirtyChange?.(true)} aria-busy={busy} data-cycle-configuration>
       <fieldset disabled={busy}>
         <div className="equb-form-fields">
-            {!cycle && priorCycles.length > 0 && <Field id="cycle-continueFrom" label="Copy settings from" optional><Select value={continueFromId} onChange={e => applySource(e.target.value)}><option value="">Start fresh</option>{priorCycles.map(c => <option key={c.equbCycleId} value={c.equbCycleId}>{equbCycleDate(c.createdAt)}</option>)}</Select></Field>}
-            {(!cycle || cycle.lifecycleStatus === "READY" && !cycle.startsOn) && <Field required id="cycle-startsOn" label="Start date" error={errors["cycle-startsOn"]}><Input name="startsOn" type="date" required defaultValue={cycle?.startsOn ?? today()} /></Field>}
-            <Field required id="rule-contributionAmount" label="Saving amount (ETB)" error={errors["rule-contributionAmount"]}><Input name="contributionAmount" required type="number" min={0.01} max={100000} step={0.01} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></Field>
-            <Field required id="rule-frequencyCode" label="Contribution frequency" error={errors["rule-frequencyCode"]}><Select name="frequencyCode" required value={frequencyCode} onChange={e => setFrequencyCode(e.target.value)}><option value="">Select frequency</option>{!FREQUENCIES.some(f => f.code === frequencyCode) && frequencyCode && <option value={frequencyCode}>{frequencyCode}</option>}{FREQUENCIES.map(f => <option key={f.code} value={f.code}>{f.label}</option>)}</Select></Field>
-            {frequencyCode === "CUSTOM" && <Field required id="rule-frequencyIntervalDays" label="Interval in days" error={errors["rule-frequencyIntervalDays"]}><Input name="frequencyIntervalDays" required type="number" min={1} max={100000} step={1} value={intervalDays} onChange={e => setIntervalDays(e.target.value)} /></Field>}
-            <Field id="rule-hospitalityContribution" label="Additional contribution (ETB)" optional><Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" value={extraContribution} onChange={e => setExtraContribution(e.target.value)} /></Field>
-            <Field id="rule-memberCapacity" label="Maximum positions" optional><Input name="memberCapacity" type="number" min={1} max={100000} step={1} value={memberCapacity} onChange={e => setMemberCapacity(e.target.value)} /></Field>
+            {!cycle && priorCycles.length > 0 && <Field id="cycle-continueFrom" label={t("Copy settings from")} optional><Select value={continueFromId} onChange={e => applySource(e.target.value)}><option value="">{t("Start fresh")}</option>{priorCycles.map(c => <option key={c.equbCycleId} value={c.equbCycleId}>{equbCycleDate(c.createdAt)}</option>)}</Select></Field>}
+            {(!cycle || cycle.lifecycleStatus === "READY" && !cycle.startsOn) && <Field required id="cycle-startsOn" label={t("Start date")} error={errors["cycle-startsOn"]}><Input name="startsOn" type="date" required defaultValue={cycle?.startsOn ?? today()} /></Field>}
+            <Field required id="rule-contributionAmount" label={t("Saving amount (ETB)")} error={errors["rule-contributionAmount"]}><Input name="contributionAmount" required type="number" min={0.01} max={100000} step={0.01} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></Field>
+            <Field required id="rule-frequencyCode" label={t("Contribution frequency")} error={errors["rule-frequencyCode"]}><Select name="frequencyCode" required value={frequencyCode} onChange={e => setFrequencyCode(e.target.value)}><option value="">{t("Select frequency")}</option>{!FREQUENCIES.some(f => f.code === frequencyCode) && frequencyCode && <option value={frequencyCode}>{frequencyCode}</option>}{FREQUENCIES.map(f => <option key={f.code} value={f.code}>{t(f.label)}</option>)}</Select></Field>
+            {frequencyCode === "CUSTOM" && <Field required id="rule-frequencyIntervalDays" label={t("Interval in days")} error={errors["rule-frequencyIntervalDays"]}><Input name="frequencyIntervalDays" required type="number" min={1} max={100000} step={1} value={intervalDays} onChange={e => setIntervalDays(e.target.value)} /></Field>}
+            <Field id="rule-hospitalityContribution" label={t("Additional contribution (ETB)")} optional><Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" value={extraContribution} onChange={e => setExtraContribution(e.target.value)} /></Field>
+            <Field id="rule-memberCapacity" label={t("Maximum positions")} optional><Input name="memberCapacity" type="number" min={1} max={100000} step={1} value={memberCapacity} onChange={e => setMemberCapacity(e.target.value)} /></Field>
         </div>
-        <div className="equb-form-actions">{canSubmit && <Button type="submit" disabled={busy}>{busy ? "Saving..." : "Save setup"}</Button>}</div>
+        <div className="equb-form-actions">{canSubmit && <Button type="submit" disabled={busy}>{busy ? t("Saving...") : t("Save setup")}</Button>}</div>
       </fieldset>
     </form>
   </SectionCard>;
 }
 
 export function CycleRules({ rules }: { rules: EqubRules }) {
-  return <>{ruleSections.map(section => <section key={section.title}><h3>{section.title}</h3><dl className="ui-config-grid">{section.fields.filter(key => rules[key] !== undefined).map(key => <div key={key}><dt>{ruleLabels[key]}</dt><dd>{ruleValue(key, rules[key])}</dd></div>)}</dl></section>)}</>;
+  const t = useT();
+  return <>{ruleSections.map(section => <section key={section.title}><h3>{t(section.title)}</h3><dl className="ui-config-grid">{section.fields.filter(key => rules[key] !== undefined).map(key => <div key={key}><dt>{t(ruleLabels[key])}</dt><dd>{t(ruleValue(key, rules[key]))}</dd></div>)}</dl></section>)}</>;
 }

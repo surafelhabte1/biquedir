@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
+import { createInAppNotifications, equbParticipantUserIds } from "../../platform/notifications/in-app.js";
 import { assertEqubCycleMembership } from "../workspace/cycle-access.js";
 import {
   BadRequestException,
@@ -290,7 +291,7 @@ export class EqubSavingsService {
       await this.createAdditionalCharge(tx, tenant, cycleId, position.cycleParticipationId, scheduleItem.equbObligationId, rules);
       created += 1;
     }
-    return { created, round, roundCapacity };
+    return { created, round, roundCapacity, amount: amount.toString(), dueDate: due.toISOString().slice(0, 10) };
   }
 
   /**
@@ -470,6 +471,7 @@ export class EqubSavingsService {
         throw new ConflictException("Saving rounds can only be generated for a ready or active cycle.");
       const result = await this.generateRounds(tx, tenant, cycleId, rules, cycle.startsOn);
       await this.audit(tx, tenant, actor, cycleId, "EQUB_SAVING_ROUNDS_GENERATED", result);
+      await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_ROUND_OPENED", userIds: await equbParticipantUserIds(tx, tenant, cycleId), payload: { cycleId, round: result.round, amount: result.amount, dueDate: result.dueDate } });
       return result;
     });
   }
@@ -1203,6 +1205,7 @@ export class EqubSavingsService {
       await this.audit(tx, tenant, actor, penalty.savingPenaltyId, "EQUB_SAVING_PENALTY_ADDED", {
         cycleId, obligationId, amount: penalty.amount.toString(), reason: parsed.data.reason,
       });
+      await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_PENALTY_ADDED", userIds: await equbParticipantUserIds(tx, tenant, cycleId, [round.cycleParticipationId]), payload: { cycleId, amount: penalty.amount.toString(), reason: parsed.data.reason } });
       return { savingPenaltyId: penalty.savingPenaltyId, amount: penalty.amount.toString(), status: penalty.status };
     });
   }
@@ -1217,7 +1220,7 @@ export class EqubSavingsService {
       await this.cycleRules(tx, tenant, workspaceId, cycleId);
       const penalty = await tx.equbSavingPenalty.findFirst({
         where: { savingPenaltyId: penaltyId, tenantId: tenant, equbCycleId: cycleId },
-        select: { savingPenaltyId: true, status: true, obligationIdentityId: true },
+        select: { savingPenaltyId: true, status: true, obligationIdentityId: true, cycleParticipationId: true, amount: true },
       });
       if (!penalty) throw new NotFoundException();
       if (penalty.status === "WAIVED") throw new ConflictException("This penalty is already waived.");
@@ -1234,6 +1237,7 @@ export class EqubSavingsService {
         data: { status: "WAIVED", waivedByUserId: actor, waivedAt: new Date(), waiveReason: parsed.data.reason },
       });
       await this.audit(tx, tenant, actor, penaltyId, "EQUB_SAVING_PENALTY_WAIVED", { cycleId, reason: parsed.data.reason });
+      await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_PENALTY_WAIVED", userIds: await equbParticipantUserIds(tx, tenant, cycleId, [penalty.cycleParticipationId]), payload: { cycleId, amount: penalty.amount.toString(), reason: parsed.data.reason } });
       return { savingPenaltyId: penaltyId, status: "WAIVED" as const };
     });
   }
@@ -1813,6 +1817,7 @@ export class EqubSavingsService {
         sourceEntityId: result.paymentId,
         createdByUserId: actor,
       });
+      await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_PAYMENT_RECORDED", userIds: (await equbParticipantUserIds(tx, tenant, cycleId, [value.cycleParticipationId])).filter((userId) => userId !== actor), payload: { cycleId, amount: result.amount, rounds: result.rounds } });
       return result;
     });
   }
@@ -1828,7 +1833,7 @@ export class EqubSavingsService {
           tenantId: tenant, equbCycleId: cycleId,
           equbObligationId: { in: obligationIds }, status: { notIn: LIVE_OBLIGATION },
         },
-        select: { equbObligationId: true, obligationIdentityId: true, amount: true },
+        select: { equbObligationId: true, obligationIdentityId: true, amount: true, cycleParticipationId: true, dueSessionNo: true },
       });
       if (!rows.length) throw new NotFoundException();
       let marked = 0;
@@ -1849,6 +1854,10 @@ export class EqubSavingsService {
         marked += 1;
       }
       await this.audit(tx, tenant, actor, cycleId, "EQUB_SAVING_ROUNDS_MISSED", { marked, reason: reason ?? null });
+      for (const participationId of new Set(rows.map((row) => row.cycleParticipationId))) {
+        const rounds = rows.filter((row) => row.cycleParticipationId === participationId).map((row) => row.dueSessionNo).filter((roundNo): roundNo is number => roundNo !== null);
+        await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_ROUND_MISSED", userIds: await equbParticipantUserIds(tx, tenant, cycleId, [participationId]), payload: { cycleId, rounds, reason: reason ?? null } });
+      }
       return { marked };
     });
   }
@@ -1875,6 +1884,7 @@ export class EqubSavingsService {
           },
         });
         await this.audit(tx, tenant, actor, requestId, "EQUB_SAVING_REQUEST_REJECTED", { cycleId });
+        await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_PAYMENT_REQUEST_REJECTED", userIds: [request.submittedByUserId, ...await equbParticipantUserIds(tx, tenant, cycleId, [request.cycleParticipationId])], payload: { cycleId, requestId, amount: request.amount.toString(), reviewNote: parsed.data.reviewNote ?? null } });
         return { requestId, status: "REJECTED" as const };
       }
 
@@ -1908,6 +1918,7 @@ export class EqubSavingsService {
         sourceEntityId: result.paymentId,
         createdByUserId: actor,
       });
+      await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_PAYMENT_REQUEST_APPROVED", userIds: [request.submittedByUserId, ...await equbParticipantUserIds(tx, tenant, cycleId, [request.cycleParticipationId])], payload: { cycleId, requestId, amount: result.amount, rounds: result.rounds } });
       return { requestId, status: "APPROVED" as const, ...result };
     });
   }
