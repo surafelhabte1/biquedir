@@ -218,9 +218,6 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
             <Field id="eq-hospitalityContribution" label={t("Additional Expense (ETB)")} optional hint={t("Collected with each saving for running costs")}>
               <Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" defaultValue={p.hospitalityContribution ?? ""} />
             </Field>
-            <Field id="eq-memberCapacity" label={t("Max positions")} optional hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
-              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
-            </Field>
             <Field id="eq-officerRoles" label={t("Officer roles")} className="equb-officer-role-field">
               <div className="equb-officer-role-options">
                 {OFFICER_ROLES.map(([code, label]) => {
@@ -233,6 +230,9 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
               </div>
             </Field>
             {roleLoadError && <Notice tone="error">{roleLoadError}</Notice>}
+            <Field id="eq-memberCapacity" label={t("Max positions")} optional hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
+              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
+            </Field>
             <Field id="eq-meetingDay" label={t("Meeting day")} optional>
               <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
                 <option value="">{t("Not set")}</option>
