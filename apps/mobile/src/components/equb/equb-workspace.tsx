@@ -187,6 +187,7 @@ function EqubWorkspace() {
                   data={data}
                   refreshing={isRefetching}
                   onRefresh={() => void refetch()}
+                  onNavigateToTab={(tab) => setActiveTab(tab)}
                 />
               );
             }}
