@@ -1,4 +1,4 @@
-import type { Prisma } from "@biquedir/database";
+import { Prisma } from "@biquedir/database";
 import { EqubValidation } from "@biquedir/validation";
 
 type Tx = Prisma.TransactionClient;
@@ -110,4 +110,69 @@ export async function carryForwardMembers(
     next += 1;
   }
   return toCarry.length;
+}
+
+/**
+ * EQUB bylaws are scoped per cycle (the bylaw document's workspace_id holds the equb cycle id),
+ * so every new cycle starts its own version history at 1. On cycle creation we seed the new
+ * cycle's bylaws from the predecessor's active bylaw as a fresh version 1 — carrying the content
+ * forward (like members and rules) without the predecessor's prior versions. Returns whether a
+ * bylaw was carried.
+ */
+export async function carryForwardBylaws(
+  tx: Tx,
+  tenantId: string,
+  newCycleId: string,
+  predecessorCycleId: string,
+  actorUserId: string,
+): Promise<boolean> {
+  const prevDoc = await tx.platformBylawDocument.findUnique({
+    where: { tenantId_product_workspaceId: { tenantId, product: "EQUB", workspaceId: predecessorCycleId } },
+    select: { title: true, activeVersionId: true },
+  });
+  if (!prevDoc?.activeVersionId) return false;
+  const active = await tx.platformBylawVersion.findUnique({
+    where: { bylawVersionId: prevDoc.activeVersionId },
+    include: { articles: { orderBy: { sortOrder: "asc" } } },
+  });
+  if (!active) return false;
+  // Never duplicate: if the new cycle already has a bylaw document, leave it untouched.
+  const existing = await tx.platformBylawDocument.findUnique({
+    where: { tenantId_product_workspaceId: { tenantId, product: "EQUB", workspaceId: newCycleId } },
+    select: { bylawDocumentId: true },
+  });
+  if (existing) return false;
+  const doc = await tx.platformBylawDocument.create({
+    data: { tenantId, product: "EQUB", workspaceId: newCycleId, title: prevDoc.title, createdByUserId: actorUserId },
+    select: { bylawDocumentId: true },
+  });
+  const version = await tx.platformBylawVersion.create({
+    data: {
+      bylawDocumentId: doc.bylawDocumentId,
+      tenantId,
+      versionNumber: 1,
+      status: "ACTIVE",
+      effectiveFrom: new Date(),
+      preamble: (active.preamble as Prisma.InputJsonValue) ?? Prisma.DbNull,
+      createdByUserId: actorUserId,
+    },
+    select: { bylawVersionId: true },
+  });
+  if (active.articles.length) {
+    await tx.platformBylawArticle.createMany({
+      data: active.articles.map((a, i) => ({
+        bylawVersionId: version.bylawVersionId,
+        tenantId,
+        articleNumber: a.articleNumber,
+        title: a.title,
+        body: a.body as Prisma.InputJsonValue,
+        sortOrder: a.sortOrder ?? i,
+      })),
+    });
+  }
+  await tx.platformBylawDocument.update({
+    where: { bylawDocumentId: doc.bylawDocumentId },
+    data: { activeVersionId: version.bylawVersionId },
+  });
+  return true;
 }

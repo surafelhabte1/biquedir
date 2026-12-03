@@ -266,15 +266,14 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     }, true);
   }
 
-  async function setContinue(next: boolean) {
-    if (!activePosition) return;
+  async function setContinue(cycleParticipationId: string, next: boolean) {
     await run(async () => {
       await equbRequest(
-        `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/continue`,
+        `${path}/participants/${encodeURIComponent(cycleParticipationId)}/continue`,
         { continue: next },
         "PUT",
       );
-      setSuccess(next ? "Member will continue to the next cycle." : "Member will not continue to the next cycle.");
+      setSuccess(next ? "Member will be added to the next EQUB." : "Member will not be added to the next EQUB.");
       await load();
     }, true);
   }
@@ -451,6 +450,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               <th scope="col">{t("Role")}</th>
               <th scope="col">{t("Saving")}</th>
               <th scope="col">{t("Status")}</th>
+              {roster.selectionWindowOpen && canEdit && <th scope="col">{t("Add to next EQUB")}</th>}
               <th scope="col">{t("Action")}</th>
             </tr>
           </thead>
@@ -467,6 +467,18 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 <td>{t(row.role ?? "Member")}</td>
                 <td>{savingLabel(row)}</td>
                 <td><StatusBadge status={row.currentStatus} /></td>
+                {roster.selectionWindowOpen && canEdit && (
+                  <td onClick={e => e.stopPropagation()}>
+                    {row.currentStatus === "ACTIVE" && (
+                      <input
+                        type="checkbox" disabled={pending}
+                        aria-label={t("Add to next EQUB")}
+                        checked={Boolean(row.continueNextCycle)}
+                        onChange={e => void setContinue(row.cycleParticipationId, e.target.checked)}
+                      />
+                    )}
+                  </td>
+                )}
                 <td>
                   <div className="ui-actions" onClick={e => e.stopPropagation()}>
                     <Button type="button" variant="secondary" onClick={() => { setActivePosition(row); openEdit(row); }}>{t("Edit")}</Button>
@@ -918,7 +930,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             Deactivating is destructive, so only that way round is coloured. */}
         {((canEdit && activePosition.currentStatus === "ACTIVE") || (canEnroll && activePosition.currentStatus === "INACTIVE")) && (() => {
           const isActive = activePosition.currentStatus === "ACTIVE";
-          return <div style={{ display: "flex", marginTop: "1.25rem" }}>
+          return <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap", marginTop: "1.25rem" }}>
             <Button
               type="button" variant="ghost" disabled={pending}
               style={isActive ? { color: "var(--ui-error, #b91c1c)" } : undefined}
@@ -926,26 +938,14 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             >
               {isActive ? t("Deactivate member") : t("Activate member")}
             </Button>
+            {canEdit && isActive && activePosition.removable && (
+              <Button type="button" variant="ghost" disabled={pending} style={{ color: "var(--ui-error, #b91c1c)" }} onClick={() => void removeMember()}>
+                {t("Remove from EQUB")}
+              </Button>
+            )}
           </div>;
         })()}
         {activePosition.carriedOver && <p className="ui-help" style={{ marginTop: "0.5rem" }}>Carried over from the previous cycle.</p>}
-        {roster?.selectionWindowOpen && canEdit && activePosition.currentStatus === "ACTIVE" && (
-          <label style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginTop: "0.75rem" }}>
-            <input
-              type="checkbox" disabled={pending}
-              checked={Boolean(activePosition.continueNextCycle)}
-              onChange={(e) => void setContinue(e.target.checked)}
-            />
-            <span>Continue to the next cycle</span>
-          </label>
-        )}
-        {canEnroll && activePosition.currentStatus === "ACTIVE" && activePosition.removable && (
-          <div style={{ marginTop: "0.5rem" }}>
-            <Button type="button" variant="ghost" disabled={pending} style={{ color: "var(--ui-error, #b91c1c)" }} onClick={() => void removeMember()}>
-              Remove from cycle
-            </Button>
-          </div>
-        )}
         <div className="ui-dialog-footer">
           <Button disabled={pending || !editSharesComplete}>{pending ? t("Saving...") : t("Save changes")}</Button>
         </div>

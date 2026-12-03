@@ -12,6 +12,7 @@ import {
 import { Authorization, Permissions, TenantContext, authorizedProductWorkspaces } from "@biquedir/auth";
 import {
   withTenantTransaction,
+  setPlatformUserDiscoveryContext,
   Prisma,
   type TenantTransaction,
 } from "@biquedir/database";
@@ -75,6 +76,7 @@ type ParticipantPositionRow = {
   shareHoldersJson: string | null;
   continueNextCycle: boolean;
   carriedOver: boolean;
+  removable: boolean;
 };
 
 type ContributionHistoryRow = {
@@ -1634,7 +1636,7 @@ export class EqubWorkspaceService {
       shareHolders: shareHolders ?? undefined,
       continueNextCycle: row.continueNextCycle,
       carriedOver: row.carriedOver,
-      removable: Number(row.recordedContributions) <= 0,
+      removable: Boolean(row.removable),
     };
   }
   private participantPositionRows(
@@ -1775,7 +1777,23 @@ export class EqubWorkspaceService {
           (directory."currentStatus" = 'ACTIVE') DESC,
           directory."participationNo" ASC
       )
-      SELECT member.*, count(*) OVER()::int AS "totalCount" FROM member
+      SELECT member.*,
+        (NOT EXISTS (
+          -- Member-level: can be removed only while NONE of this member's active positions
+          -- has a recorded (non-void) payment. Mirrors removeParticipant's authoritative check.
+          SELECT 1
+          FROM equb.cycle_participation cp2
+          JOIN equb.contribution_schedule_item si
+            ON si.cycle_participation_id = cp2.cycle_participation_id AND si.tenant_id = cp2.tenant_id
+          JOIN finance.payment_allocation a
+            ON a.obligation_identity_id = si.obligation_identity_id AND a.tenant_id = si.tenant_id
+          JOIN finance.payment p
+            ON p.payment_id = a.payment_id AND p.tenant_id = a.tenant_id
+            AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+          WHERE cp2.tenant_id = ${tenant}::uuid AND cp2.equb_cycle_id = ${cycleId}::uuid
+            AND cp2.user_id = member."userId" AND cp2.current_status = 'ACTIVE'
+        ))::boolean AS "removable",
+        count(*) OVER()::int AS "totalCount" FROM member
       WHERE (${status} = 'ALL' OR member."currentStatus" = ${status})
         AND (${payoutStatus} = 'ALL' OR member."payoutStatus" = ${payoutStatus})
         AND (${search} = '' OR member."cycleParticipationId"::text ILIKE '%' || ${search} || '%'
@@ -2506,7 +2524,13 @@ export class EqubWorkspaceService {
           throw new ConflictException(
             "Members can only be added while a cycle is being set up or active.",
           );
-        await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
+        // The account may belong to another organization and not yet to this one, so it must be
+        // read tenant-agnostically. Clearing the tenant alone is not enough: the
+        // user_account_read RLS policy would still hide the row (no auth link, not the caller, no
+        // tenant_access here), and the enrollee would wrongly look missing ("not found"). Point
+        // the platform-user discovery context at this account so the policy admits its own row,
+        // then restore the tenant context for the writes below.
+        await setPlatformUserDiscoveryContext(tx, value.userId);
         const person = await tx.platformUserAccount.findFirst({
           where: {
             userId: value.userId,
@@ -2514,7 +2538,7 @@ export class EqubWorkspaceService {
           },
           select: { userId: true, phone: true },
         });
-        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant}, true)`;
+        await tx.$executeRaw`SELECT set_config('app.platform_user_id', '', true), set_config('app.tenant_id', ${tenant}, true)`;
         if (!person) throw new NotFoundException();
         if (!person.phone) throw new BadRequestException("Add a valid phone number to this person's record before enrolling them.");
         const existingPositions = await tx.equbCycleParticipation.count({

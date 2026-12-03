@@ -19,7 +19,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { EdirValidation, EqubValidation, PlatformValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
 import { approveRegistration } from "../registration/approve-registration.js";
-import { enrollCyclePositionOne, carryForwardMembers } from "../../equb/workspace/seed-cycle.js";
+import { enrollCyclePositionOne, carryForwardMembers, carryForwardBylaws } from "../../equb/workspace/seed-cycle.js";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 import { requirePlatformAdmin } from "../platform-admin.js";
@@ -782,6 +782,8 @@ export class PlatformWorkspaceManagementController {
       if (chairperson[0]) await enrollCyclePositionOne(tx, tenantId, cycle.equbCycleId, chairperson[0].userId);
       // Carry over the members the officer ticked to continue on the predecessor cycle.
       await carryForwardMembers(tx, tenantId, cycle.equbCycleId, source, chairperson[0] ? [chairperson[0].userId] : [], actorUserId);
+      // Seed the new cycle's bylaws from the predecessor's active bylaw as a fresh version 1.
+      await carryForwardBylaws(tx, tenantId, cycle.equbCycleId, source, actorUserId);
       await tx.equbCycleRequest.update({
         where: { equbCycleRequestId: requestId },
         data: { status: "APPROVED", reviewedByUserId: actorUserId, reviewedAt: new Date(), createdCycleId: cycle.equbCycleId },

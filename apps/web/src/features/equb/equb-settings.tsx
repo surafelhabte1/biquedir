@@ -101,7 +101,9 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
   // An equb cannot run without a saving amount and a frequency, so both are required.
   const amountValid = amount.trim() !== "" && Number(amount) > 0;
   const freqValid = freqCode.trim() !== "" && (freqCode !== "CUSTOM" || (intervalDays.trim() !== "" && Number(intervalDays) >= 1));
-  const canSave = amountValid && freqValid;
+  // Available positions is mandatory: the cycle cannot be sized without it.
+  const positionsValid = maxPositions.trim() !== "" && Number.isFinite(Number(maxPositions)) && Number(maxPositions) >= 1;
+  const canSave = amountValid && freqValid && positionsValid;
   const frequencyOptions = allowedFrequencies?.length
     ? FREQUENCIES.filter((frequency) => allowedFrequencies.includes(frequency.code))
     : FREQUENCIES;
@@ -158,7 +160,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
         <div><dt>{t("Saving frequency")}</dt><dd>{p.frequencyCode ? t(frequencyLabel(p.frequencyCode)) : t("Not set")}</dd></div>
         <div><dt>{t("Officer roles")}</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || t("Not set")}</dd></div>
         <div><dt>{t("Additional contribution")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
-        <div><dt>{t("Max positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
+        <div><dt>{t("Available positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
         <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
         <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
         <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
@@ -182,7 +184,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
           {p.frequencyCode === "CUSTOM" && p.frequencyIntervalDays && <div><dt>{t("Custom interval")}</dt><dd>{p.frequencyIntervalDays} days</dd></div>}
           <div><dt>{t("Draw style")}</dt><dd>{p.drawMode === "UPFRONT" ? t("All at once (day one)") : t("Each round")}</dd></div>
           <div><dt>{t("Additional Expense")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
-          <div><dt>{t("Max positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
+          <div><dt>{t("Available positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
           <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
           <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
           <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
@@ -230,8 +232,8 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
               </div>
             </Field>
             {roleLoadError && <Notice tone="error">{roleLoadError}</Notice>}
-            <Field id="eq-memberCapacity" label={t("Max positions")} optional hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
-              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
+            <Field id="eq-memberCapacity" label={t("Available positions")} required error={maxPositions !== "" && !positionsValid ? t("Enter a number of positions greater than 0.") : undefined} hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
+              <Input name="memberCapacity" type="number" required min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
             </Field>
             <Field id="eq-meetingDay" label={t("Meeting day")} optional>
               <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
