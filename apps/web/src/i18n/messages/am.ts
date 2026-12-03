@@ -7,6 +7,7 @@
  * - DRAFT: written as a first version; a native speaker should review it.
  */
 export const am: Readonly<Record<string, string>> = {
+  "ID photo": "የመታወቂያ ፎቶ",
   // Products and roles
   "EDIR": "እድር",
   "EQUB": "እቁብ",
@@ -84,7 +85,7 @@ export const am: Readonly<Record<string, string>> = {
   "Your EDIR account is inactive, so access to this EDIR is disabled. Contact your EDIR administrator to reactivate it.": "የእድር መለያዎ ንቁ ስላልሆነ ወደዚህ እድር መግባት ተሰናክሏል። እንደገና እንዲነቃ የእድርዎን አስተዳዳሪ ያነጋግሩ።",
   "You're signed in, but no workspace is available to you. Contact your administrator for access.": "ገብተዋል፣ ነገር ግን ለእርስዎ የሚገኝ የሥራ ቦታ የለም። ለመዳረሻ አስተዳዳሪዎን ያነጋግሩ።",
   "Member records, contributions, meetings, and community support.": "የአባላት መዝገብ፣ መዋጮዎች፣ ስብሰባዎች እና የማኅበረሰብ ድጋፍ።",
-  "Savings cycles, member positions, and payout management.": "የቁጠባ ዙሮች፣ የአባላት ቦታዎች እና የክፍያ አስተዳደር።",
+  "Savings cycles, member positions, and payout management.": "የቁጠባ ዙሮች፣ የአባላት እጣዎች እና የክፍያ አስተዳደር።",
   "Manage platform organizations, plans, and access.": "የመድረኩን ድርጅቶች፣ ዕቅዶች እና መዳረሻ ያስተዳድሩ።",
   "BIQUEDIR DESTINATIONS": "የBIQUEDIR መዳረሻዎች",
   "Choose a workspace": "የሥራ ቦታ ይምረጡ",
@@ -257,7 +258,7 @@ export const am: Readonly<Record<string, string>> = {
 
   // EQUB overviews
   "EQUB summary": "የእቁብ ማጠቃለያ",
-  "{count} active positions": "{count} ንቁ ቦታዎች",
+  "{count} active positions": "{count} ንቁ እጣዎች",
   "Collected": "የተሰበሰበ",
   "of {amount} expected": "ከሚጠበቀው {amount}",
   "Outstanding contributions": "ያልተከፈሉ መዋጮዎች",
@@ -292,20 +293,20 @@ export const am: Readonly<Record<string, string>> = {
   "Rounds paid": "የተከፈሉ ዙሮች",
   "{paid} of {total}": "ከ{total} {paid}",
   "{count} remaining": "{count} የቀሩ",
-  "Position {number}": "ቦታ {number}",
+  "Position {number}": "እጣ {number}",
   "Your rounds": "የእርስዎ ዙሮች",
   "Your round counts": "የእርስዎ ዙሮች ብዛት",
   "No EQUB yet": "እስካሁን እቁብ የለም",
   "You are not part of any EQUB cycle.": "በማንኛውም የእቁብ ዙር ውስጥ አልተሳተፉም።",
-  "Active positions": "ንቁ ቦታዎች",
+  "Active positions": "ንቁ እጣዎች",
   "Total paid": "ጠቅላላ የተከፈለ",
   "Outstanding": "ያልተከፈለ",
-  "My positions": "የእኔ ቦታዎች",
-  "Positions": "ቦታዎች",
+  "My positions": "የእኔ እጣዎች",
+  "Positions": "እጣዎች",
   "Cycle": "ዙር",
-  "Position": "ቦታ",
+  "Position": "እጣ",
   "Payout turn": "የክፍያ ተራ",
-  "No active positions": "ንቁ ቦታ የለም",
+  "No active positions": "ንቁ እጣ የለም",
   "Upcoming contributions": "መጪ መዋጮዎች",
   "of listed contributions paid · {amount} still to pay": "ከተዘረዘሩት መዋጮዎች ተከፍሏል · {amount} ይቀራል",
   "Contributions by status": "መዋጮዎች በሁኔታ",

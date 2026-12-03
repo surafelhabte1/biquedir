@@ -357,15 +357,19 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
 
     const index = Math.floor(Math.random() * eligible.length);
     const winner = eligible[index];
+    // Members only ever see the broadcast name, so send the same full label the officer's
+    // card shows — primary plus any co-members — or a shared position would look nameless
+    // on their side.
+    const winnerName = winner ? [winner.memberName, ...winner.coMemberNames].filter(Boolean).join(", ") : "";
 
     if (eligible.length === 1) {
-      if (selectedRound && winner) broadcast({ kind: "draw-start", round: selectedRound, positionNumber: winner.positionNumber, memberName: winner.memberName });
+      if (selectedRound && winner) broadcast({ kind: "draw-start", round: selectedRound, positionNumber: winner.positionNumber, memberName: winnerName });
       settle(0);
       return;
     }
 
     if (selectedRound && winner) {
-      broadcast({ kind: "draw-start", round: selectedRound, positionNumber: winner.positionNumber, memberName: winner.memberName });
+      broadcast({ kind: "draw-start", round: selectedRound, positionNumber: winner.positionNumber, memberName: winnerName });
     }
 
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -405,27 +409,32 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
             }
           };
           const idx = eligible.findIndex(p => p.positionNumber === data.positionNumber);
-          if (idx >= 0) {
+          if (idx >= 0 && eligible.length > 1) {
             setWinnerIndex(null);
             setSseWinner(null);
             setIsSpinning(true);
-            if (eligible.length <= 1) {
+            animateWheel(idx, rotationRef.current, () => {
               setWinnerIndex(idx);
               setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
               setIsSpinning(false);
               dropWinnerFromList();
-            } else {
-              animateWheel(idx, rotationRef.current, () => {
-                setWinnerIndex(idx);
-                setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
-                setIsSpinning(false);
-                dropWinnerFromList();
-              });
-            }
+            });
+          } else {
+            // Either the wheel has a single slot, or the position already left this member's
+            // list (a refetch dropped it). Either way, show the streamed result straight away
+            // rather than leaving the card blank.
+            setWinnerIndex(idx >= 0 ? idx : null);
+            setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
+            setIsSpinning(false);
+            dropWinnerFromList();
           }
         }
         if (data.kind === "confirmed" && data.round === selectedRound) {
-          setSseWinner({ positionNumber: data.positionNumber, memberName: data.memberName });
+          // The live draw-start already set the full label (primary + co-members); never
+          // overwrite a name we have with the confirm event's possibly-shorter one.
+          setSseWinner(prev => prev && prev.positionNumber === data.positionNumber && prev.memberName
+            ? prev
+            : { positionNumber: data.positionNumber, memberName: data.memberName });
           setIsSpinning(false);
         }
         if (data.kind === "winner-dismissed" && !canManage) {
@@ -555,8 +564,10 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
           </Select> : <span className="draw-panel-round-label">{headLabel}</span>}
         </div>
 
-        {/* A round already drawn stays on its winner until the officer picks another round. */}
-        {isDrawnRound && settledWinner && !liveWinner && (
+        {/* A round already drawn stays on its winner until the officer picks another round.
+            Members never see this list banner — for them the winner only appears on the card
+            once their wheel has stopped, so a result can't show while the spinner is running. */}
+        {canManage && isDrawnRound && settledWinner && !liveWinner && (
           <div className="draw-settled">
             <span className="draw-settled-pos">{settledWinner.positionNumber}</span>
             <span className="draw-settled-body">

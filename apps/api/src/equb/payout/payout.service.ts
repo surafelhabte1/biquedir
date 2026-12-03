@@ -13,6 +13,7 @@ import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
 import { SIGNATURE_ROLES, assertFullySigned } from "./signatures.service.js";
+import { queueSms } from "../../comms/emit-sms.js";
 
 const ACTIVE_PAYMENT = Prisma.sql`pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')`;
 
@@ -427,6 +428,25 @@ export class EqubPayoutService {
           contextJson: enrichAuditContext({ cycleId, amount: amount.toString(), paid: paid.toString(), finished: finish }),
         },
       });
+      // SMS: notify the winner that their payout was disbursed.
+      const [winner] = await tx.$queryRaw<Array<{ userId: string | null; phone: string | null }>>`
+        SELECT p.winner_member_id AS "userId", u.phone AS phone
+        FROM equb.payout p
+        LEFT JOIN platform.user_account u ON u.user_id = p.winner_member_id AND u.account_status = 'ACTIVE'
+        WHERE p.payout_id = ${payoutId}::uuid AND p.tenant_id = ${tenant}::uuid`;
+      if (winner?.userId && winner.phone) {
+        await queueSms(tx, {
+          tenantId: tenant,
+          sourceDomain: "EQUB",
+          sourceEntityType: "EQUB_PAYOUT",
+          sourceEntityId: payoutId,
+          eventType: "EQUB_PAYOUT_DISBURSED",
+          subject: "EQUB payout",
+          message: `Your EQUB payout of ETB ${amount.toString()} has been disbursed to you.`,
+          recipients: [{ userId: winner.userId, phone: winner.phone, roleContext: "EQUB_WINNER" }],
+          createdByUserId: actor,
+        });
+      }
       const paidPayout = await tx.$queryRaw<Array<{ period: number; winnerPosition: number | null }>>`
         SELECT period, winner_position AS "winnerPosition" FROM equb.payout
         WHERE payout_id = ${payoutId}::uuid AND tenant_id = ${tenant}::uuid`;

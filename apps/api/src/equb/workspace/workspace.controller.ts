@@ -147,6 +147,11 @@ export class EqubWorkspaceController {
   ) {
     return this.service.configure(fromNodeHeaders(r.headers), t, w, c, b);
   }
+  @Get(":workspaceId/officer-roles")
+  @Header("Cache-Control", "no-store")
+  assignedOfficerRoles(@Req() r: Request, @Param("tenantId") t: string, @Param("workspaceId") w: string) {
+    return this.service.assignedOfficerRoles(fromNodeHeaders(r.headers), t, w);
+  }
   @Get(":workspaceId/cycles/:cycleId/participants")
   @Header("Cache-Control", "no-store")
   participants(
@@ -288,6 +293,29 @@ export class EqubWorkspaceController {
     @Body() b: unknown,
   ) {
     return this.service.enroll(fromNodeHeaders(r.headers), t, w, c, b);
+  }
+  @Put(":workspaceId/cycles/:cycleId/participants/:participationId/continue")
+  @Header("Cache-Control", "no-store")
+  setContinueNextCycle(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.setContinueNextCycle(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
+  @Post(":workspaceId/cycles/:cycleId/participants/:participationId/remove")
+  @Header("Cache-Control", "no-store")
+  removeParticipant(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+  ) {
+    return this.service.removeParticipant(fromNodeHeaders(r.headers), t, w, c, p);
   }
   @Put(":workspaceId/cycles/:cycleId/participants/:participationId/fraction")
   @Header("Cache-Control", "no-store")

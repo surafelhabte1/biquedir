@@ -189,14 +189,24 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const totalPages = Math.max(1, Math.ceil(filtered.length / ROUNDS_PER_PAGE));
   const current = Math.min(page, totalPages);
   const visible = filtered.slice((current - 1) * ROUNDS_PER_PAGE, current * ROUNDS_PER_PAGE);
-  const latestRound = data?.rounds.at(-1);
+  // A round can advance only after its saving payment has started and its winner
+  // has been drawn. Per-round plans also require the matching subscription payment.
+  const latestRound = data?.rounds.reduce<EqubRoundGroup | undefined>(
+    (latest, round) => !latest || round.roundNo > latest.roundNo ? round : latest,
+    undefined,
+  );
   const installment = data?.subscriptionInstallment;
   const isPerRoundBilling = data?.subscriptionBillingMode === "PER_ROUND" || !!installment;
   const installmentPaid = installment?.status === "PAID";
   const canAddRound = !!data
     && data.rounds.length < data.positionCount
-    && (data.rounds.length === 0 ? data.positionCount > 0 : (latestRound?.paidPositionCount ?? 0) > 0)
+    && (data.rounds.length === 0 || (!!latestRound?.drawn && (latestRound.paidPositionCount ?? 0) > 0))
     && (!isPerRoundBilling || installmentPaid);
+  const addRoundHint = !data || canAddRound ? undefined
+    : data.rounds.length >= data.positionCount ? t("All rounds are open.")
+    : latestRound && !latestRound.drawn ? t("Draw this round's winner before opening the next round.")
+    : latestRound && latestRound.paidPositionCount === 0 ? t("Record at least one member's saving payment before opening the next round.")
+    : undefined;
   const roundActionLabel = isPerRoundBilling && !installmentPaid
     ? !installment ? t("Payment schedule unavailable")
       : installment.status === "SUBMITTED" ? t("Awaiting approval")
@@ -228,10 +238,10 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
 
     <SectionCard>
       {!data ? !error && <LoadingState label={t("Loading saving records...")} />
-        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{canRecord ? isPerRoundBilling && !installmentPaid ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{canRecord ? isPerRoundBilling && !installmentPaid ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
         : <>
         {canRecord && <DirectoryToolbar
-          action={<Button disabled={roundActionDisabled} onClick={runRoundAction}>{roundActionLabel}</Button>}
+          action={<Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button>}
           search={search} onSearchChange={value => { setSearch(value); setPage(1); }}
           searchPlaceholder="Search member or position"
           filters={[{

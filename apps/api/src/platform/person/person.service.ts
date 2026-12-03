@@ -300,15 +300,26 @@ export class PersonService {
       "PERSON_CREATE",
       async (tx, actorId, authorizedTenantId) => {
         const parsed = PlatformValidation.CreatePersonSchema.safeParse(input);
-        if (!parsed.success) throw new BadRequestException();
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0];
+          const field = issue?.path?.[0];
+          throw new BadRequestException(
+            issue?.message
+              ? `${typeof field === "string" ? `${field}: ` : ""}${issue.message}`
+              : "Check the member details and try again.",
+          );
+        }
+        // A brand-new account is tenant-agnostic, so it is inserted with no tenant context.
+        // Deliberately avoid INSERT ... RETURNING here: RETURNING re-applies the
+        // user_account_read RLS policy to the new row, which has no auth link, is not the
+        // caller, and has no tenant_access yet, so it would fail with "new row violates
+        // row-level security policy". Instead generate the id, insert without returning, grant
+        // tenant access, then read the row back once that access row makes it visible.
+        const userId = randomUUID();
         await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
-        const person = await tx.platformUserAccount
-          .create({
-            data: {
-              ...parsed.data,
-              accountStatus: "ACTIVE",
-            },
-            select: personFields,
+        await tx.platformUserAccount
+          .createMany({
+            data: [{ userId, ...parsed.data, accountStatus: "ACTIVE" }],
           })
           .catch((error) => {
             if (
@@ -322,7 +333,7 @@ export class PersonService {
         const tenantAccess = await tx.platformTenantAccess.findFirst({
           where: {
             tenantId: authorizedTenantId,
-            userId: person.userId,
+            userId,
             accessStatus: "ACTIVE",
             effectiveTo: null,
           },
@@ -332,12 +343,17 @@ export class PersonService {
           await tx.platformTenantAccess.create({
             data: {
               tenantId: authorizedTenantId,
-              userId: person.userId,
+              userId,
               accessStatus: "ACTIVE",
               grantedByUserId: actorId,
             },
           });
         }
+        // The tenant_access row above now satisfies user_account_read, so this read succeeds.
+        const person = await tx.platformUserAccount.findUniqueOrThrow({
+          where: { userId },
+          select: personFields,
+        });
         await tx.auditAuditEvent.create({
           data: {
             tenantId: authorizedTenantId,

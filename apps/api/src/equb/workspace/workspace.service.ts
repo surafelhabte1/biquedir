@@ -13,11 +13,13 @@ import {
 import { Authorization, Permissions, TenantContext, authorizedProductWorkspaces } from "@biquedir/auth";
 import {
   withTenantTransaction,
+  setPlatformUserDiscoveryContext,
   Prisma,
   type TenantTransaction,
 } from "@biquedir/database";
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import { OFFICER_ROLES, setOfficerRole, ensureEqubMemberWorkspaceAccess } from "../../platform/roles/officer-roles.js";
+import { queueSms, type SmsRecipient } from "../../comms/emit-sms.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
   currentEqubFinancialAmountSettings,
@@ -74,6 +76,9 @@ type ParticipantPositionRow = {
   currency: string;
   totalCount: number;
   shareHoldersJson: string | null;
+  continueNextCycle: boolean;
+  carriedOver: boolean;
+  removable: boolean;
 };
 
 type ContributionHistoryRow = {
@@ -1395,6 +1400,18 @@ export class EqubWorkspaceService {
           data: { lifecycleStatus: "COMPLETED", endsOn: cycle.endsOn ? undefined : new Date() },
         });
         await this.audit(tx, tenant, actor, "EQUB_CYCLE", cycleId, "EQUB_CYCLE_FINISHED", { workspaceId });
+        // SMS: notify everyone that the cycle is complete.
+        await queueSms(tx, {
+          tenantId: tenant,
+          sourceDomain: "EQUB",
+          sourceEntityType: "EQUB_CYCLE",
+          sourceEntityId: cycleId,
+          eventType: "EQUB_CYCLE_FINISHED",
+          subject: "EQUB cycle completed",
+          message: `The EQUB cycle "${cycle.name}" has been completed. Thank you for participating.`,
+          recipients: await this.cycleAudience(tx, tenant, cycleId),
+          createdByUserId: actor,
+        });
         return this.cycle(tx, tenant, workspaceId, cycleId);
       },
     );
@@ -1480,6 +1497,20 @@ export class EqubWorkspaceService {
       throw new ConflictException("Request a new cycle instead. Platform administration assigns its subscription plan when approving the request.");
     });
   }
+  /** Officer roles that currently have someone assigned — those checkboxes must stay ticked. */
+  assignedOfficerRoles(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant) => {
+      const rows = await tx.$queryRaw<Array<{ roleCode: string }>>`
+        SELECT DISTINCT r.role_code AS "roleCode"
+        FROM platform.role_assignment ra
+        JOIN platform.role r ON r.role_id = ra.role_id
+        WHERE ra.tenant_id = ${tenant}::uuid
+          AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
+          AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())`;
+      return { roles: rows.map((row) => row.roleCode.toUpperCase()) };
+    });
+  }
+
   configure(
     headers: Headers,
     tenantId: string,
@@ -1524,6 +1555,18 @@ export class EqubWorkspaceService {
             data: { startsOn: new Date(value.startsOn), name: value.startsOn },
           });
         }
+        // An officer role that is already held by someone cannot be turned off in the settings.
+        const selectedRoles = new Set((value.rules.officerRoles ?? ["CHAIRPERSON", "SECRETARY", "COLLECTOR"]).map((role) => String(role).toUpperCase()));
+        const assignedRoles = await tx.$queryRaw<Array<{ roleCode: string }>>`
+          SELECT DISTINCT r.role_code AS "roleCode"
+          FROM platform.role_assignment ra
+          JOIN platform.role r ON r.role_id = ra.role_id
+          WHERE ra.tenant_id = ${tenant}::uuid
+            AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
+            AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())`;
+        const heldButExcluded = assignedRoles.map((row) => row.roleCode.toUpperCase()).filter((code) => !selectedRoles.has(code));
+        if (heldButExcluded.length)
+          throw new ConflictException(`These officer roles are already assigned to someone and cannot be removed: ${heldButExcluded.join(", ")}.`);
         const version = locked.snapshot.versionNo + 1;
         await this.snapshot(tx, tenant, cycleId, version, value.rules);
         await this.audit(
@@ -1569,6 +1612,9 @@ export class EqubWorkspaceService {
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
+          // True from the second-last round on: the Participants page then shows the
+          // "continue to next cycle" checkboxes.
+          selectionWindowOpen: await this.continueSelectionOpen(tx, tenant, cycleId),
         };
       },
     );
@@ -1599,6 +1645,9 @@ export class EqubWorkspaceService {
       currency: row.currency,
       payoutStatus: row.payoutStatus,
       shareHolders: shareHolders ?? undefined,
+      continueNextCycle: row.continueNextCycle,
+      carriedOver: row.carriedOver,
+      removable: Boolean(row.removable),
     };
   }
   private participantPositionRows(
@@ -1619,6 +1668,8 @@ export class EqubWorkspaceService {
         cp.user_id AS "userId", cp.participation_no AS "participationNo",
         cp.contribution_fraction::text AS "contributionFraction",
         cp.current_status AS "currentStatus",
+        cp.continue_next_cycle AS "continueNextCycle",
+        cp.carried_over AS "carriedOver",
         cp.joined_at::text AS "joinedAt",
         CASE WHEN ${canReadPerson}::boolean THEN NULLIF(TRIM(concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)), '') END AS "personName",
         CASE WHEN ${canReadPerson}::boolean THEN p.phone END AS phone,
@@ -1737,7 +1788,23 @@ export class EqubWorkspaceService {
           (directory."currentStatus" = 'ACTIVE') DESC,
           directory."participationNo" ASC
       )
-      SELECT member.*, count(*) OVER()::int AS "totalCount" FROM member
+      SELECT member.*,
+        (NOT EXISTS (
+          -- Member-level: can be removed only while NONE of this member's active positions
+          -- has a recorded (non-void) payment. Mirrors removeParticipant's authoritative check.
+          SELECT 1
+          FROM equb.cycle_participation cp2
+          JOIN equb.contribution_schedule_item si
+            ON si.cycle_participation_id = cp2.cycle_participation_id AND si.tenant_id = cp2.tenant_id
+          JOIN finance.payment_allocation a
+            ON a.obligation_identity_id = si.obligation_identity_id AND a.tenant_id = si.tenant_id
+          JOIN finance.payment p
+            ON p.payment_id = a.payment_id AND p.tenant_id = a.tenant_id
+            AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+          WHERE cp2.tenant_id = ${tenant}::uuid AND cp2.equb_cycle_id = ${cycleId}::uuid
+            AND cp2.user_id = member."userId" AND cp2.current_status = 'ACTIVE'
+        ))::boolean AS "removable",
+        count(*) OVER()::int AS "totalCount" FROM member
       WHERE (${status} = 'ALL' OR member."currentStatus" = ${status})
         AND (${payoutStatus} = 'ALL' OR member."payoutStatus" = ${payoutStatus})
         AND (${search} = '' OR member."cycleParticipationId"::text ILIKE '%' || ${search} || '%'
@@ -1970,6 +2037,86 @@ export class EqubWorkspaceService {
       return { cycleParticipationId: updated.cycleParticipationId, participationNo: updated.participationNo, currentStatus: updated.currentStatus };
     });
   }
+  /**
+   * Whether the "continue to next cycle" selection is open — true from the due date of the
+   * second-last round onward (the last round when a cycle has only one or two rounds).
+   */
+  private async continueSelectionOpen(tx: TenantTransaction, tenant: string, cycleId: string): Promise<boolean> {
+    const rounds = await tx.$queryRaw<Array<{ dueSessionNo: number; dueDate: Date | null }>>`
+      SELECT DISTINCT due_session_no AS "dueSessionNo", due_date AS "dueDate"
+      FROM equb.contribution_schedule_item
+      WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+        AND status NOT IN ('CANCELLED', 'VOID')
+      ORDER BY due_session_no`;
+    if (!rounds.length) return false;
+    const total = Math.max(...rounds.map((r) => r.dueSessionNo));
+    const target = Math.max(1, total - 1);
+    const targetRound = rounds.find((r) => r.dueSessionNo === target);
+    if (!targetRound?.dueDate) return false;
+    return new Date() >= new Date(targetRound.dueDate);
+  }
+
+  /** Officer ticks/unticks a member to be carried into the next cycle. */
+  setContinueNextCycle(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string, input: unknown) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
+      if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
+      const flag = (input as { continue?: unknown } | null)?.continue;
+      if (typeof flag !== "boolean") throw new BadRequestException("Specify whether the member continues (true/false).");
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      if (cycle.lifecycleStatus !== "ACTIVE") throw new ConflictException("Members can be selected to continue only while the cycle is active.");
+      if (!(await this.continueSelectionOpen(tx, tenant, cycleId)))
+        throw new ConflictException("Member carry-over selection opens on the second-last round.");
+      const participant = await tx.equbCycleParticipation.findFirst({
+        where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
+        select: { cycleParticipationId: true },
+      });
+      if (!participant) throw new NotFoundException();
+      await tx.equbCycleParticipation.update({ where: { cycleParticipationId: participationId }, data: { continueNextCycle: flag } });
+      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_CONTINUE_SET", { cycleId, continueNextCycle: flag });
+      return { cycleParticipationId: participationId, continueNextCycle: flag };
+    });
+  }
+
+  /**
+   * Cleanly removes a participant while they have no recorded payment (e.g. a carried-over member
+   * the officer decides to drop). Once a payment is recorded the member is locked in and must leave
+   * through the exit/settlement flow instead.
+   */
+  removeParticipant(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
+      if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      const participant = await tx.equbCycleParticipation.findFirst({
+        where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
+        select: { userId: true },
+      });
+      if (!participant) throw new NotFoundException();
+      const held = await tx.equbCycleParticipation.findMany({
+        where: { tenantId: tenant, equbCycleId: cycleId, userId: participant.userId, currentStatus: "ACTIVE" },
+        select: { cycleParticipationId: true, participationNo: true },
+      });
+      const [paid] = await tx.$queryRaw<Array<{ total: string }>>`
+        SELECT COALESCE(sum(a.allocated_amount), 0)::text AS total
+        FROM equb.contribution_schedule_item si
+        JOIN finance.payment_allocation a ON a.obligation_identity_id = si.obligation_identity_id AND a.tenant_id = si.tenant_id
+        JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = a.tenant_id
+          AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+        WHERE si.tenant_id = ${tenant}::uuid AND si.equb_cycle_id = ${cycleId}::uuid
+          AND si.cycle_participation_id IN (${Prisma.join(held.map((row) => Prisma.sql`${row.cycleParticipationId}::uuid`))})`;
+      if (new Prisma.Decimal(paid?.total ?? 0).greaterThan(0))
+        throw new ConflictException("This member has recorded a payment and can no longer be removed. Use the exit/settlement flow instead.");
+      for (const row of held) {
+        await tx.equbCycleParticipation.update({ where: { cycleParticipationId: row.cycleParticipationId }, data: { currentStatus: "INACTIVE" } });
+        await tx.equbParticipationHistory.create({
+          data: { tenantId: tenant, cycleParticipationId: row.cycleParticipationId, status: "INACTIVE", positionNo: row.participationNo, effectiveAt: new Date(), changedByUserId: actor, reason: "Removed before first payment" },
+        });
+      }
+      await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_REMOVED", { cycleId, userId: participant.userId, positions: held.map((row) => row.participationNo) });
+      return { cycleParticipationId: participationId, removed: true, positions: held.map((row) => row.participationNo) };
+    });
+  }
+
   deactivateParticipant(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string) {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
@@ -2396,7 +2543,13 @@ export class EqubWorkspaceService {
           where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
           select: { subscriptionId: true },
         })) throw new ConflictException("Members are fixed after activating a per-round plan because its installments are divided across the cycle rounds.");
-        await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
+        // The account may belong to another organization and not yet to this one, so it must be
+        // read tenant-agnostically. Clearing the tenant alone is not enough: the
+        // user_account_read RLS policy would still hide the row (no auth link, not the caller, no
+        // tenant_access here), and the enrollee would wrongly look missing ("not found"). Point
+        // the platform-user discovery context at this account so the policy admits its own row,
+        // then restore the tenant context for the writes below.
+        await setPlatformUserDiscoveryContext(tx, value.userId);
         const person = await tx.platformUserAccount.findFirst({
           where: {
             userId: value.userId,
@@ -2404,7 +2557,7 @@ export class EqubWorkspaceService {
           },
           select: { userId: true, phone: true },
         });
-        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant}, true)`;
+        await tx.$executeRaw`SELECT set_config('app.platform_user_id', '', true), set_config('app.tenant_id', ${tenant}, true)`;
         if (!person) throw new NotFoundException();
         if (!person.phone) throw new BadRequestException("Add a valid phone number to this person's record before enrolling them.");
         const existingPositions = await tx.equbCycleParticipation.count({
@@ -3434,6 +3587,36 @@ export class EqubWorkspaceService {
     );
   }
 
+  /**
+   * SMS recipients for a cycle: every active participant, plus the tenant's officers
+   * (chairperson/secretary/collector), deduped, each with an active phone.
+   */
+  private async cycleAudience(
+    tx: TenantTransaction,
+    tenant: string,
+    cycleId: string,
+  ): Promise<SmsRecipient[]> {
+    const participants = await tx.$queryRaw<Array<{ userId: string; phone: string | null }>>`
+      SELECT cp.user_id AS "userId", u.phone AS phone
+      FROM equb.cycle_participation cp
+      JOIN platform.user_account u ON u.user_id = cp.user_id
+      WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
+        AND cp.current_status = 'ACTIVE' AND u.account_status = 'ACTIVE' AND u.phone IS NOT NULL`;
+    const officers = await tx.$queryRaw<Array<{ userId: string; phone: string | null }>>`
+      SELECT DISTINCT ra.user_id AS "userId", u.phone AS phone
+      FROM platform.role_assignment ra
+      JOIN platform.role r ON r.role_id = ra.role_id
+      JOIN platform.user_account u ON u.user_id = ra.user_id
+      WHERE ra.tenant_id = ${tenant}::uuid
+        AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
+        AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+        AND u.account_status = 'ACTIVE' AND u.phone IS NOT NULL`;
+    const byUser = new Map<string, SmsRecipient>();
+    for (const p of participants) if (p.phone) byUser.set(p.userId, { userId: p.userId, phone: p.phone, roleContext: "EQUB_PARTICIPANT" });
+    for (const o of officers) if (o.phone && !byUser.has(o.userId)) byUser.set(o.userId, { userId: o.userId, phone: o.phone, roleContext: "EQUB_OFFICER" });
+    return [...byUser.values()];
+  }
+
   selectWinner(
     headers: Headers,
     tenantId: string,
@@ -3491,6 +3674,23 @@ export class EqubWorkspaceService {
           memberId: winner.memberId,
         });
         await this.notifyWinner(tx, tenant, workspaceId, cycleId, round, winner.positionNumber, winner.memberId, pot.toString());
+
+        // SMS: announce the draw result to all cycle participants and officers.
+        const [winnerRow] = await tx.$queryRaw<Array<{ name: string | null }>>`
+          SELECT COALESCE(NULLIF(concat_ws(' ', given_name, father_name), ''), login_identifier) AS name
+          FROM platform.user_account WHERE user_id = ${winner.memberId}::uuid`;
+        const winnerName = winnerRow?.name ?? `position #${winner.positionNumber}`;
+        await queueSms(tx, {
+          tenantId: tenant,
+          sourceDomain: "EQUB",
+          sourceEntityType: "EQUB_PAYOUT",
+          sourceEntityId: cycleId,
+          eventType: "EQUB_DRAW_WINNER_SELECTED",
+          subject: "EQUB draw result",
+          message: `EQUB draw: round ${round} winner is ${winnerName} (position #${winner.positionNumber}).`,
+          recipients: await this.cycleAudience(tx, tenant, cycleId),
+          createdByUserId: actor,
+        });
 
         return this.currentPayout(headers, tenantId, workspaceId, cycleId);
       },
@@ -4729,6 +4929,20 @@ export class EqubWorkspaceService {
       }
       const row = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId } });
       if (!row) throw new NotFoundException();
+      // An officer role already held by someone cannot be turned off in the general settings.
+      if (parsed.data.officerRoles) {
+        const selected = new Set(parsed.data.officerRoles.map((role) => String(role).toUpperCase()));
+        const assignedRoles = await tx.$queryRaw<Array<{ roleCode: string }>>`
+          SELECT DISTINCT r.role_code AS "roleCode"
+          FROM platform.role_assignment ra
+          JOIN platform.role r ON r.role_id = ra.role_id
+          WHERE ra.tenant_id = ${tenant}::uuid
+            AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
+            AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())`;
+        const heldButExcluded = assignedRoles.map((r) => r.roleCode.toUpperCase()).filter((code) => !selected.has(code));
+        if (heldButExcluded.length)
+          throw new ConflictException(`These officer roles are already assigned to someone and cannot be removed: ${heldButExcluded.join(", ")}.`);
+      }
       const existing = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
         ? { ...(row.profileJson as Record<string, Prisma.InputJsonValue>) } : {} as Record<string, Prisma.InputJsonValue>;
       for (const [key, value] of Object.entries(parsed.data)) {
@@ -4761,6 +4975,7 @@ export class EqubWorkspaceService {
         if (typeof p.meetingTime === "string") rules.meetingTime = p.meetingTime;
         if (typeof p.venue === "string") rules.venue = p.venue;
         if (p.drawMode === "PER_ROUND" || p.drawMode === "UPFRONT") rules.drawMode = p.drawMode;
+        if (Array.isArray(p.officerRoles) && p.officerRoles.length) rules.officerRoles = p.officerRoles;
         const reparsed = EqubValidation.RulesSchema.safeParse(rules);
         if (reparsed.success) {
           const plan = await equbPlanEntitlements(tx, tenant, current.equbCycleId);

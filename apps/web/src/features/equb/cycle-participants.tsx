@@ -5,6 +5,7 @@ import type { PersonIdentity } from "../../../../../packages/contracts/src/platf
 import { PlatformValidation } from "../../../../../packages/validation/src/index.js";
 import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState, Field, Input, Select, DirectoryTable, DirectoryToolbar } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
+import { EvidenceUpload } from "../../components/ui/evidence-upload";
 import { formatDate } from "../../components/ui/format";
 import { formErrors } from "../../components/ui/forms";
 import { equbRequest } from "./request";
@@ -53,6 +54,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   /** What the typed number turned out to be: the first step of adding a member. */
   const [resolved, setResolved] = useState<MemberResolution>();
   const [pickedPositions, setPickedPositions] = useState<number[]>([]);
+  const [idPhoto, setIdPhoto] = useState<string | undefined>(undefined);
   const [editCoMembers, setEditCoMembers] = useState<{ personName: string; fraction: number }[]>([]);
   const [shareHolders, setShareHolders] = useState<{ personName: string; fraction: number }[]>([]);
   const [hasCoMember, setHasCoMember] = useState(false);
@@ -91,7 +93,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     setModal(false); setErrors({}); setDialogError(""); setShareHolders([]);
     setCoPickerOpen(false); setPendingCoShare(""); setPendingCoName(""); setHasCoMember(false);
     setSavingChoice("1"); setResolved(undefined); setPickedPositions([]);
-    setPositionCount(1); setHolderShare("1");
+    setPositionCount(1); setHolderShare("1"); setIdPhoto(undefined);
   }
 
   // Register a brand-new member (create the Person) and enroll them in one step, auto-assigning the next position.
@@ -196,7 +198,9 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         },
         "PUT"
       );
-      const wantedPosition = Number(String(data.get("participationNo") ?? "").trim());
+      // The position grid pre-selects the member's current numbers; a newly ticked
+      // free slot is the swap target (the existing endpoint moves this one row).
+      const wantedPosition = pickedPositions.find(no => !ownPositions(activePosition).includes(no)) ?? 0;
       if (canEdit && wantedPosition && !ownPositions(activePosition).includes(wantedPosition)) {
         await equbRequest(
           `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/position`,
@@ -262,6 +266,31 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     }, true);
   }
 
+  async function setContinue(cycleParticipationId: string, next: boolean) {
+    await run(async () => {
+      await equbRequest(
+        `${path}/participants/${encodeURIComponent(cycleParticipationId)}/continue`,
+        { continue: next },
+        "PUT",
+      );
+      setSuccess(next ? "Member will be added to the next EQUB." : "Member will not be added to the next EQUB.");
+      await load();
+    }, true);
+  }
+
+  async function removeMember() {
+    if (!activePosition) return;
+    await run(async () => {
+      await equbRequest(
+        `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/remove`,
+        {},
+        "POST",
+      );
+      closePositionDialog(); setSuccess("Member removed from this cycle."); await load();
+    }, true);
+  }
+
+  const enabledOfficerRoles = (cycle.snapshot?.rules?.officerRoles ?? ["CHAIRPERSON", "SECRETARY", "COLLECTOR"]).map(r => String(r).toUpperCase());
   const hasEnrollPermission = actions.includes("EQUB_PARTICIPATION_CREATE") && (actions.includes("PERSON_READ") || actions.includes("PERSON_CREATE"));
   const isCycleFinished = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(cycle.lifecycleStatus);
   const canAddMember = hasEnrollPermission && !isCycleFinished;
@@ -337,6 +366,8 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     setPositionCount(held);
     setSavingChoice(savingChoiceOf(held, shared));
     setHolderShare(String(row.contributionFraction ?? 1));
+    setPickedPositions(ownPositions(row));
+    setIdPhoto(row.identityValue ?? undefined);
     setDialogMode("edit");
   }
 
@@ -419,6 +450,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               <th scope="col">{t("Role")}</th>
               <th scope="col">{t("Saving")}</th>
               <th scope="col">{t("Status")}</th>
+              {roster.selectionWindowOpen && canEdit && <th scope="col">{t("Add to next EQUB")}</th>}
               <th scope="col">{t("Action")}</th>
             </tr>
           </thead>
@@ -435,6 +467,18 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 <td>{t(row.role ?? "Member")}</td>
                 <td>{savingLabel(row)}</td>
                 <td><StatusBadge status={row.currentStatus} /></td>
+                {roster.selectionWindowOpen && canEdit && (
+                  <td onClick={e => e.stopPropagation()}>
+                    {row.currentStatus === "ACTIVE" && (
+                      <input
+                        type="checkbox" disabled={pending}
+                        aria-label={t("Add to next EQUB")}
+                        checked={Boolean(row.continueNextCycle)}
+                        onChange={e => void setContinue(row.cycleParticipationId, e.target.checked)}
+                      />
+                    )}
+                  </td>
+                )}
                 <td>
                   <div className="ui-actions" onClick={e => e.stopPropagation()}>
                     <Button type="button" variant="secondary" onClick={() => { setActivePosition(row); openEdit(row); }}>{t("Edit")}</Button>
@@ -489,12 +533,19 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 ))}
               </Select>
             </Field>
-            <Field id="register-identityValue" label={t("Identifier value")} optional error={errors["register-identityValue"]}>
-              <Input name="identityValue" minLength={1} maxLength={200} disabled={pending} />
-            </Field>
+            <EvidenceUpload
+              id="register-identityValue"
+              tenantId={tenantId}
+              label={t("ID photo")}
+              hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+              value={idPhoto}
+              onChange={fileId => setIdPhoto(fileId)}
+              disabled={pending}
+            />
+            <input type="hidden" name="identityValue" value={idPhoto ?? ""} />
           </div>
         </> : <input type="hidden" name="phone" value={resolved.phone} />}
-        <Field id="register-role" label={t("Role")} hint={t("Tenant role assigned to this member")}><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">{t("Member")}</option><option value="Collector">{t("Collector")}</option><option value="Secretary">{t("Secretary")}</option><option value="Chairperson">{t("Chairperson")}</option></Select></Field>
+        <Field id="register-role" label={t("Role")} hint={t("Tenant role assigned to this member")}><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">{t("Member")}</option>{enabledOfficerRoles.includes("COLLECTOR") && <option value="Collector">{t("Collector")}</option>}{enabledOfficerRoles.includes("SECRETARY") && <option value="Secretary">{t("Secretary")}</option>}{enabledOfficerRoles.includes("CHAIRPERSON") && <option value="Chairperson">{t("Chairperson")}</option>}</Select></Field>
         <Field required id="register-saving" label={t("Saving amount")} hint={t("One full saving takes one position.")}>
           <Select name="saving" value={savingChoiceOf(positionCount, hasCoMember)} onChange={e => chooseSaving(e.target.value)} disabled={pending}>
             {savingOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -698,13 +749,18 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         <Field id="edit-participant-alternate-phone" label={t("Additional phone number")} optional error={errors["alternatePhone"]}>
           <Input name="alternatePhone" type="tel" maxLength={64} defaultValue={activePosition.alternatePhone ?? ""} disabled={pending} />
         </Field>
-        <Field id="edit-participant-role" label={t("Role")} hint={t("Tenant role assigned to this member")}>
-          <Select name="role" defaultValue={activePosition.role ?? "Member"} disabled={pending}>
-            <option value="Member">{t("Member")}</option>
-            <option value="Collector">{t("Collector")}</option>
-            <option value="Secretary">{t("Secretary")}</option>
-            <option value="Chairperson">{t("Chairperson")}</option>
-          </Select>
+        <Field id="edit-participant-role" label={t("Role")} hint={t("Role can't be changed here.")}>
+          {/* Display-only: a disabled control is not submitted, so the role is carried
+              forward through the hidden input below. */}
+          <>
+            <Select defaultValue={activePosition.role ?? "Member"} disabled>
+              <option value="Member">{t("Member")}</option>
+              <option value="Collector">{t("Collector")}</option>
+              <option value="Secretary">{t("Secretary")}</option>
+              <option value="Chairperson">{t("Chairperson")}</option>
+            </Select>
+            <input type="hidden" name="role" value={activePosition.role ?? "Member"} />
+          </>
         </Field>
         <div className="ui-form-grid">
           <Field id="edit-identityType" label={t("Identifier type")} optional>
@@ -715,9 +771,16 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               ))}
             </Select>
           </Field>
-          <Field id="edit-identityValue" label={t("Identifier value")} optional error={errors["identityValue"]}>
-            <Input name="identityValue" maxLength={200} defaultValue={activePosition.identityValue ?? ""} disabled={pending} />
-          </Field>
+          <EvidenceUpload
+            id="edit-identityValue"
+            tenantId={tenantId}
+            label={t("ID photo")}
+            hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+            value={idPhoto}
+            onChange={fileId => setIdPhoto(fileId)}
+            disabled={pending}
+          />
+          <input type="hidden" name="identityValue" value={idPhoto ?? ""} />
         </div>
         <Field required id="edit-saving" label={t("Saving amount")} hint={t("One full saving takes one position.")}>
           <Select
@@ -743,23 +806,48 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           // Offer the same position set as the add form: up to the cycle's max positions.
           const capacity = cycle.snapshot.rules.memberCapacity ?? Math.max(held.size, ...mine);
           const slots = Array.from({ length: capacity }, (_, i) => i + 1);
+          const full = pickedPositions.length >= positionCount;
           return <Field
             id="edit-position"
             label={mine.length > 1 ? t("Positions") : t("Position")}
             hint={t("Choosing a position another member holds swaps the two.")}
           >
-            <Select
-              name="participationNo"
-              defaultValue={String(activePosition.participationNo)}
-              disabled={pending || !canEdit}
-            >
+            <div style={{
+              display: "flex", gap: "0.35rem", overflowX: "auto", padding: "0.25rem 0",
+              scrollbarWidth: "thin",
+            }}>
               {slots.map(no => {
                 const holder = held.get(no);
-                return <option key={no} value={no}>
-                  {mine.includes(no) ? `${no} (current)` : holder ? `${no} - ${holder.name} (swap)` : `${no} - not taken`}
-                </option>;
+                const chosen = pickedPositions.includes(no);
+                // Positions this member already holds stay selectable; a slot someone
+                // else holds is off limits, and once the count is met the rest close.
+                const otherHolder = holder && !mine.includes(no);
+                const disabled = pending || !canEdit || !!otherHolder || (!chosen && full);
+                return <label
+                  key={no}
+                  title={otherHolder ? t("Held by {name}", { name: holder.name }) : chosen ? t("Chosen") : t("Free")}
+                  style={{
+                    flex: "0 0 auto", display: "flex", flexDirection: "column", alignItems: "center",
+                    gap: "0.15rem", minWidth: "2.6rem", padding: "0.3rem 0.1rem",
+                    border: `1px solid ${chosen ? "var(--ui-primary, #0f766e)" : "var(--ui-border, #e5e7eb)"}`,
+                    borderRadius: "0.35rem",
+                    background: chosen ? "var(--ui-primary, #0f766e)" : otherHolder ? "var(--ui-surface-muted, #f9fafb)" : "transparent",
+                    color: chosen ? "var(--ui-on-primary, #fff)" : otherHolder ? "var(--ui-muted, #6b7280)" : undefined,
+                    cursor: disabled ? "not-allowed" : "pointer",
+                    opacity: otherHolder ? 0.65 : 1,
+                  }}
+                >
+                  <input
+                    type="checkbox" checked={chosen} disabled={disabled}
+                    style={{ margin: 0 }}
+                    onChange={() => setPickedPositions(prev => prev.includes(no)
+                      ? prev.filter(n => n !== no)
+                      : [...prev, no])}
+                  />
+                  <span style={{ fontSize: "0.8rem" }}>{no}</span>
+                </label>;
               })}
-            </Select>
+            </div>
           </Field>;
         })()}
         {editHasCoMember && (() => {
@@ -842,7 +930,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             Deactivating is destructive, so only that way round is coloured. */}
         {((canEdit && activePosition.currentStatus === "ACTIVE") || (canEnroll && activePosition.currentStatus === "INACTIVE")) && (() => {
           const isActive = activePosition.currentStatus === "ACTIVE";
-          return <div style={{ display: "flex", marginTop: "1.25rem" }}>
+          return <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap", marginTop: "1.25rem" }}>
             <Button
               type="button" variant="ghost" disabled={pending}
               style={isActive ? { color: "var(--ui-error, #b91c1c)" } : undefined}
@@ -850,8 +938,14 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             >
               {isActive ? t("Deactivate member") : t("Activate member")}
             </Button>
+            {canEdit && isActive && activePosition.removable && (
+              <Button type="button" variant="ghost" disabled={pending} style={{ color: "var(--ui-error, #b91c1c)" }} onClick={() => void removeMember()}>
+                {t("Remove from EQUB")}
+              </Button>
+            )}
           </div>;
         })()}
+        {activePosition.carriedOver && <p className="ui-help" style={{ marginTop: "0.5rem" }}>Carried over from the previous cycle.</p>}
         <div className="ui-dialog-footer">
           <Button disabled={pending || !editSharesComplete}>{pending ? t("Saving...") : t("Save changes")}</Button>
         </div>

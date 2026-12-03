@@ -15,6 +15,7 @@ export const ProfileSchema = z.strictObject({
   frequencyIntervalDays: count.optional(),
   hospitalityContribution: amount.optional(),
   memberCapacity: count.optional(),
+  officerRoles: z.array(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR"])).min(1).refine((v) => new Set(v).size === v.length).optional(),
   venue: text(300).optional(),
   sessionSchedule: text(500).optional(),
   description: text(1000).optional(),
@@ -59,6 +60,7 @@ export const UpdateWorkspaceProfileSchema = z.strictObject({
   frequencyIntervalDays: count.optional().nullable(),
   hospitalityContribution: amount.optional().nullable(),
   memberCapacity: count.optional().nullable(),
+  officerRoles: z.array(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR"])).min(1).refine((v) => new Set(v).size === v.length).optional().nullable(),
   meetingDay: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]).optional().nullable(),
   meetingTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().nullable(),
   venue: text(300).optional().nullable(),
@@ -73,6 +75,13 @@ export const RulesSchema = z.strictObject({
   frequencyCode: text(80), frequencyIntervalDays: count.optional(),
   expectedTurnCount: count.optional(), durationPeriods: count.optional(), memberCapacity: count.optional(),
   allowMultiplePositions: z.boolean().default(true),
+  // Which officer roles this EQUB has. Mandatory: at least one must be selected. Unselected roles
+  // are hidden from officer assignment and payout signatures. Defaults to all three so existing
+  // cycle snapshots (saved before this field existed) still parse.
+  officerRoles: z.array(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR"]))
+    .min(1, "Select at least one officer role.")
+    .refine((values) => new Set(values).size === values.length, "Officer roles must be unique.")
+    .default(["CHAIRPERSON", "SECRETARY", "COLLECTOR"]),
   sessionSchedule: text(500).optional(),
   meetingDay: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]).optional(),
   meetingTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),

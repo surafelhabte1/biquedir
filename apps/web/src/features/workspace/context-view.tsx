@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { SignOutButton } from "../auth/sign-out-button";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
 import type { MembershipRole } from "../../../../../packages/contracts/src/edir/index.ts";
-import { availableProductTypes, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readTenantContext, readWorkspaceResolution, tenantsForProduct, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
+import { availableProductTypes, organizationsPath, productPath, readCurrentEqubCycle, readCurrentProfile, readMemberPortalDashboard, readTenantContext, readWorkspaceResolution, tenantsForProduct, workspaceLandingPath, workspaceSwitchTarget } from "../../lib/workspace";
 import { PublicFrame } from "../shell/public-frame";
 import { ApplicationShell } from "../shell/application-shell";
 import { edirNavigation } from "../edir/navigation";
@@ -91,7 +91,15 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
   const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(workspaceId);
   const sidebarContext = title === "EQUB" && cycleLabel ? cycleLabel : title;
   const switchTo = resolution?.kind === "ok" ? workspaceSwitchTarget(resolution.value, title === "EDIR" ? "EDIR" : "EQUB") : undefined;
-  const switchOrganizationHref = title === "Platform Administration" ? undefined : workspaceLandingPath(title);
+  // "Switch organization" moves between organizations of the SAME product only (switching product
+  // is the separate nav-bar control). Show it only when the user actually has more than one
+  // organization in the current product — otherwise there is nothing to switch to.
+  const sameProductOrgCount = resolution?.kind === "ok" && title !== "Platform Administration"
+    ? tenantsForProduct(resolution.value, title).length
+    : 0;
+  const switchOrganizationHref = title === "Platform Administration" || !tenantId || sameProductOrgCount <= 1
+    ? undefined
+    : organizationsPath(tenantId, title);
   const sidebarOrganization = title === "Platform Administration"
     ? "BIQUEDIR"
     : audience === "MEMBER" && memberDashboard?.kind === "ok"
@@ -119,16 +127,21 @@ export async function ContextSelector({ resolution }: { resolution: WorkspaceRes
   }
   const products = availableProductTypes(resolution);
   const destinations = [
-    ...products.map(product => ({
-      key: product,
-      label: WORKSPACE_LABEL[product],
-      description: t(WORKSPACE_DESCRIPTION[product]),
-      href: workspaceLandingPath(product),
-      count: resolution.workspaces?.length
-        ? resolution.workspaces.filter(workspace => workspace.product === product).length
-        : tenantsForProduct(resolution, product).length,
-      countLabel: "",
-    })),
+    ...products.map(product => {
+      // Picking a product opens that product's NEWEST organization directly (our org
+      // auto-redirect behavior), falling back to the product list only if none is found.
+      const newestOrg = tenantsForProduct(resolution, product)[0];
+      return {
+        key: product,
+        label: WORKSPACE_LABEL[product],
+        description: t(WORKSPACE_DESCRIPTION[product]),
+        href: newestOrg ? productPath(newestOrg.tenantId, product) : workspaceLandingPath(product),
+        count: resolution.workspaces?.length
+          ? resolution.workspaces.filter(workspace => workspace.product === product).length
+          : tenantsForProduct(resolution, product).length,
+        countLabel: "",
+      };
+    }),
     ...(resolution.platformAvailable ? [{
       key: "PLATFORM",
       label: t("Platform Administration"),

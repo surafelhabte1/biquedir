@@ -16,6 +16,7 @@ export default function EdirTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: "none",
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.onSurfaceVariant,
         tabBarStyle: {
@@ -69,16 +70,16 @@ export default function EdirTabsLayout() {
         options={{
           title: "Finance",
           tabBarAccessibilityLabel: "Income and expense",
-          tabBarIcon: ({ color, size }) => (
-            <Wallet color={color} size={size} />
-          ),
+          tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
           title: "More",
-          tabBarIcon: ({ color, size }) => <Ellipsis color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => (
+            <Ellipsis color={color} size={size} />
+          ),
         }}
       />
     </Tabs>

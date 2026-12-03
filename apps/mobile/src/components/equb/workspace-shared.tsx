@@ -77,26 +77,4 @@ export const styles = StyleSheet.create({
     height: "100%",
     borderRadius: 8,
   },
-  activityRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 12,
-    gap: 12,
-  },
-  activityDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 9,
-  },
-  activityCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  activityDate: {
-    maxWidth: 105,
-    fontSize: scale(9),
-    lineHeight: scale(12),
-    textAlign: "right",
-  },
 });

@@ -1,4 +1,4 @@
-import type { Prisma } from "@biquedir/database";
+import { Prisma } from "@biquedir/database";
 import { EqubValidation } from "@biquedir/validation";
 
 type Tx = Prisma.TransactionClient;
@@ -65,4 +65,114 @@ export async function enrollCyclePositionOne(tx: Tx, tenantId: string, cycleId: 
   await tx.equbParticipationHistory.create({
     data: { tenantId, cycleParticipationId: participation.cycleParticipationId, status: "ACTIVE", positionNo: 1, effectiveAt: new Date(), changedByUserId: userId, reason: "Enrolled on cycle creation" },
   });
+}
+
+/**
+ * Carries the predecessor cycle's continuing members (those an officer ticked, see
+ * continue_next_cycle) into a newly created cycle. Users already enrolled in the new cycle
+ * (e.g. the secretary at position 1) are skipped, and a user holding several positions is carried
+ * once. Returns how many members were carried.
+ */
+export async function carryForwardMembers(
+  tx: Tx,
+  tenantId: string,
+  newCycleId: string,
+  predecessorCycleId: string,
+  excludeUserIds: string[],
+  actorUserId: string,
+): Promise<number> {
+  const continuing = await tx.equbCycleParticipation.findMany({
+    where: { tenantId, equbCycleId: predecessorCycleId, continueNextCycle: true, currentStatus: "ACTIVE" },
+    orderBy: { participationNo: "asc" },
+    select: { userId: true },
+  });
+  const seen = new Set(excludeUserIds);
+  const toCarry: string[] = [];
+  for (const row of continuing) {
+    if (seen.has(row.userId)) continue;
+    seen.add(row.userId);
+    toCarry.push(row.userId);
+  }
+  if (!toCarry.length) return 0;
+  const max = await tx.equbCycleParticipation.aggregate({
+    where: { tenantId, equbCycleId: newCycleId },
+    _max: { participationNo: true },
+  });
+  let next = (max._max.participationNo ?? 0) + 1;
+  for (const userId of toCarry) {
+    const participation = await tx.equbCycleParticipation.create({
+      data: { tenantId, equbCycleId: newCycleId, userId, participationNo: next, contributionFraction: 1, currentStatus: "ACTIVE", carriedOver: true },
+      select: { cycleParticipationId: true },
+    });
+    await tx.equbParticipationHistory.create({
+      data: { tenantId, cycleParticipationId: participation.cycleParticipationId, status: "ACTIVE", positionNo: next, effectiveAt: new Date(), changedByUserId: actorUserId, reason: "Carried over from previous cycle" },
+    });
+    next += 1;
+  }
+  return toCarry.length;
+}
+
+/**
+ * EQUB bylaws are scoped per cycle (the bylaw document's workspace_id holds the equb cycle id),
+ * so every new cycle starts its own version history at 1. On cycle creation we seed the new
+ * cycle's bylaws from the predecessor's active bylaw as a fresh version 1 — carrying the content
+ * forward (like members and rules) without the predecessor's prior versions. Returns whether a
+ * bylaw was carried.
+ */
+export async function carryForwardBylaws(
+  tx: Tx,
+  tenantId: string,
+  newCycleId: string,
+  predecessorCycleId: string,
+  actorUserId: string,
+): Promise<boolean> {
+  const prevDoc = await tx.platformBylawDocument.findUnique({
+    where: { tenantId_product_workspaceId: { tenantId, product: "EQUB", workspaceId: predecessorCycleId } },
+    select: { title: true, activeVersionId: true },
+  });
+  if (!prevDoc?.activeVersionId) return false;
+  const active = await tx.platformBylawVersion.findUnique({
+    where: { bylawVersionId: prevDoc.activeVersionId },
+    include: { articles: { orderBy: { sortOrder: "asc" } } },
+  });
+  if (!active) return false;
+  // Never duplicate: if the new cycle already has a bylaw document, leave it untouched.
+  const existing = await tx.platformBylawDocument.findUnique({
+    where: { tenantId_product_workspaceId: { tenantId, product: "EQUB", workspaceId: newCycleId } },
+    select: { bylawDocumentId: true },
+  });
+  if (existing) return false;
+  const doc = await tx.platformBylawDocument.create({
+    data: { tenantId, product: "EQUB", workspaceId: newCycleId, title: prevDoc.title, createdByUserId: actorUserId },
+    select: { bylawDocumentId: true },
+  });
+  const version = await tx.platformBylawVersion.create({
+    data: {
+      bylawDocumentId: doc.bylawDocumentId,
+      tenantId,
+      versionNumber: 1,
+      status: "ACTIVE",
+      effectiveFrom: new Date(),
+      preamble: (active.preamble as Prisma.InputJsonValue) ?? Prisma.DbNull,
+      createdByUserId: actorUserId,
+    },
+    select: { bylawVersionId: true },
+  });
+  if (active.articles.length) {
+    await tx.platformBylawArticle.createMany({
+      data: active.articles.map((a, i) => ({
+        bylawVersionId: version.bylawVersionId,
+        tenantId,
+        articleNumber: a.articleNumber,
+        title: a.title,
+        body: a.body as Prisma.InputJsonValue,
+        sortOrder: a.sortOrder ?? i,
+      })),
+    });
+  }
+  await tx.platformBylawDocument.update({
+    where: { bylawDocumentId: doc.bylawDocumentId },
+    data: { activeVersionId: version.bylawVersionId },
+  });
+  return true;
 }
