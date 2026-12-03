@@ -5,6 +5,19 @@ import { subscriptionPeriodEnd } from "./subscription-period.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 
 type Db = Prisma.TransactionClient;
+export type EdirSubscriptionFeature =
+  | "penaltyAndRegularFeeTracking"
+  | "fullTreasury"
+  | "deathPayoutTracking"
+  | "budgetForecasting"
+  | "monthlyCollectionReports"
+  | "assemblyReports"
+  | "customCommitteeReports"
+  | "basicAuditHistory"
+  | "immutableFinancialHistory"
+  | "forensicAuditHistory"
+  | "selfServiceImport"
+  | "urgentFuneralBroadcasts";
 
 function snapshotObject(value: Prisma.JsonValue): Record<string, Prisma.JsonValue> | null {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -31,6 +44,61 @@ async function activePlan(db: Db, scope: { tenantId: string; edirWorkspaceId: st
   return row ? snapshotObject(row.planSnapshot) : null;
 }
 
+/** Server-side feature gate. Workspaces without an assigned plan retain legacy access. */
+export async function assertEdirFeature(db: Db, tenantId: string, workspaceId: string, feature: EdirSubscriptionFeature) {
+  const plan = await activePlan(db, { tenantId, edirWorkspaceId: workspaceId });
+  if (!plan) return;
+  const features = snapshotObject(plan.features as Prisma.JsonValue) ?? {};
+  let included = typeof features[feature] === "boolean" ? features[feature] === true : undefined;
+  // Keep plans created before the canonical feature keys were introduced working
+  // according to their stored legacy feature settings.
+  if (included === undefined) {
+    const tier = typeof plan.tierName === "string" ? plan.tierName : "Basic";
+    const standard = tier === "Standard" || tier === "Premium";
+    const premium = tier === "Premium";
+    switch (feature) {
+      case "penaltyAndRegularFeeTracking": included = features.duesAndFines !== false; break;
+      case "fullTreasury": included = features.financeLevel === "FULL_TREASURY" || features.financeLevel === "MULTI_ACCOUNT" || standard; break;
+      case "deathPayoutTracking": included = features.deathPayoutTracking === true || tier === "Basic" || standard; break;
+      case "budgetForecasting": included = premium; break;
+      case "monthlyCollectionReports": included = true; break;
+      case "assemblyReports": included = features.reportLevel === "GENERAL_ASSEMBLY" || features.reportLevel === "CUSTOM_COMMITTEE" || standard; break;
+      case "customCommitteeReports": included = features.reportLevel === "CUSTOM_COMMITTEE" || premium; break;
+      case "basicAuditHistory": included = true; break;
+      case "immutableFinancialHistory": included = features.auditLevel === "IMMUTABLE_FINANCIAL" || features.auditLevel === "FORENSIC" || standard; break;
+      case "forensicAuditHistory": included = features.auditLevel === "FORENSIC" || premium; break;
+      case "selfServiceImport": included = features.memberImport === "SELF_SERVICE" || (!features.memberImport && !standard); break;
+      case "urgentFuneralBroadcasts": included = features.smsCapability === "URGENT_FUNERAL_BROADCASTS" || premium; break;
+      default: included = false;
+    }
+  }
+  if (!included) {
+    const labels: Record<EdirSubscriptionFeature, string> = {
+      penaltyAndRegularFeeTracking: "Penalty and regular fee tracking",
+      fullTreasury: "Full income and expense audit",
+      deathPayoutTracking: "Death payout tracking",
+      budgetForecasting: "Budget forecasting",
+      monthlyCollectionReports: "Monthly collection reports",
+      assemblyReports: "Assembly reports",
+      customCommitteeReports: "Custom committee reports",
+      basicAuditHistory: "Basic audit history",
+      immutableFinancialHistory: "Immutable financial history",
+      forensicAuditHistory: "Forensic audit history",
+      selfServiceImport: "Self-service member import",
+      urgentFuneralBroadcasts: "Urgent funeral broadcasts",
+    };
+    throw new ConflictException(`${labels[feature]} is not included in this EDIR plan. Contact platform administration to change the plan.`);
+  }
+}
+
+/** Null means the plan does not impose an audit retention cutoff. */
+export async function edirAuditRetentionDays(db: Db, tenantId: string, workspaceId: string) {
+  const plan = await activePlan(db, { tenantId, edirWorkspaceId: workspaceId });
+  const features = snapshotObject(plan?.features as Prisma.JsonValue) ?? {};
+  const days = numeric(features.auditRetentionDays);
+  return days !== null && days > 0 ? Math.floor(days) : null;
+}
+
 /** Enforces an assigned EDIR plan's active membership cap. No assignment keeps legacy workspaces unchanged. */
 export async function assertEdirMemberCapacity(
   db: Db,
@@ -55,6 +123,20 @@ export async function assertEdirMemberCapacity(
     });
   }
   return capacity;
+}
+
+/** Prevents assigning a plan that is already below the EDIR's current active-member usage. */
+export async function assertEdirPlanCapacityFitsCurrentUsage(
+  db: Db,
+  tenantId: string,
+  workspaceId: string,
+  planMemberLimit: number | null,
+) {
+  if (planMemberLimit === null) return;
+  const activeCount = await db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } });
+  if (activeCount > planMemberLimit) {
+    throw new ConflictException(`This EDIR already has ${activeCount} active members. The selected plan allows ${planMemberLimit}; choose a plan that covers current usage.`);
+  }
 }
 
 /** Platform admins are told once an EDIR reaches this share of its plan member limit. */
@@ -266,11 +348,31 @@ export async function queueEdirSms(
   const overageAllowed = numeric(plan?.extraSmsPriceEtb) !== null;
   let sendable = recipientSnapshotIds.length;
   let skipReason = { errorCode: "SMS_ALLOWANCE_EXCEEDED", errorDetail: "The EDIR plan's monthly SMS allowance is used up." };
+  if (period && plan) {
+    const sources = await db.$queryRaw<Array<{ sourceEntityType: string | null }>>`
+      SELECT DISTINCT communication.source_entity_type AS "sourceEntityType"
+      FROM comms.recipient_snapshot recipient
+      JOIN comms.communication_event communication
+        ON communication.tenant_id = recipient.tenant_id
+        AND communication.communication_event_id = recipient.communication_event_id
+      WHERE recipient.tenant_id = ${tenantId}::uuid
+        AND recipient.recipient_snapshot_id = ANY(${recipientSnapshotIds}::uuid[])
+    `;
+    const urgentBroadcast = sources.some((row) => row.sourceEntityType === "EDIR_DEATH_EVENT");
+    const features = snapshotObject(plan.features as Prisma.JsonValue) ?? {};
+    const urgentIncluded = typeof features.urgentFuneralBroadcasts === "boolean"
+      ? features.urgentFuneralBroadcasts
+      : features.smsCapability === "URGENT_FUNERAL_BROADCASTS" || plan.tierName === "Premium";
+    if (urgentBroadcast && !urgentIncluded) {
+      sendable = 0;
+      skipReason = { errorCode: "FEATURE_NOT_INCLUDED", errorDetail: "Urgent funeral broadcasts are not included in this EDIR plan." };
+    }
+  }
   if (period?.expired) {
     // Scheduled reminders can still be generated while expired; they are recorded but not sent.
     sendable = 0;
     skipReason = { errorCode: "SUBSCRIPTION_EXPIRED", errorDetail: "The EDIR subscription plan has expired." };
-  } else if (allowance !== null && !overageAllowed) {
+  } else if (sendable > 0 && allowance !== null && !overageAllowed) {
     const used = await edirSmsUsedThisMonth(db, tenantId, workspaceId, now);
     sendable = Math.max(0, Math.min(sendable, allowance - used));
   }
@@ -295,39 +397,6 @@ export async function queueEdirSms(
     });
   }
   return { queued: queuedIds.length, skipped: skippedIds.length };
-}
-
-/**
- * Checks an EDIR against a plan's minimums before the plan is assigned or renewed:
- * the minimum number of active memberships and the minimum EDIR age, where the age is
- * measured from the earliest membership joining date (the same basis the maximum age uses).
- */
-export async function assertEdirPlanMinimums(
-  db: Db,
-  tenantId: string,
-  workspaceId: string,
-  plan: { minMemberCount: number | null; minTenureYears: number | null },
-  now = new Date(),
-) {
-  if (plan.minMemberCount !== null) {
-    const activeCount = await db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } });
-    if (activeCount < plan.minMemberCount)
-      throw new ConflictException(`This plan needs at least ${plan.minMemberCount} active members; this EDIR has ${activeCount}. Choose a plan for a smaller EDIR.`);
-  }
-  if (plan.minTenureYears !== null && plan.minTenureYears > 0) {
-    const earliest = await db.edirMembership.findFirst({
-      where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" },
-      orderBy: { joinDate: "asc" },
-      select: { joinDate: true },
-    });
-    const today = now.toISOString().slice(0, 10);
-    const [year, month, day] = today.split("-").map(Number);
-    const lastDay = new Date(Date.UTC(year - plan.minTenureYears, month, 0)).getUTCDate();
-    const latestQualifyingDate = `${year - plan.minTenureYears}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
-    const earliestDate = earliest?.joinDate ? earliest.joinDate.toISOString().slice(0, 10) : null;
-    if (!earliestDate || earliestDate > latestQualifyingDate)
-      throw new ConflictException(`This plan is for EDIRs at least ${plan.minTenureYears} year${plan.minTenureYears === 1 ? "" : "s"} old (earliest member joined on or before ${latestQualifyingDate}). Choose a plan for a younger EDIR.`);
-  }
 }
 
 /** Returns the assigned EQUB plan's immutable limits, or null for legacy cycles without a plan. */
@@ -380,12 +449,8 @@ export function assertEqubPlanPositionLimit(
   }
 }
 
-export function equbPlanMinimumParticipants(plan: Record<string, Prisma.JsonValue> | null) {
-  return numeric(plan?.minMemberCount);
-}
-
 export function equbPlanPoolBounds(plan: Record<string, Prisma.JsonValue> | null) {
-  return { minimum: numeric(plan?.minPoolEtb), maximum: numeric(plan?.maxPoolEtb) };
+  return { maximum: numeric(plan?.maxPoolEtb) };
 }
 
 /** Enforces plan pool limits against one round's savings and active positions. */
@@ -402,5 +467,69 @@ export function assertEqubCyclePoolAmount(
   const maximumPoolAmount = amount.mul(plannedPositions);
   if (plannedPositions > 0 && bounds.maximum !== null && maximumPoolAmount.greaterThan(bounds.maximum)) {
     throw new ConflictException(`The cycle pot cannot exceed ETB ${bounds.maximum.toFixed(2)} for this EQUB plan.`);
+  }
+}
+
+/** A per-round plan's installment count and amounts are based on Max positions. */
+export async function assertEqubPerRoundMaximumPositionsUnchanged(
+  db: Db,
+  tenantId: string,
+  cycleId: string,
+  currentMaximum: number | undefined,
+  requestedMaximum: number | undefined,
+) {
+  if (currentMaximum === requestedMaximum) return;
+  const assignment = await db.platformSubscription.findFirst({
+    where: { tenantId, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
+    select: { subscriptionId: true },
+  });
+  if (!assignment) return;
+  const locked = await equbPerRoundMaximumPositionsLocked(db, tenantId, cycleId, assignment.subscriptionId);
+  if (locked) throw new ConflictException("Max positions cannot be changed after the first per-round payment is submitted or a round has been generated.");
+}
+
+/** Max positions determines the per-round installment amount, so it locks at the first
+ * submitted payment (including one awaiting review) or once any saving round is generated. */
+export async function equbPerRoundMaximumPositionsLocked(
+  db: Db,
+  tenantId: string,
+  cycleId: string,
+  knownSubscriptionId?: string,
+) {
+  const assignment = knownSubscriptionId
+    ? { subscriptionId: knownSubscriptionId }
+    : await db.platformSubscription.findFirst({
+        where: { tenantId, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
+        select: { subscriptionId: true },
+      });
+  if (!assignment) return false;
+  const [firstInstallment, generatedRound] = await Promise.all([
+    db.platformSubscriptionInstallment.findFirst({
+      where: { tenantId, subscriptionId: assignment.subscriptionId, installmentNo: 1, status: { in: ["SUBMITTED", "PAID"] } },
+      select: { installmentId: true },
+    }),
+    db.equbContributionScheduleItem.findFirst({
+      where: { tenantId, equbCycleId: cycleId, dueSessionNo: { gt: 0 } },
+      select: { equbObligationId: true },
+    }),
+  ]);
+  return Boolean(firstInstallment || generatedRound);
+}
+
+/** Prevents an assigned EQUB plan from being below its cycle's live position usage. */
+export async function assertEqubPlanCapacityFitsCurrentUsage(
+  db: Db,
+  tenantId: string,
+  cycleId: string,
+  planParticipantLimit: number | null,
+) {
+  if (planParticipantLimit === null) return;
+  const participants = await db.equbCycleParticipation.findMany({
+    where: { tenantId, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+    distinct: ["userId"],
+    select: { userId: true },
+  });
+  if (participants.length > planParticipantLimit) {
+    throw new ConflictException(`This cycle already has ${participants.length} active participants. The selected plan allows ${planParticipantLimit}; choose a plan that covers current usage.`);
   }
 }

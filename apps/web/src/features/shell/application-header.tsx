@@ -10,7 +10,7 @@ import { LanguageSwitch } from "../../i18n/language-switch";
 import { NotificationBell } from "./notification-bell";
 
 
-export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo, switchOrganizationHref, showLanguageSwitch = false }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string }; switchOrganizationHref?: string; showLanguageSwitch?: boolean }) {
+export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo, switchOrganizationHref, showLanguageSwitch = false, notificationScope = "tenant" }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string }; switchOrganizationHref?: string; showLanguageSwitch?: boolean; notificationScope?: "tenant" | "platform" }) {
   const t = useT();
   const locale = useLocale();
   const pathname = usePathname();
@@ -52,7 +52,7 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
       </div>
       <div className="header-actions">
         {showLanguageSwitch && <LanguageSwitch />}
-        {showLanguageSwitch ? <NotificationBell /> : <NotificationBell scope="platform" />}
+        <NotificationBell scope={notificationScope} />
         {switchTo && <a className="header-switch-link" href={switchTo.href}>{t(switchTo.label)}</a>}
         <ProfileDropdown
           name={profileName}

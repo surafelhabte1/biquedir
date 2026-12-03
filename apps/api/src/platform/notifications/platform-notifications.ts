@@ -38,10 +38,13 @@ export async function notifyPlatformAdmins(
   db: Db = prisma,
 ) {
   try {
+    // Use the API event time for relative notification labels so the timestamp
+    // matches the request/action clock rather than a potentially skewed DB clock.
+    const createdAt = new Date();
     return await db.$executeRaw`
-      INSERT INTO platform.admin_notification (user_id, event_type, product, tenant_id, workspace_id, payload, dedupe_key)
+      INSERT INTO platform.admin_notification (user_id, event_type, product, tenant_id, workspace_id, payload, dedupe_key, created_at)
       SELECT admin_id, ${input.eventType}, ${input.product ?? null}, ${input.tenantId ?? null}::uuid, ${input.workspaceId ?? null}::uuid,
-             ${JSON.stringify(input.payload)}::jsonb, ${input.dedupeKey ?? null}
+             ${JSON.stringify(input.payload)}::jsonb, ${input.dedupeKey ?? null}, ${createdAt}
         FROM platform.platform_admin_user_ids() AS admin_id
        WHERE ${input.exceptUserId ?? null}::uuid IS NULL OR admin_id <> ${input.exceptUserId ?? null}::uuid
       ON CONFLICT (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`;

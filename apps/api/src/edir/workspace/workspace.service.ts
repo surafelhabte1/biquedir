@@ -14,7 +14,7 @@ import { hasWorkspaceCapacity } from "./workspace-capacity.js";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 import { paymentCounts } from "../../finance/payment-recording.js";
 import { daysUntil, subscriptionPeriodEnd } from "../../platform/subscription-plans/subscription-period.js";
-import { SUBSCRIPTION_GRACE_DAYS } from "../../platform/subscription-plans/entitlements.js";
+import { assertEdirFeature, edirAuditRetentionDays, SUBSCRIPTION_GRACE_DAYS } from "../../platform/subscription-plans/entitlements.js";
 import { ethiopianMonthKeyOf, ethiopianYearStart } from "./ethiopian-year.js";
 export class EdirWorkspaceService {
   dashboard(headers: Headers, tenant: string, workspaceId: string) {
@@ -300,6 +300,9 @@ export class EdirWorkspaceService {
       "EDIR_WORKSPACE_READ",
       workspaceId,
       async (tx, actor, tenantId, now, context) => {
+        await assertEdirFeature(tx, tenantId, workspaceId, "basicAuditHistory");
+        const retentionDays = await edirAuditRetentionDays(tx, tenantId, workspaceId);
+        const retentionCutoff = retentionDays === null ? undefined : new Date(now.getTime() - retentionDays * 86_400_000);
         const roles = await tx.platformRoleAssignment.findMany({
           where: {
             userId: actor,
@@ -325,6 +328,7 @@ export class EdirWorkspaceService {
             tenantId,
             domain: "EDIR",
             contextJson: { path: ["workspaceId"], equals: workspaceId },
+            ...(retentionCutoff ? { occurredAt: { gte: retentionCutoff } } : {}),
           },
           orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
           take: 500,
