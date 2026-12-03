@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, Field, Input, Notice, Select } from "../../components/ui";
+import { EvidenceUpload } from "../../components/ui/evidence-upload";
 import { edirAction } from "./actions";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
@@ -116,12 +117,12 @@ export function MemberEditDialog({
             onChange={(event) => setValues((current) => ({ ...current, alternatePhone: event.target.value }))}
           />
         </Field>
-        <Field id="member-edit-role" label={t("Role")} required error={errors.role} hint={!roleEditable ? t("Your own EDIR role is read-only.") : undefined}>
+        <Field id="member-edit-role" label={t("Role")} required error={errors.role} hint={t("Role can't be changed here.")}>
           <Select
             name="role"
             required
             value={values.role}
-            disabled={busy || !roleEditable}
+            disabled
             onChange={(event) => setValues((current) => ({ ...current, role: event.target.value as Values["role"] }))}
           >
             <option value="SECRETARY">{t("Secretary")}</option>
@@ -153,12 +154,15 @@ export function MemberEditDialog({
             {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
           </Select>
         </Field>
-        <Field id="member-edit-identityValue" label={t("Identifier value")} optional error={errors.identityValue}>
-          <Input
-            name="identityValue" maxLength={200} value={values.identityValue} disabled={busy}
-            onChange={(event) => setValues((current) => ({ ...current, identityValue: event.target.value }))}
-          />
-        </Field>
+        <EvidenceUpload
+          id="member-edit-identityValue"
+          tenantId={tenantId}
+          label={t("ID photo")}
+          hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+          value={values.identityValue || undefined}
+          onChange={(fileId) => setValues((current) => ({ ...current, identityValue: fileId ?? "" }))}
+          disabled={busy}
+        />
       </div>
       <p className="ui-help">{t("Index and joining date are fixed membership records and cannot be changed here.")}</p>
       {error && <Notice tone="error">{error}</Notice>}

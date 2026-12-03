@@ -261,6 +261,21 @@ export class EqubSavingsService {
       throw new ConflictException(
         `This cycle runs for ${roundCapacity} round${roundCapacity === 1 ? "" : "s"}, one for each position, and they are all open.`,
       );
+    // One round runs at a time: the next round only opens after the current one has a
+    // winner drawn, so collection and the draw stay in step round by round.
+    if (round > 1) {
+      const [previous] = await tx.$queryRaw<Array<{ drawn: boolean }>>`
+        SELECT EXISTS (
+          SELECT 1 FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+            AND period = ${round - 1} AND winner_position IS NOT NULL
+            AND status IN ('SELECTED', 'AUTHORIZED', 'FULFILLED')
+        ) AS drawn`;
+      if (!previous?.drawn)
+        throw new ConflictException(
+          "Draw the current round's winner before opening the next round.",
+        );
+    }
 
     const amount = new Prisma.Decimal(rules.contributionAmount);
     const interval = this.intervalDays(rules);
@@ -268,8 +283,22 @@ export class EqubSavingsService {
     const due = new Date(start);
     due.setUTCDate(due.getUTCDate() + (round - 1) * interval);
 
+    // A position must never get two schedule items for the same round (that is what shows as
+    // "2, 2" on the collection page and doubles the amount owed). Skip any position that
+    // already has a live item for this round, so re-opening is harmless.
+    const alreadyForRound = new Set(
+      (await tx.equbContributionScheduleItem.findMany({
+        where: {
+          tenantId: tenant, equbCycleId: cycleId, dueSessionNo: round,
+          status: { notIn: ["CANCELLED", "VOID"] },
+        },
+        select: { cycleParticipationId: true },
+      })).map((row) => row.cycleParticipationId),
+    );
+
     let created = 0;
     for (const position of positions) {
+      if (alreadyForRound.has(position.cycleParticipationId)) continue;
       const identity = await tx.financeObligationIdentity.create({
         data: { tenantId: tenant, domain: "EQUB", obligationType: "EQUB_SAVING", status: "ACTIVE" },
         select: { obligationIdentityId: true },
@@ -624,6 +653,7 @@ export class EqubSavingsService {
             dueDate: row.dueDate,
             label: this.roundLabel(row.roundNo, row.dueDate, rules.frequencyCode),
             isCurrent: false,
+            drawn: false,
             canRemove: false,
             expectedAmount: "0", paidAmount: "0", outstandingAmount: "0",
             positionCount: 0, paidPositionCount: 0,
@@ -652,6 +682,10 @@ export class EqubSavingsService {
           byMember.set(key, member);
           group.members.push(member);
         }
+        // A position with more than one active schedule item for the same round must still
+        // count once: otherwise it is listed twice ("2, 2") and its amounts double. Each
+        // position folds into the member's entry a single time per round.
+        if (member.cycleParticipationIds.includes(row.cycleParticipationId)) continue;
         // One member can hold several positions, so each position's round folds into their entry.
         member.cycleParticipationIds.push(row.cycleParticipationId);
         member.positions.push(row.participationNo);
@@ -712,6 +746,16 @@ export class EqubSavingsService {
         group.memberCount = group.members.length;
       }
 
+      // A round counts as drawn once it has a winning position recorded, which is the
+      // gate for opening the next round.
+      const drawnRounds = new Set(
+        (await tx.$queryRaw<Array<{ period: number }>>`
+          SELECT DISTINCT period FROM equb.payout
+          WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+            AND winner_position IS NOT NULL
+            AND status IN ('SELECTED', 'AUTHORIZED', 'FULFILLED')`).map((row) => row.period),
+      );
+
       const ordered = [...groups.values()].sort((a, b) => a.roundNo - b.roundNo);
       // "Collecting now" is the earliest round still unpaid, so it advances round by round
       // as each is settled (independent of due dates). If all are paid, the last round.
@@ -721,6 +765,7 @@ export class EqubSavingsService {
       const newest = ordered.at(-1)?.roundNo;
       for (const group of ordered) {
         group.isCurrent = group.roundNo === current;
+        group.drawn = drawnRounds.has(group.roundNo);
         // Mirrors what removeRound enforces, so the button is never offered in vain.
         group.canRemove = group.roundNo === newest
           && Number(group.paidAmount) === 0

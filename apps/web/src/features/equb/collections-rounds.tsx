@@ -148,9 +148,15 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const current = Math.min(page, totalPages);
   const visible = filtered.slice((current - 1) * ROUNDS_PER_PAGE, current * ROUNDS_PER_PAGE);
   const currentRound = data?.rounds.find(round => round.isCurrent);
+  // One round at a time: the next round only opens once the latest round has been drawn.
+  const latestRound = data?.rounds.reduce<EqubRoundGroup | undefined>((latest, round) => !latest || round.roundNo > latest.roundNo ? round : latest, undefined);
   const canAddRound = !!data
     && data.rounds.length < data.positionCount
-    && (data.rounds.length === 0 ? data.positionCount > 0 : (currentRound?.paidPositionCount ?? 0) > 0);
+    && (data.rounds.length === 0 ? data.positionCount > 0 : !!latestRound?.drawn);
+  const addRoundHint = !data || canAddRound ? undefined
+    : data.rounds.length >= data.positionCount ? t("All rounds are open.")
+    : data.rounds.length > 0 && !latestRound?.drawn ? t("Draw this round's winner before opening the next round.")
+    : undefined;
 
   return <div aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>{t("Try again")}</Button></Notice>}
@@ -158,10 +164,10 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
 
     <SectionCard>
       {!data ? !error && <LoadingState label={t("Loading saving records...")} />
-        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={pending || !canAddRound} onClick={() => void addRound()}>{t("Add round")}</Button> : undefined}>{canRecord ? t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={pending || !canAddRound} title={addRoundHint} onClick={() => void addRound()}>{t("Add round")}</Button> : undefined}>{canRecord ? t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
         : <>
         {canRecord && <DirectoryToolbar
-          action={<Button disabled={pending || !canAddRound} onClick={() => void addRound()}>{t("Add round")}</Button>}
+          action={<Button disabled={pending || !canAddRound} title={addRoundHint} onClick={() => void addRound()}>{t("Add round")}</Button>}
           search={search} onSearchChange={value => { setSearch(value); setPage(1); }}
           searchPlaceholder="Search member or position"
           filters={[{

@@ -249,6 +249,8 @@ export interface EqubRoundGroup {
   /** Month name for a monthly cycle, otherwise the due date. */
   label: string;
   isCurrent: boolean;
+  /** A winner has been drawn for this round, so the next round may be opened. */
+  drawn: boolean;
   /** The newest round, with every member still unpaid and nothing awaiting approval. */
   canRemove: boolean;
   expectedAmount: string;
