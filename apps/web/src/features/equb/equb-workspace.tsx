@@ -334,6 +334,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         cycleOfficerRoles={cycle?.snapshot.rules.officerRoles}
         allowedFrequencies={cycle?.allowedFrequencies}
         planLimits={cycle?.planLimits}
+        maxPositionsLocked={cycle?.maxPositionsLocked}
         canEdit={!isFinished && canConfigure}
         onWorkspaceUpdated={setSelected}
         onActivated={() => void load()}

@@ -1,19 +1,26 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
-import { assertEdirPlanMinimums, edirSubscriptionPeriod, reactivateLapsedEdir } from "./entitlements.js";
+import { edirSubscriptionPeriod, reactivateLapsedEdir } from "./entitlements.js";
+import {
+  assertEdirPlanCapacityFitsCurrentUsage,
+  assertEqubCycleFrequency,
+  assertEqubCyclePoolAmount,
+  assertEqubPlanCapacityFitsCurrentUsage,
+  assertEqubPlanPositionLimit,
+} from "./entitlements.js";
 
 type AssignmentScope =
   | { productCode: "EDIR"; tenantId: string; edirWorkspaceId: string }
   | { productCode: "EQUB"; tenantId: string; equbCycleId: string };
 
 type AssignmentOptions = {
-  /** Check the plan's EDIR minimums (members, age). Off for a brand-new EDIR that has no members yet. */
-  enforceMinimums?: boolean;
   /** When the new period begins; defaults to now. A renewal bought early starts when the current period ends. */
   periodStart?: Date;
   /** Audit action; defaults to `<PRODUCT>_SUBSCRIPTION_PLAN_ASSIGNED`. */
   auditAction?: string;
+  /** EQUB subscriptions may be paid once for the cycle or in equal round installments. */
+  billingMode?: "PER_CYCLE" | "PER_ROUND";
 };
 
 /** Assign an active catalog plan while preserving the plan details and price at assignment time. */
@@ -36,14 +43,39 @@ export async function assignSubscriptionPlan(
     where: { planId, productCode: scope.productCode, status: "ACTIVE" },
   });
   if (!plan) throw new ConflictException(`Choose an active ${scope.productCode} subscription plan.`);
+  if (scope.productCode === "EQUB")
+    await assertEqubPlanCapacityFitsCurrentUsage(tx, scope.tenantId, scope.equbCycleId, plan.participantLimit);
+  const planEntitlements: Record<string, Prisma.JsonValue> = {
+    participantLimit: plan.participantLimit,
+    maxPoolEtb: plan.maxPoolEtb?.toFixed(2) ?? null,
+    cycleFrequency: plan.cycleFrequency,
+  };
   const expectedInterval = scope.productCode === "EQUB" ? "PER_CYCLE" : null;
   if (expectedInterval ? plan.billingInterval !== expectedInterval : !["MONTHLY", "YEARLY"].includes(plan.billingInterval)) {
     throw new BadRequestException(`The selected plan does not have a valid ${scope.productCode} billing interval.`);
   }
-  if (scope.productCode === "EDIR" && options.enforceMinimums) {
-    await assertEdirPlanMinimums(tx, scope.tenantId, scope.edirWorkspaceId, plan, now);
+  if (scope.productCode === "EDIR") {
+    await assertEdirPlanCapacityFitsCurrentUsage(tx, scope.tenantId, scope.edirWorkspaceId, plan.memberLimit);
+  } else {
+    const latestRules = await tx.equbCycleRuleSnapshot.findFirst({
+      where: { tenantId: scope.tenantId, equbCycleId: scope.equbCycleId },
+      orderBy: { versionNo: "desc" },
+      select: { rulePayload: true },
+    });
+    // New cycles are validated against their copied rules by the cycle-request
+    // approval flow immediately after assignment. Existing cycles can be checked here.
+    if (latestRules?.rulePayload && typeof latestRules.rulePayload === "object" && !Array.isArray(latestRules.rulePayload)) {
+      const rules = latestRules.rulePayload as Record<string, Prisma.JsonValue>;
+      if (typeof rules.frequencyCode === "string") assertEqubCycleFrequency(planEntitlements, rules.frequencyCode);
+      if (typeof rules.contributionAmount === "string") {
+        const activePositions = await tx.equbCycleParticipation.count({ where: { tenantId: scope.tenantId, equbCycleId: scope.equbCycleId, currentStatus: "ACTIVE" } });
+        const maximumPositions = typeof rules.memberCapacity === "number" ? rules.memberCapacity : undefined;
+        assertEqubCyclePoolAmount(planEntitlements, rules.contributionAmount, activePositions, maximumPositions);
+        assertEqubPlanPositionLimit(planEntitlements, maximumPositions, activePositions, rules.contributionAmount);
+      }
+    }
   }
-
+  const billingMode = scope.productCode === "EQUB" ? options.billingMode ?? "PER_CYCLE" : "PER_CYCLE";
   const target = scope.productCode === "EDIR"
     ? { tenantId: scope.tenantId, productCode: scope.productCode, edirWorkspaceId: scope.edirWorkspaceId, status: "ACTIVE" }
     : { tenantId: scope.tenantId, productCode: scope.productCode, equbCycleId: scope.equbCycleId, status: "ACTIVE" };
@@ -57,13 +89,10 @@ export async function assignSubscriptionPlan(
     description: plan.description,
     billingInterval: plan.billingInterval,
     priceEtb: plan.priceEtb.toFixed(2),
-    minMemberCount: plan.minMemberCount,
     memberLimit: plan.memberLimit,
-    minPoolEtb: plan.minPoolEtb?.toFixed(2) ?? null,
     maxPoolEtb: plan.maxPoolEtb?.toFixed(2) ?? null,
     participantLimit: plan.participantLimit,
     cycleFrequency: plan.cycleFrequency,
-    minTenureYears: plan.minTenureYears,
     maxTenureYears: plan.maxTenureYears,
     includedSms: plan.includedSms,
     extraSmsPriceEtb: plan.extraSmsPriceEtb?.toFixed(2) ?? null,
@@ -78,6 +107,7 @@ export async function assignSubscriptionPlan(
       edirWorkspaceId: scope.productCode === "EDIR" ? scope.edirWorkspaceId : null,
       equbCycleId: scope.productCode === "EQUB" ? scope.equbCycleId : null,
       billingInterval: plan.billingInterval,
+      billingMode,
       priceEtb: plan.priceEtb,
       planSnapshot,
       status: "ACTIVE",
@@ -113,6 +143,7 @@ export async function assignSubscriptionPlan(
         planName: plan.name,
         tierName: plan.tierName,
         billingInterval: plan.billingInterval,
+        billingMode,
         priceEtb: plan.priceEtb.toFixed(2),
         scopeId,
         periodStart: (options.periodStart ?? now).toISOString(),
@@ -120,6 +151,40 @@ export async function assignSubscriptionPlan(
     },
   });
   return { assignment, plan };
+}
+
+/** Split the plan price into one installment per configured Max positions slot. */
+export async function createEqubRoundInstallments(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  cycleId: string,
+  roundCount: number,
+  firstDueAt: Date,
+) {
+  if (!Number.isInteger(roundCount) || roundCount < 1)
+    throw new BadRequestException("This cycle must have at least one round before installment billing can start.");
+  const assignment = await tx.platformSubscription.findFirst({
+    where: { tenantId, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE" },
+    select: { subscriptionId: true, billingMode: true, priceEtb: true },
+  });
+  if (!assignment || assignment.billingMode !== "PER_ROUND") return;
+  const cents = BigInt(assignment.priceEtb.mul(100).toFixed(0));
+  if (cents <= 0n) throw new ConflictException("Round-based payments require a plan price greater than ETB 0.00.");
+  if (cents % BigInt(roundCount) !== 0n)
+    throw new ConflictException(`The plan price must divide evenly into ${roundCount} round payments. Update the plan price or use per-cycle billing.`);
+  const installmentAmount = new Prisma.Decimal((cents / BigInt(roundCount)).toString()).div(100);
+  await tx.platformSubscriptionInstallment.createMany({
+    data: Array.from({ length: roundCount }, (_, index) => ({
+      tenantId,
+      subscriptionId: assignment.subscriptionId,
+      installmentNo: index + 1,
+      amountEtb: installmentAmount,
+      dueAfterRound: index,
+      dueAt: index === 0 ? firstDueAt : null,
+      status: index === 0 ? "DUE" : "SCHEDULED",
+    })),
+    skipDuplicates: true,
+  });
 }
 
 /**
@@ -145,6 +210,6 @@ export async function renewEdirSubscription(
     { productCode: "EDIR", tenantId, edirWorkspaceId },
     period.assignment.planId,
     now,
-    { enforceMinimums: true, periodStart, auditAction: "EDIR_SUBSCRIPTION_RENEWED" },
+    { periodStart, auditAction: "EDIR_SUBSCRIPTION_RENEWED" },
   );
 }

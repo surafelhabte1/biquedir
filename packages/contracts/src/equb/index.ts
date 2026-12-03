@@ -2,7 +2,7 @@ export {
   getEqubOverviewSteps,
   subtractMoneyAmounts,
   type EqubOverviewStepKey,
-} from "./overview";
+} from "./overview.js";
 
 export interface EqubRules {
   contributionAmount: string;
@@ -270,6 +270,20 @@ export interface EqubCollectionRounds {
   currency: string;
   roundsGenerated: boolean;
   paymentMethods: string[];
+  subscriptionBillingMode?: "PER_ROUND" | null;
+  subscriptionScheduleReady?: boolean;
+  subscriptionInstallment?: {
+    installmentId: string;
+    installmentNo: number;
+    amountEtb: string;
+    status: string;
+    paymentMethod: string | null;
+    paymentReference: string | null;
+    evidenceFileId: string | null;
+    submittedAt: string | null;
+    reviewNote: string | null;
+    notes: string | null;
+  };
   suggestedPenalty?: string;
 }
 export interface EqubSavingPaymentAllocation {
@@ -394,6 +408,8 @@ export interface EqubCycle {
   /** Current cycle plan's allowed saving frequencies; omitted when unrestricted/unassigned. */
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
+  /** True when an active per-round subscription has begun or the first saving round exists. */
+  maxPositionsLocked?: boolean;
   snapshot: { versionNo: number; rules: EqubRules };
   /** Distinct active members in the cycle; present on the cycles list for the history cards. */
   participantCount?: number;

@@ -43,4 +43,20 @@ export class PlatformFilesController {
     );
     createReadStream(file.path).pipe(response);
   }
+
+  @Get("subscription-installments/:subscriptionId/:installmentId")
+  @Header("Cache-Control", "no-store")
+  async downloadSubscriptionInstallmentEvidence(
+    @Req() r: Request,
+    @Param("tenantId") tenantId: string,
+    @Param("subscriptionId") subscriptionId: string,
+    @Param("installmentId") installmentId: string,
+    @Res() response: ServerResponse,
+  ) {
+    const file = await this.service.locateSubscriptionInstallmentEvidence(r.headers, tenantId, subscriptionId, installmentId);
+    response.setHeader("Content-Type", file.mediaType);
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Content-Disposition", `inline; filename="${file.filename.replace(/[^\w.\-]/g, "_")}"`);
+    createReadStream(file.path).pipe(response);
+  }
 }

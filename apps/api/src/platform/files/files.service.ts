@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
+import type { IncomingHttpHeaders } from "node:http";
 import {
   BadRequestException,
   ForbiddenException,
@@ -10,11 +11,12 @@ import {
   UnsupportedMediaTypeException,
 } from "@nestjs/common";
 import { Permissions, TenantContext } from "@biquedir/auth";
-import { withTenantTransaction } from "@biquedir/database";
+import { prisma, withTenantTransaction } from "@biquedir/database";
 import {
   AuthenticationRequiredError,
   resolveAuthenticatedTenantRequest,
 } from "../identity-access/authenticated-request.js";
+import { requirePlatformAdmin } from "../platform-admin.js";
 
 /** Minimal shape of a multer upload; the project does not carry @types/multer. */
 export type UploadedFilePart = {
@@ -132,5 +134,31 @@ export class PlatformFilesService {
       if (!(await stat(path).catch(() => null))) throw new NotFoundException();
       return { path, filename: row.filename, mediaType: row.mediaType ?? "application/octet-stream" };
     });
+  }
+
+  /** Platform reviewers may view only the evidence attached to this subscription installment. */
+  async locateSubscriptionInstallmentEvidence(headers: IncomingHttpHeaders, tenantId: string, subscriptionId: string, installmentId: string) {
+    await requirePlatformAdmin(headers);
+    const installment = await prisma.platformSubscriptionInstallment.findFirst({
+      where: {
+        tenantId,
+        installmentId,
+        subscriptionId,
+        evidenceFileId: { not: null },
+        subscriptionRef: { is: { productCode: "EQUB", billingMode: "PER_ROUND" } },
+      },
+      select: { tenantId: true, evidenceFileId: true },
+    });
+    if (!installment?.evidenceFileId) throw new NotFoundException();
+    const file = await withTenantTransaction(installment.tenantId, (tx) => tx.recordsFileObject.findFirst({
+      where: { tenantId: installment.tenantId, fileId: installment.evidenceFileId!, status: "ACTIVE" },
+      select: { objectKey: true, filename: true, mediaType: true },
+    }));
+    if (!file) throw new NotFoundException();
+    const root = storageRoot();
+    const path = resolve(root, file.objectKey);
+    if (path !== root && !path.startsWith(root + sep)) throw new NotFoundException();
+    if (!(await stat(path).catch(() => null))) throw new NotFoundException();
+    return { path, filename: file.filename, mediaType: file.mediaType ?? "application/octet-stream" };
   }
 }

@@ -121,6 +121,9 @@ export function FamilyPanel({
         if (result.ok) {
           const familyPage = result.value as EdirContracts.FamilyPage;
           setPage(familyPage);
+          // Death support may mark the head deceased outside this panel. Use the
+          // membership state returned by the fresh family request for successor actions.
+          setHeadLifeStatus(familyPage.headLifeStatus);
           const count = Number.isInteger(familyPage.totalFamilyMembers)
             ? familyPage.totalFamilyMembers
             : new Set(

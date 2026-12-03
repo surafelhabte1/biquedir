@@ -7,8 +7,7 @@ import { translator, type Translate } from "./translate";
 const LocaleContext = createContext<Locale>("en");
 
 /**
- * Provides the active language to client components. Nest one with
- * locale="en" to keep a section (e.g. Platform Administration) in English.
+ * Provides the active language selected for the application to client components.
  */
 export function I18nProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
   return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;

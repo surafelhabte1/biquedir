@@ -21,7 +21,7 @@ import {
 import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "../../platform/roles/officer-roles.js";
 import { personForFamilyName } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
-import { assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
+import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -74,6 +74,7 @@ export class EdirMembershipService {
     return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_CREATE", workspace, async (tx, actor, tenantId, now, context) => {
       const parsed = EdirValidation.MembershipImport.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the household workbook and try again.");
+      await assertEdirFeature(tx, tenantId, workspace, "selfServiceImport");
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
       const ws = await ownedWorkspace(tx, tenantId, workspace);
       if (ws.status !== "ACTIVE") throw new ConflictException("Workspace is not operational.");

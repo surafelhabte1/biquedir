@@ -138,6 +138,18 @@ export class EqubSavingsController {
     return this.service.generateSchedule(fromNodeHeaders(r.headers), t, w, c);
   }
 
+  @Post("subscription-installments/submit")
+  @Header("Cache-Control", "no-store")
+  submitSubscriptionInstallment(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() body: unknown,
+  ) {
+    return this.service.submitSubscriptionInstallment(fromNodeHeaders(r.headers), t, w, c, body);
+  }
+
   @Delete("rounds/:roundNo")
   @Header("Cache-Control", "no-store")
   removeRound(

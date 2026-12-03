@@ -139,6 +139,34 @@ function describe(item: Notification, t: Translate, tenantId: string) {
         body: text(p.reviewNote) ? t("Your request for a new cycle was not approved: {note}", { note: text(p.reviewNote) }) : t("Your request for a new cycle was not approved."),
         href: `/workspace/${encodeURIComponent(tenantId)}/equb${item.workspaceId ? `?equb=${encodeURIComponent(item.workspaceId)}` : ""}`,
       };
+    case "EQUB_SUBSCRIPTION_INSTALLMENT_APPROVED":
+      return {
+        tone: "green",
+        title: t("Round payment approved"),
+        body: t("Round {round} subscription payment for {cycle} was approved: {amount}.", {
+          round: String(p.installmentNo ?? ""),
+          cycle: text(p.cycleName),
+          amount: money(p.amountEtb),
+        }),
+        href: equb("savings"),
+      };
+    case "EQUB_SUBSCRIPTION_INSTALLMENT_REJECTED":
+      return {
+        tone: "red",
+        title: t("Round payment not approved"),
+        body: text(p.reviewNote)
+          ? t("Round {round} subscription payment for {cycle} was not approved: {note}.", {
+              round: String(p.installmentNo ?? ""),
+              cycle: text(p.cycleName),
+              note: text(p.reviewNote),
+            })
+          : t("Round {round} subscription payment for {cycle} was not approved: {amount}.", {
+              round: String(p.installmentNo ?? ""),
+              cycle: text(p.cycleName),
+              amount: money(p.amountEtb),
+            }),
+        href: equb("savings"),
+      };
     case "EQUB_PAYMENT_REQUEST_SUBMITTED":
       return {
         tone: "blue",
@@ -332,48 +360,69 @@ function describe(item: Notification, t: Translate, tenantId: string) {
  */
 type PlatformNotification = Notification & { product?: string | null; tenantId?: string | null };
 
-/** Platform-administrator notifications (Platform Administration is English-only). */
+/** Builds platform-administrator notification text in the selected language. */
 function describePlatform(item: PlatformNotification, t: Translate) {
   const p = item.payload ?? {};
   const name = text(p.organizationName) || t("An organization");
-  const product = item.product === "EQUB" ? "EQUB" : item.product === "EDIR" ? "EDIR" : "";
-  const page = product ? `/platform/${product.toLowerCase()}` : "/platform";
+  const productCode = item.product === "EQUB" ? "EQUB" : item.product === "EDIR" ? "EDIR" : "";
+  const product = productCode ? t(productCode) : "";
+  const page = productCode ? `/platform/${productCode.toLowerCase()}` : "/platform";
   const date = (value: unknown) => dateLabel(text(value), t.locale);
   switch (item.eventType) {
     case "PLATFORM_REGISTRATION_SUBMITTED":
-      return { tone: "blue", title: `New ${product} registration`, body: `${name} asked to join${text(p.phone) ? ` (contact ${text(p.phone)})` : ""}. Review and approve it.`, href: page };
-    case "PLATFORM_REGISTRATION_REVIEWED":
-      return { tone: p.decision === "APPROVED" ? "green" : "red", title: `Registration ${p.decision === "APPROVED" ? "approved" : "rejected"}`, body: `${name} was ${p.decision === "APPROVED" ? "approved" : "rejected"} by another administrator.`, href: page };
+      return { tone: "blue", title: t("New {product} registration", { product }), body: text(p.phone)
+        ? t("{name} requested to join with contact number {phone}. Review and approve the request.", { name, phone: text(p.phone) })
+        : t("{name} requested to join. Review and approve the request.", { name }), href: page };
+    case "PLATFORM_REGISTRATION_REVIEWED": {
+      const approved = p.decision === "APPROVED";
+      return { tone: approved ? "green" : "red", title: t(approved ? "Registration approved" : "Registration rejected"), body: t(approved
+        ? "{name}'s registration was approved by another administrator."
+        : "{name}'s registration was rejected by another administrator.", { name }), href: page };
+    }
     case "PLATFORM_REGISTRATION_DELETED":
-      return { tone: "red", title: "Registration deleted", body: `${name}'s pending registration was deleted by another administrator.`, href: page };
+      return { tone: "red", title: t("Registration deleted"), body: t("{name}'s pending registration was deleted by another administrator.", { name }), href: page };
     case "PLATFORM_CYCLE_REQUESTED":
-      return { tone: "blue", title: "New EQUB cycle requested", body: `${name} asked for a new cycle. Approve it and choose a plan.`, href: "/platform/equb" };
-    case "PLATFORM_CYCLE_REQUEST_REVIEWED":
-      return { tone: p.decision === "APPROVED" ? "green" : "red", title: `Cycle request ${p.decision === "APPROVED" ? "approved" : "rejected"}`, body: `${name}'s new cycle request was ${p.decision === "APPROVED" ? "approved" : "rejected"} by another administrator.`, href: "/platform/equb" };
+      return { tone: "blue", title: t("New EQUB cycle requested"), body: t("{name} requested a new cycle. Approve the request and choose a plan.", { name }), href: "/platform/equb" };
+    case "PLATFORM_CYCLE_REQUEST_REVIEWED": {
+      const approved = p.decision === "APPROVED";
+      return { tone: approved ? "green" : "red", title: t(approved ? "Cycle request approved" : "Cycle request rejected"), body: t(approved
+        ? "{name}'s new cycle request was approved by another administrator."
+        : "{name}'s new cycle request was rejected by another administrator.", { name }), href: "/platform/equb" };
+    }
     case "PLATFORM_SUBSCRIPTION_EXPIRING":
-      return { tone: "amber", title: "EDIR plan ending soon", body: `${name}'s plan ends in ${String(p.daysRemaining ?? "a few")} day${p.daysRemaining === 1 ? "" : "s"} (${date(p.expiresAt)}).`, href: page };
+      return { tone: "amber", title: t("EDIR plan ending soon"), body: t("{name}'s plan ends in {days} days ({date}).", { name, days: Number(p.daysRemaining ?? 0), date: date(p.expiresAt) }), href: page };
     case "PLATFORM_SUBSCRIPTION_EXPIRED":
-      return { tone: "red", title: "EDIR plan expired", body: `${name}'s plan expired on ${date(p.expiresAt)}. It is read-only and will be suspended on ${date(p.graceEndsAt)} unless renewed.`, href: page };
+      return { tone: "red", title: t("EDIR plan expired"), body: t("{name}'s plan expired on {date}. It is read-only and will be suspended on {graceDate} unless renewed.", { name, date: date(p.expiresAt), graceDate: date(p.graceEndsAt) }), href: page };
     case "PLATFORM_WORKSPACE_SUSPENDED":
-      return { tone: "red", title: "EDIR suspended", body: `${name} was suspended because its plan was not renewed.`, href: page };
+      return { tone: "red", title: t("EDIR suspended"), body: t("{name} was suspended because its plan was not renewed.", { name }), href: page };
     case "PLATFORM_SMS_ALLOWANCE_USED_UP":
-      return { tone: "amber", title: "SMS allowance used up", body: `${name} used its ${String(p.allowance ?? "")} SMS for this month; ${String(p.skipped ?? 0)} message${p.skipped === 1 ? " was" : "s were"} not sent.`, href: page };
+      return { tone: "amber", title: t("SMS allowance used up"), body: t("{name} used {allowance} SMS this month. {skipped} messages were not sent.", { name, allowance: Number(p.allowance ?? 0), skipped: Number(p.skipped ?? 0) }), href: page };
     case "PLATFORM_MEMBER_LIMIT_NEAR":
-      return { tone: "amber", title: "Close to member limit", body: `${name} has ${String(p.activeMembers ?? "")} of ${String(p.maximum ?? "")} members allowed by its plan.`, href: page };
-    case "PLATFORM_PLAN_ASSIGNED":
-      return { tone: "green", title: p.renewed ? "Plan renewed" : "Plan assigned", body: `${name}: ${text(p.planName)}${text(p.expiresAt) ? `, until ${date(p.expiresAt)}` : ""} (by another administrator).`, href: page };
-    case "PLATFORM_WORKSPACE_STATUS_CHANGED":
-      return { tone: p.status === "ACTIVE" ? "green" : "red", title: p.status === "ACTIVE" ? "Organization reactivated" : "Organization suspended", body: `${name} was ${p.status === "ACTIVE" ? "reactivated" : "suspended"} by another administrator.`, href: page };
+      return { tone: "amber", title: t("Close to member limit"), body: t("{name} has {active} of {maximum} members allowed by its plan.", { name, active: Number(p.activeMembers ?? 0), maximum: Number(p.maximum ?? 0) }), href: page };
+    case "PLATFORM_PLAN_ASSIGNED": {
+      const renewed = Boolean(p.renewed);
+      return { tone: "green", title: t(renewed ? "Plan renewed" : "Plan assigned"), body: text(p.expiresAt)
+        ? t("{name}: {plan}, until {date} (by another administrator).", { name, plan: text(p.planName), date: date(p.expiresAt) })
+        : t("{name}: {plan} (by another administrator).", { name, plan: text(p.planName) }), href: page };
+    }
+    case "PLATFORM_WORKSPACE_STATUS_CHANGED": {
+      const active = p.status === "ACTIVE";
+      return { tone: active ? "green" : "red", title: t(active ? "Organization reactivated" : "Organization suspended"), body: t(active
+        ? "{name} was reactivated by another administrator."
+        : "{name} was suspended by another administrator.", { name }), href: page };
+    }
     case "PLATFORM_WORKSPACE_DELETED":
-      return { tone: "red", title: "Organization deleted", body: `${name} was deleted by another administrator.`, href: page };
+      return { tone: "red", title: t("Organization deleted"), body: t("{name} was deleted by another administrator.", { name }), href: page };
   }
-  return { tone: "blue", title: "Notification", body: "", href: page };
+  return { tone: "blue", title: t("Notification"), body: "", href: page };
 }
 
 export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "platform" }) {
   const t = useT();
   const locale = useLocale();
-  const tenantId = tenantFromPath(usePathname());
+  const pathname = usePathname();
+  const tenantId = tenantFromPath(pathname);
+  const showSoundToggle = scope === "tenant" && /^\/workspace\/[^/]+\/edir(?:\/|$)/.test(pathname ?? "");
   const endpoint = scope === "platform" ? "/api/platform/notifications" : tenantId ? `/api/notifications/${encodeURIComponent(tenantId)}` : null;
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -493,7 +542,7 @@ export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "pla
           <div className="notification-panel-header">
             <strong>{t("Notifications")}</strong>
             <span className="notification-panel-actions">
-              {scope === "tenant" && <button type="button" className="notification-sound-toggle" aria-pressed={!muted} title={muted ? t("Turn alert sound on") : t("Turn alert sound off")} onClick={() => { const next = !muted; setMuted(next); setNotificationSoundMuted(next); if (!next) void playTirumba(); }}>{muted ? t("Sound off") : t("Sound on")}</button>}
+              {showSoundToggle && <button type="button" className="notification-sound-toggle" aria-pressed={!muted} title={muted ? t("Turn alert sound on") : t("Turn alert sound off")} onClick={() => { const next = !muted; setMuted(next); setNotificationSoundMuted(next); if (!next) void playTirumba(); }}>{muted ? t("Sound off") : t("Sound on")}</button>}
               {unread > 0 && <button type="button" className="notification-mark-all" onClick={() => void markAllRead()}>{t("Mark all as read")}</button>}
             </span>
           </div>
