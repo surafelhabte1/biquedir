@@ -1168,6 +1168,33 @@ footer {
 .ui-form-grid__full {
   grid-column: 1 / -1;
 }
+.equb-officer-role-field {
+  grid-column: 1 / -1;
+}
+.equb-officer-role-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  min-height: var(--ui-control-height);
+}
+.equb-officer-role-option {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.equb-officer-role-option input[type="checkbox"] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--ui-primary);
+}
 .ui-field label {
   margin: 0 0 var(--ui-space-2);
   font-size: var(--ui-text-sm);

@@ -2,6 +2,7 @@
 import { useReducer, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../../components/ui/dialog";
 import { Button, Field, Input, Notice, EmptyState, Select } from "../../components/ui";
+import { EvidenceUpload } from "../../components/ui/evidence-upload";
 import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { edirAction } from "./actions";
 import { EdirValidation, PlatformValidation, SharedValidation } from "../../../../../packages/validation/src/index.js";
@@ -51,6 +52,9 @@ export function MemberDialog({
     [error, setError] = useState("");
   const lock = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // The ID is captured as a photo; its uploaded file reference is stored in the existing
+  // identityValue field (no schema change).
+  const [idPhoto, setIdPhoto] = useState<string | undefined>(undefined);
   const today = new Date().toISOString().slice(0, 10);
   const defaultJoinDate = registrationDateRange?.minimum && today < registrationDateRange.minimum
       ? registrationDateRange.minimum
@@ -396,9 +400,16 @@ export function MemberDialog({
                 {EdirValidation.MemberIdentifierTypeSchema.options.map((type) => <option key={type} value={type}>{type}</option>)}
               </Select>
             </Field>
-            <Field id="person-identityValue" label={t("Identifier value")} optional error={errors["person-identityValue"]}>
-              <Input name="identityValue" minLength={1} maxLength={200} disabled={busy} />
-            </Field>
+            <EvidenceUpload
+              id="person-identityValue"
+              tenantId={tenantId}
+              label={t("ID photo")}
+              hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+              value={idPhoto}
+              onChange={(fileId) => setIdPhoto(fileId)}
+              disabled={busy}
+            />
+            <input type="hidden" name="identityValue" value={idPhoto ?? ""} />
           </div>
           <Field required id="person-joinDate" label={t("Joining date")} hint={registrationDateRange?.minimum ? t("The plan allows joining dates from {minimum} onward, including future dates.", { minimum: registrationDateRange.minimum }) : undefined} error={errors["person-joinDate"]}>
             <Input name="joinDate" type="date" required defaultValue={defaultJoinDate}

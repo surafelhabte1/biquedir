@@ -66,3 +66,48 @@ export async function enrollCyclePositionOne(tx: Tx, tenantId: string, cycleId: 
     data: { tenantId, cycleParticipationId: participation.cycleParticipationId, status: "ACTIVE", positionNo: 1, effectiveAt: new Date(), changedByUserId: userId, reason: "Enrolled on cycle creation" },
   });
 }
+
+/**
+ * Carries the predecessor cycle's continuing members (those an officer ticked, see
+ * continue_next_cycle) into a newly created cycle. Users already enrolled in the new cycle
+ * (e.g. the secretary at position 1) are skipped, and a user holding several positions is carried
+ * once. Returns how many members were carried.
+ */
+export async function carryForwardMembers(
+  tx: Tx,
+  tenantId: string,
+  newCycleId: string,
+  predecessorCycleId: string,
+  excludeUserIds: string[],
+  actorUserId: string,
+): Promise<number> {
+  const continuing = await tx.equbCycleParticipation.findMany({
+    where: { tenantId, equbCycleId: predecessorCycleId, continueNextCycle: true, currentStatus: "ACTIVE" },
+    orderBy: { participationNo: "asc" },
+    select: { userId: true },
+  });
+  const seen = new Set(excludeUserIds);
+  const toCarry: string[] = [];
+  for (const row of continuing) {
+    if (seen.has(row.userId)) continue;
+    seen.add(row.userId);
+    toCarry.push(row.userId);
+  }
+  if (!toCarry.length) return 0;
+  const max = await tx.equbCycleParticipation.aggregate({
+    where: { tenantId, equbCycleId: newCycleId },
+    _max: { participationNo: true },
+  });
+  let next = (max._max.participationNo ?? 0) + 1;
+  for (const userId of toCarry) {
+    const participation = await tx.equbCycleParticipation.create({
+      data: { tenantId, equbCycleId: newCycleId, userId, participationNo: next, contributionFraction: 1, currentStatus: "ACTIVE", carriedOver: true },
+      select: { cycleParticipationId: true },
+    });
+    await tx.equbParticipationHistory.create({
+      data: { tenantId, cycleParticipationId: participation.cycleParticipationId, status: "ACTIVE", positionNo: next, effectiveAt: new Date(), changedByUserId: actorUserId, reason: "Carried over from previous cycle" },
+    });
+    next += 1;
+  }
+  return toCarry.length;
+}

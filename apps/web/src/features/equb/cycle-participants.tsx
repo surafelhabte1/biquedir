@@ -262,6 +262,32 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     }, true);
   }
 
+  async function setContinue(next: boolean) {
+    if (!activePosition) return;
+    await run(async () => {
+      await equbRequest(
+        `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/continue`,
+        { continue: next },
+        "PUT",
+      );
+      setSuccess(next ? "Member will continue to the next cycle." : "Member will not continue to the next cycle.");
+      await load();
+    }, true);
+  }
+
+  async function removeMember() {
+    if (!activePosition) return;
+    await run(async () => {
+      await equbRequest(
+        `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/remove`,
+        {},
+        "POST",
+      );
+      closePositionDialog(); setSuccess("Member removed from this cycle."); await load();
+    }, true);
+  }
+
+  const enabledOfficerRoles = (cycle.snapshot?.rules?.officerRoles ?? ["CHAIRPERSON", "SECRETARY", "COLLECTOR"]).map(r => String(r).toUpperCase());
   const hasEnrollPermission = actions.includes("EQUB_PARTICIPATION_CREATE") && (actions.includes("PERSON_READ") || actions.includes("PERSON_CREATE"));
   const isCycleFinished = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(cycle.lifecycleStatus);
   const canAddMember = hasEnrollPermission && !isCycleFinished;
@@ -494,7 +520,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             </Field>
           </div>
         </> : <input type="hidden" name="phone" value={resolved.phone} />}
-        <Field id="register-role" label={t("Role")} hint={t("Tenant role assigned to this member")}><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">{t("Member")}</option><option value="Collector">{t("Collector")}</option><option value="Secretary">{t("Secretary")}</option><option value="Chairperson">{t("Chairperson")}</option></Select></Field>
+        <Field id="register-role" label={t("Role")} hint={t("Tenant role assigned to this member")}><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">{t("Member")}</option>{enabledOfficerRoles.includes("COLLECTOR") && <option value="Collector">{t("Collector")}</option>}{enabledOfficerRoles.includes("SECRETARY") && <option value="Secretary">{t("Secretary")}</option>}{enabledOfficerRoles.includes("CHAIRPERSON") && <option value="Chairperson">{t("Chairperson")}</option>}</Select></Field>
         <Field required id="register-saving" label={t("Saving amount")} hint={t("One full saving takes one position.")}>
           <Select name="saving" value={savingChoiceOf(positionCount, hasCoMember)} onChange={e => chooseSaving(e.target.value)} disabled={pending}>
             {savingOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -852,6 +878,24 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             </Button>
           </div>;
         })()}
+        {activePosition.carriedOver && <p className="ui-help" style={{ marginTop: "0.5rem" }}>Carried over from the previous cycle.</p>}
+        {roster?.selectionWindowOpen && canEdit && activePosition.currentStatus === "ACTIVE" && (
+          <label style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginTop: "0.75rem" }}>
+            <input
+              type="checkbox" disabled={pending}
+              checked={Boolean(activePosition.continueNextCycle)}
+              onChange={(e) => void setContinue(e.target.checked)}
+            />
+            <span>Continue to the next cycle</span>
+          </label>
+        )}
+        {canEnroll && activePosition.currentStatus === "ACTIVE" && activePosition.removable && (
+          <div style={{ marginTop: "0.5rem" }}>
+            <Button type="button" variant="ghost" disabled={pending} style={{ color: "var(--ui-error, #b91c1c)" }} onClick={() => void removeMember()}>
+              Remove from cycle
+            </Button>
+          </div>
+        )}
         <div className="ui-dialog-footer">
           <Button disabled={pending || !editSharesComplete}>{pending ? t("Saving...") : t("Save changes")}</Button>
         </div>

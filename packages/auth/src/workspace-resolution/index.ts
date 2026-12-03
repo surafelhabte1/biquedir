@@ -18,8 +18,9 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
     await tx.platformTenantAccess.findMany({
       where: { userId: user.userId, accessStatus: "ACTIVE", effectiveFrom: { lte: now },
         OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }], tenantRef: { lifecycleStatus: "ACTIVE" } },
-      select: { tenantAccessId: true, tenantId: true, tenantRef: { select: { name: true } } },
-      orderBy: [{ tenantId: "asc" }, { tenantAccessId: "asc" }],
+      select: { tenantAccessId: true, tenantId: true, tenantRef: { select: { name: true, createdAt: true } } },
+      // Newest-created organization first, so the post-login landing opens the most recent org.
+      orderBy: [{ tenantRef: { createdAt: "desc" } }, { tenantAccessId: "asc" }],
     }),
     await tx.platformRoleAssignment.findMany({
       where: { userId: user.userId, tenantId: { not: null }, effectiveFrom: { lte: now },

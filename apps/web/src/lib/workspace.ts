@@ -157,23 +157,22 @@ export function destinationSwitchLabel(resolution: WorkspaceResolution): string 
 // Platform administrators always enter Platform Administration after sign-in,
 // even when they also retain access to tenant workspaces.
 export function automaticDestination(resolution: WorkspaceResolution): string | null {
+  // Platform administrators always enter Platform Administration after sign-in.
   if (resolution.platformAvailable) return "/platform";
-  const workspaces = resolution.workspaces?.length
-    ? resolution.workspaces
-    : resolution.tenants.flatMap(tenant =>
-      tenant.products.map(product => ({ tenantId: tenant.tenantId, product, workspaceId: "" })),
-    );
-  if (workspaces.length === 1) {
-    const workspace = workspaces[0]!;
-    return workspace.workspaceId
-      ? workspaceContextPath(workspace)
-      : productPath(workspace.tenantId, workspace.product);
-  }
+  // A user who has BOTH EDIR and EQUB chooses which product to enter — EDIR and EQUB are
+  // distinct workspaces, so the product chooser is shown instead of auto-opening one.
+  if (availableProductTypes(resolution).length > 1) return null;
+  // Single-product users (even with several organizations) land directly in their newest
+  // organization — no tenant list. `tenants` is ordered newest-created first, so [0] is the most
+  // recent org; the workspace page then auto-opens the current cycle (officer) or member overview.
+  const tenant = resolution.tenants[0];
+  if (!tenant) return null; // NO_ACCESS
+  const product = PRODUCT_ORDER.find((p) => tenant.products.includes(p)) ?? tenant.products[0];
+  return product ? productPath(tenant.tenantId, product) : null;
+}
 
-  // Multiple organizations for one product go straight to that product's
-  // organization list. If both products are available, let the user choose
-  // EDIR or EQUB first.
-  const products = availableProductTypes(resolution);
-  if (products.length === 1) return workspaceLandingPath(products[0]!);
-  return null;
+// In-shell "switch organization" page — keeps the workspace sidebar/header, reached from the
+// profile menu. Mirrors how cycle history is a view inside the workspace shell.
+export function organizationsPath(tenantId: string, product: "EDIR" | "EQUB") {
+  return `${productPath(tenantId, product)}/organizations`;
 }

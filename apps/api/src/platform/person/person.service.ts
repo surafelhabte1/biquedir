@@ -300,7 +300,15 @@ export class PersonService {
       "PERSON_CREATE",
       async (tx, actorId, authorizedTenantId) => {
         const parsed = PlatformValidation.CreatePersonSchema.safeParse(input);
-        if (!parsed.success) throw new BadRequestException();
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0];
+          const field = issue?.path?.[0];
+          throw new BadRequestException(
+            issue?.message
+              ? `${typeof field === "string" ? `${field}: ` : ""}${issue.message}`
+              : "Check the member details and try again.",
+          );
+        }
         await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
         const person = await tx.platformUserAccount
           .create({

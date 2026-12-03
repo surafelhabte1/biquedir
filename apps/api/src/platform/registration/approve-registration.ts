@@ -135,7 +135,7 @@ export async function approveRegistration(
         userId: secretary.userId,
         memberNumber: "1",
         currentStatus: "ACTIVE",
-        memberRole: "SECRETARY",
+        memberRole: "CHAIRPERSON",
         joinDate: utcDayStart(new Date()),
       },
       select: { edirMembershipId: true },
@@ -180,36 +180,37 @@ export async function approveRegistration(
 
   // The registration account must receive the product officer assignment as
   // well as tenant access. Workspace discovery authorizes against this role
-  // assignment; EDIR membership alone is not an access grant.
-  const secretaryRole = await tx.platformRole.findFirst({
-    where: { tenantId, roleCode: "SECRETARY", status: "ACTIVE" },
+  // assignment; EDIR membership alone is not an access grant. The first creator
+  // is the chairperson (all officer roles share the same operational permissions).
+  const chairpersonRole = await tx.platformRole.findFirst({
+    where: { tenantId, roleCode: "CHAIRPERSON", status: "ACTIVE" },
     select: { roleId: true },
   });
   const activeAccess = await tx.platformTenantAccess.findFirst({
     where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
     select: { tenantAccessId: true },
   });
-  if (!secretaryRole || !activeAccess) {
-    throw new ConflictException("The registered secretary's organization access could not be configured.");
+  if (!chairpersonRole || !activeAccess) {
+    throw new ConflictException("The registered chairperson's organization access could not be configured.");
   }
-  const activeSecretaryAssignment = await tx.platformRoleAssignment.findFirst({
+  const activeChairpersonAssignment = await tx.platformRoleAssignment.findFirst({
     where: {
       tenantId,
       userId: secretary.userId,
       tenantAccessId: activeAccess.tenantAccessId,
-      roleId: secretaryRole.roleId,
+      roleId: chairpersonRole.roleId,
       effectiveFrom: { lte: new Date() },
       OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }],
     },
     select: { roleAssignmentId: true },
   });
-  if (!activeSecretaryAssignment) {
+  if (!activeChairpersonAssignment) {
     await tx.platformRoleAssignment.create({
       data: {
         tenantId,
         userId: secretary.userId,
         tenantAccessId: activeAccess.tenantAccessId,
-        roleId: secretaryRole.roleId,
+        roleId: chairpersonRole.roleId,
         domainScope: product,
         assignedByUserId: actorUserId,
       },
