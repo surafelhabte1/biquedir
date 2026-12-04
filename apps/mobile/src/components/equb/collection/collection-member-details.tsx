@@ -6,7 +6,7 @@ import { SegmentedButtons } from "@/src/components/common/segmented-buttons";
 import { Text } from "@/src/components/ui/text";
 import { TextArea, textInputMode } from "@/src/components/ui/text-inputs";
 import { StatusIndicator } from "../../common/status";
-import { getEqubRoundMemberStatus } from "../../../../../../packages/contracts/src/equb";
+import { getEqubRoundMemberStatus } from "../../../../../../packages/contracts/src/equb/index";
 import { apiRequest } from "@/src/services/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";

@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 import type {
   EqubCollectionRounds,
   EqubRoundMemberRow,
-} from "../../../../../../packages/contracts/src/equb";
+} from "../../../../../../packages/contracts/src/equb/index";
 import { CollectionMemberDetails } from "./collection-member-details";
 import { CollectionRoundDetails } from "./collection-round-details";
 import { loadEqubWorkspace, workspacePath } from "../workspace-data";
