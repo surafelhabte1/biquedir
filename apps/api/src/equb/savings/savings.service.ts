@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import { createInAppNotifications, equbParticipantUserIds } from "../../platform/notifications/in-app.js";
-import { assertEqubCycleMembership } from "../workspace/cycle-access.js";
+import {
+  assertEqubCycleMembership,
+  assertEqubCycleWritable,
+} from "../workspace/cycle-access.js";
 import {
   BadRequestException,
   ConflictException,
@@ -154,8 +157,17 @@ export class EqubSavingsService {
   }
 
   /** Cycle row plus the saving rules we need, without the full contract shape. */
-  private async cycleRules(tx: TenantTransaction, tenant: string, workspaceId: string, cycleId: string) {
+  private async cycleRules(
+    tx: TenantTransaction,
+    tenant: string,
+    workspaceId: string,
+    cycleId: string,
+    writable = false,
+  ) {
     if (!SharedValidation.UuidSchema.safeParse(cycleId).success) throw new BadRequestException();
+    if (writable) {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
+    }
     const cycle = await tx.equbCycle.findFirst({
       where: { tenantId: tenant, equbWorkspaceId: workspaceId, equbCycleId: cycleId },
       select: { equbCycleId: true, name: true, lifecycleStatus: true, startsOn: true },
@@ -350,7 +362,7 @@ export class EqubSavingsService {
     return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
       const round = Number(roundNo);
       if (!Number.isInteger(round) || round < 1) throw new BadRequestException("Invalid round.");
-      await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
 
       const highest = await tx.equbContributionScheduleItem.aggregate({
         where: { tenantId: tenant, equbCycleId: cycleId },
@@ -423,6 +435,13 @@ export class EqubSavingsService {
     /** Fill gaps in rounds that are already open, without opening later ones. */
     openRoundsOnly = false,
   ) {
+    const cycle = await tx.equbCycle.findFirst({
+      where: { tenantId: tenant, equbCycleId: cycleId },
+      select: { lifecycleStatus: true },
+    });
+    if (!cycle) throw new NotFoundException();
+    if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus.toUpperCase())) return;
+
     const existingSchedule = await tx.equbContributionScheduleItem.findMany({
       where: { tenantId: tenant, equbCycleId: cycleId, status: { notIn: ["CANCELLED", "VOID"] } },
       select: { dueSessionNo: true, dueDate: true },
@@ -516,7 +535,7 @@ export class EqubSavingsService {
       // Serialize against member enrollment and position-count edits so the roster
       // cannot change between checking capacity and creating obligations.
       await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
-      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Saving rounds can only be generated for a ready or active cycle.");
       const highest = await tx.equbContributionScheduleItem.aggregate({
@@ -590,7 +609,7 @@ export class EqubSavingsService {
       if (!Number.isInteger(installmentNo) || installmentNo < 1) throw new BadRequestException("Choose a valid subscription payment.");
       if (!paymentMethod || paymentMethod.length > 40 || reference.length > 200 || notes.length > 500 || Number.isNaN(paidAt.getTime()))
         throw new BadRequestException("Check the payment details and try again.");
-      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const allowedMethods = rules.paymentMethods?.length ? rules.paymentMethods : DEFAULT_METHODS;
       if (!allowedMethods.includes(paymentMethod)) throw new BadRequestException("Choose a payment method configured for this cycle.");
       const subscription = await tx.platformSubscription.findFirst({
@@ -1572,7 +1591,7 @@ export class EqubSavingsService {
       if (!parsed.success)
         throw new BadRequestException(parsed.error.issues[0]?.message ?? "Give a reason for the penalty.");
       if (!SharedValidation.UuidSchema.safeParse(obligationId).success) throw new BadRequestException();
-      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const round = await tx.equbContributionScheduleItem.findFirst({
         where: {
           tenantId: tenant, equbCycleId: cycleId, equbObligationId: obligationId,
@@ -1623,7 +1642,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.WaiveSavingPenaltySchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("Give a reason for waiving this penalty.");
       if (!SharedValidation.UuidSchema.safeParse(penaltyId).success) throw new BadRequestException();
-      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const penalty = await tx.equbSavingPenalty.findFirst({
         where: { savingPenaltyId: penaltyId, tenantId: tenant, equbCycleId: cycleId },
         select: { savingPenaltyId: true, status: true, obligationIdentityId: true, cycleParticipationId: true, amount: true },
@@ -2184,7 +2203,7 @@ export class EqubSavingsService {
       if (!parsed.success)
         throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the payment details.");
       const value = parsed.data;
-      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Savings can only be recorded for a ready or active cycle.");
       const participation = await tx.equbCycleParticipation.findFirst({
@@ -2233,7 +2252,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.MarkRoundsMissedSchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("Select at least one round to mark as missed.");
       const { obligationIds, reason } = parsed.data;
-      await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const rows = await tx.equbContributionScheduleItem.findMany({
         where: {
           tenantId: tenant, equbCycleId: cycleId,
@@ -2275,7 +2294,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.ReviewSavingRequestSchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("State whether the request is approved.");
       if (!SharedValidation.UuidSchema.safeParse(requestId).success) throw new BadRequestException();
-      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const request = await tx.equbSavingPaymentRequest.findFirst({
         where: { requestId, tenantId: tenant, equbCycleId: cycleId, status: "PENDING" },
       });

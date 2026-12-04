@@ -1,5 +1,43 @@
-import { ForbiddenException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from "@nestjs/common";
 import type { TenantTransaction } from "@biquedir/database";
+import { SharedValidation } from "@biquedir/validation";
+
+export const EQUB_FINISHED_STATUSES = [
+  "COMPLETED",
+  "CLOSED",
+  "CANCELLED",
+  "ARCHIVED",
+  "FINISHED",
+];
+
+export async function assertEqubCycleWritable(
+  tx: TenantTransaction,
+  tenant: string,
+  workspaceId: string,
+  cycleId: string,
+): Promise<void> {
+  if (!SharedValidation.UuidSchema.safeParse(cycleId).success) {
+    throw new BadRequestException();
+  }
+  const rows = await tx.$queryRaw<Array<{ lifecycleStatus: string }>>`
+    SELECT lifecycle_status AS "lifecycleStatus"
+    FROM equb.cycle
+    WHERE tenant_id = ${tenant}::uuid
+      AND equb_workspace_id = ${workspaceId}::uuid
+      AND equb_cycle_id = ${cycleId}::uuid
+    FOR UPDATE
+  `;
+  const cycle = rows[0];
+  if (!cycle) throw new NotFoundException();
+  if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus.toUpperCase())) {
+    throw new ConflictException("Only ready or active EQUB cycles can be modified.");
+  }
+}
 
 /**
  * Member scoping for EQUB cycles. A member (someone whose only active role in the
