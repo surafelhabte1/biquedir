@@ -172,12 +172,28 @@ export class EqubPayoutSignatureService {
         (role) => role !== "WINNER" && !signed.has(role) && !holders.has(role),
       );
 
+      // If the winner also holds an officer role, they sign once as WINNER — the
+      // officer slot for the same person would be a duplicate. Drop any such
+      // unsigned slot left over from an earlier code issue so it can't block the
+      // handover.
+      if (payout.winnerMemberId) {
+        await tx.equbPayoutSignature.deleteMany({
+          where: {
+            tenantId: tenant, payoutId, signatoryUserId: payout.winnerMemberId,
+            role: { not: "WINNER" }, signedAt: null,
+          },
+        });
+      }
+
       const issued: Array<{ role: SignatureRole; code: string; label: string | null }> = [];
       const signers: Array<{ userId: string; role: SignatureRole }> = [];
       for (const role of SIGNATURE_ROLES) {
         if (signed.has(role)) continue;
         // Skip officer roles that have no one assigned — no code, no row.
         if (role !== "WINNER" && !holders.has(role)) continue;
+        // The winner signs as WINNER; don't create a second slot for the same
+        // person when they also hold this officer role.
+        if (role !== "WINNER" && payout.winnerMemberId && holders.get(role)!.userId === payout.winnerMemberId) continue;
         const code = String(randomInt(0, 1000000)).padStart(6, "0");
         const holder = holders.get(role);
         const label = role === "WINNER"

@@ -282,6 +282,12 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
         `${signatures}/codes`, {},
       );
       setCodes(result.demoCodes);
+      // Prefill each role's input with its issued code so the officer only has to
+      // press Sign instead of retyping the six digits.
+      setSigning(prev => ({
+        ...prev,
+        ...Object.fromEntries(result.demoCodes.map(entry => [entry.role, entry.code])),
+      }));
       await load();
     });
   }
@@ -446,10 +452,6 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
             </Button>
           </div>
         )}
-        {!!codes?.length && <Notice>
-          Codes are shown here until messaging is configured:{" "}
-          {codes.map(entry => `${t(ROLE_LABEL[entry.role] ?? entry.role)} ${entry.code}`).join(" · ")}
-        </Notice>}
       </div>
       )}
 
