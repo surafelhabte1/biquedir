@@ -3,7 +3,7 @@ import { getWorkspaceHeaderActions } from "@/src/components/common/workspace-hea
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   CalendarDays,
   HandCoins,
@@ -12,7 +12,7 @@ import {
   PlusCircle,
   Shuffle,
 } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
 import {
@@ -37,10 +37,24 @@ type EqubTab = {
 function EqubWorkspace() {
   const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
-  const [activeTab, setActiveTab] = useState("overview");
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const requestedTab = [
+    "overview",
+    "collection",
+    "draw",
+    "payout",
+    "more",
+  ].includes(params.tab ?? "")
+    ? params.tab
+    : null;
+  const [activeTab, setActiveTab] = useState(requestedTab ?? "overview");
   const [collectionAddRoundAction, setCollectionAddRoundAction] =
     useState<CollectionAddRoundAction | null>(null);
   const tenantId = tenant?.id?.trim();
+
+  useEffect(() => {
+    if (requestedTab) setActiveTab(requestedTab);
+  }, [requestedTab]);
 
   const { data, error, isLoading, isFetching, isRefetching, refetch } =
     useQuery({
