@@ -15,6 +15,7 @@ import { Index as Header } from "@/src/components/common/header";
 import { ActivityIndicator } from "react-native-paper";
 import { View } from "react-native";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { loadEdirData, scheduleMeeting } from "../data";
 import { DateTimeField } from "../date-time-field";
 import { CheckboxField } from "../checkbox-field";
@@ -161,8 +162,7 @@ export function MeetingFormScreen() {
       Toast.show({
         type: "error",
         text1: "Could not schedule meeting",
-        text2:
-          saveError instanceof Error ? saveError.message : "Please try again.",
+        text2: getErrorMessage(saveError, "Please try again."),
       });
     } finally {
       setSaving(false);

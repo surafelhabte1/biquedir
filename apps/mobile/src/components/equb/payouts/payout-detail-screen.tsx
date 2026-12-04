@@ -10,6 +10,7 @@ import {
 import { apiRequest } from "@/src/services/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -109,7 +110,7 @@ export function PayoutDetailScreen({
       Toast.show({
         type: "error",
         text1: "Could not request signature codes",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setBusy(false);
@@ -137,7 +138,7 @@ export function PayoutDetailScreen({
       Toast.show({
         type: "error",
         text1: "Could not sign payout",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
       return false;
     } finally {
@@ -206,7 +207,7 @@ export function PayoutDetailScreen({
       Toast.show({
         type: "error",
         text1: "Could not finish payout",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setBusy(false);

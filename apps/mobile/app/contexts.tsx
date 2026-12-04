@@ -4,6 +4,7 @@ import { Text } from "@/src/components/ui/text";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import type { ProductCode } from "../../../packages/contracts/src/platform/product";
 import { router } from "expo-router";
 import { ChevronRight, LogOut } from "lucide-react-native";
@@ -61,10 +62,7 @@ export default function Contexts() {
       Toast.show({
         type: "error",
         text1: "Couldn't sign out",
-        text2:
-          signOutError instanceof Error
-            ? signOutError.message
-            : "Please try again.",
+        text2: getErrorMessage(signOutError, "Please try again."),
       });
     } finally {
       setSigningOut(false);

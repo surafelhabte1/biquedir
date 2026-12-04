@@ -23,6 +23,7 @@ import type {
 } from "../../../../../../packages/contracts/src/equb";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { workspacePath } from "../workspace-data";
 import { formatMoney } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
@@ -273,7 +274,7 @@ export function CollectionPaymentForm({
       Toast.show({
         type: "error",
         text1: "Could not record payment",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setSaving(false);

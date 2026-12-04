@@ -14,6 +14,7 @@ import { z } from "zod";
 import type { EqubRoundMemberRow } from "../../../../../../packages/contracts/src/equb";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { workspacePath } from "../workspace-data";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
@@ -116,7 +117,7 @@ export function CollectionPenaltyForm({
       Toast.show({
         type: "error",
         text1: "Could not add penalty",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setSaving(false);

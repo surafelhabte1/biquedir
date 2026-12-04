@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import { getErrorMessage } from "@/src/utils/error-message";
 
 type EvidenceUploadFieldProps = {
   tenantId: string;
@@ -89,7 +90,7 @@ export function EvidenceUploadField({
       onChangeText?.(uploaded.fileId);
     } catch (error) {
       setUploadError(
-        error instanceof Error ? error.message : "We could not upload the file.",
+        getErrorMessage(error, "We could not upload the file."),
       );
       onChangeText?.("");
     } finally {

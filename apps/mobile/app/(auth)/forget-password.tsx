@@ -22,6 +22,7 @@ import {
 } from "@/src/components/ui/text-inputs";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 
 type CredentialSetupResponse = {
   message?: string | string[];
@@ -69,7 +70,7 @@ export default function ForgetPassword() {
     Toast.show({
       type: "error",
       text1: "Couldn't set up your password",
-      text2: error instanceof Error ? error.message : fallback,
+      text2: getErrorMessage(error, fallback),
     });
   };
 

@@ -19,6 +19,7 @@ import type {
   EqubSavingRequest,
 } from "../../../../../../packages/contracts/src/equb";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { CollectionPaymentForm } from "./collection-payment-form";
 import { CollectionPenaltyForm } from "./collection-penalty-form";
 import { workspacePath } from "../workspace-data";
@@ -216,7 +217,7 @@ export function CollectionMemberDetails({
         text1: approved
           ? "Could not approve payment"
           : "Could not reject payment",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setReviewingRequest(null);
@@ -248,7 +249,7 @@ export function CollectionMemberDetails({
       Toast.show({
         type: "error",
         text1: "Could not preview evidence",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setPreviewingRequestId(null);

@@ -15,6 +15,7 @@ import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { router } from "expo-router";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { workspacePath } from "../workspace-data";
 import {
   formatMoney,
@@ -76,7 +77,7 @@ export function Collection({
       Toast.show({
         type: "error",
         text1: "Could not open round",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     },
   });

@@ -1,6 +1,7 @@
 import { create, isCancel, type AxiosRequestConfig } from "axios";
 import { router } from "expo-router";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 
 import { useUserStore } from "@/src/store/auth.store";
 import { API_ENDPOINT } from "@/constants/constants";
@@ -71,7 +72,7 @@ api.interceptors.response.use(
         Toast.show({
           type: "error",
           text1: error.message,
-          text2: "Please sign in again.",
+          text2: getErrorMessage(error, "Please sign in again."),
         });
         router.replace("/(auth)/login");
         isHandlingSessionExpiry = false;
@@ -81,9 +82,7 @@ api.interceptors.response.use(
         type: "error",
         text1: "Error",
         text2:
-          error?.response?.data?.message ??
-          error?.error?.message ??
-          "unknown error occured.",
+          getErrorMessage(error, "unknown error occured."),
       });
     }
 
