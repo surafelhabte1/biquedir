@@ -5,25 +5,31 @@
   "scripts": {
     "dev": "node --env-file=../../.env --import tsx --import ../../tools/scripts/local-origins.mjs --watch src/main.ts",
     "start": "node --env-file=../../.env --import tsx --import ../../tools/scripts/local-origins.mjs src/main.ts",
+    "start:prod": "node --env-file=../../.env dist/main.js",
     "seed:local-demo": "node --env-file=../../.env --import tsx --import ../../tools/scripts/local-origins.mjs src/seed-default-user.ts",
     "seed:default-user": "pnpm run seed:local-demo",
-    "typecheck": "tsc --project tsconfig.json --noEmit"
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "build": "node esbuild.config.mjs"
   },
   "dependencies": {
     "@biquedir/auth": "workspace:*",
-    "@biquedir/database": "workspace:*",
     "@biquedir/contracts": "workspace:*",
+    "@biquedir/database": "workspace:*",
     "@biquedir/validation": "workspace:*",
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "11.0.0",
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7.10.0",
     "better-auth": "1.7.7",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
-    "twilio": "^6.3.0"
+    "twilio": "^6.3.0",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.3",
+    "esbuild": "^0.28.2",
     "tsx": "^4.20.0",
     "typescript": "^7.0.2"
   }
