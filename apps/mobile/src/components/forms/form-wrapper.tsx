@@ -25,6 +25,7 @@ import {
 import { useUserStore } from "@/src/store/auth.store";
 import { useApiMutation } from "@/src/hooks/useApi";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { router } from "expo-router";
 import { ListFilter } from "lucide-react-native";
 import { Text } from "../ui/text";
@@ -187,12 +188,12 @@ export const FormWrapper = forwardRef(function FormWrapper<
             Toast.show({
               type: "error",
               text1: "Error",
-              text2:
+              text2: getErrorMessage(
+                error,
                 isAxiosError(error) && error.response?.status === 403
                   ? "You don't have permission to do this."
-                  : (error?.error?.message ??
-                    error?.message ??
-                    "Something went wrong"),
+                  : "Something went wrong",
+              ),
             });
           },
         },

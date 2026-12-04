@@ -7,6 +7,7 @@ import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { useQueryClient } from "@tanstack/react-query";
 import type { EqubParticipationExitSettlement } from "../../../../../../packages/contracts/src/equb";
 import { SavingPaymentMethods } from "../../../../../../packages/validation/src/equb";
@@ -89,7 +90,7 @@ export function PayoutExitPaymentForm({
       Toast.show({
         type: "error",
         text1: "Could not record savings return",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setSaving(false);

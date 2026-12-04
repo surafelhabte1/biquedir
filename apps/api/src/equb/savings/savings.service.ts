@@ -1391,6 +1391,7 @@ export class EqubSavingsService {
       savingPenaltyId: string; equbObligationId: string | null; roundNo: number | null;
       amount: string; paidAmount: string; paidAt: string | null; currency: string; reason: string; status: string;
       createdAt: string; createdByName: string | null; waivedAt: string | null; waiveReason: string | null;
+      payments: EqubContracts.EqubSavingPenaltyPayment[];
     }>>`
       SELECT sp.saving_penalty_id AS "savingPenaltyId",
         sp.equb_obligation_id AS "equbObligationId",
@@ -1398,6 +1399,7 @@ export class EqubSavingsService {
         sp.amount::text AS amount,
         COALESCE(paid.total, 0)::text AS "paidAmount",
         paid."paidAt"::text AS "paidAt",
+        paid.payments AS payments,
         sp.currency AS currency,
         sp.reason AS reason,
         sp.status AS status,
@@ -1410,9 +1412,33 @@ export class EqubSavingsService {
         ON si.equb_obligation_id = sp.equb_obligation_id AND si.tenant_id = sp.tenant_id
       LEFT JOIN platform.user_account u ON u.user_id = sp.created_by_user_id
       LEFT JOIN LATERAL (
-        SELECT sum(a.allocated_amount) AS total, max(pay.paid_at) AS "paidAt"
+        SELECT
+          sum(a.allocated_amount) AS total,
+          max(pay.paid_at) AS "paidAt",
+          COALESCE(
+            jsonb_agg(
+              jsonb_build_object(
+                'paymentId', pay.payment_id,
+                'amount', a.allocated_amount::text,
+                'currency', pay.currency,
+                'paymentMethod', pay.payment_method,
+                'paidAt', pay.paid_at::text,
+                'externalReference', pay.external_reference,
+                'evidenceFileId', evidence.file_id,
+                'status', pay.status
+              ) ORDER BY pay.paid_at DESC, pay.payment_id DESC
+            ),
+            '[]'::jsonb
+          ) AS payments
         FROM finance.payment_allocation a
         JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+        LEFT JOIN LATERAL (
+          SELECT e.file_id
+          FROM finance.payment_evidence e
+          WHERE e.payment_id = pay.payment_id AND e.tenant_id = pay.tenant_id
+          ORDER BY e.captured_at DESC
+          LIMIT 1
+        ) evidence ON true
         WHERE a.obligation_identity_id = sp.obligation_identity_id AND a.tenant_id = sp.tenant_id
           AND ${ACTIVE_PAYMENT}
       ) paid ON true
@@ -1459,6 +1485,7 @@ export class EqubSavingsService {
         createdByName: row.createdByName,
         waivedAt: row.waivedAt,
         waiveReason: row.waiveReason,
+        payments: row.payments,
       };
     });
   }
@@ -1514,12 +1541,27 @@ export class EqubSavingsService {
   addPenalty(
     headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown,
   ) {
-    const body = input as { obligationId?: unknown; equbObligationId?: unknown } | null;
-    const obligationId = String(body?.obligationId ?? body?.equbObligationId ?? "");
+    const body =
+      input !== null && typeof input === "object" && !Array.isArray(input)
+        ? (input as Record<string, unknown>)
+        : {};
+    const obligationId = String(body.obligationId ?? body.equbObligationId ?? "");
     if (!SharedValidation.UuidSchema.safeParse(obligationId).success) {
       throw new BadRequestException("A penalty must be linked to a specific round.");
     }
-    return this.addPenaltyForObligation(headers, tenantId, workspaceId, cycleId, obligationId, input);
+    const penaltyInput = Object.fromEntries(
+      Object.entries(body).filter(
+        ([key]) => key !== "obligationId" && key !== "equbObligationId",
+      ),
+    );
+    return this.addPenaltyForObligation(
+      headers,
+      tenantId,
+      workspaceId,
+      cycleId,
+      obligationId,
+      penaltyInput,
+    );
   }
 
   addPenaltyForObligation(

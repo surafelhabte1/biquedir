@@ -13,6 +13,7 @@ import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity
 import { SetNewPasswordForm, setNewPasswordSchema } from "@/schema";
 import { resetPassword } from "@/lib/auth/auth-client";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
 
 export default function Index() {
@@ -43,7 +44,7 @@ export default function Index() {
         Toast.show({
           type: "error",
           text1: "Error",
-          text2: error.message ?? "Could not reset password.",
+          text2: getErrorMessage(error, "Could not reset password."),
         });
         return;
       }
@@ -54,11 +55,11 @@ export default function Index() {
         text2: "You can now sign in with your new password.",
       });
       router.replace("/(auth)/login");
-    } catch (e: any) {
+    } catch (e: unknown) {
       Toast.show({
         type: "error",
         text1: "Error",
-        text2: e?.message ?? "Could not reset password.",
+        text2: getErrorMessage(e, "Could not reset password."),
       });
     } finally {
       setLoading(false);

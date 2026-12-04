@@ -161,7 +161,9 @@ export const Index = () => {
         // on that very first open, leaving it mounted but still closed.
         index={props.show ? 0 : -1}
         snapPoints={snapPoints}
-        keyboardBehavior="interactive"
+        keyboardBehavior={props.keyboardBehavior ?? "interactive"}
+        keyboardBlurBehavior="restore"
+        android_keyboardInputMode="adjustResize"
         // @gorhom/bottom-sheet v5 defaults enableDynamicSizing to true, so
         // passing `undefined` here (whenever a caller only sets snapPoints)
         // silently leaves dynamic sizing on and fights the fixed snap point,
@@ -184,7 +186,7 @@ export const Index = () => {
           borderTopRightRadius: 24,
         }}
       >
-        <BottomSheetScrollView>
+        <BottomSheetScrollView keyboardShouldPersistTaps="handled">
           <SheetBody
             title={props.title}
             content={props.content}

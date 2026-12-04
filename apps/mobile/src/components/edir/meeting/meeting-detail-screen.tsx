@@ -7,6 +7,7 @@ import {
 } from "@/src/store/modal.store";
 import { useTenantStore } from "@/src/store/tenant.store";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { CircleCheck } from "lucide-react-native";
@@ -22,7 +23,7 @@ import {
 import { MeetingDetail } from "./meeting-detail";
 
 function errorText(error: unknown) {
-  return error instanceof Error ? error.message : "Please try again.";
+  return getErrorMessage(error, "Please try again.");
 }
 
 export function MeetingDetailScreen() {

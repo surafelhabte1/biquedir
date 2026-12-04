@@ -8,6 +8,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, Card, Divider, useTheme } from "react-native-paper";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { endOfficeHolder, type GovernanceData } from "../data";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -60,7 +61,7 @@ export function GovernanceSection({
       Toast.show({
         type: "error",
         text1: "Could not end appointment",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setEndingId(null);
