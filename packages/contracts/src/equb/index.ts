@@ -590,7 +590,7 @@ export interface EqubCycleReconciliation {
 /** An officer's request for the platform administrator to open the next cycle. */
 export interface EqubCycleRequest {
   equbCycleRequestId: string;
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
   predecessorCycleId?: string;
   createdCycleId?: string;
   reviewNote?: string;

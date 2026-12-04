@@ -11,6 +11,7 @@ import { SharedValidation } from "@biquedir/validation";
 import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
+import { assertEqubCycleWritable } from "../workspace/cycle-access.js";
 
 /** The four signature spaces on the paper handover form. */
 export const SIGNATURE_ROLES = ["WINNER", "CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
@@ -66,7 +67,16 @@ export class EqubPayoutSignatureService {
     return createHash("sha256").update(`${payoutId}:${role}:${code}`).digest("hex");
   }
 
-  private async payout(tx: TenantTransaction, tenant: string, cycleId: string, payoutId: string) {
+  private async payout(
+    tx: TenantTransaction,
+    tenant: string,
+    cycleId: string,
+    payoutId: string,
+    workspaceId?: string,
+  ) {
+    if (workspaceId) {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
+    }
     const rows = await tx.$queryRaw<Array<{
       payoutId: string; period: number; amount: string; status: string;
       winnerPosition: number | null; winnerMemberId: string | null; winnerName: string | null;
@@ -158,7 +168,7 @@ export class EqubPayoutSignatureService {
   requestCodes(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, payoutId: string) {
     return this.operation(headers, tenantId, workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
-      const payout = await this.payout(tx, tenant, cycleId, payoutId);
+      const payout = await this.payout(tx, tenant, cycleId, payoutId, workspaceId);
       if (payout.status === "FULFILLED") throw new ConflictException("This payout is already fulfilled.");
 
       const existing = await tx.equbPayoutSignature.findMany({
@@ -248,7 +258,7 @@ export class EqubPayoutSignatureService {
       if (!SIGNATURE_ROLES.includes(role)) throw new BadRequestException("Unknown signature role.");
       if (!/^\d{6}$/.test(code)) throw new BadRequestException("Enter the six digit code.");
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
-      await this.payout(tx, tenant, cycleId, payoutId);
+      await this.payout(tx, tenant, cycleId, payoutId, workspaceId);
 
       // Any officer with the code can sign any slot — the code itself is the authorization.
 

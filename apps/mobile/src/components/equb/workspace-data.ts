@@ -4,12 +4,14 @@ import type {
   EqubCycleOverview,
   EqubWorkspace,
 } from "../../../../../packages/contracts/src/equb";
+import type { HistoricalEqubCycleContext } from "@/src/store/tenant.store";
 
 export type EqubWorkspaceData = EqubWorkspace;
 
 export type EqubAvailableActions = {
   readCycles: boolean;
   configureCycles: boolean;
+  createCycles: boolean;
   // Running the draw, as on the web.
   activateCycles: boolean;
   readParticipants: boolean;
@@ -24,7 +26,9 @@ export type EqubWorkspaceDataResult = {
   workspace: EqubWorkspaceData | null;
   actions: EqubAvailableActions;
   cycle: EqubCycle | null;
+  currentCycle: EqubCycle | null;
   overview: EqubCycleOverview | null;
+  isHistorical: boolean;
 };
 
 type WorkspacePage = { items: EqubWorkspaceData[] };
@@ -37,6 +41,7 @@ export function availableActions(
   return {
     readCycles: allowed.has("EQUB_CYCLE_READ"),
     configureCycles: allowed.has("EQUB_CYCLE_CONFIGURE"),
+    createCycles: allowed.has("EQUB_CYCLE_CREATE"),
     activateCycles: allowed.has("EQUB_CYCLE_ACTIVATE"),
     readParticipants: allowed.has("EQUB_PARTICIPATION_READ"),
     createParticipants: allowed.has("EQUB_PARTICIPATION_CREATE"),
@@ -47,6 +52,22 @@ export function availableActions(
   };
 }
 
+export function actionsForCycleContext(
+  actions: EqubAvailableActions,
+  isHistorical: boolean,
+): EqubAvailableActions {
+  if (!isHistorical) return actions;
+  return {
+    ...actions,
+    configureCycles: false,
+    createCycles: false,
+    activateCycles: false,
+    createParticipants: false,
+    manageSavingRecords: false,
+    createPersons: false,
+  };
+}
+
 export const workspacePath = (tenantId: string, workspaceId?: string) =>
   `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces${
     workspaceId ? `/${encodeURIComponent(workspaceId)}` : ""
@@ -54,6 +75,7 @@ export const workspacePath = (tenantId: string, workspaceId?: string) =>
 
 export async function loadEqubWorkspace(
   tenantId: string,
+  historicalContext?: HistoricalEqubCycleContext,
 ): Promise<EqubWorkspaceDataResult> {
   const base = workspacePath(tenantId);
 
@@ -65,7 +87,9 @@ export async function loadEqubWorkspace(
       workspace: null,
       actions: availableActions(null),
       cycle: null,
+      currentCycle: null,
       overview: null,
+      isHistorical: false,
     };
   }
 
@@ -73,18 +97,37 @@ export async function loadEqubWorkspace(
     workspacePath(tenantId, firstWorkspace.equbWorkspaceId),
   );
   const actions = availableActions(workspace);
+  const historicalCycleId =
+    historicalContext?.tenantId === tenantId &&
+    historicalContext.workspaceId === workspace.equbWorkspaceId
+      ? historicalContext.cycleId
+      : undefined;
+  const isHistorical = historicalCycleId !== undefined;
   if (!actions.readCycles) {
-    return { workspace, actions, cycle: null, overview: null };
+    return {
+      workspace,
+      actions,
+      cycle: null,
+      currentCycle: null,
+      overview: null,
+      isHistorical,
+    };
   }
 
-  const { cycle } = await apiRequest<CurrentCycle>(
+  const { cycle: currentCycle } = await apiRequest<CurrentCycle>(
     `${workspacePath(tenantId, workspace.equbWorkspaceId)}/current-cycle`,
   );
+  const cycle =
+    historicalCycleId && historicalCycleId !== currentCycle?.equbCycleId
+      ? await apiRequest<EqubCycle>(
+          `${workspacePath(tenantId, workspace.equbWorkspaceId)}/cycles/${encodeURIComponent(historicalCycleId)}`,
+        )
+      : currentCycle;
   const overview = cycle
     ? await apiRequest<EqubCycleOverview>(
         `${workspacePath(tenantId, workspace.equbWorkspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}/overview`,
       )
     : null;
 
-  return { workspace, actions, cycle, overview };
+  return { workspace, actions, cycle, currentCycle, overview, isHistorical };
 }

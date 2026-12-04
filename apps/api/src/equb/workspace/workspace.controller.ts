@@ -96,6 +96,21 @@ export class EqubWorkspaceController {
   ) {
     return this.service.requestNewCycle(fromNodeHeaders(r.headers), t, w);
   }
+  @Post(":workspaceId/cycle-requests/:requestId/cancel")
+  @Header("Cache-Control", "no-store")
+  cancelCycleRequest(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("requestId") requestId: string,
+  ) {
+    return this.service.cancelCycleRequest(
+      fromNodeHeaders(r.headers),
+      t,
+      w,
+      requestId,
+    );
+  }
   @Get(":workspaceId/cycles")
   @Header("Cache-Control", "no-store")
   cycles(
