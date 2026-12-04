@@ -597,17 +597,47 @@ export class PlatformWorkspaceManagementController {
     if (this.product(value) !== "EQUB") throw new BadRequestException("Cycles apply only to EQUB.");
     if (!this.validUuid(tenantId)) throw new BadRequestException("Invalid organization.");
     return withTenantTransaction(tenantId, async (tx) => {
-      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: Date; subscriptionId: string | null; subscriptionPlanName: string | null; subscriptionTierName: string | null; billingInterval: string | null; billingMode: string | null; priceEtb: string | null }>>`
+      const cycles = await tx.$queryRaw<Array<{ equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; startsOn: Date | null; endsOn: Date | null; createdAt: Date; contributionAmount: string | null; maximumPositions: number | null; activePositions: number; participantCount: number; chairpersonName: string | null; chairpersonPhone: string | null; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; subscriptionId: string | null; subscriptionPlanName: string | null; subscriptionTierName: string | null; billingInterval: string | null; billingMode: string | null; priceEtb: string | null }>>`
         SELECT cy.equb_cycle_id AS "equbCycleId", cy.name, cy.lifecycle_status AS "lifecycleStatus",
-          cy.equb_workspace_id AS "equbWorkspaceId", w.name AS "workspaceName", cy.created_at AS "createdAt",
+          cy.equb_workspace_id AS "equbWorkspaceId", w.name AS "workspaceName",
+          cy.starts_on AS "startsOn", cy.ends_on AS "endsOn", cy.created_at AS "createdAt",
           sa.subscription_id AS "subscriptionId", sa.plan_snapshot->>'name' AS "subscriptionPlanName", sa.plan_snapshot->>'tierName' AS "subscriptionTierName",
           sa.billing_interval AS "billingInterval", sa.billing_mode AS "billingMode", sa.price_etb::text AS "priceEtb",
+          settings.contribution_amount AS "contributionAmount", settings.maximum_positions AS "maximumPositions",
+          COALESCE(roster.active_positions, 0)::int AS "activePositions",
+          COALESCE(roster.participant_count, 0)::int AS "participantCount",
+          chairperson.name AS "chairpersonName", chairperson.phone AS "chairpersonPhone",
           COALESCE(progress.finished_rounds, 0)::int AS "finishedRounds",
           COALESCE(progress.rounds_total, 0)::int AS "collectionRoundsTotal",
           progress.current_round AS "currentCollectionRound"
         FROM equb.cycle cy
         JOIN equb.workspace w ON w.equb_workspace_id = cy.equb_workspace_id
         LEFT JOIN platform.subscription_assignment sa ON sa.equb_cycle_id = cy.equb_cycle_id AND sa.status = 'ACTIVE'
+        LEFT JOIN LATERAL (
+          SELECT contribution_amount::text AS contribution_amount,
+            NULLIF(rule_payload->>'memberCapacity', '')::int AS maximum_positions
+          FROM equb.cycle_rule_snapshot
+          WHERE tenant_id = cy.tenant_id AND equb_cycle_id = cy.equb_cycle_id
+          ORDER BY version_no DESC LIMIT 1
+        ) settings ON true
+        LEFT JOIN LATERAL (
+          SELECT count(*) FILTER (WHERE current_status = 'ACTIVE')::int AS active_positions,
+            count(DISTINCT user_id) FILTER (WHERE current_status = 'ACTIVE')::int AS participant_count
+          FROM equb.cycle_participation
+          WHERE tenant_id = cy.tenant_id AND equb_cycle_id = cy.equb_cycle_id
+        ) roster ON true
+        LEFT JOIN LATERAL (
+          SELECT concat_ws(' ', account.given_name, account.father_name, account.grandfather_name) AS name,
+            account.phone
+          FROM platform.role_assignment assignment
+          JOIN platform.role role_ref ON role_ref.role_id = assignment.role_id AND role_ref.status = 'ACTIVE'
+          JOIN platform.user_account account ON account.user_id = assignment.user_id AND account.account_status = 'ACTIVE'
+          WHERE assignment.tenant_id = cy.tenant_id AND role_ref.role_code = 'CHAIRPERSON'
+            AND assignment.effective_from <= NOW()
+            AND (assignment.effective_to IS NULL OR assignment.effective_to > NOW())
+          ORDER BY assignment.effective_from DESC
+          LIMIT 1
+        ) chairperson ON true
         LEFT JOIN LATERAL (
           SELECT count(*) FILTER (WHERE round_progress.outstanding = 0)::int AS finished_rounds,
             count(*)::int AS rounds_total,
@@ -638,16 +668,19 @@ export class PlatformWorkspaceManagementController {
       const installments = subscriptionIds.length ? await tx.platformSubscriptionInstallment.findMany({
         where: { tenantId, subscriptionId: { in: subscriptionIds } },
         orderBy: { installmentNo: "asc" },
-        select: { installmentId: true, subscriptionId: true, installmentNo: true, amountEtb: true, dueAfterRound: true, dueAt: true, status: true, paidAt: true, paymentReference: true, notes: true, paymentMethod: true, paymentDate: true, evidenceFileId: true, submittedAt: true, submittedByUserId: true, reviewedAt: true, reviewNote: true },
+        select: { installmentId: true, subscriptionId: true, installmentNo: true, amountEtb: true, dueAfterRound: true, dueAt: true, status: true, paidAt: true, paymentReference: true, notes: true, paymentMethod: true, paymentDate: true, evidenceFileId: true, submittedAt: true, submittedByUserId: true, submittedByRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, reviewedAt: true, reviewNote: true },
       }) : [];
       const installmentsBySubscription = new Map<string, typeof installments>();
       for (const installment of installments) installmentsBySubscription.set(installment.subscriptionId, [...(installmentsBySubscription.get(installment.subscriptionId) ?? []), installment]);
       return { cycles: cycles.map((cycle) => ({
         ...cycle,
         priceEtb: cycle.priceEtb,
+        startsOn: cycle.startsOn?.toISOString() ?? null,
+        endsOn: cycle.endsOn?.toISOString() ?? null,
         createdAt: cycle.createdAt.toISOString(),
         installments: cycle.subscriptionId ? (installmentsBySubscription.get(cycle.subscriptionId) ?? []).map((installment) => ({
           ...installment,
+          submittedByName: [installment.submittedByRef?.givenName, installment.submittedByRef?.fatherName, installment.submittedByRef?.grandfatherName].filter(Boolean).join(' ') || null,
           amountEtb: installment.amountEtb.toFixed(2),
           dueAt: installment.dueAt?.toISOString() ?? null,
           paidAt: installment.paidAt?.toISOString() ?? null,
