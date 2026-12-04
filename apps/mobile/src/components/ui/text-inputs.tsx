@@ -1,4 +1,5 @@
 import React, { ReactElement, useCallback, useState } from "react";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardTypeOptions,
@@ -30,6 +31,7 @@ export enum textInputMode {
 }
 
 export interface TextInputPropsType extends FlexStyle {
+  bottomSheetInput?: boolean;
   value?: string | any;
   onChangeText?: (value: any) => void;
   secureTextEntry?: boolean;
@@ -171,6 +173,11 @@ export const TextInput = (props: TextInputPropsType) => {
     <>
       <MainTextInput
         {...result}
+        render={
+          props.bottomSheetInput
+            ? (inputProps) => <BottomSheetTextInput {...inputProps} />
+            : undefined
+        }
         onChangeText={(text: string) => {
           props?.onChangeText && props?.onChangeText(text);
         }}

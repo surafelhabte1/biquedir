@@ -2,70 +2,101 @@ import {
   FormWrapper,
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
+import { StaticSelect } from "@/src/components/common/static-select";
+import Button, { buttonMode } from "@/src/components/ui/button";
 import {
   textInputMode,
   TextArea,
-  TextInput,
 } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { z } from "zod";
-import type { EqubRoundMemberRow } from "../../../../../../packages/contracts/src/equb";
+import { View } from "react-native";
+import type {
+  EqubFinancialAmountSettings,
+  EqubRoundMemberRow,
+} from "../../../../../../packages/contracts/src/equb";
+import { EqubPenaltyReasons } from "../../../../../../packages/validation/src/equb";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { workspacePath } from "../workspace-data";
+import { useEqubAmountSettings } from "../setup/setup-data";
+import { formatMoney, formatStatus } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 
 type PenaltyFormValues = {
-  amount: string;
+  penaltyType: string;
   reason: string;
 };
 
-const penaltySchema = z.object({
-  amount: z
-    .string()
-    .refine(
-      (value) =>
-        value === "" ||
-        (/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/.test(value) &&
-          Number(value) > 0),
-      "Enter a valid penalty amount.",
-    ),
-  reason: z.string().trim().min(1, "Enter a reason.").max(500),
-});
+type PenaltyOption = { value: string; label: string; amount: string };
 
-const fields: FieldConfig<PenaltyFormValues>[] = [
-  {
-    name: "amount",
-    element: TextInput,
-    props: {
-      label: "Penalty amount (optional)",
-      mode: textInputMode.OUTLINE,
-      keyboardType: "decimal-pad",
-    },
-  },
-  {
-    name: "reason",
-    element: TextArea,
-    props: {
-      label: "Reason",
-      mode: textInputMode.OUTLINE,
-      maxLength: 500,
-      numberOfLines: 3,
-      style: { minHeight: 90, textAlignVertical: "top" },
-    },
-  },
-];
+const penaltySchema = (options: PenaltyOption[]) =>
+  z
+    .object({
+      penaltyType: z.string().min(1, "Select a penalty type."),
+      reason: z.string().trim().min(1, "Enter a reason.").max(500),
+    })
+    .superRefine(({ penaltyType, reason }, context) => {
+      const penalty = options.find((option) => option.value === penaltyType);
+      if (penalty && penalty.label.length + reason.length + 2 > 500) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["reason"],
+          message: "The reason and penalty type must be 500 characters or fewer.",
+        });
+      }
+    });
+
+function getPenaltyOptions(
+  settings: EqubFinancialAmountSettings | undefined,
+): PenaltyOption[] {
+  if (!settings) return [];
+
+  const configuredReasons = EqubPenaltyReasons.map((reason) => ({
+    value: reason,
+    label: formatStatus(reason),
+    amount: settings.penaltyAmounts[reason],
+  }));
+  const configuredCustomTypes = settings.customPenaltyAmounts.map((item) => ({
+    value: `CUSTOM:${item.id}`,
+    label: item.name,
+    amount: item.amount,
+  }));
+
+  return [...configuredReasons, ...configuredCustomTypes].filter(
+    (option) => Number(option.amount) > 0,
+  );
+}
+
+type PenaltyTypeSelectProps = ComponentProps<typeof StaticSelect> & {
+  onSelectionChanged?: (value: string) => void;
+};
+
+function PenaltyTypeSelect({
+  onChangeText,
+  onSelectionChanged,
+  ...props
+}: PenaltyTypeSelectProps) {
+  return (
+    <StaticSelect
+      {...props}
+      onChangeText={(value) => {
+        onChangeText?.(value);
+        onSelectionChanged?.(value);
+      }}
+    />
+  );
+}
 
 export function CollectionPenaltyForm({
   tenantId,
   workspaceId,
   cycleId,
   member,
-  suggestedPenalty,
   onCancel,
   onSaved,
 }: {
@@ -79,14 +110,59 @@ export function CollectionPenaltyForm({
 }) {
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
+  const [selectedPenaltyType, setSelectedPenaltyType] = useState("");
+  const { colors } = useTheme();
+  const amountSettingsQuery = useEqubAmountSettings({ tenantId, workspaceId });
+  const penaltyOptions = getPenaltyOptions(amountSettingsQuery.data);
+  const selectedPenalty = penaltyOptions.find(
+    (option) => option.value === selectedPenaltyType,
+  );
+  const fields: FieldConfig<PenaltyFormValues>[] = [
+    {
+      name: "penaltyType",
+      element: PenaltyTypeSelect,
+      props: {
+        label: "Penalty type",
+        placeholder: "Select a configured penalty type",
+        headerTitle: "Select penalty type",
+        options: penaltyOptions.map((option) => ({
+          value: option.value,
+          label: `${option.label} — ${formatMoney(option.amount, member.currency)} ${member.currency}`,
+        })),
+        onSelectionChanged: setSelectedPenaltyType,
+      },
+    },
+    {
+      name: "reason",
+      element: TextArea,
+      props: {
+        label: "Reason",
+        mode: textInputMode.OUTLINE,
+        maxLength: Math.max(1, 498 - (selectedPenalty?.label.length ?? 0)),
+        numberOfLines: 3,
+        style: { minHeight: 90, textAlignVertical: "top" },
+      },
+    },
+  ];
 
   async function save(values: PenaltyFormValues) {
-    const cycleParticipationId = member.cycleParticipationIds[0];
-    if (!cycleParticipationId) {
+    const penalty = penaltyOptions.find(
+      (option) => option.value === values.penaltyType,
+    );
+    if (!penalty) {
       Toast.show({
         type: "error",
         text1: "Could not add penalty",
-        text2: "No cycle participation is linked to this member.",
+        text2: "Select a configured penalty type.",
+      });
+      return;
+    }
+    const obligationId = member.obligationIds[0];
+    if (!obligationId) {
+      Toast.show({
+        type: "error",
+        text1: "Could not add penalty",
+        text2: "No round obligation is linked to this member.",
       });
       return;
     }
@@ -97,9 +173,9 @@ export function CollectionPenaltyForm({
         {
           method: "POST",
           data: {
-            cycleParticipationId,
-            ...(values.amount.trim() ? { amount: values.amount.trim() } : {}),
-            reason: values.reason.trim(),
+            obligationId,
+            amount: penalty.amount,
+            reason: `${penalty.label}: ${values.reason.trim()}`,
           },
         },
       );
@@ -124,31 +200,87 @@ export function CollectionPenaltyForm({
     }
   }
 
-  const { colors } = useTheme();
-
   return (
     <FormWrapper<PenaltyFormValues>
       headerTitle="Add penalty"
       headerShown={false}
-      defaultValues={{ amount: suggestedPenalty ?? "", reason: "" }}
-      schema={penaltySchema}
+      defaultValues={{ penaltyType: "", reason: "" }}
+      schema={penaltySchema(penaltyOptions)}
       fields={fields}
       topElement={
-        <Text
-          disableTranslation
+        <View
           style={{
             backgroundColor: colors.surfaceVariant,
             padding: 10,
             borderRadius: 8,
-            color: colors.onSurfaceVariant,
-            fontSize: scale(12),
-            lineHeight: scale(16),
+            gap: 8,
           }}
         >
-          {suggestedPenalty
-            ? `Leave the amount blank to use the cycle suggestion (${suggestedPenalty})`
-            : "Enter a penalty amount and explain why it applies."}
-        </Text>
+          <Text
+            disableTranslation
+            style={{
+              color: amountSettingsQuery.isError
+                ? colors.error
+                : colors.onSurfaceVariant,
+              fontSize: scale(12),
+              lineHeight: scale(16),
+            }}
+          >
+            {amountSettingsQuery.isLoading
+              ? "Loading configured penalty types..."
+              : amountSettingsQuery.isError
+                ? getErrorMessage(
+                    amountSettingsQuery.error,
+                    "Could not load configured penalty types.",
+                  )
+                : penaltyOptions.length
+                  ? "Select a configured penalty type. Its amount will be applied automatically."
+                  : "No penalty types have configured amounts. Add a penalty amount in Equb settings first."}
+          </Text>
+          {amountSettingsQuery.isError ? (
+            <Button
+              title="Try again"
+              onPress={() => void amountSettingsQuery.refetch()}
+              loading={amountSettingsQuery.isFetching}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+            />
+          ) : null}
+        </View>
+      }
+      bottomElement={
+        selectedPenalty ? (
+          <View
+            style={{
+              backgroundColor: colors.primaryContainer,
+              borderRadius: 10,
+              padding: 12,
+              gap: 2,
+            }}
+          >
+            <Text
+              disableTranslation
+              style={{
+                color: colors.onPrimaryContainer,
+                fontSize: scale(10),
+              }}
+            >
+              Calculated penalty amount
+            </Text>
+            <Text
+              disableTranslation
+              style={{
+                color: colors.onPrimaryContainer,
+                fontFamily: "PlusJakartaSansSemiBold",
+                fontSize: scale(15),
+              }}
+            >
+              {formatMoney(selectedPenalty.amount, member.currency)}{" "}
+              {member.currency}
+            </Text>
+          </View>
+        ) : null
       }
       buttonTitle="Add penalty"
       cancelButtonTitle="Back"

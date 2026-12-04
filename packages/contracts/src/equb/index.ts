@@ -132,6 +132,16 @@ export interface EqubSavingRound {
   currency: string;
   status: string;
 }
+export interface EqubSavingPenaltyPayment {
+  paymentId: string;
+  amount: string;
+  currency: string;
+  paymentMethod: string;
+  paidAt: string;
+  externalReference?: string | null;
+  evidenceFileId?: string | null;
+  status: string;
+}
 export interface EqubSavingPenalty {
   savingPenaltyId: string;
   equbObligationId?: string | null;
@@ -147,6 +157,7 @@ export interface EqubSavingPenalty {
   createdByName?: string | null;
   waivedAt?: string | null;
   waiveReason?: string | null;
+  payments?: EqubSavingPenaltyPayment[];
 }
 /** One cell of the collections matrix: a position's obligation for one round. */
 export interface EqubCollectionCell {
