@@ -3,6 +3,8 @@ import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity
 import { InfoRow } from "@/src/components/common/workspace-components";
 import { Index as Header } from "@/src/components/common/header";
 import { Text } from "@/src/components/ui/text";
+import { StatusIndicator } from "../../common/status";
+import { getEqubRoundMemberStatus } from "../../../../../../packages/contracts/src/equb";
 import { apiRequest } from "@/src/services/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
@@ -13,6 +15,7 @@ import type {
   EqubCollectionCellDetail,
   EqubRoundGroup,
   EqubRoundMemberRow,
+  EqubSavingPayment,
   EqubSavingRequest,
 } from "../../../../../../packages/contracts/src/equb";
 import Toast from "@/src/utils/toast";
@@ -21,6 +24,7 @@ import { CollectionPenaltyForm } from "./collection-penalty-form";
 import { workspacePath } from "../workspace-data";
 import {
   formatMoney,
+  formatStatus,
   LoadingWorkspace,
   styles,
   WorkspaceMessage,
@@ -136,6 +140,18 @@ export function CollectionMemberDetails({
     (total, detail) => total + Number(detail.outstandingAmount),
     0,
   );
+  const additionalAmount = details.reduce(
+    (total, detail) => total + Number(detail.additionalAmount || 0),
+    0,
+  );
+  const additionalOutstandingAmount = details.reduce(
+    (total, detail) => total + Number(detail.additionalOutstanding || 0),
+    0,
+  );
+  const additionalPaidAmount = Math.max(
+    0,
+    additionalAmount - additionalOutstandingAmount,
+  );
   const penalties = [
     ...new Map(
       details
@@ -150,6 +166,27 @@ export function CollectionMemberDetails({
   const penaltyOutstandingAmount = penalties.reduce(
     (total, penalty) => total + Number(penalty.outstandingAmount),
     0,
+  );
+  const memberStatus = getEqubRoundMemberStatus(member);
+  const totalPaidAmount = paidAmount + additionalPaidAmount + penaltyPaidAmount;
+  const totalOutstandingAmount =
+    outstandingAmount + additionalOutstandingAmount + penaltyOutstandingAmount;
+  const paidPayments = Array.from(
+    details
+      .flatMap((detail) => detail.payments)
+      .reduce((paymentsById, payment) => {
+        const existing = paymentsById.get(payment.paymentId);
+        if (existing) {
+          paymentsById.set(payment.paymentId, {
+            ...existing,
+            amount: String(Number(existing.amount) + Number(payment.amount)),
+          });
+        } else {
+          paymentsById.set(payment.paymentId, payment);
+        }
+        return paymentsById;
+      }, new Map<string, EqubSavingPayment>())
+      .values(),
   );
 
   async function reviewRequest(requestId: string, approved: boolean) {
@@ -330,42 +367,131 @@ export function CollectionMemberDetails({
               },
             ]}
           >
-            <Text
-              disableTranslation
-              style={[styles.cardTitle, { color: colors.onSurface }]}
-            >
-              {round.label}
-            </Text>
-            <Text
-              disableTranslation
-              style={[styles.body, { color: colors.onSurfaceVariant }]}
-            >
-              Position{member.positions.length === 1 ? "" : "s"}{" "}
-              {member.positions.join(", ")}
-            </Text>
+            <View style={componentStyles.summaryHeading}>
+              <View style={componentStyles.summaryCopy}>
+                <Text
+                  disableTranslation
+                  style={[styles.cardTitle, { color: colors.onSurface }]}
+                >
+                  Round summary
+                </Text>
+                <Text
+                  disableTranslation
+                  style={[styles.body, { color: colors.onSurfaceVariant }]}
+                >
+                  {`${round.label} · Position${member.positions.length === 1 ? "" : "s"} ${member.positions.join(", ")}`}
+                </Text>
+                {member.coMemberNames.length ? (
+                  <Text
+                    disableTranslation
+                    style={[styles.body, { color: colors.onSurfaceVariant }]}
+                  >
+                    {`Shared with ${member.coMemberNames.join(", ")}`}
+                  </Text>
+                ) : null}
+              </View>
+              <StatusIndicator
+                status={
+                  memberStatus.status === "IN_REVIEW"
+                    ? "In review"
+                    : memberStatus.status === "PAID"
+                      ? "Paid"
+                      : "Unpaid"
+                }
+              />
+            </View>
+            {memberStatus.note ? (
+              <Text
+                disableTranslation
+                style={[
+                  componentStyles.statusNote,
+                  { color: colors.onSurfaceVariant },
+                ]}
+              >
+                {formatStatus(memberStatus.note)}
+              </Text>
+            ) : null}
             <InfoRow
               label="Expected contribution"
               value={formatMoney(String(expectedAmount), currency)}
             />
+            {additionalAmount > 0 ? (
+              <InfoRow
+                label="Additional saving"
+                value={formatMoney(String(additionalAmount), currency)}
+              />
+            ) : null}
             <InfoRow
               label="Total amount paid"
-              value={formatMoney(
-                String(paidAmount + penaltyPaidAmount),
-                currency,
-              )}
+              value={formatMoney(String(totalPaidAmount), currency)}
             />
             <InfoRow
               label="Outstanding amount"
-              value={formatMoney(
-                String(outstandingAmount + penaltyOutstandingAmount),
-                currency,
-              )}
+              value={formatMoney(String(totalOutstandingAmount), currency)}
             />
             {penaltyOutstandingAmount > 0 ? (
               <InfoRow
                 label="Penalty outstanding"
                 value={formatMoney(String(penaltyOutstandingAmount), currency)}
               />
+            ) : null}
+            {memberStatus.status === "PAID" && paidPayments.length > 0 ? (
+              <View style={componentStyles.paymentDetails}>
+                <Text
+                  disableTranslation
+                  style={[styles.cardTitle, { color: colors.onSurface }]}
+                >
+                  Payment details
+                </Text>
+                {paidPayments.map((payment, index) => (
+                  <View
+                    key={payment.paymentId}
+                    style={[
+                      componentStyles.paymentEntry,
+                      { borderTopColor: colors.outlineVariant },
+                    ]}
+                  >
+                    <InfoRow
+                      label={
+                        paidPayments.length > 1
+                          ? `Amount ${index + 1}`
+                          : "Amount"
+                      }
+                      value={formatMoney(
+                        payment.amount,
+                        payment.currency || currency,
+                      )}
+                    />
+                    {payment.paidAt ? (
+                      <InfoRow
+                        label="Payment date"
+                        value={payment.paidAt.slice(0, 10)}
+                      />
+                    ) : null}
+                    {payment.paymentMethod ? (
+                      <InfoRow
+                        label="Payment method"
+                        value={paymentMethodLabel(payment.paymentMethod)}
+                      />
+                    ) : null}
+                    {payment.externalReference ? (
+                      <InfoRow
+                        label="Transaction reference"
+                        value={payment.externalReference}
+                      />
+                    ) : null}
+                    {payment.payerName ? (
+                      <InfoRow label="Paid by" value={payment.payerName} />
+                    ) : null}
+                    {payment.recordedByName ? (
+                      <InfoRow
+                        label="Recorded by"
+                        value={payment.recordedByName}
+                      />
+                    ) : null}
+                  </View>
+                ))}
+              </View>
             ) : null}
           </View>
           {pendingRequests.map((request) => (
@@ -506,6 +632,28 @@ export function CollectionMemberDetails({
 
 const componentStyles = StyleSheet.create({
   screen: { flex: 1 },
+  summaryHeading: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  summaryCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  statusNote: {
+    marginTop: -4,
+    fontSize: scale(10),
+    lineHeight: scale(14),
+  },
+  paymentDetails: {
+    marginTop: 8,
+  },
+  paymentEntry: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 6,
+  },
   actions: { gap: 8 },
   actionButton: {
     marginBottom: 0,

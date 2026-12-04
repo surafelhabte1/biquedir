@@ -4,6 +4,12 @@ export {
   type EqubOverviewStepKey,
 } from "./overview";
 
+export {
+  getEqubRoundMemberStatus,
+  getEqubRoundMemberTotals,
+  type EqubRoundMemberStatus,
+} from "./collection";
+
 export interface EqubRules {
   contributionAmount: string;
   currency: string;

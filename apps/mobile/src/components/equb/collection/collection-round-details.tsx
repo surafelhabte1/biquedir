@@ -2,15 +2,20 @@ import FlatList from "@/src/components/common/flat-list";
 import { Index as Header } from "@/src/components/common/header";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
+import { ChevronRight } from "lucide-react-native";
+import {
+  getEqubRoundMemberStatus,
+  getEqubRoundMemberTotals,
+} from "../../../../../../packages/contracts/src/equb";
 import type {
   EqubRoundGroup,
   EqubRoundMemberRow,
 } from "../../../../../../packages/contracts/src/equb";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import { formatMoney, formatStatus, styles } from "../workspace-shared";
-import { scale } from "react-native-size-matters";
 import { StatusIndicator } from "../../common/status";
+import { formatMoney, formatStatus, InfoRow, styles } from "../workspace-shared";
+import { scale } from "react-native-size-matters";
 
 export function CollectionRoundDetails({
   round,
@@ -24,6 +29,12 @@ export function CollectionRoundDetails({
   onSelectMember: (member: EqubRoundMemberRow) => void;
 }) {
   const { colors } = useTheme();
+  const collectingNow =
+    round.isCurrent && Number(round.outstandingAmount) > 0;
+  const paidPercent =
+    round.memberCount > 0
+      ? Math.min(100, (round.settledCount / round.memberCount) * 100)
+      : 0;
 
   return (
     <View style={componentStyles.screen}>
@@ -31,95 +42,167 @@ export function CollectionRoundDetails({
       <FlatList<EqubRoundMemberRow>
         data={round.members}
         keyExtractor={(member) => member.userId}
-        renderItem={({ item: member }) => (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`View ${member.personName ?? "member"} details`}
-            onPress={() => onSelectMember(member)}
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.outline,
-              },
-            ]}
-          >
-            <View style={componentStyles.memberHeading}>
-              <View style={styles.memberDetails}>
-                <Text
-                  disableTranslation
-                  style={[styles.cardTitle, { color: colors.onSurface }]}
-                >
-                  {member.personName || "Name unavailable"}
-                </Text>
-                <Text
-                  disableTranslation
-                  style={[styles.body, { color: colors.onSurfaceVariant }]}
-                >
-                  Position{member.positions.length === 1 ? "" : "s"}{" "}
-                  {member.positions.join(", ")}
-                  {member.hasPendingRequest ? " · Payment awaiting review" : ""}
-                </Text>
+        renderItem={({ item: member }) => {
+          const totals = getEqubRoundMemberTotals(member);
+          const status = getEqubRoundMemberStatus(member);
+          const amounts = [
+            ["Expected", totals.expectedAmount],
+            ["Paid", totals.paidAmount],
+            ["Remaining", totals.outstandingAmount],
+          ] as const;
+
+          return (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`View ${member.personName ?? "member"} details`}
+              onPress={() => onSelectMember(member)}
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.outline,
+                },
+              ]}
+            >
+              <View style={componentStyles.memberHeading}>
+                <View style={styles.memberDetails}>
+                  <Text
+                    disableTranslation
+                    style={[styles.cardTitle, { color: colors.onSurface }]}
+                  >
+                    {member.personName || "Name unavailable"}
+                  </Text>
+                  <Text
+                    disableTranslation
+                    style={[styles.body, { color: colors.onSurfaceVariant }]}
+                  >
+                    {`Position${member.positions.length === 1 ? "" : "s"} ${member.positions.join(", ")}`}
+                    {member.coMemberNames.length
+                      ? ` · Shared with ${member.coMemberNames.join(", ")}`
+                      : ""}
+                    {member.hasPendingRequest
+                      ? " · Payment awaiting review"
+                      : ""}
+                  </Text>
+                </View>
+                <StatusIndicator status={formatStatus(status.status)} />
+                <ChevronRight size={16} color={colors.onSurfaceVariant} />
               </View>
-              <StatusIndicator status={formatStatus(member.status)} />
-            </View>
-          </TouchableOpacity>
-        )}
+              {status.note ? (
+                <Text
+                  disableTranslation
+                  style={[
+                    componentStyles.statusNote,
+                    { color: colors.onSurfaceVariant },
+                  ]}
+                >
+                  {formatStatus(status.note)}
+                </Text>
+              ) : null}
+              <View
+                style={[
+                  componentStyles.amountGrid,
+                  { borderTopColor: colors.outlineVariant },
+                ]}
+              >
+                {amounts.map(([label, amount]) => (
+                  <View key={label} style={componentStyles.amountCell}>
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.amountLabel,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.amountValue,
+                        { color: colors.onSurface },
+                      ]}
+                    >
+                      {formatMoney(String(amount), member.currency || currency)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </TouchableOpacity>
+          );
+        }}
         header={
-          <View
-            style={[
-              componentStyles.header,
-              {
-                backgroundColor: colors.primaryContainer,
-                padding: 16,
-                borderRadius: 12,
-                position: "sticky",
-              },
-            ]}
-            className="flex-row justify-between items-center"
-          >
+          <View style={componentStyles.listHeader}>
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.outline,
+                },
+              ]}
+            >
+              <View style={componentStyles.summaryHeading}>
+                <View style={styles.memberDetails}>
+                  <Text
+                    disableTranslation
+                    style={[styles.cardTitle, { color: colors.onSurface }]}
+                  >
+                    Round summary
+                  </Text>
+                  <Text
+                    disableTranslation
+                    style={[styles.body, { color: colors.onSurfaceVariant }]}
+                  >
+                    {`${round.settledCount.toLocaleString()} of ${round.memberCount.toLocaleString()} members paid`}
+                  </Text>
+                </View>
+                {collectingNow ? (
+                  <View
+                    style={[
+                      componentStyles.currentBadge,
+                      { backgroundColor: colors.primaryContainer },
+                    ]}
+                  >
+                    <Text
+                      disableTranslation
+                      style={[
+                        componentStyles.currentBadgeText,
+                        { color: colors.onPrimaryContainer },
+                      ]}
+                    >
+                      Collecting now
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <View
+                style={[
+                  componentStyles.progressTrack,
+                  { backgroundColor: colors.surfaceVariant },
+                ]}
+              >
+                <View
+                  style={[
+                    componentStyles.progressFill,
+                    {
+                      width: `${paidPercent}%`,
+                      backgroundColor: colors.primary,
+                    },
+                  ]}
+                />
+              </View>
+              <InfoRow
+                label="Outstanding"
+                value={formatMoney(round.outstandingAmount, currency)}
+              />
+            </View>
             <Text
               disableTranslation
-              style={[styles.body, { color: colors.onSurfaceVariant }]}
+              style={[styles.cardTitle, { color: colors.onSurface }]}
             >
-              {round.members.length} members assigned · {round.settledCount}{" "}
-              paid
+              Members
             </Text>
-            {round?.outstandingAmount && (
-              <View
-                style={{
-                  gap: 0,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text
-                  disableTranslation
-                  style={[
-                    styles.body,
-                    {
-                      color: colors.onSurfaceVariant,
-                      fontSize: scale(11),
-                      lineHeight: scale(15),
-                    },
-                  ]}
-                >
-                  {formatMoney(round.outstandingAmount, "ETB")}
-                </Text>
-                <Text
-                  style={[
-                    styles.body,
-                    {
-                      color: colors.onSurfaceVariant,
-                      fontSize: scale(11),
-                      lineHeight: scale(15),
-                    },
-                  ]}
-                >
-                  outstanding
-                </Text>
-              </View>
-            )}
           </View>
         }
         emptyDataTitle="No members are assigned to this round."
@@ -135,15 +218,59 @@ export function CollectionRoundDetails({
 
 const componentStyles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { marginBottom: 0 },
+  listHeader: { gap: 12 },
+  summaryHeading: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+  },
+  currentBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  currentBadgeText: {
+    fontSize: 10,
+    fontFamily: "PlusJakartaSansSemiBold",
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
   memberHeading: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: 8,
   },
-  amounts: {
-    gap: 4,
-    marginTop: 10,
+  statusNote: {
+    marginTop: -4,
+    fontSize: scale(10),
+    lineHeight: scale(14),
+  },
+  amountGrid: {
+    flexDirection: "row",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 8,
+  },
+  amountCell: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  amountLabel: {
+    fontSize: scale(9),
+    lineHeight: scale(13),
+  },
+  amountValue: {
+    fontSize: scale(11),
+    fontFamily: "PlusJakartaSansSemiBold",
   },
 });
