@@ -12,11 +12,17 @@ type StatusCounts = { active: number; suspended: number; other: number };
 const DAY_MS = 86_400_000;
 /** Matches the admin overview's "plan expires in N days" reminder window. */
 const EXPIRING_SOON_DAYS = 10;
+const ETHIOPIAN_MONTH_FORMATTER = new Intl.DateTimeFormat("en-u-ca-ethiopic", {
+  timeZone: "Africa/Addis_Ababa",
+  year: "numeric",
+  month: "numeric",
+});
 
 function monthKey(date: Date) {
-  // Addis Ababa is UTC+3 with no daylight saving.
-  const local = new Date(date.getTime() + 3 * 3_600_000);
-  return `${local.getUTCFullYear()}-${String(local.getUTCMonth() + 1).padStart(2, "0")}`;
+  const parts = ETHIOPIAN_MONTH_FORMATTER.formatToParts(date);
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  return `EC-${year}-${String(month).padStart(2, "0")}`;
 }
 
 function countStatus(counts: StatusCounts, status: string) {
@@ -33,11 +39,9 @@ export class PlatformOverviewController {
   async stats(@Req() request: Request): Promise<PlatformOverviewStats> {
     await requirePlatformAdmin(request.headers);
     const now = new Date();
-    const months: string[] = [];
-    for (let offset = 11; offset >= 0; offset -= 1) {
-      const local = new Date(now.getTime() + 3 * 3_600_000);
-      months.push(monthKey(new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() - offset, 15))));
-    }
+    const currentEthiopianMonth = monthKey(now);
+    const [ethiopianYear, currentMonth] = currentEthiopianMonth.replace(/^EC-/, "").split("-").map(Number);
+    const months = Array.from({ length: currentMonth! }, (_, index) => `EC-${ethiopianYear}-${String(index + 1).padStart(2, "0")}`);
     const growth = new Map(months.map((month) => [month, { month, edir: 0, equb: 0 }]));
 
     const tenantRows = await prisma.platformTenant.findMany({
@@ -48,6 +52,7 @@ export class PlatformOverviewController {
     const workspaces = { EDIR: { active: 0, suspended: 0, other: 0 }, EQUB: { active: 0, suspended: 0, other: 0 } };
     const edirSubscriptions = { current: 0, expiringSoon: 0, inGrace: 0, lapsed: 0, noPlan: 0 };
     const recent: PlatformOverviewStats["recentWorkspaces"] = [];
+    const pendingRoundPayments: PlatformOverviewStats["pendingRoundPayments"] = [];
 
     for (const tenant of tenantRows) {
       if (tenant.lifecycleStatus === "ACTIVE") tenants.active += 1;
@@ -86,13 +91,61 @@ export class PlatformOverviewController {
         } else {
           const rows = await tx.equbWorkspace.findMany({
             where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
-            select: { name: true, status: true, createdAt: true },
+            select: { equbWorkspaceId: true, name: true, status: true, createdAt: true },
           });
           for (const row of rows) {
             countStatus(workspaces.EQUB, row.status);
             const bucket = growth.get(monthKey(row.createdAt));
             if (bucket) bucket.equb += 1;
             recent.push({ name: row.name, product, tenantName: tenant.name, status: row.status, createdAt: row.createdAt.toISOString(), planName: null });
+          }
+          const submittedInstallments = await tx.platformSubscriptionInstallment.findMany({
+            where: {
+              tenantId: tenant.tenantId,
+              status: "SUBMITTED",
+              subscriptionRef: { is: { productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" } },
+            },
+            orderBy: { submittedAt: "desc" },
+            take: 30,
+            select: {
+              installmentId: true,
+              subscriptionId: true,
+              installmentNo: true,
+              amountEtb: true,
+              paymentMethod: true,
+              submittedAt: true,
+              createdAt: true,
+              subscriptionRef: {
+                select: {
+                  equbCycleId: true,
+                  equbCycleRef: {
+                    select: {
+                      name: true,
+                      equbWorkspaceId: true,
+                      equbWorkspaceRef: { select: { name: true } },
+                    },
+                  },
+                },
+              },
+            },
+          });
+          for (const installment of submittedInstallments) {
+            const cycle = installment.subscriptionRef.equbCycleRef;
+            if (!cycle) continue;
+            pendingRoundPayments.push({
+              tenantId: tenant.tenantId,
+              tenantName: tenant.name,
+              workspaceId: cycle.equbWorkspaceId,
+              workspaceName: cycle.equbWorkspaceRef.name,
+              cycleId: installment.subscriptionRef.equbCycleId!,
+              cycleName: cycle.name,
+              subscriptionId: installment.subscriptionId,
+              installmentId: installment.installmentId,
+              installmentNo: installment.installmentNo,
+              amountEtb: installment.amountEtb.toFixed(2),
+              paymentMethod: installment.paymentMethod,
+              submittedAt: (installment.submittedAt ?? installment.createdAt).toISOString(),
+            });
           }
         }
       });
@@ -114,6 +167,7 @@ export class PlatformOverviewController {
       edirSubscriptions,
       monthlyNewWorkspaces: [...growth.values()],
       recentWorkspaces: recent.sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, 6),
+      pendingRoundPayments: pendingRoundPayments.sort((left, right) => right.submittedAt.localeCompare(left.submittedAt)).slice(0, 20),
     };
   }
 }

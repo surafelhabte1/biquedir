@@ -40,6 +40,10 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const [penaltyAmounts, setPenaltyAmounts] = useState<Record<string, string>>();
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [target, setTarget] = useState<Target>();
+  const [installmentDialog, setInstallmentDialog] = useState(false);
+  const [installmentMethod, setInstallmentMethod] = useState("CASH");
+  const [installmentEvidence, setInstallmentEvidence] = useState<string>();
+  const [installmentSubmitting, setInstallmentSubmitting] = useState(false);
   const [roundToRemove, setRoundToRemove] = useState<number | null>(null);
   const [roundSearch, setRoundSearch] = useState<Record<number, string>>({});
   const [roundStatusFilter, setRoundStatusFilter] = useState<Record<number, string>>({});
@@ -90,12 +94,50 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
 
   async function addRound() {
     await run(async () => {
-      const result = await equbRequest<{ round: number }>(`${path}/rounds`, {});
+      let result: { round: number };
+      try {
+        result = await equbRequest<{ round: number }>(`${path}/rounds`, {});
+      } catch (cause) {
+        // Keep the action synchronized with the server's installment approval state
+        // when an approval was just recorded in another admin session.
+        await load().catch(() => undefined);
+        throw cause;
+      }
       setSuccess(t("Round {round} opened.", { round: result.round }));
       setOpen(prev => new Set(prev).add(result.round));
       setPage(1);
       await load();
     });
+  }
+
+  function openInstallmentDialog() {
+    const defaultMethod = data?.paymentMethods[0] ?? "CASH";
+    setInstallmentMethod(defaultMethod);
+    setInstallmentEvidence(undefined);
+    setInstallmentDialog(true);
+  }
+
+  async function submitInstallment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const installment = data?.subscriptionInstallment;
+    if (!installment || !cycleId) return;
+    setInstallmentSubmitting(true); setError(""); setSuccess("");
+    try {
+      const form = new FormData(event.currentTarget);
+      await equbRequest(`${path}/subscription-installments/submit`, {
+        installmentNo: installment.installmentNo,
+        paymentMethod: installmentMethod,
+        paidAt: String(form.get("paidAt") ?? ""),
+        paymentReference: String(form.get("paymentReference") ?? ""),
+        notes: String(form.get("notes") ?? ""),
+        ...(installmentEvidence ? { evidenceFileId: installmentEvidence } : {}),
+      });
+      setInstallmentDialog(false);
+      setSuccess(t("Payment {number} submitted for platform review.", { number: installment.installmentNo }));
+      await run(() => load());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("Unable to submit this subscription payment."));
+    } finally { setInstallmentSubmitting(false); }
   }
 
   async function removeRound(roundNo: number) {
@@ -134,21 +176,72 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const totalPages = Math.max(1, Math.ceil(filtered.length / ROUNDS_PER_PAGE));
   const current = Math.min(page, totalPages);
   const visible = filtered.slice((current - 1) * ROUNDS_PER_PAGE, current * ROUNDS_PER_PAGE);
-  const currentRound = data?.rounds.find(round => round.isCurrent);
+  // One round at a time: the next round only opens once the latest round has been drawn
+  // and its saving payment has started. Per-round plans also require the matching
+  // subscription payment.
+  const latestRound = data?.rounds.reduce<EqubRoundGroup | undefined>(
+    (latest, round) => !latest || round.roundNo > latest.roundNo ? round : latest,
+    undefined,
+  );
+  const positionsMatchCapacity = data?.maximumPositions !== undefined
+    && data.positionCount === data.maximumPositions;
+  const installment = data?.subscriptionInstallment;
+  const isPerRoundBilling = data?.subscriptionBillingMode === "PER_ROUND" || !!installment;
+  const installmentPaid = installment?.status === "PAID";
+  // Only one round may be scheduled ahead of time: if a round is already dated in
+  // the future, the next one waits until that date arrives.
+  const today = new Date().toISOString().slice(0, 10);
+  const futureRound = data?.rounds.find(round => !!round.dueDate && round.dueDate > today);
   const canAddRound = !!data
+    && positionsMatchCapacity
     && data.rounds.length < data.positionCount
-    && (data.rounds.length === 0 ? data.positionCount > 0 : (currentRound?.paidPositionCount ?? 0) > 0);
+    && !futureRound
+    && (data.rounds.length === 0 || (!!latestRound?.drawn && (latestRound.paidPositionCount ?? 0) > 0))
+    && (!isPerRoundBilling || installmentPaid);
+  const addRoundHint = !data || canAddRound ? undefined
+    : data.maximumPositions === undefined ? t("Set available positions in Setup before opening a round.")
+    : data.positionCount < data.maximumPositions ? t("Fill all {maximumPositions} positions before opening a round. Currently {positionCount} of {maximumPositions} are filled. One member may hold multiple positions.", { positionCount: data.positionCount, maximumPositions: data.maximumPositions })
+    : data.positionCount > data.maximumPositions ? t("The active position count is above the configured limit. Correct the positions in Members or Setup before opening a round.")
+    : data.rounds.length >= data.positionCount ? t("All rounds are open.")
+    : futureRound ? t("Round {number} is already scheduled for {date}. Open the next round on or after that date.", { number: futureRound.roundNo, date: futureRound.dueDate ?? "" })
+    : latestRound && !latestRound.drawn ? t("Draw this round's winner before opening the next round.")
+    : latestRound && latestRound.paidPositionCount === 0 ? t("Record at least one member's saving payment before opening the next round.")
+    : undefined;
+  const roundActionLabel = isPerRoundBilling && !installmentPaid
+    ? !installment ? t("Payment schedule unavailable")
+      : installment.status === "SUBMITTED" ? t("Awaiting approval")
+      : installment.installmentNo <= (data?.rounds.length ?? 0)
+        ? t("Pay outstanding subscription payment for round {number}", { number: installment.installmentNo })
+      : data?.rounds.length === 0
+        ? installment.status === "REJECTED" ? t("Resubmit payment to unlock first round") : t("Pay and unlock first round")
+        : installment.status === "REJECTED" ? t("Resubmit payment to unlock next round") : t("Pay and unlock next round")
+    : t("Add round");
+  const roundActionDisabled = pending
+    || (isPerRoundBilling && !installment)
+    || (isPerRoundBilling && installment?.status === "SUBMITTED")
+    || (installmentPaid && !canAddRound)
+    || (!isPerRoundBilling && !canAddRound);
+  function runRoundAction() {
+    if (isPerRoundBilling && !installmentPaid) openInstallmentDialog();
+    else void addRound();
+  }
 
   return <div aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(() => load())}>{t("Try again")}</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
+    {installment?.status === "REJECTED" && installment.reviewNote && <Notice tone="error">{t("Payment rejected")}: {installment.reviewNote}</Notice>}
+    {installment?.status === "PAID" && installment.notes?.includes("allocated across") && <Notice tone="success">{t("Your approved payment has been credited across the cycle's {count} round installments. No additional subscription payment is due.", { count: data?.positionCount ?? 0 })}</Notice>}
+    {!!data && data.rounds.length > 0 && data.rounds.length < data.positionCount && (latestRound?.paidPositionCount ?? 0) === 0 && <Notice tone="info">{t("Record at least one member's saving payment in round {number} before opening the next round.", { number: latestRound?.roundNo ?? data.rounds.length })}</Notice>}
+    {isPerRoundBilling && !installment && (data?.rounds.length ?? 0) < (data?.positionCount ?? 0) && <Notice tone="error">{data?.subscriptionScheduleReady === false
+      ? t("The subscription schedule no longer matches the cycle's round count. The platform administrator must review the plan amounts before another round can open.")
+      : t("The next round payment is missing from the subscription schedule. Contact the platform administrator before opening another round.")}</Notice>}
 
     <SectionCard>
       {!data ? !error && <LoadingState label={t("Loading saving records...")} />
-        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={pending || !canAddRound} onClick={() => void addRound()}>{t("Add round")}</Button> : undefined}>{canRecord ? t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{canRecord ? isPerRoundBilling && !installmentPaid ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
         : <>
         {canRecord && <DirectoryToolbar
-          action={<Button disabled={pending || !canAddRound} onClick={() => void addRound()}>{t("Add round")}</Button>}
+          action={<Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button>}
           search={search} onSearchChange={value => { setSearch(value); setPage(1); }}
           searchPlaceholder="Search member or position"
           filters={[{
@@ -309,7 +402,40 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
       onSaved={message => { setSuccess(message); setTarget(undefined); void run(() => load()); }}
     />}
 
+    {installmentDialog && data?.subscriptionInstallment && <Dialog
+      title={t("Submit subscription payment")}
+      description={t("Payment {number} · {amount}", { number: data.subscriptionInstallment.installmentNo, amount: money(data.subscriptionInstallment.amountEtb) })}
+      busy={installmentSubmitting}
+      onClose={() => setInstallmentDialog(false)}
+    >
+      <form className="ui-form" onSubmit={submitInstallment}>
+        <Field required id="subscription-payment-method" label={t("Payment method")}>
+          <Select value={installmentMethod} onChange={event => setInstallmentMethod(event.target.value)} disabled={installmentSubmitting}>
+            {paymentMethodOptions.filter(option => data.paymentMethods.includes(option.value)).map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
+          </Select>
+        </Field>
+        <Field required id="subscription-payment-date" label={t("Payment date")}>
+          <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={installmentSubmitting} />
+        </Field>
+        {isTransfer(installmentMethod) && <>
+          <Field id="subscription-payment-reference" label={t("Transaction ID")}>
+            <Input name="paymentReference" maxLength={200} disabled={installmentSubmitting} />
+          </Field>
+          <EvidenceUpload id="subscription-payment-evidence" tenantId={tenantId} hint={evidenceHint(installmentMethod)} value={installmentEvidence} disabled={installmentSubmitting} onChange={setInstallmentEvidence} />
+        </>}
+        <Field id="subscription-payment-note" label={t("Note")}>
+          <Input name="notes" maxLength={500} disabled={installmentSubmitting} />
+        </Field>
+        <p className="ui-help">{t("The next round remains locked until the platform admin approves this payment.")}</p>
+        <div className="ui-form-actions subscription-payment-actions">
+          <Button type="button" variant="secondary" disabled={installmentSubmitting} onClick={() => setInstallmentDialog(false)}>{t("Cancel")}</Button>
+          <Button type="submit" disabled={installmentSubmitting}>{t("Submit payment")}</Button>
+        </div>
+      </form>
+    </Dialog>}
+
     <style jsx>{`
+      .subscription-payment-actions { display: flex; justify-content: flex-end; gap: var(--ui-space-3, 0.75rem); }
       .round-list { display: flex; flex-direction: column; gap: 0.5rem; }
       .round {
         border: 1px solid var(--ui-border, #e5e7eb);

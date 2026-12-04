@@ -4154,6 +4154,58 @@ a { color: var(--ui-primary); }
   text-align: left;
 }
 
+.platform-subscription-round-schedule {
+  min-width: 0;
+}
+
+.platform-subscription-round-progress {
+  display: grid;
+  grid-template-columns: auto minmax(8rem, 1fr);
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0 0 0.8rem;
+  color: var(--ui-muted);
+  font-size: 0.85rem;
+}
+
+.platform-subscription-round-progress strong {
+  color: var(--ui-text);
+}
+
+.platform-subscription-round-progress > div {
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-subtle, #eef2f6);
+}
+
+.platform-subscription-round-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-primary);
+  transition: width 180ms ease;
+}
+
+.platform-subscription-round-table-wrap {
+  overflow-x: auto;
+}
+
+.platform-subscription-round-table-wrap .ui-table {
+  min-width: 34rem;
+}
+
+.platform-subscription-round-table-wrap tr[data-payment-due="true"] {
+  background: color-mix(in srgb, var(--ui-primary) 6%, transparent);
+}
+
+@media (max-width: 640px) {
+  .platform-subscription-round-progress {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+}
+
 .edir-subscription-expiry-reminder {
   display: flex;
   align-items: center;
@@ -4409,7 +4461,7 @@ a { color: var(--ui-primary); }
 /* In-app notifications (bell in the top bar) */
 .notification-menu { position: relative; }
 .notification-trigger { position: relative; display: grid; width: 44px; height: 44px; place-items: center; padding: 9px; border: 1px solid var(--ui-border); border-radius: 50%; background: var(--ui-surface); color: var(--ui-ink); cursor: pointer; }
-.notification-trigger:hover { border-color: var(--ui-primary); color: var(--ui-primary); }
+.notification-trigger:hover { border-color: var(--ui-primary); background: var(--ui-primary); color: #fff; }
 .notification-trigger:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
 .notification-trigger svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .notification-count { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid var(--ui-surface); border-radius: 999px; background: #d63b3b; color: #fff; font-size: 11px; font-weight: 750; line-height: 16px; text-align: center; }
@@ -4449,3 +4501,23 @@ a { color: var(--ui-primary); }
 .notification-panel-actions { display: inline-flex; align-items: center; gap: 4px; }
 .notification-sound-toggle { padding: 3px 8px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-muted); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
 .notification-sound-toggle[aria-pressed="true"] { border-color: #b7dcea; background: #eef7fb; color: var(--ui-primary); }
+
+/* Subscription installment review table */
+.platform-installment-review { margin-top: 1rem; }
+.platform-installment-review > h4 { margin: 0 0 .75rem; font-size: 1rem; }
+.platform-installment-table .ui-table { min-width: 920px; }
+.platform-installment-table .ui-table th,
+.platform-installment-table .ui-table td { padding: .7rem .8rem; vertical-align: top; }
+.platform-installment-table .ui-table th:nth-child(1) { min-width: 115px; }
+.platform-installment-table .ui-table th:nth-child(2) { min-width: 135px; }
+.platform-installment-table .ui-table th:nth-child(3) { min-width: 125px; }
+.platform-installment-table .ui-table th:nth-child(4) { min-width: 135px; }
+.platform-installment-table .ui-table th:nth-child(5) { min-width: 220px; }
+.platform-installment-table .ui-table th:nth-child(6) { min-width: 270px; }
+.platform-installment-table .ui-table tr.platform-installment-pending { background: #f2f8fc; }
+.platform-installment-payment-details { display: grid; gap: .3rem; min-width: 180px; color: var(--ui-text); }
+.platform-installment-payment-details small,
+.platform-installment-review-note { display: block; margin-top: .35rem; color: var(--ui-muted); line-height: 1.4; overflow-wrap: anywhere; }
+.platform-installment-evidence { display: inline-flex; width: fit-content; align-items: center; padding: .35rem .65rem; border: 1px solid var(--ui-border); border-radius: .4rem; background: var(--ui-surface); font-weight: 650; text-decoration: none; }
+.platform-installment-review-controls { display: grid; gap: .55rem; min-width: 245px; }
+.platform-installment-review-controls > div { display: flex; flex-wrap: wrap; gap: .5rem; }

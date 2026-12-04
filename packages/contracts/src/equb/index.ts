@@ -2,7 +2,13 @@ export {
   getEqubOverviewSteps,
   subtractMoneyAmounts,
   type EqubOverviewStepKey,
-} from "./overview";
+} from "./overview.js";
+
+export {
+  getEqubRoundMemberStatus,
+  getEqubRoundMemberTotals,
+  type EqubRoundMemberStatus,
+} from "./collection";
 
 export {
   getEqubRoundMemberStatus,
@@ -266,6 +272,8 @@ export interface EqubRoundGroup {
   /** Month name for a monthly cycle, otherwise the due date. */
   label: string;
   isCurrent: boolean;
+  /** A winner has been drawn for this round, so the next round may be opened. */
+  drawn: boolean;
   /** The newest round, with every member still unpaid and nothing awaiting approval. */
   canRemove: boolean;
   expectedAmount: string;
@@ -280,10 +288,25 @@ export interface EqubRoundGroup {
 export interface EqubCollectionRounds {
   rounds: EqubRoundGroup[];
   positionCount: number;
+  maximumPositions?: number;
   savingPerRound: string;
   currency: string;
   roundsGenerated: boolean;
   paymentMethods: string[];
+  subscriptionBillingMode?: "PER_ROUND" | null;
+  subscriptionScheduleReady?: boolean;
+  subscriptionInstallment?: {
+    installmentId: string;
+    installmentNo: number;
+    amountEtb: string;
+    status: string;
+    paymentMethod: string | null;
+    paymentReference: string | null;
+    evidenceFileId: string | null;
+    submittedAt: string | null;
+    reviewNote: string | null;
+    notes: string | null;
+  };
   suggestedPenalty?: string;
 }
 export interface EqubSavingPaymentAllocation {
@@ -408,6 +431,8 @@ export interface EqubCycle {
   /** Current cycle plan's allowed saving frequencies; omitted when unrestricted/unassigned. */
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
+  /** True when an active per-round subscription has begun or the first saving round exists. */
+  maxPositionsLocked?: boolean;
   snapshot: { versionNo: number; rules: EqubRules };
   /** Distinct active members in the cycle; present on the cycles list for the history cards. */
   participantCount?: number;
@@ -426,9 +451,9 @@ export interface EqubCycleOverview {
 }
 
 /**
- * The close-out checklist for an active cycle. The officer clears one step at a
- * time; `nextStep` is the single action still open, and `canFinish` turns true
- * only when every step is done.
+ * The close-out checklist for an active cycle. Payouts and member obligations
+ * must be settled, then the comparison must be saved. A saved discrepancy can
+ * be accepted at close; net income is distributed only after a balanced check.
  */
 export interface EqubCycleCloseout {
   roundsTotal: number;
@@ -436,6 +461,10 @@ export interface EqubCycleCloseout {
   roundsPaid: number;
   outstandingAmount: string;
   currency: string;
+  /** A saved BALANCED or DISCREPANCY comparison matching current totals. */
+  comparisonChecked: boolean;
+  comparisonDifference: string;
+  reconciliationStatus?: string;
   steps: {
     draw: { done: boolean; remaining: number };
     payout: { done: boolean; remaining: number };
@@ -451,15 +480,17 @@ export interface EqubCycleCloseout {
 /**
  * The reconciliation for a cycle, the final "Reconcile and close" step. It
  * compares the money collected from members against what was actually paid out,
- * and surfaces income and expenses as supporting totals. Reconciliation is
- * successful — `BALANCED` — only when `discrepancyAmount` is zero; a successful
- * reconciliation is required before the cycle can be closed.
+ * and surfaces income and expenses as supporting totals. `BALANCED` means the
+ * discrepancy is zero. A recorded discrepancy can be accepted at close after
+ * all round payouts and member obligations are settled.
  */
 export interface EqubCycleReconciliation {
   cycleStatus: string;
   currency: string;
   /** True once every round is drawn and paid out and all contributions are settled. */
   canReconcile: boolean;
+  /** True when the latest saved comparison still matches the current totals. */
+  comparisonChecked: boolean;
   totals: {
     collectedContributions: string;
     payoutsFulfilled: string;

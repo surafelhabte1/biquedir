@@ -3,6 +3,7 @@ import { EdirValidation } from "@biquedir/validation";
 import { Prisma } from "@biquedir/database";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
 import { paymentCounts } from "../../finance/payment-recording.js";
+import { assertEdirFeature } from "../../platform/subscription-plans/entitlements.js";
 
 type Direction = "INCOME" | "EXPENSE";
 type RegisterEntry = { entryId: string; direction: string; category: string; description: string; amount: string; occurredAt: string; recordedAt?: string; reference: string | null; source: "MANUAL" | "MEMBER_PAYMENT" | "BENEFIT_SUPPORT"; paymentMethod?: string | null; evidenceFileId?: string | null; evidenceFilename?: string | null; evidenceMediaType?: string | null };
@@ -10,6 +11,7 @@ type RegisterEntry = { entryId: string; direction: string; category: string; des
 export class EdirFinancialRegisterService {
   async list(headers: Headers, tenant: string, workspace: string, direction: Direction) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_READ", workspace, async (tx, _actor, tenantId) => {
+      await assertEdirFeature(tx, tenantId, workspace, "fullTreasury");
       await ownedWorkspace(tx, tenantId, workspace);
       const manualEntries = await tx.edirFinancialEntry.findMany({
         where: { tenantId, edirWorkspaceId: workspace, direction },
@@ -102,6 +104,7 @@ export class EdirFinancialRegisterService {
 
   create(headers: Headers, tenant: string, workspace: string, input: unknown) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now) => {
+      await assertEdirFeature(tx, tenantId, workspace, "fullTreasury");
       const parsed = EdirValidation.FinancialEntryCreate.safeParse(input);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the income or expense details.");
       if (parsed.data.direction === "INCOME" && !["DONATION", "GRANT", "OTHER_INCOME"].includes(parsed.data.category)) throw new BadRequestException("Choose an income category.");

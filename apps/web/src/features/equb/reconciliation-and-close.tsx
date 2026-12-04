@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { EqubCycleCloseout, EqubCycleReconciliation } from "../../../../../packages/contracts/src/equb/index";
-import { Button, Notice, LoadingState, SectionCard, StatusBadge } from "../../components/ui";
+import { Button, Notice, LoadingState, SectionCard, StatusBadge, ConfirmationDialog } from "../../components/ui";
 import { money, formatDate } from "../../components/ui/format";
 import { equbRequest } from "./request";
 import { equbPath } from "./presentation";
@@ -24,6 +24,7 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
   const [progress, setProgress] = useState<EqubCycleCloseout>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [confirmClose, setConfirmClose] = useState(false);
   const lock = useRef(false);
 
   async function load() {
@@ -97,12 +98,19 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
     : t("All round payments and savings returns are done.");
   const moneyCheckDescription = !state.canReconcile ? t("Finish round work first.")
     : state.reconciled ? t("Collected savings match the payments.")
+    : state.comparisonChecked ? t("The difference is recorded. You may close this EQUB after confirming.")
     : difference === 0 ? t("Amounts match. Save the check.")
     : difference > 0 ? t("{amount} is not matched. Review payouts.", { amount: money(difference, state.currency) })
     : t("Payments are {amount} more than collections. Review payouts.", { amount: money(Math.abs(difference), state.currency) });
   const netIncomeDescription = state.distributed ? t("Payout recorded.")
     : netIncome > 0 ? t("{amount} left to share.", { amount: money(state.distributable, state.currency) })
     : t("No money left to share.");
+  const finishDescription = state.comparisonChecked && !state.reconciled
+    ? t("A difference is recorded. You may close after confirming.")
+    : state.distributed ? netIncomeDescription
+    : netIncome > 0 ? netIncomeDescription
+    : canFinish ? t("Everything is ready.")
+    : t("Complete the money check first.");
 
   return <div className="ui-stack">
     {error && <Notice tone="error">{error}</Notice>}
@@ -121,11 +129,11 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
         <div className="finish-step__row">
           <span className="finish-step__number">2</span>
           <div className="finish-step__copy"><strong>{t("Check the money")}</strong><span>{moneyCheckDescription}</span></div>
-          <StatusBadge status={!state.canReconcile ? "PENDING" : state.reconciled ? "PAID" : difference === 0 ? "READY_TO_PAY" : "UNPAID"}
-            label={!state.canReconcile ? t("Waiting") : state.reconciled ? t("Done") : difference === 0 ? t("Ready") : t("Review")} />
-          {state.canReconcile && !state.reconciled && difference !== 0 && <a className="ui-button ui-button--secondary" href={equbPath(tenantId, "payouts", workspaceId, cycleId)}>{t("Review payouts")}</a>}
-          {canManage && activeCycle && state.canReconcile && !state.reconciled && difference === 0 && <Button variant="primary" disabled={pending} onClick={() => void run(() => equbRequest(`${base}/reconcile`, {}, "POST"))}>
-            {pending ? t("Checking...") : t("Check totals")}
+          <StatusBadge status={!state.canReconcile ? "PENDING" : state.reconciled ? "PAID" : state.comparisonChecked ? "IN_REVIEW" : difference === 0 ? "READY_TO_PAY" : "UNPAID"}
+            label={!state.canReconcile ? t("Waiting") : state.reconciled ? t("Done") : state.comparisonChecked ? t("Difference recorded") : difference === 0 ? t("Ready") : t("Review")} />
+          {state.canReconcile && !state.reconciled && !state.comparisonChecked && difference !== 0 && <a className="ui-button ui-button--secondary" href={equbPath(tenantId, "payouts", workspaceId, cycleId)}>{t("Review payouts")}</a>}
+          {canManage && activeCycle && state.canReconcile && !state.comparisonChecked && <Button variant="primary" disabled={pending} onClick={() => void run(() => equbRequest(`${base}/reconcile`, {}, "POST"))}>
+            {pending ? t("Checking...") : difference === 0 ? t("Check totals") : t("Record difference")}
           </Button>}
         </div>
 
@@ -146,12 +154,12 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
       <div className="finish-step finish-step--last">
         <div className="finish-step__row">
           <span className="finish-step__number">3</span>
-          <div className="finish-step__copy"><strong>{t("Finish EQUB")}</strong><span>{state.distributed ? netIncomeDescription : netIncome > 0 ? netIncomeDescription : canFinish ? t("Everything is ready.") : t("Finish the money check first.")}</span></div>
+          <div className="finish-step__copy"><strong>{t("Finish EQUB")}</strong><span>{finishDescription}</span></div>
           <StatusBadge status={progress.canFinish ? "PAID" : "PENDING"} label={progress.canFinish ? t("Ready") : t("Waiting")} />
           {canPayMembers && <Button variant="primary" disabled={pending} onClick={() => void run(() => equbRequest(`${base}/distribute`, {}, "POST"))}>
             {pending ? t("Saving...") : t("Record payout")}
           </Button>}
-          {canFinish && <Button variant="primary" disabled={pending} onClick={() => void finish()}>{pending ? t("Finishing...") : t("Finish EQUB")}</Button>}
+          {canFinish && <Button variant="primary" disabled={pending} onClick={() => setConfirmClose(true)}>{t("Finish EQUB")}</Button>}
         </div>
 
         <div className="finish-money-grid finish-money-grid--result">
@@ -162,6 +170,18 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
 
         {state.distributed && <span className="finish-step__date">{t("Payout recorded.")}</span>}
       </div>
+
+      {confirmClose && <ConfirmationDialog
+        title={state.reconciled ? t("Finish this EQUB?") : t("Close with a difference?")}
+        description={state.reconciled
+          ? t("All round payouts and member obligations are settled. Finish this EQUB and move it to history?")
+          : t("The money check shows a difference of {amount}. All round payouts are finished. Close this EQUB with the difference recorded?", { amount: money(Math.abs(difference), state.currency) })}
+        confirmLabel={t("Finish EQUB")}
+        cancelLabel={t("Cancel")}
+        busy={pending}
+        onCancel={() => setConfirmClose(false)}
+        onConfirm={() => { setConfirmClose(false); void finish(); }}
+      />}
 
       {state.members.length > 0 && <details className="finish-member-details">
         <summary>{t("Member details")}</summary>

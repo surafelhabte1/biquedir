@@ -139,7 +139,7 @@ export class TenantSettingsService {
           : await tx.equbWorkspace.findFirst({ where: { tenantId: authorizedTenantId, equbWorkspaceId: workspaceId }, select: { equbWorkspaceId: true } });
         if (!exists) throw new BadRequestException("The selected workspace does not belong to this organization.");
       }
-      const presentPlan = (assignment: { subscriptionId: string; planSnapshot: Prisma.JsonValue; billingInterval: string; priceEtb: Prisma.Decimal; startedAt: Date }, cycleExpiresAt?: Date | null) => {
+      const presentPlan = (assignment: { subscriptionId: string; planSnapshot: Prisma.JsonValue; billingInterval: string; billingMode: string; priceEtb: Prisma.Decimal; startedAt: Date; installments?: Array<{ installmentId: string; installmentNo: number; amountEtb: Prisma.Decimal; dueAfterRound: number; dueAt: Date | null; status: string; paidAt: Date | null; paymentReference: string | null; notes: string | null }> }, cycleExpiresAt?: Date | null) => {
         const snapshot = assignment.planSnapshot && typeof assignment.planSnapshot === "object" && !Array.isArray(assignment.planSnapshot)
           ? assignment.planSnapshot as Record<string, Prisma.JsonValue>
           : {};
@@ -159,17 +159,16 @@ export class TenantSettingsService {
           tierName: typeof snapshot.tierName === "string" ? snapshot.tierName : null,
           planName: typeof snapshot.name === "string" ? snapshot.name : "Subscription plan",
           billingInterval: assignment.billingInterval,
+          billingMode: assignment.billingMode,
           priceEtb: assignment.priceEtb.toFixed(2),
+          installments: (assignment.installments ?? []).map((item) => ({ installmentId: item.installmentId, installmentNo: item.installmentNo, amountEtb: item.amountEtb.toFixed(2), dueAfterRound: item.dueAfterRound, dueAt: item.dueAt?.toISOString() ?? null, status: item.status, paidAt: item.paidAt?.toISOString() ?? null, paymentReference: item.paymentReference, notes: item.notes })),
           startedAt: assignment.startedAt.toISOString(),
           expiresAt: (cycleExpiresAt ?? subscriptionPeriodEnd(assignment.startedAt, assignment.billingInterval))?.toISOString() ?? null,
           description: typeof snapshot.description === "string" ? snapshot.description : null,
-          minMemberCount: numberValue(snapshot.minMemberCount),
           memberLimit: numberValue(snapshot.memberLimit),
-          minPoolEtb: numberValue(snapshot.minPoolEtb),
           maxPoolEtb: numberValue(snapshot.maxPoolEtb),
           participantLimit: numberValue(snapshot.participantLimit),
           cycleFrequency: typeof snapshot.cycleFrequency === "string" ? snapshot.cycleFrequency : null,
-          minTenureYears: numberValue(snapshot.minTenureYears),
           maxTenureYears: numberValue(snapshot.maxTenureYears),
           includedSms: numberValue(snapshot.includedSms),
           extraSmsPriceEtb: numberValue(snapshot.extraSmsPriceEtb),
@@ -190,7 +189,7 @@ export class TenantSettingsService {
               where: { status: "ACTIVE", productCode: "EDIR" },
               orderBy: { startedAt: "desc" },
               take: 1,
-              select: { subscriptionId: true, planSnapshot: true, billingInterval: true, priceEtb: true, startedAt: true },
+              select: { subscriptionId: true, planSnapshot: true, billingInterval: true, billingMode: true, priceEtb: true, startedAt: true },
             },
           },
         });
@@ -275,7 +274,7 @@ export class TenantSettingsService {
             where: { status: "ACTIVE", productCode: "EQUB" },
             orderBy: { startedAt: "desc" },
             take: 1,
-            select: { subscriptionId: true, planSnapshot: true, billingInterval: true, priceEtb: true, startedAt: true },
+            select: { subscriptionId: true, planSnapshot: true, billingInterval: true, billingMode: true, priceEtb: true, startedAt: true, installments: { orderBy: { installmentNo: "asc" }, select: { installmentId: true, installmentNo: true, amountEtb: true, dueAfterRound: true, dueAt: true, status: true, paidAt: true, paymentReference: true, notes: true } } },
           },
         },
       });

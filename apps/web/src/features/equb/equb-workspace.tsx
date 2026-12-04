@@ -334,6 +334,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         cycleOfficerRoles={cycle?.snapshot.rules.officerRoles}
         allowedFrequencies={cycle?.allowedFrequencies}
         planLimits={cycle?.planLimits}
+        maxPositionsLocked={cycle?.maxPositionsLocked}
         canEdit={!isFinished && canConfigure}
         onWorkspaceUpdated={setSelected}
         onActivated={() => void load()}
@@ -380,8 +381,10 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
           {t("Select an EQUB from the overview to reconcile and close it.")}
         </EmptyState>
       ))}
-      {view === "rules" && selected?.equbWorkspaceId && (
-        <BylawPage tenantId={tenantId} product="equb" workspaceId={selected.equbWorkspaceId} readOnly={!canConfigure} />
+      {view === "rules" && cycle?.equbCycleId && (
+        // EQUB bylaws are scoped to the cycle, so each cycle keeps its own version history
+        // starting at 1 (a new cycle is seeded from the previous cycle's active bylaw).
+        <BylawPage tenantId={tenantId} product="equb" workspaceId={cycle.equbCycleId} readOnly={!canConfigure} />
       )}
       {view === "audit-log" && (
         <AuditLogTable events={auditEvents} error={auditError} />
