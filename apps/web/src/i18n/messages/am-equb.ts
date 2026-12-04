@@ -275,6 +275,7 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Add round": "ዙር ጨምር",
   "All rounds are open.": "ሁሉም ዙሮች ተከፍተዋል።",
   "Draw this round's winner before opening the next round.": "ቀጣዩን ዙር ከመክፈትዎ በፊት የዚህን ዙር አሸናፊ ዕጣ ያውጡ።",
+  "Round {number} is already scheduled for {date}. Open the next round on or after that date.": "ዙር {number} አስቀድሞ ለ{date} ተይዟል። ቀጣዩን ዙር ከዚያ ቀን ጀምሮ ይክፈቱ።",
   "Draw the current round's winner before opening the next round.": "ቀጣዩን ዙር ከመክፈትዎ በፊት የአሁኑን ዙር አሸናፊ ዕጣ ያውጡ።",
   "Remove round": "ዙሩን አስወግድ",
   "Remove round?": "ዙሩ ይወገድ?",

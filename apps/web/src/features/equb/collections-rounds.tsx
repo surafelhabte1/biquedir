@@ -201,9 +201,14 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const installment = data?.subscriptionInstallment;
   const isPerRoundBilling = data?.subscriptionBillingMode === "PER_ROUND" || !!installment;
   const installmentPaid = installment?.status === "PAID";
+  // Only one round may be scheduled ahead of time: if a round is already dated in
+  // the future, the next one waits until that date arrives.
+  const today = new Date().toISOString().slice(0, 10);
+  const futureRound = data?.rounds.find(round => !!round.dueDate && round.dueDate > today);
   const canAddRound = !!data
     && positionsMatchCapacity
     && data.rounds.length < data.positionCount
+    && !futureRound
     && (data.rounds.length === 0 || (!!latestRound?.drawn && (latestRound.paidPositionCount ?? 0) > 0))
     && (!isPerRoundBilling || installmentPaid);
   const addRoundHint = !data || canAddRound ? undefined
@@ -211,6 +216,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
     : data.positionCount < data.maximumPositions ? t("Fill all {maximumPositions} positions before opening a round. Currently {positionCount} of {maximumPositions} are filled. One member may hold multiple positions.", { positionCount: data.positionCount, maximumPositions: data.maximumPositions })
     : data.positionCount > data.maximumPositions ? t("The active position count is above the configured limit. Correct the positions in Members or Setup before opening a round.")
     : data.rounds.length >= data.positionCount ? t("All rounds are open.")
+    : futureRound ? t("Round {number} is already scheduled for {date}. Open the next round on or after that date.", { number: futureRound.roundNo, date: futureRound.dueDate ?? "" })
     : latestRound && !latestRound.drawn ? t("Draw this round's winner before opening the next round.")
     : latestRound && latestRound.paidPositionCount === 0 ? t("Record at least one member's saving payment before opening the next round.")
     : undefined;

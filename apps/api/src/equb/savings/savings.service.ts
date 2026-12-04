@@ -281,6 +281,20 @@ export class EqubSavingsService {
         );
     }
 
+    // Only one round may be scheduled ahead of time. If a round is already dated
+    // in the future, the next one waits until that date arrives, so collection
+    // tracks the real calendar instead of every round being opened at once.
+    const [future] = await tx.$queryRaw<Array<{ dueDate: Date | null }>>`
+      SELECT max(due_date) AS "dueDate"
+      FROM equb.contribution_schedule_item
+      WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+        AND status NOT IN ('CANCELLED', 'VOID')
+        AND due_date > (now() AT TIME ZONE 'UTC')::date`;
+    if (future?.dueDate)
+      throw new ConflictException(
+        `A round is already scheduled for ${future.dueDate.toISOString().slice(0, 10)}. Open the next round on or after that date.`,
+      );
+
     const amount = new Prisma.Decimal(rules.contributionAmount);
     const interval = this.intervalDays(rules);
     const start = startsOn ? new Date(startsOn) : new Date();
