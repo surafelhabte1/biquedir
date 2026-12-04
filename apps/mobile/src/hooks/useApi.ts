@@ -5,8 +5,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import axios, { isAxiosError } from "axios";
+import axios from "axios";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 
 export type PaginatedResponse<T> = {
   data: T[];
@@ -59,7 +60,7 @@ export const useApiQuery = <T>(
         Toast.show({
           type: "error",
           text1: "Error",
-          text2: error instanceof Error ? error.message : "An error occurred",
+          text2: getErrorMessage(error, "An error occurred"),
         });
       },
     },
@@ -113,12 +114,7 @@ export const useApiMutation = <T>(
       Toast.show({
         type: "error",
         text1: "Error",
-        text2:
-          error instanceof Error
-            ? error.message
-            : isAxiosError(error)
-              ? error.response?.data
-              : "An error occurred",
+        text2: getErrorMessage(error, "An error occurred"),
       });
     },
   });

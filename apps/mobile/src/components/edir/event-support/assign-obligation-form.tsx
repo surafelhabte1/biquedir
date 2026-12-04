@@ -13,6 +13,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { DateTimeField } from "../date-time-field";
 import {
@@ -214,10 +215,7 @@ export function AssignObligationForm({
         Toast.show({
           type: "error",
           text1: "Error",
-          text2:
-            submitError instanceof Error
-              ? submitError.message
-              : "Could not assign the activity.",
+          text2: getErrorMessage(submitError, "Could not assign the activity."),
         });
       }
     } finally {

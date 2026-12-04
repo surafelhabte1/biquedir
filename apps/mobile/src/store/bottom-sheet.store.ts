@@ -12,6 +12,7 @@ export type BottomSheetPropsType = {
   containerStyle?: bottomSheetContainerStyleType;
   fitToContents?: boolean;
   skipPartiallyExpanded?: boolean;
+  keyboardBehavior?: "interactive" | "extend" | "fillParent";
   onClose?: () => void;
   showCloseIcon?: boolean;
   snapPoints?: string[] | "auto";
@@ -27,6 +28,7 @@ const defaultBottomSheetProps: BottomSheetPropsType = {
   containerStyle: undefined,
   fitToContents: false,
   skipPartiallyExpanded: false,
+  keyboardBehavior: undefined,
   onClose: undefined,
   showCloseIcon: true,
   snapPoints: undefined,

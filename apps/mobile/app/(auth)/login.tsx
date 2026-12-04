@@ -19,6 +19,7 @@ import { UserDataType, useUserStore } from "@/src/store/auth.store";
 import { scale } from "react-native-size-matters";
 import { signIn } from "@/lib/auth/auth-client";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
 import { textInputMode } from "@/src/components/ui/text-inputs";
 
@@ -56,7 +57,7 @@ export default function Index() {
         Toast.show({
           type: "error",
           text1: "Error",
-          text2: ctx.error.message,
+          text2: getErrorMessage(ctx.error, "Please try again."),
         });
         setLoading(false);
       },

@@ -16,15 +16,16 @@ import { View } from "react-native";
 import {
   SavingPaymentMethods,
   paymentMethodNeedsReference,
-} from "../../../../../packages/validation/src/equb";
+} from "../../../../../../packages/validation/src/equb";
 import type {
   EqubCollectionCellDetail,
   EqubRoundMemberRow,
-} from "../../../../../packages/contracts/src/equb";
+} from "../../../../../../packages/contracts/src/equb";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
-import { workspacePath } from "./workspace-data";
-import { formatMoney } from "./workspace-shared";
+import { getErrorMessage } from "@/src/utils/error-message";
+import { workspacePath } from "../workspace-data";
+import { formatMoney } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 
@@ -135,6 +136,8 @@ export function CollectionPaymentForm({
     (sum, detail) => sum + Number(detail.outstandingAmount),
     0,
   );
+  const collectionPaymentSettled =
+    details.length > 0 && details.every((detail) => detail.status === "PAID");
   const unpaidPenalties = [
     ...new Map(
       details
@@ -157,15 +160,19 @@ export function CollectionPaymentForm({
           : "Cash",
   }));
   const fields: FieldConfig<PaymentFormValues>[] = [
-    {
-      name: "amount",
-      element: TextInput,
-      props: {
-        label: "Payment amount",
-        mode: textInputMode.OUTLINE,
-        keyboardType: "decimal-pad",
-      },
-    },
+    ...(!collectionPaymentSettled
+      ? [
+          {
+            name: "amount" as const,
+            element: TextInput,
+            props: {
+              label: "Payment amount",
+              mode: textInputMode.OUTLINE,
+              keyboardType: "decimal-pad",
+            },
+          },
+        ]
+      : []),
     {
       name: "paymentMethod",
       element: StaticSelect,
@@ -273,7 +280,7 @@ export function CollectionPaymentForm({
       Toast.show({
         type: "error",
         text1: "Could not record payment",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setSaving(false);
@@ -298,10 +305,13 @@ export function CollectionPaymentForm({
         topElement={
           <View
             style={{
-              gap: 8,
-              backgroundColor: colors.background,
-              padding: 15,
-              borderRadius: 5,
+              gap: 6,
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.outlineVariant,
+              borderWidth: 1,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderRadius: 12,
             }}
           >
             <Text
@@ -309,22 +319,22 @@ export function CollectionPaymentForm({
               style={{
                 color: colors.onSurfaceVariant,
                 fontSize: scale(12),
-                lineHeight: scale(16),
+                lineHeight: scale(17),
               }}
             >
-              Enter the amount received for outstanding round balances. Select
-              any penalties settled with this payment.
+              {collectionPaymentSettled
+                ? "The collection payment is settled. Select any outstanding penalties being paid."
+                : "Enter the amount received for outstanding round balances. Select any penalties settled with this payment."}
             </Text>
             {unpaidPenalties.length ? (
-              <View>
+              <>
                 <Text
                   disableTranslation
                   style={{
-                    color: colors.onSurfaceVariant,
+                    color: colors.onSurface,
                     fontSize: scale(12),
                     lineHeight: scale(16),
-                    fontFamily: "PlusJakartaSansMedium",
-                    fontWeight: "700",
+                    fontFamily: "PlusJakartaSansSemiBold",
                   }}
                 >
                   Outstanding penalties
@@ -353,7 +363,7 @@ export function CollectionPaymentForm({
                     }
                   />
                 ))}
-              </View>
+              </>
             ) : null}
           </View>
         }

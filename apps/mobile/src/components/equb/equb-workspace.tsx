@@ -9,12 +9,16 @@ import {
   HandCoins,
   Landmark,
   LayoutGridCircles,
+  PlusCircle,
   Shuffle,
 } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
-import { Collection } from "./collection";
+import {
+  Collection,
+  type CollectionAddRoundAction,
+} from "./collection/collection";
 import { DrawTab } from "./draw/draw-tab";
 import { RaisedTabButton, RaisedTabPlaceholder } from "./raised-tab-icon";
 import { EqubOverview } from "./overview";
@@ -34,21 +38,24 @@ function EqubWorkspace() {
   const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
   const [activeTab, setActiveTab] = useState("overview");
+  const [collectionAddRoundAction, setCollectionAddRoundAction] =
+    useState<CollectionAddRoundAction | null>(null);
   const tenantId = tenant?.id?.trim();
 
-  const { data, error, isLoading, isFetching, isRefetching, refetch } = useQuery({
-    queryKey: ["equb-workspace", tenantId],
-    queryFn: () => {
-      if (!tenantId) {
-        throw new Error(
-          "Select an Equb organization before loading its workspace.",
-        );
-      }
-      return loadEqubWorkspace(tenantId);
-    },
-    enabled: Boolean(tenantId),
-    retry: false,
-  });
+  const { data, error, isLoading, isFetching, isRefetching, refetch } =
+    useQuery({
+      queryKey: ["equb-workspace", tenantId],
+      queryFn: () => {
+        if (!tenantId) {
+          throw new Error(
+            "Select an Equb organization before loading its workspace.",
+          );
+        }
+        return loadEqubWorkspace(tenantId);
+      },
+      enabled: Boolean(tenantId),
+      retry: false,
+    });
 
   const routes: EqubTab[] = [
     {
@@ -88,10 +95,27 @@ function EqubWorkspace() {
     routes.findIndex((route) => route.key === activeTab),
   );
   const selectedTab = routes[index]?.key ?? "overview";
-  const headerActions = getWorkspaceHeaderActions({
-    selectedTab,
-    color: colors.onPrimary,
-  });
+  const headerActions = [
+    ...getWorkspaceHeaderActions({
+      selectedTab,
+      color: colors.onPrimary,
+    }),
+    ...(selectedTab === "collection" && collectionAddRoundAction
+      ? [
+          {
+            icon: collectionAddRoundAction.loading ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <PlusCircle size={25} color={colors.onPrimary} />
+            ),
+            onPress: collectionAddRoundAction.onPress,
+            animated: false,
+            disabled: collectionAddRoundAction.disabled,
+            accessibilityLabel: "Add round",
+          },
+        ]
+      : []),
+  ];
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -154,6 +178,8 @@ function EqubWorkspace() {
                     workspaceId={data.workspace?.equbWorkspaceId ?? ""}
                     cycle={data.cycle}
                     canRead={data.actions.readSavings}
+                    canRecord={data.actions.manageSavingRecords}
+                    onAddRoundActionChange={setCollectionAddRoundAction}
                   />
                 );
               }
