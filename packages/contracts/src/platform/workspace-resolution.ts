@@ -7,7 +7,16 @@ export type WorkspaceResolutionState =
 export interface WorkspaceResolution {
   state: WorkspaceResolutionState;
   platformAvailable: boolean;
-  tenants: { tenantId: string; name: string; products: ProductCode[]; role: string | null; isAdmin: boolean }[];
+  tenants: {
+    tenantId: string;
+    name: string;
+    products: ProductCode[];
+    role: string | null;
+    isAdmin: boolean;
+    createdAt?: string;
+    /** Count of EQUB cycles in workspaces this user can access. */
+    equbCount?: number;
+  }[];
   workspaces: {
     tenantId: string;
     tenantName: string;

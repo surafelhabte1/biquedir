@@ -54,6 +54,14 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
       const products: ("EDIR" | "EQUB")[] = [];
       if (edir.length) products.push("EDIR");
       if (equb.length) products.push("EQUB");
+      const equbCount = equb.length
+        ? await tx.equbCycle.count({
+            where: {
+              tenantId: access.tenantId,
+              equbWorkspaceId: { in: equb.map((workspace) => workspace.workspaceId) },
+            },
+          })
+        : 0;
       const workspaces: WorkspaceResolution["workspaces"] = [
         ...edir.map(workspace => ({
           tenantId: access.tenantId,
@@ -86,13 +94,13 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
         // Explain the lockout instead of a bare "no access" when the user's EDIR lapsed.
         const lapsedEdirSubscription = memberships.some(({ edirWorkspaceRef }) => isSubscriptionLapsed(edirWorkspaceRef));
         return inactiveEdirMembership || lapsedEdirSubscription
-          ? { access, products, workspaces: [], inactiveEdirMembership: !!inactiveEdirMembership, lapsedEdirSubscription }
+          ? { access, products, workspaces: [], equbCount: 0, inactiveEdirMembership: !!inactiveEdirMembership, lapsedEdirSubscription }
           : undefined;
       }
       // Recheck lifecycle before returning; discovery never grants durable authority.
       const active = await tx.platformTenant.findFirst({
         where: { tenantId: access.tenantId, lifecycleStatus: "ACTIVE" }, select: { tenantId: true } });
-      return active ? { access, products, workspaces } : undefined;
+      return active ? { access, products, workspaces, equbCount } : undefined;
     });
   }));
 
@@ -113,12 +121,22 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
       }
     }
     const existing = tenants.find(tenant => tenant.tenantId === access.tenantId);
-    if (existing) existing.products = [...new Set([...existing.products, ...products])];
+    if (existing) {
+      existing.products = [...new Set([...existing.products, ...products])];
+      existing.equbCount = Math.max(existing.equbCount ?? 0, checked.equbCount ?? 0);
+    }
     else {
       const codes = rolesByTenant.get(access.tenantId) ?? [];
       const adminCode = codes.find(code => ADMIN_ROLE_CODES.has(code));
-      tenants.push({ tenantId: access.tenantId, name: access.tenantRef.name, products,
-        role: adminCode ?? codes[0] ?? null, isAdmin: Boolean(adminCode) });
+      tenants.push({
+        tenantId: access.tenantId,
+        name: access.tenantRef.name,
+        products,
+        role: adminCode ?? codes[0] ?? null,
+        isAdmin: Boolean(adminCode),
+        createdAt: access.tenantRef.createdAt.toISOString(),
+        equbCount: checked.equbCount ?? 0,
+      });
     }
   }
   const platformAvailable = await hasPlatformEntryAuthority(user.userId, now);

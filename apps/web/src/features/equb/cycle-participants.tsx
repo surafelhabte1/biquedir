@@ -304,6 +304,12 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   }
 
   const enabledOfficerRoles = (cycle.snapshot?.rules?.officerRoles ?? ["CHAIRPERSON", "SECRETARY", "COLLECTOR"]).map(r => String(r).toUpperCase());
+  const officerRoleOption = (code: "CHAIRPERSON" | "SECRETARY" | "COLLECTOR", label: "Chairperson" | "Secretary" | "Collector") => {
+    const holder = [...new Set(roster?.officerAssignments?.filter((assignment) => assignment.roleCode === code).map((assignment) => assignment.personName) ?? [])][0];
+    return <option key={code} value={label} disabled={Boolean(holder)}>
+      {t(label)}{holder ? ` — ${t("Already assigned to {name}", { name: holder })}` : ""}
+    </option>;
+  };
   const hasEnrollPermission = actions.includes("EQUB_PARTICIPATION_CREATE") && (actions.includes("PERSON_READ") || actions.includes("PERSON_CREATE"));
   const isCycleFinished = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(cycle.lifecycleStatus);
   const canAddMember = hasEnrollPermission && !isCycleFinished;
@@ -558,7 +564,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             <input type="hidden" name="identityValue" value={idPhoto ?? ""} />
           </div>
         </> : <input type="hidden" name="phone" value={resolved.phone} />}
-        <Field id="register-role" label={t("Role")} hint={t("Tenant role assigned to this member")}><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">{t("Member")}</option>{enabledOfficerRoles.includes("COLLECTOR") && <option value="Collector">{t("Collector")}</option>}{enabledOfficerRoles.includes("SECRETARY") && <option value="Secretary">{t("Secretary")}</option>}{enabledOfficerRoles.includes("CHAIRPERSON") && <option value="Chairperson">{t("Chairperson")}</option>}</Select></Field>
+        <Field id="register-role" label={t("Role")} hint={t("Tenant role assigned to this member")}><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">{t("Member")}</option>{enabledOfficerRoles.includes("COLLECTOR") && officerRoleOption("COLLECTOR", "Collector")}{enabledOfficerRoles.includes("SECRETARY") && officerRoleOption("SECRETARY", "Secretary")}{enabledOfficerRoles.includes("CHAIRPERSON") && officerRoleOption("CHAIRPERSON", "Chairperson")}</Select></Field>
         <Field required id="register-saving" label={t("Saving amount")} hint={t("One full saving takes one position.")}>
           <Select name="saving" value={savingChoiceOf(positionCount, hasCoMember)} onChange={e => chooseSaving(e.target.value)} disabled={pending}>
             {savingOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}

@@ -1699,7 +1699,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                                       "{filled} filled · {available} available",
                                       {
                                         filled: cycle.activePositions,
-                                        available: positionsAvailable,
+                                        available: positionsAvailable ?? 0,
                                       },
                                     )}
                               </dd>
