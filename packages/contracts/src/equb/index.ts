@@ -382,6 +382,8 @@ export interface EqubParticipantPage {
   totalItems: number;
   page: number;
   pageSize: number;
+  /** Current tenant-wide office holders, independent of the paginated participant list. */
+  officerAssignments?: Array<{ roleCode: "CHAIRPERSON" | "SECRETARY" | "COLLECTOR"; personName: string }>;
   /** True from the second-last round on: the Participants page shows the continue checkboxes. */
   selectionWindowOpen?: boolean;
 }

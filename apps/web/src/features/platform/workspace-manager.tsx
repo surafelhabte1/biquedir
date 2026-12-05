@@ -644,7 +644,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                           <div><dt>{t("Saving per person")}</dt><dd>{cycle.contributionAmount ? moneyEtb(cycle.contributionAmount) : "—"}</dd></div>
                           <div><dt>{t("Positions")}</dt><dd>{cycle.maximumPositions === null
                             ? t("{count} assigned", { count: cycle.activePositions })
-                            : t("{filled} filled · {available} available", { filled: cycle.activePositions, available: positionsAvailable })}</dd></div>
+                            : t("{filled} filled · {available} available", { filled: cycle.activePositions, available: positionsAvailable ?? 0 })}</dd></div>
                           <div><dt>{t("Members")}</dt><dd>{cycle.participantCount}</dd></div>
                           <div><dt>{t("Rounds created")}</dt><dd>{cycle.collectionRoundsTotal}{cycle.maximumPositions !== null ? ` / ${cycle.maximumPositions}` : ""}</dd></div>
                           <div><dt>{t("Chairperson")}</dt><dd>{cycle.chairpersonName ?? t("Not assigned")}<span className="platform-equb-contact">{cycle.chairpersonPhone ?? t("Not provided")}</span></dd></div>

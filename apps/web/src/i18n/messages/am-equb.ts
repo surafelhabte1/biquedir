@@ -4,6 +4,7 @@
 - Keep {placeholders} exactly as they are in the English key.
  */
 export const amEqub: Readonly<Record<string, string>> = {
+  "Already assigned to {name}": "ለ{name} ተመድቧል",
   // Common
   "Actions": "ተግባራት",
   "All": "ሁሉም",

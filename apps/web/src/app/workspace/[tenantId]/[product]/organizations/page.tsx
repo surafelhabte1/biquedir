@@ -34,7 +34,6 @@ export default async function OrganizationsPage({
       audience={ctx.value.audience}
       tenantRole={ctx.value.role}
       membershipRole={ctx.value.membershipRole}
-      pageTitle="Switch organization"
     >
       <OrganizationSwitchList
         resolution={resolution.value}

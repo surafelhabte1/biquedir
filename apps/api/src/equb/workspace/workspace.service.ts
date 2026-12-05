@@ -1621,11 +1621,39 @@ export class EqubWorkspaceService {
         }
         const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
         const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined, page.search, page.status, page.payoutStatus, page.pageSize, (page.page - 1) * page.pageSize);
+        const officerAssignments = await tx.$queryRaw<Array<{
+          roleCode: "CHAIRPERSON" | "SECRETARY" | "COLLECTOR";
+          personName: string;
+        }>>`
+          SELECT r.role_code AS "roleCode",
+            CASE WHEN ${canReadPerson} THEN
+              COALESCE(NULLIF(concat_ws(' ',
+                NULLIF(btrim(u.given_name), ''),
+                NULLIF(btrim(u.father_name), ''),
+                NULLIF(btrim(u.grandfather_name), '')
+              ), ''), 'Member')
+            ELSE 'another member' END AS "personName"
+          FROM platform.role_assignment ra
+          JOIN platform.role r ON r.role_id = ra.role_id
+          JOIN platform.user_account u ON u.user_id = ra.user_id
+          JOIN platform.tenant_access ta
+            ON ta.tenant_access_id = ra.tenant_access_id
+            AND ta.tenant_id = ra.tenant_id
+          WHERE ra.tenant_id = ${tenant}::uuid
+            AND r.role_code = ANY(${[...OFFICER_ROLES]}::text[])
+            AND r.status = 'ACTIVE'
+            AND ta.access_status = 'ACTIVE'
+            AND ta.effective_to IS NULL
+            AND ra.effective_from <= NOW()
+            AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+          ORDER BY r.role_code, u.given_name, u.father_name, u.grandfather_name
+        `;
         return {
           items: rows.map(r => this.mapParticipantRow(r)),
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
+          officerAssignments,
           // True from the second-last round on: the Participants page then shows the
           // "continue to next cycle" checkboxes.
           selectionWindowOpen: await this.continueSelectionOpen(tx, tenant, cycleId),

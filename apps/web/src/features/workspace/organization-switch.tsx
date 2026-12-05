@@ -1,11 +1,12 @@
+"use client";
+
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution.ts";
 import type { ProductCode } from "../../../../../packages/contracts/src/platform/product.ts";
 import { SectionCard } from "../../components/ui";
+import { formatDate } from "../../components/ui/format";
+import { useT } from "../../i18n/client";
 import { productPath, tenantsForProduct } from "../../lib/workspace";
 
-// Lists the OTHER organizations the user has WITHIN the current workspace/product, as a normal page
-// inside the workspace shell (sidebar + header preserved). Switching the product (EDIR ↔ EQUB) is a
-// separate control in the nav bar; this only moves between organizations of the same product.
 export function OrganizationSwitchList({
   resolution,
   currentTenantId,
@@ -15,25 +16,36 @@ export function OrganizationSwitchList({
   currentTenantId: string;
   currentProduct: ProductCode;
 }) {
+  const t = useT();
   const orgs = tenantsForProduct(resolution, currentProduct);
 
   return (
-    <SectionCard title="Switch organization" description={`Choose which ${currentProduct} organization to work in.`}>
-      <nav aria-label="Organizations" className="workspace-choices">
-        {orgs.map((org) => {
-          const current = org.tenantId === currentTenantId;
-          return (
-            <a
-              className="destination-link"
-              key={org.tenantId}
-              href={productPath(org.tenantId, currentProduct)}
-              aria-current={current ? "page" : undefined}
-            >
-              <span>{org.name}{current ? " · current" : ""}</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          );
-        })}
+    <SectionCard>
+      <nav aria-label={t("Organizations")}>
+        <ul className="card-grid">
+          {orgs.map((org) => {
+            const current = org.tenantId === currentTenantId;
+            return (
+              <li key={org.tenantId}>
+                <a
+                  className="entity-card"
+                  href={productPath(org.tenantId, currentProduct)}
+                  aria-current={current ? "page" : undefined}
+                >
+                  <span className="entity-card-titles">
+                    <strong className="entity-card-name">{org.name}</strong>
+                    <span className="entity-card-sub">{t("Created")} · {org.createdAt ? formatDate(org.createdAt, t.locale) : "—"}</span>
+                    {currentProduct === "EQUB" && <span className="entity-card-sub">{t("{count} EQUBs", { count: org.equbCount ?? 0 })}</span>}
+                  </span>
+                  <span className="entity-card-foot">
+                    <span className="entity-card-open">{current ? t("Current organization") : t("Open organization")}</span>
+                    <span className="entity-card-arrow" aria-hidden="true">→</span>
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
     </SectionCard>
   );
