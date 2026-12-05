@@ -1,0 +1,174 @@
+{
+  "common": {
+    "password": "የይለፍ ቃል",
+    "enterPhoneNumber": "ስልክ ቁጥር ያስገቡ"
+  },
+  "language": {
+    "title": "ቋንቋ ይምረጡ",
+    "open": "ቋንቋ ቀይር",
+    "close": "የቋንቋ መምረጫውን ዝጋ",
+    "cancel": "ይቅር",
+    "error": {
+      "title": "ቋንቋውን መቀየር አልተቻለም",
+      "description": "እባክዎ እንደገና ይሞክሩ።"
+    }
+  },
+  "onboarding": {
+    "skip": "ዝለል",
+    "next": "ቀጣይ",
+    "getStarted": "ጀምር",
+    "slides": {
+      "organizations": {
+        "title": "ድርጅቶችዎን በአንድ ቦታ",
+        "description": "ድርጅት ይምረጡና የሚገኙትን የBIQUEDIR ምርቶች ይጠቀሙ።"
+      },
+      "edir": {
+        "title": "የእድር አባልነቶችን ያስተዳድሩ",
+        "description": "የአባላትን ዝርዝር፣ የአባልነት ሁኔታና የድርጅት መዝገቦችን በሥርዓት ያስቀምጡ።"
+      },
+      "equb": {
+        "title": "የእቁብ እንቅስቃሴን ያስተባብሩ",
+        "description": "መዋጮዎችን፣ የጊዜ ሰሌዳዎችንና መዝገቦችን ለማስተዳደር ከቡድንዎ ጋር ይስሩ።"
+      }
+    }
+  },
+  "auth": {
+    "footer": "የድርጅት አስተዳደር በBIQUEDIR",
+    "login": {
+      "eyebrow": "እንኳን ተመለሱ",
+      "title": "ወደ BIQUEDIR ይግቡ",
+      "description": "ለመቀጠል ኢሜይልዎንና የይለፍ ቃልዎን ያስገቡ።",
+      "emailOrUsername": "የኢሜይል አድራሻ ወይም የተጠቃሚ ስም",
+      "password": "የይለፍ ቃል",
+      "setUpPassword": "በOTP የይለፍ ቃልዎን ያዘጋጁ",
+      "signingIn": "በመግባት ላይ...",
+      "signIn": "ግባ",
+      "error": {
+        "title": "ስህተት",
+        "tryAgain": "እባክዎ እንደገና ይሞክሩ።"
+      }
+    },
+    "forgotPassword": {
+      "eyebrow": {
+        "phone": "የስልክ ማረጋገጫ",
+        "otp": "ስልክዎን ያረጋግጡ",
+        "password": "የይለፍ ቃል ይፍጠሩ"
+      },
+      "title": "የይለፍ ቃልዎን ያዘጋጁ",
+      "description": {
+        "phone": "በድርጅትዎ አስተዳዳሪ የተመዘገበውን ስልክ ቁጥር ያስገቡ።",
+        "otp": "ወደ {{phone}} የተላከውን ባለስድስት አሃዝ ኮድ ያስገቡ።",
+        "password": "ቢያንስ 8 ቁምፊ ያለው፣ አቢይ ፊደል፣ ቁጥርና ልዩ ምልክት የያዘ የይለፍ ቃል ይምረጡ።"
+      },
+      "phone": "የተመዘገበ ስልክ ቁጥር",
+      "phonePlaceholder": "09XXXXXXXX ወይም +2519XXXXXXXX",
+      "sendOtp": "OTP ላክ",
+      "sendingOtp": "OTP በመላክ ላይ...",
+      "otp": "የአንድ ጊዜ የይለፍ ቃል",
+      "otpPlaceholder": "ባለ 6 አሃዝ ኮድ ያስገቡ",
+      "verifyPhone": "ስልክ አረጋግጥ",
+      "verifying": "በማረጋገጥ ላይ...",
+      "changePhone": "ስልክ ቁጥር ቀይር",
+      "createPassword": "የይለፍ ቃል ፍጠር",
+      "confirmPassword": "የይለፍ ቃል ያረጋግጡ",
+      "savePassword": "የይለፍ ቃል አስቀምጥ",
+      "savingPassword": "የይለፍ ቃል በማስቀመጥ ላይ...",
+      "backToSignIn": "ወደ መግቢያ ተመለስ",
+      "error": {
+        "title": "የይለፍ ቃልዎን ማዘጋጀት አልተቻለም",
+        "requestAgain": "እባክዎ አዲስ OTP ለመጠየቅ ይሞክሩ።",
+        "verifyAgain": "OTPውን ያረጋግጡና እንደገና ይሞክሩ።",
+        "saveAgain": "እባክዎ የይለፍ ቃልዎን እንደገና ለማስቀመጥ ይሞክሩ።",
+        "requestFailed": "ጥያቄው አልተሳካም ({{status}})።"
+      },
+      "success": {
+        "title": "የይለፍ ቃል ተቀምጧል",
+        "description": "አሁን በስልክ ቁጥርዎ መግባት ይችላሉ።"
+      },
+      "validation": {
+        "phone": "ትክክለኛ የተመዘገበ ስልክ ቁጥር ያስገቡ።",
+        "otp": "ባለ ስድስት አሃዝ OTP ያስገቡ።",
+        "phoneVerification": "የስልክ ማረጋገጫው አልተጠናቀቀም። አዲስ OTP ይጠይቁ።",
+        "passwordMismatch": "የይለፍ ቃሎቹ አይዛመዱም።",
+        "password": "የይለፍ ቃልዎን ይመርምሩና እንደገና ይሞክሩ።",
+        "passwordMin": "የይለፍ ቃሉ ቢያንስ 8 ቁምፊ መሆን አለበት።",
+        "passwordMax": "የይለፍ ቃሉ ከ128 ቁምፊ መብለጥ የለበትም።",
+        "passwordUppercase": "የይለፍ ቃሉ አቢይ ፊደል ሊይዝ ይገባል።",
+        "passwordNumber": "የይለፍ ቃሉ ቁጥር ሊይዝ ይገባል።",
+        "passwordSpecial": "የይለፍ ቃሉ ልዩ ምልክት ሊይዝ ይገባል።"
+      }
+    },
+    "resetPassword": {
+      "eyebrow": "የመለያ መልሶ ማግኛ",
+      "title": "አዲስ የይለፍ ቃል ያዘጋጁ",
+      "description": "ለBIQUEDIR መለያዎ አዲስ የይለፍ ቃል ይምረጡ።",
+      "invalidLink": "ይህ የዳግም ማስጀመሪያ ሊንክ ትክክል አይደለም ወይም ጊዜው አልፎበታል። አዲስ ይጠይቁ።",
+      "newPassword": "አዲስ የይለፍ ቃል",
+      "confirmPassword": "የይለፍ ቃል ያረጋግጡ",
+      "resetting": "በማስጀመር ላይ...",
+      "reset": "የይለፍ ቃል ዳግም አስጀምር",
+      "backToSignIn": "ወደ መግቢያ ተመለስ",
+      "error": {
+        "title": "ስህተት",
+        "description": "የይለፍ ቃሉን ዳግም ማስጀመር አልተቻለም።"
+      },
+      "success": {
+        "title": "የይለፍ ቃሉ ዳግም ተጀምሯል",
+        "description": "አሁን በአዲሱ የይለፍ ቃልዎ መግባት ይችላሉ።"
+      }
+    }
+  },
+  "validation": {
+    "required": "ይህ መስክ ያስፈልጋል።",
+    "passwordMin": "ቢያንስ 5 ቁምፊ መሆን አለበት።",
+    "passwordComplexity": "አቢይ ፊደል፣ ቁጥርና ልዩ ምልክት ሊይዝ ይገባል።",
+    "newPasswordMin": "ቢያንስ 8 ቁምፊ መሆን አለበት።",
+    "passwordMismatch": "የይለፍ ቃሎቹ አይዛመዱም"
+  },
+  "more": {
+    "language": {
+      "title": "ቋንቋ",
+      "current": "በመተግበሪያው ውስጥ የሚጠቀሙትን ቋንቋ ይምረጡ።"
+    },
+    "members": {
+      "title": "አባላት",
+      "description": "የድርጅትዎን አባላት ይመልከቱና ያስተዳድሩ።"
+    },
+    "amountSettings": {
+      "title": "የመጠን ቅንብሮች",
+      "description": "የመዋጮ፣ ግዴታ፣ ድጋፍና ቅጣት መጠኖችን ያዘጋጁ።"
+    },
+    "bylaw": {
+      "title": "ደንብ",
+      "description": "የድርጅትዎን ደንቦች ይመልከቱና ያስተዳድሩ።"
+    },
+    "meetings": {
+      "title": "ስብሰባዎችና ውሳኔዎች",
+      "description": "ስብሰባዎችንና የተመዘገቡ የአስተዳደር ውሳኔዎችን ይመልከቱ።"
+    },
+    "auditLog": {
+      "title": "የክትትል መዝገብ",
+      "description": "በድርጅትዎ ያሉ አስፈላጊ እንቅስቃሴዎችን ይመልከቱ።"
+    },
+    "registration": {
+      "title": "የምዝገባ ውቅር",
+      "description": "በአሁኑ ጊዜ የሚሰሩትን የምዝገባ ቅንብሮች ይመልከቱ።",
+      "initialMembershipStatus": "የመጀመሪያ የአባልነት ሁኔታ",
+      "active": "ንቁ",
+      "memberNumbering": "የአባል ቁጥር አሰጣጥ",
+      "systemAssignedSequential": "በስርዓት በተከታታይ የሚሰጥ",
+      "manual": "በእጅ",
+      "settingsVersion": "የቅንብር ስሪት",
+      "effectiveFrom": "የሚጀምርበት ቀን",
+      "unavailable": "የሚሰሩ የምዝገባ ቅንብሮች አይገኙም።"
+    }
+  },
+  "tabs": {
+    "overview": "አጠቃላይ እይታ",
+    "contribution": "መዋጮ",
+    "events": "ዝግጅቶች",
+    "eventsAndSupport": "ዝግጅቶችና ድጋፍ",
+    "finance": "ፋይናንስ",
+    "more": "ተጨማሪ"
+  }
+}

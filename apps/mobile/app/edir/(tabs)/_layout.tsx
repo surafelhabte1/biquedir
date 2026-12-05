@@ -8,9 +8,11 @@ import {
 } from "lucide-react-native";
 import { StyleSheet } from "react-native";
 import { useTheme } from "react-native-paper";
+import { useTranslation } from "react-i18next";
 
 export default function EdirTabsLayout() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <Tabs
@@ -40,7 +42,7 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Overview",
+          title: t("tabs.overview"),
           tabBarIcon: ({ color, size }) => (
             <LayoutGridCircles color={color} size={size} />
           ),
@@ -49,7 +51,7 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="contribution"
         options={{
-          title: "Contribution",
+          title: t("tabs.contribution"),
           tabBarIcon: ({ color, size }) => (
             <HandCoins color={color} size={size} />
           ),
@@ -58,8 +60,8 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="events-support"
         options={{
-          title: "Events",
-          tabBarAccessibilityLabel: "Events and support",
+          title: t("tabs.events"),
+          tabBarAccessibilityLabel: t("tabs.eventsAndSupport"),
           tabBarIcon: ({ color, size }) => (
             <HeartHandshake color={color} size={size} />
           ),
@@ -68,7 +70,7 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="income-expense"
         options={{
-          title: "Finance",
+          title: t("tabs.finance"),
           tabBarAccessibilityLabel: "Income and expense",
           tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} />,
         }}
@@ -76,7 +78,7 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="more"
         options={{
-          title: "More",
+          title: t("tabs.more"),
           tabBarIcon: ({ color, size }) => (
             <Ellipsis color={color} size={size} />
           ),

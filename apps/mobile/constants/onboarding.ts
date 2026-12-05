@@ -11,23 +11,20 @@ export type OnboardingSlide = {
 export const onboardingSlides: OnboardingSlide[] = [
   {
     id: "1",
-    title: "Your organizations, in one place",
-    description:
-      "Choose an organization and access the BIQUEDIR products available to you.",
+    title: "onboarding.slides.organizations.title",
+    description: "onboarding.slides.organizations.description",
     Icon: Building2,
   },
   {
     id: "2",
-    title: "Manage EDIR memberships",
-    description:
-      "Keep member details, membership status, and organization records organized.",
+    title: "onboarding.slides.edir.title",
+    description: "onboarding.slides.edir.description",
     Icon: UsersRound,
   },
   {
     id: "3",
-    title: "Coordinate EQUB activity",
-    description:
-      "Work with your team to manage contributions, schedules, and records.",
+    title: "onboarding.slides.equb.title",
+    description: "onboarding.slides.equb.description",
     Icon: WalletCards,
   },
 ];

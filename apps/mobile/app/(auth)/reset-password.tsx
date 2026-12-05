@@ -43,23 +43,26 @@ export default function Index() {
       if (error) {
         Toast.show({
           type: "error",
-          text1: "Error",
-          text2: getErrorMessage(error, "Could not reset password."),
+          text1: "auth.resetPassword.error.title",
+          text2: getErrorMessage(
+            error,
+            "auth.resetPassword.error.description",
+          ),
         });
         return;
       }
 
       Toast.show({
         type: "success",
-        text1: "Password reset",
-        text2: "You can now sign in with your new password.",
+        text1: "auth.resetPassword.success.title",
+        text2: "auth.resetPassword.success.description",
       });
       router.replace("/(auth)/login");
     } catch (e: unknown) {
       Toast.show({
         type: "error",
-        text1: "Error",
-        text2: getErrorMessage(e, "Could not reset password."),
+        text1: "auth.resetPassword.error.title",
+        text2: getErrorMessage(e, "auth.resetPassword.error.description"),
       });
     } finally {
       setLoading(false);
@@ -68,9 +71,9 @@ export default function Index() {
 
   return (
     <AuthScreen
-      eyebrow="ACCOUNT RECOVERY"
-      title="Set a new password"
-      description="Choose a new password for your BIQUEDIR account."
+      eyebrow="auth.resetPassword.eyebrow"
+      title="auth.resetPassword.title"
+      description="auth.resetPassword.description"
     >
       {!token && (
         <View
@@ -94,8 +97,7 @@ export default function Index() {
               color: colors.onErrorContainer,
             }}
           >
-            This reset link is invalid or has expired. Please request a new
-            one.
+            auth.resetPassword.invalidLink
           </Text>
         </View>
       )}
@@ -111,7 +113,7 @@ export default function Index() {
             error={!!errors.password}
             errorMessage={errors?.password?.message}
             style={{ marginTop: 0, marginBottom: 16 }}
-            label="New password"
+            label="auth.resetPassword.newPassword"
             mode={textInputMode.OUTLINE}
             outlineStyle={{
               borderRadius: 7,
@@ -132,7 +134,7 @@ export default function Index() {
             error={!!errors.confirmPassword}
             errorMessage={errors?.confirmPassword?.message}
             style={{ marginBottom: 0, marginTop: 0 }}
-            label="Confirm password"
+            label="auth.resetPassword.confirmPassword"
             mode={textInputMode.OUTLINE}
             outlineStyle={{
               borderRadius: 7,
@@ -143,7 +145,9 @@ export default function Index() {
       />
 
       <Button
-        title={loading ? "Resetting..." : "Reset password"}
+        title={
+          loading ? "auth.resetPassword.resetting" : "auth.resetPassword.reset"
+        }
         onPress={handleSubmit(handleResetPassword)}
         loading={loading}
         disabled={!token}
@@ -179,7 +183,7 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            Back to sign in
+            auth.resetPassword.backToSignIn
           </Text>
         </TouchableOpacity>
       </View>

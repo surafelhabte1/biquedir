@@ -5,18 +5,15 @@ export const loginSchema = z.object({
   // Accepts either an email or a username - see looksLikeEmail in
   // app/(auth)/login.tsx, which picks signIn.email vs signIn.username based
   // on this same value, so it can't be constrained to email format here.
-  emailOrUsername: z.string().nonempty({ message: "required" }),
+  emailOrUsername: z.string().nonempty({ message: "validation.required" }),
 
   password: z
     .string()
-    .nonempty({ message: "required" })
-    .min(8, { message: "It must be at least 5 characters." })
+    .nonempty({ message: "validation.required" })
+    .min(8, { message: "validation.passwordMin" })
     .regex(
       /^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]{8,}$/,
-      {
-        message:
-          "It must contain a capital letter, number & special character.",
-      },
+      { message: "validation.passwordComplexity" },
     ),
   rememberMe: z.boolean().optional(),
 });
@@ -35,19 +32,16 @@ export const setNewPasswordSchema = z
   .object({
     password: z
       .string()
-      .nonempty({ message: "required" })
-      .min(8, { message: "It must be at least 8 characters." })
+      .nonempty({ message: "validation.required" })
+      .min(8, { message: "validation.newPasswordMin" })
       .regex(
         /^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]{8,}$/,
-        {
-          message:
-            "It must contain a capital letter, number & special character.",
-        },
+        { message: "validation.passwordComplexity" },
       ),
-    confirmPassword: z.string().nonempty({ message: "required" }),
+    confirmPassword: z.string().nonempty({ message: "validation.required" }),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords do not match",
+    message: "validation.passwordMismatch",
     path: ["confirmPassword"],
   });
 
@@ -68,11 +62,11 @@ export type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 
 const credentialSetupPasswordSchema = z
   .string()
-  .min(8, "Password must be at least 8 characters.")
-  .max(128, "Password must be no more than 128 characters.")
-  .regex(/[A-Z]/, "Password must include an uppercase letter.")
-  .regex(/[0-9]/, "Password must include a number.")
-  .regex(/[^A-Za-z0-9\s]/, "Password must include a special character.");
+  .min(8, "auth.forgotPassword.validation.passwordMin")
+  .max(128, "auth.forgotPassword.validation.passwordMax")
+  .regex(/[A-Z]/, "auth.forgotPassword.validation.passwordUppercase")
+  .regex(/[0-9]/, "auth.forgotPassword.validation.passwordNumber")
+  .regex(/[^A-Za-z0-9\s]/, "auth.forgotPassword.validation.passwordSpecial");
 
 export const credentialOtpRequestSchema = z.strictObject({
   phone: EthiopianPhoneSchema,

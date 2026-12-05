@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { scale } from "react-native-size-matters";
 import type { Workspace } from "../../../../../../packages/contracts/src/edir";
 import { formatDate } from "./format";
+import { useTranslation } from "react-i18next";
 
 export function RegistrationSettingsDetails({
   workspace,
@@ -12,24 +13,34 @@ export function RegistrationSettingsDetails({
   workspace: Workspace;
 }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   return workspace.rule ? (
     <View className="gap-2">
-      <InfoRow label="Initial membership status" value="Active" />
       <InfoRow
-        label="Member numbering"
+        label={t("more.registration.initialMembershipStatus")}
+        value={t("more.registration.active")}
+      />
+      <InfoRow
+        label={t("more.registration.memberNumbering")}
         value={
           workspace.rule.payload.membership.memberNumberAssignment ===
           "SYSTEM_SEQUENTIAL"
-            ? "System-assigned, sequential"
-            : "Manual"
+            ? t("more.registration.systemAssignedSequential")
+            : t("more.registration.manual")
         }
       />
-      <InfoRow label="Settings version" value={String(workspace.rule.version)} />
-      <InfoRow label="Effective from" value={formatDate(workspace.rule.effectiveFrom)} />
+      <InfoRow
+        label={t("more.registration.settingsVersion")}
+        value={String(workspace.rule.version)}
+      />
+      <InfoRow
+        label={t("more.registration.effectiveFrom")}
+        value={formatDate(workspace.rule.effectiveFrom)}
+      />
     </View>
   ) : (
-    <Text disableTranslation style={{ color: colors.error, fontSize: scale(12) }}>
-      Effective registration settings are unavailable.
+    <Text style={{ color: colors.error, fontSize: scale(12) }}>
+      more.registration.unavailable
     </Text>
   );
 }

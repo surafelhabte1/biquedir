@@ -24,6 +24,7 @@ import { DatePickerModal } from "react-native-paper-dates";
 import { scale } from "react-native-size-matters";
 import { Text } from "./text";
 import { CalendarDays, Eye, EyeOff } from "lucide-react-native";
+import { resolveTranslationKey } from "@/i18n/translationUtil";
 
 export enum textInputMode {
   FLAT = "flat",
@@ -173,6 +174,21 @@ export const TextInput = (props: TextInputPropsType) => {
     <>
       <MainTextInput
         {...result}
+        label={
+          result.label
+            ? t(resolveTranslationKey(result.label).toString()).toString()
+            : undefined
+        }
+        placeholder={
+          result.placeholder
+            ? t(resolveTranslationKey(result.placeholder).toString()).toString()
+            : undefined
+        }
+        accessibilityLabel={
+          result.accessibilityLabel
+            ? t(resolveTranslationKey(result.accessibilityLabel).toString()).toString()
+            : undefined
+        }
         render={
           props.bottomSheetInput
             ? (inputProps) => <BottomSheetTextInput {...inputProps} />
@@ -202,7 +218,7 @@ export const PhoneNumberInput = (
 
   const result: TextInputPropsType = TextInputProps({
     ...props,
-    placeholder: t("Enter phone number").toString(),
+    placeholder: "common.enterPhoneNumber",
 
     keyboardType: "phone-pad",
     style: {
@@ -216,6 +232,16 @@ export const PhoneNumberInput = (
     <>
       <MainTextInput
         {...result}
+        label={
+          result.label
+            ? t(resolveTranslationKey(result.label).toString()).toString()
+            : undefined
+        }
+        placeholder={
+          result.placeholder
+            ? t(resolveTranslationKey(result.placeholder).toString()).toString()
+            : undefined
+        }
         left={<MainTextInput.Affix text="🇪🇹 +251" />}
         onChangeText={(text: string) => {
           const rawValue = localPhoneNumber(text);
@@ -255,7 +281,7 @@ export const PasswordInput = (
 
   const result: TextInputPropsType = TextInputProps({
     ...props,
-    placeholder: t(props?.placeholder ?? "Password").toString(),
+    placeholder: props?.placeholder ?? "common.password",
     right: () => (
       <TouchableOpacity
         onPress={() => {
@@ -287,6 +313,16 @@ export const PasswordInput = (
     <>
       <MainTextInput
         {...result}
+        label={
+          result.label
+            ? t(resolveTranslationKey(result.label).toString()).toString()
+            : undefined
+        }
+        placeholder={
+          result.placeholder
+            ? t(resolveTranslationKey(result.placeholder).toString()).toString()
+            : undefined
+        }
         onChangeText={(text: string) => {
           // const newValue = text.replace(/\D/g, "");
           setInputValue(text);

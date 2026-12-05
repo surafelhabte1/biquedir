@@ -1,4 +1,6 @@
 import { showMessage } from "react-native-flash-message";
+import i18n from "@/i18n";
+import { resolveTranslationKey } from "@/i18n/translationUtil";
 
 type ToastType = "success" | "error" | "info";
 
@@ -17,8 +19,12 @@ const Toast = {
     text2?: string;
   }) => {
     showMessage({
-      message: text1 ?? "",
-      description: text2,
+      message: text1
+        ? i18n.t(resolveTranslationKey(text1).toString()).toString()
+        : "",
+      description: text2
+        ? i18n.t(resolveTranslationKey(text2).toString()).toString()
+        : undefined,
       type: type === "error" ? "danger" : type,
     });
   },

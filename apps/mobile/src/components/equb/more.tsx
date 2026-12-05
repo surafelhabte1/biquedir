@@ -6,6 +6,7 @@ import {
   BookOpen,
   ClipboardCheck,
   ClipboardList,
+  Globe,
   History,
   Settings,
   UserGroup,
@@ -15,6 +16,7 @@ import {
 import { ScrollView, StyleSheet, View } from "react-native";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
+import { LanguageSwitcher } from "@/src/components/common/language-switcher";
 
 const items: {
   title: string;
@@ -73,6 +75,29 @@ export function More() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <View
+        style={[
+          styles.item,
+          { backgroundColor: colors.surface, borderColor: colors.outline },
+        ]}
+      >
+        <View
+          style={[styles.icon, { backgroundColor: colors.secondaryContainer }]}
+        >
+          <Globe size={20} color={colors.primary} />
+        </View>
+        <View style={styles.copy}>
+          <Text style={[styles.title, { color: colors.onSurface }]}>
+            more.language.title
+          </Text>
+          <Text
+            style={[styles.description, { color: colors.onSurfaceVariant }]}
+          >
+            more.language.current
+          </Text>
+        </View>
+        <LanguageSwitcher />
+      </View>
       {items.map(({ title, description, icon: Icon, path }) => (
         <TouchableOpacity
           key={title}

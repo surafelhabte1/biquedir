@@ -9,6 +9,8 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { useEffect, useState } from "react";
+import { initializeLanguage } from "@/i18n";
 import { Index as BottomSheet } from "@/src/components/common/bottom-sheet";
 import { queryClient } from "@/src/store/query/query-client";
 require("@/global.css");
@@ -260,6 +262,17 @@ const PositionedFlashMessage = () => {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const savedTheme = useUtilStore.getState().data.theme;
+  const [languageReady, setLanguageReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void initializeLanguage().then(() => {
+      if (active) setLanguageReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [fontsLoaded] = useFonts({
     PlusJakartaSans: require("../assets/fonts/PlusJakartaSans-Regular.ttf"),
@@ -272,7 +285,7 @@ export default function RootLayout() {
     GeistMonoBold: require("../assets/fonts/GeistMono-Bold.ttf"),
   });
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded || !languageReady) {
     return null;
   }
 

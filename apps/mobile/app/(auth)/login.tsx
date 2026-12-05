@@ -22,12 +22,14 @@ import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
 import { textInputMode } from "@/src/components/ui/text-inputs";
+import { useTranslation } from "react-i18next";
 
 // Crude check mirroring apps/web's login page: contains "@" and at least
 // one "." after it -> treat as an email, otherwise treat it as a username.
 const looksLikeEmail = (value: string) => /\S+@\S+\.\S+/.test(value);
 
 export default function Index() {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const { setUserData } = useUserStore((state) => state);
   const { setModalProps } = useModalStore((state) => state);
@@ -56,8 +58,8 @@ export default function Index() {
       onError: (ctx: any) => {
         Toast.show({
           type: "error",
-          text1: "Error",
-          text2: getErrorMessage(ctx.error, "Please try again."),
+          text1: "auth.login.error.title",
+          text2: getErrorMessage(ctx.error, "auth.login.error.tryAgain"),
         });
         setLoading(false);
       },
@@ -116,9 +118,9 @@ export default function Index() {
 
   return (
     <AuthScreen
-      eyebrow="WELCOME BACK"
-      title="Sign in to BIQUEDIR"
-      description="Use your email and password to continue."
+      eyebrow="auth.login.eyebrow"
+      title="auth.login.title"
+      description="auth.login.description"
     >
       <Controller
         control={control}
@@ -129,7 +131,7 @@ export default function Index() {
             onChangeText={field.onChange}
             error={!!errors.emailOrUsername}
             errorMessage={errors?.emailOrUsername?.message}
-            label="Email address or username"
+            label="auth.login.emailOrUsername"
             mode={textInputMode.OUTLINE}
             outlineStyle={{
               borderRadius: 7,
@@ -150,7 +152,7 @@ export default function Index() {
             error={!!errors.password}
             errorMessage={errors?.password?.message}
             style={{ marginTop: 0, marginBottom: 0 }}
-            label="Password"
+            label="auth.login.password"
             mode={textInputMode.OUTLINE}
             outlineStyle={{
               borderRadius: 7,
@@ -173,13 +175,13 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            Set up your password with OTP
+            auth.login.setUpPassword
           </Text>
         </TouchableOpacity>
       </View>
 
       <Button
-        title={loading ? "Signing in..." : "Sign in"}
+        title={loading ? "auth.login.signingIn" : "auth.login.signIn"}
         onPress={handleSubmit(
           async (values) => {
             handlelogin(values);

@@ -1,4 +1,7 @@
-import { isTranslationKeyValid } from "@/i18n/translationUtil";
+import {
+  isTranslationKeyValid,
+  resolveTranslationKey,
+} from "@/i18n/translationUtil";
 import { createContext, ReactNode, useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleProp, StyleSheet, Text, TextStyle } from "react-native";
@@ -114,7 +117,11 @@ const CustomText = ({
       numberOfLines={numberOfLines}
     >
       <NestedTextContext.Provider value>
-        {disableTranslation ? children : t(children?.toString() ?? "")}
+        {disableTranslation
+          ? isTranslationKeyValid(children)
+            ? t(children?.toString() ?? "")
+            : t(resolveTranslationKey(children)?.toString() ?? "")
+          : t(resolveTranslationKey(children)?.toString() ?? "")}
       </NestedTextContext.Provider>
     </Text>
   );

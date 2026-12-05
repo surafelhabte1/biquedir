@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import { LanguageSwitcher } from "@/src/components/common/language-switcher";
 
 export default function Onboarding() {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -52,16 +53,10 @@ export default function Onboarding() {
           <Icon size={scale(52)} color={colors.primary} strokeWidth={1.6} />
         </View>
         <View style={styles.copy}>
-          <Text
-            disableTranslation
-            style={[styles.title, { color: colors.onSurface }]}
-          >
+          <Text style={[styles.title, { color: colors.onSurface }]}>
             {item.title}
           </Text>
-          <Text
-            disableTranslation
-            style={[styles.description, { color: colors.onSurfaceVariant }]}
-          >
+          <Text style={[styles.description, { color: colors.onSurfaceVariant }]}>
             {item.description}
           </Text>
         </View>
@@ -79,18 +74,18 @@ export default function Onboarding() {
           >
             BIQUEDIR
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={finishOnboarding}
-            style={styles.skipButton}
-          >
-            <Text
-              disableTranslation
-              style={[styles.skipButtonLabel, { color: colors.primary }]}
+          <View style={styles.headerActions}>
+            <LanguageSwitcher />
+            <Pressable
+              accessibilityRole="button"
+              onPress={finishOnboarding}
+              style={styles.skipButton}
             >
-              Skip
-            </Text>
-          </Pressable>
+              <Text style={[styles.skipButtonLabel, { color: colors.primary }]}>
+                onboarding.skip
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         <FlatList
@@ -135,7 +130,7 @@ export default function Onboarding() {
             ))}
           </View>
           <Button
-            title={isLastSlide ? "Get started" : "Next"}
+            title={isLastSlide ? "onboarding.getStarted" : "onboarding.next"}
             onPress={() => {
               if (isLastSlide) {
                 finishOnboarding();
@@ -182,6 +177,11 @@ const styles = StyleSheet.create({
   skipButton: {
     paddingHorizontal: 12,
     paddingVertical: 8,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
   },
   skipButtonLabel: {
     fontSize: scale(13),

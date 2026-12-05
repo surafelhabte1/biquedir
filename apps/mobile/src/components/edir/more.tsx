@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   ClipboardList,
+  Globe,
   Landmark,
   Settings,
   UserGroup,
@@ -16,6 +17,8 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type { Workspace } from "../../../../../packages/contracts/src/edir";
 import { RegistrationSettingsDetails } from "./dashboard/registration-settings-details";
+import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import { useTranslation } from "react-i18next";
 
 type MoreMenuItem = {
   title: string;
@@ -26,32 +29,32 @@ type MoreMenuItem = {
 
 const items = [
   {
-    title: "Members",
-    description: "Browse and manage your organization's members.",
+    title: "more.members.title",
+    description: "more.members.description",
     icon: UserGroup,
     path: "/edir/members",
   },
   {
-    title: "Amount settings",
-    description: "Set contribution, obligation, support and penalty amounts.",
+    title: "more.amountSettings.title",
+    description: "more.amountSettings.description",
     icon: Settings,
     path: "/edir/amount-settings",
   },
   {
-    title: "ByLaw",
-    description: "View and manage your organization's bylaws.",
+    title: "more.bylaw.title",
+    description: "more.bylaw.description",
     icon: BookOpen,
     path: "/edir/bylaw",
   },
   {
-    title: "Meetings and decisions",
-    description: "Browse meetings and recorded governance decisions.",
+    title: "more.meetings.title",
+    description: "more.meetings.description",
     icon: Landmark,
     path: "/edir/meetings-decisions",
   },
   {
-    title: "Audit log",
-    description: "Review important activity in your organization.",
+    title: "more.auditLog.title",
+    description: "more.auditLog.description",
     icon: ClipboardList,
     path: "/edir/audit-log",
   },
@@ -59,6 +62,7 @@ const items = [
 
 export function EdirMore({ workspace }: { workspace: Workspace | null }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const menuItems: MoreMenuItem[] = items.map(({ path, ...item }) => ({
     ...item,
@@ -67,29 +71,27 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
 
   if (workspace) {
     menuItems.push({
-      title: "Registration configuration",
-      description: "View the registration settings currently in effect.",
+      title: "more.registration.title",
+      description: "more.registration.description",
       icon: Settings,
       onPress: () =>
         openBottomSheet({
           title: (
             <View className="flex-1 gap-1">
               <Text
-                disableTranslation
                 className="text-sm"
                 style={{
                   color: colors.onSurface,
                   fontFamily: "PlusJakartaSansSemiBold",
                 }}
               >
-                Registration configuration
+                more.registration.title
               </Text>
               <Text
-                disableTranslation
                 className="text-xs"
                 style={{ color: colors.onSurfaceVariant }}
               >
-                View the registration settings currently in effect.
+                more.registration.description
               </Text>
             </View>
           ),
@@ -112,12 +114,35 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <View
+        style={[
+          styles.item,
+          { backgroundColor: colors.surface, borderColor: colors.outline },
+        ]}
+      >
+        <View
+          style={[styles.icon, { backgroundColor: colors.secondaryContainer }]}
+        >
+          <Globe size={20} color={colors.primary} />
+        </View>
+        <View style={styles.copy}>
+          <Text style={[styles.title, { color: colors.onSurface }]}>
+            more.language.title
+          </Text>
+          <Text
+            style={[styles.description, { color: colors.onSurfaceVariant }]}
+          >
+            more.language.current
+          </Text>
+        </View>
+        <LanguageSwitcher />
+      </View>
       {menuItems.map(({ title, description, icon: Icon, onPress }) => (
         <TouchableOpacity
           key={title}
           onPress={onPress}
           accessibilityRole="button"
-          accessibilityLabel={title}
+          accessibilityLabel={t(title)}
           style={[
             styles.item,
             { backgroundColor: colors.surface, borderColor: colors.outline },
@@ -132,14 +157,10 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
             <Icon size={20} color={colors.primary} />
           </View>
           <View style={styles.copy}>
-            <Text
-              disableTranslation
-              style={[styles.title, { color: colors.onSurface }]}
-            >
+            <Text style={[styles.title, { color: colors.onSurface }]}>
               {title}
             </Text>
             <Text
-              disableTranslation
               style={[styles.description, { color: colors.onSurfaceVariant }]}
             >
               {description}
