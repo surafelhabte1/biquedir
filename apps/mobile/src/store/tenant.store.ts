@@ -10,12 +10,21 @@ export type Tenant = {
   name: string;
   product?: ProductCode;
 };
+export type HistoricalEqubCycleContext = {
+  tenantId: string;
+  workspaceId: string;
+  cycleId: string;
+  cycleName: string;
+};
 type TenantState = {
   tenant: Partial<Tenant> | undefined;
+  historicalCycle: HistoricalEqubCycleContext | undefined;
   skipOnBoarding: boolean;
   isHydrated: boolean;
 
   setTenant: (tenant: Partial<Tenant> | undefined) => void;
+  setHistoricalCycle: (cycle: HistoricalEqubCycleContext | undefined) => void;
+  clearHistoricalCycle: () => void;
   setSkipOnBoarding: (skip: boolean) => void;
 
   clearSelection: () => void;
@@ -26,12 +35,24 @@ export const useTenantStore = create<TenantState>()(
   persist(
     (set) => ({
       tenant: undefined,
+      historicalCycle: undefined,
       skipOnBoarding: false,
       isHydrated: false,
 
       setTenant: (tenant) =>
         set({
           tenant: tenant,
+          historicalCycle: undefined,
+        }),
+
+      setHistoricalCycle: (cycle) =>
+        set({
+          historicalCycle: cycle,
+        }),
+
+      clearHistoricalCycle: () =>
+        set({
+          historicalCycle: undefined,
         }),
 
       setSkipOnBoarding: (skip) =>
@@ -42,6 +63,7 @@ export const useTenantStore = create<TenantState>()(
       clearSelection: () =>
         set({
           tenant: undefined,
+          historicalCycle: undefined,
         }),
 
       setHydrated: (hydrated) =>

@@ -16,6 +16,7 @@ import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import type { Membership } from "../../../../../../packages/contracts/src/edir";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -166,8 +167,7 @@ export default function EditMember() {
       Toast.show({
         type: "error",
         text1: "Could not update member",
-        text2:
-          saveError instanceof Error ? saveError.message : "Please try again.",
+        text2: getErrorMessage(saveError, "Please try again."),
       });
     } finally {
       setSaving(false);

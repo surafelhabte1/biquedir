@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import { createInAppNotifications, equbParticipantUserIds } from "../../platform/notifications/in-app.js";
-import { assertEqubCycleMembership } from "../workspace/cycle-access.js";
+import {
+  assertEqubCycleMembership,
+  assertEqubCycleWritable,
+} from "../workspace/cycle-access.js";
 import {
   BadRequestException,
   ConflictException,
@@ -154,8 +157,17 @@ export class EqubSavingsService {
   }
 
   /** Cycle row plus the saving rules we need, without the full contract shape. */
-  private async cycleRules(tx: TenantTransaction, tenant: string, workspaceId: string, cycleId: string) {
+  private async cycleRules(
+    tx: TenantTransaction,
+    tenant: string,
+    workspaceId: string,
+    cycleId: string,
+    writable = false,
+  ) {
     if (!SharedValidation.UuidSchema.safeParse(cycleId).success) throw new BadRequestException();
+    if (writable) {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
+    }
     const cycle = await tx.equbCycle.findFirst({
       where: { tenantId: tenant, equbWorkspaceId: workspaceId, equbCycleId: cycleId },
       select: { equbCycleId: true, name: true, lifecycleStatus: true, startsOn: true },
@@ -350,7 +362,7 @@ export class EqubSavingsService {
     return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
       const round = Number(roundNo);
       if (!Number.isInteger(round) || round < 1) throw new BadRequestException("Invalid round.");
-      await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
 
       const highest = await tx.equbContributionScheduleItem.aggregate({
         where: { tenantId: tenant, equbCycleId: cycleId },
@@ -423,6 +435,13 @@ export class EqubSavingsService {
     /** Fill gaps in rounds that are already open, without opening later ones. */
     openRoundsOnly = false,
   ) {
+    const cycle = await tx.equbCycle.findFirst({
+      where: { tenantId: tenant, equbCycleId: cycleId },
+      select: { lifecycleStatus: true },
+    });
+    if (!cycle) throw new NotFoundException();
+    if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus.toUpperCase())) return;
+
     const existingSchedule = await tx.equbContributionScheduleItem.findMany({
       where: { tenantId: tenant, equbCycleId: cycleId, status: { notIn: ["CANCELLED", "VOID"] } },
       select: { dueSessionNo: true, dueDate: true },
@@ -516,7 +535,7 @@ export class EqubSavingsService {
       // Serialize against member enrollment and position-count edits so the roster
       // cannot change between checking capacity and creating obligations.
       await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
-      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Saving rounds can only be generated for a ready or active cycle.");
       const highest = await tx.equbContributionScheduleItem.aggregate({
@@ -590,7 +609,7 @@ export class EqubSavingsService {
       if (!Number.isInteger(installmentNo) || installmentNo < 1) throw new BadRequestException("Choose a valid subscription payment.");
       if (!paymentMethod || paymentMethod.length > 40 || reference.length > 200 || notes.length > 500 || Number.isNaN(paidAt.getTime()))
         throw new BadRequestException("Check the payment details and try again.");
-      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const allowedMethods = rules.paymentMethods?.length ? rules.paymentMethods : DEFAULT_METHODS;
       if (!allowedMethods.includes(paymentMethod)) throw new BadRequestException("Choose a payment method configured for this cycle.");
       const subscription = await tx.platformSubscription.findFirst({
@@ -1391,6 +1410,7 @@ export class EqubSavingsService {
       savingPenaltyId: string; equbObligationId: string | null; roundNo: number | null;
       amount: string; paidAmount: string; paidAt: string | null; currency: string; reason: string; status: string;
       createdAt: string; createdByName: string | null; waivedAt: string | null; waiveReason: string | null;
+      payments: EqubContracts.EqubSavingPenaltyPayment[];
     }>>`
       SELECT sp.saving_penalty_id AS "savingPenaltyId",
         sp.equb_obligation_id AS "equbObligationId",
@@ -1398,6 +1418,7 @@ export class EqubSavingsService {
         sp.amount::text AS amount,
         COALESCE(paid.total, 0)::text AS "paidAmount",
         paid."paidAt"::text AS "paidAt",
+        paid.payments AS payments,
         sp.currency AS currency,
         sp.reason AS reason,
         sp.status AS status,
@@ -1410,9 +1431,33 @@ export class EqubSavingsService {
         ON si.equb_obligation_id = sp.equb_obligation_id AND si.tenant_id = sp.tenant_id
       LEFT JOIN platform.user_account u ON u.user_id = sp.created_by_user_id
       LEFT JOIN LATERAL (
-        SELECT sum(a.allocated_amount) AS total, max(pay.paid_at) AS "paidAt"
+        SELECT
+          sum(a.allocated_amount) AS total,
+          max(pay.paid_at) AS "paidAt",
+          COALESCE(
+            jsonb_agg(
+              jsonb_build_object(
+                'paymentId', pay.payment_id,
+                'amount', a.allocated_amount::text,
+                'currency', pay.currency,
+                'paymentMethod', pay.payment_method,
+                'paidAt', pay.paid_at::text,
+                'externalReference', pay.external_reference,
+                'evidenceFileId', evidence.file_id,
+                'status', pay.status
+              ) ORDER BY pay.paid_at DESC, pay.payment_id DESC
+            ),
+            '[]'::jsonb
+          ) AS payments
         FROM finance.payment_allocation a
         JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+        LEFT JOIN LATERAL (
+          SELECT e.file_id
+          FROM finance.payment_evidence e
+          WHERE e.payment_id = pay.payment_id AND e.tenant_id = pay.tenant_id
+          ORDER BY e.captured_at DESC
+          LIMIT 1
+        ) evidence ON true
         WHERE a.obligation_identity_id = sp.obligation_identity_id AND a.tenant_id = sp.tenant_id
           AND ${ACTIVE_PAYMENT}
       ) paid ON true
@@ -1459,6 +1504,7 @@ export class EqubSavingsService {
         createdByName: row.createdByName,
         waivedAt: row.waivedAt,
         waiveReason: row.waiveReason,
+        payments: row.payments,
       };
     });
   }
@@ -1514,12 +1560,27 @@ export class EqubSavingsService {
   addPenalty(
     headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown,
   ) {
-    const body = input as { obligationId?: unknown; equbObligationId?: unknown } | null;
-    const obligationId = String(body?.obligationId ?? body?.equbObligationId ?? "");
+    const body =
+      input !== null && typeof input === "object" && !Array.isArray(input)
+        ? (input as Record<string, unknown>)
+        : {};
+    const obligationId = String(body.obligationId ?? body.equbObligationId ?? "");
     if (!SharedValidation.UuidSchema.safeParse(obligationId).success) {
       throw new BadRequestException("A penalty must be linked to a specific round.");
     }
-    return this.addPenaltyForObligation(headers, tenantId, workspaceId, cycleId, obligationId, input);
+    const penaltyInput = Object.fromEntries(
+      Object.entries(body).filter(
+        ([key]) => key !== "obligationId" && key !== "equbObligationId",
+      ),
+    );
+    return this.addPenaltyForObligation(
+      headers,
+      tenantId,
+      workspaceId,
+      cycleId,
+      obligationId,
+      penaltyInput,
+    );
   }
 
   addPenaltyForObligation(
@@ -1530,7 +1591,7 @@ export class EqubSavingsService {
       if (!parsed.success)
         throw new BadRequestException(parsed.error.issues[0]?.message ?? "Give a reason for the penalty.");
       if (!SharedValidation.UuidSchema.safeParse(obligationId).success) throw new BadRequestException();
-      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const round = await tx.equbContributionScheduleItem.findFirst({
         where: {
           tenantId: tenant, equbCycleId: cycleId, equbObligationId: obligationId,
@@ -1581,7 +1642,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.WaiveSavingPenaltySchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("Give a reason for waiving this penalty.");
       if (!SharedValidation.UuidSchema.safeParse(penaltyId).success) throw new BadRequestException();
-      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const penalty = await tx.equbSavingPenalty.findFirst({
         where: { savingPenaltyId: penaltyId, tenantId: tenant, equbCycleId: cycleId },
         select: { savingPenaltyId: true, status: true, obligationIdentityId: true, cycleParticipationId: true, amount: true },
@@ -2142,7 +2203,7 @@ export class EqubSavingsService {
       if (!parsed.success)
         throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the payment details.");
       const value = parsed.data;
-      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Savings can only be recorded for a ready or active cycle.");
       const participation = await tx.equbCycleParticipation.findFirst({
@@ -2191,7 +2252,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.MarkRoundsMissedSchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("Select at least one round to mark as missed.");
       const { obligationIds, reason } = parsed.data;
-      await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const rows = await tx.equbContributionScheduleItem.findMany({
         where: {
           tenantId: tenant, equbCycleId: cycleId,
@@ -2233,7 +2294,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.ReviewSavingRequestSchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("State whether the request is approved.");
       if (!SharedValidation.UuidSchema.safeParse(requestId).success) throw new BadRequestException();
-      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId, true);
       const request = await tx.equbSavingPaymentRequest.findFirst({
         where: { requestId, tenantId: tenant, equbCycleId: cycleId, status: "PENDING" },
       });

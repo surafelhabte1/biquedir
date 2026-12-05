@@ -4,16 +4,20 @@ import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ReactElement } from "react";
 import type {
+  EqubCycle,
   EqubCollectionRounds,
   EqubRoundMemberRow,
-} from "../../../../../packages/contracts/src/equb";
+} from "../../../../../../packages/contracts/src/equb/index";
+import { useTenantStore } from "@/src/store/tenant.store";
 import { CollectionMemberDetails } from "./collection-member-details";
 import { CollectionRoundDetails } from "./collection-round-details";
 import {
+  actionsForCycleContext,
   loadEqubWorkspace,
   workspacePath,
-} from "./workspace-data";
-import { LoadingWorkspace, WorkspaceMessage } from "./workspace-shared";
+} from "../workspace-data";
+import { isFinishedCycle } from "../setup/types";
+import { LoadingWorkspace, WorkspaceMessage } from "../workspace-shared";
 
 type RouteParams = {
   tenantId?: string | string[];
@@ -34,15 +38,25 @@ function useCollectionRouteData() {
   const cycleId = firstParam(params.cycleId);
   const roundNoText = firstParam(params.roundNo);
   const userId = firstParam(params.userId);
+  const historicalCycle = useTenantStore((state) => state.historicalCycle);
   const roundNo = Number(roundNoText);
   const validParams =
     Boolean(tenantId && workspaceId && cycleId) &&
     Number.isSafeInteger(roundNo) &&
     roundNo > 0;
   const workspaceQuery = useQuery({
-    queryKey: ["equb-workspace", tenantId],
-    queryFn: () => loadEqubWorkspace(tenantId!),
+    queryKey: ["equb-workspace", tenantId, historicalCycle?.cycleId],
+    queryFn: () => loadEqubWorkspace(tenantId!, historicalCycle),
     enabled: Boolean(tenantId),
+    retry: false,
+  });
+  const cycleQuery = useQuery({
+    queryKey: ["equb-cycle", tenantId, workspaceId, cycleId],
+    queryFn: () =>
+      apiRequest<EqubCycle>(
+        `${workspacePath(tenantId!, workspaceId!)}/cycles/${encodeURIComponent(cycleId!)}`,
+      ),
+    enabled: validParams,
     retry: false,
   });
   const collectionQuery = useQuery({
@@ -63,6 +77,7 @@ function useCollectionRouteData() {
     userId,
     validParams,
     workspaceQuery,
+    cycleQuery,
     collectionQuery,
     round: collectionQuery.data?.rounds.find(
       (round) => round.roundNo === roundNo,
@@ -89,11 +104,21 @@ function collectionRouteStatus(
       />
     );
   }
-  if (route.workspaceQuery.isLoading || route.collectionQuery.isLoading) {
+  if (
+    route.workspaceQuery.isLoading ||
+    route.cycleQuery.isLoading ||
+    route.collectionQuery.isLoading
+  ) {
     return <LoadingWorkspace />;
   }
-  if (route.workspaceQuery.error || route.collectionQuery.error) {
-    const workspaceFailed = Boolean(route.workspaceQuery.error);
+  if (
+    route.workspaceQuery.error ||
+    route.cycleQuery.error ||
+    route.collectionQuery.error
+  ) {
+    const workspaceFailed = Boolean(
+      route.workspaceQuery.error || route.cycleQuery.error,
+    );
     return (
       <WorkspaceMessage
         title="Collection unavailable"
@@ -106,11 +131,9 @@ function collectionRouteStatus(
                 ? route.workspaceQuery.refetch()
                 : route.collectionQuery.refetch())
             }
-            loading={
-              workspaceFailed
-                ? route.workspaceQuery.isFetching
-                : route.collectionQuery.isFetching
-            }
+            loading={workspaceFailed
+              ? route.workspaceQuery.isFetching || route.cycleQuery.isFetching
+              : route.collectionQuery.isFetching}
             mode={buttonMode.OUTLINE}
             tranparent
           />
@@ -233,7 +256,13 @@ export function CollectionMemberRouteScreen() {
       member={member}
       currency={route.collectionQuery.data!.currency}
       paymentMethods={route.collectionQuery.data!.paymentMethods}
-      canRecord={route.workspaceQuery.data!.actions.manageSavingRecords}
+      canRecord={
+        actionsForCycleContext(
+          route.workspaceQuery.data!.actions,
+          route.workspaceQuery.data!.isHistorical ||
+            isFinishedCycle(route.cycleQuery.data),
+        ).manageSavingRecords
+      }
       onBack={() => router.back()}
     />
   );

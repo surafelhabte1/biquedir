@@ -35,7 +35,13 @@ import type { AuthenticatedTenantContext } from "@biquedir/auth/tenant-context";
 import { generateOrganizationCode } from "../../platform/workspace-management/workspace-code.js";
 import { assertFullySigned } from "../payout/signatures.service.js";
 import { seedWorkspaceFirstCycle } from "./seed-cycle.js";
-import { isEqubMemberOnly, equbParticipatedCycleIds, assertEqubCycleMembership } from "./cycle-access.js";
+import {
+  EQUB_FINISHED_STATUSES,
+  assertEqubCycleMembership,
+  assertEqubCycleWritable,
+  equbParticipatedCycleIds,
+  isEqubMemberOnly,
+} from "./cycle-access.js";
 import {
   assertEqubCycleFrequency,
   assertEqubCyclePoolAmount,
@@ -48,8 +54,6 @@ import {
   assertEqubPerRoundMaximumPositionsUnchanged,
 } from "../../platform/subscription-plans/entitlements.js";
 
-/** A cycle in any of these states is over; anything else is still "the current cycle". */
-export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
 /** Expense category used to book the net income paid out to members at close. */
 const MEMBER_DISTRIBUTION_CATEGORY = "MEMBER_DISTRIBUTION";
 
@@ -643,9 +647,13 @@ export class EqubWorkspaceService {
     tenant: string,
     workspaceId: string,
     cycleId: string,
+    writable = false,
   ): Promise<EqubContracts.EqubCycle> {
     if (!SharedValidation.UuidSchema.safeParse(cycleId).success)
       throw new BadRequestException();
+    if (writable) {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
+    }
     const row = await tx.equbCycle.findFirst({
       where: {
         tenantId: tenant,
@@ -1311,7 +1319,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_ACTIVATE",
       workspaceId,
       async (tx, tenant, actor) => {
-        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+        await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
           throw new ConflictException("Reconciliation only runs while the cycle is open.");
@@ -1347,7 +1355,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_ACTIVATE",
       workspaceId,
       async (tx, tenant, actor) => {
-        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+        await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
           throw new ConflictException("Net income can only be distributed while the cycle is open.");
@@ -1397,7 +1405,7 @@ export class EqubWorkspaceService {
       workspaceId,
       async (tx, tenant, actor) => {
         // Serialize against draws, payouts and payments racing the close.
-        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+        await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         if (cycle.lifecycleStatus !== "ACTIVE")
           throw new ConflictException("Only an active cycle can be finished.");
@@ -1481,6 +1489,57 @@ export class EqubWorkspaceService {
       },
     );
   }
+  cancelCycleRequest(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    requestId: string,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_CREATE",
+      workspaceId,
+      async (tx, tenant, actor) => {
+        const where = {
+          tenantId: tenant,
+          equbWorkspaceId: workspaceId,
+          equbCycleRequestId: requestId,
+        };
+        const result = await tx.equbCycleRequest.updateMany({
+          where: { ...where, status: "PENDING" },
+          data: {
+            status: "CANCELLED",
+            reviewedByUserId: actor,
+            reviewedAt: new Date(),
+          },
+        });
+        if (result.count !== 1) {
+          const existing = await tx.equbCycleRequest.findFirst({
+            where,
+            select: { equbCycleRequestId: true },
+          });
+          if (!existing) throw new NotFoundException("Cycle request not found.");
+          throw new ConflictException(
+            "Only a pending cycle request can be cancelled.",
+          );
+        }
+
+        const row = await tx.equbCycleRequest.findFirst({ where });
+        if (!row) throw new NotFoundException("Cycle request not found.");
+        await this.audit(
+          tx,
+          tenant,
+          actor,
+          "EQUB_CYCLE_REQUEST",
+          requestId,
+          "EQUB_CYCLE_REQUEST_CANCELLED",
+          { workspaceId, predecessorCycleId: row.predecessorCycleId },
+        );
+        return this.cycleRequestContract(row);
+      },
+    );
+  }
   private cycleRequestContract(row: {
     equbCycleRequestId: string; status: string; predecessorCycleId: string | null;
     createdCycleId: string | null; reviewNote: string | null; requestedAt: Date; reviewedAt: Date | null;
@@ -1541,7 +1600,7 @@ export class EqubWorkspaceService {
         const value = this.parse(EqubValidation.ConfigureCycleSchema, input);
         const current = await this.cycle(tx, tenant, workspaceId, cycleId);
         // Lock the cycle before selecting the next version; serialize readiness and revisions.
-        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+        await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
         const locked = await this.cycle(tx, tenant, workspaceId, cycleId);
         const plan = await equbPlanEntitlements(tx, tenant, cycleId);
         assertEqubCycleFrequency(plan, value.rules.frequencyCode);
@@ -1913,7 +1972,7 @@ export class EqubWorkspaceService {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       const value = this.parse(EqubValidation.SetPositionCountSchema, input);
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
-      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Positions can only be changed while the cycle is active or being set up.");
@@ -2021,7 +2080,7 @@ export class EqubWorkspaceService {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       const value = this.parse(EqubValidation.AssignParticipationPositionSchema, input);
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
-      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (cycle.lifecycleStatus !== "READY") throw new ConflictException("Positions can only be changed before the cycle is activated.");
       const participant = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
@@ -2128,7 +2187,7 @@ export class EqubWorkspaceService {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
       await this.cycle(tx, tenant, workspaceId, cycleId);
-      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const participant = await tx.equbCycleParticipation.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
         select: { userId: true },
@@ -2163,7 +2222,7 @@ export class EqubWorkspaceService {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const participant = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
       if (!participant?.userId) throw new NotFoundException();
       const held = await tx.equbCycleParticipation.findMany({
@@ -2254,7 +2313,7 @@ export class EqubWorkspaceService {
   reactivateParticipant(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string) {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
-      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (cycle.lifecycleStatus !== "READY")
         throw new ConflictException("A member can only rejoin before the cycle starts collecting.");
@@ -2343,7 +2402,7 @@ export class EqubWorkspaceService {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       const value = this.parse(EqubValidation.SetPositionSharesSchema, input);
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
-      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Shares can only be changed while the cycle is active or being set up.");
@@ -2416,7 +2475,7 @@ export class EqubWorkspaceService {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
       const value = this.parse(EqubValidation.AddShareHolderSchema, input);
-      await this.cycle(tx, tenant, workspaceId, cycleId);
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       const primary = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
       if (!primary) throw new NotFoundException();
@@ -2447,6 +2506,7 @@ export class EqubWorkspaceService {
   removeShareHolder(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string, shareHolderId: string) {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success || !SharedValidation.UuidSchema.safeParse(shareHolderId).success) throw new BadRequestException();
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus)) throw new ConflictException("Share holders can only be edited while the cycle is active.");
       const co = await tx.equbPositionShareHolder.findFirst({
@@ -2472,6 +2532,7 @@ export class EqubWorkspaceService {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
       const value = this.parse(EqubValidation.UpdateShareHolderFractionSchema, input);
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus)) throw new ConflictException("Contribution fraction can only be changed while the cycle is active.");
       const participant = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
@@ -2513,6 +2574,7 @@ export class EqubWorkspaceService {
 
       const value = this.parse(EqubValidation.UpdateParticipantProfileSchema, input);
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       await this.cycle(tx, tenant, workspaceId, cycleId);
       const participant = await tx.equbCycleParticipation.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId },
@@ -2575,8 +2637,8 @@ export class EqubWorkspaceService {
           input,
         );
         await this.cycle(tx, tenant, workspaceId, cycleId);
-        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
-        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId, true);
         if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
           throw new ConflictException(
             "Members can only be added while a cycle is being set up or active.",
@@ -2874,7 +2936,7 @@ export class EqubWorkspaceService {
         this.parse(EqubValidation.ActivateCycleSchema, input);
         await this.cycle(tx, tenant, workspaceId, cycleId);
         // Serialize enrollment and activation on the same cycle; do not freeze a stale roster.
-        await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+        await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
         const readiness = await this.readiness(
           tx,
           tenant,
@@ -2890,7 +2952,7 @@ export class EqubWorkspaceService {
         const checked = await this.readiness(tx, tenant, workspaceId, cycleId);
         if (!checked.ready)
           throw new ConflictException(checked.reasons.join(" "));
-        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId, true);
         await tx.equbCycle.update({
           where: { equbCycleId: cycleId },
           data: { lifecycleStatus: "ACTIVE" },
@@ -3103,7 +3165,7 @@ export class EqubWorkspaceService {
       }
 
       const value = this.parse(EqubValidation.UpdateContributionSettingsSchema, input);
-      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_workspace_id=${workspaceId}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const current = await this.cycle(tx, tenant, workspaceId, cycleId);
       const plan = await equbPlanEntitlements(tx, tenant, cycleId);
       assertEqubCycleFrequency(plan, value.frequencyCode);
@@ -3672,7 +3734,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create specific EQUB_PAYOUT_MANAGE permission
       workspaceId,
       async (tx, tenant, actor) => {
-        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId, true);
         const upfront = cycle.snapshot.rules.drawMode === "UPFRONT";
         const data = (input ?? {}) as { positionNumber?: unknown; round?: unknown };
         const round = await this.resolveRound(tx, tenant, cycleId, data.round);
@@ -3781,7 +3843,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE",
       workspaceId,
       async (tx, tenant, actor) => {
-        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId, true);
         const data = this.parse(EqubValidation.SellRoundForIncomeSchema, input);
         const round = await this.resolveRound(tx, tenant, cycleId, data.roundNo);
         const existingPayoutId = await this.openPayoutForRound(tx, tenant, cycleId, round);
@@ -3947,6 +4009,7 @@ export class EqubWorkspaceService {
   ): Promise<EqubContracts.EqubIncomeResponse> {
     // Commit the insert in its own transaction first, then read back so the fresh list includes it.
     await this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const value = this.parse(EqubValidation.RecordIncomeSchema, input);
       const receivedAt = new Date(value.date);
       await tx.$executeRaw`
@@ -3978,6 +4041,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create EQUB_PAYOUT_AUTHORIZE permission
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
         const data = input as { approved: boolean; notes?: string };
         const latestPayouts = await tx.$queryRaw<Array<{ period: number }>>`
           SELECT period FROM equb.payout
@@ -4047,6 +4111,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create EQUB_PAYOUT_FULFILL permission
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
         const data = input as { 
           paymentMethod: "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
           reference?: string;
@@ -4163,7 +4228,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE",
       workspaceId,
       async (tx, tenant, actor) => {
-        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId, true);
         const data = (input ?? {}) as { targetPosition?: unknown; buyAmount?: unknown; round?: unknown };
         const targetPosition = Number(data.targetPosition);
         const buyAmount = Number(data.buyAmount);
@@ -4601,6 +4666,7 @@ export class EqubWorkspaceService {
   ): Promise<EqubContracts.EqubExpensesResponse> {
     // Commit the insert in its own transaction first, then read back so the fresh list includes it.
     const roundNo = await this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const value = this.parse(EqubValidation.RecordExpenseSchema, input);
       const round = value.roundNo ?? 1;
       const approvalStatus = "APPROVED";
@@ -4637,6 +4703,7 @@ export class EqubWorkspaceService {
     expenseId: string,
   ): Promise<EqubContracts.EqubExpensesResponse> {
     return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const expense = await tx.$queryRaw<Array<{ cycleExpenseId: string; roundNo: number }>>`
         SELECT cycle_expense_id AS "cycleExpenseId", COALESCE(round_no, 1)::int AS "roundNo"
         FROM equb.cycle_expense
@@ -4667,6 +4734,7 @@ export class EqubWorkspaceService {
     input: unknown,
   ): Promise<EqubContracts.EqubExpensesResponse> {
     return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor, context) => {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const canConfigure = (await this.allowed(tx, context, "EQUB_CYCLE_CONFIGURE", workspaceId)) || (await this.allowed(tx, context, "EQUB_CYCLE_CREATE"));
       const actorRoles = await tx.$queryRaw<{ role_code: string }[]>`
         SELECT r.role_code FROM platform.role_assignment ra
@@ -4833,6 +4901,7 @@ export class EqubWorkspaceService {
     input: unknown,
   ) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       const data = (input ?? {}) as { roundNo?: unknown; positionNumber?: unknown; memberId?: unknown };
       const round = Number(data.roundNo);
       const positionNumber = Number(data.positionNumber);
@@ -4890,6 +4959,7 @@ export class EqubWorkspaceService {
     requestId: string,
   ) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       await tx.$executeRaw`
         UPDATE equb.round_buy_request
         SET status = 'CANCELLED', resolved_at = NOW(), resolved_by = ${actor}::uuid

@@ -5,6 +5,10 @@ import type {
   EqubCollectionCellDetail, EqubSavingPenalty,
 } from "../../../../../packages/contracts/src/equb/index";
 import {
+  getEqubRoundMemberStatus as memberStatus,
+  getEqubRoundMemberTotals,
+} from "../../../../../packages/contracts/src/equb/index";
+import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
   Field, Input, Select, EvidenceUpload, DirectoryToolbar, ConfirmationDialog,
 } from "../../components/ui";
@@ -23,23 +27,6 @@ const PENALTY_LABELS: Record<string, string> = {
   ABSENCE: "Absence from draw",
   OTHER: "Other",
 };
-
-/**
- * Three states a collector acts on: settled, still owed, or reported by the member
- * and waiting on a decision. Part payment and a missed round are both still owed,
- * so they read as Unpaid with the detail shown beside the badge.
- */
-function memberStatus(member: EqubRoundMemberRow) {
-  if (member.hasPendingRequest) return { status: "IN_REVIEW", note: undefined as string | undefined };
-  if (Number(member.penaltyOutstanding) > 0
-    && Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0) <= 0) {
-    return { status: "UNPAID", note: "penalty due" };
-  }
-  if (member.status === "PAID") return { status: "PAID", note: undefined };
-  if (member.status === "MISSED") return { status: "UNPAID", note: undefined };
-  if (member.status === "PARTIALLY_PAID") return { status: "UNPAID", note: "part paid" };
-  return { status: "UNPAID", note: undefined };
-}
 
 type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?: boolean };
 type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
@@ -336,9 +323,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
                     <tbody>
                       {filtered.map(member => {
                         // Expected / Paid / Remaining add the saving, the additional saving, and any penalty.
-                        const rowExpected = Number(member.expectedAmount) + Number(member.additionalExpectedAmount || 0) + Number(member.penaltyChargedAmount || 0);
-                        const rowPaid = Number(member.paidAmount) + Number(member.additionalPaidAmount || 0) + Number(member.penaltyPaidAmount || 0);
-                        const rowOutstanding = Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0) + Number(member.penaltyOutstanding || 0);
+                        const { expectedAmount: rowExpected, paidAmount: rowPaid, outstandingAmount: rowOutstanding } = getEqubRoundMemberTotals(member);
                         // When the saving (and additional) is settled but a penalty is still due, the
                         // action is specifically to pay that penalty.
                         const rowSavingDue = Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0);

@@ -24,22 +24,25 @@ const finishedCycleStatuses = new Set([
 export function EqubFinancialRegisterRoute() {
   const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
+  const historicalCycle = useTenantStore((state) => state.historicalCycle);
   const tenantId = tenant?.id;
   const [recordAction, setRecordAction] = useState<(() => void) | undefined>();
   const registerRecordAction = useCallback((onPress?: () => void) => {
     setRecordAction(() => onPress);
   }, []);
   const { data, error, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ["equb-workspace", tenantId],
-    queryFn: () => loadEqubWorkspace(tenantId!),
+    queryKey: ["equb-workspace", tenantId, historicalCycle?.cycleId],
+    queryFn: () => loadEqubWorkspace(tenantId!, historicalCycle),
     enabled: Boolean(tenantId),
     retry: false,
   });
-  const actions = getWorkspaceHeaderActions({
-    selectedTab: "income-expense",
-    color: colors.onPrimary,
-    onRecordFinancialEntry: recordAction,
-  });
+  const actions = data?.isHistorical
+    ? []
+    : getWorkspaceHeaderActions({
+        selectedTab: "income-expense",
+        color: colors.onPrimary,
+        onRecordFinancialEntry: recordAction,
+      });
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -83,6 +86,7 @@ export function EqubFinancialRegisterRoute() {
           canRead={data.actions.readCycles}
           canManage={
             data.actions.readCycles &&
+            !data.isHistorical &&
             !finishedCycleStatuses.has(data.cycle.lifecycleStatus.toUpperCase())
           }
           registerHeaderAction={registerRecordAction}

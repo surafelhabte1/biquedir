@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { LoadingWorkspace, WorkspaceMessage } from "./workspace-shared";
 import {
+  actionsForCycleContext,
   loadEqubWorkspace,
   type EqubAvailableActions,
   type EqubWorkspaceData,
@@ -20,6 +21,8 @@ export type ResolvedEqubWorkspace = {
   workspaceId: string;
   actions: EqubAvailableActions;
   cycle: EqubWorkspaceDataResult["cycle"];
+  currentCycle: EqubWorkspaceDataResult["currentCycle"];
+  isHistorical: boolean;
   workspace: EqubWorkspaceData;
 };
 
@@ -44,9 +47,10 @@ export function EqubWorkspaceGate({
 }) {
   const { colors } = useTheme();
   const tenantId = useTenantStore((state) => state.tenant?.id);
+  const historicalCycle = useTenantStore((state) => state.historicalCycle);
   const { data, error, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ["equb-workspace", tenantId],
-    queryFn: () => loadEqubWorkspace(tenantId!),
+    queryKey: ["equb-workspace", tenantId, historicalCycle?.cycleId],
+    queryFn: () => loadEqubWorkspace(tenantId!, historicalCycle),
     enabled: Boolean(tenantId),
     retry: false,
   });
@@ -62,7 +66,7 @@ export function EqubWorkspaceGate({
           showBackIcon
           actions={
             ready && headerActions && tenantId && workspace && workspaceId && data
-              ? headerActions({ tenantId, workspaceId, workspace, actions: data.actions, cycle: data.cycle })
+              ? headerActions({ tenantId, workspaceId, workspace, actions: actionsForCycleContext(data.actions, data.isHistorical), cycle: data.cycle, currentCycle: data.currentCycle, isHistorical: data.isHistorical })
               : undefined
           }
         />
@@ -94,8 +98,10 @@ export function EqubWorkspaceGate({
           tenantId,
           workspaceId,
           workspace,
-          actions: data.actions,
+          actions: actionsForCycleContext(data.actions, data.isHistorical),
           cycle: data.cycle,
+          currentCycle: data.currentCycle,
+          isHistorical: data.isHistorical,
         })
       )}
     </View>

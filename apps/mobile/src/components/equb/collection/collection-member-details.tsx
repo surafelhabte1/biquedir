@@ -1,0 +1,1132 @@
+import Button, { buttonMode } from "@/src/components/ui/button";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { InfoRow } from "@/src/components/common/workspace-components";
+import { Index as Header } from "@/src/components/common/header";
+import { SegmentedButtons } from "@/src/components/common/segmented-buttons";
+import { Text } from "@/src/components/ui/text";
+import { TextArea, textInputMode } from "@/src/components/ui/text-inputs";
+import { StatusIndicator } from "../../common/status";
+import { getEqubRoundMemberStatus } from "../../../../../../packages/contracts/src/equb/index";
+import { apiRequest } from "@/src/services/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Image } from "expo-image";
+import { useState } from "react";
+import { ChevronRight } from "lucide-react-native";
+import { Modal, ScrollView, StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
+import type {
+  EqubCollectionCellDetail,
+  EqubRoundGroup,
+  EqubRoundMemberRow,
+  EqubSavingPenalty,
+  EqubSavingPayment,
+} from "../../../../../../packages/contracts/src/equb";
+import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
+import { WaiveSavingPenaltySchema } from "../../../../../../packages/validation/src/equb";
+import { CollectionPaymentForm } from "./collection-payment-form";
+import { CollectionPenaltyForm } from "./collection-penalty-form";
+import { workspacePath } from "../workspace-data";
+import {
+  formatMoney,
+  formatStatus,
+  LoadingWorkspace,
+  styles,
+  WorkspaceMessage,
+} from "./../workspace-shared";
+import { scale } from "react-native-size-matters";
+
+type EntryForm = "payment" | "penalty" | null;
+type EvidencePreview = {
+  mediaType: string;
+  uri?: string;
+} | null;
+
+function PenaltyDetailsSheet({
+  penalty,
+  currency,
+  onOpenAttachment,
+}: {
+  penalty: EqubSavingPenalty;
+  currency: string;
+  onOpenAttachment: (fileId: string, paymentId: string) => Promise<void>;
+}) {
+  const { colors } = useTheme();
+  const [previewingPaymentId, setPreviewingPaymentId] = useState<string | null>(
+    null,
+  );
+  const payments = penalty.payments ?? [];
+  const penaltyCurrency = penalty.currency || currency;
+  async function openAttachment(fileId: string, paymentId: string) {
+    setPreviewingPaymentId(paymentId);
+    try {
+      await onOpenAttachment(fileId, paymentId);
+    } finally {
+      setPreviewingPaymentId(null);
+    }
+  }
+
+  const paymentDetails = payments.map((payment, index) => {
+    const evidenceFileId = payment.evidenceFileId;
+    const isPreviewing = previewingPaymentId === payment.paymentId;
+
+    return (
+      <View
+        key={payment.paymentId}
+        style={[
+          componentStyles.penaltyPayment,
+          { borderTopColor: colors.outlineVariant },
+        ]}
+      >
+        <Text
+          disableTranslation
+          style={[styles.body, { color: colors.onSurface }]}
+        >
+          {`Payment ${index + 1}`}
+        </Text>
+        <InfoRow
+          label="Amount"
+          value={formatMoney(
+            payment.amount,
+            payment.currency || penaltyCurrency,
+          )}
+        />
+        <InfoRow label="Payment status" value={formatStatus(payment.status)} />
+        <InfoRow label="Payment date" value={payment.paidAt.slice(0, 10)} />
+        <InfoRow
+          label="Payment method"
+          value={paymentMethodLabel(payment.paymentMethod)}
+        />
+        {payment.externalReference ? (
+          <InfoRow
+            label="Transaction reference"
+            value={payment.externalReference}
+          />
+        ) : null}
+        {evidenceFileId ? (
+          <Button
+            title={isPreviewing ? "Opening attachment..." : "Open Attachment"}
+            onPress={() =>
+              void openAttachment(evidenceFileId, payment.paymentId)
+            }
+            loading={isPreviewing}
+            disabled={previewingPaymentId !== null}
+            mode={buttonMode.OUTLINE}
+            tranparent
+            textColor={colors.primary}
+            style={{ marginBottom: 0 }}
+            contentStyle={{ height: 42 }}
+          />
+        ) : null}
+      </View>
+    );
+  });
+
+  return (
+    <View style={{ gap: 14, paddingVertical: 8 }}>
+      <View style={{ gap: 6 }}>
+        <Text
+          disableTranslation
+          style={[styles.cardTitle, { color: colors.onSurface }]}
+        >
+          Penalty Reason
+        </Text>
+        <Text
+          disableTranslation
+          style={[styles.body, { color: colors.onSurfaceVariant }]}
+        >
+          {penalty.reason}
+        </Text>
+      </View>
+      <View style={{ gap: 6 }}>
+        <Text
+          disableTranslation
+          style={[styles.cardTitle, { color: colors.onSurface }]}
+        >
+          Payment Details
+        </Text>
+        <InfoRow
+          label="Penalty amount"
+          value={formatMoney(penalty.amount, penaltyCurrency)}
+        />
+        <InfoRow label="Payment status" value={formatStatus(penalty.status)} />
+        <InfoRow
+          label="Total paid"
+          value={formatMoney(penalty.paidAmount, penaltyCurrency)}
+        />
+        {Number(penalty.outstandingAmount) > 0 ? (
+          <InfoRow
+            label="Outstanding"
+            value={formatMoney(penalty.outstandingAmount, penaltyCurrency)}
+          />
+        ) : null}
+        {paymentDetails}
+        {!payments.length && penalty.paidAt ? (
+          <InfoRow label="Payment date" value={penalty.paidAt.slice(0, 10)} />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function bytesToBase64(bytes: Uint8Array) {
+  const alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let encoded = "";
+  for (let index = 0; index < bytes.length; index += 3) {
+    const hasSecondByte = index + 1 < bytes.length;
+    const hasThirdByte = index + 2 < bytes.length;
+    const chunk =
+      ((bytes[index] ?? 0) << 16) |
+      ((hasSecondByte ? (bytes[index + 1] ?? 0) : 0) << 8) |
+      (hasThirdByte ? (bytes[index + 2] ?? 0) : 0);
+    encoded +=
+      alphabet.charAt((chunk >> 18) & 63) +
+      alphabet.charAt((chunk >> 12) & 63) +
+      (hasSecondByte ? alphabet.charAt((chunk >> 6) & 63) : "=") +
+      (hasThirdByte ? alphabet.charAt(chunk & 63) : "=");
+  }
+  return encoded;
+}
+
+function paymentMethodLabel(method: string) {
+  return method
+    .toLowerCase()
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function PenaltyWaiverSheet({
+  tenantId,
+  workspaceId,
+  cycleId,
+  penalty,
+  currency,
+  onCancel,
+  onSaved,
+}: {
+  tenantId: string;
+  workspaceId: string;
+  cycleId: string;
+  penalty: EqubSavingPenalty;
+  currency: string;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function confirmWaiver() {
+    const parsed = WaiveSavingPenaltySchema.safeParse({ reason });
+    if (!parsed.success) {
+      setError(
+        parsed.error.issues[0]?.message ??
+          "Enter a reason for waiving this penalty.",
+      );
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      await apiRequest(
+        `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycleId)}/savings/penalties/${encodeURIComponent(penalty.savingPenaltyId)}/waive`,
+        { method: "PUT", data: parsed.data },
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["equb-collection", tenantId, workspaceId, cycleId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["equb-collection-member", tenantId, workspaceId, cycleId],
+        }),
+      ]);
+      Toast.show({ type: "success", text1: "Penalty waived" });
+      onSaved();
+    } catch (submitError) {
+      setError(getErrorMessage(submitError, "Could not waive this penalty."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 12, paddingHorizontal: 10, paddingBottom: 8 }}>
+      <Text
+        disableTranslation
+        style={{ color: colors.onSurfaceVariant, lineHeight: 20 }}
+      >
+        {`Waive ${formatMoney(penalty.amount, penalty.currency || currency)} penalty for ${penalty.reason}?`}
+      </Text>
+      <TextArea
+        label="Reason for waiving"
+        mode={textInputMode.OUTLINE}
+        bottomSheetInput
+        value={reason}
+        onChangeText={(value) => {
+          setReason(value);
+          setError("");
+        }}
+        maxLength={500}
+        numberOfLines={4}
+        error={Boolean(error)}
+        errorMessage={error}
+      />
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Button
+          title="Cancel"
+          onPress={onCancel}
+          mode={buttonMode.OUTLINE}
+          tranparent
+          textColor={colors.onSurface}
+          disabled={saving}
+          style={{ flex: 1, marginBottom: 0 }}
+          contentStyle={{ height: 46 }}
+        />
+        <Button
+          title="Confirm waiver"
+          onPress={() => void confirmWaiver()}
+          loading={saving}
+          disabled={saving}
+          style={{ flex: 1, marginBottom: 0 }}
+          contentStyle={{ height: 46 }}
+        />
+      </View>
+    </View>
+  );
+}
+
+type CollectionMemberTab = "collection" | "penalty";
+
+export function CollectionMemberDetails({
+  tenantId,
+  workspaceId,
+  cycleId,
+  round,
+  member,
+  currency,
+  paymentMethods,
+  canRecord,
+  onBack,
+}: {
+  tenantId: string;
+  workspaceId: string;
+  cycleId: string;
+  round: EqubRoundGroup;
+  member: EqubRoundMemberRow;
+  currency: string;
+  paymentMethods: string[];
+  canRecord: boolean;
+  onBack: () => void;
+}) {
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
+  const closeBottomSheet = useBottomSheetStore(
+    (state) => state.closeBottomSheet,
+  );
+  const [entryForm, setEntryForm] = useState<EntryForm>(null);
+  const [activeTab, setActiveTab] = useState<CollectionMemberTab>("collection");
+  const [reviewingRequest, setReviewingRequest] = useState<{
+    requestId: string;
+    approved: boolean;
+  } | null>(null);
+  const [evidencePreview, setEvidencePreview] = useState<EvidencePreview>(null);
+  const [previewingEvidenceId, setPreviewingEvidenceId] = useState<
+    string | null
+  >(null);
+  const detailsQuery = useQuery({
+    queryKey: [
+      "equb-collection-member",
+      tenantId,
+      workspaceId,
+      cycleId,
+      round.roundNo,
+      member.userId,
+    ],
+    queryFn: () =>
+      Promise.all(
+        member.obligationIds.map((obligationId) =>
+          apiRequest<EqubCollectionCellDetail>(
+            `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycleId)}/savings/obligations/${encodeURIComponent(obligationId)}`,
+          ),
+        ),
+      ),
+    enabled: member.obligationIds.length > 0,
+    retry: false,
+  });
+  const details = detailsQuery.data ?? [];
+  const pendingRequests = member.hasPendingRequest
+    ? [
+        ...new Map(
+          details
+            .flatMap((detail) => detail.pendingRequests)
+            .filter((request) => request.status === "PENDING")
+            .map((request) => [request.requestId, request]),
+        ).values(),
+      ]
+    : [];
+  const expectedAmount = details.reduce(
+    (total, detail) => total + Number(detail.expectedAmount),
+    0,
+  );
+  const paidAmount = details.reduce(
+    (total, detail) => total + Number(detail.receivedAmount),
+    0,
+  );
+  const outstandingAmount = details.reduce(
+    (total, detail) => total + Number(detail.outstandingAmount),
+    0,
+  );
+  const additionalAmount = details.reduce(
+    (total, detail) => total + Number(detail.additionalAmount || 0),
+    0,
+  );
+  const additionalOutstandingAmount = details.reduce(
+    (total, detail) => total + Number(detail.additionalOutstanding || 0),
+    0,
+  );
+  const additionalPaidAmount = Math.max(
+    0,
+    additionalAmount - additionalOutstandingAmount,
+  );
+  const penalties = [
+    ...new Map(
+      details
+        .flatMap((detail) => detail.penalties)
+        .map((penalty) => [penalty.savingPenaltyId, penalty]),
+    ).values(),
+  ];
+  const penaltyPaidAmount = penalties.reduce(
+    (total, penalty) => total + Number(penalty.paidAmount),
+    0,
+  );
+  const penaltyOutstandingAmount = penalties.reduce(
+    (total, penalty) => total + Number(penalty.outstandingAmount),
+    0,
+  );
+  const memberStatus = getEqubRoundMemberStatus(member);
+  const totalPaidAmount = paidAmount + additionalPaidAmount + penaltyPaidAmount;
+  const totalOutstandingAmount =
+    outstandingAmount + additionalOutstandingAmount + penaltyOutstandingAmount;
+  const paidPayments = Array.from(
+    details
+      .flatMap((detail) => detail.payments)
+      .reduce((paymentsById, payment) => {
+        const existing = paymentsById.get(payment.paymentId);
+        if (existing) {
+          paymentsById.set(payment.paymentId, {
+            ...existing,
+            amount: String(Number(existing.amount) + Number(payment.amount)),
+          });
+        } else {
+          paymentsById.set(payment.paymentId, payment);
+        }
+        return paymentsById;
+      }, new Map<string, EqubSavingPayment>())
+      .values(),
+  );
+
+  async function reviewRequest(requestId: string, approved: boolean) {
+    setReviewingRequest({ requestId, approved });
+    try {
+      await apiRequest(
+        `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycleId)}/savings/requests/${encodeURIComponent(requestId)}`,
+        { method: "PUT", data: { approved } },
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["equb-collection", tenantId, workspaceId, cycleId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["equb-collection-member", tenantId, workspaceId, cycleId],
+        }),
+      ]);
+      Toast.show({
+        type: "success",
+        text1: approved
+          ? "Payment approved and recorded"
+          : "Payment request rejected",
+      });
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: approved
+          ? "Could not approve payment"
+          : "Could not reject payment",
+        text2: getErrorMessage(error, "Please try again."),
+      });
+    } finally {
+      setReviewingRequest(null);
+    }
+  }
+
+  function openWaiver(penalty: EqubSavingPenalty) {
+    openBottomSheet({
+      title: <Text disableTranslation>Waive penalty</Text>,
+      snapPoints: ["65%"],
+      keyboardBehavior: "extend",
+      children: (
+        <PenaltyWaiverSheet
+          tenantId={tenantId}
+          workspaceId={workspaceId}
+          cycleId={cycleId}
+          penalty={penalty}
+          currency={currency}
+          onCancel={closeBottomSheet}
+          onSaved={closeBottomSheet}
+        />
+      ),
+      containerStyle: {
+        header: { paddingHorizontal: 10 },
+        body: { paddingHorizontal: 10 },
+      },
+    });
+  }
+
+  function openPenaltyDetails(penalty: EqubSavingPenalty) {
+    openBottomSheet({
+      title: <Text disableTranslation>Penalty details</Text>,
+      fitToContents: true,
+      showCloseIcon: true,
+      snapPoints: ["60%"],
+      children: (
+        <PenaltyDetailsSheet
+          penalty={penalty}
+          currency={currency}
+          onOpenAttachment={(fileId, paymentId) =>
+            previewEvidence(fileId, paymentId)
+          }
+        />
+      ),
+      containerStyle: {
+        header: { paddingHorizontal: 10 },
+        body: {
+          paddingHorizontal: 25,
+          paddingTop: 4,
+          paddingBottom: 12,
+        },
+      },
+    });
+  }
+
+  async function previewEvidence(
+    evidenceFileId: string | null | undefined,
+    previewId: string,
+  ) {
+    if (!evidenceFileId) return;
+    setPreviewingEvidenceId(previewId);
+    try {
+      const file = await apiRequest<Blob>(
+        `/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(evidenceFileId)}`,
+        { responseType: "blob" },
+      );
+      const mediaType = file.type.split(";")[0];
+      if (mediaType !== "application/pdf" && !mediaType.startsWith("image/")) {
+        throw new Error("This evidence file type cannot be previewed.");
+      }
+      if (mediaType === "application/pdf") {
+        setEvidencePreview({ mediaType });
+      } else {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        setEvidencePreview({
+          mediaType,
+          uri: `data:${mediaType};base64,${bytesToBase64(bytes)}`,
+        });
+      }
+    } catch (error) {
+      Toast.show({
+        type: "error",
+        text1: "Could not preview evidence",
+        text2: getErrorMessage(error, "Please try again."),
+      });
+    } finally {
+      setPreviewingEvidenceId(null);
+    }
+  }
+
+  const handleBack = () => {
+    if (entryForm) {
+      setEntryForm(null);
+      return;
+    }
+    onBack();
+  };
+
+  return (
+    <View
+      style={[componentStyles.screen, { backgroundColor: colors.background }]}
+    >
+      <Modal
+        visible={Boolean(evidencePreview)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEvidencePreview(null)}
+      >
+        <View
+          style={[
+            componentStyles.previewBackdrop,
+            { backgroundColor: colors.scrim },
+          ]}
+        >
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Close evidence preview"
+            onPress={() => setEvidencePreview(null)}
+            style={componentStyles.previewClose}
+          >
+            <Text disableTranslation style={{ color: colors.onPrimary }}>
+              Close
+            </Text>
+          </TouchableOpacity>
+          {evidencePreview?.uri ? (
+            <Image
+              source={{ uri: evidencePreview.uri }}
+              contentFit="contain"
+              style={componentStyles.previewImage}
+            />
+          ) : evidencePreview?.mediaType === "application/pdf" ? (
+            <Text
+              disableTranslation
+              style={{ color: colors.onPrimary, textAlign: "center" }}
+            >
+              PDF preview is not available in the app yet.
+            </Text>
+          ) : null}
+        </View>
+      </Modal>
+      <Header
+        title={
+          entryForm
+            ? entryForm === "payment"
+              ? "Add payment"
+              : "Add penalty"
+            : member.personName || "Member details"
+        }
+        onBackPress={handleBack}
+        animateBackIcon={false}
+      />
+      {detailsQuery.isLoading ? (
+        <LoadingWorkspace />
+      ) : detailsQuery.error ? (
+        <WorkspaceMessage
+          title="Member details unavailable"
+          description="We could not load this member's round details. Check your connection and try again."
+          action={
+            <Button
+              title="Try again"
+              onPress={() => void detailsQuery.refetch()}
+              loading={detailsQuery.isFetching}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+            />
+          }
+        />
+      ) : entryForm === "payment" ? (
+        <CollectionPaymentForm
+          tenantId={tenantId}
+          workspaceId={workspaceId}
+          cycleId={cycleId}
+          member={member}
+          details={details}
+          methods={paymentMethods}
+          onCancel={() => setEntryForm(null)}
+          onSaved={() => setEntryForm(null)}
+        />
+      ) : entryForm === "penalty" ? (
+        <CollectionPenaltyForm
+          tenantId={tenantId}
+          workspaceId={workspaceId}
+          cycleId={cycleId}
+          member={member}
+          suggestedPenalty={
+            details.find((detail) => detail.suggestedPenalty)?.suggestedPenalty
+          }
+          onCancel={() => setEntryForm(null)}
+          onSaved={() => setEntryForm(null)}
+        />
+      ) : (
+        <>
+          <View style={componentStyles.tabBar}>
+            <SegmentedButtons<CollectionMemberTab>
+              buttons={[
+                { value: "collection", label: "Collection Payment" },
+                { value: "penalty", label: "Penalty" },
+              ]}
+              value={activeTab}
+              onValueChange={setActiveTab}
+            />
+          </View>
+          <ScrollView contentContainerStyle={styles.content}>
+            {activeTab === "collection" ? (
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.outline,
+                  },
+                ]}
+              >
+                <View style={componentStyles.summaryHeading}>
+                  <View style={componentStyles.summaryCopy}>
+                    <Text
+                      disableTranslation
+                      style={[styles.cardTitle, { color: colors.onSurface }]}
+                    >
+                      Round summary
+                    </Text>
+                    <Text
+                      disableTranslation
+                      style={[styles.body, { color: colors.onSurfaceVariant }]}
+                    >
+                      {`${round.label} · Position${member.positions.length === 1 ? "" : "s"} ${member.positions.join(", ")}`}
+                    </Text>
+                    {member.coMemberNames.length ? (
+                      <Text
+                        disableTranslation
+                        style={[
+                          styles.body,
+                          { color: colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {`Shared with ${member.coMemberNames.join(", ")}`}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <StatusIndicator
+                    status={
+                      memberStatus.status === "IN_REVIEW"
+                        ? "In review"
+                        : memberStatus.status === "PAID"
+                          ? "Paid"
+                          : "Unpaid"
+                    }
+                  />
+                </View>
+                {memberStatus.note ? (
+                  <Text
+                    disableTranslation
+                    style={[
+                      componentStyles.statusNote,
+                      { color: colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {formatStatus(memberStatus.note)}
+                  </Text>
+                ) : null}
+                <InfoRow
+                  label="Expected contribution"
+                  value={formatMoney(String(expectedAmount), currency)}
+                />
+                {additionalAmount > 0 ? (
+                  <InfoRow
+                    label="Additional saving"
+                    value={formatMoney(String(additionalAmount), currency)}
+                  />
+                ) : null}
+                <InfoRow
+                  label="Total amount paid"
+                  value={formatMoney(String(totalPaidAmount), currency)}
+                />
+                <InfoRow
+                  label="Outstanding amount"
+                  value={formatMoney(String(totalOutstandingAmount), currency)}
+                />
+                {penaltyOutstandingAmount > 0 ? (
+                  <InfoRow
+                    label="Penalty outstanding"
+                    value={formatMoney(
+                      String(penaltyOutstandingAmount),
+                      currency,
+                    )}
+                  />
+                ) : null}
+                {memberStatus.status === "PAID" && paidPayments.length > 0 ? (
+                  <View style={componentStyles.paymentDetails}>
+                    <Text
+                      disableTranslation
+                      style={[styles.cardTitle, { color: colors.onSurface }]}
+                    >
+                      Payment details
+                    </Text>
+                    {paidPayments.map((payment, index) => (
+                      <View
+                        key={payment.paymentId}
+                        style={[
+                          componentStyles.paymentEntry,
+                          { borderTopColor: colors.outlineVariant },
+                        ]}
+                      >
+                        <InfoRow
+                          label={
+                            paidPayments.length > 1
+                              ? `Amount ${index + 1}`
+                              : "Amount"
+                          }
+                          value={formatMoney(
+                            payment.amount,
+                            payment.currency || currency,
+                          )}
+                        />
+                        {payment.paidAt ? (
+                          <InfoRow
+                            label="Payment date"
+                            value={payment.paidAt.slice(0, 10)}
+                          />
+                        ) : null}
+                        {payment.paymentMethod ? (
+                          <InfoRow
+                            label="Payment method"
+                            value={paymentMethodLabel(payment.paymentMethod)}
+                          />
+                        ) : null}
+                        {payment.externalReference ? (
+                          <InfoRow
+                            label="Transaction reference"
+                            value={payment.externalReference}
+                          />
+                        ) : null}
+                        {payment.payerName ? (
+                          <InfoRow label="Paid by" value={payment.payerName} />
+                        ) : null}
+                        {payment.recordedByName ? (
+                          <InfoRow
+                            label="Recorded by"
+                            value={payment.recordedByName}
+                          />
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            {activeTab === "penalty" && penalties.length ? (
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.outline,
+                  },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.cardTitle, { color: colors.onSurface }]}
+                >
+                  Penalties
+                </Text>
+                {penalties.map((penalty) => (
+                  <View key={penalty.savingPenaltyId}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`View payment details for ${penalty.reason}`}
+                      onPress={() => openPenaltyDetails(penalty)}
+                      style={[
+                        componentStyles.penaltyRow,
+                        { borderTopColor: colors.outlineVariant },
+                      ]}
+                    >
+                      <View style={componentStyles.penaltyDetails}>
+                        <Text
+                          disableTranslation
+                          style={[styles.body, { color: colors.onSurface }]}
+                        >
+                          {penalty.reason}
+                        </Text>
+                        <Text
+                          disableTranslation
+                          style={[
+                            styles.body,
+                            {
+                              color: colors.onSurfaceVariant,
+                              fontSize: scale(11),
+                            },
+                          ]}
+                        >
+                          {`${formatMoney(penalty.amount, penalty.currency || currency)} · ${formatStatus(penalty.status)}`}
+                        </Text>
+                      </View>
+                      <ChevronRight size={18} color={colors.onSurfaceVariant} />
+                    </TouchableOpacity>
+                    {canRecord &&
+                    penalty.status !== "WAIVED" &&
+                    Number(penalty.paidAmount) === 0 ? (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Waive penalty: ${penalty.reason}`}
+                        onPress={() => openWaiver(penalty)}
+                        style={[
+                          componentStyles.waiveInlineButton,
+                          { borderColor: colors.outline },
+                        ]}
+                      >
+                        <Text
+                          disableTranslation
+                          style={{
+                            color: colors.primary,
+                            fontFamily: "PlusJakartaSansSemiBold",
+                            fontSize: scale(11),
+                          }}
+                        >
+                          Waive
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {activeTab === "penalty" && penalties.length === 0 ? (
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.outline,
+                  },
+                ]}
+              >
+                <Text
+                  disableTranslation
+                  style={[styles.body, { color: colors.onSurfaceVariant }]}
+                >
+                  No penalties have been recorded for this round.
+                </Text>
+              </View>
+            ) : null}
+            {activeTab === "collection" &&
+              pendingRequests.map((request) => (
+                <View
+                  key={request.requestId}
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.outline,
+                    },
+                  ]}
+                >
+                  <Text
+                    disableTranslation
+                    style={[styles.cardTitle, { color: colors.onSurface }]}
+                  >
+                    Payment reported by member
+                  </Text>
+                  <InfoRow
+                    label="Reported amount"
+                    value={formatMoney(
+                      request.amount,
+                      request.currency || currency,
+                    )}
+                  />
+                  <InfoRow
+                    label="Payment method"
+                    value={paymentMethodLabel(request.paymentMethod)}
+                  />
+                  <InfoRow
+                    label="Payment date"
+                    value={request.paidAt.slice(0, 10)}
+                  />
+                  <InfoRow
+                    label="Transaction reference"
+                    value={request.externalReference || "—"}
+                  />
+                  {request.memberNote ? (
+                    <InfoRow label="Member note" value={request.memberNote} />
+                  ) : null}
+                  <View style={componentStyles.evidenceRow}>
+                    <Text
+                      disableTranslation
+                      style={[styles.body, { color: colors.onSurfaceVariant }]}
+                    >
+                      Evidence
+                    </Text>
+                    {request.evidenceFileId ? (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Preview payment evidence"
+                        onPress={() =>
+                          void previewEvidence(
+                            request.evidenceFileId,
+                            request.requestId,
+                          )
+                        }
+                        disabled={previewingEvidenceId === request.requestId}
+                      >
+                        <Text
+                          disableTranslation
+                          style={[styles.body, { color: colors.primary }]}
+                        >
+                          {previewingEvidenceId === request.requestId
+                            ? "Loading preview..."
+                            : "Preview"}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <Text
+                        disableTranslation
+                        style={[styles.body, { color: colors.onSurface }]}
+                      >
+                        Not attached
+                      </Text>
+                    )}
+                  </View>
+                  {canRecord ? (
+                    <View style={componentStyles.actions}>
+                      <Button
+                        title="Approve and record"
+                        onPress={() =>
+                          void reviewRequest(request.requestId, true)
+                        }
+                        disabled={Boolean(reviewingRequest)}
+                        loading={
+                          reviewingRequest?.requestId === request.requestId &&
+                          reviewingRequest?.approved === true
+                        }
+                        style={componentStyles.actionButton}
+                      />
+                      <Button
+                        title="Reject"
+                        onPress={() =>
+                          void reviewRequest(request.requestId, false)
+                        }
+                        disabled={Boolean(reviewingRequest)}
+                        loading={
+                          reviewingRequest?.requestId === request.requestId &&
+                          reviewingRequest?.approved === false
+                        }
+                        mode={buttonMode.OUTLINE}
+                        tranparent
+                        textColor={colors.primary}
+                        style={componentStyles.actionButton}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+            {canRecord && activeTab === "collection" ? (
+              <View style={componentStyles.actions}>
+                <Button
+                  title="Add Payment"
+                  onPress={() => setEntryForm("payment")}
+                  disabled={
+                    outstandingAmount <= 0 && penaltyOutstandingAmount <= 0
+                  }
+                  style={componentStyles.actionButton}
+                  labelStyle={{
+                    textTransform: "none",
+                    fontFamily: "PlusJakartaSansMedium",
+                    fontSize: scale(13),
+                  }}
+                />
+              </View>
+            ) : null}
+            {canRecord && activeTab === "penalty" ? (
+              <View style={componentStyles.actions}>
+                <Button
+                  title="Add Penalty"
+                  onPress={() => setEntryForm("penalty")}
+                  mode={buttonMode.OUTLINE}
+                  tranparent
+                  textColor={colors.primary}
+                  style={componentStyles.actionButton}
+                  labelStyle={{
+                    textTransform: "none",
+                    fontFamily: "PlusJakartaSansMedium",
+                    fontSize: scale(13),
+                  }}
+                />
+              </View>
+            ) : null}
+          </ScrollView>
+        </>
+      )}
+    </View>
+  );
+}
+
+const componentStyles = StyleSheet.create({
+  screen: { flex: 1 },
+  tabBar: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  summaryHeading: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  summaryCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  statusNote: {
+    marginTop: -4,
+    fontSize: scale(10),
+    lineHeight: scale(14),
+  },
+  paymentDetails: {
+    marginTop: 8,
+  },
+  paymentEntry: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 6,
+  },
+  penaltyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  penaltyDetails: {
+    flex: 1,
+    gap: 2,
+  },
+  penaltyPayment: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 2,
+  },
+  waiveInlineButton: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  actions: { gap: 8 },
+  actionButton: {
+    marginBottom: 0,
+  },
+  evidenceRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  previewBackdrop: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
+  },
+  previewClose: {
+    alignSelf: "flex-end",
+    padding: 12,
+  },
+  previewImage: {
+    width: "100%",
+    height: "85%",
+  },
+});

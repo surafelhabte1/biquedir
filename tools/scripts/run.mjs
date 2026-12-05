@@ -21,9 +21,11 @@ async function runDev(target) {
 import { spawnSync, spawn } from 'node:child_process';
 import { readFileSync, existsSync, openSync, readSync, closeSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 const root = fileURLToPath(new URL('../../', import.meta.url));
+const webRequire = createRequire(resolve(root, 'apps/web/package.json'));
 const mode = process.argv[2];
 if (existsSync(resolve(root, '.env'))) process.loadEnvFile(resolve(root, '.env'));
 process.env.API_PORT ||= '3002';
@@ -70,7 +72,7 @@ function sql(text, vars = []) {
   return run('docker', ['exec', '-i', process.env.BIQUEDIR_TEST_CONTAINER, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', 'biquedir', '-d', 'biquedir_handover', ...vars], {input: text, stdio: ['pipe','inherit','inherit']});
 }
 function runWeb(mode) {
-  const args=[resolve(root,'apps/web/node_modules/next/dist/bin/next'),mode];
+  const args=[webRequire.resolve('next/dist/bin/next'),mode];
   if(mode==='dev' || mode==='build') args.push('--webpack');
   const env={...process.env};
   env.NODE_ENV=mode==='dev' ? 'development' : 'production';
@@ -128,9 +130,7 @@ async function startup() {
   try {
     const api=start('apps/api',['--import','tsx','src/main.ts'],{API_PORT:'3210',API_ORIGIN:'http://localhost:3210',WEB_ORIGIN:'http://localhost:3211'});
     await wait('http://localhost:3210/api/auth/get-session',api);
-    const { createRequire } = await import('node:module');
-    const req=createRequire(resolve(root,'apps/web/package.json'));
-    const web=start('apps/web',[req.resolve('next/dist/bin/next'),'start','--port','3211'],{API_ORIGIN:'http://localhost:3210',WEB_ORIGIN:'http://localhost:3211',NODE_ENV:'production'});
+    const web=start('apps/web',[webRequire.resolve('next/dist/bin/next'),'start','--port','3211'],{API_ORIGIN:'http://localhost:3210',WEB_ORIGIN:'http://localhost:3211',NODE_ENV:'production'});
     await wait('http://localhost:3211/login',web);
     console.log('[PASS] API auth endpoint and production frontend login startup');
   } finally {

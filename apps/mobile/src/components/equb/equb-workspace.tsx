@@ -3,24 +3,32 @@ import { getWorkspaceHeaderActions } from "@/src/components/common/workspace-hea
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   CalendarDays,
   HandCoins,
   Landmark,
   LayoutGridCircles,
+  PlusCircle,
   Shuffle,
 } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { BottomNavigation, useTheme } from "react-native-paper";
-import { Collection } from "./collection";
+import {
+  Collection,
+  type CollectionAddRoundAction,
+} from "./collection/collection";
 import { DrawTab } from "./draw/draw-tab";
 import { RaisedTabButton, RaisedTabPlaceholder } from "./raised-tab-icon";
 import { EqubOverview } from "./overview";
 import { More } from "./more";
 import { PayoutsScreen } from "./payouts/payouts-screen";
-import { loadEqubWorkspace } from "./workspace-data";
+import { isFinishedCycle } from "./setup/types";
+import {
+  actionsForCycleContext,
+  loadEqubWorkspace,
+} from "./workspace-data";
 import { LoadingWorkspace, styles, WorkspaceMessage } from "./workspace-shared";
 
 type EqubTab = {
@@ -33,22 +41,57 @@ type EqubTab = {
 function EqubWorkspace() {
   const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
-  const [activeTab, setActiveTab] = useState("overview");
+  const historicalCycle = useTenantStore((state) => state.historicalCycle);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const requestedTab = [
+    "overview",
+    "collection",
+    "draw",
+    "payout",
+    "more",
+  ].includes(params.tab ?? "")
+    ? params.tab
+    : null;
+  const [activeTab, setActiveTab] = useState(requestedTab ?? "overview");
+  const [collectionAddRoundAction, setCollectionAddRoundAction] =
+    useState<CollectionAddRoundAction | null>(null);
   const tenantId = tenant?.id?.trim();
+  const cycleContext =
+    historicalCycle?.tenantId === tenantId ? historicalCycle : undefined;
 
-  const { data, error, isLoading, isFetching, isRefetching, refetch } = useQuery({
-    queryKey: ["equb-workspace", tenantId],
-    queryFn: () => {
-      if (!tenantId) {
-        throw new Error(
-          "Select an Equb organization before loading its workspace.",
-        );
-      }
-      return loadEqubWorkspace(tenantId);
-    },
-    enabled: Boolean(tenantId),
-    retry: false,
-  });
+  useEffect(() => {
+    if (requestedTab) setActiveTab(requestedTab);
+  }, [requestedTab]);
+
+  const { data, error, isLoading, isFetching, isRefetching, refetch } =
+    useQuery({
+      queryKey: ["equb-workspace", tenantId, cycleContext?.cycleId],
+      queryFn: () => {
+        if (!tenantId) {
+          throw new Error(
+            "Select an Equb organization before loading its workspace.",
+          );
+        }
+        return loadEqubWorkspace(tenantId, cycleContext);
+      },
+      enabled: Boolean(tenantId),
+      retry: false,
+    });
+  const cycleNeedsSetup =
+    !data?.isHistorical &&
+    data?.cycle?.lifecycleStatus.toUpperCase() === "READY";
+  const isReadOnlyCycle = Boolean(
+    data?.isHistorical || isFinishedCycle(data?.cycle),
+  );
+  const workspaceActions = data
+    ? actionsForCycleContext(data.actions, isReadOnlyCycle)
+    : undefined;
+  const workspaceData =
+    data && workspaceActions ? { ...data, actions: workspaceActions } : data;
+
+  useEffect(() => {
+    if (cycleNeedsSetup) router.replace("/equb/setup");
+  }, [cycleNeedsSetup]);
 
   const routes: EqubTab[] = [
     {
@@ -88,10 +131,29 @@ function EqubWorkspace() {
     routes.findIndex((route) => route.key === activeTab),
   );
   const selectedTab = routes[index]?.key ?? "overview";
-  const headerActions = getWorkspaceHeaderActions({
-    selectedTab,
-    color: colors.onPrimary,
-  });
+  const headerActions = isReadOnlyCycle
+    ? []
+    : [
+        ...getWorkspaceHeaderActions({
+      selectedTab,
+      color: colors.onPrimary,
+    }),
+    ...(selectedTab === "collection" && collectionAddRoundAction
+      ? [
+          {
+            icon: collectionAddRoundAction.loading ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <PlusCircle size={25} color={colors.onPrimary} />
+            ),
+            onPress: collectionAddRoundAction.onPress,
+            animated: false,
+            disabled: collectionAddRoundAction.disabled,
+            accessibilityLabel: "Add round",
+          },
+        ]
+      : []),
+      ];
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -117,6 +179,8 @@ function EqubWorkspace() {
             />
           }
         />
+      ) : cycleNeedsSetup ? (
+        <LoadingWorkspace />
       ) : !tenantId ? (
         <WorkspaceMessage
           title="No organization selected"
@@ -136,7 +200,7 @@ function EqubWorkspace() {
             />
           }
         />
-      ) : data ? (
+      ) : data && workspaceActions ? (
         <View style={{ flex: 1 }}>
           <BottomNavigation
             navigationState={{
@@ -153,7 +217,9 @@ function EqubWorkspace() {
                     tenantId={tenantId}
                     workspaceId={data.workspace?.equbWorkspaceId ?? ""}
                     cycle={data.cycle}
-                    canRead={data.actions.readSavings}
+                    canRead={workspaceActions.readSavings}
+                    canRecord={workspaceActions.manageSavingRecords}
+                    onAddRoundActionChange={setCollectionAddRoundAction}
                   />
                 );
               }
@@ -163,7 +229,7 @@ function EqubWorkspace() {
                     tenantId={tenantId}
                     workspaceId={data.workspace?.equbWorkspaceId ?? ""}
                     cycle={data.cycle}
-                    actions={data.actions}
+                    actions={workspaceActions}
                     onGoToPayout={() => setActiveTab("payout")}
                   />
                 );
@@ -174,8 +240,8 @@ function EqubWorkspace() {
                     tenantId={tenantId}
                     workspaceId={data.workspace?.equbWorkspaceId ?? ""}
                     cycle={data.cycle}
-                    canRead={data.actions.readCycles}
-                    canManage={data.actions.configureCycles}
+                    canRead={workspaceActions.readCycles}
+                    canManage={workspaceActions.configureCycles}
                   />
                 );
               }
@@ -184,7 +250,7 @@ function EqubWorkspace() {
               }
               return (
                 <EqubOverview
-                  data={data}
+                  data={workspaceData!}
                   refreshing={isRefetching}
                   onRefresh={() => void refetch()}
                   onNavigateToTab={(tab) => setActiveTab(tab)}

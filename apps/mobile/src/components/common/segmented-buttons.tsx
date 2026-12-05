@@ -32,12 +32,19 @@ export const SegmentedButtons = <T extends string>({
       checkedColor: colors.inverseSurface,
       uncheckedColor: colors.onSurfaceVariant,
       style: {
+        marginHorizontal: scale(4),
         borderRadius: 50,
         [`borderBottom${radiusDir}Radius`]: 50,
         [`borderTop${radiusDir}Radius`]: 50,
         backgroundColor: isSelected ? colors.surface : colors.surfaceVariant,
         borderWidth: isSelected ? 1 : 0,
         borderColor: colors.outline,
+        ...(radiusDir === "Right"
+          ? {
+              borderRightWidth: 1,
+              borderRightColor: colors.outline,
+            }
+          : {}),
       },
     };
   };
@@ -71,7 +78,7 @@ export const SegmentedButtons = <T extends string>({
           height: scale(44),
           paddingVertical: 4,
           paddingHorizontal: 10,
-          gap: 8,
+          gap: 4,
           borderRadius: 50,
           justifyContent: "center",
           alignItems: "center",

@@ -44,6 +44,7 @@ import { DatePickerModal } from "react-native-paper-dates";
 import { scale } from "react-native-size-matters";
 import { z } from "zod";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 
 type Step = "search" | "create" | "register";
 type PersonFormValues = {
@@ -132,14 +133,7 @@ function personName(person: PersonCandidate) {
 }
 
 function errorText(error: unknown) {
-  if (typeof error === "object" && error !== null && "response" in error) {
-    const response = (error as { response?: { data?: { message?: unknown } } })
-      .response;
-    if (typeof response?.data?.message === "string") {
-      return response.data.message;
-    }
-  }
-  return error instanceof Error ? error.message : "Please try again.";
+  return getErrorMessage(error, "Please try again.");
 }
 
 function dateFromIso(value: string) {

@@ -13,6 +13,7 @@ import { edirActorRoleLabel } from "../../edir/workspace/edir-operation.js";
 import { paymentBalance, validateInstallment } from "../../finance/payment-recording.js";
 import { assertEdirFeature, assertEdirSubscriptionCurrent } from "../subscription-plans/entitlements.js";
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds, personName } from "../notifications/in-app.js";
+import { assertEqubCycleWritable } from "../../equb/workspace/cycle-access.js";
 
 const edirContributions = new EdirContributionService();
 
@@ -504,6 +505,12 @@ export class MemberPortalService {
       });
       const participation = participations[0];
       if (!participation) throw new ForbiddenException();
+      await assertEqubCycleWritable(
+        tx,
+        tenantId,
+        participation.equbCycleRef.equbWorkspaceId,
+        value.cycleId,
+      );
       if (!["READY", "ACTIVE"].includes(participation.equbCycleRef.lifecycleStatus))
         throw new ConflictException("This cycle is not accepting savings right now.");
       const participationIds = participations.map((row) => row.cycleParticipationId);
@@ -641,6 +648,12 @@ export class MemberPortalService {
         select: { requestId: true, equbCycleId: true, equbCycleRef: { select: { equbWorkspaceId: true } } },
       });
       if (!request) throw new ForbiddenException();
+      await assertEqubCycleWritable(
+        tx,
+        tenantId,
+        request.equbCycleRef.equbWorkspaceId,
+        request.equbCycleId,
+      );
       await tx.equbSavingPaymentRequest.update({ where: { requestId }, data: { status: "INACTIVE" } });
       await tx.auditAuditEvent.create({
         data: {
