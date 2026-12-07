@@ -288,6 +288,7 @@ export interface ContributionSchedule {
   interval: ContributionInterval;
   customIntervalDays: number | null;
   effectiveFrom: string;
+  latestEffectiveFrom?: string;
   firstDueDate?: string;
   collectionTime: string;
 }

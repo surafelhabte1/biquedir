@@ -19,14 +19,13 @@ import type { IncomingHttpHeaders } from "node:http";
 import { EdirValidation, EqubValidation, PlatformValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
 import { approveRegistration } from "../registration/approve-registration.js";
-import { enrollCyclePositionOne, carryForwardMembers, carryForwardBylaws } from "../../equb/workspace/seed-cycle.js";
+import { enrollCyclePositionOne, carryForwardMembers, carryForwardBylaws, defaultCycleFrequencyForPlan, seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 import { requirePlatformAdmin } from "../platform-admin.js";
 import { assignSubscriptionPlan, renewEdirSubscription } from "../subscription-plans/subscription-assignment.js";
 import { assertEqubCycleFrequency, assertEqubCyclePoolAmount, assertEqubPlanPositionLimit, edirSubscriptionPeriod, equbPlanEntitlements, isSubscriptionLapseSuspension } from "../subscription-plans/entitlements.js";
 import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
-import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds } from "../notifications/in-app.js";
 
@@ -91,7 +90,8 @@ export class PlatformWorkspaceManagementController {
       });
       await assignSubscriptionPlan(tx, actorUserId, { productCode: "EDIR", tenantId, edirWorkspaceId: id }, subscriptionPlanId);
     } else {
-      const firstCycleId = await seedWorkspaceFirstCycle(tx, tenantId, id, profile);
+      const defaultFrequency = await defaultCycleFrequencyForPlan(tx, subscriptionPlanId, profile);
+      const firstCycleId = await seedWorkspaceFirstCycle(tx, tenantId, id, profile, undefined, defaultFrequency);
       await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId, new Date(), { billingMode: equbBillingMode });
     }
     await tx.auditAuditEvent.create({

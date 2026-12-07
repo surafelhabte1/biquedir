@@ -265,6 +265,7 @@ export interface EqubRoundGroup {
 export interface EqubCollectionRounds {
   rounds: EqubRoundGroup[];
   positionCount: number;
+  maximumPositions?: number | null;
   savingPerRound: string;
   currency: string;
   roundsGenerated: boolean;

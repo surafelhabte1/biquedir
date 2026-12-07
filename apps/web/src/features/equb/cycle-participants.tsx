@@ -750,18 +750,15 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           <Input name="alternatePhone" type="tel" maxLength={64} defaultValue={activePosition.alternatePhone ?? ""} disabled={pending} />
         </Field>
         <Field id="edit-participant-role" label={t("Role")} hint={t("Role can't be changed here.")}>
-          {/* Display-only: a disabled control is not submitted, so the role is carried
-              forward through the hidden input below. */}
-          <>
-            <Select defaultValue={activePosition.role ?? "Member"} disabled>
-              <option value="Member">{t("Member")}</option>
-              <option value="Collector">{t("Collector")}</option>
-              <option value="Secretary">{t("Secretary")}</option>
-              <option value="Chairperson">{t("Chairperson")}</option>
-            </Select>
-            <input type="hidden" name="role" value={activePosition.role ?? "Member"} />
-          </>
+          <Select defaultValue={activePosition.role ?? "Member"} disabled>
+            <option value="Member">{t("Member")}</option>
+            <option value="Collector">{t("Collector")}</option>
+            <option value="Secretary">{t("Secretary")}</option>
+            <option value="Chairperson">{t("Chairperson")}</option>
+          </Select>
         </Field>
+        {/* Disabled controls are not submitted; preserve the unchanged role. */}
+        <input type="hidden" name="role" value={activePosition.role ?? "Member"} />
         <div className="ui-form-grid">
           <Field id="edit-identityType" label={t("Identifier type")} optional>
             <Select name="identityType" defaultValue={activePosition.identityType ?? ""} disabled={pending}>

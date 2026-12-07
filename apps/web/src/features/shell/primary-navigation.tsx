@@ -20,6 +20,8 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
     income: <><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" /></>,
     support: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /><path d="M12 18s-3-1.8-3-3.7a1.8 1.8 0 0 1 3-1.2 1.8 1.8 0 0 1 3 1.2C15 16.2 12 18 12 18Z" /></>,
     amounts: <><path d="M12 3v18M5 8h14M8 21h8" /><path d="m7 8-3 6a3 3 0 0 0 6 0L7 8ZM17 8l-3 6a3 3 0 0 0 6 0l-3-6Z" /></>,
+    history: <><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></>,
+    rotation: <><path d="M20 7h-6V1" /><path d="M4 17h6v6" /><path d="M5.6 8A7 7 0 0 1 18 5l2 2M4 17l2 2a7 7 0 0 0 12.4-3" /></>,
   };
 
   return <svg className="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;

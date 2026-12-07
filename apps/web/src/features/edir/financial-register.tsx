@@ -196,7 +196,7 @@ export function EdirFinancialRegister({ tenantId, workspaceId, direction, initia
       </div>
     </Dialog>}
 
-    {dialogOpen && <Dialog title={`Record ${direction === "INCOME" ? "income" : "expense"}`} description={t("Enter the transaction details. Recorded entries are retained in the financial register.")} busy={busy} onClose={() => !busy && setDialogOpen(false)} size="wide">
+    {dialogOpen && <Dialog title={`Record ${direction === "INCOME" ? "income" : "expense"}`} description={t("Enter the transaction details. Recorded entries are retained in the financial register.")} busy={busy} onClose={() => !busy && setDialogOpen(false)}>
       <form className="edir-ledger-form" onSubmit={submit}>{error && <p className="edir-ledger-error" role="alert">{error}</p>}
         <Field id="edir-ledger-category-input" label={t("Category")} required><Select id="edir-ledger-category-input" name="category" required defaultValue=""><option value="" disabled>{t("Select a category")}</option>{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Select></Field>
         <Field id="edir-ledger-payment-method" label={t("Payment method")} required><Select id="edir-ledger-payment-method" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setEvidenceFileId(undefined); }}><option value="CASH">{t("Cash")}</option>{paymentMethodOptions.filter((option) => option.value !== "CASH").map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select></Field>

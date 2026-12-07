@@ -115,6 +115,18 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     }
   }
 
+  function closeWorkspacePanel() {
+    setSelectedWorkspace(null);
+    setExpandedBillingCycleId(null);
+    setInstallmentReviewFocus(null);
+    // The overview link adds focus parameters to open this exact payment. Remove
+    // them on close so the focus effect does not immediately reopen the panel.
+    const url = new URL(window.location.href);
+    for (const key of ["focusTenantId", "focusWorkspaceId", "focusCycleId", "focusInstallmentId"])
+      url.searchParams.delete(key);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
   function applyWorkspacePlan(workspace: Workspace, subscriptionPlan: NonNullable<Workspace["subscriptionPlan"]>) {
     setSelectedWorkspace((current) => current?.id === workspace.id && current.tenantId === workspace.tenantId
       ? { ...current, subscriptionPlan }
@@ -367,7 +379,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         body: JSON.stringify({ planId: approvalPlanId, billingMode: product === "EQUB" ? approvalBillingMode : "PER_CYCLE" }),
       });
       if (!response.ok) throw new Error(await readError(response));
-      setSelectedWorkspace(null);
+      closeWorkspacePanel();
       setPage(1);
       await load();
     } catch (cause) {
@@ -385,7 +397,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         body: JSON.stringify({ status }),
       });
       if (!response.ok) throw new Error(await readError(response));
-      setSelectedWorkspace(null); setPage(1); await load();
+      closeWorkspacePanel(); setPage(1); await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Unable to reject the ${product} registration.`);
     } finally { setBusy(false); }
@@ -399,7 +411,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         body: JSON.stringify({ status }),
       });
       if (!response.ok) throw new Error(await readError(response));
-      setSelectedWorkspace(null); await load();
+      closeWorkspacePanel(); await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Unable to change the ${product} status.`);
     } finally { setBusy(false); }
@@ -417,7 +429,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         ...current,
         workspaces: current.workspaces.filter((item) => item.id !== workspace.id || item.tenantId !== workspace.tenantId),
       }));
-      setSelectedWorkspace(null); setPage(1); await load();
+      closeWorkspacePanel(); setPage(1); await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Unable to delete the ${product}.`);
     } finally { setBusy(false); }
@@ -552,7 +564,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         busy={busy}
         placement="right"
         size={product === "EQUB" && !selectedWorkspace.registrationRequest ? "wide" : "default"}
-        onClose={() => setSelectedWorkspace(null)}
+        onClose={closeWorkspacePanel}
       >
         {error && <Notice tone="error">{t(error)}</Notice>}
         {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{t(success)}</Notice>}

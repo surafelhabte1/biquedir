@@ -46,7 +46,12 @@ export class EdirContributionService {
         orderBy: { versionNo: "desc" },
       });
       const upcomingSchedule = activeSchedule ?? await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { gt: currentDate } }, orderBy: { effectiveFrom: "asc" } });
-      const schedule = upcomingSchedule ? scheduleValue(upcomingSchedule) : null;
+      const latestSchedule = await tx.edirContributionSchedule.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace },
+        orderBy: { effectiveFrom: "desc" },
+        select: { effectiveFrom: true },
+      });
+      const schedule = upcomingSchedule ? { ...scheduleValue(upcomingSchedule), latestEffectiveFrom: dateText(latestSchedule?.effectiveFrom ?? null) } : null;
       const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" }, orderBy: [{ memberNumber: "asc" }], select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       const rows = await tx.edirContributionObligation.findMany({
         where: { tenantId, edirMembershipRef: { is: { tenantId, edirWorkspaceId: workspace } } },
@@ -241,7 +246,7 @@ export class EdirContributionService {
         throw new BadRequestException("When updating an active schedule, the first payment date must be after today.");
       }
       const scheduled = await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { gte: effectiveFrom } } });
-      if (scheduled) throw new ConflictException("A contribution schedule is already configured for that date or a later date.");
+      if (scheduled) throw new ConflictException(`A contribution schedule already exists on ${dateText(scheduled.effectiveFrom)}. Choose a later effective date.`);
       const latest = await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: { versionNo: "desc" }, select: { versionNo: true } });
       if ((latest?.versionNo ?? 0) >= 2147483647) throw new ConflictException("Contribution schedule version sequence exhausted.");
       if (current) {
@@ -254,7 +259,7 @@ export class EdirContributionService {
         effectiveFrom, firstDueDate, status: "ACTIVE", createdByUserId: actor,
       } });
       await audit(tx, tenantId, actor, "EDIR_CONTRIBUTION_SCHEDULE", row.scheduleId, "EDIR_CONTRIBUTION_SCHEDULE_CONFIGURED");
-      return { version: row.versionNo, amount: row.amount.toString(), currency: "ETB", interval: row.interval, customIntervalDays: row.customIntervalDays, effectiveFrom: dateText(row.effectiveFrom)!, firstDueDate: dateText(row.firstDueDate)!, collectionTime: row.collectionTime };
+      return { version: row.versionNo, amount: row.amount.toString(), currency: "ETB", interval: row.interval, customIntervalDays: row.customIntervalDays, effectiveFrom: dateText(row.effectiveFrom)!, latestEffectiveFrom: dateText(row.effectiveFrom)!, firstDueDate: dateText(row.firstDueDate)!, collectionTime: row.collectionTime };
     });
   }
 
@@ -494,7 +499,10 @@ export class EdirContributionService {
     if (lockedWorkspace.length === 0) return 0;
     const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
     if (workspaceRow.status !== "ACTIVE") return 0;
-    const today = utcDayStart(now);
+    // Regular contribution obligations are generated at the configured collection
+    // time in Ethiopia, matching the reminder scheduler below.
+    const ethiopiaNow = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+    const today = utcDayStart(ethiopiaNow);
     const schedules = await tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today } }, orderBy: { effectiveFrom: "asc" } });
     const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", joinDate: { lte: today } }, select: { edirMembershipId: true, joinDate: true } });
     const rules = await tx.edirRuleVersion.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: now } }, orderBy: { effectiveFrom: "asc" } });
@@ -507,6 +515,8 @@ export class EdirContributionService {
       for (let ordinal = 0; ordinal < 2400; ordinal++) {
         const periodStart = addInterval(anchor, ordinal, schedule.interval, schedule.customIntervalDays);
         if (periodStart > today || (endExclusive && periodStart >= endExclusive)) break;
+        const collectionAt = new Date(`${dateText(periodStart)}T${schedule.collectionTime}:00+03:00`);
+        if (collectionAt > now) break;
         const nextStart = addInterval(anchor, ordinal + 1, schedule.interval, schedule.customIntervalDays);
         periods.push({ start: periodStart, end: new Date(nextStart.getTime() - 86_400_000) });
       }

@@ -8,6 +8,7 @@ import {
   assertEqubCyclePoolAmount,
   assertEqubPlanCapacityFitsCurrentUsage,
   assertEqubPlanPositionLimit,
+  equbPerRoundMaximumPositionsLocked,
 } from "./entitlements.js";
 
 type AssignmentScope =
@@ -153,7 +154,7 @@ export async function assignSubscriptionPlan(
   return { assignment, plan };
 }
 
-/** Split the plan price into one installment per configured Max positions slot. */
+/** Create or refresh one equal, whole-ETB installment per configured Max positions slot. */
 export async function createEqubRoundInstallments(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -163,28 +164,77 @@ export async function createEqubRoundInstallments(
 ) {
   if (!Number.isInteger(roundCount) || roundCount < 1)
     throw new BadRequestException("This cycle must have at least one round before installment billing can start.");
+  // Serialize schedule creation with assignments, setup edits, payments, and round generation.
+  await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenantId}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
   const assignment = await tx.platformSubscription.findFirst({
     where: { tenantId, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE" },
-    select: { subscriptionId: true, billingMode: true, priceEtb: true },
+    select: { subscriptionId: true, billingMode: true, priceEtb: true, startedAt: true },
   });
   if (!assignment || assignment.billingMode !== "PER_ROUND") return;
   const cents = BigInt(assignment.priceEtb.mul(100).toFixed(0));
   if (cents <= 0n) throw new ConflictException("Round-based payments require a plan price greater than ETB 0.00.");
-  if (cents % BigInt(roundCount) !== 0n)
-    throw new ConflictException(`The plan price must divide evenly into ${roundCount} round payments. Update the plan price or use per-cycle billing.`);
-  const installmentAmount = new Prisma.Decimal((cents / BigInt(roundCount)).toString()).div(100);
-  await tx.platformSubscriptionInstallment.createMany({
-    data: Array.from({ length: roundCount }, (_, index) => ({
-      tenantId,
-      subscriptionId: assignment.subscriptionId,
-      installmentNo: index + 1,
+  const roundCountBig = BigInt(roundCount);
+  const wholeEtbDivisor = 100n * roundCountBig;
+  const roundedWholeEtb = (cents + 50n * roundCountBig) / wholeEtbDivisor;
+  if (roundedWholeEtb < 1n)
+    throw new ConflictException(`The plan price is too low to charge at least ETB 1 per round across ${roundCount} rounds.`);
+  const installmentAmount = new Prisma.Decimal(roundedWholeEtb.toString());
+  await tx.$queryRaw`SELECT subscription_id FROM platform.subscription_assignment WHERE tenant_id=${tenantId}::uuid AND subscription_id=${assignment.subscriptionId}::uuid FOR UPDATE`;
+  const existing = await tx.platformSubscriptionInstallment.findMany({
+    where: { tenantId, subscriptionId: assignment.subscriptionId },
+    orderBy: { installmentNo: "asc" },
+    select: { installmentId: true, installmentNo: true, amountEtb: true, dueAfterRound: true, dueAt: true, status: true },
+  });
+  const locked = await equbPerRoundMaximumPositionsLocked(tx, tenantId, cycleId, assignment.subscriptionId);
+  if (locked) {
+    // Once payment has been submitted or a round generated, never rewrite the schedule.
+    return existing.length === roundCount && existing.every((row, index) =>
+      row.installmentNo === index + 1
+      && row.dueAfterRound === index
+      && row.amountEtb.equals(installmentAmount),
+    );
+  }
+
+  const existingByNo = new Map(existing.map((row) => [row.installmentNo, row]));
+  for (let index = 0; index < roundCount; index += 1) {
+    const installmentNo = index + 1;
+    const data = {
       amountEtb: installmentAmount,
       dueAfterRound: index,
-      dueAt: index === 0 ? firstDueAt : null,
-      status: index === 0 ? "DUE" : "SCHEDULED",
-    })),
-    skipDuplicates: true,
-  });
+      dueAt: installmentNo === 1 ? firstDueAt : null,
+      status: installmentNo === 1 ? "DUE" : "SCHEDULED",
+      paymentMethod: null,
+      paymentDate: null,
+      evidenceFileId: null,
+      submittedAt: null,
+      submittedByUserId: null,
+      reviewedAt: null,
+      reviewedByUserId: null,
+      reviewNote: null,
+      paidAt: null,
+      paidByUserId: null,
+      paymentReference: null,
+      notes: null,
+    };
+    const row = existingByNo.get(installmentNo);
+    if (row) {
+      const expectedDueAt = installmentNo === 1 ? firstDueAt : null;
+      const unchanged = row.amountEtb.equals(installmentAmount)
+        && row.dueAfterRound === index
+        && row.status === data.status
+        && (row.dueAt?.getTime() ?? null) === (expectedDueAt?.getTime() ?? null);
+      if (!unchanged) await tx.platformSubscriptionInstallment.update({ where: { installmentId: row.installmentId }, data });
+    } else {
+      await tx.platformSubscriptionInstallment.create({
+        data: { tenantId, subscriptionId: assignment.subscriptionId, installmentNo, ...data },
+      });
+    }
+  }
+  const obsoleteIds = existing.filter((row) => row.installmentNo > roundCount).map((row) => row.installmentId);
+  if (obsoleteIds.length) {
+    await tx.platformSubscriptionInstallment.deleteMany({ where: { tenantId, installmentId: { in: obsoleteIds } } });
+  }
+  return true;
 }
 
 /**

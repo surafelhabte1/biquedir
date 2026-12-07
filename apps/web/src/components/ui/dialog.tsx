@@ -44,6 +44,9 @@ export function Dialog({
         event.preventDefault();
         if (!busy) onClose();
       }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
     >
       <div className="ui-dialog-header" data-slot="dialog-header">
         <div>

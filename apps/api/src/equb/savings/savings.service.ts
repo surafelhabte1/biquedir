@@ -15,6 +15,7 @@ import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import type { EqubContracts } from "@biquedir/contracts";
 import { recordPayment, allocatePayment } from "../../finance/payment-recording.js";
 import { queueSms } from "../../comms/emit-sms.js";
+import { createEqubRoundInstallments } from "../../platform/subscription-plans/subscription-assignment.js";
 import {
   AuthenticationRequiredError,
   resolveAuthorizedRequest,
@@ -495,6 +496,7 @@ export class EqubSavingsService {
 
   generateSchedule(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
     return this.operation(headers, tenantId, "EQUB_SAVING_RECORD", workspaceId, async (tx, tenant, actor) => {
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
       const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Saving rounds can only be generated for a ready or active cycle.");
@@ -528,6 +530,14 @@ export class EqubSavingsService {
         select: { subscriptionId: true },
       });
       if (subscription) {
+        if (nextRound === 1) {
+          const expectedPositions = rules.memberCapacity;
+          const registeredPositions = await tx.equbCycleParticipation.count({
+            where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+          });
+          if (expectedPositions == null || registeredPositions !== expectedPositions)
+            throw new ConflictException(`Available positions is set to ${expectedPositions ?? "an unset value"}, but ${registeredPositions} active positions are enrolled in this EQUB cycle. Update Setup or enroll the remaining members in this cycle before opening the first round.`);
+        }
         await tx.$queryRaw`SELECT installment_id FROM platform.subscription_installment WHERE tenant_id=${tenant}::uuid AND subscription_id=${subscription.subscriptionId}::uuid AND installment_no <= ${nextRound} FOR UPDATE`;
         const requiredInstallments = await tx.platformSubscriptionInstallment.findMany({
           where: { tenantId: tenant, subscriptionId: subscription.subscriptionId, installmentNo: { lte: nextRound } },
@@ -569,6 +579,7 @@ export class EqubSavingsService {
       if (!Number.isInteger(installmentNo) || installmentNo < 1) throw new BadRequestException("Choose a valid subscription payment.");
       if (!paymentMethod || paymentMethod.length > 40 || reference.length > 200 || notes.length > 500 || Number.isNaN(paidAt.getTime()))
         throw new BadRequestException("Check the payment details and try again.");
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
       const { cycle, rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       const allowedMethods = rules.paymentMethods?.length ? rules.paymentMethods : DEFAULT_METHODS;
       if (!allowedMethods.includes(paymentMethod)) throw new BadRequestException("Choose a payment method configured for this cycle.");
@@ -577,6 +588,14 @@ export class EqubSavingsService {
         select: { subscriptionId: true },
       });
       if (!subscription) throw new ConflictException("This cycle does not have an active per-round subscription plan.");
+      if (installmentNo === 1) {
+        const expectedPositions = rules.memberCapacity;
+        const registeredPositions = await tx.equbCycleParticipation.count({
+          where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+        });
+        if (expectedPositions == null || registeredPositions !== expectedPositions)
+          throw new ConflictException(`Available positions is set to ${expectedPositions ?? "an unset value"}, but ${registeredPositions} active positions are enrolled in this EQUB cycle. Update Setup or enroll the remaining members in this cycle before requesting the first payment.`);
+      }
       await tx.$queryRaw`SELECT installment_id FROM platform.subscription_installment WHERE tenant_id=${tenant}::uuid AND subscription_id=${subscription.subscriptionId}::uuid AND installment_no=${installmentNo} FOR UPDATE`;
       const installment = await tx.platformSubscriptionInstallment.findFirst({
         where: { tenantId: tenant, subscriptionId: subscription.subscriptionId, installmentNo },
@@ -644,10 +663,10 @@ export class EqubSavingsService {
   }
 
   /**
-   * Keep the subscription schedule aligned with the cycle's round capacity.
-   * Enrollment can happen while a cycle is active, so activation's original
-   * schedule may need additional rows. Only extend it when existing installments
-   * still equal an exact split of the assigned plan price. A previous repair
+   * Keep the subscription schedule aligned with the configured Max positions.
+   * Before the first payment submission or generated round, edits can refresh the
+   * unpaid schedule. Amounts are rounded to whole ETB, so a plan total may differ
+   * slightly from the sum of equal installments. A previous repair
    * incorrectly copied payment 1 across future installments; convert those
    * copied rows back to due/scheduled so each round is paid separately.
    */
@@ -660,6 +679,7 @@ export class EqubSavingsService {
     openedRounds: number,
   ) {
     if (!Number.isInteger(roundCount) || roundCount < 1) return false;
+    await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
     const assignment = await tx.platformSubscription.findFirst({
       where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
       select: { subscriptionId: true, priceEtb: true, startedAt: true },
@@ -677,9 +697,12 @@ export class EqubSavingsService {
       },
     });
     const totalCents = BigInt(assignment.priceEtb.mul(100).toFixed(0));
-    const divisor = BigInt(roundCount);
-    if (totalCents <= 0n || totalCents % divisor !== 0n) return false;
-    const amount = new Prisma.Decimal((totalCents / divisor).toString()).div(100);
+    const roundCountBig = BigInt(roundCount);
+    const divisor = 100n * roundCountBig;
+    if (totalCents <= 0n) return false;
+    const roundedWholeEtb = (totalCents + 50n * roundCountBig) / divisor;
+    if (roundedWholeEtb < 1n) return false;
+    const amount = new Prisma.Decimal(roundedWholeEtb.toString());
     const copiedPaidRows = existing.filter((row) => row.installmentNo > 1
       && row.status === "PAID" && row.notes?.includes("was allocated across"));
     if (copiedPaidRows.length) {
@@ -766,29 +789,9 @@ export class EqubSavingsService {
         });
         return true;
       }
-      return false;
+      return createEqubRoundInstallments(tx, tenant, cycleId, roundCount, assignment.startedAt);
     }
-
-    const have = new Set(existing.map((row) => row.installmentNo));
-    const now = new Date();
-    const missing = Array.from({ length: roundCount }, (_, index) => index + 1)
-      .filter((installmentNo) => !have.has(installmentNo))
-      .map((installmentNo) => {
-        const isDue = installmentNo === 1 || installmentNo <= openedRounds + 1;
-        return {
-          tenantId: tenant,
-          subscriptionId: assignment.subscriptionId,
-          installmentNo,
-          amountEtb: amount,
-          dueAfterRound: installmentNo - 1,
-          dueAt: installmentNo === 1 ? assignment.startedAt : isDue ? now : null,
-          status: isDue ? "DUE" : "SCHEDULED",
-        };
-      });
-    if (missing.length) {
-      await tx.platformSubscriptionInstallment.createMany({ data: missing, skipDuplicates: true });
-    }
-    return true;
+    return createEqubRoundInstallments(tx, tenant, cycleId, roundCount, assignment.startedAt);
   }
 
   /**
@@ -1063,6 +1066,7 @@ export class EqubSavingsService {
         roundsGenerated: ordered.length > 0,
         paymentMethods: rules.paymentMethods?.length ? rules.paymentMethods : DEFAULT_METHODS,
         subscriptionBillingMode: billing ? "PER_ROUND" : null,
+        maximumPositions: rules.memberCapacity ?? null,
         subscriptionScheduleReady: billing ? subscriptionScheduleReady : undefined,
         subscriptionInstallment: nextSubscriptionInstallment ? {
           installmentId: nextSubscriptionInstallment.installmentId,
