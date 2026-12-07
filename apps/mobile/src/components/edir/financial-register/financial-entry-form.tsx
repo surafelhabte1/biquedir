@@ -20,6 +20,8 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { z } from "zod";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type EntryFormValues = {
   direction: FinancialDirection;
@@ -97,23 +99,23 @@ export function FinancialEntryForm({
   const categories =
     direction === "INCOME"
       ? [
-          { value: "DONATION", label: "Donation" },
-          { value: "GRANT", label: "Grant" },
-          { value: "OTHER_INCOME", label: "Other income" },
+          { value: "DONATION", label: translateKey(en.edir.amountsettings.donation, "edir.amountsettings.donation") },
+          { value: "GRANT", label: translateKey(en.edir.financialregister.grant, "edir.financialregister.grant") },
+          { value: "OTHER_INCOME", label: translateKey(en.edir.financialregister.otherIncome) },
         ]
       : [
-          { value: "BENEFIT_SUPPORT", label: "Member support" },
-          { value: "MEETING", label: "Meeting" },
-          { value: "OPERATIONS", label: "Operations" },
-          { value: "OTHER_EXPENSE", label: "Other expense" },
+          { value: "BENEFIT_SUPPORT", label: translateKey(en.audit.recordTypes.memberSupport) },
+          { value: "MEETING", label: translateKey(en.edir.financialregister.meeting, "edir.financialregister.meeting") },
+          { value: "OPERATIONS", label: translateKey(en.edir.financialregister.operations, "edir.financialregister.operations") },
+          { value: "OTHER_EXPENSE", label: translateKey(en.edir.financialregister.otherExpense) },
         ];
   const fields: FieldConfig<EntryFormValues>[] = [
     {
       name: "category",
       element: StaticSelect,
       props: {
-        label: "Category",
-        placeholder: "Select a category",
+        label: translateKey(en.common.category),
+        placeholder: translateKey(en.edir.financialregister.selectACategory),
         options: categories,
       },
     },
@@ -137,7 +139,7 @@ export function FinancialEntryForm({
       name: "description",
       element: TextArea,
       props: {
-        label: "Description",
+        label: translateKey(en.common.description),
         mode: textInputMode.OUTLINE,
         numberOfLines: 3,
         maxLength: 500,
@@ -147,8 +149,8 @@ export function FinancialEntryForm({
       name: "paymentMethod",
       element: StaticSelect,
       props: {
-        label: "Payment method",
-        placeholder: "Select a payment method",
+        label: translateKey(en.edir.contributions.paymentMethod),
+        placeholder: translateKey(en.edir.contributions.selectAPaymentMethod),
         options: PaymentMethodValues.map((value) => ({
           value,
           label:
@@ -164,7 +166,7 @@ export function FinancialEntryForm({
       name: "reference",
       element: TextInput,
       props: {
-        label: "Transaction reference (optional)",
+        label: translateKey(en.edir.financialregister.transactionReferenceOptional),
         mode: textInputMode.OUTLINE,
         maxLength: 200,
       },
@@ -235,7 +237,7 @@ export function FinancialEntryForm({
           ) : undefined
         }
         buttonTitle={`Record ${direction === "INCOME" ? "income" : "expense"}`}
-        cancelButtonTitle="Cancel"
+        cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
         onCancel={onCancel}
         submitButtonPosition="footer"
         loading={saving}

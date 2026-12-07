@@ -7,6 +7,8 @@ import { Text } from "../ui/text";
 import { TextInput } from "../ui/text-inputs";
 import { Search, X } from "lucide-react-native";
 import { useTheme } from "react-native-paper";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export const Index = () => {
   const { colors } = useTheme();
@@ -72,7 +74,7 @@ export const Index = () => {
       return (
         <View className="items-center py-4">
           <Text className="text-gray-500" variant="bodyMedium">
-            {searchConfig.emptyText ?? "No results found"}
+            {searchConfig.emptyText ?? translateKey(en.common.noResultsFound)}
           </Text>
         </View>
       );
@@ -151,7 +153,9 @@ export const Index = () => {
             {showSearch && (
               <View className="mt-3">
                 <TextInput
-                  placeholder={searchConfig?.placeholder ?? "Search"}
+                  placeholder={
+                    searchConfig?.placeholder ?? translateKey(en.common.search)
+                  }
                   left={() => <Search size={18} color="#6b7280" />}
                   value={searchQuery}
                   onChangeText={setSearchQuery}

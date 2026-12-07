@@ -4,6 +4,8 @@ import { Card, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { Text } from "@/src/components/ui/text";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type AuthScreenProps = {
   eyebrow: string;
@@ -134,7 +136,10 @@ export function AuthScreen({
               marginTop: 22,
             }}
           >
-            auth.footer
+            {translateKey(
+              en.auth.footer,
+              "auth.footer",
+            )}
           </Text>
         </View>
       </ScrollView>

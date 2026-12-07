@@ -4,6 +4,8 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { formatEtb } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export type FeeTypeOption = {
   value: string;
@@ -50,7 +52,9 @@ export function FeeTypeField({
         >
           {configured
             ? `Fixed amount: ${formatEtb(selected.amount!)} per member (from Amount settings)`
-            : "No amount is configured for this type. Set it in More → Amount settings first."}
+            : translateKey(
+              en.edir.contributions.noAmountIsConfiguredForThisTypeSetItInMoreAmountSettingsFirst,
+            )}
         </Text>
       ) : null}
       {errorMessage ? (

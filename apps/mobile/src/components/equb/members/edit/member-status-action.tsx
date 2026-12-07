@@ -7,6 +7,8 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { deactivateParticipant, reactivateParticipant } from "../members-data";
 import { formatAmount, type EqubParticipation, type MembersScope } from "../types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 // Deactivating a member stops their saving and returns what they paid in;
 // an inactive member can be activated again while the cycle is still READY.
@@ -48,7 +50,7 @@ export function MemberStatusAction({
       const owed = Number(result.returnAmount) || 0;
       Toast.show({
         type: "success",
-        text1: "Member left",
+        text1: translateKey(en.equb.members.memberLeft),
         text2:
           owed > 0
             ? `${formatAmount(owed, result.currency || "ETB")} is due in Payout.`
@@ -59,15 +61,15 @@ export function MemberStatusAction({
   const reactivate = () =>
     run(async () => {
       await reactivateParticipant(scope, member.cycleParticipationId);
-      Toast.show({ type: "success", text1: "Member activated." });
+      Toast.show({ type: "success", text1: translateKey(en.equb.members.memberActivated) });
     });
 
   function confirmDeactivate() {
     openConfirmationModal({
-      title: "Member leaving?",
+      title: translateKey(en.equb.members.memberLeaving),
       content: `${member.personName ?? "This member"} (positions ${member.positions ?? member.participationNo}) stops saving and the savings they paid in are returned.`,
-      okButtonText: "Stop and return savings",
-      cancelButtonText: "Keep member active",
+      okButtonText: translateKey(en.equb.members.stopAndReturnSavings),
+      cancelButtonText: translateKey(en.equb.members.keepMemberActive),
       onOk: () => void deactivate(),
       onCancel: () => {},
     });

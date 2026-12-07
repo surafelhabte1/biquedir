@@ -1,6 +1,9 @@
 // Formatting helpers for the Edir dashboard - mirrors
 // apps/web/src/features/edir/demo-dashboard.tsx.
 import { useTheme } from "react-native-paper";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 import { statusColors as darkStatusColors } from "@/src/themes/dark-theme";
 import { statusColors as lightStatusColors } from "@/src/themes/light-theme";
 
@@ -43,7 +46,9 @@ export function financialMonth(value: string) {
 }
 
 export const roleLabel = (role: string) =>
-  role === "MEMBER" ? "Member" : role.charAt(0) + role.slice(1).toLowerCase();
+  role === "MEMBER"
+    ? i18n.t(translateKey(en.equb.member.member))
+    : role.charAt(0) + role.slice(1).toLowerCase();
 
 export const typeLabel = (value: string) =>
   value.replaceAll("_", " ").toLowerCase().replace(/^\w/, (char) => char.toUpperCase());

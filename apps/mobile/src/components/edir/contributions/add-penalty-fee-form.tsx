@@ -18,13 +18,18 @@ import * as EdirValidation from "../../../../../../packages/validation/src/edir/
 import { DateField } from "../date-field";
 import { createObligation, type ContributionScope } from "./contribution-data";
 import { FeeTypeField, type FeeTypeOption } from "./fee-type-field";
-import { MemberSelectField, type SelectableMember } from "./member-select-field";
+import {
+  MemberSelectField,
+  type SelectableMember,
+} from "./member-select-field";
 import {
   localDate,
   penaltyFeeTypeOptions,
   type ContributionMember,
   type CustomObligationAmount,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type PenaltyFeeValues = {
   type: string;
@@ -39,15 +44,27 @@ const customPrefix = "CUSTOM_OBLIGATION:";
 function penaltyFeeSchema(options: FeeTypeOption[]) {
   return z
     .object({
-      type: z.string().min(1, "Choose a Penalty Fee type."),
+      type: z
+        .string()
+        .min(1, translateKey(en.edir.contributions.chooseAPenaltyFeeType)),
       amount: z.string().trim(),
       reason: z
         .string()
         .trim()
-        .min(3, "Describe why this fee was recorded (at least 3 characters).")
+        .min(
+          3,
+          translateKey(
+            en.edir.contributions
+              .describeWhyThisFeeWasRecordedAtLeast3Characters,
+          ),
+        )
         .max(1000),
-      dueDate: z.string().min(1, "Choose a due date."),
-      membershipIds: z.array(z.string()).min(1, "Select at least one member."),
+      dueDate: z
+        .string()
+        .min(1, translateKey(en.edir.contributions.chooseADueDate)),
+      membershipIds: z
+        .array(z.string())
+        .min(1, translateKey(en.edir.contributions.selectAtLeastOneMember)),
     })
     .superRefine((values, context) => {
       const option = options.find((item) => item.value === values.type);
@@ -59,14 +76,19 @@ function penaltyFeeSchema(options: FeeTypeOption[]) {
           context.addIssue({
             code: "custom",
             path: ["amount"],
-            message: "Enter an amount greater than zero.",
+            message: translateKey(
+              en.edir.contributions.enterAnAmountGreaterThanZero,
+            ),
           });
         }
       } else if (!option?.amount || Number(option.amount) <= 0) {
         context.addIssue({
           code: "custom",
           path: ["type"],
-          message: "Configure a fixed amount for this type in Amount settings first.",
+          message: translateKey(
+            en.edir.contributions
+              .configureAFixedAmountForThisTypeInAmountSettingsFirst,
+          ),
         });
       }
     });
@@ -94,7 +116,8 @@ export function AddPenaltyFeeForm({
       ...penaltyFeeTypeOptions.map(({ value, label }) => ({
         value,
         label,
-        amount: value === "OTHER" ? undefined : (obligationAmounts[value] ?? ""),
+        amount:
+          value === "OTHER" ? undefined : (obligationAmounts[value] ?? ""),
       })),
       ...customObligationAmounts.map((item) => ({
         value: `${customPrefix}${item.id}`,
@@ -122,7 +145,7 @@ export function AddPenaltyFeeForm({
       dependsOn: "type",
       showIf: (type) => type === "OTHER",
       props: {
-        label: "Amount (ETB)",
+        label: `${translateKey(en.common.amount)}`,
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -131,14 +154,23 @@ export function AddPenaltyFeeForm({
       name: "reason",
       element: TextArea,
       props: {
-        label: "Reason",
-        placeholder: "Describe why this fee was recorded",
+        label: translateKey(
+          en.edir.contributions.reason2,
+          "edir.contributions.reason2",
+        ),
+        placeholder: translateKey(
+          en.edir.contributions.describeWhyThisFeeWasRecorded,
+        ),
         mode: textInputMode.OUTLINE,
         numberOfLines: 3,
         maxLength: 1000,
       },
     },
-    { name: "dueDate", element: DateField, props: { label: "Due date" } },
+    {
+      name: "dueDate",
+      element: DateField,
+      props: { label: translateKey(en.edir.contributions.dueDate) },
+    },
     {
       name: "membershipIds",
       element: MemberSelectField,
@@ -157,14 +189,20 @@ export function AddPenaltyFeeForm({
     const parsed = EdirValidation.OneOffObligationCreate.safeParse({
       membershipIds: values.membershipIds,
       type: custom ? "OTHER" : values.type,
-      ...(custom ? { customAmountId: custom.id, customAmountGroup: "OBLIGATION" } : {}),
+      ...(custom
+        ? { customAmountId: custom.id, customAmountGroup: "OBLIGATION" }
+        : {}),
       reason: values.reason.trim(),
-      amount: values.type === "OTHER" ? values.amount.trim() : (option?.amount ?? ""),
+      amount:
+        values.type === "OTHER" ? values.amount.trim() : (option?.amount ?? ""),
       currency: "ETB",
       dueDate: values.dueDate,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Review the Penalty Fee details.");
+      setError(
+        parsed.error.issues[0]?.message ??
+          translateKey(en.edir.contributions.reviewThePenaltyFeeDetails),
+      );
       return;
     }
     setSaving(true);
@@ -173,7 +211,7 @@ export function AddPenaltyFeeForm({
       const count = values.membershipIds.length;
       Toast.show({
         type: "success",
-        text1: `Penalty Fee recorded for ${count} member${count === 1 ? "" : "s"}.`,
+        text1: `${translateKey(en.edir.contributions.penaltyFeeRecordedFor)} ${count} ${translateKey(en.edir.contributions.member)}${count === 1 ? "" : "s"}.`,
       });
       await onDone();
     } catch {
@@ -185,7 +223,7 @@ export function AddPenaltyFeeForm({
 
   return (
     <FormWrapper<PenaltyFeeValues>
-      headerTitle="Add Penalty Fee"
+      headerTitle={translateKey(en.edir.contributions.addPenaltyFee)}
       defaultValues={{
         type: "PENALTY",
         amount: "",
@@ -196,7 +234,7 @@ export function AddPenaltyFeeForm({
       }}
       schema={penaltyFeeSchema(typeOptions)}
       fields={fields}
-      buttonTitle="Record Penalty Fee"
+      buttonTitle={translateKey(en.edir.contributions.recordPenaltyFee)}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}
@@ -212,8 +250,10 @@ export function AddPenaltyFeeForm({
             color: colors.onSurfaceVariant,
           }}
         >
-          All active members are selected initially. Unselect members who
-          should not receive this fee.
+          {translateKey(
+            en.edir
+              .allActiveMembersAreSelectedInitiallyUnselectMembersWhoShouldNotReceiveThisFee,
+          )}
         </Text>
       }
       bottomElement={

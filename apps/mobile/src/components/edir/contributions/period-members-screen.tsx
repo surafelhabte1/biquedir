@@ -22,6 +22,9 @@ import {
   type Obligation,
   type PaymentStatus,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 type MemberItem = {
   id: string;
@@ -61,8 +64,8 @@ export function PeriodMembersScreen({
   if (!period) {
     return (
       <WorkspaceMessage
-        title="Period unavailable"
-        description="This contribution period could not be found. It may have been removed."
+        title={translateKey(en.edir.contributions.periodUnavailable)}
+        description={translateKey(en.edir.contributions.thisContributionPeriodCouldNotBeFoundItMayHaveBeenRemoved)}
       />
     );
   }
@@ -75,12 +78,12 @@ export function PeriodMembersScreen({
       <View style={styles.summary}>
         <View style={styles.metrics}>
           <Metric
-            label="Collected"
+            label={translateKey(en.edir.contributions.collected2)}
             value={formatEtb(totals.collected)}
             hint={`of ${formatEtb(totals.expected)}`}
           />
           <Metric
-            label="Paid members"
+            label={translateKey(en.edir.contributions.paidMembers)}
             value={`${totals.paidCount}/${period.members.length}`}
             hint={`${period.members.length - totals.paidCount} still to pay`}
           />
@@ -99,7 +102,7 @@ export function PeriodMembersScreen({
               />
             )}
           >
-            {hasPenaltyDue ? "Penalize unpaid members" : "No overdue unpaid members"}
+            {hasPenaltyDue ? i18n.t(translateKey(en.edir.contributions.penalizeUnpaidMembers)) : i18n.t(translateKey(en.edir.contributions.noOverdueUnpaidMembers))}
           </Button>
         ) : null}
       </View>
@@ -115,17 +118,17 @@ export function PeriodMembersScreen({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title="Assigned members"
+        title={translateKey(en.edir.contributions.assignedMembers)}
         itemLabel="members"
         searchPlaceholder="Search by name or member number"
-        filterLabel="Payment status"
-        filterSheetTitle="Filter by payment status"
+        filterLabel={translateKey(en.edir.contributions.paymentStatus)}
+        filterSheetTitle={translateKey(en.edir.contributions.filterByPaymentStatus)}
         filterOptions={paymentStatusOptions}
         allFilterValue="ALL"
-        allFilterLabel="All statuses"
-        emptyTitle="No assigned members"
-        emptyMessage="No members are assigned to this contribution period."
-        noResultsMessage="No assigned members match these filters."
+        allFilterLabel={translateKey(en.edir.contributions.allStatuses)}
+        emptyTitle={translateKey(en.edir.contributions.noAssignedMembers)}
+        emptyMessage={translateKey(en.edir.contributions.noMembersAreAssignedToThisContributionPeriod)}
+        noResultsMessage={translateKey(en.edir.contributions.noAssignedMembersMatchTheseFilters)}
         matchesFilter={(item, value) => item.status === value}
         renderItem={(item) => (
           <MemberContributionRow

@@ -13,10 +13,12 @@
     "tryAgain": "Try again",
     "notAllowed": "Not allowed",
     "loadMore": "Load more",
+    "show": "Show",
     "showLess": "Show less",
     "invalidEmailAddress": "Invalid email address",
     "newPasswordsDoNotMatch": "New passwords do not match",
     "notSet": "Not set",
+    "recorded": "Recorded",
     "notRecorded": "Not recorded",
     "notPresent": "Not present",
     "notCaptured": "Not captured",
@@ -51,8 +53,10 @@
     "confirmation": "Confirmation",
     "pagination": "Pagination",
     "page": "Page",
+    "perPage": "per page",
     "selectPage": "Select page",
     "resetAll": "Reset all",
+    "applyFilters": "Apply Filters",
     "loading": "Loading...",
     "success": "Success",
     "title": "Title",
@@ -96,6 +100,7 @@
     "payoutSignatures": "Payout/signatures",
     "setup": "Setup",
     "bylaws": "Bylaws",
+    "bylaw": "Bylaw",
     "history": "History",
     "members": "Members",
     "reason": "Reason",
@@ -181,7 +186,21 @@
     "penalties": "Penalties",
     "submitted": "Submitted",
     "version": "Version",
-    "evidence": "Evidence"
+    "evidence": "Evidence",
+    "organizations": "Organizations",
+    "deleted": "Deleted",
+    "confirm": "Confirm",
+    "register": "Register",
+    "matchTheseFilters": "match these filters",
+    "filtersAndPagination": "filters and pagination",
+    "open": "Open",
+    "unavailable": "Unavailable",
+    "configure": "configure",
+    "was": "was",
+    "were": "were",
+    "generated": "generated",
+    "contribution": "contribution",
+    "member": "member"
   },
   "workspace": {
     "loadingYourEqubWorkspace": "Loading your EQUB workspace...",
@@ -531,6 +550,7 @@
       "opened": "Opened:",
       "approved": "Approved:"
     },
+    "viewDetailsFor": "View details for",
     "givenNameIsRequired": "Given name is required.",
     "givenName": "Given name",
     "fatherName": "Father name",
@@ -802,7 +822,8 @@
       "pending": "Pending",
       "unpaid": "Unpaid",
       "paid3": "Paid",
-      "cash": "Cash"
+      "cash": "Cash",
+      "penaltyFeeRecordedFor": "Penalty Fee recorded for"
     },
     "selectAnEdirOrganizationToManageItsAmountSettings": "Select an EDIR organization to manage its amount settings.",
     "selectAnEdirOrganizationToManageItsBylaws": "Select an EDIR organization to manage its bylaws.",
@@ -937,6 +958,7 @@
     "theSelectedMembershipIsUnavailable": "The selected membership is unavailable.",
     "membersUnavailable": "Members unavailable",
     "anEdirWorkspaceIsRequiredToViewMembers": "An EDIR workspace is required to view members.",
+    "allActiveMembersAreSelectedInitiallyUnselectMembersWhoShouldNotReceiveThisFee": "All active members are selected initially. Unselect members who should not receive this fee.",
     "amountsettings": {
       "youCanAddUpTo100CustomTypes": "You can add up to 100 custom types.",
       "eachCustomTypeNeedsAName2100CharactersAndAnAmountGreaterThanZero": "Each custom type needs a name (2-100 characters) and an amount greater than zero.",
@@ -988,7 +1010,10 @@
       "weekly": "Weekly",
       "monthly": "Monthly",
       "quarterly": "Quarterly",
-      "yearly": "Yearly"
+      "yearly": "Yearly",
+      "amountsSaved": "amounts saved",
+      "andItsSavedAmountWillBeDeletedFromThisEDIR": "and its saved amount will be deleted from this EDIR.",
+      "theFirstPaymentMustBeOnOrAfter": "The first payment must be on or after."
     },
     "datefieldtsx": {
       "chooseDate": "Choose date"
@@ -1247,7 +1272,10 @@
       "collectionRoundsHaveNotBeenOpenedForThisCycle": "Collection rounds have not been opened for this cycle.",
       "outstanding": "Outstanding",
       "penalty": "Penalty",
-      "waive": "Waive"
+      "waive": "Waive",
+      "sellRound": "Sell round",
+      "rounds": "Rounds",
+      "round": "Round"
     },
     "reconciliationandclosetsx": {
       "memberDetails": "Member details",
@@ -1677,6 +1705,9 @@
     "eventsPerPage": "Events per page",
     "clearAuditSearch": "Clear audit search",
     "noAuditEventsYet": "No audit events yet",
+    "showDetailsFor": "Show details for",
+    "amountChanges": "Amount changes",
+    "payment": "Payment",
     "administratorActionsWillAppearHereAsTheyAreRecorded": "Administrator actions will appear here as they are recorded.",
     "noMatchingEventsTryChangingTheSearchOrActionFilter": "No matching events. Try changing the search or action filter.",
     "auditHistoryUnavailableTryAgainOrContactYourAdministratorIfThisContinues": "Audit history unavailable. Try again or contact your administrator if this continues.",
@@ -1712,6 +1743,7 @@
     }
   },
   "bylaws": {
+    "article": "Article",
     "articleText": "Article text",
     "subArticleText": "Sub-article text",
     "pointText": "Point text",
@@ -1722,6 +1754,10 @@
     "articlesCount_other": "{{count}} articles",
     "articleTitle": "Article title",
     "addArticle": "Add article",
+    "removeSubArticle": "Remove sub-article",
+    "removePoint": "Remove point",
+    "addPoint": "Add point",
+    "addSubArticle": "Add sub-article",
     "enterADocumentTitle": "Enter a document title.",
     "addAtLeastOneArticle": "Add at least one article.",
     "everyArticleNeedsATitle": "Every article needs a title.",
@@ -1730,6 +1766,7 @@
     "effectiveDate": "Effective date",
     "effectiveOn": "Effective {{date}}",
     "preamble": "Preamble",
+    "preamblePlaceholder": "We, who are residents of ... sub-city...",
     "publish": "Publish",
     "bylawsPublished": "Bylaws published.",
     "addBylaws": "Add bylaws",
@@ -1745,6 +1782,7 @@
     "addOrEditIndividualArticlesFromTheBylawDocumentInstead": "Add or edit individual articles from the bylaw document instead.",
     "articleUnavailable": "Article unavailable",
     "thisBylawArticleCouldNotBeFoundItMayHaveBeenChangedInANewerVersion": "This bylaw article could not be found. It may have been changed in a newer version.",
+    "thiscreatesANewVersionTheArticleStaysVisibleInPreviousVersions": "This creates a new version; the article stays visible in previous versions.",
     "noSubArticles": "No sub-articles.",
     "bylawsUnavailable": "Bylaws unavailable",
     "youDoNotHavePermissionToViewThisOrganizationsBylaws": "You do not have permission to view this organization's bylaws.",
@@ -1755,7 +1793,9 @@
     "selectAVersion": "Select a version",
     "loadingVersion": "Loading version...",
     "versionUnavailable": "Version unavailable",
-    "weCouldNotLoadThisVersion": "We could not load this version."
+    "weCouldNotLoadThisVersion": "We could not load this version.",
+    "bylawsOfEdir": "Bylaws of a Edir",
+    "bylawsOfEqub": "Bylaws of a Equb"
   },
   "evidence": {
     "attachAJpegOrPngImageOrAPdf": "Attach a JPEG or PNG image, or a PDF.",
@@ -1767,15 +1807,18 @@
     "uploadingDocument": "Uploading document...",
     "chooseADocument": "Choose a document",
     "acceptedTypesAndMaxSize": "PDF, JPEG, or PNG · up to {{maxMb}} MB",
-    "screenshotOfTheTransfer": "Screenshot of the transfer."
+    "screenshotOfTheTransfer": "Screenshot of the transfer.",
+    "theFileMustBe5MBOrSmaller": "The file must be 5 MB or smaller."
   },
+
   "ledger": {
     "incomeEntries": "Income entries",
     "expenseEntries": "Expense entries",
     "searchByCategoryDescriptionDateOrReference": "Search by category, description, date, or reference.",
     "filterEntriesByCategory": "Filter entries by category",
     "allCategories": "All categories",
-    "newEntriesWillAppearHere": "New entries will appear here."
+    "newEntriesWillAppearHere": "New entries will appear here.",
+    "viewTransactionDetailsFor": "View transaction details for"
   },
   "members": {
     "addMember": "Add member",

@@ -30,6 +30,8 @@ import {
   WorkspaceMessage,
 } from "./workspace-shared";
 import type { EqubWorkspaceDataResult } from "./workspace-data";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type EqubOverviewTab = "collection" | "draw" | "payout";
 type MetricItem = {
@@ -55,13 +57,13 @@ const stepDestinations: Record<
   EqubOverviewStepKey,
   Omit<OverviewStep, "key">
 > = {
-  setup: { label: "Setup", href: "/equb/setup" },
-  members: { label: "Members", href: "/equb/members" },
-  bylaws: { label: "Bylaws", href: "/equb/bylaw" },
-  collection: { label: "Collection", tab: "collection" },
-  draw: { label: "Draw", tab: "draw" },
-  payout: { label: "Payout/signatures", tab: "payout" },
-  reconcile: { label: "Reconcile and close", href: "/equb/reconcile" },
+  setup: { label: translateKey(en.equb.setup2, "equb.setup2"), href: "/equb/setup" },
+  members: { label: translateKey(en.common.members, "common.members"), href: "/equb/members" },
+  bylaws: { label: translateKey(en.equb.bylaws, "equb.bylaws"), href: "/equb/bylaw" },
+  collection: { label: translateKey(en.common.collection, "common.collection"), tab: "collection" },
+  draw: { label: translateKey(en.common.draw, "common.draw"), tab: "draw" },
+  payout: { label: translateKey(en.equb.payoutSignatures, "equb.payoutSignatures"), tab: "payout" },
+  reconcile: { label: translateKey(en.equb.overviewtsx.reconcileAndClose), href: "/equb/reconcile" },
 };
 
 const ringSize = 112;
@@ -182,7 +184,7 @@ export function EqubOverview({
         <SectionTitle
           eyebrow="EQUB / OVERVIEW"
           title={workspace.name}
-          description="Your savings group's operating overview."
+          description={translateKey(en.equb.overviewtsx.yourSavingsGroupsOperatingOverview)}
         />
         <View
           style={[
@@ -194,13 +196,13 @@ export function EqubOverview({
             disableTranslation
             style={[styles.cardTitle, { color: colors.onSurface }]}
           >
-            No current cycle
+            {translateKey(en.equb.overviewtsx.noCurrentCycle)}
           </Text>
           <Text
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            There is no active or ready cycle available for this workspace.
+            {translateKey(en.equb.overviewtsx.thereIsNoActiveOrReadyCycleAvailableForThisWorkspace)}
           </Text>
         </View>
       </View>
@@ -221,45 +223,45 @@ export function EqubOverview({
   const netRevenue = subtractMoneyAmounts(income.amount, expenses.amount);
   const metrics: MetricItem[] = [
     {
-      label: "Collected",
+      label: translateKey(en.edir.contributions.collected2),
       value: formatMoney(contributions.collectedAmount, undefined),
       hint: `${Math.round(collectionRate)}% of expected contributions`,
       icon: Wallet,
     },
     {
-      label: "Members",
+      label: translateKey(en.common.members, "common.members"),
       value: participants.people.toLocaleString(),
       hint: `${participants.positions.toLocaleString()} active positions`,
       icon: UsersRound,
     },
     {
-      label: "Outstanding contributions",
+      label: translateKey(en.equb.overviewtsx.outstandingContributions),
       value: formatMoney(contributions.outstandingAmount, undefined),
       hint: `${contributions.missedCount.toLocaleString()} overdue`,
       icon: FileText,
     },
     {
-      label: "Paid out",
+      label: translateKey(en.equb.overviewtsx.paidOut),
       value: formatMoney(payouts.fulfilledAmount, undefined),
       hint: `${payouts.fulfilledCount.toLocaleString()} fulfilled · ${unfulfilledPayouts.toLocaleString()} remaining`,
       icon: HandCoins,
     },
     {
-      label: "Total income",
+      label: translateKey(en.equb.overviewtsx.totalIncome),
       value: formatMoney(income.amount, undefined),
       hint: `${income.count.toLocaleString()} recorded`,
       icon: Wallet,
     },
     {
-      label: "Total expense",
+      label: translateKey(en.equb.overviewtsx.totalExpense),
       value: formatMoney(expenses.amount, undefined),
       hint: `${expenses.count.toLocaleString()} recorded`,
       icon: FileText,
     },
     {
-      label: "Net revenue",
+      label: translateKey(en.equb.overviewtsx.netRevenue),
       value: formatMoney(netRevenue, undefined),
-      hint: "Total income less total expense",
+      hint: translateKey(en.equb.overviewtsx.totalIncomeLessTotalExpense),
       icon: CheckCircle2,
     },
   ];
@@ -271,19 +273,19 @@ export function EqubOverview({
   const roundSegments: RoundSegment[] = [
     {
       key: "awaitingSignature",
-      label: "Awaiting",
+      label: translateKey(en.equb.awaiting),
       count: overview.roundProgress.awaitingSignature,
       color: statusPalette.warning.textColor,
     },
     {
       key: "finished",
-      label: "Finished",
+      label: translateKey(en.equb.finished, "equb.finished"),
       count: overview.roundProgress.finished,
       color: statusPalette.success.textColor,
     },
     {
       key: "remaining",
-      label: "Remaining",
+      label: translateKey(en.common.remaining, "common.remaining"),
       count: overview.roundProgress.remaining,
       color: statusPalette.neutral.textColor,
     },
@@ -358,7 +360,7 @@ export function EqubOverview({
           disableTranslation
           style={[styles.cardTitle, { color: colors.onSurface }]}
         >
-          Round progress
+          {translateKey(en.equb.overviewtsx.roundProgress)}
         </Text>
         <View style={overviewStyles.roundProgress}>
           <View style={overviewStyles.roundChart}>
@@ -401,7 +403,7 @@ export function EqubOverview({
                   { color: colors.onSurfaceVariant },
                 ]}
               >
-                rounds
+                {translateKey(en.equb.rounds)}
               </Text>
             </View>
           </View>
@@ -455,14 +457,14 @@ export function EqubOverview({
           disableTranslation
           style={[styles.cardTitle, { color: colors.onSurface }]}
         >
-          Next steps
+          {translateKey(en.equb.overviewtsx.nextSteps)}
         </Text>
         {flowSteps.length ? (
           flowSteps.map((step, index) => (
             <TouchableOpacity
               key={step.key}
               accessibilityRole="button"
-              accessibilityLabel={`${step.label}, ${index === 0 ? "Next" : "Upcoming"}`}
+              accessibilityLabel={`${step.label}, ${index === 0 ? translateKey(en.common.next, "common.next") : "Upcoming"}`}
               onPress={() => navigateToStep(step)}
               style={[
                 overviewStyles.stepRow,
@@ -506,7 +508,10 @@ export function EqubOverview({
                     },
                   ]}
                 >
-                  {index === 0 ? "Next" : "Upcoming"}
+                  {index === 0 ? translateKey(
+                    en.onboarding.next,
+                    "onboarding.next",
+                  ) : "Upcoming"}
                 </Text>
               </View>
               <ChevronRight size={16} color={colors.onSurfaceVariant} />
@@ -520,11 +525,11 @@ export function EqubOverview({
               { color: colors.onSurfaceVariant },
             ]}
           >
-            All steps are complete.
+            {translateKey(en.equb.overviewtsx.allStepsAreComplete)}
           </Text>
         )}
         {reconciliationSummary ? (
-          <InfoRow label="Latest reconciliation" value={reconciliationSummary} />
+          <InfoRow label={translateKey(en.equb.overviewtsx.latestReconciliation)} value={reconciliationSummary} />
         ) : null}
       </View>
     </ScrollView>

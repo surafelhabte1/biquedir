@@ -6,6 +6,8 @@ import { scale } from "react-native-size-matters";
 import { DashboardCard, DashboardEmpty } from "./dashboard-card";
 import type { EdirDashboard } from "./dashboard-data";
 import { financialMonth, money, useToneColors } from "./format";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function YearTotal({ label, value, color }: { label: string; value: string; color: string }) {
   const { colors } = useTheme();
@@ -55,7 +57,7 @@ export function MonthlyCashFlow({ dashboard }: { dashboard: EdirDashboard }) {
 
   return (
     <DashboardCard
-      title="Monthly cash flow"
+      title={translateKey(en.edir.dashboard.monthlyCashFlow)}
       description={
         expanded
           ? undefined
@@ -65,10 +67,10 @@ export function MonthlyCashFlow({ dashboard }: { dashboard: EdirDashboard }) {
       onToggle={() => setExpanded((value) => !value)}
     >
       <View style={styles.totals}>
-        <YearTotal label="Year income" value={money(dashboard.yearIncomeTotal ?? "0")} color={incomeColor} />
-        <YearTotal label="Year expenses" value={money(dashboard.yearExpenseTotal ?? "0")} color={expenseColor} />
+        <YearTotal label={translateKey(en.edir.dashboard.yearIncome)} value={money(dashboard.yearIncomeTotal ?? "0")} color={incomeColor} />
+        <YearTotal label={translateKey(en.edir.dashboard.yearExpenses)} value={money(dashboard.yearExpenseTotal ?? "0")} color={expenseColor} />
         <YearTotal
-          label="Available capital (year to date)"
+          label={translateKey(en.edir.dashboard.availableCapitalYearToDate)}
           value={money(capital.toFixed(2))}
           color={capital < 0 ? colors.error : colors.onSurface}
         />
@@ -86,15 +88,15 @@ export function MonthlyCashFlow({ dashboard }: { dashboard: EdirDashboard }) {
               <Text disableTranslation style={[styles.monthTitle, { color: colors.onSurface }]}>
                 {financialMonth(item.month)}
               </Text>
-              <SeriesRow label="Income" value={money(item.income)} fill={fill(income)} color={incomeColor} />
-              <SeriesRow label="Expenses" value={money(item.expenses)} fill={fill(expenses)} color={expenseColor} />
+              <SeriesRow label={translateKey(en.edir.dashboard.income, "edir.dashboard.income")} value={money(item.income)} fill={fill(income)} color={incomeColor} />
+              <SeriesRow label={translateKey(en.edir.dashboard.expenses, "edir.dashboard.expenses")} value={money(item.expenses)} fill={fill(expenses)} color={expenseColor} />
             </View>
           );
         })
       ) : (
         <DashboardEmpty
-          title="No financial records"
-          message="Monthly income and expenses will appear here when recorded."
+          title={translateKey(en.edir.dashboard.noFinancialRecords)}
+          message={translateKey(en.edir.dashboard.monthlyIncomeAndExpensesWillAppearHereWhenRecorded)}
         />
       )}
     </DashboardCard>

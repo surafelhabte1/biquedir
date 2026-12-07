@@ -1,7 +1,9 @@
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import { Text } from "@/src/components/ui/text";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
-import { Text } from "react-native-paper";
 import { DateField } from "./date-field";
 
 type DateTimeFieldProps = {
@@ -109,7 +111,7 @@ export function DateTimeField({
         minDate={minDate}
       />
       <TextInput
-        label="Time (24-hour, HH:MM)"
+        label={translateKey(en.edir.datetimefieldtsx.time24HourHhMm)}
         value={time}
         onChangeText={updateTime}
         mode={textInputMode.OUTLINE}
@@ -119,13 +121,15 @@ export function DateTimeField({
         errorMessage={
           errorMessage ??
           (timeIsInPast
-            ? "Choose a future time, or select a later date."
+            ? translateKey(en.edir.datetimefieldtsx.chooseAFutureTimeOrSelectALaterDate)
             : undefined)
         }
         maxLength={5}
       />
       {error && !errorMessage ? (
-        <Text>Choose a valid date and time.</Text>
+        <Text variant="bodyMedium">
+          {translateKey(en.edir.datetimefieldtsx.chooseAValidDateAndTime)}
+        </Text>
       ) : null}
     </View>
   );

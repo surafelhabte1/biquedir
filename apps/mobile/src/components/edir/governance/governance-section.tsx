@@ -11,6 +11,9 @@ import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { endOfficeHolder, type GovernanceData } from "../data";
 import { useQueryClient } from "@tanstack/react-query";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 export type GovernanceSectionData =
   | { kind: "decisions"; data: GovernanceData["decisions"] }
@@ -56,12 +59,12 @@ export function GovernanceSection({
       await queryClient.invalidateQueries({
         queryKey: ["edir-governance", tenantId, workspaceId],
       });
-      Toast.show({ type: "success", text1: "Appointment ended." });
+      Toast.show({ type: "success", text1: translateKey(en.edir.governance.appointmentEnded) });
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not end appointment",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.edir.governance.couldNotEndAppointment),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setEndingId(null);
@@ -71,10 +74,10 @@ export function GovernanceSection({
   function confirmEnd(assignmentId: string, officeCode: string) {
     if (endingId) return;
     openConfirmationModal({
-      title: "End appointment?",
+      title: translateKey(en.edir.governance.endAppointment),
       content: `End the ${officeCode} appointment effective today?`,
-      okButtonText: "End appointment",
-      cancelButtonText: "Cancel",
+      okButtonText: translateKey(en.edir.governance.endAppointment2),
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: () => void endAppointment(assignmentId),
       onCancel: () => {},
     });
@@ -109,14 +112,16 @@ export function GovernanceSection({
                   variant="bodySmall"
                   style={{ color: colors.onSurfaceVariant }}
                 >
-                  {decision.meetingTitle ?? "General"} · Effective{" "}
+                  {decision.meetingTitle ?? "General"} {translateKey(
+                    en.edir.governance.effective,
+                  )}{" "}
                   {dateLabel(decision.effectiveDate)}
                 </Text>
                 <Divider style={styles.divider} />
               </View>
             ))
           ) : (
-            <Text disableTranslation>No decisions recorded.</Text>
+            <Text disableTranslation>{translateKey(en.edir.governance.noDecisionsRecorded)}</Text>
           )
         ) : null}
         {section.kind === "committees" ? (
@@ -138,7 +143,7 @@ export function GovernanceSection({
               </View>
             ))
           ) : (
-            <Text disableTranslation>No committees recorded.</Text>
+            <Text disableTranslation>{translateKey(en.edir.governance.noCommitteesRecorded)}</Text>
           )
         ) : null}
         {section.kind === "officeHolders" ? (
@@ -157,7 +162,7 @@ export function GovernanceSection({
                   variant="bodySmall"
                   style={{ color: colors.onSurfaceVariant }}
                 >
-                  {holder.committeeName ?? "No committee"} ·{" "}
+                  {holder.committeeName ?? translateKey(en.edir.governance.noCommittee)} ·{" "}
                   {dateLabel(holder.effectiveFrom)} –{" "}
                   {dateLabel(holder.effectiveTo)}
                 </Text>
@@ -171,14 +176,15 @@ export function GovernanceSection({
                     loading={endingId === holder.assignmentId}
                     style={styles.endButton}
                   >
-                    End appointment
-                  </Button>
+                    {i18n.t(translateKey(en.edir.governance.endAppointment2))}</Button>
                 ) : null}
                 <Divider style={styles.divider} />
               </View>
             ))
           ) : (
-            <Text disableTranslation>No office holders recorded.</Text>
+            <Text disableTranslation>{translateKey(
+              en.edir.governance.noOfficeHoldersRecorded,
+            )}</Text>
           )
         ) : null}
       </Card.Content>

@@ -6,6 +6,8 @@ import {
   useModalStore,
 } from "../store/modal.store";
 import { OfflineMessage } from "../components/common/offline-message";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export const useNetworkStatus = () => {
   const { setModalProps } = useModalStore();
@@ -24,7 +26,7 @@ export const useNetworkStatus = () => {
             dismissable: false,
             content: (
               <OfflineMessage
-                message="No internet connection"
+                message={translateKey(en.common.noInternetConnection)}
                 hasInternet={false}
               />
             ),
@@ -44,7 +46,7 @@ export const useNetworkStatus = () => {
         setModalProps({
           ...defaultModalProps,
           show: true,
-          content: <OfflineMessage message="Back online" hasInternet={true} />,
+          content: <OfflineMessage message={translateKey(en.common.backOnline)} hasInternet={true} />,
           header: {
             show: false,
           },

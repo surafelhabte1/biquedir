@@ -13,6 +13,9 @@ import { ActivityIndicator, ScrollView, View } from "react-native";
 import { Checkbox, useTheme } from "react-native-paper";
 import { WorkspaceMemberCard } from "./workspace-components";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey, translateText } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 export type SearchableListItem = {
   id: string;
@@ -145,6 +148,7 @@ function ListOptionsSheet({
   onReset: () => void;
 }) {
   const { colors } = useTheme();
+  const translatedFilterLabel = translateText(filterLabel, i18n.t);
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
   );
@@ -177,7 +181,7 @@ function ListOptionsSheet({
     (_, index) => {
       const optionPage = index + 1;
       return {
-        title: `Page ${optionPage}`,
+        title: `${translateKey(en.common.page)} ${optionPage}`,
         value: optionPage,
         onPress: () => setPage(optionPage),
       };
@@ -191,7 +195,7 @@ function ListOptionsSheet({
     }),
   );
   const pageSizeOptions: MenuItemtype[] = pageSizes.map((size) => ({
-    title: `${size} per page`,
+    title: `${size} ${translateKey(en.common.perPage)}`,
     value: size,
     onPress: () => {
       setPageSize(size);
@@ -210,7 +214,7 @@ function ListOptionsSheet({
             disableTranslation
             style={[font.medium, { color: colors.onSurface, marginBottom: 10 }]}
           >
-            {filterLabel}
+            {translatedFilterLabel}
           </Text>
           {filterGroups.map((group) => (
             <View key={group.id} style={{ marginBottom: 12 }}>
@@ -277,7 +281,7 @@ function ListOptionsSheet({
             disableTranslation
             style={[font.medium, { color: colors.onSurface, marginBottom: 2 }]}
           >
-            {filterLabel}
+            {translatedFilterLabel}
           </Text>
           {singleSelectFilterGroups.map((group) => {
             const options = [
@@ -313,7 +317,7 @@ function ListOptionsSheet({
       ) : (
         <>
           <SectionHeader
-            title={filterLabel}
+            title={translatedFilterLabel}
             onReset={() => setFilterValue(allFilterValue)}
           />
           <View className="mb-6">
@@ -322,12 +326,12 @@ function ListOptionsSheet({
                 filterOptions.find((option) => option.value === filterValue)
                   ?.label ?? filterValue
               }
-              headerTitle={filterLabel}
+              headerTitle={translatedFilterLabel}
               data={filterOptionItems}
               menuSearch={{
-                placeholder: `Search ${filterLabel.toLocaleLowerCase()}`,
+                placeholder: `${translateText(en.common.search, i18n.t)} ${translatedFilterLabel.toLocaleLowerCase()}`,
                 filterKey: "title",
-                emptyText: `No ${filterLabel.toLocaleLowerCase()} options match.`,
+                emptyText: translateText(en.common.noResultsFound, i18n.t),
               }}
               containerStyle={{ marginBottom: 0 }}
               style={{ width: "100%" }}
@@ -338,7 +342,7 @@ function ListOptionsSheet({
 
       {/* Pagination */}
       <SectionHeader
-        title="Pagination"
+        title={translateKey(en.common.pagination)}
         onReset={() => {
           setPageSize(defaultPageSize);
           setPage(1);
@@ -346,10 +350,13 @@ function ListOptionsSheet({
       />
       <View className="flex-row gap-3 mb-5">
         <View className="flex-1">
-          <FieldLabel>Page</FieldLabel>
+          <FieldLabel>{translateKey(en.common.page)}</FieldLabel>
           <Select
-            value={`Page ${page} of ${pageCount}`}
-            headerTitle="Select page"
+            value={i18n.t(translateKey(en.common.pageOf), {
+              page,
+              total: pageCount,
+            })}
+            headerTitle={translateKey(en.common.selectPage)}
             data={pageOptions}
             disabled={!canPaginate}
             containerStyle={{ flex: 1, marginBottom: 0 }}
@@ -374,7 +381,7 @@ function ListOptionsSheet({
         style={{ borderTopColor: colors.outlineVariant }}
       >
         <Button
-          title="Reset All"
+          title={translateKey(en.common.resetAll)}
           textColor={colors.primary}
           mode={buttonMode.OUTLINE}
           className="flex-1 h-[52px] mb-0 rounded-xl"
@@ -398,7 +405,7 @@ function ListOptionsSheet({
           }}
         />
         <Button
-          title={`Apply Filters${activeCount ? `(${activeCount})` : ""}`}
+          title={`${translateKey(en.common.applyFilters)}${activeCount ? `(${activeCount})` : ""}`}
           className="flex-1 h-[52px] mb-0 rounded-xl"
           onPress={() => {
             onApply(
@@ -529,9 +536,9 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   pageSize,
   onPageChange,
   onPageSizeChange,
-  emptyTitle = "No members yet",
-  emptyMessage = "No members have joined this workspace yet.",
-  noResultsMessage = "No members match these filters.",
+  emptyTitle = translateKey(en.members.noMembersYet),
+  emptyMessage = translateKey(en.members.noMembersHaveJoinedThisWorkspaceYet),
+  noResultsMessage = translateKey(en.members.noMembersMatchTheseFilters),
   searchBeforeFetch = false,
   hasSearchCriteria = true,
   clientSidePagination = false,
@@ -540,17 +547,19 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   onRetry,
   onSearch,
   defaultPageSize = 10,
-  title = "Members",
+  title = translateKey(en.common.members, "common.members"),
   itemLabel = "members",
   searchPlaceholder = "Search by name or member number",
-  searchAccessibilityLabel = "Search members",
-  searchPromptTitle = "Search the member register",
-  searchPromptDescription = "Search by member name or number, or open Filters to choose a status.",
-  searchLoadingMessage = "Searching members...",
-  filterSheetTitle = "Filter by:",
-  filterLabel = "Status",
-  pageSizeLabel = "Members per page",
-  clearSearchAccessibilityLabel = "Clear member search",
+  searchAccessibilityLabel = translateKey(en.members.searchMembers),
+  searchPromptTitle = translateKey(en.members.searchTheMemberRegister),
+  searchPromptDescription = translateKey(
+    en.members.searchByMemberNameOrNumberOrOpenFiltersToChooseAStatus,
+  ),
+  searchLoadingMessage = translateKey(en.members.searchingMembers),
+  filterSheetTitle = translateKey(en.members.filterBy),
+  filterLabel = translateKey(en.common.status, "common.status"),
+  pageSizeLabel = translateKey(en.members.membersPerPage),
+  clearSearchAccessibilityLabel = translateKey(en.members.clearMemberSearch),
   searchPromptIcon = "members",
   filterOptions,
   filterGroups,
@@ -847,13 +856,14 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 className="text-[11px]"
                 style={{ color: colors.onSurfaceVariant }}
               >
-                {visibleItems.length} shown · {listTotalCount} total {itemLabel}
+                {visibleItems.length} {`${translateText(en.common.show, i18n.t)} ·`}{" "}
+                {listTotalCount} total {translateText(itemLabel === "members" ? en.common.members : itemLabel, i18n.t).toLocaleLowerCase()}
               </Text>
             ) : null}
           </View>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={`Open ${itemLabel} filters and pagination`}
+            accessibilityLabel={`${translateText(en.common.open, i18n.t)} ${translateText(itemLabel === "members" ? en.common.members : itemLabel, i18n.t)} ${translateText(en.common.filtersAndPagination, i18n.t)}`}
             onPress={showFilterSheet}
             className="w-11 h-11 items-center justify-center rounded-xl border"
             style={{
@@ -910,12 +920,12 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
         ) : error ? (
           <View className="flex-1 items-center justify-center p-6 gap-3">
             <EmptyListState
-              title={`${title} unavailable`}
+              title={`${title} ${translateKey(en.common.unavailable)}`}
               description={error}
             />
             {onRetry ? (
               <Button
-                title="Try again"
+                title={translateKey(en.common.tryAgain)}
                 onPress={onRetry}
                 mode={buttonMode.OUTLINE}
                 tranparent

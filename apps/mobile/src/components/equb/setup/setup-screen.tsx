@@ -16,6 +16,8 @@ import {
   type SetupFormSection,
   type SetupScope,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 function openForm(section: SetupFormSection) {
   router.push(`/equb/setup-form?section=${section}` as Href);
@@ -41,7 +43,7 @@ export function SetupScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Setup unavailable"
+        title={translateKey(en.equb.setup.setupUnavailable)}
         description="You do not have permission to view this Equb's setup."
       />
     );
@@ -67,7 +69,7 @@ export function SetupScreen({
             color: colors.onSecondaryContainer,
           }}
         >
-          This cycle has not started yet. Saving the general settings starts it.
+          {translateKey(en.equb.setup.thisCycleHasNotStartedYetSavingTheGeneralSettingsStartsIt)}
         </Text>
       ) : null}
       <GeneralSettingsCard
@@ -75,14 +77,14 @@ export function SetupScreen({
         onEdit={canEdit ? () => openForm("general") : undefined}
       />
       {amounts.isLoading ? (
-        <WorkspaceLoading label="Loading amount settings..." />
+        <WorkspaceLoading label={translateKey(en.edir.amountsettings.loadingAmountSettings)} />
       ) : amounts.error || !amounts.data ? (
         <WorkspaceMessage
-          title="Amount settings unavailable"
-          description="We couldn't load penalty and fee amounts. Check your connection and try again."
+          title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
+          description={translateKey(en.equb.setup.weCouldntLoadPenaltyAndFeeAmountsCheckYourConnectionAndTryAgain)}
           action={
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void amounts.refetch()}
               loading={amounts.isFetching}
               mode={buttonMode.OUTLINE}

@@ -28,6 +28,8 @@ import { workspacePath } from "../workspace-data";
 import { formatMoney } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type PaymentFormValues = {
   amount: string;
@@ -56,7 +58,7 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
       amount: z
         .string()
         .regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/)
-        .refine((value) => Number(value) >= 0, "Enter a valid payment amount."),
+        .refine((value) => Number(value) >= 0, translateKey(en.equb.collection.enterAValidPaymentAmount)),
       paymentMethod: z.enum(SavingPaymentMethods),
       paidAt: z.string(),
       externalReference: z.string().trim().max(200),
@@ -67,14 +69,14 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
         context.addIssue({
           code: "custom",
           path: ["amount"],
-          message: "Enter an amount or select a penalty to settle.",
+          message: translateKey(en.equb.collection.enterAnAmountOrSelectAPenaltyToSettle),
         });
       }
       if (Number(values.amount) > maxAmount) {
         context.addIssue({
           code: "custom",
           path: ["amount"],
-          message: "The payment cannot exceed the outstanding amount.",
+          message: translateKey(en.equb.collection.thePaymentCannotExceedTheOutstandingAmount),
         });
       }
       if (
@@ -84,7 +86,7 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
         context.addIssue({
           code: "custom",
           path: ["externalReference"],
-          message: "Enter the transaction reference for a transfer.",
+          message: translateKey(en.equb.collection.enterTheTransactionReferenceForATransfer),
         });
       }
       if (paymentMethodNeedsReference(values.paymentMethod)) {
@@ -92,7 +94,7 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
           context.addIssue({
             code: "custom",
             path: ["paidAt"],
-            message: "Choose the payment date.",
+            message: translateKey(en.equb.collection.chooseThePaymentDate),
           });
         }
         if (
@@ -102,7 +104,7 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
           context.addIssue({
             code: "custom",
             path: ["evidenceFileId"],
-            message: "Choose a valid evidence document.",
+            message: translateKey(en.equb.collection.chooseAValidEvidenceDocument),
           });
         }
       }
@@ -166,7 +168,7 @@ export function CollectionPaymentForm({
             name: "amount" as const,
             element: TextInput,
             props: {
-              label: "Payment amount",
+              label: translateKey(en.edir.eventsupport.paymentAmountEtb, "edir.eventsupport.paymentAmountEtb"),
               mode: textInputMode.OUTLINE,
               keyboardType: "decimal-pad",
             },
@@ -177,15 +179,15 @@ export function CollectionPaymentForm({
       name: "paymentMethod",
       element: StaticSelect,
       props: {
-        label: "Payment method",
-        placeholder: "Choose payment method",
+        label: translateKey(en.edir.contributions.paymentMethod),
+        placeholder: translateKey(en.equb.collection.choosePaymentMethod),
         options,
       },
     },
     {
       name: "paidAt",
       element: DateField,
-      props: { label: "Payment date" },
+      props: { label: translateKey(en.equb.collection.paymentDate) },
       dependsOn: "paymentMethod",
       showIf: (method) => method !== "CASH",
     },
@@ -193,7 +195,7 @@ export function CollectionPaymentForm({
       name: "externalReference",
       element: TextInput,
       props: {
-        label: "Transaction reference",
+        label: translateKey(en.edir.financialregister.transactionReference),
         mode: textInputMode.OUTLINE,
         maxLength: 200,
       },
@@ -213,8 +215,8 @@ export function CollectionPaymentForm({
     if (!member.cycleParticipationIds.length) {
       Toast.show({
         type: "error",
-        text1: "Could not record payment",
-        text2: "No cycle participation is linked to this member.",
+        text1: translateKey(en.equb.collection.couldNotRecordPayment),
+        text2: translateKey(en.equb.collection.noCycleParticipationIsLinkedToThisMember),
       });
       return;
     }
@@ -234,7 +236,7 @@ export function CollectionPaymentForm({
         remaining -= amount;
       }
       if (remaining > 0.0001) {
-        throw new Error("The payment amount exceeds the outstanding balance.");
+        throw new Error(translateKey(en.equb.collection.thePaymentAmountExceedsTheOutstandingBalance));
       }
       for (const penalty of unpaidPenalties) {
         if (selectedPenaltyIds.includes(penalty.savingPenaltyId)) {
@@ -245,7 +247,7 @@ export function CollectionPaymentForm({
         }
       }
       if (!allocations.length) {
-        throw new Error("Enter an amount or select a penalty to settle.");
+        throw new Error(translateKey(en.equb.collection.enterAnAmountOrSelectAPenaltyToSettle));
       }
 
       await apiRequest(
@@ -274,13 +276,13 @@ export function CollectionPaymentForm({
           queryKey: ["equb-collection-member", tenantId, workspaceId, cycleId],
         }),
       ]);
-      Toast.show({ type: "success", text1: "Payment recorded" });
+      Toast.show({ type: "success", text1: translateKey(en.equb.collection.paymentRecorded) });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not record payment",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.equb.collection.couldNotRecordPayment),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -291,7 +293,7 @@ export function CollectionPaymentForm({
   return (
     <View style={{ flex: 1, padding: 0, backgroundColor: colors.background }}>
       <FormWrapper<PaymentFormValues>
-        headerTitle="Add payment"
+        headerTitle={translateKey(en.equb.collection.addPayment)}
         headerShown={false}
         defaultValues={{
           amount: String(Number(maxAmount.toFixed(4))),
@@ -323,8 +325,12 @@ export function CollectionPaymentForm({
               }}
             >
               {collectionPaymentSettled
-                ? "The collection payment is settled. Select any outstanding penalties being paid."
-                : "Enter the amount received for outstanding round balances. Select any penalties settled with this payment."}
+                ? translateKey(
+                  en.equb.collection.theCollectionPaymentIsSettledSelectAnyOutstandingPenaltiesBeingPaid,
+                )
+                : translateKey(
+                  en.equb.collection.enterTheAmountReceivedForOutstandingRoundBalancesSelectAnyPenaltiesSettledWithThisPayment,
+                )}
             </Text>
             {unpaidPenalties.length ? (
               <>
@@ -337,7 +343,7 @@ export function CollectionPaymentForm({
                     fontFamily: "PlusJakartaSansSemiBold",
                   }}
                 >
-                  Outstanding penalties
+                  {translateKey(en.equb.collection.outstandingPenalties)}
                 </Text>
                 {unpaidPenalties.map((penalty) => (
                   <CheckboxField
@@ -367,8 +373,8 @@ export function CollectionPaymentForm({
             ) : null}
           </View>
         }
-        buttonTitle="Record payment"
-        cancelButtonTitle="Back"
+        buttonTitle={translateKey(en.edir.contributions.recordPayment)}
+        cancelButtonTitle={translateKey(en.equb.payout.back, "equb.payout.back")}
         onCancel={onCancel}
         submitButtonPosition="footer"
         loading={saving || uploadingEvidence}

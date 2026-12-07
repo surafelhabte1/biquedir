@@ -42,6 +42,8 @@ import {
   WorkspaceMessage,
 } from "./workspace-shared";
 import { workspacePath, type EqubAvailableActions } from "./workspace-data";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type CyclePage = {
   items: EqubCycle[];
@@ -146,26 +148,26 @@ function EqubHistoryScreen({
   if (!actions.readCycles) {
     return (
       <WorkspaceMessage
-        title="Access restricted"
-        description="You do not have permission to view cycle history."
+        title={translateKey(en.equb.historyscreentsx.accessRestricted)}
+        description={translateKey(en.equb.historyscreentsx.youDoNotHavePermissionToViewCycleHistory)}
       />
     );
   }
 
   if (selectedCycleId) {
     if (detailQuery.isLoading)
-      return <LoadingWorkspace label="Loading cycle details..." />;
+      return <LoadingWorkspace label={translateKey(en.equb.historyscreentsx.loadingCycleDetails)} />;
     if (detailQuery.error || !detailQuery.data) {
       return (
         <WorkspaceMessage
-          title="Cycle details unavailable"
+          title={translateKey(en.equb.historyscreentsx.cycleDetailsUnavailable)}
           description={getErrorMessage(
             detailQuery.error,
-            "We could not load this cycle. Check your connection and try again.",
+            translateKey(en.equb.historyscreentsx.weCouldNotLoadThisCycleCheckYourConnectionAndTryAgain),
           )}
           action={
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void detailQuery.refetch()}
               loading={detailQuery.isFetching}
               mode={buttonMode.OUTLINE}
@@ -209,19 +211,19 @@ function EqubHistoryScreen({
   }
 
   if (historyQuery.isLoading) {
-    return <LoadingWorkspace label="Loading cycle history..." />;
+    return <LoadingWorkspace label={translateKey(en.equb.historyscreentsx.loadingCycleHistory)} />;
   }
   if (!historyQuery.data) {
     return (
       <WorkspaceMessage
-        title="History unavailable"
+        title={translateKey(en.equb.historyscreentsx.historyUnavailable)}
         description={getErrorMessage(
           historyQuery.error,
-          "We could not load cycle history. Check your connection and try again.",
+          translateKey(en.equb.historyscreentsx.weCouldNotLoadCycleHistoryCheckYourConnectionAndTryAgain),
         )}
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void historyQuery.refetch()}
             loading={historyQuery.isFetching}
             mode={buttonMode.OUTLINE}
@@ -260,8 +262,8 @@ function EqubHistoryScreen({
     >
       <SectionTitle
         eyebrow="EQUB / HISTORY"
-        title="Finished cycles"
-        description="Browse previous cycles and review their financial summaries."
+        title={translateKey(en.equb.historyscreentsx.finishedCycles)}
+        description={translateKey(en.equb.historyscreentsx.browsePreviousCyclesAndReviewTheirFinancialSummaries)}
       />
 
       {showNextCycleRequest ? (
@@ -280,8 +282,8 @@ function EqubHistoryScreen({
       >
         <Search size={18} color={colors.onSurfaceVariant} />
         <TextInput
-          accessibilityLabel="Find by date"
-          placeholder="Find by date"
+          accessibilityLabel={translateKey(en.equb.historyscreentsx.findByDate)}
+          placeholder={translateKey(en.equb.historyscreentsx.findByDate)}
           placeholderTextColor={colors.onSurfaceVariant}
           value={search}
           onChangeText={setSearch}
@@ -322,7 +324,9 @@ function EqubHistoryScreen({
                 <Text
                   style={[styles.cycleDate, { color: colors.onSurfaceVariant }]}
                 >
-                  Started · {dateLabel(item.startsOn ?? item.createdAt)}
+                  {translateKey(
+                    en.equb.historyscreentsx.started,
+                  )} {dateLabel(item.startsOn ?? item.createdAt)}
                 </Text>
                 <View style={styles.cycleMeta}>
                   <View
@@ -347,16 +351,16 @@ function EqubHistoryScreen({
                     ]}
                   >
                     {item.participantCount ?? 0}{" "}
-                    {(item.participantCount ?? 0) === 1 ? "member" : "members"}
+                    {(item.participantCount ?? 0) === 1 ? translateKey(en.edir.contributions.member) : "members"}
                   </Text>
                 </View>
                 <Text
                   style={[styles.cycleDate, { color: colors.onSurfaceVariant }]}
                 >
-                  Ended · {dateLabel(item.endsOn)}
+                  {translateKey(en.equb.historyscreentsx.ended)} {dateLabel(item.endsOn)}
                 </Text>
                 <Text style={[styles.openLabel, { color: colors.primary }]}>
-                  Open details
+                  {translateKey(en.edir.eventsupport.openDetails)}
                 </Text>
               </View>
               <ChevronRight size={20} color={colors.onSurfaceVariant} />
@@ -370,18 +374,18 @@ function EqubHistoryScreen({
             finishedCycles.length
               ? "Try another date."
               : historyQuery.hasNextPage
-                ? "Load more cycles to find completed history."
-                : "Finished EQUB records will appear here."
+                ? translateKey(en.equb.historyscreentsx.loadMoreCyclesToFindCompletedHistory)
+                : translateKey(en.equb.historyscreentsx.finishedEqubRecordsWillAppearHere)
           }
         />
       )}
 
       {historyQuery.isFetchNextPageError ? (
         <WorkspaceMessage
-          title="More history unavailable"
+          title={translateKey(en.equb.historyscreentsx.moreHistoryUnavailable)}
           description={getErrorMessage(
             historyQuery.error,
-            "We could not load more cycles. Try again.",
+            translateKey(en.equb.historyscreentsx.weCouldNotLoadMoreCyclesTryAgain),
           )}
         />
       ) : null}
@@ -392,8 +396,8 @@ function EqubHistoryScreen({
             historyQuery.isFetchingNextPage
               ? "Loading..."
               : historyQuery.isFetchNextPageError
-                ? "Try again"
-                : "Load more history"
+                ? translateKey(en.common.tryAgain)
+                : translateKey(en.equb.historyscreentsx.loadMoreHistory)
           }
           onPress={() => void historyQuery.fetchNextPage()}
           loading={historyQuery.isFetchingNextPage}
@@ -444,12 +448,12 @@ function CycleHistoryDetails({
       <SectionTitle
         eyebrow="EQUB / HISTORY"
         title={cycle.name}
-        description="Read-only summary of this finished cycle."
+        description={translateKey(en.equb.historyscreentsx.readOnlySummaryOfThisFinishedCycle)}
       />
 
       {showViewInWorkspace ? (
         <Button
-          title="View this cycle"
+          title={translateKey(en.equb.historyscreentsx.viewThisCycle)}
           onPress={onViewInWorkspace}
           mode={buttonMode.CONTAINED}
           style={styles.button}
@@ -465,24 +469,24 @@ function CycleHistoryDetails({
         ]}
       >
         <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
-          Cycle details
+          {translateKey(en.equb.historyscreentsx.cycleDetails)}
         </Text>
-        <InfoRow label="Status" value={formatStatus(cycle.lifecycleStatus)} />
+        <InfoRow label={translateKey(en.common.status, "common.status")} value={formatStatus(cycle.lifecycleStatus)} />
         <InfoRow
-          label="Started"
+          label={translateKey(en.equb.started)}
           value={dateLabel(cycle.startsOn ?? cycle.createdAt)}
         />
-        <InfoRow label="Ended" value={dateLabel(cycle.endsOn)} />
+        <InfoRow label={translateKey(en.equb.ended)} value={dateLabel(cycle.endsOn)} />
         <InfoRow
-          label="Members"
+          label={translateKey(en.common.members, "common.members")}
           value={`${overview.participants.people} people · ${overview.participants.positions} positions`}
         />
         <InfoRow
-          label="Saving per round"
+          label={translateKey(en.equb.historyscreentsx.savingPerRound)}
           value={`${formatMoney(cycle.snapshot.rules.contributionAmount)} ${currency}`}
         />
         <InfoRow
-          label="Saving frequency"
+          label={translateKey(en.equb.historyscreentsx.savingFrequency)}
           value={cycle.snapshot.rules.frequencyCode ?? "—"}
         />
       </View>
@@ -494,26 +498,26 @@ function CycleHistoryDetails({
         ]}
       >
         <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
-          Contributions and payouts
+          {translateKey(en.equb.historyscreentsx.contributionsAndPayouts)}
         </Text>
         <InfoRow
-          label="Collected"
+          label={translateKey(en.edir.contributions.collected2)}
           value={amount(overview.contributions.collectedAmount, currency)}
         />
         <InfoRow
-          label="Expected"
+          label={translateKey(en.equb.expected, "equb.expected")}
           value={amount(overview.contributions.expectedAmount, currency)}
         />
         <InfoRow
-          label="Outstanding"
+          label={translateKey(en.equb.collection.outstanding, "equb.collection.outstanding")}
           value={amount(overview.contributions.outstandingAmount, currency)}
         />
         <InfoRow
-          label="Payouts fulfilled"
+          label={translateKey(en.equb.historyscreentsx.payoutsFulfilled)}
           value={`${overview.payouts.fulfilledCount} of ${overview.payouts.authorizedCount}`}
         />
         <InfoRow
-          label="Paid out"
+          label={translateKey(en.equb.overviewtsx.paidOut)}
           value={amount(overview.payouts.fulfilledAmount, currency)}
         />
       </View>
@@ -525,18 +529,18 @@ function CycleHistoryDetails({
         ]}
       >
         <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
-          Financial summary
+          {translateKey(en.equb.historyscreentsx.financialSummary)}
         </Text>
         <InfoRow
-          label="Income"
+          label={translateKey(en.common.income, "common.income")}
           value={amount(overview.income.amount, currency)}
         />
         <InfoRow
-          label="Expenses"
+          label={translateKey(en.common.expenses, "common.expenses")}
           value={amount(overview.expenses.amount, currency)}
         />
         <InfoRow
-          label="Net income"
+          label={translateKey(en.equb.historyscreentsx.netIncome)}
           value={amount(String(netIncome), currency)}
         />
       </View>
@@ -612,7 +616,7 @@ function RequestNextCyclePanel({
         <Text
           style={[styles.requestTitle, { color: colors.onPrimaryContainer }]}
         >
-          Checking cycle requests...
+          {translateKey(en.equb.historyscreentsx.checkingCycleRequests)}
         </Text>
       </View>
     );
@@ -630,7 +634,7 @@ function RequestNextCyclePanel({
           <Text
             style={[styles.requestTitle, { color: colors.onErrorContainer }]}
           >
-            Cycle requests unavailable
+            {translateKey(en.equb.historyscreentsx.cycleRequestsUnavailable)}
           </Text>
           <Text
             disableTranslation
@@ -638,12 +642,12 @@ function RequestNextCyclePanel({
           >
             {getErrorMessage(
               requestsQuery.error,
-              "We could not load cycle requests.",
+              translateKey(en.equb.historyscreentsx.weCouldNotLoadCycleRequests),
             )}
           </Text>
         </View>
         <Button
-          title="Try again"
+          title={translateKey(en.common.tryAgain)}
           onPress={() => void requestsQuery.refetch()}
           loading={requestsQuery.isFetching}
           mode={buttonMode.OUTLINE}
@@ -659,20 +663,20 @@ function RequestNextCyclePanel({
   const rejected = latest?.status === "REJECTED";
   const cancelled = latest?.status === "CANCELLED";
   const mutationError = requestMutation.error
-    ? getErrorMessage(requestMutation.error, "We couldn't send the request.")
+    ? getErrorMessage(requestMutation.error, translateKey(en.equb.historyscreentsx.weCouldntSendTheRequest))
     : "";
   const cancellationError = cancelMutation.error
-    ? getErrorMessage(cancelMutation.error, "We couldn't cancel the request.")
+    ? getErrorMessage(cancelMutation.error, translateKey(en.equb.historyscreentsx.weCouldntCancelTheRequest))
     : "";
 
   function confirmRequest() {
     if (requestMutation.isPending || awaiting) return;
     openConfirmationModal({
-      title: "Request next EQUB?",
+      title: translateKey(en.equb.historyscreentsx.requestNextEqub),
       content:
-        "Send a request to a platform administrator to open the next EQUB cycle?",
-      okButtonText: "Request next EQUB",
-      cancelButtonText: "Cancel",
+        translateKey(en.equb.historyscreentsx.sendARequestToAPlatformAdministratorToOpenTheNextEqubCycle),
+      okButtonText: translateKey(en.equb.historyscreentsx.requestNextEqub2),
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: () => requestMutation.mutate(),
       onCancel: () => {},
     });
@@ -686,11 +690,11 @@ function RequestNextCyclePanel({
   function confirmCancel() {
     if (!latest || !awaiting || cancelMutation.isPending) return;
     openConfirmationModal({
-      title: "Cancel this request?",
+      title: translateKey(en.equb.historyscreentsx.cancelThisRequest),
       content:
-        "Cancel the pending request for the next EQUB? You can submit a new request later.",
-      okButtonText: "Cancel request",
-      cancelButtonText: "Keep request",
+        translateKey(en.equb.historyscreentsx.cancelThePendingRequestForTheNextEqubYouCanSubmitANewRequestLater),
+      okButtonText: translateKey(en.equb.historyscreentsx.cancelRequest),
+      cancelButtonText: translateKey(en.equb.historyscreentsx.keepRequest),
       onOk: () => cancelMutation.mutate(latest.equbCycleRequestId),
       onCancel: () => {},
     });
@@ -722,24 +726,28 @@ function RequestNextCyclePanel({
               ]}
             >
               {awaiting
-                ? "Request sent."
+                ? translateKey(en.equb.historyscreentsx.requestSent)
                 : cancelled
-                  ? "Request cancelled."
-                  : "This EQUB is finished."}
+                  ? translateKey(en.equb.historyscreentsx.requestCancelled)
+                  : translateKey(en.equb.historyscreentsx.thisEqubIsFinished)}
             </Text>
             <Text
               style={[styles.requestBody, { color: colors.onPrimaryContainer }]}
             >
               {awaiting
-                ? "Waiting for a platform administrator to approve the next EQUB."
+                ? translateKey(
+                  en.equb.historyscreentsx.waitingForAPlatformAdministratorToApproveTheNextEqub,
+                )
                 : cancelled
-                  ? "The request was cancelled. You can submit a new request if needed."
-                  : "Request the next EQUB."}
+                  ? translateKey(
+                    en.equb.historyscreentsx.theRequestWasCancelledYouCanSubmitANewRequestIfNeeded,
+                  )
+                  : translateKey(en.equb.historyscreentsx.requestTheNextEqub)}
             </Text>
           </View>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Dismiss cycle request notice"
+            accessibilityLabel={translateKey(en.equb.historyscreentsx.dismissCycleRequestNotice)}
             onPress={() => setDismissed(true)}
             style={styles.dismissButton}
           >
@@ -756,7 +764,7 @@ function RequestNextCyclePanel({
             disableTranslation
             style={[styles.requestBody, { color: colors.onPrimaryContainer }]}
           >
-            Previous request declined: {latest.reviewNote}
+            {translateKey(en.equb.historyscreentsx.previousRequestDeclined)} {latest.reviewNote}
           </Text>
         ) : null}
         {mutationError ? (
@@ -807,7 +815,9 @@ function RequestNextCyclePanel({
                 { color: colors.onError },
               ]}
             >
-              {cancelMutation.isPending ? "Cancelling..." : "Cancel request"}
+              {cancelMutation.isPending ? "Cancelling..." : translateKey(
+                en.equb.historyscreentsx.cancelRequest,
+              )}
             </Text>
           </TouchableOpacity>
         ) : null}

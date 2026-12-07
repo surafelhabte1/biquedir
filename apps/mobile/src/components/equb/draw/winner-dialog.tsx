@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Dialog, Portal, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type RevealedWinner = { positionNumber: number; name: string; caption: string };
 
@@ -58,7 +60,7 @@ export function WinnerDialog({
           {actions ??
             (onDismiss ? (
               <Button
-                title="Close"
+                title={translateKey(en.common.close, "common.close")}
                 onPress={onDismiss}
                 mode={buttonMode.OUTLINE}
                 tranparent

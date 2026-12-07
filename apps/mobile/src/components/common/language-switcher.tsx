@@ -27,11 +27,7 @@ const languageNames: Record<AppLanguage, string> = {
   am: "አማርኛ",
 };
 
-export function LanguageSwitcher({
-  style,
-}: {
-  style?: StyleProp<ViewStyle>;
-}) {
+export function LanguageSwitcher({ style }: { style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
@@ -54,8 +50,11 @@ export function LanguageSwitcher({
       console.error("common.couldNotSaveTheSelectedLanguage", error);
       Toast.show({
         type: "error",
-        text1: translateKey(en?.language?.error?.title, "language.error.title"),
-        text2: translateKey(en?.language?.error?.description, "language.error.description"),
+        text1: translateKey(en.language.error.title),
+        text2: translateKey(
+          en.language.error.description,
+          "language.error.description",
+        ),
       });
     } finally {
       setSaving(false);
@@ -66,7 +65,7 @@ export function LanguageSwitcher({
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t(translateKey(en?.language?.open, "language.open"))}
+        accessibilityLabel={t(translateKey(en.language.open))}
         onPress={() => setVisible(true)}
         style={[
           styles.trigger,
@@ -92,7 +91,7 @@ export function LanguageSwitcher({
         <View style={styles.modalRoot}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t(translateKey(en?.language?.close, "language.close"))}
+            accessibilityLabel={t(translateKey(en.language.close))}
             onPress={() => setVisible(false)}
             style={[
               StyleSheet.absoluteFill,
@@ -107,7 +106,7 @@ export function LanguageSwitcher({
             ]}
           >
             <Text style={[styles.title, { color: colors.onSurface }]}>
-              language.title
+              {translateKey(en.language.title)}
             </Text>
             {supportedLanguages.map((language) => {
               const selected = language === activeLanguage;
@@ -154,7 +153,7 @@ export function LanguageSwitcher({
               style={styles.cancel}
             >
               <Text style={[styles.cancelLabel, { color: colors.primary }]}>
-                language.cancel
+                {translateKey(en.language.cancel, "language.cancel")}
               </Text>
             </Pressable>
           </View>

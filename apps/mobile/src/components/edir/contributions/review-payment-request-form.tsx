@@ -25,6 +25,8 @@ import {
   type Obligation,
   type PaymentRequest,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type ReviewValues = { decision: ReviewDecision; reviewNote: string };
 
@@ -32,12 +34,12 @@ function reviewSchema(cannotApprove: boolean) {
   return z
     .object({
       decision: z.enum(["APPROVED", "REJECTED"]),
-      reviewNote: z.string().trim().max(1000, "Keep the note under 1000 characters."),
+      reviewNote: z.string().trim().max(1000, translateKey(en.edir.contributions.keepTheNoteUnder1000Characters)),
     })
     .refine((values) => !(cannotApprove && values.decision === "APPROVED"), {
       path: ["decision"],
       message:
-        "The reported payment is greater than the remaining balance. Reject the request or resolve the recorded balance first.",
+        translateKey(en.edir.contributions.theReportedPaymentIsGreaterThanTheRemainingBalanceRejectTheRequestOrResolveTheRecordedBalanceFirst),
     });
 }
 
@@ -65,8 +67,8 @@ export function ReviewPaymentRequestForm({
       name: "reviewNote",
       element: TextArea,
       props: {
-        label: "Review note (optional)",
-        placeholder: "Add a note for the member",
+        label: translateKey(en.edir.contributions.reviewNoteOptional),
+        placeholder: translateKey(en.edir.contributions.addANoteForTheMember),
         mode: textInputMode.OUTLINE,
         numberOfLines: 3,
         maxLength: 1000,
@@ -100,14 +102,14 @@ export function ReviewPaymentRequestForm({
 
   return (
     <FormWrapper<ReviewValues>
-      headerTitle="Review payment request"
+      headerTitle={translateKey(en.edir.contributions.reviewPaymentRequest)}
       defaultValues={{
         decision: cannotApprove ? "REJECTED" : "APPROVED",
         reviewNote: "",
       }}
       schema={reviewSchema(cannotApprove)}
       fields={fields}
-      buttonTitle="Submit review"
+      buttonTitle={translateKey(en.edir.contributions.submitReview)}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}
@@ -127,35 +129,35 @@ export function ReviewPaymentRequestForm({
               disableTranslation
               style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold", fontSize: scale(13) }}
             >
-              {request.memberName ?? obligation?.memberName ?? "Member"}
+              {request.memberName ?? obligation?.memberName ?? translateKey(en.equb.member.member)}
               {request.memberNumber ? ` · #${request.memberNumber}` : ""}
             </Text>
             <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-              Submitted {formatDate(request.submittedAt)}
+              {translateKey(en.edir.contributions.submitted, "edir.contributions.submitted")} {formatDate(request.submittedAt)}
             </Text>
           </View>
           <View>
             <InfoRow
-              label="Obligation total"
+              label={translateKey(en.edir.contributions.obligationTotal)}
               value={obligation ? formatEtb(obligation.amount) : "Unavailable"}
             />
-            <InfoRow label="Paid so far" value={obligation ? formatEtb(paid) : "-"} />
+            <InfoRow label={translateKey(en.edir.contributions.paidSoFar)} value={obligation ? formatEtb(paid) : "-"} />
             <InfoRow
-              label="Balance before approval"
+              label={translateKey(en.edir.contributions.balanceBeforeApproval)}
               value={obligation ? formatEtb(outstanding) : "-"}
             />
-            <InfoRow label="Amount reported as paid" value={formatEtb(requested)} />
+            <InfoRow label={translateKey(en.edir.contributions.amountReportedAsPaid)} value={formatEtb(requested)} />
             <InfoRow
-              label="Balance after approval"
+              label={translateKey(en.edir.contributions.balanceAfterApproval)}
               value={obligation ? formatEtb(Math.max(0, outstanding - requested)) : "-"}
             />
-            <InfoRow label="Payment method" value={paymentMethodLabel(request.paymentMethod)} />
-            <InfoRow label="Date paid" value={formatDate(request.paidAt)} />
+            <InfoRow label={translateKey(en.edir.contributions.paymentMethod)} value={paymentMethodLabel(request.paymentMethod)} />
+            <InfoRow label={translateKey(en.edir.contributions.datePaid)} value={formatDate(request.paidAt)} />
             {request.externalReference ? (
-              <InfoRow label="Reference" value={request.externalReference} />
+              <InfoRow label={translateKey(en.common.reference)} value={request.externalReference} />
             ) : null}
             {request.memberNote ? (
-              <InfoRow label="Member note" value={request.memberNote} />
+              <InfoRow label={translateKey(en.edir.contributions.memberNote)} value={request.memberNote} />
             ) : null}
           </View>
           {request.evidenceFileId ? (
@@ -166,10 +168,10 @@ export function ReviewPaymentRequestForm({
             />
           ) : null}
           {cannotApprove ? (
-            <Text disableTranslation style={{ color: colors.error, fontSize: scale(12) }}>
-              The reported payment is greater than the current remaining
-              balance. Do not approve it; reject the request or resolve the
-              recorded balance first.
+            <Text style={{ color: colors.error, fontSize: scale(12) }}>
+              {translateKey(
+                en.edir.contributions.theReportedPaymentIsGreaterThanTheCurrentRemainingBalanceDoNotApproveItRejectTheRequestOrResolveTheRecordedBalanceFirst,
+              )}
             </Text>
           ) : null}
         </View>

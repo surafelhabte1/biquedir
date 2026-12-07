@@ -41,11 +41,26 @@ import type { MenuItemtype } from "@/src/components/common/menu";
 import { Select } from "@/src/components/ui/select";
 import { z } from "zod";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+
 const relationshipTypes: { value: string; label: string }[] = [
-  { value: "SPOUSE", label: "Spouse" },
-  { value: "CHILD", label: "Child" },
-  { value: "FATHER", label: "Father" },
-  { value: "MOTHER", label: "Mother" },
+  {
+    value: "SPOUSE",
+    label: translateKey(en.edir.member.spouse, "edir.member.spouse"),
+  },
+  {
+    value: "CHILD",
+    label: translateKey(en.edir.member.child, "edir.member.child"),
+  },
+  {
+    value: "FATHER",
+    label: translateKey(en.edir.member.father, "edir.member.father"),
+  },
+  {
+    value: "MOTHER",
+    label: translateKey(en.edir.member.mother, "edir.member.mother"),
+  },
 ];
 
 type FamilyRelationshipValues = {
@@ -59,7 +74,7 @@ function relationshipSchema(serverDate: string) {
     relatedPersonName: z
       .string()
       .trim()
-      .min(1, "Enter the family member's name.")
+      .min(1, translateKey(en.edir.enterTheFamilyMembersName))
       .max(300),
     relationshipType: z
       .string()
@@ -72,11 +87,14 @@ function relationshipSchema(serverDate: string) {
           /^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
             value,
           ),
-        "Choose a valid family relationship type.",
+        translateKey(en.edir.chooseAValidFamilyRelationshipType),
       ),
     effectiveFrom: z.iso
       .date()
-      .refine((value) => value <= serverDate, "Date cannot be in the future."),
+      .refine(
+        (value) => value <= serverDate,
+        translateKey(en.edir.dateCannotBeInTheFuture),
+      ),
   });
 }
 
@@ -112,7 +130,7 @@ function RelationshipTypeField({
   );
   if (value.startsWith("CUSTOM_SUPPORT:")) {
     options.push({
-      title: "Custom support",
+      title: translateKey(en.edir.customSupport),
       value,
       onPress: () => onChangeText(value),
     });
@@ -121,8 +139,11 @@ function RelationshipTypeField({
 
   return (
     <Select
-      label="Relationship"
-      headerTitle="Select relationship"
+      label={translateKey(
+        en.edir.member.relationship,
+        "edir.member.relationship",
+      )}
+      headerTitle={translateKey(en.edir.selectRelationship)}
       value={label}
       data={options}
       errorMessage={error ? errorMessage : undefined}
@@ -152,11 +173,14 @@ function EffectiveDateField({
         disableTranslation
         style={[styles.fieldLabel, { color: colors.onSurfaceVariant }]}
       >
-        Effective from
+        {translateKey(
+          en.edir.governance.effectiveFrom,
+          "edir.governance.effectiveFrom",
+        )}
       </Text>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel="Choose effective date"
+        accessibilityLabel={translateKey(en.edir.chooseEffectiveDate)}
         onPress={() => setDatePickerOpen(true)}
         style={[
           styles.dateField,
@@ -172,7 +196,7 @@ function EffectiveDateField({
             color: value ? colors.onSurface : colors.onSurfaceVariant,
           }}
         >
-          {value || "Select effective date"}
+          {value || translateKey(en.edir.selectEffectiveDate)}
         </Text>
         <CalendarDays size={18} color={colors.primary} />
       </TouchableOpacity>
@@ -206,8 +230,8 @@ const familyFields: FieldConfig<FamilyRelationshipValues>[] = [
     name: "relatedPersonName",
     element: TextInput,
     props: {
-      label: "Related person's name",
-      placeholder: "Enter a person's name",
+      label: translateKey(en.edir.relatedPersonsName),
+      placeholder: translateKey(en.edir.enterAPersonsName),
       mode: textInputMode.OUTLINE,
       maxLength: 300,
     },
@@ -265,7 +289,7 @@ function FamilyRelationshipForm({
             : field,
         )}
         buttonTitle={mode === "edit" ? "Save changes" : "Save"}
-        cancelButtonTitle="Cancel"
+        cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
         onCancel={onCancel}
         buttonTitleStyle={{
           fontSize: scale(15),
@@ -283,9 +307,15 @@ function FamilyRelationshipForm({
                 type: "error",
                 text1:
                   mode === "edit"
-                    ? "Could not update family relationship"
-                    : "Could not add family relationship",
-                text2: getErrorMessage(error, "Please try again."),
+                    ? translateKey(en.edir.couldNotUpdateFamilyRelationship)
+                    : translateKey(en.edir.couldNotAddFamilyRelationship),
+                text2: getErrorMessage(
+                  error,
+                  translateKey(
+                    en.edir.governance.pleaseTryAgain,
+                    "edir.governance.pleaseTryAgain",
+                  ),
+                ),
               });
             } finally {
               setSaving(false);
@@ -304,7 +334,7 @@ function FamilyRelationshipBackHeader({ onPress }: { onPress: () => void }) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel="Return to Family Relationships"
+      accessibilityLabel={translateKey(en.edir.returnToFamilyRelationships)}
       onPress={onPress}
       style={styles.familySheetHeaderAction}
     >
@@ -314,7 +344,7 @@ function FamilyRelationshipBackHeader({ onPress }: { onPress: () => void }) {
         numberOfLines={1}
         style={[styles.familySheetHeaderText, { color: colors.primary }]}
       >
-        Return to Family Relationships
+        {translateKey(en.edir.returnToFamilyRelationships)}
       </Text>
     </TouchableOpacity>
   );
@@ -407,9 +437,13 @@ function FamilyRelationshipsSheet({
 
   useEffect(() => {
     if (formMode === "add") {
-      setBottomSheetProps({ title: "Add family relationship" });
+      setBottomSheetProps({
+        title: translateKey(en.edir.addFamilyRelationship),
+      });
     } else if (formMode === "edit") {
-      setBottomSheetProps({ title: "Edit family relationship" });
+      setBottomSheetProps({
+        title: translateKey(en.edir.editFamilyRelationship),
+      });
     } else if (selectedRelationship) {
       setBottomSheetProps({
         title: (
@@ -422,7 +456,7 @@ function FamilyRelationshipsSheet({
         ),
       });
     } else {
-      setBottomSheetProps({ title: "Family relationships" });
+      setBottomSheetProps({ title: translateKey(en.edir.familyRelationships) });
     }
   }, [formMode, selectedRelationship, setBottomSheetProps]);
 
@@ -470,7 +504,7 @@ function FamilyRelationshipsSheet({
           disableTranslation
           style={[styles.eyebrow, { color: colors.primary }]}
         >
-          FAMILY MEMBER
+          {"FAMILY MEMBER"}
         </Text>
         <Text
           disableTranslation
@@ -484,25 +518,43 @@ function FamilyRelationshipsSheet({
             { backgroundColor: colors.surface, borderColor: colors.outline },
           ]}
         >
-          <DetailRow label="Relationship" value={relationshipLabel} />
-          <DetailRow label="Status" value={relationship.status} />
-          <DetailRow label="Life status" value={relationship.lifeStatus} />
           <DetailRow
-            label="Effective from"
+            label={translateKey(
+              en.edir.member.relationship,
+              "edir.member.relationship",
+            )}
+            value={relationshipLabel}
+          />
+          <DetailRow
+            label={translateKey(en.edir.member.status, "edir.member.status")}
+            value={relationship.status}
+          />
+          <DetailRow
+            label={translateKey(en.edir.lifeStatus)}
+            value={relationship.lifeStatus}
+          />
+          <DetailRow
+            label={translateKey(
+              en.edir.governance.effectiveFrom,
+              "edir.governance.effectiveFrom",
+            )}
             value={relationship.effectiveFrom}
           />
           <DetailRow
-            label="Effective to"
+            label={translateKey(en.edir.effectiveTo)}
             value={relationship.effectiveTo ?? "Present"}
           />
           {relationship.person.phone ? (
-            <DetailRow label="Phone number" value={relationship.person.phone} />
+            <DetailRow
+              label={translateKey(en.equb.members.phoneNumber)}
+              value={relationship.person.phone}
+            />
           ) : null}
         </View>
         <View style={styles.familyActions}>
           {canEditSelected ? (
             <Button
-              title="Edit"
+              title={translateKey(en.edir.member.edit, "edir.member.edit")}
               onPress={() => setFormMode("edit")}
               mode={buttonMode.OUTLINE}
               tranparent
@@ -512,13 +564,19 @@ function FamilyRelationshipsSheet({
           ) : null}
           {canManageSelected ? (
             <Button
-              title="Delete"
+              title={translateKey(en.edir.member.delete, "edir.member.delete")}
               onPress={() => {
                 openConfirmationModal({
-                  title: "Delete family member?",
+                  title: translateKey(en.edir.deleteFamilyMember),
                   content: `Remove ${familyPersonName(relationship.person)} from the current family register? Their relationship history will be preserved.`,
-                  okButtonText: "Delete",
-                  cancelButtonText: "Cancel",
+                  okButtonText: translateKey(
+                    en.edir.member.delete,
+                    "edir.member.delete",
+                  ),
+                  cancelButtonText: translateKey(
+                    en.common.cancel,
+                    "common.cancel",
+                  ),
                   onOk: async () => {
                     setDeleting(true);
                     try {
@@ -554,7 +612,7 @@ function FamilyRelationshipsSheet({
     <View style={(styles.familyList, { marginHorizontal: 10 })}>
       {canAdd && (
         <Button
-          title="Add family relationship"
+          title={translateKey(en.edir.addFamilyRelationship)}
           onPress={() => setFormMode("add")}
           mode={buttonMode.OUTLINE}
           tranparent
@@ -575,7 +633,9 @@ function FamilyRelationshipsSheet({
             disableTranslation
             style={[styles.familyEmptyText, { color: colors.onSurfaceVariant }]}
           >
-            Family register access is required to view existing relationships.
+            {translateKey(
+              en.edir.familyRegisterAccessIsRequiredToViewExistingRelationships,
+            )}
           </Text>
         </View>
       ) : loading ? (
@@ -589,7 +649,7 @@ function FamilyRelationshipsSheet({
             {error}
           </Text>
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void loadRelationships()}
             mode={buttonMode.TEXT}
             textColor={colors.primary}
@@ -603,7 +663,7 @@ function FamilyRelationshipsSheet({
             disableTranslation
             style={[styles.familyEmptyText, { color: colors.onSurfaceVariant }]}
           >
-            No family relationships recorded yet.
+            {translateKey(en.edir.noFamilyRelationshipsRecordedYet)}
           </Text>
         </View>
       ) : (
@@ -617,7 +677,7 @@ function FamilyRelationshipsSheet({
       )}
       {hasMore && nextCursor && (
         <Button
-          title="Load more"
+          title={translateKey(en.common.loadMore)}
           onPress={() => void loadRelationships(nextCursor)}
           loading={loadingMore}
           disabled={loadingMore}
@@ -668,7 +728,7 @@ function FamilyRelationshipRow({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`View details for ${fullName}`}
+      accessibilityLabel={`("${translateKey(en.edir.viewDetailsFor)}") ${fullName}`}
       onPress={onPress}
       style={[
         styles.familyRow,
@@ -727,7 +787,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
         disableTranslation
         style={[styles.value, { color: colors.onSurface }]}
       >
-        {value || "Not provided"}
+        {value || translateKey(en.edir.eventsupport.notProvided)}
       </Text>
     </View>
   );
@@ -764,7 +824,7 @@ function MemberDetails({
         disableTranslation
         style={[styles.eyebrow, { color: colors.primary }]}
       >
-        MEMBER DETAILS
+        {"MEMBER DETAILS"}
       </Text>
       <Text
         disableTranslation
@@ -778,25 +838,43 @@ function MemberDetails({
           { backgroundColor: colors.surface, borderColor: colors.outline },
         ]}
       >
-        <DetailRow label="Member number" value={membership.memberNumber} />
-        <DetailRow label="Status" value={membership.status} />
         <DetailRow
-          label="Joining date"
+          label={translateKey(en.edir.memberNumber)}
+          value={membership.memberNumber}
+        />
+        <DetailRow
+          label={translateKey(en.edir.member.status, "edir.member.status")}
+          value={membership.status}
+        />
+        <DetailRow
+          label={translateKey(en.edir.joiningDate)}
           value={new Date(
             `${membership.joinDate}T00:00:00`,
           ).toLocaleDateString()}
         />
-        <DetailRow label="Given name" value={person.givenName} />
-        <DetailRow label="Father name" value={person.fatherName ?? "-"} />
         <DetailRow
-          label="Grandfather name"
+          label={translateKey(en.edir.givenName)}
+          value={person.givenName}
+        />
+        <DetailRow
+          label={translateKey(en.edir.fatherName)}
+          value={person.fatherName ?? "-"}
+        />
+        <DetailRow
+          label={translateKey(en.edir.grandfatherName)}
           value={person.grandfatherName ?? "-"}
         />
-        <DetailRow label="Phone number" value={person.phone ?? "-"} />
-        <DetailRow label="Email" value={person.email ?? "-"} />
+        <DetailRow
+          label={translateKey(en.equb.members.phoneNumber)}
+          value={person.phone ?? "-"}
+        />
+        <DetailRow
+          label={translateKey(en.common.email)}
+          value={person.email ?? "-"}
+        />
         {person.identityType && (
           <DetailRow
-            label={"Identity type"}
+            label={translateKey(en.edir.identityType)}
             value={`${person.identityType} - ${person.identityValue ?? "-"}`}
           />
         )}
@@ -804,7 +882,7 @@ function MemberDetails({
       {canUpdate && (
         <View style={(styles.actions, { gap: 0, marginTop: 0 })}>
           <Button
-            title="Edit Person Details"
+            title={translateKey(en.edir.editPersonDetails)}
             onPress={onEdit}
             mode={buttonMode.OUTLINE}
             tranparent
@@ -816,7 +894,7 @@ function MemberDetails({
           />
           {membership.status === "ACTIVE" && (
             <Button
-              title="Deactivate membership"
+              title={translateKey(en.edir.deactivateMembership)}
               onPress={onDeactivate}
               loading={deactivating}
               disabled={deactivating}
@@ -830,7 +908,7 @@ function MemberDetails({
           )}
           {membership.status === "INACTIVE" && (
             <Button
-              title="Activate membership"
+              title={translateKey(en.edir.activateMembership)}
               onPress={onActivate}
               loading={activating}
               disabled={activating}
@@ -909,15 +987,23 @@ export default function MemberDetail() {
       ]);
       Toast.show({
         type: "success",
-        text1: "Membership deactivated",
-        text2: "The member's history and related records were preserved.",
+        text1: translateKey(en.edir.membershipDeactivated),
+        text2: translateKey(
+          en.edir.theMembersHistoryAndRelatedRecordsWerePreserved,
+        ),
       });
       router.back();
     } catch (deactivationError) {
       Toast.show({
         type: "error",
-        text1: "Could not deactivate membership",
-        text2: getErrorMessage(deactivationError, "Please try again."),
+        text1: translateKey(en.edir.couldNotDeactivateMembership),
+        text2: getErrorMessage(
+          deactivationError,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setDeactivating(false);
@@ -927,11 +1013,13 @@ export default function MemberDetail() {
   const confirmDeactivation = () => {
     if (deactivating) return;
     openConfirmationModal({
-      title: "Deactivate membership?",
-      content:
-        "This will mark the membership inactive. Its history and related records will be preserved.",
-      okButtonText: "Deactivate",
-      cancelButtonText: "Cancel",
+      title: translateKey(en.edir.deactivateMembership2),
+      content: translateKey(
+        en.edir
+          .thisWillMarkTheMembershipInactiveItsHistoryAndRelatedRecordsWillBePreserved,
+      ),
+      okButtonText: translateKey(en.edir.deactivateMembership),
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: () => void deactivate(),
       onCancel: () => {},
     });
@@ -963,15 +1051,21 @@ export default function MemberDetail() {
       ]);
       Toast.show({
         type: "success",
-        text1: "Membership activated",
-        text2: "The member is active again.",
+        text1: translateKey(en.edir.membershipActivated),
+        text2: translateKey(en.edir.theMemberIsActiveAgain),
       });
       router.back();
     } catch (activationError) {
       Toast.show({
         type: "error",
-        text1: "Could not activate membership",
-        text2: getErrorMessage(activationError, "Please try again."),
+        text1: translateKey(en.edir.couldNotActivateMembership),
+        text2: getErrorMessage(
+          activationError,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setActivating(false);
@@ -981,11 +1075,13 @@ export default function MemberDetail() {
   const confirmActivation = () => {
     if (activating) return;
     openConfirmationModal({
-      title: "Activate membership?",
-      content:
-        "This will make the membership active again and keep its existing history and related records.",
-      okButtonText: "Activate",
-      cancelButtonText: "Cancel",
+      title: translateKey(en.edir.activateMembership2),
+      content: translateKey(
+        en.edir
+          .thisWillMakeTheMembershipActiveAgainAndKeepItsExistingHistoryAndRelatedRecords,
+      ),
+      okButtonText: translateKey(en.edir.activateMembership),
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: () => void activate(),
       onCancel: () => {},
     });
@@ -1035,15 +1131,23 @@ export default function MemberDetail() {
       });
       Toast.show({
         type: "success",
-        text1: "Family relationship added",
-        text2: "The relationship was recorded in the member's family register.",
+        text1: translateKey(en.edir.familyRelationshipAdded),
+        text2: translateKey(
+          en.edir.theRelationshipWasRecordedInTheMembersFamilyRegister,
+        ),
       });
       return true;
     } catch (familyError) {
       Toast.show({
         type: "error",
-        text1: "Could not add family relationship",
-        text2: getErrorMessage(familyError, "Please try again."),
+        text1: translateKey(en.edir.couldNotAddFamilyRelationship),
+        text2: getErrorMessage(
+          familyError,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
       return false;
     } finally {
@@ -1069,15 +1173,23 @@ export default function MemberDetail() {
       ]);
       Toast.show({
         type: "success",
-        text1: "Family relationship updated",
-        text2: "The updated details were saved to the family register.",
+        text1: translateKey(en.edir.familyRelationshipUpdated),
+        text2: translateKey(
+          en.edir.theUpdatedDetailsWereSavedToTheFamilyRegister,
+        ),
       });
       return true;
     } catch (familyError) {
       Toast.show({
         type: "error",
-        text1: "Could not update family relationship",
-        text2: getErrorMessage(familyError, "Please try again."),
+        text1: translateKey(en.edir.couldNotUpdateFamilyRelationship),
+        text2: getErrorMessage(
+          familyError,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
       return false;
     }
@@ -1104,15 +1216,21 @@ export default function MemberDetail() {
       ]);
       Toast.show({
         type: "success",
-        text1: "Family member removed",
-        text2: "The relationship history was preserved.",
+        text1: translateKey(en.edir.familyMemberRemoved),
+        text2: translateKey(en.edir.theRelationshipHistoryWasPreserved),
       });
       return true;
     } catch (familyError) {
       Toast.show({
         type: "error",
-        text1: "Could not remove family member",
-        text2: getErrorMessage(familyError, "Please try again."),
+        text1: translateKey(en.edir.couldNotRemoveFamilyMember),
+        text2: getErrorMessage(
+          familyError,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
       return false;
     }
@@ -1121,7 +1239,7 @@ export default function MemberDetail() {
   const openFamilyRelationships = () => {
     if (!canOpenFamilyRelationships || !tenantId || !workspaceId) return;
     openBottomSheet({
-      title: "Family relationships",
+      title: translateKey(en.edir.familyRelationships),
       snapPoints: "auto",
       showCloseIcon: true,
       containerStyle: {
@@ -1155,12 +1273,12 @@ export default function MemberDetail() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
-        title="Member details"
+        title={translateKey(en.edir.memberDetails, "edir.memberDetails")}
         headerRight={
           canOpenFamilyRelationships ? (
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel="View family relationships"
+              accessibilityLabel={translateKey(en.edir.viewFamilyRelationships)}
               disabled={creatingFamilyRelationship}
               onPress={openFamilyRelationships}
               style={styles.headerAction}
@@ -1170,7 +1288,7 @@ export default function MemberDetail() {
                 disableTranslation
                 style={[styles.headerActionText, { color: colors.onPrimary }]}
               >
-                Family / Related persons
+                {translateKey(en.edir.familyRelatedPersons)}
               </Text>
             </TouchableOpacity>
           ) : undefined
@@ -1182,10 +1300,10 @@ export default function MemberDetail() {
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            Select an organization to view this member.
+            {translateKey(en.edir.selectAnOrganizationToViewThisMember)}
           </Text>
           <Button
-            title="Return to members"
+            title={translateKey(en.edir.returnToMembers)}
             onPress={() => router.back()}
             mode={buttonMode.OUTLINE}
             tranparent
@@ -1204,10 +1322,13 @@ export default function MemberDetail() {
           >
             {workspaceError || !workspaceId
               ? "Could not load the active Edir workspace."
-              : "Could not load this member. Their access or membership may have changed."}
+              : translateKey(
+                  en.edir
+                    .couldNotLoadThisMemberTheirAccessOrMembershipMayHaveChanged,
+                )}
           </Text>
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() =>
               void (workspaceError || !workspaceId
                 ? refetchWorkspace()
@@ -1219,7 +1340,7 @@ export default function MemberDetail() {
             textColor={colors.primary}
           />
           <Button
-            title="Return to members"
+            title={translateKey(en.edir.returnToMembers)}
             onPress={() => router.back()}
             mode={buttonMode.TEXT}
             tranparent
@@ -1247,10 +1368,10 @@ export default function MemberDetail() {
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            The selected membership is unavailable.
+            {translateKey(en.edir.theSelectedMembershipIsUnavailable)}
           </Text>
           <Button
-            title="Return to members"
+            title={translateKey(en.edir.returnToMembers)}
             onPress={() => router.back()}
             mode={buttonMode.OUTLINE}
             tranparent

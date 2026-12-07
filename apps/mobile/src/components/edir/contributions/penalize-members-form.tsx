@@ -3,6 +3,7 @@ import {
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
 import { Text } from "@/src/components/ui/text";
+import i18n from "@/i18n";
 import Toast from "@/src/utils/toast";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
@@ -18,11 +19,13 @@ import {
   type ContributionPeriod,
   type Obligation,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type PenaltyValues = { membershipIds: string[] };
 
 const schema = z.object({
-  membershipIds: z.array(z.string()).min(1, "Select at least one member to penalize."),
+  membershipIds: z.array(z.string()).min(1, translateKey(en.edir.contributions.selectAtLeastOneMemberToPenalize)),
 });
 
 // Assigns the configured late-contribution penalty to overdue unpaid members
@@ -91,11 +94,11 @@ export function PenalizeMembersForm({
 
   return (
     <FormWrapper<PenaltyValues>
-      headerTitle="Penalize unpaid members"
+      headerTitle={translateKey(en.edir.contributions.penalizeUnpaidMembers)}
       defaultValues={{ membershipIds: [] }}
       schema={schema}
       fields={fields}
-      buttonTitle="Assign penalty"
+      buttonTitle={translateKey(en.edir.contributions.assignPenalty)}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}
@@ -114,11 +117,17 @@ export function PenalizeMembersForm({
             disableTranslation
             style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold", fontSize: scale(13) }}
           >
-            Late contribution penalty: {formatEtb(penaltyAmount)}
+            {translateKey(en.edir.contributions.lateContributionPenalty)} {formatEtb(penaltyAmount)}
           </Text>
           <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            Contribution due {formatDate(period.dueDate)}. Only members whose
-            contribution is still unpaid after the collection time are listed.
+            {translateKey(
+              en.edir.contributions.contributionDue,
+            )} {formatDate(period.dueDate)}
+            {i18n.t(
+              translateKey(
+                en.edir.contributions.onlyMembersWhoseContributionIsStillUnpaidAfterTheCollectionTimeAreListed,
+              ),
+            )}
           </Text>
         </View>
       }

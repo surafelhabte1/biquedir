@@ -5,6 +5,8 @@ import {
   type AmountSection,
   type FixedAmountSettings,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export function AmountSectionCard({
   section,
@@ -23,7 +25,7 @@ export function AmountSectionCard({
     <SettingsCard
       title={definition.title}
       description={definition.description}
-      actionLabel="Edit"
+      actionLabel={translateKey(en.edir.member.edit, "edir.member.edit")}
       onAction={onEdit}
     >
       {definition.fields.map((field) => (

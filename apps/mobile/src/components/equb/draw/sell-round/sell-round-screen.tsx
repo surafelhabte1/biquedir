@@ -16,13 +16,15 @@ import { holders, type DrawScope, type EligiblePosition } from "../types";
 import { BuyerSpinDialog } from "./buyer-spin-dialog";
 import { RegisteredBuyers } from "./registered-buyers";
 import { useSellRound } from "./use-sell-round";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type Method = "order" | "spin" | "manual";
 
 const methods: { value: Method; label: string }[] = [
-  { value: "order", label: "Registration order" },
-  { value: "spin", label: "Spin among registered buyers" },
-  { value: "manual", label: "Manual pick" },
+  { value: "order", label: translateKey(en.equb.draw.registrationOrder) },
+  { value: "spin", label: translateKey(en.equb.draw.spinAmongRegisteredBuyers) },
+  { value: "manual", label: translateKey(en.equb.draw.manualPick) },
 ];
 
 // Sells a round to a member for equb income instead of drawing it.
@@ -68,11 +70,11 @@ export function SellRoundScreen({
 
   async function submit() {
     if (!buyer) {
-      setError("Select a buyer first.");
+      setError(translateKey(en.equb.draw.selectABuyerFirst));
       return;
     }
     if (!price && !isPositiveMoney(amount.trim())) {
-      setError("Enter the sale price.");
+      setError(translateKey(en.equb.draw.enterTheSalePrice));
       return;
     }
     setError("");
@@ -100,8 +102,8 @@ export function SellRoundScreen({
   if (sell.query.error) {
     return (
       <WorkspaceMessage
-        title="Buyers unavailable"
-        description="We couldn't load this round's buyers. Go back and try again."
+        title={translateKey(en.equb.draw.buyersUnavailable)}
+        description={translateKey(en.equb.draw.weCouldntLoadThisRoundsBuyersGoBackAndTryAgain)}
       />
     );
   }
@@ -134,8 +136,8 @@ export function SellRoundScreen({
         />
 
         <StaticSelect
-          label="Buyer chosen by"
-          placeholder="Select a method"
+          label={translateKey(en.equb.draw.buyerChosenBy)}
+          placeholder={translateKey(en.equb.draw.selectAMethod)}
           options={methods}
           value={method}
           onChangeText={(value) => {
@@ -146,8 +148,8 @@ export function SellRoundScreen({
 
         {method === "manual" ? (
           <StaticSelect
-            label="Buyer"
-            placeholder="Select a position"
+            label={translateKey(en.equb.draw.buyer, "equb.draw.buyer")}
+            placeholder={translateKey(en.equb.members.selectAPosition)}
             options={sell.eligible.map((p) => ({
               value: String(p.positionNumber),
               label: `#${p.positionNumber} · ${holders(p)}`,
@@ -167,7 +169,7 @@ export function SellRoundScreen({
           info(`Sale price: ${formatEtb(price)}`)
         ) : (
           <TextInput
-            label="Sale price (ETB)"
+            label={translateKey(en.equb.draw.salePriceEtb)}
             mode={textInputMode.OUTLINE}
             keyboardType="decimal-pad"
             value={amount}
@@ -175,7 +177,7 @@ export function SellRoundScreen({
           />
         )}
         <TextInput
-          label="Notes (optional)"
+          label={translateKey(en.equb.draw.notesOptional)}
           mode={textInputMode.OUTLINE}
           maxLength={1000}
           value={notes}

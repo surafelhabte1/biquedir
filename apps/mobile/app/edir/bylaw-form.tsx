@@ -13,6 +13,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export default function EdirBylawFormRoute() {
   const { colors } = useTheme();
@@ -37,7 +39,7 @@ export default function EdirBylawFormRoute() {
           <WorkspaceLoading label="Loading your Edir workspace..." />
         ) : (
           <WorkspaceMessage
-            title="Workspace unavailable"
+            title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
             description="Select an Edir organization to manage its bylaws."
           />
         )}

@@ -7,6 +7,9 @@ import {
 import { AttentionCard } from "./attention-card";
 import type { EdirDashboard } from "./dashboard-data";
 import { formatDate, money, typeLabel } from "./format";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 const openContributionTab = (tab: "contributions" | "penalty-fees") =>
   router.navigate({ pathname: "/edir/contribution", params: { tab } } as Href);
@@ -15,9 +18,9 @@ const openContributionTab = (tab: "contributions" | "penalty-fees") =>
 // screens that act on them.
 export function AttentionSection({ dashboard }: { dashboard: EdirDashboard }) {
   return (
-    <View accessibilityLabel="Needs attention" style={{ gap: 12 }}>
+    <View accessibilityLabel={i18n.t(translateKey(en.edir.dashboard.needsAttention))} style={{ gap: 12 }}>
       <AttentionCard
-        label="Payments awaiting review"
+        label={translateKey(en.edir.dashboard.paymentsAwaitingReview)}
         count={dashboard.pendingPaymentReviews}
         tone="blue"
         onViewAll={() => openContributionTab("contributions")}
@@ -29,7 +32,7 @@ export function AttentionSection({ dashboard }: { dashboard: EdirDashboard }) {
         }))}
       />
       <AttentionCard
-        label="Family requests awaiting review"
+        label={translateKey(en.edir.dashboard.familyRequestsAwaitingReview)}
         count={dashboard.pendingFamilyRequests}
         tone="violet"
         onViewAll={() => router.push("/edir/members" as Href)}
@@ -45,7 +48,7 @@ export function AttentionSection({ dashboard }: { dashboard: EdirDashboard }) {
         }))}
       />
       <AttentionCard
-        label="Open cases"
+        label={translateKey(en.edir.dashboard.openCases)}
         count={dashboard.openBenefitCases}
         tone="green"
         onViewAll={() => router.navigate("/edir/events-support" as Href)}

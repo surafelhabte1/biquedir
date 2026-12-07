@@ -24,6 +24,8 @@ import {
   styles,
   WorkspaceMessage,
 } from "../workspace-shared";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export type CollectionAddRoundAction = {
   onPress: () => void;
@@ -76,8 +78,8 @@ export function Collection({
     onError: (error) => {
       Toast.show({
         type: "error",
-        text1: "Could not open round",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.equb.collection.couldNotOpenRound),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     },
   });
@@ -124,7 +126,7 @@ export function Collection({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Collection access unavailable"
+        title={translateKey(en.equb.collection.collectionAccessUnavailable)}
         description="You do not have permission to view Equb collection records."
       />
     );
@@ -132,8 +134,8 @@ export function Collection({
   if (!cycle) {
     return (
       <WorkspaceMessage
-        title="No current cycle"
-        description="Collection rounds will appear here when an active or ready cycle is available."
+        title={translateKey(en.equb.overviewtsx.noCurrentCycle)}
+        description={translateKey(en.equb.collection.collectionRoundsWillAppearHereWhenAnActiveOrReadyCycleIsAvailable)}
       />
     );
   }
@@ -141,11 +143,11 @@ export function Collection({
   if (error) {
     return (
       <WorkspaceMessage
-        title="Collection unavailable"
-        description="We could not load collection rounds. Check your connection and try again."
+        title={translateKey(en.equb.collection.collectionUnavailable)}
+        description={translateKey(en.equb.collection.weCouldNotLoadCollectionRoundsCheckYourConnectionAndTryAgain)}
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void refetch()}
             loading={isFetching}
             mode={buttonMode.OUTLINE}
@@ -222,7 +224,7 @@ export function Collection({
                       { color: colors.onPrimaryContainer },
                     ]}
                   >
-                    Collecting now
+                    {translateKey(en.equb.collection.collectingNow)}
                   </Text>
                 </View>
               ) : null}
@@ -273,7 +275,7 @@ export function Collection({
         <View style={componentStyles.listHeader}>
           <SectionTitle
             eyebrow="EQUB / COLLECTION"
-            title="Collection rounds"
+            title={translateKey(en.equb.collection.collectionRounds)}
             description={cycle.name}
           />
         </View>
@@ -284,8 +286,8 @@ export function Collection({
           style={[styles.body, { color: colors.onSurfaceVariant }]}
         >
           {data?.roundsGenerated
-            ? "No collection rounds are available yet."
-            : "Collection rounds have not been opened for this cycle."}
+            ? translateKey(en.equb.collection.noCollectionRoundsAreAvailableYet)
+            : translateKey(en.equb.collection.collectionRoundsHaveNotBeenOpenedForThisCycle)}
         </Text>
       }
       alternateRowStyle={false}

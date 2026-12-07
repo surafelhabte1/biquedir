@@ -17,6 +17,8 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 const items: {
   title: string;
@@ -25,43 +27,43 @@ const items: {
   path: Href;
 }[] = [
   {
-    title: "Members",
-    description: "See who is taking part in this cycle.",
+    title: translateKey(en.more.members.title, "more.members.title"),
+    description: translateKey(en.equb.moretsx.seeWhoIsTakingPartInThisCycle),
     icon: UserGroup,
     path: "/equb/members" as Href,
   },
   {
-    title: "Setup",
-    description: "Configure this cycle's amounts, schedule and draw style.",
+    title: translateKey(en.equb.setup2, "equb.setup2"),
+    description: translateKey(en.equb.moretsx.configureThisCyclesAmountsScheduleAndDrawStyle),
     icon: Settings,
     path: "/equb/setup" as Href,
   },
   {
-    title: "Reconcile and close",
-    description: "Settle the cycle's books and close it.",
+    title: translateKey(en.equb.overviewtsx.reconcileAndClose),
+    description: translateKey(en.equb.moretsx.settleTheCyclesBooksAndCloseIt),
     icon: ClipboardCheck,
     path: "/equb/reconcile" as Href,
   },
   {
-    title: "Income and expenses",
-    description: "Review this cycle's recorded income and expenses.",
+    title: translateKey(en.equb.moretsx.incomeAndExpenses),
+    description: translateKey(en.equb.moretsx.reviewThisCyclesRecordedIncomeAndExpenses),
     icon: Wallet,
     path: "/equb/income-expense",
   },
   {
-    title: "Bylaws",
+    title: translateKey(en.equb.bylaws, "equb.bylaws"),
     description: "View and manage your Equb's rules and their versions.",
     icon: BookOpen,
     path: "/equb/bylaw" as Href,
   },
   {
-    title: "Audit log",
+    title: translateKey(en.audit.auditLog, "audit.auditLog"),
     description: "Review important activity in your Equb.",
     icon: ClipboardList,
     path: "/equb/audit-log" as Href,
   },
   {
-    title: "History",
+    title: translateKey(en.equb.history, "equb.history"),
     description: "Browse this Equb's past cycles.",
     icon: History,
     path: "/equb/history" as Href,
@@ -88,12 +90,12 @@ export function More() {
         </View>
         <View style={styles.copy}>
           <Text style={[styles.title, { color: colors.onSurface }]}>
-            more.language.title
+            {translateKey(en.more.language.title)}
           </Text>
           <Text
             style={[styles.description, { color: colors.onSurfaceVariant }]}
           >
-            more.language.current
+            {translateKey(en.more.language.current)}
           </Text>
         </View>
         <LanguageSwitcher />

@@ -12,6 +12,8 @@ import { styles } from "../equb/workspace-shared";
 import { View } from "react-native";
 import { Text } from "@/src/components/ui/text";
 import { useTheme } from "react-native-paper";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 function mapMember(member: Membership): WorkspaceMemberListItem {
   const person = member.person;
@@ -83,14 +85,14 @@ export function Members({
     return (
       <View style={{ flex: 1, gap: 8, padding: 16 }}>
         <Text disableTranslation style={[{}, { color: colors.onSurface }]}>
-          Membership access unavailable
+          {translateKey(en.edir.memberstsx.membershipAccessUnavailable)}
         </Text>
         <Text
-          disableTranslation
           style={[styles.body, { color: colors.onSurfaceVariant }]}
         >
-          Contact your organization administrator to request access to
-          membership records.
+          {translateKey(
+            en.edir.memberstsx.contactYourOrganizationAdministratorToRequestAccessToMembershipRecords,
+          )}
         </Text>
       </View>
     );
@@ -114,14 +116,14 @@ export function Members({
           : undefined
       }
       onRetry={() => void query.refetch()}
-      title="Members"
+      title={translateKey(en.more.members.title, "more.members.title")}
       itemLabel="members"
-      searchPlaceholder="Search by member name or number"
-      searchAccessibilityLabel="Search EDIR members"
-      filterLabel="Membership status"
+      searchPlaceholder={translateKey(en.members.searchByMemberNameOrNumber)}
+      searchAccessibilityLabel={translateKey(en.edir.memberstsx.searchEdirMembers)}
+      filterLabel={translateKey(en.edir.memberstsx.membershipStatus)}
       filterOptions={[
-        { value: "ACTIVE", label: "Active" },
-        { value: "INACTIVE", label: "Inactive" },
+        { value: "ACTIVE", label: translateKey(en.common.active, "common.active") },
+        { value: "INACTIVE", label: translateKey(en.edir.inactive, "edir.inactive") },
       ]}
       onSearch={(search: string, status: string) => {
         const normalizedSearch = search.trim();
@@ -131,7 +133,7 @@ export function Members({
         setCriteria({ search: normalizedSearch, status: normalizedStatus });
       }}
       defaultPageSize={10}
-      emptyTitle="No members yet"
+      emptyTitle={translateKey(en.members.noMembersYet)}
       emptyMessage="Add the first member to begin your Edir register."
     />
   );

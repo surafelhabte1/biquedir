@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { resolveTranslationKey } from "@/i18n/translationUtil";
+import { translateText } from "@/i18n/translationUtil";
 import { TextStyle, ViewStyle } from "react-native";
 import { Button as MainButton, useTheme } from "react-native-paper";
 
@@ -73,7 +73,7 @@ const Button = ({
       icon={icon}
     >
       {typeof title === "string"
-        ? t(resolveTranslationKey(title).toString())
+        ? translateText(title, t)
         : title}
     </MainButton>
   );

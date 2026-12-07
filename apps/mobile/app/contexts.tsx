@@ -12,6 +12,8 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme, type MD3Theme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type DestinationRowProps = {
   label: string;
@@ -61,8 +63,11 @@ export default function Contexts() {
     } catch (signOutError) {
       Toast.show({
         type: "error",
-        text1: "Couldn't sign out",
-        text2: getErrorMessage(signOutError, "Please try again."),
+        text1: translateKey(en.app.couldntSignOut),
+        text2: getErrorMessage(
+          signOutError,
+          translateKey(en.language.error.description, "language.error.description"),
+        ),
       });
     } finally {
       setSigningOut(false);
@@ -71,7 +76,11 @@ export default function Contexts() {
 
   const renderSignOut = () => (
     <Button
-      title={signingOut ? "Signing out..." : "Sign out"}
+      title={
+        signingOut
+          ? translateKey(en.app.signingOut)
+          : translateKey(en.app.signOut)
+      }
       mode={buttonMode.TEXT}
       tranparent
       icon={(props: { color: string; size: number }) => <LogOut {...props} />}
@@ -130,13 +139,13 @@ export default function Contexts() {
             disableTranslation
             style={[styles.title, { color: colors.onSurface }]}
           >
-            Choose a product
+            {translateKey(en.edir.edirworkspacetsx.chooseAProduct)}
           </Text>
           <Text
             disableTranslation
             style={[styles.description, { color: colors.onSurfaceVariant }]}
           >
-            Select EDIR or EQUB to see the organizations available to you.
+            {translateKey(en.app.selectEdirOrEqubToSeeTheOrganizationsAvailableToYou)}
           </Text>
           <View
             style={[
@@ -170,7 +179,10 @@ export default function Contexts() {
           disableTranslation
           style={[styles.footer, { color: colors.onSurfaceVariant }]}
         >
-          Organization management with BIQUEDIR
+          {translateKey(
+            en.app.organizationManagementWithBiquedir,
+            "app.organizationManagementWithBiquedir",
+          )}
         </Text>
       </View>
     </ScrollView>

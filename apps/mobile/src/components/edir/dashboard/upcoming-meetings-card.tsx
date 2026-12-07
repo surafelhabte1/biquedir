@@ -8,14 +8,16 @@ import { scale } from "react-native-size-matters";
 import { DashboardCard, DashboardEmpty } from "./dashboard-card";
 import type { EdirDashboard } from "./dashboard-data";
 import { meetingDate, typeLabel } from "./format";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export function UpcomingMeetingsCard({ meetings }: { meetings: EdirDashboard["upcomingMeetings"] }) {
   const { colors } = useTheme();
   return (
     <DashboardCard
-      title="Upcoming meetings"
-      description="The next scheduled meetings for this EDIR."
-      linkLabel="View schedule"
+      title={translateKey(en.edir.dashboard.upcomingMeetings)}
+      description={translateKey(en.edir.dashboard.theNextScheduledMeetingsForThisEdir)}
+      linkLabel={translateKey(en.edir.dashboard.viewSchedule)}
       onLinkPress={() => router.push("/edir/meetings" as Href)}
     >
       {meetings.length ? (
@@ -46,7 +48,7 @@ export function UpcomingMeetingsCard({ meetings }: { meetings: EdirDashboard["up
           </TouchableOpacity>
         ))
       ) : (
-        <DashboardEmpty title="No upcoming meetings" message="Scheduled meetings will appear here." />
+        <DashboardEmpty title={translateKey(en.edir.dashboard.noUpcomingMeetings)} message={translateKey(en.edir.dashboard.scheduledMeetingsWillAppearHere)} />
       )}
     </DashboardCard>
   );

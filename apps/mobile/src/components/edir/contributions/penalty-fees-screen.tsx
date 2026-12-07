@@ -15,6 +15,8 @@ import {
   penaltyFeeTypeOptions,
   type PenaltyFeeCategory,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type CategoryItem = {
   id: string;
@@ -98,7 +100,7 @@ export function PenaltyFeesScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Penalty fees unavailable"
+        title={translateKey(en.edir.contributions.penaltyFeesUnavailable)}
         description="You do not have permission to view Penalty Fees."
       />
     );
@@ -136,7 +138,7 @@ export function PenaltyFeesScreen({
         searchPlaceholder="Penalty Fee type, reason, or member"
         searchAccessibilityLabel="Search Penalty Fees"
         searchPromptTitle="Search Penalty Fees"
-        searchPromptDescription="Search by type, reason or member, or open Filters to choose a type."
+        searchPromptDescription={translateKey(en.edir.contributions.searchByTypeReasonOrMemberOrOpenFiltersToChooseAType)}
         searchPromptIcon="search"
         filterLabel="Penalty Fee type"
         filterSheetTitle="Filter by Penalty Fee type"

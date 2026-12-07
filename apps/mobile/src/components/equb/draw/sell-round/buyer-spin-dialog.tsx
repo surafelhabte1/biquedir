@@ -7,6 +7,8 @@ import { scale } from "react-native-size-matters";
 import { SpinWheel, type HubState } from "../spin-wheel";
 import { holders, type EligiblePosition } from "../types";
 import { useWheelSpin } from "../use-wheel-spin";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // Spins the wheel among the registered buyers who have paid this round.
 export function BuyerSpinDialog({
@@ -62,7 +64,7 @@ export function BuyerSpinDialog({
         style={{ backgroundColor: colors.surface, borderRadius: 18 }}
       >
         <Dialog.Title style={{ color: colors.onSurface, textAlign: "center" }}>
-          {buyer ? "Buyer drawn" : `Spin for round ${round}`}
+          {buyer ? translateKey(en.equb.draw.buyerDrawn) : `Spin for round ${round}`}
         </Dialog.Title>
         <Dialog.Content style={styles.content}>
           <SpinWheel
@@ -79,7 +81,7 @@ export function BuyerSpinDialog({
             </Text>
           ) : (
             <Text disableTranslation style={[styles.hint, { color: colors.onSurfaceVariant }]}>
-              Tap SPIN to pick a buyer at random.
+              {"Tap SPIN to pick a buyer at random."}
             </Text>
           )}
         </Dialog.Content>
@@ -92,7 +94,7 @@ export function BuyerSpinDialog({
             tranparent
             textColor={colors.primary}
           />
-          {buyer ? <Button title="Use this buyer" onPress={() => onPicked(buyer)} /> : null}
+          {buyer ? <Button title={translateKey(en.equb.draw.useThisBuyer)} onPress={() => onPicked(buyer)} /> : null}
         </View>
       </Dialog>
     </Portal>

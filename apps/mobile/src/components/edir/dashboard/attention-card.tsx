@@ -6,6 +6,8 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { DashboardCard } from "./dashboard-card";
 import { useToneColors, type DashboardTone } from "./format";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export type AttentionItem = {
   key: string;
@@ -66,13 +68,13 @@ export function AttentionCard({
         ))
       ) : count > 0 ? (
         <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
-          Record details are unavailable. Open the full list to review them.
+          {translateKey(en.edir.dashboard.recordDetailsAreUnavailableOpenTheFullListToReviewThem)}
         </Text>
       ) : (
         <View style={styles.clear}>
           <CheckCircle2 size={16} color={colors.primary} />
           <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
-            Nothing needs attention
+            {translateKey(en.edir.dashboard.nothingNeedsAttention)}
           </Text>
         </View>
       )}

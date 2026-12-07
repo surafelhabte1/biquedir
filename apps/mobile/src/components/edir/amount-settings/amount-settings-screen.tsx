@@ -14,6 +14,8 @@ import {
 } from "./amount-settings-data";
 import { ContributionScheduleCard } from "./contribution-schedule-card";
 import { amountSectionOrder, type AmountSettingsFormSection } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function openForm(section: AmountSettingsFormSection) {
   router.push({
@@ -40,24 +42,24 @@ export function AmountSettingsScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Amount settings unavailable"
-        description="You do not have permission to view this organization's amount settings."
+        title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
+        description={translateKey(en.edir.amountsettings.youDoNotHavePermissionToViewThisOrganizationsAmountSettings)}
       />
     );
   }
 
   if (amounts.isLoading || schedule.isLoading) {
-    return <WorkspaceLoading label="Loading amount settings..." />;
+    return <WorkspaceLoading label={translateKey(en.edir.amountsettings.loadingAmountSettings)} />;
   }
 
   if (amounts.error || !amounts.data) {
     return (
       <WorkspaceMessage
-        title="Amount settings unavailable"
+        title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
         description="We couldn't load Edir amount settings. Check your connection and try again."
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void amounts.refetch()}
             loading={amounts.isFetching}
             mode={buttonMode.OUTLINE}

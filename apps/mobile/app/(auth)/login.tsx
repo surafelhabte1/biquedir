@@ -23,6 +23,8 @@ import { getErrorMessage } from "@/src/utils/error-message";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
 import { textInputMode } from "@/src/components/ui/text-inputs";
 import { useTranslation } from "react-i18next";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // Crude check mirroring apps/web's login page: contains "@" and at least
 // one "." after it -> treat as an email, otherwise treat it as a username.
@@ -58,8 +60,8 @@ export default function Index() {
       onError: (ctx: any) => {
         Toast.show({
           type: "error",
-          text1: "auth.login.error.title",
-          text2: getErrorMessage(ctx.error, "auth.login.error.tryAgain"),
+          text1: translateKey(en.auth.login.error.title, "auth.login.error.title"),
+          text2: getErrorMessage(ctx.error, translateKey(en.auth.login.error.tryAgain, "auth.login.error.tryAgain")),
         });
         setLoading(false);
       },
@@ -118,9 +120,9 @@ export default function Index() {
 
   return (
     <AuthScreen
-      eyebrow="auth.login.eyebrow"
-      title="auth.login.title"
-      description="auth.login.description"
+      eyebrow={translateKey(en.auth.login.eyebrow, "auth.login.eyebrow")}
+      title={translateKey(en.auth.login.title, "auth.login.title")}
+      description={translateKey(en.auth.login.description, "auth.login.description")}
     >
       <Controller
         control={control}
@@ -131,7 +133,7 @@ export default function Index() {
             onChangeText={field.onChange}
             error={!!errors.emailOrUsername}
             errorMessage={errors?.emailOrUsername?.message}
-            label="auth.login.emailOrUsername"
+            label={translateKey(en.auth.login.emailOrUsername, "auth.login.emailOrUsername")}
             mode={textInputMode.OUTLINE}
             outlineStyle={{
               borderRadius: 7,
@@ -152,7 +154,7 @@ export default function Index() {
             error={!!errors.password}
             errorMessage={errors?.password?.message}
             style={{ marginTop: 0, marginBottom: 0 }}
-            label="auth.login.password"
+            label={translateKey(en.auth.login.password, "auth.login.password")}
             mode={textInputMode.OUTLINE}
             outlineStyle={{
               borderRadius: 7,
@@ -175,13 +177,13 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            auth.login.setUpPassword
+            {translateKey(en.auth.login.setUpPassword)}
           </Text>
         </TouchableOpacity>
       </View>
 
       <Button
-        title={loading ? "auth.login.signingIn" : "auth.login.signIn"}
+        title={loading ? translateKey(en.auth.login.signingIn) : translateKey(en.auth.login.signIn)}
         onPress={handleSubmit(
           async (values) => {
             handlelogin(values);

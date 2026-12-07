@@ -13,6 +13,8 @@ import {
   useEdirWorkspaceContext,
   type ContributionScope,
 } from "./contribution-data";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type ContributionRouteContext = {
   scope: ContributionScope;
@@ -46,29 +48,29 @@ export function ContributionRouteShell({
 
   let content: ReactNode;
   if (loading) {
-    content = <WorkspaceLoading label="Loading contributions..." />;
+    content = <WorkspaceLoading label={translateKey(en.edir.contributions.loadingContributions)} />;
   } else if (workspace.query.error || !scope.workspaceId || !workspace.actions) {
     content = (
       <WorkspaceMessage
-        title="Workspace unavailable"
+        title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
         description="Select an Edir organization to view its contributions."
       />
     );
   } else if (!canRead) {
     content = (
       <WorkspaceMessage
-        title="Contributions unavailable"
-        description="You do not have permission to view contributions."
+        title={translateKey(en.edir.contributions.contributionsUnavailable)}
+        description={translateKey(en.edir.contributions.youDoNotHavePermissionToViewContributions)}
       />
     );
   } else if (contributions.error || !contributions.data) {
     content = (
       <WorkspaceMessage
-        title="Contributions unavailable"
-        description="We couldn't load the contribution register. Check your connection and try again."
+        title={translateKey(en.edir.contributions.contributionsUnavailable)}
+        description={translateKey(en.edir.contributions.weCouldntLoadTheContributionRegisterCheckYourConnectionAndTryAgain)}
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void contributions.refetch()}
             loading={contributions.isFetching}
             mode={buttonMode.OUTLINE}

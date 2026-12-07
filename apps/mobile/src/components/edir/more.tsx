@@ -19,6 +19,8 @@ import type { Workspace } from "../../../../../packages/contracts/src/edir";
 import { RegistrationSettingsDetails } from "./dashboard/registration-settings-details";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
 import { useTranslation } from "react-i18next";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type MoreMenuItem = {
   title: string;
@@ -29,32 +31,32 @@ type MoreMenuItem = {
 
 const items = [
   {
-    title: "more.members.title",
-    description: "more.members.description",
+    title: translateKey(en.more.members.title, "more.members.title"),
+    description: translateKey(en.more.members.description, "more.members.description"),
     icon: UserGroup,
     path: "/edir/members",
   },
   {
-    title: "more.amountSettings.title",
-    description: "more.amountSettings.description",
+    title: translateKey(en.more.amountSettings.title, "more.amountSettings.title"),
+    description: translateKey(en.more.amountSettings.description, "more.amountSettings.description"),
     icon: Settings,
     path: "/edir/amount-settings",
   },
   {
-    title: "more.bylaw.title",
-    description: "more.bylaw.description",
+    title: translateKey(en.more.bylaw.title, "more.bylaw.title"),
+    description: translateKey(en.more.bylaw.description, "more.bylaw.description"),
     icon: BookOpen,
     path: "/edir/bylaw",
   },
   {
-    title: "more.meetings.title",
-    description: "more.meetings.description",
+    title: translateKey(en.more.meetings.title, "more.meetings.title"),
+    description: translateKey(en.more.meetings.description, "more.meetings.description"),
     icon: Landmark,
     path: "/edir/meetings-decisions",
   },
   {
-    title: "more.auditLog.title",
-    description: "more.auditLog.description",
+    title: translateKey(en.more.auditLog.title, "more.auditLog.title"),
+    description: translateKey(en.more.auditLog.description, "more.auditLog.description"),
     icon: ClipboardList,
     path: "/edir/audit-log",
   },
@@ -71,8 +73,8 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
 
   if (workspace) {
     menuItems.push({
-      title: "more.registration.title",
-      description: "more.registration.description",
+      title: translateKey(en.more.registration.title),
+      description: translateKey(en.more.registration.description, "more.registration.description"),
       icon: Settings,
       onPress: () =>
         openBottomSheet({
@@ -85,13 +87,13 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
                   fontFamily: "PlusJakartaSansSemiBold",
                 }}
               >
-                more.registration.title
+                {translateKey(en.more.registration.title)}
               </Text>
               <Text
                 className="text-xs"
                 style={{ color: colors.onSurfaceVariant }}
               >
-                more.registration.description
+                {translateKey(en.more.registration.description)}
               </Text>
             </View>
           ),
@@ -127,12 +129,12 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
         </View>
         <View style={styles.copy}>
           <Text style={[styles.title, { color: colors.onSurface }]}>
-            more.language.title
+            {translateKey(en.more.language.title)}
           </Text>
           <Text
             style={[styles.description, { color: colors.onSurfaceVariant }]}
           >
-            more.language.current
+            {translateKey(en.more.language.current)}
           </Text>
         </View>
         <LanguageSwitcher />

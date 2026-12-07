@@ -7,14 +7,16 @@ import { scale } from "react-native-size-matters";
 import { DashboardCard, DashboardEmpty } from "./dashboard-card";
 import type { EdirDashboard } from "./dashboard-data";
 import { formatDate, roleLabel } from "./format";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export function RecentMembersCard({ members }: { members: EdirDashboard["recentMembers"] }) {
   const { colors } = useTheme();
   return (
     <DashboardCard
-      title="Recently added members"
-      description="Latest entries in the membership register."
-      linkLabel="View all"
+      title={translateKey(en.edir.dashboard.recentlyAddedMembers)}
+      description={translateKey(en.edir.dashboard.latestEntriesInTheMembershipRegister)}
+      linkLabel={translateKey(en.edir.dashboard.viewAll)}
       onLinkPress={() => router.push("/edir/members" as Href)}
     >
       {members.length ? (
@@ -45,7 +47,7 @@ export function RecentMembersCard({ members }: { members: EdirDashboard["recentM
           </TouchableOpacity>
         ))
       ) : (
-        <DashboardEmpty title="No members recorded" message="Members will appear here after registration." />
+        <DashboardEmpty title={translateKey(en.edir.dashboard.noMembersRecorded)} message={translateKey(en.edir.dashboard.membersWillAppearHereAfterRegistration)} />
       )}
     </DashboardCard>
   );

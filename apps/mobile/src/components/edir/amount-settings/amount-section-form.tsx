@@ -27,6 +27,8 @@ import {
   type CustomAmount,
   type FixedAmountSettings,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type SectionValues = {
   amounts: Record<string, string>;
@@ -36,14 +38,22 @@ type SectionValues = {
 const amountSchema = z
   .string()
   .trim()
-  .refine(isPositiveMoney, "Enter an amount greater than zero.");
+  .refine(
+    isPositiveMoney,
+    translateKey(en.edir.contributions.enterAnAmountGreaterThanZero),
+  );
 
 function sectionSchema(keys: string[]) {
   return z.object({
-    amounts: z.object(Object.fromEntries(keys.map((key) => [key, amountSchema]))),
+    amounts: z.object(
+      Object.fromEntries(keys.map((key) => [key, amountSchema])),
+    ),
     custom: z
       .array(z.custom<CustomAmount>())
-      .max(100, "You can add up to 100 custom types.")
+      .max(
+        100,
+        translateKey(en.edir.amountsettings.youCanAddUpTo100CustomTypes),
+      )
       .refine(
         (items) =>
           items.every(
@@ -52,7 +62,10 @@ function sectionSchema(keys: string[]) {
               item.name.trim().length <= 100 &&
               isPositiveMoney(item.amount.trim()),
           ),
-        "Each custom type needs a name (2-100 characters) and an amount greater than zero.",
+        translateKey(
+          en.edir.amountsettings
+            .eachCustomTypeNeedsAName2100CharactersAndAnAmountGreaterThanZero,
+        ),
       ),
   });
 }
@@ -67,7 +80,11 @@ function sectionPayload(section: AmountSection, values: SectionValues) {
     amount: item.amount.trim(),
   }));
   if (section === "obligations") {
-    return { section, obligationAmounts: amounts, customObligationAmounts: custom };
+    return {
+      section,
+      obligationAmounts: amounts,
+      customObligationAmounts: custom,
+    };
   }
   if (section === "support") {
     return { section, supportAmounts: amounts, customSupportAmounts: custom };
@@ -97,7 +114,10 @@ export function AmountSectionForm({
   );
   const openModal = useModalStore((state) => state.openModal);
   const keys = definition.fields.map((field) => field.key);
-  const savedAmounts = settings[definition.amountsKey] as Record<string, string>;
+  const savedAmounts = settings[definition.amountsKey] as Record<
+    string,
+    string
+  >;
   const savedCustom = useMemo(
     () => (definition.customKey ? settings[definition.customKey] : []),
     [definition.customKey, settings],
@@ -113,7 +133,10 @@ export function AmountSectionForm({
     try {
       await deleteCustomAmount(scope, definition.customGroup, item.id);
       remove();
-      Toast.show({ type: "success", text1: `${item.name || "Custom type"} deleted.` });
+      Toast.show({
+        type: "success",
+        text1: `${item.name || "Custom type"} ${translateKey(en.common.deleted)}.`,
+      });
       await onCustomDeleted();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -129,10 +152,10 @@ export function AmountSectionForm({
       return;
     }
     openConfirmationModal({
-      title: "Delete custom type?",
-      content: `${item.name || "This custom type"} and its saved amount will be deleted from this EDIR.`,
-      okButtonText: "Delete type",
-      cancelButtonText: "Cancel",
+      title: translateKey(en.edir.amountsettings.deleteCustomType),
+      content: `${item.name || "This custom type"} ${translateKey(en.edir.amountsettings.andItsSavedAmountWillBeDeletedFromThisEDIR)}`,
+      okButtonText: translateKey(en.edir.amountsettings.deleteType),
+      cancelButtonText: translateKey(en.common.cancel),
       onOk: () => void removeSaved(item, remove),
       onCancel: () => {},
     });
@@ -158,7 +181,10 @@ export function AmountSectionForm({
           {
             name: "custom" as const,
             element: CustomAmountsField,
-            props: { label: "Custom types", onRemove: handleRemove },
+            props: {
+              label: translateKey(en.edir.amountsettings.customTypes),
+              onRemove: handleRemove,
+            },
           },
         ]
       : []),
@@ -166,19 +192,24 @@ export function AmountSectionForm({
 
   async function save(values: SectionValues) {
     setError("");
-    const parsed = EdirValidation.EdirFixedAmountSettingsSectionUpdate.safeParse(
-      sectionPayload(section, values),
-    );
+    const parsed =
+      EdirValidation.EdirFixedAmountSettingsSectionUpdate.safeParse(
+        sectionPayload(section, values),
+      );
     if (!parsed.success) {
       setError(
-        parsed.error.issues[0]?.message ?? "Enter valid amounts in this section.",
+        parsed.error.issues[0]?.message ??
+          "Enter valid amounts in this section.",
       );
       return;
     }
     setSaving(true);
     try {
       await saveAmountSection(scope, parsed.data);
-      Toast.show({ type: "success", text1: `${definition.title} amounts saved.` });
+      Toast.show({
+        type: "success",
+        text1: `${definition.title} amounts saved.`,
+      });
       await onDone();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -191,12 +222,14 @@ export function AmountSectionForm({
     <FormWrapper<SectionValues>
       headerTitle={definition.title}
       defaultValues={{
-        amounts: Object.fromEntries(keys.map((key) => [key, savedAmounts[key] ?? ""])),
+        amounts: Object.fromEntries(
+          keys.map((key) => [key, savedAmounts[key] ?? ""]),
+        ),
         custom: savedCustom,
       }}
       schema={sectionSchema(keys)}
       fields={fields}
-      buttonTitle="Save"
+      buttonTitle={translateKey(en.common.save)}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}

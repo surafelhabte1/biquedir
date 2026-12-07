@@ -24,7 +24,13 @@ import { DatePickerModal } from "react-native-paper-dates";
 import { scale } from "react-native-size-matters";
 import { Text } from "./text";
 import { CalendarDays, Eye, EyeOff } from "lucide-react-native";
-import { resolveTranslationKey } from "@/i18n/translationUtil";
+import {
+  resolveTranslationKey,
+  translateKey,
+  translateText,
+} from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export enum textInputMode {
   FLAT = "flat",
@@ -176,17 +182,17 @@ export const TextInput = (props: TextInputPropsType) => {
         {...result}
         label={
           result.label
-            ? t(resolveTranslationKey(result.label).toString()).toString()
+            ? translateText(result.label, t)
             : undefined
         }
         placeholder={
           result.placeholder
-            ? t(resolveTranslationKey(result.placeholder).toString()).toString()
+            ? translateText(result.placeholder, t)
             : undefined
         }
         accessibilityLabel={
           result.accessibilityLabel
-            ? t(resolveTranslationKey(result.accessibilityLabel).toString()).toString()
+            ? translateText(result.accessibilityLabel, t)
             : undefined
         }
         render={
@@ -218,7 +224,7 @@ export const PhoneNumberInput = (
 
   const result: TextInputPropsType = TextInputProps({
     ...props,
-    placeholder: "common.enterPhoneNumber",
+    placeholder: resolveTranslationKey(en.common.enterPhoneNumber),
 
     keyboardType: "phone-pad",
     style: {
@@ -234,12 +240,12 @@ export const PhoneNumberInput = (
         {...result}
         label={
           result.label
-            ? t(resolveTranslationKey(result.label).toString()).toString()
+            ? translateText(result.label, t)
             : undefined
         }
         placeholder={
           result.placeholder
-            ? t(resolveTranslationKey(result.placeholder).toString()).toString()
+            ? translateText(result.placeholder, t)
             : undefined
         }
         left={<MainTextInput.Affix text="🇪🇹 +251" />}
@@ -281,7 +287,8 @@ export const PasswordInput = (
 
   const result: TextInputPropsType = TextInputProps({
     ...props,
-    placeholder: props?.placeholder ?? "common.password",
+    placeholder:
+      props?.placeholder ?? resolveTranslationKey(en.common.password),
     right: () => (
       <TouchableOpacity
         onPress={() => {
@@ -315,12 +322,12 @@ export const PasswordInput = (
         {...result}
         label={
           result.label
-            ? t(resolveTranslationKey(result.label).toString()).toString()
+            ? translateText(result.label, t)
             : undefined
         }
         placeholder={
           result.placeholder
-            ? t(resolveTranslationKey(result.placeholder).toString()).toString()
+            ? translateText(result.placeholder, t)
             : undefined
         }
         onChangeText={(text: string) => {
@@ -412,8 +419,13 @@ export const TextArea = (props: TextInputPropsType) => {
         }}
       >
         {maxLength
-          ? `${charCount}/${maxLength} characters`
-          : `${charCount} characters`}
+          ? i18n.t(translateKey(en.common.characterCountLimited_other), {
+              count: charCount,
+              maxLength,
+            })
+          : i18n.t(translateKey(en.common.characterCount_other), {
+              count: charCount,
+            })}
       </Text>
     </View>
   );
@@ -524,7 +536,7 @@ export const ErrorMessage = ({
         fontFamily: "PlusJakartaSansMedium",
       }}
     >
-      {message && t(message).toString()}
+      {message && translateText(message, t)}
     </HelperText>
   );
 };

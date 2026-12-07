@@ -10,6 +10,8 @@ import {
 import { scale } from "react-native-size-matters";
 import { StyleSheet } from "react-native";
 import { ReactElement } from "react";
+import { useTranslation } from "react-i18next";
+import { translateText } from "@/i18n/translationUtil";
 
 type SelectProps = {
   label?: string;
@@ -57,6 +59,9 @@ export const Select = ({
   icon,
 }: SelectProps) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
+  const translate = (text?: string) =>
+    text ? translateText(text, t) : text;
   const isElementValue =
     typeof value !== "undefined" && typeof value !== "string";
 
@@ -79,7 +84,7 @@ export const Select = ({
             <View pointerEvents="none">
               {isElementValue ? (
                 <List.Item
-                  title={value}
+                  title={typeof value === "string" ? translate(value) : value}
                   right={() =>
                     icon?.elt ?? (
                       <ChevronDown
@@ -93,11 +98,11 @@ export const Select = ({
               ) : (
                 <PaperTextInput
                   mode={mode}
-                  label={showLabel ? label : undefined}
+                  label={showLabel ? translate(label) : undefined}
                   placeholder={
-                    loading?.value ? loading.placeholder : placeholder
+                    translate(loading?.value ? loading.placeholder : placeholder)
                   }
-                  value={loading?.value ? "" : value ?? ""}
+                  value={loading?.value ? "" : (translate(value) ?? "")}
                   editable={false}
                   disabled={disabled}
                   error={Boolean(errorMessage)}

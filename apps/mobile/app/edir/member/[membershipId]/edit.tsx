@@ -25,6 +25,8 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { useState } from "react";
 import { z } from "zod";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type EditValues = {
   givenName: string;
@@ -35,7 +37,7 @@ type EditValues = {
 };
 
 const editSchema = z.object({
-  givenName: z.string().trim().min(1, "Given name is required.").max(200),
+  givenName: z.string().trim().min(1, translateKey(en.edir.givenNameIsRequired)).max(200),
   fatherName: z.string().trim().optional(),
   grandfatherName: z.string().trim().optional(),
   phone: z.string().trim().optional(),
@@ -46,13 +48,13 @@ const fields: FieldConfig<EditValues>[] = [
   {
     name: "givenName",
     element: TextInput,
-    props: { label: "Given name", mode: textInputMode.OUTLINE, maxLength: 200 },
+    props: { label: translateKey(en.edir.givenName), mode: textInputMode.OUTLINE, maxLength: 200 },
   },
   {
     name: "fatherName",
     element: TextInput,
     props: {
-      label: "Father name",
+      label: translateKey(en.edir.fatherName),
       mode: textInputMode.OUTLINE,
       maxLength: 200,
     },
@@ -61,7 +63,7 @@ const fields: FieldConfig<EditValues>[] = [
     name: "grandfatherName",
     element: TextInput,
     props: {
-      label: "Grandfather name",
+      label: translateKey(en.edir.grandfatherName),
       mode: textInputMode.OUTLINE,
       maxLength: 200,
     },
@@ -70,7 +72,7 @@ const fields: FieldConfig<EditValues>[] = [
     name: "phone",
     element: PhoneNumberInput,
     props: {
-      label: "Phone (optional)",
+      label: translateKey(en.edir.phoneOptional),
       mode: textInputMode.OUTLINE,
       maxLength: 9,
       keyboardType: "phone-pad",
@@ -80,7 +82,7 @@ const fields: FieldConfig<EditValues>[] = [
     name: "email",
     element: TextInput,
     props: {
-      label: "Email (optional)",
+      label: translateKey(en.edir.emailOptional),
       mode: textInputMode.OUTLINE,
       maxLength: 254,
       keyboardType: "email-address",
@@ -161,13 +163,13 @@ export default function EditMember() {
           queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
         }),
       ]);
-      Toast.show({ type: "success", text1: "Member details updated" });
+      Toast.show({ type: "success", text1: translateKey(en.edir.memberDetailsUpdated) });
       router.back();
     } catch (saveError) {
       Toast.show({
         type: "error",
-        text1: "Could not update member",
-        text2: getErrorMessage(saveError, "Please try again."),
+        text1: translateKey(en.edir.couldNotUpdateMember),
+        text2: getErrorMessage(saveError, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -177,20 +179,20 @@ export default function EditMember() {
   if (!tenantId) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <Header title="Edit member" />
+        <Header title={translateKey(en.equb.members.editMember)} />
         <View style={styles.center}>
           <Text
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            Select an organization to edit this member.
+            {translateKey(en.edir.selectAnOrganizationToEditThisMember)}
           </Text>
           <Text
             disableTranslation
             onPress={() => router.back()}
             style={[styles.back, { color: colors.primary }]}
           >
-            Return to member details
+            {translateKey(en.edir.returnToMemberDetails)}
           </Text>
         </View>
       </View>
@@ -208,22 +210,22 @@ export default function EditMember() {
   if (!workspaceId || error || !membership || !canUpdate) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <Header title="Edit member" />
+        <Header title={translateKey(en.equb.members.editMember)} />
         <View style={styles.center}>
           <Text
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
             {!canUpdate
-              ? "You do not have permission to edit members."
-              : "Could not load this member for editing."}
+              ? translateKey(en.edir.youDoNotHavePermissionToEditMembers)
+              : translateKey(en.edir.couldNotLoadThisMemberForEditing)}
           </Text>
           <Text
             disableTranslation
             onPress={() => router.back()}
             style={[styles.back, { color: colors.primary }]}
           >
-            Return to member details
+            {translateKey(en.edir.returnToMemberDetails)}
           </Text>
         </View>
       </View>
@@ -233,11 +235,11 @@ export default function EditMember() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <FormWrapper<EditValues>
-        headerTitle="Edit member"
+        headerTitle={translateKey(en.equb.members.editMember)}
         defaultValues={formValues(membership)}
         schema={editSchema}
         fields={fields}
-        buttonTitle="Save"
+        buttonTitle={translateKey(en.edir.member.save, "edir.member.save")}
         loading={saving}
         disabled={saving}
         onSubmit={(values) => void save(values)}

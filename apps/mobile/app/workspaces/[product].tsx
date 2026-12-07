@@ -12,6 +12,8 @@ import { ChevronRight } from "lucide-react-native";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 function parseProduct(
   value: string | string[] | undefined,
@@ -38,7 +40,7 @@ function InvalidProduct() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
-        title="Workspaces"
+        title={translateKey(en.app.workspaces)}
         onBackPress={() => router.replace("/contexts")}
       />
       <View style={styles.center}>
@@ -46,10 +48,10 @@ function InvalidProduct() {
           disableTranslation
           style={[styles.title, { color: colors.onSurface }]}
         >
-          Product unavailable
+          {translateKey(en.app.productUnavailable)}
         </Text>
         <Button
-          title="Choose a product"
+          title={translateKey(en.edir.edirworkspacetsx.chooseAProduct)}
           onPress={() => router.replace("/contexts")}
           mode={buttonMode.OUTLINE}
           tranparent
@@ -82,7 +84,7 @@ function AvailableOrganizations({ product }: { product: ProductCode }) {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
-        title={`${product} organizations`}
+        title={`${product} ${translateKey(en.common.organizations)}`}
         onBackPress={() => router.replace("/contexts")}
       />
       <ScrollView
@@ -93,13 +95,14 @@ function AvailableOrganizations({ product }: { product: ProductCode }) {
           disableTranslation
           style={[styles.title, { color: colors.onSurface }]}
         >
-          Choose an organization
+          {translateKey(en.edir.edirworkspacetsx.chooseAnOrganization)}
         </Text>
         <Text
           disableTranslation
           style={[styles.description, { color: colors.onSurfaceVariant }]}
         >
-          Select an organization where you have {product} access.
+          {translateKey(en.app.selectAnOrganizationWhereYouHave)} {product}{" "}
+          {translateKey(en.app.access)}
         </Text>
 
         {isLoading ? (
@@ -109,20 +112,21 @@ function AvailableOrganizations({ product }: { product: ProductCode }) {
               disableTranslation
               style={[styles.description, { color: colors.onSurfaceVariant }]}
             >
-              Loading your organizations...
+              {translateKey(en.app.loadingYourOrganizations)}
             </Text>
           </View>
         ) : error ? (
           <View style={styles.status}>
             <Text
-              disableTranslation
               style={[styles.description, { color: colors.onSurfaceVariant }]}
             >
-              We could not load your organizations. Check your connection and
-              try again.
+              {translateKey(
+                en.app
+                  .weCouldNotLoadYourOrganizationsCheckYourConnectionAndTryAgain,
+              )}
             </Text>
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void refetch()}
               loading={isFetching}
               disabled={isFetching}
@@ -165,10 +169,11 @@ function AvailableOrganizations({ product }: { product: ProductCode }) {
               disableTranslation
               style={[styles.description, { color: colors.onSurfaceVariant }]}
             >
-              No organizations with {product} access are available to you.
+              {translateKey(en.app.noOrganizationsWith)} {product}{" "}
+              {translateKey(en.app.accessAreAvailableToYou)}
             </Text>
             <Button
-              title="Choose another product"
+              title={translateKey(en.app.chooseAnotherProduct)}
               onPress={() => router.replace("/contexts")}
               mode={buttonMode.OUTLINE}
               tranparent

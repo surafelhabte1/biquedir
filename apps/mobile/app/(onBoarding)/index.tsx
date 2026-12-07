@@ -15,6 +15,8 @@ import {
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export default function Onboarding() {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -82,7 +84,7 @@ export default function Onboarding() {
               style={styles.skipButton}
             >
               <Text style={[styles.skipButtonLabel, { color: colors.primary }]}>
-                onboarding.skip
+                {translateKey(en.onboarding.skip)}
               </Text>
             </Pressable>
           </View>
@@ -130,7 +132,11 @@ export default function Onboarding() {
             ))}
           </View>
           <Button
-            title={isLastSlide ? "onboarding.getStarted" : "onboarding.next"}
+            title={
+              isLastSlide
+                ? translateKey(en.onboarding.getStarted)
+                : translateKey(en.onboarding.next)
+            }
             onPress={() => {
               if (isLastSlide) {
                 finishOnboarding();

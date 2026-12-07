@@ -6,6 +6,8 @@ import {
   PlusCircle,
 } from "lucide-react-native";
 import type { ReactElement } from "react";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type WorkspaceHeaderAction = {
   icon: ReactElement;
@@ -37,7 +39,7 @@ export function getWorkspaceHeaderActions({
         icon: <ArrowLeftRight size={20} color={color} />,
         onPress: () => router.replace("/contexts"),
         animated: false,
-        accessibilityLabel: "Switch product",
+        accessibilityLabel: translateKey(en.workspace.switchProduct),
       },
     ];
   }
@@ -47,7 +49,7 @@ export function getWorkspaceHeaderActions({
         icon: <PlusCircle size={25} color={color} />,
         onPress: onAddMember,
         animated: false,
-        accessibilityLabel: "Add member",
+        accessibilityLabel: translateKey(en.members.addMember),
       },
     ];
   }
@@ -57,7 +59,7 @@ export function getWorkspaceHeaderActions({
         icon: <CalendarPlus size={25} color={color} />,
         onPress: onScheduleMeeting,
         animated: false,
-        accessibilityLabel: "Schedule meeting",
+        accessibilityLabel: translateKey(en.workspace.scheduleMeeting),
       },
     ];
   }
@@ -68,7 +70,7 @@ export function getWorkspaceHeaderActions({
         icon: <HandCoins size={25} color={color} />,
         onPress: onCollection,
         animated: false,
-        accessibilityLabel: "Collect contribution",
+        accessibilityLabel: translateKey(en.workspace.collectContribution),
       },
     ];
   }
@@ -79,7 +81,7 @@ export function getWorkspaceHeaderActions({
         icon: <PlusCircle size={25} color={color} />,
         onPress: onRecordMemberEvent,
         animated: false,
-        accessibilityLabel: "Record member event",
+        accessibilityLabel: translateKey(en.workspace.recordMemberEvent),
       },
     ];
   }
@@ -90,7 +92,7 @@ export function getWorkspaceHeaderActions({
         icon: <PlusCircle size={25} color={color} />,
         onPress: onRecordFinancialEntry,
         animated: false,
-        accessibilityLabel: "Record income or expense",
+        accessibilityLabel: translateKey(en.workspace.recordIncomeOrExpense),
       },
     ];
   }

@@ -1,44 +1,57 @@
 import enTranslations from "./locales/en.json";
 
+type TranslationTree = Record<string, unknown>;
+
+const translationKeyByValue = new Map<string, string>();
+
+function indexTranslations(tree: TranslationTree, prefix: string[] = []) {
+  for (const [key, value] of Object.entries(tree)) {
+    const path = [...prefix, key];
+    if (typeof value === "string" && !translationKeyByValue.has(value)) {
+      translationKeyByValue.set(value, path.join("."));
+    } else if (typeof value === "object" && value !== null) {
+      indexTranslations(value as TranslationTree, path);
+    }
+  }
+}
+
+function getTranslation(path: string): unknown {
+  return path.split(".").reduce<unknown>((value, segment) => {
+    if (typeof value !== "object" || value === null) return undefined;
+    return (value as Record<string, unknown>)[segment];
+  }, enTranslations);
+}
+
+indexTranslations(enTranslations);
+
 export function translateKey(reference: unknown, keyPath?: string): string {
   if (keyPath) {
-    return isTranslationKeyValid(keyPath) ? keyPath : "";
+    return getTranslation(keyPath) === reference ? keyPath : "";
   }
 
-  if (typeof reference === "string") {
-    if (isTranslationKeyValid(reference)) return reference;
-
-    let match: string | undefined;
-    const visit = (node: unknown, path: string[]) => {
-      if (match || typeof node !== "object" || node === null) return;
-      for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
-        const nextPath = [...path, key];
-        if (typeof child === "string" && child === reference) {
-          match = nextPath.join(".");
-          return;
-        }
-        visit(child, nextPath);
-      }
-    };
-
-    visit(enTranslations, []);
-    return match ?? reference;
-  }
-
-  return "";
+  if (typeof reference !== "string") return "";
+  if (isTranslationKeyValid(reference)) return reference;
+  return translationKeyByValue.get(reference) ?? reference;
 }
 
 export function resolveTranslationKey(value: unknown): string {
-  return typeof value === "string" ? translateKey(value) : String(value ?? "");
+  return typeof value === "string"
+    ? translateKey(value)
+    : String(value ?? "");
 }
 
-export function isTranslationKeyValid(key: unknown) {
-  if (typeof key !== "string") return false;
+export function isTranslationKeyValid(key: unknown): boolean {
+  return typeof key === "string" && typeof getTranslation(key) === "string";
+}
 
-  return (
-    key.split(".").reduce<unknown>((value, segment) => {
-      if (typeof value !== "object" || value === null) return undefined;
-      return (value as Record<string, unknown>)[segment];
-    }, enTranslations) !== undefined
-  );
+export function translateText(
+  value: unknown,
+  translate: (key: string) => unknown,
+): string {
+  if (typeof value !== "string") return String(value ?? "");
+
+  const key = resolveTranslationKey(value);
+  return isTranslationKeyValid(key)
+    ? String(translate(key) ?? value)
+    : value;
 }

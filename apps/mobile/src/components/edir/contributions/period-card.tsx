@@ -10,6 +10,8 @@ import {
   intervalName,
   type ContributionPeriod,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function PeriodCard({
   period,
@@ -70,7 +72,7 @@ export function PeriodCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            Collected
+            {translateKey(en.edir.contributions.collected2)}
           </Text>
           <Text
             disableTranslation
@@ -82,7 +84,7 @@ export function PeriodCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            of {formatEtb(expected)}
+            {translateKey(en.edir.contributions.of)} {formatEtb(expected)}
           </Text>
         </View>
         <View style={styles.right}>
@@ -90,7 +92,7 @@ export function PeriodCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            Paid members
+            {translateKey(en.edir.contributions.paidMembers)}
           </Text>
           <Text
             disableTranslation

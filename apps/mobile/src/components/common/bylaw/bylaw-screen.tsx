@@ -27,6 +27,9 @@ import {
   type BylawChangeKind,
   type BylawVersionItem,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 function openForm(scope: BylawScope, mode: BylawFormMode, articleId?: string) {
   router.push({
@@ -39,10 +42,10 @@ function ChangeTag({ kind }: { kind: BylawChangeKind | "new" }) {
   const { colors } = useTheme();
   const tone =
     kind === "removed"
-      ? { bg: colors.errorContainer, fg: colors.onErrorContainer, label: "Removed" }
+      ? { bg: colors.errorContainer, fg: colors.onErrorContainer, label: translateKey(en.common.removed) }
       : kind === "modified"
-        ? { bg: colors.tertiaryContainer, fg: colors.onTertiaryContainer, label: "Amended" }
-        : { bg: colors.secondaryContainer, fg: colors.onSecondaryContainer, label: "New" };
+        ? { bg: colors.tertiaryContainer, fg: colors.onTertiaryContainer, label: translateKey(en.common.amended) }
+        : { bg: colors.secondaryContainer, fg: colors.onSecondaryContainer, label: translateKey(en.common.new) };
   return (
     <View style={[styles.tag, { backgroundColor: tone.bg }]}>
       <Text disableTranslation style={[styles.tagText, { color: tone.fg }]}>
@@ -113,8 +116,7 @@ function ArticleCard({
             textColor={colors.primary}
             icon={({ size }) => <Pencil size={size} color={colors.primary} />}
           >
-            Edit
-          </PaperButton>
+            {i18n.t(translateKey(en.common.edit, "common.edit"))}</PaperButton>
         ) : null}
       </View>
 
@@ -123,7 +125,7 @@ function ArticleCard({
           disableTranslation
           style={[styles.body, { color: colors.onSurfaceVariant }]}
         >
-          No sub-articles.
+          {translateKey(en.bylaws.noSubArticles)}
         </Text>
       ) : null}
 
@@ -232,24 +234,24 @@ export function BylawScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Bylaws unavailable"
-        description="You do not have permission to view this organization's bylaws."
+        title={translateKey(en.bylaws.bylawsUnavailable)}
+        description={translateKey(en.bylaws.youDoNotHavePermissionToViewThisOrganizationsBylaws)}
       />
     );
   }
 
   if (current.isLoading) {
-    return <WorkspaceLoading label="Loading bylaws..." />;
+    return <WorkspaceLoading label={translateKey(en.bylaws.loadingBylaws)} />;
   }
 
   if (current.error) {
     return (
       <WorkspaceMessage
-        title="Bylaws unavailable"
-        description="We could not load the bylaws. Check your connection and try again."
+        title={translateKey(en.bylaws.bylawsUnavailable)}
+        description={translateKey(en.bylaws.weCouldNotLoadTheBylawsCheckYourConnectionAndTryAgain)}
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void current.refetch()}
             loading={current.isFetching}
             mode={buttonMode.OUTLINE}
@@ -275,19 +277,19 @@ export function BylawScreen({
             disableTranslation
             style={[styles.documentTitle, { color: colors.onSurface }]}
           >
-            No bylaws published
+            {translateKey(en.bylaws.noBylawsPublished)}
           </Text>
           <Text
             disableTranslation
             style={[styles.body, styles.centered, { color: colors.onSurfaceVariant }]}
           >
             {canManage
-              ? "Publish your organization's rules so members can read them here."
-              : "Your organization's bylaws will appear here once they are published."}
+              ? translateKey(en.bylaws.publishYourOrganizationsRulesSoMembersCanReadThemHere)
+              : translateKey(en.bylaws.yourOrganizationsBylawsWillAppearHereOnceTheyArePublished)}
           </Text>
           {canManage ? (
             <Button
-              title="Add bylaws"
+              title={translateKey(en.bylaws.addBylaws)}
               onPress={() => openForm(scope, "create")}
               style={styles.emptyButton}
             />
@@ -325,8 +327,8 @@ export function BylawScreen({
         </Text>
         {versions.length > 1 ? (
           <StaticSelect
-            label="Version"
-            placeholder="Select a version"
+            label={translateKey(en.common.version)}
+            placeholder={translateKey(en.bylaws.selectAVersion)}
             options={versionOptions}
             value={selectedVersionId ?? document.versionId}
             onChangeText={(versionId) =>
@@ -340,7 +342,7 @@ export function BylawScreen({
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            Version {document.versionNumber} — Effective{" "}
+            {translateKey(en.common.version)} {document.versionNumber} {"— Effective"}{" "}
             {formatBylawDate(document.effectiveFrom)}
           </Text>
         )}
@@ -351,20 +353,19 @@ export function BylawScreen({
             icon={({ size, color }) => <Plus size={size} color={color} />}
             style={styles.addArticle}
           >
-            Add article
-          </PaperButton>
+            {i18n.t(translateKey(en.bylaws.addArticle))}</PaperButton>
         ) : null}
       </View>
 
       {!viewingCurrent && comparison.isLoading ? (
-        <WorkspaceLoading label="Loading version..." />
+        <WorkspaceLoading label={translateKey(en.bylaws.loadingVersion)} />
       ) : !viewingCurrent && comparison.error ? (
         <WorkspaceMessage
-          title="Version unavailable"
-          description="We could not load this version."
+          title={translateKey(en.bylaws.versionUnavailable)}
+          description={translateKey(en.bylaws.weCouldNotLoadThisVersion)}
           action={
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void comparison.refetch()}
               loading={comparison.isFetching}
               mode={buttonMode.OUTLINE}
@@ -389,7 +390,7 @@ export function BylawScreen({
                 disableTranslation
                 style={[styles.articleTitle, { color: colors.onSurface }]}
               >
-                መግቢያ / Preamble
+                {"መግቢያ / Preamble"}
               </Text>
               <Text
                 disableTranslation

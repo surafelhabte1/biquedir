@@ -10,6 +10,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { FinancialEntryForm } from "./financial-entry-form";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type RegisterData = {
   direction: FinancialDirection;
@@ -31,10 +34,10 @@ type RegisterData = {
 function entryDetails(entry: RegisterData["entries"][number]) {
   return [
     entry.source === "MEMBER_PAYMENT"
-      ? "Member payment"
+      ? i18n.t(translateKey(en.edir.financialregister.memberPayment))
       : entry.source === "BENEFIT_SUPPORT"
-        ? "Member support"
-        : "Manual entry",
+        ? i18n.t(translateKey(en.audit.recordTypes.memberSupport))
+        : i18n.t(translateKey(en.edir.financialregister.manualEntry)),
     entry.paymentMethod?.replaceAll("_", " ").toLocaleLowerCase(),
     entry.reference,
   ]
@@ -96,7 +99,7 @@ export function EdirFinancialRegisterScreen({
     openBottomSheet({
       title: (
         <Text disableTranslation>
-          Record {direction === "INCOME" ? "income" : "expense"}
+          {translateKey(en.edir.financialregister.record, "edir.financialregister.record")} {direction === "INCOME" ? "income" : "expense"}
         </Text>
       ),
       snapPoints: ["85%"],
@@ -135,7 +138,9 @@ export function EdirFinancialRegisterScreen({
     return (
       <View className="flex-1 items-center justify-center px-6">
         <Text disableTranslation>
-          You do not have permission to view this financial register.
+          {translateKey(
+            en.edir.financialregister.youDoNotHavePermissionToViewThisFinancialRegister,
+          )}
         </Text>
       </View>
     );

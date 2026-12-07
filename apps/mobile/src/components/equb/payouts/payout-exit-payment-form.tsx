@@ -17,6 +17,8 @@ import { scale } from "react-native-size-matters";
 import { payoutRecordsQueryKey, payoutRecordsPath, type PayoutScope } from "./payout-data";
 import { formatMoney } from "../workspace-shared";
 import { z } from "zod";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type ExitPaymentValues = {
   paymentMethod: (typeof SavingPaymentMethods)[number];
@@ -24,9 +26,9 @@ type ExitPaymentValues = {
 };
 
 const methods = [
-  { value: "CASH", label: "Cash" },
-  { value: "MOBILE_TRANSFER", label: "Mobile transfer" },
-  { value: "BRANCH_TRANSFER", label: "Branch transfer" },
+  { value: "CASH", label: translateKey(en.common.cash, "common.cash") },
+  { value: "MOBILE_TRANSFER", label: translateKey(en.edir.contributions.mobileTransfer) },
+  { value: "BRANCH_TRANSFER", label: translateKey(en.edir.contributions.branchTransfer) },
 ];
 
 const schema = z.object({
@@ -52,8 +54,8 @@ export function PayoutExitPaymentForm({
       name: "paymentMethod",
       element: StaticSelect,
       props: {
-        label: "Payment method",
-        placeholder: "Choose payment method",
+        label: translateKey(en.edir.contributions.paymentMethod),
+        placeholder: translateKey(en.equb.collection.choosePaymentMethod),
         options: methods,
       },
     },
@@ -61,7 +63,7 @@ export function PayoutExitPaymentForm({
       name: "externalReference",
       element: TextInput,
       props: {
-        label: "Reference (optional)",
+        label: translateKey(en.equb.payouts.referenceOptional),
         mode: textInputMode.OUTLINE,
         maxLength: 200,
       },
@@ -84,13 +86,13 @@ export function PayoutExitPaymentForm({
         },
       );
       await queryClient.invalidateQueries({ queryKey: payoutRecordsQueryKey(scope) });
-      Toast.show({ type: "success", text1: "Savings return recorded" });
+      Toast.show({ type: "success", text1: translateKey(en.equb.payouts.savingsReturnRecorded) });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not record savings return",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.equb.payouts.couldNotRecordSavingsReturn),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -99,7 +101,7 @@ export function PayoutExitPaymentForm({
 
   return (
     <FormWrapper<ExitPaymentValues>
-      headerTitle="Return savings"
+      headerTitle={translateKey(en.equb.payouts.returnSavings)}
       headerShown={false}
       defaultValues={{ paymentMethod: "CASH", externalReference: "" }}
       schema={schema}
@@ -110,7 +112,7 @@ export function PayoutExitPaymentForm({
             {settlement.memberName}
           </Text>
           <Text disableTranslation style={{ fontSize: scale(11) }}>
-            Position{settlement.positions.length === 1 ? "" : "s"}{" "}
+            {translateKey(en.equb.payouts.position, "equb.payouts.position")}{settlement.positions.length === 1 ? "" : "s"}{" "}
             {settlement.positions.join(", ")}
           </Text>
           <Text disableTranslation style={{ fontSize: scale(17), fontFamily: "PlusJakartaSansBold" }}>
@@ -118,8 +120,8 @@ export function PayoutExitPaymentForm({
           </Text>
         </View>
       }
-      buttonTitle="Confirm payment"
-      cancelButtonTitle="Cancel"
+      buttonTitle={translateKey(en.equb.payouts.confirmPayment)}
+      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
       onCancel={onCancel}
       submitButtonPosition="footer"
       loading={saving}

@@ -16,6 +16,8 @@ import { useTheme } from "react-native-paper";
 import { StatusIndicator } from "../../common/status";
 import { formatMoney, formatStatus, InfoRow, styles } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function CollectionRoundDetails({
   round,
@@ -70,7 +72,7 @@ export function CollectionRoundDetails({
                     disableTranslation
                     style={[styles.cardTitle, { color: colors.onSurface }]}
                   >
-                    {member.personName || "Name unavailable"}
+                    {member.personName || translateKey(en.equb.members.nameUnavailable)}
                   </Text>
                   <Text
                     disableTranslation
@@ -81,7 +83,9 @@ export function CollectionRoundDetails({
                       ? ` · Shared with ${member.coMemberNames.join(", ")}`
                       : ""}
                     {member.hasPendingRequest
-                      ? " · Payment awaiting review"
+                      ? ` ${translateKey(
+                          en.equb.collection.paymentAwaitingReview,
+                        )}`
                       : ""}
                   </Text>
                 </View>
@@ -148,7 +152,7 @@ export function CollectionRoundDetails({
                     disableTranslation
                     style={[styles.cardTitle, { color: colors.onSurface }]}
                   >
-                    Round summary
+                    {translateKey(en.equb.collection.roundSummary)}
                   </Text>
                   <Text
                     disableTranslation
@@ -171,7 +175,7 @@ export function CollectionRoundDetails({
                         { color: colors.onPrimaryContainer },
                       ]}
                     >
-                      Collecting now
+                      {translateKey(en.equb.collection.collectingNow)}
                     </Text>
                   </View>
                 ) : null}
@@ -193,7 +197,7 @@ export function CollectionRoundDetails({
                 />
               </View>
               <InfoRow
-                label="Outstanding"
+                label={translateKey(en.equb.collection.outstanding, "equb.collection.outstanding")}
                 value={formatMoney(round.outstandingAmount, currency)}
               />
             </View>
@@ -201,11 +205,14 @@ export function CollectionRoundDetails({
               disableTranslation
               style={[styles.cardTitle, { color: colors.onSurface }]}
             >
-              Members
+              {translateKey(
+                en.more.members.title,
+                "more.members.title",
+              )}
             </Text>
           </View>
         }
-        emptyDataTitle="No members are assigned to this round."
+        emptyDataTitle={translateKey(en.equb.collection.noMembersAreAssignedToThisRound)}
         alternateRowStyle={false}
         contentContainerStyle={[
           styles.content,

@@ -5,6 +5,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export default function Platform() {
   const { colors } = useTheme();
@@ -27,22 +29,22 @@ export default function Platform() {
           disableTranslation
           style={[styles.eyebrow, { color: colors.primary }]}
         >
-          PLATFORM ADMINISTRATION
+          {"PLATFORM ADMINISTRATION"}
         </Text>
         <Text
           disableTranslation
           style={[styles.title, { color: colors.onSurface }]}
         >
-          Platform access
+          {translateKey(en.app.platformAccess)}
         </Text>
         <Text
           disableTranslation
           style={[styles.description, { color: colors.onSurfaceVariant }]}
         >
-          Administrative tools are not yet available in this interface.
+          {translateKey(en.app.administrativeToolsAreNotYetAvailableInThisInterface)}
         </Text>
         <Button
-          title="Return to your available destinations"
+          title={translateKey(en.app.returnToYourAvailableDestinations)}
           onPress={() => router.replace("/contexts")}
           mode={buttonMode.OUTLINE}
           tranparent

@@ -19,6 +19,8 @@ import {
   type Obligation,
   type PaymentStatus,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type MemberItem = {
   id: string;
@@ -73,17 +75,17 @@ export function PenaltyCategoryScreen({
             label="Penalty Fee type"
             value={obligationTypeName(category.type, category.reason, customObligationAmounts)}
           />
-          <InfoRow label="Reason" value={category.reason || "-"} />
-          <InfoRow label="Due date" value={formatDate(category.dueDate)} />
+          <InfoRow label={translateKey(en.edir.contributions.reason2, "edir.contributions.reason2")} value={category.reason || "-"} />
+          <InfoRow label={translateKey(en.edir.contributions.dueDate)} value={formatDate(category.dueDate)} />
         </View>
         <View style={styles.metrics}>
           <Metric
-            label="Collected"
+            label={translateKey(en.edir.contributions.collected2)}
             value={formatEtb(totals.collected)}
             hint={`of ${formatEtb(totals.expected)}`}
           />
           <Metric
-            label="Paid members"
+            label={translateKey(en.edir.contributions.paidMembers)}
             value={`${totals.paidCount}/${category.members.length}`}
             hint={`${category.members.length - totals.paidCount} still to pay`}
           />
@@ -101,17 +103,17 @@ export function PenaltyCategoryScreen({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title="Assigned members"
+        title={translateKey(en.edir.contributions.assignedMembers)}
         itemLabel="members"
         searchPlaceholder="Search by name or member number"
-        filterLabel="Payment status"
-        filterSheetTitle="Filter by payment status"
+        filterLabel={translateKey(en.edir.contributions.paymentStatus)}
+        filterSheetTitle={translateKey(en.edir.contributions.filterByPaymentStatus)}
         filterOptions={paymentStatusOptions}
         allFilterValue="ALL"
-        allFilterLabel="All statuses"
-        emptyTitle="No assigned members"
+        allFilterLabel={translateKey(en.edir.contributions.allStatuses)}
+        emptyTitle={translateKey(en.edir.contributions.noAssignedMembers)}
         emptyMessage="No members are assigned to this Penalty Fee."
-        noResultsMessage="No assigned members match these filters."
+        noResultsMessage={translateKey(en.edir.contributions.noAssignedMembersMatchTheseFilters)}
         matchesFilter={(item, value) => item.status === value}
         renderItem={(item) => (
           <MemberContributionRow

@@ -4,6 +4,8 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { comparisonFieldLabel, displayBeforeValue } from "./audit-format";
 import type { AuditComparison } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // Before / after values, stacked per field (a table is too wide on phones).
 export function AuditComparisonList({
@@ -37,7 +39,7 @@ export function AuditComparisonList({
           <View style={styles.values}>
             <View style={[styles.value, { backgroundColor: colors.errorContainer }]}>
               <Text disableTranslation style={[styles.label, { color: colors.onErrorContainer }]}>
-                Before
+                {translateKey(en.common.before)}
               </Text>
               <Text disableTranslation style={[styles.text, { color: colors.onErrorContainer }]}>
                 {displayBeforeValue(row.before)}
@@ -45,7 +47,7 @@ export function AuditComparisonList({
             </View>
             <View style={[styles.value, { backgroundColor: colors.secondaryContainer }]}>
               <Text disableTranslation style={[styles.label, { color: colors.onSecondaryContainer }]}>
-                After
+                {translateKey(en.common.after)}
               </Text>
               <Text disableTranslation style={[styles.text, { color: colors.onSecondaryContainer }]}>
                 {row.after}

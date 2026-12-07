@@ -9,6 +9,9 @@ import {
 import { StyleSheet } from "react-native";
 import { useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export default function EdirTabsLayout() {
   const { colors } = useTheme();
@@ -42,7 +45,7 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: t("tabs.overview"),
+          title: t(translateKey(en.tabs.overview)),
           tabBarIcon: ({ color, size }) => (
             <LayoutGridCircles color={color} size={size} />
           ),
@@ -51,7 +54,7 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="contribution"
         options={{
-          title: t("tabs.contribution"),
+          title: t(translateKey(en.tabs.contribution, "tabs.contribution")),
           tabBarIcon: ({ color, size }) => (
             <HandCoins color={color} size={size} />
           ),
@@ -60,8 +63,10 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="events-support"
         options={{
-          title: t("tabs.events"),
-          tabBarAccessibilityLabel: t("tabs.eventsAndSupport"),
+          title: t(translateKey(en.tabs.events, "tabs.events")),
+          tabBarAccessibilityLabel: t(
+            translateKey(en.tabs.eventsAndSupport, "tabs.eventsAndSupport"),
+          ),
           tabBarIcon: ({ color, size }) => (
             <HeartHandshake color={color} size={size} />
           ),
@@ -70,15 +75,17 @@ export default function EdirTabsLayout() {
       <Tabs.Screen
         name="income-expense"
         options={{
-          title: t("tabs.finance"),
-          tabBarAccessibilityLabel: "Income and expense",
+          title: t(translateKey(en.tabs.finance, "tabs.finance")),
+          tabBarAccessibilityLabel: i18n.t(
+            translateKey(en.equb.moretsx.incomeAndExpense),
+          ),
           tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
-          title: t("tabs.more"),
+          title: t(translateKey(en.tabs.more, "tabs.more")),
           tabBarIcon: ({ color, size }) => (
             <Ellipsis color={color} size={size} />
           ),

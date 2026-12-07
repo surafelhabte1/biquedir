@@ -19,6 +19,8 @@ import { Text } from "../ui/text";
 import { Index as TouchableOpacity } from "../ui/touchable-opacity";
 import { EmptyState } from "./empty-state";
 import { useUserStore } from "@/src/store/auth.store";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export type FlatListProps<T> = {
   apiEndpoint?: string;
@@ -210,7 +212,7 @@ const FlatList = <T,>({
               ? "You don't have permission to view this."
               : listError instanceof Error
                 ? listError.message
-                : "Failed to load"}
+                : translateKey(en.common.failedToLoad)}
           </Text>
         </View>
       ) : (
@@ -287,7 +289,9 @@ const FlatList = <T,>({
                     paddingVertical: 10,
                   }}
                 >
-                  <Text style={{ color: colors.onPrimary }}>Load more</Text>
+                  <Text style={{ color: colors.onPrimary }}>{translateKey(
+                    en.common.loadMore,
+                  )}</Text>
                 </TouchableOpacity>
               ) : undefined
             }

@@ -10,6 +10,8 @@ import {
   type Obligation,
   type PaymentStatus,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function MemberContributionRow({
   obligation,
@@ -45,7 +47,9 @@ export function MemberContributionRow({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          #{obligation.memberNumber} · Paid {latestPaidDate(obligation)}
+          #{obligation.memberNumber} {translateKey(
+            en.edir.contributions.paid,
+          )} {latestPaidDate(obligation)}
         </Text>
       </View>
       <View style={styles.right}>

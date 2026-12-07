@@ -15,6 +15,8 @@ import { resetPassword } from "@/lib/auth/auth-client";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export default function Index() {
   const { colors } = useTheme();
@@ -43,10 +45,10 @@ export default function Index() {
       if (error) {
         Toast.show({
           type: "error",
-          text1: "auth.resetPassword.error.title",
+          text1: translateKey(en.auth.resetPassword.error.title, "auth.resetPassword.error.title"),
           text2: getErrorMessage(
             error,
-            "auth.resetPassword.error.description",
+            translateKey(en.auth.resetPassword.error.description, "auth.resetPassword.error.description"),
           ),
         });
         return;
@@ -54,15 +56,15 @@ export default function Index() {
 
       Toast.show({
         type: "success",
-        text1: "auth.resetPassword.success.title",
-        text2: "auth.resetPassword.success.description",
+        text1: translateKey(en.auth.resetPassword.success.title, "auth.resetPassword.success.title"),
+        text2: translateKey(en.auth.resetPassword.success.description, "auth.resetPassword.success.description"),
       });
       router.replace("/(auth)/login");
     } catch (e: unknown) {
       Toast.show({
         type: "error",
-        text1: "auth.resetPassword.error.title",
-        text2: getErrorMessage(e, "auth.resetPassword.error.description"),
+        text1: translateKey(en.auth.resetPassword.error.title, "auth.resetPassword.error.title"),
+        text2: getErrorMessage(e, translateKey(en.auth.resetPassword.error.description, "auth.resetPassword.error.description")),
       });
     } finally {
       setLoading(false);
@@ -71,9 +73,9 @@ export default function Index() {
 
   return (
     <AuthScreen
-      eyebrow="auth.resetPassword.eyebrow"
-      title="auth.resetPassword.title"
-      description="auth.resetPassword.description"
+      eyebrow={translateKey(en.auth.resetPassword.eyebrow, "auth.resetPassword.eyebrow")}
+      title={translateKey(en.auth.resetPassword.title, "auth.resetPassword.title")}
+      description={translateKey(en.auth.resetPassword.description, "auth.resetPassword.description")}
     >
       {!token && (
         <View
@@ -97,7 +99,7 @@ export default function Index() {
               color: colors.onErrorContainer,
             }}
           >
-            auth.resetPassword.invalidLink
+            {translateKey(en.auth.resetPassword.invalidLink)}
           </Text>
         </View>
       )}
@@ -113,7 +115,7 @@ export default function Index() {
             error={!!errors.password}
             errorMessage={errors?.password?.message}
             style={{ marginTop: 0, marginBottom: 16 }}
-            label="auth.resetPassword.newPassword"
+            label={translateKey(en.auth.resetPassword.newPassword, "auth.resetPassword.newPassword")}
             mode={textInputMode.OUTLINE}
             outlineStyle={{
               borderRadius: 7,
@@ -134,7 +136,7 @@ export default function Index() {
             error={!!errors.confirmPassword}
             errorMessage={errors?.confirmPassword?.message}
             style={{ marginBottom: 0, marginTop: 0 }}
-            label="auth.resetPassword.confirmPassword"
+            label={translateKey(en.auth.resetPassword.confirmPassword, "auth.resetPassword.confirmPassword")}
             mode={textInputMode.OUTLINE}
             outlineStyle={{
               borderRadius: 7,
@@ -146,7 +148,7 @@ export default function Index() {
 
       <Button
         title={
-          loading ? "auth.resetPassword.resetting" : "auth.resetPassword.reset"
+          loading ? translateKey(en.auth.resetPassword.resetting) : translateKey(en.auth.resetPassword.reset)
         }
         onPress={handleSubmit(handleResetPassword)}
         loading={loading}
@@ -183,7 +185,10 @@ export default function Index() {
               fontSize: scale(13),
             }}
           >
-            auth.resetPassword.backToSignIn
+            {translateKey(
+              en.auth.resetPassword.backToSignIn,
+              "auth.resetPassword.backToSignIn",
+            )}
           </Text>
         </TouchableOpacity>
       </View>

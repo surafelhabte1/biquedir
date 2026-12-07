@@ -18,6 +18,9 @@ import {
   type DraftArticle,
   type DraftSub,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 // Custom FormWrapper field elements. FormWrapper's Controller hands every
 // element `value`, `onChangeText`, `error` and `errorMessage`, so these
@@ -27,10 +30,7 @@ function FieldError({ message }: { message?: string }) {
   const { colors } = useTheme();
   if (!message) return null;
   return (
-    <Text
-      disableTranslation
-      style={[styles.error, { color: colors.error }]}
-    >
+    <Text disableTranslation style={[styles.error, { color: colors.error }]}>
       {message}
     </Text>
   );
@@ -78,7 +78,7 @@ function SubArticleEditor({
         </Text>
         <View style={styles.grow}>
           <TextArea
-            label="Sub-article text"
+            label={translateKey(en.bylaws.subArticleText)}
             mode={textInputMode.OUTLINE}
             numberOfLines={2}
             value={sub.text}
@@ -86,7 +86,7 @@ function SubArticleEditor({
           />
         </View>
         <IconButton
-          accessibilityLabel={`Remove sub-article ${sub.number}`}
+          accessibilityLabel={`${translateKey(en.bylaws.removeSubArticle)} ${sub.number}`}
           icon={({ size }) => <Trash2 size={size} color={colors.error} />}
           size={18}
           onPress={onRemove}
@@ -103,7 +103,7 @@ function SubArticleEditor({
           </Text>
           <View style={styles.grow}>
             <TextInput
-              label="Point text"
+              label={translateKey(en.bylaws.pointText)}
               mode={textInputMode.OUTLINE}
               value={point.text}
               onChangeText={(text: string) =>
@@ -117,7 +117,7 @@ function SubArticleEditor({
             />
           </View>
           <IconButton
-            accessibilityLabel={`Remove point ${point.letter}`}
+            accessibilityLabel={`${translateKey(en.bylaws.removePoint)} ${point.letter}`}
             icon={({ size }) => (
               <X size={size} color={colors.onSurfaceVariant} />
             )}
@@ -135,7 +135,7 @@ function SubArticleEditor({
       ))}
 
       <AddButton
-        label={`Add point (${amLetter(sub.points.length)})`}
+        label={`${translateKey(en.bylaws.addPoint)} (${amLetter(sub.points.length)})`}
         onPress={() =>
           onChange({
             ...sub,
@@ -169,7 +169,8 @@ export function SubArticlesField({
         disableTranslation
         style={[styles.sectionTitle, { color: colors.onSurface }]}
       >
-        Sub-articles ({value.length})
+        {"Sub-articles ("}
+        {value.length})
       </Text>
       {value.map((sub) => (
         <SubArticleEditor
@@ -253,12 +254,12 @@ export function ArticlesField({
                   )
                 }
               >
-                Remove
+                {i18n.t(translateKey(en.common.remove))}
               </Button>
             ) : null}
           </View>
           <TextInput
-            label="Article title"
+            label={translateKey(en.bylaws.articleTitle)}
             mode={textInputMode.OUTLINE}
             value={article.title}
             onChangeText={(title: string) =>
@@ -283,7 +284,7 @@ export function ArticlesField({
         </View>
       ))}
       <AddButton
-        label="Add article"
+        label={translateKey(en.bylaws.addArticle)}
         onPress={() =>
           update([...value, emptyDraftArticle(String(value.length + 1))])
         }

@@ -7,12 +7,14 @@ import { LoadingWorkspace, WorkspaceMessage } from "../../workspace-shared";
 import { useAllParticipants, useInvalidateMembers, useParticipant } from "../members-data";
 import { ownPositions, positionHolders, type EqubCycle, type MembersScope } from "../types";
 import { EditMemberForm } from "./edit-member-form";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function Shell({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title="Edit member" showBackIcon />
+      <Header title={translateKey(en.equb.members.editMember)} showBackIcon />
       {children}
     </View>
   );
@@ -37,8 +39,8 @@ export function EditMemberScreen({
     return (
       <Shell>
         <WorkspaceMessage
-          title="Not allowed"
-          description="You do not have permission to edit members, or this cycle is finished."
+          title={translateKey(en.common.notAllowed)}
+          description={translateKey(en.equb.members.youDoNotHavePermissionToEditMembersOrThisCycleIsFinished)}
         />
       </Shell>
     );
@@ -53,7 +55,7 @@ export function EditMemberScreen({
   if (member.error || !member.data) {
     return (
       <Shell>
-        <WorkspaceMessage title="Member unavailable" description="We could not load this member. Go back and try again." />
+        <WorkspaceMessage title={translateKey(en.equb.members.memberUnavailable)} description={translateKey(en.equb.members.weCouldNotLoadThisMemberGoBackAndTryAgain)} />
       </Shell>
     );
   }

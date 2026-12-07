@@ -6,6 +6,8 @@ import {
 import { AddPenaltyFeeForm } from "@/src/components/edir/contributions/add-penalty-fee-form";
 import { useInvalidateContributions } from "@/src/components/edir/contributions/contribution-data";
 import { router } from "expo-router";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function AddPenaltyFeeContent({ context }: { context: ContributionRouteContext }) {
   const invalidate = useInvalidateContributions(context.scope);
@@ -16,7 +18,7 @@ function AddPenaltyFeeContent({ context }: { context: ContributionRouteContext }
     return (
       <FormRouteMessage
         header="Add Penalty Fee"
-        title="Not allowed"
+        title={translateKey(en.common.notAllowed)}
         description="You do not have permission to record Penalty Fees."
       />
     );
@@ -25,7 +27,7 @@ function AddPenaltyFeeContent({ context }: { context: ContributionRouteContext }
     return (
       <FormRouteMessage
         header="Add Penalty Fee"
-        title="No active members"
+        title={translateKey(en.edir.governance.noActiveMembers)}
         description="Register active members before recording a Penalty Fee."
       />
     );

@@ -5,6 +5,8 @@ import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { formatDate, formatEtb, type PenaltyFeeCategory } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function PenaltyCategoryCard({
   category,
@@ -46,7 +48,7 @@ export function PenaltyCategoryCard({
             numberOfLines={2}
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            {category.reason || "No reason given"}
+            {category.reason || translateKey(en.edir.contributions.noReasonGiven)}
           </Text>
         </View>
         <ChevronRight size={18} color={colors.onSurfaceVariant} />
@@ -58,13 +60,13 @@ export function PenaltyCategoryCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            Due {formatDate(category.dueDate)}
+            {translateKey(en.edir.contributions.due, "edir.contributions.due")} {formatDate(category.dueDate)}
           </Text>
           <Text
             disableTranslation
             style={[styles.value, { color: colors.onSurface }]}
           >
-            {formatEtb(category.amount)} each
+            {formatEtb(category.amount)} {translateKey(en.edir.contributions.each)}
           </Text>
         </View>
         <View style={styles.right}>
@@ -72,13 +74,13 @@ export function PenaltyCategoryCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            {total.toLocaleString()} member{total === 1 ? "" : "s"} · {formatEtb(collected)} collected
+            {total.toLocaleString()} {translateKey(en.edir.contributions.member)}{total === 1 ? "" : "s"} · {formatEtb(collected)} {translateKey(en.edir.contributions.collected)}
           </Text>
           <Text
             disableTranslation
             style={[styles.value, { color: colors.onSurface }]}
           >
-            {paidCount.toLocaleString()}/{total.toLocaleString()} paid
+            {paidCount.toLocaleString()}/{total.toLocaleString()} {translateKey(en.edir.contributions.paid2)}
           </Text>
         </View>
       </View>

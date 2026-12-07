@@ -22,6 +22,8 @@ import { CheckboxField } from "../checkbox-field";
 import { Text } from "@/src/components/ui/text";
 import { useState } from "react";
 import { MeetingSchedule } from "../../../../../../packages/validation/src/edir";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type MeetingFormValues = {
   title: string;
@@ -37,7 +39,7 @@ const meetingFields: FieldConfig<MeetingFormValues>[] = [
     name: "title",
     element: TextInput,
     props: {
-      label: "Meeting title",
+      label: translateKey(en.edir.meeting.meetingTitle),
       mode: textInputMode.OUTLINE,
       maxLength: 200,
     },
@@ -46,26 +48,26 @@ const meetingFields: FieldConfig<MeetingFormValues>[] = [
     name: "meetingType",
     element: StaticSelect,
     props: {
-      label: "Meeting type",
-      placeholder: "Choose meeting type",
+      label: translateKey(en.edir.meeting.meetingType),
+      placeholder: translateKey(en.edir.meeting.chooseMeetingType),
       options: [
-        { value: "GENERAL_ASSEMBLY", label: "General assembly" },
-        { value: "COMMITTEE", label: "Committee" },
-        { value: "SPECIAL", label: "Special meeting" },
-        { value: "OTHER", label: "Other" },
+        { value: "GENERAL_ASSEMBLY", label: translateKey(en.edir.meeting.generalAssembly) },
+        { value: "COMMITTEE", label: translateKey(en.edir.meeting.committee, "edir.meeting.committee") },
+        { value: "SPECIAL", label: translateKey(en.edir.meeting.specialMeeting) },
+        { value: "OTHER", label: translateKey(en.edir.meeting.other, "edir.meeting.other") },
       ],
     },
   },
   {
     name: "scheduledAt",
     element: DateTimeField,
-    props: { label: "Date and time" },
+    props: { label: translateKey(en.edir.meeting.dateAndTime) },
   },
   {
     name: "location",
     element: TextInput,
     props: {
-      label: "Location (optional)",
+      label: translateKey(en.edir.meeting.locationOptional),
       mode: textInputMode.OUTLINE,
       maxLength: 300,
     },
@@ -74,7 +76,7 @@ const meetingFields: FieldConfig<MeetingFormValues>[] = [
     name: "agenda",
     element: TextArea,
     props: {
-      label: "Agenda (optional)",
+      label: translateKey(en.edir.meeting.agendaOptional),
       mode: textInputMode.OUTLINE,
       maxLength: 5000,
       numberOfLines: 3,
@@ -85,7 +87,7 @@ const meetingFields: FieldConfig<MeetingFormValues>[] = [
     name: "notifyMembers",
     element: CheckboxField,
     props: {
-      label: "Queue SMS notifications for members with a phone number",
+      label: translateKey(en.edir.meeting.queueSmsNotificationsForMembersWithAPhoneNumber),
     },
   },
 ];
@@ -114,7 +116,7 @@ function meetingScheduleSchema(serverNow: string, serverNowReceivedAt: number) {
       context.addIssue({
         code: "custom",
         path: ["scheduledAt"],
-        message: "Choose a future date and time.",
+        message: translateKey(en.edir.meeting.chooseAFutureDateAndTime),
       });
     }
   });
@@ -141,7 +143,7 @@ export function MeetingFormScreen() {
     if (!tenantId || !workspaceId || !data?.actions?.manageMeetings) {
       Toast.show({
         type: "error",
-        text1: "You cannot schedule meetings in this workspace.",
+        text1: translateKey(en.edir.meeting.youCannotScheduleMeetingsInThisWorkspace),
       });
       return;
     }
@@ -154,15 +156,15 @@ export function MeetingFormScreen() {
       });
       Toast.show({
         type: "success",
-        text1: "Meeting scheduled",
+        text1: translateKey(en.edir.meeting.meetingScheduled),
         text2: `${result.recipientsQueued} SMS notifications queued.`,
       });
       router.back();
     } catch (saveError) {
       Toast.show({
         type: "error",
-        text1: "Could not schedule meeting",
-        text2: getErrorMessage(saveError, "Please try again."),
+        text1: translateKey(en.edir.meeting.couldNotScheduleMeeting),
+        text2: getErrorMessage(saveError, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -188,7 +190,7 @@ export function MeetingFormScreen() {
   ) {
     return (
       <View style={{ flex: 1 }}>
-        <Header title="Schedule EDIR meeting" />
+        <Header title={translateKey(en.edir.meeting.scheduleEdirMeeting)} />
         <View
           style={{
             flex: 1,
@@ -199,19 +201,21 @@ export function MeetingFormScreen() {
         >
           <Text disableTranslation>
             {!tenantId
-              ? "Select an EDIR organization to schedule a meeting."
+              ? translateKey(en.edir.meeting.selectAnEdirOrganizationToScheduleAMeeting)
               : !data?.actions?.manageMeetings
-                ? "You do not have permission to schedule meetings."
+                ? translateKey(en.edir.meeting.youDoNotHavePermissionToScheduleMeetings)
                 : error instanceof Error
                   ? error.message
                   : !data.serverNow ||
                       !data.serverNowReceivedAt ||
                       !Number.isFinite(Date.parse(data.serverNow))
-                    ? "The current server time could not be loaded. Please try again."
-                    : "The EDIR workspace could not be loaded."}
+                    ? translateKey(
+                      en.edir.meeting.theCurrentServerTimeCouldNotBeLoadedPleaseTryAgain,
+                    )
+                    : translateKey(en.edir.governance.theEdirWorkspaceCouldNotBeLoaded)}
           </Text>
           <Text disableTranslation onPress={() => router.back()}>
-            Return to meetings
+            {translateKey(en.edir.meeting.returnToMeetings)}
           </Text>
         </View>
       </View>
@@ -235,12 +239,12 @@ export function MeetingFormScreen() {
 
   return (
     <FormWrapper<MeetingFormValues>
-      headerTitle="Schedule EDIR meeting"
+      headerTitle={translateKey(en.edir.meeting.scheduleEdirMeeting)}
       defaultValues={defaultValues}
       schema={meetingScheduleSchema(data.serverNow, data.serverNowReceivedAt)}
       fields={fields}
-      buttonTitle="Schedule meeting"
-      cancelButtonTitle="Cancel"
+      buttonTitle={translateKey(en.workspace.scheduleMeeting)}
+      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
       onCancel={() => router.back()}
       submitButtonPosition="footer"
       loading={saving}

@@ -17,6 +17,8 @@ import { useTheme } from "react-native-paper";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { formatLabel, type EventMembership } from "./events-support-model";
 import { DateField } from "../../equb/collection/collection-payment-form";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type ReportEventValues = {
   membershipId: string;
@@ -51,16 +53,16 @@ export function ReportEventForm({
       name: "membershipId",
       element: StaticSelect,
       props: {
-        label: "EDIR member",
-        placeholder: "Select an EDIR member",
-        headerTitle: "Select an EDIR member",
+        label: translateKey(en.audit.recordTypes.edirMember),
+        placeholder: translateKey(en.edir.eventsupport.selectAnEdirMember),
+        headerTitle: translateKey(en.edir.eventsupport.selectAnEdirMember),
         options: memberships.map((member) => ({
           value: member.membershipId,
           label: `${member.memberNumber} · ${member.memberName}`,
         })),
         menuSearch: {
           enabled: true,
-          placeholder: "Search EDIR members",
+          placeholder: translateKey(en.edir.memberstsx.searchEdirMembers),
           filterKey: "value",
         },
       },
@@ -69,9 +71,9 @@ export function ReportEventForm({
       name: "subjectUserId" as const,
       element: StaticSelect,
       props: {
-        label: "Person affected",
-        placeholder: "Select the person affected",
-        headerTitle: "Select the person affected",
+        label: translateKey(en.edir.eventsupport.personAffected2),
+        placeholder: translateKey(en.edir.eventsupport.selectThePersonAffected),
+        headerTitle: translateKey(en.edir.eventsupport.selectThePersonAffected),
         options: member.people.map((person) => ({
           value: person.userId,
           label: `${person.name} · ${formatLabel(person.relationship)}`,
@@ -84,17 +86,17 @@ export function ReportEventForm({
       name: "dateOfDeath",
       element: DateField,
       props: {
-        label: "Date of death",
+        label: translateKey(en.edir.eventsupport.dateOfDeath),
         placeholder: "YYYY-MM-DD",
         mode: textInputMode.OUTLINE,
-        accessibilityLabel: "Date of death",
+        accessibilityLabel: translateKey(en.edir.eventsupport.dateOfDeath),
       },
     },
     {
       name: "description",
       element: TextArea,
       props: {
-        label: "Description (optional)",
+        label: translateKey(en.edir.eventsupport.descriptionOptional),
         mode: textInputMode.OUTLINE,
         numberOfLines: 4,
         maxLength: 2000,
@@ -128,7 +130,7 @@ export function ReportEventForm({
   return (
     <View className="flex-1 px-1 pb-4">
       <FormWrapper<ReportEventValues>
-        headerTitle="Record member event"
+        headerTitle={translateKey(en.workspace.recordMemberEvent)}
         headerShown={false}
         defaultValues={{
           membershipId: selectedMemberId,
@@ -145,8 +147,8 @@ export function ReportEventForm({
             </Text>
           ) : undefined
         }
-        buttonTitle="Record event"
-        cancelButtonTitle="Cancel"
+        buttonTitle={translateKey(en.edir.eventsupport.recordEvent)}
+        cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
         onCancel={closeBottomSheet}
         submitButtonPosition="footer"
         loading={saving}

@@ -13,6 +13,8 @@ import {
   type EqubWorkspaceData,
   type EqubWorkspaceDataResult,
 } from "./workspace-data";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type HeaderActions = NonNullable<ComponentProps<typeof Header>["actions"]>;
 
@@ -79,7 +81,7 @@ export function EqubWorkspaceGate({
           description="We could not load the Equb workspace. Check your connection and try again."
           action={
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void refetch()}
               loading={isFetching}
               mode={buttonMode.OUTLINE}

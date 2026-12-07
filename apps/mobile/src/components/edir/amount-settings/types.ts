@@ -3,6 +3,8 @@ import type {
   ContributionInterval,
   ContributionSchedule,
 } from "../../../../../../packages/contracts/src/edir";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type { ContributionInterval, ContributionSchedule };
 
@@ -56,39 +58,39 @@ type SectionDefinition = {
 // Display order follows the web page: Obligations, Member support, Penalties.
 export const amountSections: Record<AmountSection, SectionDefinition> = {
   obligations: {
-    title: "Obligations",
-    description: "Default amounts used when charging one-off obligations.",
+    title: translateKey(en.common.obligations),
+    description: translateKey(en.edir.amountsettings.defaultAmountsUsedWhenChargingOneOffObligations),
     amountsKey: "obligationAmounts",
     fields: [
       { key: "PENALTY", label: "Penalty Fee" },
-      { key: "ACCIDENT", label: "Accident-related" },
-      { key: "DONATION", label: "Donation" },
-      { key: "EVENT", label: "Event" },
+      { key: "ACCIDENT", label: translateKey(en.edir.amountsettings.accidentRelated, "edir.amountsettings.accidentRelated") },
+      { key: "DONATION", label: translateKey(en.edir.amountsettings.donation, "edir.amountsettings.donation") },
+      { key: "EVENT", label: translateKey(en.edir.amountsettings.event) },
     ],
     customKey: "customObligationAmounts",
     customGroup: "obligation",
   },
   support: {
-    title: "Member support",
-    description: "Support paid out to members by family relationship.",
+    title: translateKey(en.audit.recordTypes.memberSupport),
+    description: translateKey(en.edir.amountsettings.supportPaidOutToMembersByFamilyRelationship),
     amountsKey: "supportAmounts",
     fields: [
-      { key: "HEAD_OF_HOUSEHOLD", label: "Head of household" },
-      { key: "SPOUSE", label: "Spouse" },
-      { key: "CHILD", label: "Child" },
-      { key: "FATHER", label: "Father" },
-      { key: "MOTHER", label: "Mother" },
+      { key: "HEAD_OF_HOUSEHOLD", label: translateKey(en.edir.amountsettings.headOfHousehold) },
+      { key: "SPOUSE", label: translateKey(en.edir.member.spouse, "edir.member.spouse") },
+      { key: "CHILD", label: translateKey(en.edir.member.child, "edir.member.child") },
+      { key: "FATHER", label: translateKey(en.edir.member.father, "edir.member.father") },
+      { key: "MOTHER", label: translateKey(en.edir.member.mother, "edir.member.mother") },
     ],
     customKey: "customSupportAmounts",
     customGroup: "support",
   },
   penalties: {
-    title: "Penalties",
-    description: "Fines applied for missed meetings and late payments.",
+    title: translateKey(en.common.penalties),
+    description: translateKey(en.edir.amountsettings.finesAppliedForMissedMeetingsAndLatePayments),
     amountsKey: "penaltyAmounts",
     fields: [
-      { key: "MEETING_ABSENCE", label: "Absent from meeting" },
-      { key: "LATE_CONTRIBUTION", label: "Late contribution" },
+      { key: "MEETING_ABSENCE", label: translateKey(en.edir.amountsettings.absentFromMeeting) },
+      { key: "LATE_CONTRIBUTION", label: translateKey(en.edir.contributions.lateContribution) },
     ],
   },
 };
@@ -100,11 +102,11 @@ export const amountSectionOrder: AmountSection[] = [
 ];
 
 export const intervalOptions: { value: ContributionInterval; label: string }[] = [
-  { value: "WEEKLY", label: "Weekly" },
-  { value: "MONTHLY", label: "Monthly" },
-  { value: "QUARTERLY", label: "Quarterly" },
-  { value: "YEARLY", label: "Yearly" },
-  { value: "CUSTOM", label: "Custom interval" },
+  { value: "WEEKLY", label: translateKey(en.edir.amountsettings.weekly, "edir.amountsettings.weekly") },
+  { value: "MONTHLY", label: translateKey(en.edir.amountsettings.monthly, "edir.amountsettings.monthly") },
+  { value: "QUARTERLY", label: translateKey(en.edir.amountsettings.quarterly, "edir.amountsettings.quarterly") },
+  { value: "YEARLY", label: translateKey(en.edir.amountsettings.yearly, "edir.amountsettings.yearly") },
+  { value: "CUSTOM", label: translateKey(en.edir.amountsettings.customInterval) },
 ];
 
 export function intervalLabel(schedule: ContributionSchedule) {
