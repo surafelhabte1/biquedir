@@ -242,6 +242,8 @@ export interface EqubRoundMemberRow {
   paymentMethod?: string | null;
   status: string;
   hasPendingRequest: boolean;
+  /** Stored advances shown only inside the member payment dialog, not the collection table. */
+  futureRoundPayments?: Array<{ roundNo: number; amount: string }>;
 }
 export interface EqubRoundGroup {
   roundNo: number;
@@ -294,7 +296,9 @@ export interface EqubSavingPaymentAllocation {
 export interface EqubSavingPayment {
   paymentId: string;
   /** Portion of the receipt allocated to the round saving or its additional saving. */
-  source?: "SAVING" | "ADDITIONAL_SAVING";
+  source?: "SAVING" | "ADDITIONAL_SAVING" | "FUTURE_ROUND";
+  /** Target round for an advance payment that has not yet been applied to an opened round. */
+  targetRoundNo?: number;
   amount: string;
   currency: string;
   paymentMethod: string;
@@ -353,6 +357,7 @@ export interface EqubSavingRequest {
   evidenceFileId?: string | null;
   memberNote?: string | null;
   allocations: EqubSavingPaymentAllocation[];
+  futureRoundPayments?: Array<{ roundNo: number; cycleParticipationIds: string[] }>;
   status: string;
   submittedAt: string;
   reviewedAt?: string | null;

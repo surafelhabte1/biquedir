@@ -84,6 +84,7 @@ model PlatformTenant {
   equbcycleexpenseByTenantId                EqubCycleExpense[]                @relation("EqubCycleExpense_tenantId")
   equbcycleincomeByTenantId                 EqubCycleIncome[]                 @relation("EqubCycleIncome_tenantId")
   equbparticipationexitsettlementByTenantId EqubParticipationExitSettlement[] @relation("EqubParticipationExitSettlement_tenantId")
+  equbAdvanceRoundPaymentByTenantId        EqubAdvanceRoundPayment[]        @relation("EqubAdvanceRoundPayment_tenantId")
   financepaymentByTenantId                  FinancePayment[]                  @relation("FinancePayment_tenantId")
   financepaymentallocationByTenantId        FinancePaymentAllocation[]        @relation("FinancePaymentAllocation_tenantId")
   financepaymentevidenceByTenantId          FinancePaymentEvidence[]          @relation("FinancePaymentEvidence_tenantId")
@@ -1360,6 +1361,7 @@ model EqubCycle {
   subscriptionAssignments                      PlatformSubscription[]            @relation("PlatformSubscription_equbCycleId")
   equbadditionalcontributionByEqubCycleId      EqubAdditionalContribution[]      @relation("EqubAdditionalContribution_equbCycleId")
   equbparticipationexitsettlementByEqubCycleId EqubParticipationExitSettlement[] @relation("EqubParticipationExitSettlement_equbCycleId")
+  equbAdvanceRoundPaymentByEqubCycleId         EqubAdvanceRoundPayment[]        @relation("EqubAdvanceRoundPayment_equbCycleId")
 
   @@unique([tenantId, equbCycleId], map: "uq_equb_cycle_tenant")
   @@index([equbWorkspaceId, lifecycleStatus], map: "ix_equb_cycle_workspace_status")
@@ -1415,6 +1417,7 @@ model EqubCycleParticipation {
   equbsavingpenaltyByCycleParticipationId            EqubSavingPenalty[]            @relation("EqubSavingPenalty_cycleParticipationId")
   equbadditionalcontributionByCycleParticipationId   EqubAdditionalContribution[]   @relation("EqubAdditionalContribution_cycleParticipationId")
   equbdrawparticipantByCycleParticipationId          EqubDrawParticipant[]          @relation("EqubDrawParticipant_cycleParticipationId")
+  equbAdvanceRoundPaymentByCycleParticipationId      EqubAdvanceRoundPayment[]      @relation("EqubAdvanceRoundPayment_cycleParticipationId")
 
   @@unique([equbCycleId, participationNo])
   @@index([equbCycleId, userId], map: "ix_equb_participation_person")
@@ -1788,6 +1791,29 @@ model EqubContributionScheduleItem {
   @@schema("equb")
 }
 
+model EqubAdvanceRoundPayment {
+  advanceRoundPaymentId String                 @id @default(dbgenerated("gen_random_uuid()")) @map("advance_round_payment_id") @db.Uuid
+  tenantId              String                 @map("tenant_id") @db.Uuid
+  equbCycleId           String                 @map("equb_cycle_id") @db.Uuid
+  cycleParticipationId  String                 @map("cycle_participation_id") @db.Uuid
+  paymentId             String                 @map("payment_id") @db.Uuid
+  roundNo               Int                    @map("round_no")
+  amount                Decimal                @db.Decimal(19, 4)
+  additionalAmount      Decimal                @default(0) @map("additional_amount") @db.Decimal(19, 4)
+  status                String                 @default("PENDING")
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  appliedAt             DateTime?              @map("applied_at") @db.Timestamptz(6)
+  tenantRef             PlatformTenant         @relation("EqubAdvanceRoundPayment_tenantId", fields: [tenantId], references: [tenantId])
+  cycleRef              EqubCycle              @relation("EqubAdvanceRoundPayment_equbCycleId", fields: [equbCycleId], references: [equbCycleId])
+  participationRef      EqubCycleParticipation @relation("EqubAdvanceRoundPayment_cycleParticipationId", fields: [cycleParticipationId], references: [cycleParticipationId])
+  paymentRef            FinancePayment         @relation("EqubAdvanceRoundPayment_paymentId", fields: [paymentId], references: [paymentId])
+
+  @@unique([tenantId, equbCycleId, cycleParticipationId, roundNo], map: "uq_equb_advance_round_position")
+  @@index([tenantId, equbCycleId, roundNo, status], map: "ix_equb_advance_round_pending")
+  @@map("advance_round_payment")
+  @@schema("equb")
+}
+
 model EqubSelectionResult {
   selectionResultId                                  String                 @id @default(dbgenerated("gen_random_uuid()")) @map("selection_result_id") @db.Uuid
   tenantId                                           String                 @map("tenant_id") @db.Uuid
@@ -1972,6 +1998,7 @@ model FinancePayment {
   financepaymentevidenceByPaymentId    FinancePaymentEvidence[]   @relation("FinancePaymentEvidence_paymentId")
   financereceiptByPaymentId            FinanceReceipt[]           @relation("FinanceReceipt_paymentId")
   equbsavingrequestByApprovedPaymentId EqubSavingPaymentRequest[] @relation("EqubSavingPaymentRequest_approvedPaymentId")
+  equbAdvanceRoundPaymentByPaymentId   EqubAdvanceRoundPayment[]  @relation("EqubAdvanceRoundPayment_paymentId")
 
   @@index([tenantId, paidAt(sort: Desc)], map: "ix_payment_tenant_paid_at")
   @@map("payment")

@@ -126,6 +126,21 @@ export class EqubWorkspaceService {
           JOIN equb.cycle c ON c.equb_cycle_id = ac.equb_cycle_id AND c.tenant_id = ac.tenant_id
           WHERE a.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
             AND ac.status <> 'VOID' AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+            AND NOT EXISTS (
+              SELECT 1 FROM equb.advance_round_payment advance
+              JOIN equb.contribution_schedule_item si
+                ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
+              WHERE advance.tenant_id = ac.tenant_id AND advance.payment_id = p.payment_id
+                AND advance.cycle_participation_id = ac.cycle_participation_id
+                AND advance.round_no = si.due_session_no AND advance.additional_amount > 0
+            )
+          UNION ALL
+          SELECT 'INCOME'::text, advance.additional_amount, p.paid_at
+          FROM equb.advance_round_payment advance
+          JOIN finance.payment p ON p.payment_id = advance.payment_id AND p.tenant_id = advance.tenant_id
+          JOIN equb.cycle c ON c.equb_cycle_id = advance.equb_cycle_id AND c.tenant_id = advance.tenant_id
+          WHERE advance.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
+            AND advance.additional_amount > 0 AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
           UNION ALL
           SELECT 'EXPENSE'::text, e.amount, e.incurred_at
           FROM equb.cycle_expense e
@@ -899,10 +914,22 @@ export class EqubWorkspaceService {
               ((SELECT count(*) FROM equb.cycle_income
                   WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid)
                 + (SELECT count(*) FROM equb.additional_contribution ac
+                  JOIN equb.contribution_schedule_item si
+                    ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
                   JOIN finance.payment_allocation a ON a.tenant_id = ac.tenant_id AND a.obligation_identity_id = ac.obligation_identity_id
                   JOIN finance.payment p ON p.tenant_id = a.tenant_id AND p.payment_id = a.payment_id
                   WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
-                    AND ac.status <> 'VOID' AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED'))
+                    AND ac.status <> 'VOID' AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+                    AND NOT EXISTS (
+                      SELECT 1 FROM equb.advance_round_payment advance
+                      WHERE advance.tenant_id = ac.tenant_id AND advance.payment_id = p.payment_id
+                        AND advance.cycle_participation_id = ac.cycle_participation_id
+                        AND advance.round_no = si.due_session_no AND advance.additional_amount > 0
+                    ))
+                + (SELECT count(*) FROM equb.advance_round_payment advance
+                  JOIN finance.payment p ON p.tenant_id = advance.tenant_id AND p.payment_id = advance.payment_id
+                  WHERE advance.tenant_id = ${tenant}::uuid AND advance.equb_cycle_id = ${cycleId}::uuid
+                    AND advance.additional_amount > 0 AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED'))
                 + (SELECT count(*) FROM equb.saving_penalty sp
                   JOIN finance.payment_allocation a ON a.tenant_id = sp.tenant_id AND a.obligation_identity_id = sp.obligation_identity_id
                   JOIN finance.payment p ON p.tenant_id = a.tenant_id AND p.payment_id = a.payment_id
@@ -916,11 +943,24 @@ export class EqubWorkspaceService {
                     SELECT ac.amount,
                       COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
                     FROM equb.additional_contribution ac
+                    JOIN equb.contribution_schedule_item si
+                      ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
                     LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = ac.obligation_identity_id AND a.tenant_id = ac.tenant_id
                     LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = ac.tenant_id
                     WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid AND ac.status <> 'VOID'
+                      AND NOT EXISTS (
+                        SELECT 1 FROM equb.advance_round_payment advance
+                        WHERE advance.tenant_id = ac.tenant_id AND advance.payment_id = p.payment_id
+                          AND advance.cycle_participation_id = ac.cycle_participation_id
+                          AND advance.round_no = si.due_session_no AND advance.additional_amount > 0
+                      )
                     GROUP BY ac.additional_contribution_id, ac.amount
                   ) add_sum), 0)
+                + COALESCE((SELECT sum(advance.additional_amount)
+                  FROM equb.advance_round_payment advance
+                  JOIN finance.payment p ON p.tenant_id = advance.tenant_id AND p.payment_id = advance.payment_id
+                  WHERE advance.tenant_id = ${tenant}::uuid AND advance.equb_cycle_id = ${cycleId}::uuid
+                    AND advance.additional_amount > 0 AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0)
                 + COALESCE((
                   SELECT sum(LEAST(collected, amount)) FROM (
                     SELECT sp.amount,
@@ -1102,13 +1142,26 @@ export class EqubWorkspaceService {
           SELECT ac.amount,
             COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
           FROM equb.additional_contribution ac
+          JOIN equb.contribution_schedule_item si
+            ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
           LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = ac.obligation_identity_id AND a.tenant_id = ac.tenant_id
           LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = ac.tenant_id
           WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
             AND ac.status <> 'VOID'
+            AND NOT EXISTS (
+              SELECT 1 FROM equb.advance_round_payment advance
+              WHERE advance.tenant_id = ac.tenant_id AND advance.payment_id = p.payment_id
+                AND advance.cycle_participation_id = ac.cycle_participation_id
+                AND advance.round_no = si.due_session_no AND advance.additional_amount > 0
+            )
           GROUP BY ac.additional_contribution_id, ac.amount
         )
-        SELECT COALESCE(sum(LEAST(collected, amount)),0)::text AS collected FROM additional`,
+        SELECT (COALESCE((SELECT sum(LEAST(collected, amount)) FROM additional), 0)
+          + COALESCE((SELECT sum(advance.additional_amount)
+            FROM equb.advance_round_payment advance
+            JOIN finance.payment p ON p.tenant_id = advance.tenant_id AND p.payment_id = advance.payment_id
+            WHERE advance.tenant_id = ${tenant}::uuid AND advance.equb_cycle_id = ${cycleId}::uuid
+              AND advance.additional_amount > 0 AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0))::text AS collected`,
       tx.$queryRaw<Array<{ collected: string }>>`
         WITH penalties AS (
           SELECT sp.amount,
@@ -3886,6 +3939,36 @@ export class EqubWorkspaceService {
           LEFT JOIN platform.user_account payer ON payer.user_id = pay.payer_user_id
           WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
             AND ac.status <> 'VOID' AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+            AND NOT EXISTS (
+              SELECT 1 FROM equb.advance_round_payment advance
+              WHERE advance.tenant_id = ac.tenant_id
+                AND advance.payment_id = pay.payment_id
+                AND advance.cycle_participation_id = ac.cycle_participation_id
+                AND advance.round_no = si.due_session_no
+                AND advance.additional_amount > 0
+            )
+
+          UNION ALL
+
+          SELECT ('future-additional-' || advance.advance_round_payment_id::text) AS "cycleIncomeId",
+            advance.round_no AS "roundNo", 'ADDITIONAL_SAVING' AS source,
+            'Additional saving' AS "incomeName", 'Additional saving' AS category,
+            concat_ws(' ', 'Position ' || cp.participation_no::text,
+              NULLIF(concat_ws(' ', member.given_name, member.father_name, member.grandfather_name), '')) AS description,
+            NULL::integer AS "buyerPosition", advance.additional_amount::text AS amount,
+            pay.currency, pay.paid_at AS "receivedAt", pay.created_at AS "createdAt",
+            COALESCE(recorder.login_identifier, payer.login_identifier, 'System User') AS "recordedByName"
+          FROM equb.advance_round_payment advance
+          JOIN finance.payment pay ON pay.tenant_id = advance.tenant_id AND pay.payment_id = advance.payment_id
+          JOIN equb.cycle_participation cp
+            ON cp.tenant_id = advance.tenant_id AND cp.cycle_participation_id = advance.cycle_participation_id
+          JOIN platform.user_account member ON member.user_id = cp.user_id
+          LEFT JOIN platform.user_account recorder ON recorder.user_id = pay.recorded_by_user_id
+          LEFT JOIN platform.user_account payer ON payer.user_id = pay.payer_user_id
+          WHERE advance.tenant_id = ${tenant}::uuid AND advance.equb_cycle_id = ${cycleId}::uuid
+            AND advance.additional_amount > 0
+            AND advance.status IN ('PENDING', 'APPLIED')
+            AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
 
           UNION ALL
 
