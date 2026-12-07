@@ -17,7 +17,7 @@ import { withTenantTransaction, Prisma, type TenantTransaction } from "@biquedir
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import type { EqubContracts } from "@biquedir/contracts";
 import { recordPayment, allocatePayment } from "../../finance/payment-recording.js";
-import { queueSms } from "../../comms/emit-sms.js";
+import { paymentSmsText, queueSms } from "../../comms/emit-sms.js";
 import {
   AuthenticationRequiredError,
   resolveAuthorizedRequest,
@@ -2237,7 +2237,7 @@ export class EqubSavingsService {
       await this.notifyMember(tx, tenant, participation.userId, {
         eventType: "EQUB_SAVING_PAYMENT_RECORDED",
         subject: "EQUB payment recorded",
-        message: `Your EQUB payment of ${new Prisma.Decimal(result.amount).toFixed(2)} ${rules.currency} has been recorded. Thank you.`,
+        message: paymentSmsText("recorded", result.amount, rules.currency),
         sourceEntityType: "EQUB_PAYMENT",
         sourceEntityId: result.paymentId,
         createdByUserId: actor,
@@ -2338,7 +2338,7 @@ export class EqubSavingsService {
       await this.notifyMember(tx, tenant, request.submittedByUserId, {
         eventType: "EQUB_SAVING_REQUEST_APPROVED",
         subject: "EQUB payment approved",
-        message: `Your EQUB payment of ${new Prisma.Decimal(result.amount).toFixed(2)} ${rules.currency} has been approved and recorded.`,
+        message: paymentSmsText("approved", result.amount, rules.currency),
         sourceEntityType: "EQUB_PAYMENT",
         sourceEntityId: result.paymentId,
         createdByUserId: actor,
