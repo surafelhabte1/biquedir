@@ -6,6 +6,7 @@ import { currentEdirFinancialAmountSettings } from "../settings/financial-amount
 import { validateInstallment } from "../../finance/payment-recording.js";
 import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications, membershipUserId } from "../../platform/notifications/in-app.js";
+import { renderSmsTemplate } from "../../comms/emit-sms.js";
 
 const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 const personName = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null }) => [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
@@ -175,10 +176,12 @@ export class EdirBenefitService {
       const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: workspace, subjectMembershipId: member.edirMembershipId, subjectUserId, subjectNameSnapshot: subjectName, householdNameSnapshot: householdName, dateOfDeath, description: typeof data.description === "string" ? data.description.trim() || null : null, reportedByUserId: actor, status: "REPORTED" } });
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: workspace, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });
       const recipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { accountStatus: "ACTIVE", phone: { not: null } } } }, select: { userId: true, userRef: { select: { phone: true } } } });
+      const fallbackMessage = `Tirumba notice: ${subjectName} was affected on ${data.dateOfDeath}.`;
+      const message = await renderSmsTemplate(tx, "EDIR_TIRUMBA_REPORTED", fallbackMessage, { affectedPersonName: subjectName, dateOfDeath: data.dateOfDeath });
       const communication = await tx.commsCommunicationEvent.create({ data: {
         tenantId, sourceDomain: "EDIR", sourceEntityType: "EDIR_DEATH_EVENT", sourceEntityId: event.deathEventId,
         eventType: "EDIR_TIRUMBA_REPORTED", subject: `Tirumba: ${subjectName}`,
-        contentPayload: { eventId: event.deathEventId, affectedPersonName: subjectName, dateOfDeath: data.dateOfDeath, message: `Tirumba notice: ${subjectName} was affected on ${data.dateOfDeath}.` } as Prisma.InputJsonValue,
+        contentPayload: { eventId: event.deathEventId, affectedPersonName: subjectName, dateOfDeath: data.dateOfDeath, message } as Prisma.InputJsonValue,
         status: "QUEUED", createdByUserId: actor,
       } });
       const snapshots = await tx.commsRecipientSnapshot.createManyAndReturn({

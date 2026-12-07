@@ -1,4 +1,20 @@
 import { Prisma, type TenantTransaction } from "@biquedir/database";
+import { hasTemplateValues, readTemplateContent, renderTemplate } from "../platform/notifications/notification-template.catalog.js";
+
+export async function renderSmsTemplate(
+  tx: TenantTransaction,
+  templateCode: string,
+  fallback: string,
+  values: Record<string, unknown>,
+) {
+  const template = await tx.platformNotificationTemplate.findUnique({ where: { templateCode } });
+  if (!template?.isActive || !Array.isArray(template.channels) || !template.channels.includes("SMS")) return fallback;
+  const body = readTemplateContent(template.translations).smsBody;
+  if (!body) return fallback;
+  if (!hasTemplateValues(body, values)) return fallback;
+  const variables = Array.isArray(template.variables) ? template.variables.filter((item): item is string => typeof item === "string") : [];
+  return renderTemplate(body, values, variables);
+}
 
 export interface SmsRecipient {
   userId: string;
@@ -46,9 +62,12 @@ export async function queueSms(
     recipients: SmsRecipient[];
     createdByUserId?: string | null;
     extraPayload?: Record<string, unknown>;
+    templateVariables?: Record<string, unknown>;
+    templateCode?: string;
   },
 ): Promise<number> {
   const recipients = params.recipients.filter((r) => r.phone);
+  const message = await renderSmsTemplate(tx, params.templateCode ?? params.eventType, params.message, params.templateVariables ?? params.extraPayload ?? {});
   const event = await tx.commsCommunicationEvent.create({
     data: {
       tenantId: params.tenantId,
@@ -57,7 +76,7 @@ export async function queueSms(
       sourceEntityId: params.sourceEntityId,
       eventType: params.eventType,
       subject: params.subject,
-      contentPayload: { message: params.message, ...(params.extraPayload ?? {}) } as Prisma.InputJsonValue,
+      contentPayload: { message, ...(params.extraPayload ?? {}) } as Prisma.InputJsonValue,
       status: recipients.length ? "QUEUED" : "NO_RECIPIENTS",
       createdByUserId: params.createdByUserId ?? null,
     },

@@ -2431,7 +2431,7 @@ export class EqubSavingsService {
     tx: TenantTransaction,
     tenant: string,
     userId: string,
-    opts: { eventType: string; subject: string; message: string; sourceEntityType: string; sourceEntityId: string; createdByUserId: string },
+    opts: { eventType: string; subject: string; message: string; sourceEntityType: string; sourceEntityId: string; createdByUserId: string; templateCode?: string; templateVariables?: Record<string, unknown> },
   ) {
     const account = await tx.platformUserAccount.findFirst({
       where: { userId, accountStatus: "ACTIVE", phone: { not: null } },
@@ -2444,6 +2444,8 @@ export class EqubSavingsService {
       sourceEntityType: opts.sourceEntityType,
       sourceEntityId: opts.sourceEntityId,
       eventType: opts.eventType,
+      templateCode: opts.templateCode,
+      templateVariables: opts.templateVariables,
       subject: opts.subject,
       message: opts.message,
       recipients: [{ userId: account.userId, phone: account.phone, roleContext: "EQUB_PARTICIPANT" }],
@@ -2493,6 +2495,8 @@ export class EqubSavingsService {
       // SMS: notify the member whose round was paid.
       await this.notifyMember(tx, tenant, participation.userId, {
         eventType: "EQUB_SAVING_PAYMENT_RECORDED",
+        templateCode: "EQUB_PAYMENT_RECORDED",
+        templateVariables: { amount: result.amount, currency: rules.currency, rounds: result.rounds.join(", ") },
         subject: "EQUB payment recorded",
         message: paymentSmsText("recorded", result.amount, rules.currency),
         sourceEntityType: "EQUB_PAYMENT",

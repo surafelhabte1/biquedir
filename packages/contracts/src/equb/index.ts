@@ -435,7 +435,8 @@ export interface EqubCycleOverview {
 /**
  * The close-out checklist for an active cycle. The officer clears one step at a
  * time; `nextStep` is the single action still open, and `canFinish` turns true
- * only when every step is done.
+ * only when every step is done. A recorded difference counts as a completed
+ * money check once the officer has reviewed and saved the current totals.
  */
 export interface EqubCycleCloseout {
   roundsTotal: number;
@@ -443,6 +444,8 @@ export interface EqubCycleCloseout {
   roundsPaid: number;
   outstandingAmount: string;
   currency: string;
+  comparisonChecked: boolean;
+  reconciled: boolean;
   steps: {
     draw: { done: boolean; remaining: number };
     payout: { done: boolean; remaining: number };
@@ -460,7 +463,8 @@ export interface EqubCycleCloseout {
  * compares the money collected from members against what was actually paid out,
  * and surfaces income and expenses as supporting totals. Reconciliation is
  * successful — `BALANCED` — only when `discrepancyAmount` is zero; a successful
- * reconciliation is required before the cycle can be closed.
+ * balanced reconciliation is reported separately from a checked difference;
+ * either recorded result can be confirmed when closing the cycle.
  */
 export interface EqubCycleReconciliation {
   cycleStatus: string;
@@ -479,6 +483,8 @@ export interface EqubCycleReconciliation {
   expectedTotal: string;
   recordedTotal: string;
   discrepancyAmount: string;
+  /** True when the latest reconciliation records the current totals, balanced or not. */
+  comparisonChecked: boolean;
   reconciled: boolean;
   /** Income less expenses — the surplus shared out equally to members at close. */
   netIncome: string;
