@@ -3,7 +3,7 @@ import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog, ensureEqubRoleCatalog, splitFullName } from "../roles/officer-roles.js";
-import { seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
+import { defaultCycleFrequencyForPlan, seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 import { assignSubscriptionPlan } from "../subscription-plans/subscription-assignment.js";
 
 type Product = "EDIR" | "EQUB";
@@ -73,14 +73,14 @@ export async function approveRegistration(
   });
   // Signal the approval context before touching platform.user_account. Its RLS read policy allows
   // reads while this flag is set, which is required for the INSERT ... RETURNING below (and the
-  // existing-account lookup) to see rows the secretary is not yet linked to. Set for both products
+  // existing-account lookup) to see rows the registered user is not yet linked to. Set for both products
   // here so EDIR is covered too (not only EQUB), ahead of the shared account create.
   const approvalConfigKey = product === "EQUB"
     ? "app.equb_approval_request_id"
     : "app.edir_approval_request_id";
   await tx.$queryRaw`SELECT set_config(${approvalConfigKey}, ${registrationRequestId}, true)`;
 
-  // Find or create the secretary's platform account by phone.
+  // Find or create the registering user's platform account by phone.
   const existing = await tx.platformUserAccount.findFirst({
     where: { phone: loginPhone },
     select: { userId: true, accountStatus: true },
@@ -89,7 +89,7 @@ export async function approveRegistration(
     throw new ConflictException(
       "This number belongs to an account that is not active. Ask a platform administrator to review it.",
     );
-  const secretary = existing
+  const registrationUser = existing
     ? existing
     : await tx.platformUserAccount.create({
         data: {
@@ -103,14 +103,14 @@ export async function approveRegistration(
 
   // Grant tenant access.
   const tenantAccess = await tx.platformTenantAccess.findFirst({
-    where: { tenantId, userId: secretary.userId },
+    where: { tenantId, userId: registrationUser.userId },
     select: { tenantAccessId: true },
   });
   if (!tenantAccess) {
     await tx.platformTenantAccess.create({
       data: {
         tenantId,
-        userId: secretary.userId,
+        userId: registrationUser.userId,
         accessStatus: "ACTIVE",
         grantedByUserId: actorUserId,
       },
@@ -133,7 +133,7 @@ export async function approveRegistration(
       data: {
         tenantId,
         edirWorkspaceId: workspaceId,
-        userId: secretary.userId,
+        userId: registrationUser.userId,
         memberNumber: "1",
         currentStatus: "ACTIVE",
         memberRole: "CHAIRPERSON",
@@ -172,7 +172,8 @@ export async function approveRegistration(
     });
     workspaceId = workspace.equbWorkspaceId;
     workspaceCode = workspace.organizationCode;
-    const firstCycleId = await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile, secretary.userId);
+    const defaultFrequency = subscriptionPlanId ? await defaultCycleFrequencyForPlan(tx, subscriptionPlanId, profile) : "MONTHLY";
+    const firstCycleId = await seedWorkspaceFirstCycle(tx, tenantId, workspace.equbWorkspaceId, profile, registrationUser.userId, defaultFrequency);
     if (subscriptionPlanId) {
       await assignSubscriptionPlan(tx, actorUserId, { productCode: "EQUB", tenantId, equbCycleId: firstCycleId }, subscriptionPlanId, new Date(), { billingMode: equbBillingMode });
     }
@@ -188,7 +189,7 @@ export async function approveRegistration(
     select: { roleId: true },
   });
   const activeAccess = await tx.platformTenantAccess.findFirst({
-    where: { tenantId, userId: secretary.userId, accessStatus: "ACTIVE" },
+    where: { tenantId, userId: registrationUser.userId, accessStatus: "ACTIVE" },
     select: { tenantAccessId: true },
   });
   if (!chairpersonRole || !activeAccess) {
@@ -197,7 +198,7 @@ export async function approveRegistration(
   const activeChairpersonAssignment = await tx.platformRoleAssignment.findFirst({
     where: {
       tenantId,
-      userId: secretary.userId,
+      userId: registrationUser.userId,
       tenantAccessId: activeAccess.tenantAccessId,
       roleId: chairpersonRole.roleId,
       effectiveFrom: { lte: new Date() },
@@ -209,7 +210,7 @@ export async function approveRegistration(
     await tx.platformRoleAssignment.create({
       data: {
         tenantId,
-        userId: secretary.userId,
+        userId: registrationUser.userId,
         tenantAccessId: activeAccess.tenantAccessId,
         roleId: chairpersonRole.roleId,
         domainScope: product,

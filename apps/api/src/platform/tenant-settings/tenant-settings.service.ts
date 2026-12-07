@@ -7,6 +7,7 @@ import { EDIR_SUBSCRIPTION_FEATURE_CATALOG } from "@biquedir/validation/platform
 import { EDIR_TENANT_SETTING_KEYS, EQUB_TENANT_SETTING_KEYS, TENANT_PROFILE_SETTING_KEYS, type TenantSettingKey, type TenantSettings } from "@biquedir/contracts/platform";
 import { AuthenticationRequiredError, resolveAuthorizedRequest, resolveAuthenticatedTenantRequest } from "../identity-access/authenticated-request.js";
 import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
+import { createEqubRoundInstallments } from "../subscription-plans/subscription-assignment.js";
 
 type TenantProfile = { name: string; description: string | null; updatedAt: Date };
 function isProfileSetting(key: TenantSettingKey): key is (typeof TENANT_PROFILE_SETTING_KEYS)[number] {
@@ -280,8 +281,31 @@ export class TenantSettingsService {
       });
       const cycleSubscriptions = await Promise.all(cycles.map(async (cycle) => {
         const activeParticipants = await tx.equbCycleParticipation.count({ where: { tenantId: authorizedTenantId, equbCycleId: cycle.equbCycleId, currentStatus: "ACTIVE" } });
-        const plan = cycle.subscriptionAssignments[0]
-          ? presentPlan(cycle.subscriptionAssignments[0], cycle.endsOn ? new Date(`${cycle.endsOn.toISOString().slice(0, 10)}T20:59:59.999Z`) : null)
+        let assignment = cycle.subscriptionAssignments[0];
+        if (assignment?.billingMode === "PER_ROUND" && cycle.lifecycleStatus === "ACTIVE") {
+          const snapshot = await tx.equbCycleRuleSnapshot.findFirst({
+            where: { tenantId: authorizedTenantId, equbCycleId: cycle.equbCycleId },
+            orderBy: { versionNo: "desc" },
+            select: { rulePayload: true },
+          });
+          const rules = snapshot?.rulePayload && typeof snapshot.rulePayload === "object" && !Array.isArray(snapshot.rulePayload)
+            ? snapshot.rulePayload as Record<string, Prisma.JsonValue>
+            : {};
+          const maxPositions = typeof rules.memberCapacity === "number" ? rules.memberCapacity : null;
+          if (maxPositions !== null && maxPositions > 0) {
+            const scheduleReady = await createEqubRoundInstallments(tx, authorizedTenantId, cycle.equbCycleId, maxPositions, assignment.startedAt);
+            if (scheduleReady) {
+              const installments = await tx.platformSubscriptionInstallment.findMany({
+                where: { tenantId: authorizedTenantId, subscriptionId: assignment.subscriptionId },
+                orderBy: { installmentNo: "asc" },
+                select: { installmentId: true, installmentNo: true, amountEtb: true, dueAfterRound: true, dueAt: true, status: true, paidAt: true, paymentReference: true, notes: true },
+              });
+              assignment = { ...assignment, installments };
+            }
+          }
+        }
+        const plan = assignment
+          ? presentPlan(assignment, cycle.endsOn ? new Date(`${cycle.endsOn.toISOString().slice(0, 10)}T20:59:59.999Z`) : null)
           : null;
         return {
           workspaceId: cycle.equbWorkspaceId,

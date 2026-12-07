@@ -91,19 +91,32 @@ export class EdirBenefitService {
           { fatherName: { contains: search, mode: "insensitive" } },
           { grandfatherName: { contains: search, mode: "insensitive" } },
         ] } } },
+        { currentHeadUserRef: { is: { OR: [
+          { givenName: { contains: search, mode: "insensitive" } },
+          { fatherName: { contains: search, mode: "insensitive" } },
+          { grandfatherName: { contains: search, mode: "insensitive" } },
+        ] } } },
       ] } : {}),
     };
     return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_READ", workspace, async (tx, _actor, tenantId) => {
       const [total, rows] = await Promise.all([
         tx.edirMembership.count({ where }),
-        tx.edirMembership.findMany({ where, skip: (page - 1) * 5, take: 5, orderBy: [{ createdAt: "desc" }, { edirMembershipId: "desc" }], include: { userRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } }, edirrelationshipByEdirMembershipId: { where: { status: "ACTIVE" }, include: { relatedUserRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } } } } } }),
+        tx.edirMembership.findMany({ where, skip: (page - 1) * 5, take: 5, orderBy: [{ createdAt: "desc" }, { edirMembershipId: "desc" }], include: { userRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } }, edirrelationshipByEdirMembershipId: { where: { status: "ACTIVE" }, include: { relatedUserRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } } } } } }),
       ]);
       const reportedEvents = rows.length ? await tx.edirDeathEvent.findMany({
         where: { tenantId, edirWorkspaceId: workspace, subjectMembershipId: { in: rows.map((member) => member.edirMembershipId) } },
         select: { subjectMembershipId: true, subjectUserId: true },
       }) : [];
       const reported = new Set(reportedEvents.map((event) => `${event.subjectMembershipId}:${event.subjectUserId}`));
-      return { page, pageSize: 5, total, memberships: rows.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(member.userRef), workspaceName: "EDIR", people: [{ userId: member.userId, name: personName(member.userRef), relationship: "HEAD_OF_HOUSEHOLD", reported: reported.has(`${member.edirMembershipId}:${member.userId}`) }, ...member.edirrelationshipByEdirMembershipId.map((relationship) => ({ userId: relationship.relatedUserId, name: personName(relationship.relatedUserRef), relationship: relationship.relationshipType, reported: reported.has(`${member.edirMembershipId}:${relationship.relatedUserId}`) }))] })) };
+      return { page, pageSize: 5, total, memberships: rows.map((member) => {
+        const currentHead = member.currentHeadUserRef ?? member.userRef;
+        const people = [{ userId: currentHead.userId, name: personName(currentHead), relationship: "HEAD_OF_HOUSEHOLD", reported: reported.has(`${member.edirMembershipId}:${currentHead.userId}`) }];
+        if (currentHead.userId !== member.userId) people.push({ userId: member.userId, name: personName(member.userRef), relationship: "FORMER_HEAD", reported: reported.has(`${member.edirMembershipId}:${member.userId}`) });
+        for (const relationship of member.edirrelationshipByEdirMembershipId) {
+          if (relationship.relatedUserId !== currentHead.userId && relationship.relatedUserId !== member.userId) people.push({ userId: relationship.relatedUserId, name: personName(relationship.relatedUserRef), relationship: relationship.relationshipType, reported: reported.has(`${member.edirMembershipId}:${relationship.relatedUserId}`) });
+        }
+        return { membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(currentHead), workspaceName: "EDIR", people };
+      }) };
     });
   }
 
@@ -113,14 +126,20 @@ export class EdirBenefitService {
       const [events, cases, memberships, eventAssistance] = await Promise.all([
         tx.edirDeathEvent.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ reportedAt: "desc" }, { deathEventId: "desc" }], include: { subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, subjectMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }),
         tx.edirBenefitCase.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ openedAt: "desc" }, { benefitCaseId: "desc" }], include: { edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, eligibleRelationshipRef: { select: { relationshipType: true } }, deathEventRef: { include: { subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, edirbenefitapprovalByBenefitCaseId: { orderBy: { decidedAt: "desc" }, take: 1 }, edirbenefitfulfillmentByBenefitCaseId: { orderBy: { createdAt: "desc" }, include: { evidenceFileRef: { select: { fileId: true, filename: true, mediaType: true } } } } } }),
-        tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" }, take: 500, orderBy: [{ memberNumber: "asc" }], include: { userRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } }, edirrelationshipByEdirMembershipId: { where: { status: "ACTIVE" }, include: { relatedUserRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } } } } } }),
+        tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" }, take: 500, orderBy: [{ memberNumber: "asc" }], include: { userRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } }, edirrelationshipByEdirMembershipId: { where: { status: "ACTIVE" }, include: { relatedUserRef: { select: { userId: true, givenName: true, fatherName: true, grandfatherName: true } } } } } }),
         tx.edirEventAssistanceAssignment.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ createdAt: "desc" }, { assignmentId: "desc" }], include: { membershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }),
       ]);
       return {
         amountSettings: currentEdirFinancialAmountSettings(workspaceRow.profileJson),
         memberships: memberships.map((member) => {
           const reported = new Set(events.filter((event) => event.subjectMembershipId === member.edirMembershipId).map((event) => event.subjectUserId));
-          return { membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(member.userRef), workspaceName: "EDIR", people: [{ userId: member.userId, name: personName(member.userRef), relationship: "HEAD_OF_HOUSEHOLD", reported: reported.has(member.userId) }, ...member.edirrelationshipByEdirMembershipId.map((relationship) => ({ userId: relationship.relatedUserId, name: personName(relationship.relatedUserRef), relationship: relationship.relationshipType, reported: reported.has(relationship.relatedUserId) }))] };
+          const currentHead = member.currentHeadUserRef ?? member.userRef;
+          const people = [{ userId: currentHead.userId, name: personName(currentHead), relationship: "HEAD_OF_HOUSEHOLD", reported: reported.has(currentHead.userId) }];
+          if (currentHead.userId !== member.userId) people.push({ userId: member.userId, name: personName(member.userRef), relationship: "FORMER_HEAD", reported: reported.has(member.userId) });
+          for (const relationship of member.edirrelationshipByEdirMembershipId) {
+            if (relationship.relatedUserId !== currentHead.userId && relationship.relatedUserId !== member.userId) people.push({ userId: relationship.relatedUserId, name: personName(relationship.relatedUserRef), relationship: relationship.relationshipType, reported: reported.has(relationship.relatedUserId) });
+          }
+          return { membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(currentHead), workspaceName: "EDIR", people };
         }),
         events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, subjectUserId: event.subjectUserId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.householdNameSnapshot ?? (event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "-"), subjectName: event.subjectNameSnapshot ?? (event.subjectUserRef ? personName(event.subjectUserRef) : event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "-"), dateOfDeath: day(event.dateOfDeath), description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
         cases: cases.map((item) => {
@@ -145,13 +164,13 @@ export class EdirBenefitService {
       await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       const member = await ensureWorkspaceMember(tx, tenantId, workspace, data.membershipId as string);
       const subjectUserId = data.subjectUserId as string;
-      const isMember = member.userId === subjectUserId;
-      const relationship = isMember ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: now }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] }, include: { relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
-      if (!isMember && !relationship) throw new BadRequestException("Select the member or an active family member from this EDIR.");
+      const isHead = member.userId === subjectUserId || member.currentHeadUserId === subjectUserId;
+      const relationship = isHead ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: now }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] }, include: { relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
+      if (!isHead && !relationship) throw new BadRequestException("Select the current household head or an active family member from this EDIR.");
       const reportedEvent = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, subjectMembershipId: member.edirMembershipId, subjectUserId }, select: { deathEventId: true } });
       if (reportedEvent) throw new ConflictException("An event for this person has already been reported in this household.");
       const version = await activeRuleVersion(tx, tenantId, workspace, now);
-      const subjectName = isMember ? personName(member.userRef) : personName(relationship!.relatedUserRef);
+      const subjectName = isHead ? personName(member.currentHeadUserRef ?? member.userRef) : personName(relationship!.relatedUserRef);
       const householdName = personName(member.currentHeadUserRef ?? member.userRef);
       const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: workspace, subjectMembershipId: member.edirMembershipId, subjectUserId, subjectNameSnapshot: subjectName, householdNameSnapshot: householdName, dateOfDeath, description: typeof data.description === "string" ? data.description.trim() || null : null, reportedByUserId: actor, status: "REPORTED" } });
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: workspace, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });

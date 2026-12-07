@@ -28,7 +28,7 @@ export default async function EdirAmountSettingsPage({ params, searchParams }: {
   const workspaceId = context.value.workspaceId;
   let initial = emptySettings;
   let loadError = false;
-  let schedule: { version: number; amount: string; currency: string; interval: "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM"; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string } | null = null;
+  let schedule: { version: number; amount: string; currency: string; interval: "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM"; customIntervalDays: number | null; effectiveFrom: string; latestEffectiveFrom?: string; firstDueDate?: string; collectionTime: string } | null = null;
   let scheduleLoadError = false;
   if (workspaceId) {
     const prefix = `${getApiOrigin()}/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}`;

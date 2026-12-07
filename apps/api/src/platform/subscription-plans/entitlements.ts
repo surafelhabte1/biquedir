@@ -505,7 +505,12 @@ export async function equbPerRoundMaximumPositionsLocked(
   if (!assignment) return false;
   const [firstInstallment, generatedRound] = await Promise.all([
     db.platformSubscriptionInstallment.findFirst({
-      where: { tenantId, subscriptionId: assignment.subscriptionId, installmentNo: 1, status: { in: ["SUBMITTED", "PAID"] } },
+      where: {
+        tenantId,
+        subscriptionId: assignment.subscriptionId,
+        installmentNo: 1,
+        OR: [{ status: { in: ["SUBMITTED", "PAID"] } }, { submittedAt: { not: null } }],
+      },
       select: { installmentId: true },
     }),
     db.equbContributionScheduleItem.findFirst({
