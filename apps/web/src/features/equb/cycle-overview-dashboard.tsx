@@ -4,7 +4,8 @@ import {
   type EqubCycleOverview,
   type EqubOverviewStepKey,
 } from "../../../../../packages/contracts/src/equb/index";
-import { Button, SectionCard } from "../../components/ui";
+import { useState } from "react";
+import { Button, Dialog, SectionCard } from "../../components/ui";
 import { money } from "../../components/ui/format";
 import { useT } from "../../i18n/client";
 
@@ -28,6 +29,7 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
   startPending?: boolean;
 }) {
   const t = useT();
+  const [nextStepOpen, setNextStepOpen] = useState(true);
   const { participants, contributions, roundProgress } = overview;
   let start = 0;
   const segments = roundStatuses.map(({ key, color }) => {
@@ -93,19 +95,23 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
         </div>
       </SectionCard>
 
-      <SectionCard title="Next steps" actions={canStartCollecting && onStartCollecting
-        ? <Button variant="primary" disabled={startPending} onClick={onStartCollecting}>{startPending ? t("Starting…") : t("Next step")}</Button>
-        : undefined}>
+    </div>
+
+    {nextStepOpen && <Dialog title="Next steps" onClose={() => setNextStepOpen(false)}>
+      <div className="equb-next-steps-dialog">
         {flowSteps.length ? <ol className="equb-next-steps">
           {flowSteps.map((step, index) => <li className={index === 0 ? "is-next" : "is-upcoming"} key={step.label}>
-            <a href={step.href}>
+            <a href={step.href} onClick={() => setNextStepOpen(false)}>
               <span>{t(step.label)}</span>
               <span className="equb-next-step-state">{index === 0 ? t("Next") : t("Upcoming")}</span>
             </a>
           </li>)}
         </ol> : <p className="ui-muted equb-next-steps-complete">{t("All steps are complete.")}</p>}
-      </SectionCard>
-    </div>
+        <div className="ui-dialog-footer">
+          {canStartCollecting && onStartCollecting && <Button variant="primary" disabled={startPending} onClick={() => { setNextStepOpen(false); onStartCollecting(); }}>{startPending ? t("Starting…") : t("Start collecting")}</Button>}
+        </div>
+      </div>
+    </Dialog>}
 
     <style jsx>{`
       .equb-live-overview .equb-overview-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -130,6 +136,7 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
       .equb-round-legend li { display: flex; min-width: 180px; align-items: center; justify-content: space-between; gap: 1rem; }
       .equb-round-legend-label { display: inline-flex; align-items: center; gap: 0.55rem; }
       .equb-round-legend-label i { width: 0.7rem; height: 0.7rem; border-radius: 50%; }
+      .equb-next-steps-dialog { min-width: min(28rem, 100%); }
       .equb-next-steps { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
       .equb-next-steps li { border-bottom: 1px solid var(--ui-border); }
       .equb-next-steps li:last-child { border-bottom: 0; }

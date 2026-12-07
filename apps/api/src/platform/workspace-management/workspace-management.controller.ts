@@ -14,7 +14,7 @@ import {
   Query,
   Req,
 } from "@nestjs/common";
-import { Prisma, prisma, withTenantTransaction } from "@biquedir/database";
+import { Prisma, prisma, withPlatformUserTransaction, withTenantTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { EdirValidation, EqubValidation, PlatformValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
@@ -215,7 +215,7 @@ export class PlatformWorkspaceManagementController {
     const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Choose a subscription plan before approving this registration.");
     const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
-    const result = await prisma.$transaction((tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId, parsed.data.billingMode));
+    const result = await withPlatformUserTransaction(actorUserId, (tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId, parsed.data.billingMode));
     await notifyPlatformAdmins({ eventType: "PLATFORM_REGISTRATION_REVIEWED", product, exceptUserId: actorUserId, payload: { requestId, organizationName: registrationName, decision: "APPROVED" } });
     return result;
   }
@@ -235,7 +235,7 @@ export class PlatformWorkspaceManagementController {
       throw new BadRequestException("A pending registration can only be rejected or approved.");
     }
     const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withPlatformUserTransaction(actorUserId, async (tx) => {
       await tx.$queryRaw`SELECT registration_request_id FROM platform.registration_request WHERE registration_request_id=${requestId}::uuid AND product_code=${product} FOR UPDATE`;
       const result = await tx.platformRegistrationRequest.updateMany({
         where: { registrationRequestId: requestId, productCode: product, status: "PENDING" },
@@ -267,7 +267,7 @@ export class PlatformWorkspaceManagementController {
     const product = this.product(value);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) throw new BadRequestException("Invalid registration request.");
     const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withPlatformUserTransaction(actorUserId, async (tx) => {
       await tx.$queryRaw`SELECT registration_request_id FROM platform.registration_request WHERE registration_request_id=${requestId}::uuid AND product_code=${product} FOR UPDATE`;
       const result = await tx.platformRegistrationRequest.deleteMany({
         where: { registrationRequestId: requestId, productCode: product, status: "PENDING" },
@@ -573,7 +573,7 @@ export class PlatformWorkspaceManagementController {
     const profileDetails = profile as { description?: string; administrator?: { name?: string; phone?: string } };
     const administratorPhone = profileDetails.administrator?.phone;
     if (!administratorPhone) throw new BadRequestException("Enter the secretary's phone number.");
-    return prisma.$transaction(async (tx) => {
+    return withPlatformUserTransaction(actorUserId, async (tx) => {
       // Use the same approval provisioning path as a submitted registration.
       // This links the secretary's account, grants tenant access, assigns the
       // officer role, creates the tenant/workspace and seeds the first EQUB cycle.

@@ -335,6 +335,7 @@ export const am: Readonly<Record<string, string>> = {
   "Remaining": "የቀረ",
   "Next steps": "ቀጣይ ደረጃዎች",
   "Next step": "ቀጣይ ደረጃ",
+  "Start collecting": "ስብስቡን ይጀምሩ",
   "Starting…": "በመጀመር ላይ…",
   "Next": "ቀጣይ",
   "Upcoming": "መጪ",
