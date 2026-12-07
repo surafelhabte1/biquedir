@@ -1,3 +1,5 @@
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 import i18n, {
   changeAppLanguage,
   supportedLanguages,
@@ -49,11 +51,11 @@ export function LanguageSwitcher({
       await changeAppLanguage(language);
       setVisible(false);
     } catch (error) {
-      console.error("Could not save the selected language.", error);
+      console.error("common.couldNotSaveTheSelectedLanguage", error);
       Toast.show({
         type: "error",
-        text1: "language.error.title",
-        text2: "language.error.description",
+        text1: translateKey(en?.language?.error?.title, "language.error.title"),
+        text2: translateKey(en?.language?.error?.description, "language.error.description"),
       });
     } finally {
       setSaving(false);
@@ -64,7 +66,7 @@ export function LanguageSwitcher({
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t("language.open")}
+        accessibilityLabel={t(translateKey(en?.language?.open, "language.open"))}
         onPress={() => setVisible(true)}
         style={[
           styles.trigger,
@@ -90,7 +92,7 @@ export function LanguageSwitcher({
         <View style={styles.modalRoot}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t("language.close")}
+            accessibilityLabel={t(translateKey(en?.language?.close, "language.close"))}
             onPress={() => setVisible(false)}
             style={[
               StyleSheet.absoluteFill,
