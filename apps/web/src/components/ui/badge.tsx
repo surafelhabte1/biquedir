@@ -4,10 +4,12 @@ const TONE: Record<string, string> = {
   ACTIVE: "success", PAID: "success", FINISHED: "success", APPROVED: "success", READY_TO_PAY: "success",
   UNPAID: "warning", AWAITING_SIGNATURES: "warning", PENDING: "warning", SETUP: "warning", MISSED: "warning",
   PART_PAID: "info", IN_REVIEW: "info", PARTIALLY_PAID: "info",
+  TOP_UP_DUE: "warning",
 };
 
 const LABEL: Record<string, string> = {
   PART_PAID: "Part paid",
+  TOP_UP_DUE: "Additional payment due",
   READY_TO_PAY: "Ready to pay",
   AWAITING_SIGNATURES: "Awaiting signatures",
   IN_REVIEW: "In review",

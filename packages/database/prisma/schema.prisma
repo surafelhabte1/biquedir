@@ -2659,6 +2659,26 @@ model PlatformSubscriptionInstallment {
   @@schema("platform")
 }
 
+model PlatformNotificationTemplate {
+  templateId      String   @id @default(dbgenerated("gen_random_uuid()")) @map("template_id") @db.Uuid
+  templateCode    String   @unique @map("template_code") @db.VarChar(100)
+  name            String   @db.VarChar(140)
+  category        String   @db.VarChar(40)
+  channels        Json     @default("[\"SMS\",\"IN_APP\"]") @db.JsonB
+  variables       Json     @default("[]") @db.JsonB
+  exampleValues   Json     @default("{}") @map("example_values") @db.JsonB
+  translations    Json     @default("{}") @db.JsonB
+  isActive        Boolean  @default(true) @map("is_active")
+  isSystem        Boolean  @default(true) @map("is_system")
+  updatedByUserId String?  @map("updated_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([category, isActive], map: "ix_platform_notification_template_category")
+  @@map("notification_template")
+  @@schema("platform")
+}
+
 model AuditAuditAccessRecord {
   auditAccessRecordId String               @id @default(dbgenerated("gen_random_uuid()")) @map("audit_access_record_id") @db.Uuid
   tenantId            String               @map("tenant_id") @db.Uuid

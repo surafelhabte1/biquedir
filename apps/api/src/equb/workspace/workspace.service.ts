@@ -1066,12 +1066,14 @@ export class EqubWorkspaceService {
     const contributionsDone = Number(outstandingAmount) <= 0;
     const returnsDone = Number(returnAmount) <= 0;
     // Reconciliation and distribution are the final steps: they only open once the
-    // rounds are drawn, paid and settled. Reconciliation must balance; any positive
-    // net income must be paid out before the cycle can close.
+    // rounds are drawn, paid and settled. A recorded difference is a completed check
+    // that the officer may acknowledge when closing; it does not have to balance.
     const operationsComplete = drawDone && payoutDone && contributionsDone && returnsDone;
-    const reconciled = reconciliation?.status === "BALANCED"
+    const comparisonChecked = !!reconciliation
       && new Prisma.Decimal(reconciliation.expectedTotal ?? 0).equals(totals.expectedTotal)
       && new Prisma.Decimal(reconciliation.recordedTotal ?? 0).equals(totals.recordedTotal)
+      && new Prisma.Decimal(reconciliation.discrepancyAmount ?? 0).equals(totals.discrepancyAmount);
+    const reconciled = comparisonChecked && reconciliation?.status === "BALANCED"
       && new Prisma.Decimal(totals.discrepancyAmount).isZero();
     const netIncome = Number(totals.totals.income) - Number(totals.totals.expenses);
     const distributeDone = netIncome <= 0 || Number(totals.totals.distributed) > 0;
@@ -1079,21 +1081,23 @@ export class EqubWorkspaceService {
       : !payoutDone ? "payout" as const
       : !contributionsDone ? "contributions" as const
       : !returnsDone ? "returns" as const
-      : !reconciled ? "reconcile" as const
+      : !comparisonChecked ? "reconcile" as const
       : !distributeDone ? "distribute" as const
       : null;
     return {
       roundsTotal, roundsDrawn, roundsPaid, outstandingAmount, currency,
+      comparisonChecked,
+      reconciled,
       steps: {
         draw: { done: drawDone, remaining: Math.max(0, roundsTotal - roundsDrawn) },
         payout: { done: payoutDone, remaining: Math.max(0, roundsTotal - roundsPaid) },
         contributions: { done: contributionsDone, outstandingAmount },
         returns: { done: returnsDone, amount: returnAmount },
-        reconcile: { done: reconciled, discrepancyAmount: reconciliation?.discrepancyAmount?.toString() ?? "0" },
+        reconcile: { done: comparisonChecked, discrepancyAmount: totals.discrepancyAmount },
         distribute: { done: distributeDone, netIncome: netIncome.toFixed(2) },
       },
       nextStep,
-      canFinish: operationsComplete && reconciled && distributeDone,
+      canFinish: operationsComplete && comparisonChecked && distributeDone,
     };
   }
   /**
@@ -1321,7 +1325,8 @@ export class EqubWorkspaceService {
       expectedTotal: totals.expectedTotal,
       recordedTotal: totals.recordedTotal,
       discrepancyAmount: totals.discrepancyAmount,
-      reconciled: state.steps.reconcile.done,
+      comparisonChecked: state.comparisonChecked,
+      reconciled: state.reconciled,
       netIncome: netIncomeStr,
       distributable,
       distributed,
@@ -1363,7 +1368,7 @@ export class EqubWorkspaceService {
         if (!(state.steps.draw.done && state.steps.payout.done && state.steps.contributions.done && state.steps.returns.done))
           throw new ConflictException("Finish every round, settle contributions, and return any savings owed before reconciling.");
         const totals = await this.financialTotals(tx, tenant, cycleId);
-        const balanced = Number(totals.discrepancyAmount) === 0;
+        const balanced = new Prisma.Decimal(totals.discrepancyAmount).isZero();
         const status = balanced ? "BALANCED" : "DISCREPANCY";
         await tx.equbCycleReconciliation.create({
           data: {
@@ -1463,6 +1468,7 @@ export class EqubWorkspaceService {
           subject: "EQUB cycle completed",
           message: `The EQUB cycle "${cycle.name}" has been completed. Thank you for participating.`,
           recipients: await this.cycleAudience(tx, tenant, cycleId),
+          templateVariables: { cycleName: cycle.name },
           createdByUserId: actor,
         });
         return this.cycle(tx, tenant, workspaceId, cycleId);
@@ -3783,6 +3789,7 @@ export class EqubWorkspaceService {
           subject: "EQUB draw result",
           message: `EQUB draw: round ${round} winner is ${winnerName} (position #${winner.positionNumber}).`,
           recipients: await this.cycleAudience(tx, tenant, cycleId),
+          templateVariables: { round, winnerName, position: winner.positionNumber },
           createdByUserId: actor,
         });
 
