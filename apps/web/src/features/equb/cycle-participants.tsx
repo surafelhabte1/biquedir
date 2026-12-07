@@ -5,6 +5,7 @@ import type { PersonIdentity } from "../../../../../packages/contracts/src/platf
 import { PlatformValidation } from "../../../../../packages/validation/src/index.js";
 import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState, Field, Input, Select, DirectoryTable, DirectoryToolbar } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
+import { ConfirmationDialog } from "../../components/ui/confirmation-dialog";
 import { EvidenceUpload } from "../../components/ui/evidence-upload";
 import { formatDate } from "../../components/ui/format";
 import { formErrors } from "../../components/ui/forms";
@@ -35,6 +36,10 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const path = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}`;
   const persons = `/api/platform/tenants/${encodeURIComponent(tenantId)}/persons`;
   const [roster, setRoster] = useState<EqubParticipantPage>();
+  const [nextRoster, setNextRoster] = useState<EqubParticipantPage>();
+  const [memberTab, setMemberTab] = useState<"current" | "next">("current");
+  const [nextPageNumber, setNextPageNumber] = useState(1);
+  const [selectionToConfirm, setSelectionToConfirm] = useState<{ row: EqubParticipation; add: boolean }>();
   const [readiness, setReadiness] = useState<EqubActivationReadiness>();
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -73,12 +78,15 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
 
   async function load() {
     const query = new URLSearchParams({ page: String(pageNumber), pageSize: String(pageSize), search: appliedSearch, status: statusFilter, payoutStatus: payoutFilter });
-    const [page, ready] = await Promise.all([
+    const nextQuery = new URLSearchParams({ page: String(nextPageNumber), pageSize: "10", search: "", status: "ALL", payoutStatus: "ALL" });
+    const [page, ready, next] = await Promise.all([
       equbRequest<EqubParticipantPage>(`${path}/participants?${query}`),
       equbRequest<EqubActivationReadiness>(`${path}/activation-readiness`),
+      equbRequest<EqubParticipantPage>(`${path}/participants/next-cycle?${nextQuery}`),
     ]);
     setRoster(page);
     setReadiness(ready);
+    setNextRoster(next);
   }
 
   useEffect(() => {
@@ -86,7 +94,10 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  useEffect(() => { void run(() => load()); }, [path, cycle.lifecycleStatus, pageNumber, pageSize, appliedSearch, statusFilter, payoutFilter]);
+  useEffect(() => { void run(() => load()); }, [path, cycle.lifecycleStatus, pageNumber, pageSize, appliedSearch, statusFilter, payoutFilter, nextPageNumber]);
+  useEffect(() => {
+    if (roster && !roster.selectionWindowOpen && memberTab === "next") setMemberTab("current");
+  }, [roster?.selectionWindowOpen, memberTab]);
 
 
   function close() {
@@ -268,14 +279,15 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
 
   async function setContinue(cycleParticipationId: string, next: boolean) {
     await run(async () => {
-      await equbRequest(
+      const result = await equbRequest<{ changed?: boolean }>(
         `${path}/participants/${encodeURIComponent(cycleParticipationId)}/continue`,
         { continue: next },
         "PUT",
       );
-      setSuccess(next ? "Member will be added to the next EQUB." : "Member will not be added to the next EQUB.");
+      setSelectionToConfirm(undefined);
+      if (result.changed !== false) setSuccess(next ? t("Member added to the next EQUB registration list.") : t("Member removed from the next EQUB registration list."));
       await load();
-    }, true);
+    });
   }
 
   async function removeMember() {
@@ -430,6 +442,11 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     <SectionCard>
       {!roster ? !error && <LoadingState label={t("Loading member positions...")} /> : null}
       {roster && <>
+        <nav className="ui-tabs equb-member-tabs" aria-label={t("Member lists")}>
+          <button type="button" aria-current={memberTab === "current" ? "page" : undefined} onClick={() => setMemberTab("current")}>{t("Current EQUB")}</button>
+          {roster.selectionWindowOpen && <button type="button" aria-current={memberTab === "next" ? "page" : undefined} onClick={() => setMemberTab("next")}>{t("Next EQUB registration")}{nextRoster?.totalItems ? ` (${nextRoster.totalItems})` : ""}</button>}
+        </nav>
+        {memberTab === "current" && <>
         {cycleFull && canAddMember && (
           <Notice tone="info">All {maxPositions} positions are taken. To add more members, increase “Max positions” in Setup.</Notice>
         )}
@@ -450,7 +467,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               <th scope="col">{t("Role")}</th>
               <th scope="col">{t("Saving")}</th>
               <th scope="col">{t("Status")}</th>
-              {roster.selectionWindowOpen && canEdit && <th scope="col">{t("Add to next EQUB")}</th>}
+              {roster.selectionWindowOpen && canEdit && <th scope="col">{t("Next EQUB registration")}</th>}
               <th scope="col">{t("Action")}</th>
             </tr>
           </thead>
@@ -470,12 +487,9 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 {roster.selectionWindowOpen && canEdit && (
                   <td onClick={e => e.stopPropagation()}>
                     {row.currentStatus === "ACTIVE" && (
-                      <input
-                        type="checkbox" disabled={pending}
-                        aria-label={t("Add to next EQUB")}
-                        checked={Boolean(row.continueNextCycle)}
-                        onChange={e => void setContinue(row.cycleParticipationId, e.target.checked)}
-                      />
+                      <Button type="button" variant={row.continueNextCycle ? "secondary" : "ghost"} disabled={pending} onClick={() => setSelectionToConfirm({ row, add: !row.continueNextCycle })}>
+                        {row.continueNextCycle ? t("Remove") : t("Add")}
+                      </Button>
                     )}
                   </td>
                 )}
@@ -488,8 +502,22 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             ))}
           </tbody>
         </DirectoryTable> : <EmptyState title={roster.totalItems ? t("No positions on this page") : (search || statusFilter !== "ALL" || payoutFilter !== "ALL" ? t("No matching members") : t("No members yet"))} action={(search || statusFilter !== "ALL" || payoutFilter !== "ALL") && <Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setPayoutFilter("ALL"); setPageNumber(1); }}>{t("Clear filters")}</Button>}>{roster.totalItems ? t("Choose another page.") : cycle.lifecycleStatus === "READY" ? t("Register a member and assign one or more positions in this cycle.") : t("No positions have been enrolled in this cycle.")}</EmptyState>}
+        </>}
+        {memberTab === "next" && (!nextRoster ? <LoadingState label={t("Loading next EQUB registrations...")} /> : nextRoster.items.length ? <DirectoryTable caption={t("Members selected for next EQUB registration")} pagination={{ currentPage: nextPageNumber, totalPages: Math.max(1, Math.ceil(nextRoster.totalItems / nextRoster.pageSize)), totalItems: nextRoster.totalItems, pageSize: nextRoster.pageSize, onPageChange: setNextPageNumber }}>
+          <thead><tr><th scope="col">{t("Full name")}</th><th scope="col">{t("Phone")}</th></tr></thead>
+          <tbody>{nextRoster.items.map(row => <tr key={row.cycleParticipationId}><td>{row.personName ?? (actions.includes("PERSON_READ") ? t("Name unavailable") : t("Restricted"))}</td><td>{row.phone ?? (actions.includes("PERSON_READ") ? t("Not provided") : t("Restricted"))}</td></tr>)}</tbody>
+        </DirectoryTable> : <EmptyState title={t("No members selected for next EQUB registration")} />)}
       </>}
     </SectionCard>
+    {selectionToConfirm && <ConfirmationDialog
+      title={selectionToConfirm.add ? t("Add member to next EQUB registration?") : t("Remove member from next EQUB registration?")}
+      description={selectionToConfirm.add ? t("This member will be added to the next EQUB registration list and notified.") : t("This member will be removed from the next EQUB registration list and notified.")}
+      confirmLabel={selectionToConfirm.add ? t("Add member") : t("Remove member")}
+      confirmVariant={selectionToConfirm.add ? "primary" : "danger"}
+      busy={pending}
+      onCancel={() => setSelectionToConfirm(undefined)}
+      onConfirm={() => void setContinue(selectionToConfirm.row.cycleParticipationId, selectionToConfirm.add)}
+    />}
     {modal && !resolved && <Dialog title={t("Add member")} busy={pending} onClose={close}>
       {dialogError && <Notice tone="error">{dialogError}</Notice>}
       {/* A member is one account, keyed on their number, so that is asked first. */}

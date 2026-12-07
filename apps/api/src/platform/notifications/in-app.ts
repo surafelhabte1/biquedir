@@ -43,7 +43,9 @@ export type InAppEventType =
   // Platform decisions shown to the organization
   | "EDIR_PLAN_UPDATED"
   | "EQUB_CYCLE_REQUEST_APPROVED"
-  | "EQUB_CYCLE_REQUEST_REJECTED";
+  | "EQUB_CYCLE_REQUEST_REJECTED"
+  | "EQUB_NEXT_CYCLE_MEMBER_ADDED"
+  | "EQUB_NEXT_CYCLE_MEMBER_REMOVED";
 
 /**
  * Records one in-app notification per recipient. It needs no phone number or SMS
