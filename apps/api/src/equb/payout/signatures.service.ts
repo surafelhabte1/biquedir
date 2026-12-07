@@ -11,6 +11,7 @@ import { SharedValidation } from "@biquedir/validation";
 import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
+import { assertEqubCycleWritable } from "../workspace/cycle-access.js";
 
 /** The four signature spaces on the paper handover form. */
 export const SIGNATURE_ROLES = ["WINNER", "CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
@@ -66,7 +67,16 @@ export class EqubPayoutSignatureService {
     return createHash("sha256").update(`${payoutId}:${role}:${code}`).digest("hex");
   }
 
-  private async payout(tx: TenantTransaction, tenant: string, cycleId: string, payoutId: string) {
+  private async payout(
+    tx: TenantTransaction,
+    tenant: string,
+    cycleId: string,
+    payoutId: string,
+    workspaceId?: string,
+  ) {
+    if (workspaceId) {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
+    }
     const rows = await tx.$queryRaw<Array<{
       payoutId: string; period: number; amount: string; status: string;
       winnerPosition: number | null; winnerMemberId: string | null; winnerName: string | null;
@@ -158,7 +168,7 @@ export class EqubPayoutSignatureService {
   requestCodes(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, payoutId: string) {
     return this.operation(headers, tenantId, workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
-      const payout = await this.payout(tx, tenant, cycleId, payoutId);
+      const payout = await this.payout(tx, tenant, cycleId, payoutId, workspaceId);
       if (payout.status === "FULFILLED") throw new ConflictException("This payout is already fulfilled.");
 
       const existing = await tx.equbPayoutSignature.findMany({
@@ -172,12 +182,28 @@ export class EqubPayoutSignatureService {
         (role) => role !== "WINNER" && !signed.has(role) && !holders.has(role),
       );
 
+      // If the winner also holds an officer role, they sign once as WINNER — the
+      // officer slot for the same person would be a duplicate. Drop any such
+      // unsigned slot left over from an earlier code issue so it can't block the
+      // handover.
+      if (payout.winnerMemberId) {
+        await tx.equbPayoutSignature.deleteMany({
+          where: {
+            tenantId: tenant, payoutId, signatoryUserId: payout.winnerMemberId,
+            role: { not: "WINNER" }, signedAt: null,
+          },
+        });
+      }
+
       const issued: Array<{ role: SignatureRole; code: string; label: string | null }> = [];
       const signers: Array<{ userId: string; role: SignatureRole }> = [];
       for (const role of SIGNATURE_ROLES) {
         if (signed.has(role)) continue;
         // Skip officer roles that have no one assigned — no code, no row.
         if (role !== "WINNER" && !holders.has(role)) continue;
+        // The winner signs as WINNER; don't create a second slot for the same
+        // person when they also hold this officer role.
+        if (role !== "WINNER" && payout.winnerMemberId && holders.get(role)!.userId === payout.winnerMemberId) continue;
         const code = String(randomInt(0, 1000000)).padStart(6, "0");
         const holder = holders.get(role);
         const label = role === "WINNER"
@@ -232,7 +258,7 @@ export class EqubPayoutSignatureService {
       if (!SIGNATURE_ROLES.includes(role)) throw new BadRequestException("Unknown signature role.");
       if (!/^\d{6}$/.test(code)) throw new BadRequestException("Enter the six digit code.");
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
-      await this.payout(tx, tenant, cycleId, payoutId);
+      await this.payout(tx, tenant, cycleId, payoutId, workspaceId);
 
       // Any officer with the code can sign any slot — the code itself is the authorization.
 

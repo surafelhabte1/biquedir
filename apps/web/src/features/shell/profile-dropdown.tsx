@@ -59,7 +59,6 @@ export function ProfileDropdown({ name, phone, role, switchOrganizationHref }: {
             {role && <span className="profile-menu-role">{t(role)}</span>}
           </div>
           {switchOrganizationHref && <a href={switchOrganizationHref} onClick={() => setOpen(false)}>{t("Switch organization")}</a>}
-          <a href="/settings" onClick={() => setOpen(false)}>{t("Settings")}</a>
           <div className="profile-menu-signout"><SignOutButton /></div>
         </div>
       )}

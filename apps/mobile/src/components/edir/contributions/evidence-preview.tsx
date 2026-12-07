@@ -2,6 +2,7 @@ import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { Image } from "expo-image";
 import { FileText } from "lucide-react-native";
 import { useState } from "react";
@@ -67,7 +68,7 @@ export function EvidencePreview({
       Toast.show({
         type: "error",
         text1: "Could not preview evidence",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setLoading(false);

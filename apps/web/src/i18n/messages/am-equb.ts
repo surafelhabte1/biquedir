@@ -4,6 +4,7 @@
 - Keep {placeholders} exactly as they are in the English key.
  */
 export const amEqub: Readonly<Record<string, string>> = {
+  "Already assigned to {name}": "ለ{name} ተመድቧል",
   // Common
   "Actions": "ተግባራት",
   "All": "ሁሉም",
@@ -32,6 +33,15 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Received": "የተቀበለ",
   "Expected": "የሚጠበቅ",
   "Difference": "ልዩነት",
+  "Difference recorded": "ልዩነቱ ተመዝግቧል",
+  "Record difference": "ልዩነቱን መዝግብ",
+  "The difference is recorded. You may close this EQUB after confirming.": "ልዩነቱ ተመዝግቧል። ካረጋገጡ በኋላ ይህን እቁብ መዝጋት ይችላሉ።",
+  "A difference is recorded. You may close after confirming.": "ልዩነት ተመዝግቧል። ካረጋገጡ በኋላ መዝጋት ይችላሉ።",
+  "Complete the money check first.": "መጀመሪያ የገንዘብ ማረጋገጫውን ያጠናቅቁ።",
+  "Finish this EQUB?": "ይህን እቁብ ይጨርሱ?",
+  "Close with a difference?": "ልዩነት እያለ ይዝጋ?",
+  "The money check shows a difference of {amount}. All round payouts are finished. Close this EQUB with the difference recorded?": "የገንዘብ ማረጋገጫው {amount} ልዩነት አሳይቷል። የሁሉም ዙሮች ክፍያ ተጠናቋል። ልዩነቱን መዝግበው እቁቡን ይዝጉ?",
+  "All round payouts and member obligations are settled. Finish this EQUB and move it to history?": "የዙር ክፍያዎችና የአባላት ግዴታዎች ተጠናቀዋል። እቁቡን ጨርሰው ወደ ታሪክ ያስገቡ?",
   "Method": "ዘዴ",
   "Search…": "ፈልግ…",
   "Loading…": "በመጫን ላይ…",
@@ -228,6 +238,8 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Select a position": "እጣ ይምረጡ",
   "Choose a position for this member.": "ለዚህ አባል እጣ ይምረጡ።",
   "Choosing a position another member holds swaps the two.": "ሌላ አባል የያዙትን እጣ መምረጥ ሁለቱን ያቀያይራል።",
+  "Choose a free position for the additional full saving.": "ለተጨማሪው ሙሉ ቁጠባ ክፍት እጣ ይምረጡ።",
+  "Position assignments are fixed after activation.": "ዙሩ ከነቃ በኋላ የእጣ ምደባ አይቀየርም።",
   "Position chosen.": "እጣው ተመርጧል።",
   "Chosen": "የተመረጠ",
   "Free": "ክፍት",
@@ -264,6 +276,7 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Add round": "ዙር ጨምር",
   "All rounds are open.": "ሁሉም ዙሮች ተከፍተዋል።",
   "Draw this round's winner before opening the next round.": "ቀጣዩን ዙር ከመክፈትዎ በፊት የዚህን ዙር አሸናፊ ዕጣ ያውጡ።",
+  "Round {number} is already scheduled for {date}. Open the next round on or after that date.": "ዙር {number} አስቀድሞ ለ{date} ተይዟል። ቀጣዩን ዙር ከዚያ ቀን ጀምሮ ይክፈቱ።",
   "Draw the current round's winner before opening the next round.": "ቀጣዩን ዙር ከመክፈትዎ በፊት የአሁኑን ዙር አሸናፊ ዕጣ ያውጡ።",
   "Remove round": "ዙሩን አስወግድ",
   "Remove round?": "ዙሩ ይወገድ?",

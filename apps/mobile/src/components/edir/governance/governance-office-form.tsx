@@ -15,6 +15,7 @@ import { View } from "react-native";
 import { ActivityIndicator, Button } from "react-native-paper";
 import { z } from "zod";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import {
   assignOfficeHolder,
   loadGovernanceData,
@@ -152,7 +153,7 @@ export function GovernanceOfficeForm({
       Toast.show({
         type: "error",
         text1: "Could not appoint office holder",
-        text2: error instanceof Error ? error.message : "Please try again.",
+        text2: getErrorMessage(error, "Please try again."),
       });
     } finally {
       setSaving(false);

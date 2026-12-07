@@ -2,7 +2,8 @@ import "@/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { PaperProvider } from "react-native-paper";
+import { PaperProvider, useTheme, type MD3Theme } from "react-native-paper";
+import { StyleSheet, useColorScheme } from "react-native";
 import {
   SafeAreaProvider,
   SafeAreaView,
@@ -13,14 +14,23 @@ import { queryClient } from "@/src/store/query/query-client";
 require("@/global.css");
 import { en, registerTranslation } from "react-native-paper-dates";
 import Modal from "@/src/components/common/modal";
-import { useColorScheme } from "react-native";
-import { darkTheme } from "@/src/themes/dark-theme";
-import { lightTheme } from "@/src/themes/light-theme";
+import {
+  darkTheme,
+  statusColors as darkStatusColors,
+} from "@/src/themes/dark-theme";
+import {
+  lightTheme,
+  statusColors as lightStatusColors,
+} from "@/src/themes/light-theme";
 import { useFonts } from "expo-font";
 
 import relativeTime from "dayjs/plugin/relativeTime";
 import dayjs from "dayjs";
-import FlashMessage, { type MessageType } from "react-native-flash-message";
+import FlashMessage, {
+  DefaultFlash,
+  type MessageComponentProps,
+  type MessageType,
+} from "react-native-flash-message";
 import Toast from "react-native-toast-message";
 import {
   CalendarDays,
@@ -92,51 +102,140 @@ const renderPaperIcon = ({
 // lucide-react-native set - wired up via <FlashMessage icon="auto" .../>
 // below, which resolves to the message's `type` ("success"/"danger"/"info"),
 // same values src/utils/toast.ts already passes through.
-const renderFlashIcon = (type: MessageType) => {
+function flashColors(type: string | undefined, theme: MD3Theme) {
+  const statusColors = theme.dark ? darkStatusColors : lightStatusColors;
+  switch (type) {
+    case "success":
+      return {
+        backgroundColor: statusColors.success.bgColor,
+        textColor: statusColors.success.textColor,
+      };
+    case "danger":
+      return {
+        backgroundColor: statusColors.danger.bgColor,
+        textColor: statusColors.danger.textColor,
+      };
+    case "warning":
+      return {
+        backgroundColor: statusColors.warning.bgColor,
+        textColor: statusColors.warning.textColor,
+      };
+    case "info":
+      return {
+        backgroundColor: theme.colors.primaryContainer,
+        textColor: theme.colors.onPrimaryContainer,
+      };
+    default:
+      return {
+        backgroundColor: theme.colors.inverseSurface,
+        textColor: theme.colors.inverseOnSurface,
+      };
+  }
+}
+
+const renderFlashIcon = (type: MessageType, color: string) => {
+  const iconStyle = {
+    marginRight: scale(7),
+    alignSelf: "center" as const,
+  };
   switch (type) {
     case "success":
       return (
         <CircleCheck
-          size={20}
-          style={{
-            marginRight: scale(5),
-          }}
-          color="#fff"
+          size={scale(19)}
+          strokeWidth={2.4}
+          style={iconStyle}
+          color={color}
         />
       );
     case "danger":
       return (
         <CircleX
-          size={20}
-          style={{
-            marginRight: scale(5),
-          }}
-          color="#fff"
+          size={scale(19)}
+          strokeWidth={2.4}
+          style={iconStyle}
+          color={color}
         />
       );
     case "warning":
       return (
         <TriangleAlert
-          size={20}
-          style={{
-            marginRight: scale(5),
-          }}
-          color="#fff"
+          size={scale(19)}
+          strokeWidth={2.4}
+          style={iconStyle}
+          color={color}
         />
       );
     case "info":
       return (
         <Info
-          size={20}
-          style={{
-            marginRight: scale(5),
-          }}
-          color="#fff"
+          size={scale(19)}
+          strokeWidth={2.4}
+          style={iconStyle}
+          color={color}
         />
       );
     default:
       return null;
   }
+};
+
+const StyledFlashMessage = (props: MessageComponentProps) => {
+  const theme = useTheme();
+  const { backgroundColor, textColor } = flashColors(props.message.type, theme);
+  return (
+    <DefaultFlash
+      {...props}
+      style={[
+        props.style,
+        {
+          backgroundColor,
+          borderColor: theme.colors.outlineVariant,
+          borderRadius: scale(14),
+          borderWidth: StyleSheet.hairlineWidth,
+          elevation: 4,
+          alignSelf: "center",
+          marginLeft: 0,
+          marginRight: 0,
+          marginTop: scale(8),
+          maxWidth: 560,
+          minHeight: scale(42),
+          paddingHorizontal: scale(14),
+          paddingVertical: scale(10),
+          width: "92%",
+          shadowColor: theme.colors.shadow,
+          shadowOffset: { width: 0, height: scale(4) },
+          shadowOpacity: theme.dark ? 0.3 : 0.14,
+          shadowRadius: scale(12),
+        },
+      ]}
+      titleStyle={[
+        props.titleStyle,
+        {
+          color: textColor,
+          flexShrink: 1,
+          fontFamily: "PlusJakartaSansSemiBold",
+          fontSize: scale(13),
+          lineHeight: scale(18),
+          marginBottom: scale(2),
+        },
+      ]}
+      textStyle={[
+        props.textStyle,
+        {
+          color: textColor,
+          flexShrink: 1,
+          fontFamily: "PlusJakartaSans",
+          fontSize: scale(11),
+          lineHeight: scale(15),
+        },
+      ]}
+      renderFlashMessageIcon={(icon) => {
+        if (typeof icon !== "string" || icon === "auto") return null;
+        return renderFlashIcon(icon, flashColors(icon, theme).textColor);
+      }}
+    />
+  );
 };
 
 // useSafeAreaInsets() needs an ancestor <SafeAreaProvider>, which RootLayout
@@ -151,7 +250,9 @@ const PositionedFlashMessage = () => {
       floating
       duration={2000}
       icon="auto"
-      renderFlashMessageIcon={renderFlashIcon}
+      animated
+      animationDuration={240}
+      MessageComponent={StyledFlashMessage}
     />
   );
 };

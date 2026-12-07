@@ -15,6 +15,7 @@ import {
 import { loadEdirData, loadMembership } from "@/src/components/edir/data";
 import { apiRequest } from "@/src/services/api";
 import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 import { textInputMode, TextInput } from "@/src/components/ui/text-inputs";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import type {
@@ -284,8 +285,7 @@ function FamilyRelationshipForm({
                   mode === "edit"
                     ? "Could not update family relationship"
                     : "Could not add family relationship",
-                text2:
-                  error instanceof Error ? error.message : "Please try again.",
+                text2: getErrorMessage(error, "Please try again."),
               });
             } finally {
               setSaving(false);
@@ -917,10 +917,7 @@ export default function MemberDetail() {
       Toast.show({
         type: "error",
         text1: "Could not deactivate membership",
-        text2:
-          deactivationError instanceof Error
-            ? deactivationError.message
-            : "Please try again.",
+        text2: getErrorMessage(deactivationError, "Please try again."),
       });
     } finally {
       setDeactivating(false);
@@ -974,10 +971,7 @@ export default function MemberDetail() {
       Toast.show({
         type: "error",
         text1: "Could not activate membership",
-        text2:
-          activationError instanceof Error
-            ? activationError.message
-            : "Please try again.",
+        text2: getErrorMessage(activationError, "Please try again."),
       });
     } finally {
       setActivating(false);
@@ -1049,10 +1043,7 @@ export default function MemberDetail() {
       Toast.show({
         type: "error",
         text1: "Could not add family relationship",
-        text2:
-          familyError instanceof Error
-            ? familyError.message
-            : "Please try again.",
+        text2: getErrorMessage(familyError, "Please try again."),
       });
       return false;
     } finally {
@@ -1086,10 +1077,7 @@ export default function MemberDetail() {
       Toast.show({
         type: "error",
         text1: "Could not update family relationship",
-        text2:
-          familyError instanceof Error
-            ? familyError.message
-            : "Please try again.",
+        text2: getErrorMessage(familyError, "Please try again."),
       });
       return false;
     }
@@ -1124,10 +1112,7 @@ export default function MemberDetail() {
       Toast.show({
         type: "error",
         text1: "Could not remove family member",
-        text2:
-          familyError instanceof Error
-            ? familyError.message
-            : "Please try again.",
+        text2: getErrorMessage(familyError, "Please try again."),
       });
       return false;
     }

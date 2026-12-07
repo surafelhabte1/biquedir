@@ -87,6 +87,12 @@ export async function setOfficerRole(
   if (wantsOffice && !target)
     throw new ConflictException(`This organization has no ${wanted.toLowerCase()} role configured.`);
 
+  // Serialize appointments for this office across the tenant. Without the role
+  // row lock, two concurrent requests could both observe the vacancy and assign it.
+  if (target) {
+    await tx.$queryRaw`SELECT role_id FROM platform.role WHERE tenant_id = ${tenant}::uuid AND role_id = ${target.roleId}::uuid FOR UPDATE`;
+  }
+
   const held = await tx.platformRoleAssignment.findMany({
     where: {
       tenantId: tenant,
@@ -98,6 +104,25 @@ export async function setOfficerRole(
     select: { roleAssignmentId: true, roleId: true },
   });
   if (target && held.some((row) => row.roleId === target.roleId)) return;
+  if (target) {
+    const existingHolder = await tx.$queryRaw<{ userId: string }[]>`
+      SELECT ra.user_id AS "userId"
+      FROM platform.role_assignment ra
+      JOIN platform.tenant_access ta
+        ON ta.tenant_access_id = ra.tenant_access_id
+        AND ta.tenant_id = ra.tenant_id
+      WHERE ra.tenant_id = ${tenant}::uuid
+        AND ra.role_id = ${target.roleId}::uuid
+        AND ra.user_id <> ${userId}::uuid
+        AND ta.access_status = 'ACTIVE'
+        AND ta.effective_to IS NULL
+        AND ra.effective_from <= ${now}
+        AND (ra.effective_to IS NULL OR ra.effective_to > ${now})
+      LIMIT 1
+    `;
+    if (existingHolder.length)
+      throw new ConflictException(`The ${wanted.toLowerCase()} role is already assigned to another member.`);
+  }
 
   // Nothing is changing unless an office is being given or taken away.
   const losing = officerRoles.filter((row) => held.some((h) => h.roleId === row.roleId));

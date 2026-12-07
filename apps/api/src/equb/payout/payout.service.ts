@@ -13,7 +13,8 @@ import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
 import { SIGNATURE_ROLES, assertFullySigned } from "./signatures.service.js";
-import { queueSms } from "../../comms/emit-sms.js";
+import { paymentSmsText, queueSms } from "../../comms/emit-sms.js";
+import { assertEqubCycleWritable } from "../workspace/cycle-access.js";
 
 const ACTIVE_PAYMENT = Prisma.sql`pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')`;
 
@@ -68,8 +69,17 @@ export class EqubPayoutService {
     }
   }
 
-  private async rules(tx: TenantTransaction, tenant: string, workspaceId: string, cycleId: string) {
+  private async rules(
+    tx: TenantTransaction,
+    tenant: string,
+    workspaceId: string,
+    cycleId: string,
+    writable = false,
+  ) {
     if (!SharedValidation.UuidSchema.safeParse(cycleId).success) throw new BadRequestException();
+    if (writable) {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
+    }
     const cycle = await tx.equbCycle.findFirst({
       where: { tenantId: tenant, equbWorkspaceId: workspaceId, equbCycleId: cycleId },
       select: { equbCycleId: true },
@@ -247,6 +257,7 @@ export class EqubPayoutService {
     settlementId: string, input: unknown,
   ) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       if (!SharedValidation.UuidSchema.safeParse(settlementId).success) throw new BadRequestException();
       if (!input || typeof input !== "object" || Array.isArray(input)) throw new BadRequestException("Enter payment details.");
       const body = input as Record<string, unknown>;
@@ -379,7 +390,7 @@ export class EqubPayoutService {
         throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the disbursement.");
       const value = parsed.data;
 
-      const { rules, positions } = await this.rules(tx, tenant, workspaceId, cycleId);
+      const { rules, positions } = await this.rules(tx, tenant, workspaceId, cycleId, true);
       const pot = new Prisma.Decimal(rules.contributionAmount).mul(positions);
       const record = (await this.rows(tx, tenant, cycleId)).find((row) => row.payoutId === payoutId);
       if (!record) throw new NotFoundException();
@@ -442,7 +453,7 @@ export class EqubPayoutService {
           sourceEntityId: payoutId,
           eventType: "EQUB_PAYOUT_DISBURSED",
           subject: "EQUB payout",
-          message: `Your EQUB payout of ETB ${amount.toString()} has been disbursed to you.`,
+          message: paymentSmsText("sent", amount.toString(), "ETB"),
           recipients: [{ userId: winner.userId, phone: winner.phone, roleContext: "EQUB_WINNER" }],
           createdByUserId: actor,
         });
@@ -461,7 +472,7 @@ export class EqubPayoutService {
   finish(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, payoutId: string) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
-      await this.rules(tx, tenant, workspaceId, cycleId);
+      await this.rules(tx, tenant, workspaceId, cycleId, true);
       const record = (await this.rows(tx, tenant, cycleId)).find((row) => row.payoutId === payoutId);
       if (!record) throw new NotFoundException();
       if (record.status === "FULFILLED") throw new ConflictException("This payout is already finished.");

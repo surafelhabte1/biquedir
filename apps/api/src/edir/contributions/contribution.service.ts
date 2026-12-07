@@ -4,7 +4,7 @@ import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
-import { queueSms } from "../../comms/emit-sms.js";
+import { paymentSmsText, queueSms } from "../../comms/emit-sms.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
 import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
@@ -215,7 +215,7 @@ export class EdirContributionService {
           tenantId, sourceDomain: "EDIR",
           sourceEntityType: "EDIR_PAYMENT_REQUEST", sourceEntityId: requestId,
           eventType: "EDIR_PAYMENT_REQUEST_APPROVED", subject: "EDIR payment approved",
-          message: `Your EDIR payment of ${paymentAmount.toFixed(2)} ${request.currency} has been approved and recorded.`,
+          message: paymentSmsText("approved", paymentAmount.toString(), request.currency),
           recipients: [{ userId: approvedMember.userId, phone: approvedMember.phone, roleContext: "EDIR_MEMBER" }],
           createdByUserId: actor,
         });
@@ -477,7 +477,7 @@ export class EdirContributionService {
           tenantId, sourceDomain: "EDIR",
           sourceEntityType: "FINANCE_PAYMENT", sourceEntityId: paymentId,
           eventType: "EDIR_CONTRIBUTION_PAYMENT_RECORDED", subject: "EDIR payment recorded",
-          message: `Your EDIR payment of ${paymentAmount.toFixed(2)} ${obligation.currency} has been recorded. Thank you.`,
+          message: paymentSmsText("recorded", paymentAmount.toString(), obligation.currency),
           recipients: [{ userId: paidMember.userId, phone: paidMember.phone, roleContext: "EDIR_MEMBER" }],
           createdByUserId: actor,
         });
