@@ -10,14 +10,14 @@ type Tx = Prisma.TransactionClient;
  * enrolled as the first member so they appear in the roster; the officer then adds
  * the rest and activates.
  */
-export async function seedWorkspaceFirstCycle(tx: Tx, tenantId: string, workspaceId: string, profileJson: unknown, enrollUserId?: string) {
+export async function seedWorkspaceFirstCycle(tx: Tx, tenantId: string, workspaceId: string, profileJson: unknown, enrollUserId?: string, defaultFrequencyCode?: string) {
   const p = (profileJson && typeof profileJson === "object" ? profileJson : {}) as Record<string, unknown>;
   const freq = typeof p.frequencyCode === "string" ? p.frequencyCode : undefined;
   const intervalDays = typeof p.frequencyIntervalDays === "number" ? p.frequencyIntervalDays : undefined;
   const rules = EqubValidation.RulesSchema.parse({
     contributionAmount: typeof p.contributionAmount === "string" ? p.contributionAmount : "1",
     currency: "ETB",
-    frequencyCode: freq ?? "MONTHLY",
+    frequencyCode: defaultFrequencyCode ?? freq ?? "MONTHLY",
     ...(freq === "CUSTOM" && intervalDays ? { frequencyIntervalDays: intervalDays } : {}),
     ...(typeof p.memberCapacity === "number" ? { memberCapacity: p.memberCapacity } : {}),
     ...(typeof p.hospitalityContribution === "string" ? { hospitalityContribution: p.hospitalityContribution } : {}),
@@ -50,6 +50,25 @@ export async function seedWorkspaceFirstCycle(tx: Tx, tenantId: string, workspac
     await enrollCyclePositionOne(tx, tenantId, cycle.equbCycleId, enrollUserId);
   }
   return cycle.equbCycleId;
+}
+
+/** Keep a requested frequency when allowed; otherwise seed a plan-compatible first cycle. */
+export async function defaultCycleFrequencyForPlan(tx: Tx, planId: string, profileJson?: unknown): Promise<string> {
+  const profile = profileJson && typeof profileJson === "object" ? profileJson as Record<string, unknown> : {};
+  const requested = typeof profile.frequencyCode === "string" ? profile.frequencyCode : undefined;
+  const plan = await tx.platformSubscriptionPlan.findFirst({
+    where: { planId, productCode: "EQUB", status: "ACTIVE" },
+    select: { cycleFrequency: true },
+  });
+  if (plan?.cycleFrequency === "DAILY_WEEKLY") {
+    const allowed = ["DAILY", "WEEKLY", "TRIWEEKLY"];
+    return requested && allowed.includes(requested) ? requested : "WEEKLY";
+  }
+  if (plan?.cycleFrequency === "MONTHLY_BIWEEKLY") {
+    const allowed = ["BIWEEKLY", "MONTHLY", "BIMONTHLY", "QUARTERLY"];
+    return requested && allowed.includes(requested) ? requested : "MONTHLY";
+  }
+  return requested ?? "MONTHLY";
 }
 
 /**

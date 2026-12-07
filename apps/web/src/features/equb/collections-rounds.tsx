@@ -1,12 +1,9 @@
 "use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { usePathname } from "next/navigation";
 import type {
   EqubCollectionRounds, EqubRoundGroup, EqubRoundMemberRow,
   EqubCollectionCellDetail, EqubSavingPenalty,
-} from "../../../../../packages/contracts/src/equb/index";
-import {
-  getEqubRoundMemberStatus as memberStatus,
-  getEqubRoundMemberTotals,
 } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
@@ -28,12 +25,30 @@ const PENALTY_LABELS: Record<string, string> = {
   OTHER: "Other",
 };
 
+/**
+ * Three states a collector acts on: settled, still owed, or reported by the member
+ * and waiting on a decision. Part payment and a missed round are both still owed,
+ * so they read as Unpaid with the detail shown beside the badge.
+ */
+function memberStatus(member: EqubRoundMemberRow) {
+  if (member.hasPendingRequest) return { status: "IN_REVIEW", note: undefined as string | undefined };
+  if (Number(member.penaltyOutstanding) > 0
+    && Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0) <= 0) {
+    return { status: "UNPAID", note: "penalty due" };
+  }
+  if (member.status === "PAID") return { status: "PAID", note: undefined };
+  if (member.status === "MISSED") return { status: "UNPAID", note: undefined };
+  if (member.status === "PARTIALLY_PAID") return { status: "UNPAID", note: "part paid" };
+  return { status: "UNPAID", note: undefined };
+}
+
 type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?: boolean };
 type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
 
 export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId }: {
   path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
 }) { const t = useT();
+  const pathname = usePathname();
   const [data, setData] = useState<EqubCollectionRounds>();
   // Penalty amounts configured on the setup page (Late payment, Missed round, …), so the
   // collector picks a configured penalty instead of typing an amount from scratch.
@@ -68,7 +83,9 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
     // Land on the round being collected now.
     setOpen(prev => prev.size ? prev : new Set(next.rounds.filter(r => r.isCurrent).map(r => r.roundNo)));
   }
-  useEffect(() => { void run(() => load()); }, [path]);
+  // The workspace shell can preserve this client component while the sidebar
+  // switches to Members and back. Reload the cycle roster on that route change.
+  useEffect(() => { void run(() => load()); }, [path, pathname]);
   // Load the configured penalty amounts once (workspace-level, independent of the cycle).
   useEffect(() => {
     if (!workspaceId) return;
@@ -176,34 +193,30 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const totalPages = Math.max(1, Math.ceil(filtered.length / ROUNDS_PER_PAGE));
   const current = Math.min(page, totalPages);
   const visible = filtered.slice((current - 1) * ROUNDS_PER_PAGE, current * ROUNDS_PER_PAGE);
-  // One round at a time: the next round only opens once the latest round has been drawn
-  // and its saving payment has started. Per-round plans also require the matching
-  // subscription payment.
+  // A round can advance only after its saving payment has started and its winner
+  // has been drawn. Per-round plans also require the matching subscription payment.
   const latestRound = data?.rounds.reduce<EqubRoundGroup | undefined>(
     (latest, round) => !latest || round.roundNo > latest.roundNo ? round : latest,
     undefined,
   );
-  const positionsMatchCapacity = data?.maximumPositions !== undefined
-    && data.positionCount === data.maximumPositions;
   const installment = data?.subscriptionInstallment;
   const isPerRoundBilling = data?.subscriptionBillingMode === "PER_ROUND" || !!installment;
+  const memberCountMismatch = isPerRoundBilling
+    && (data?.maximumPositions == null || data.maximumPositions !== data.positionCount);
+  const memberCountMessage = data?.maximumPositions == null
+    ? t("Set Available positions in Setup before requesting the first payment or opening the first round.")
+    : t("Available positions is set to {maximum}, but {active} active positions are enrolled in this EQUB cycle. Update Setup or enroll the remaining members in this cycle before requesting payment or opening the first round.", {
+        maximum: data.maximumPositions,
+        active: data.positionCount,
+      });
   const installmentPaid = installment?.status === "PAID";
-  // Only one round may be scheduled ahead of time: if a round is already dated in
-  // the future, the next one waits until that date arrives.
-  const today = new Date().toISOString().slice(0, 10);
-  const futureRound = data?.rounds.find(round => !!round.dueDate && round.dueDate > today);
   const canAddRound = !!data
-    && positionsMatchCapacity
     && data.rounds.length < data.positionCount
-    && !futureRound
     && (data.rounds.length === 0 || (!!latestRound?.drawn && (latestRound.paidPositionCount ?? 0) > 0))
     && (!isPerRoundBilling || installmentPaid);
   const addRoundHint = !data || canAddRound ? undefined
-    : data.maximumPositions === undefined ? t("Set available positions in Setup before opening a round.")
-    : data.positionCount < data.maximumPositions ? t("Fill all {maximumPositions} positions before opening a round. Currently {positionCount} of {maximumPositions} are filled. One member may hold multiple positions.", { positionCount: data.positionCount, maximumPositions: data.maximumPositions })
-    : data.positionCount > data.maximumPositions ? t("The active position count is above the configured limit. Correct the positions in Members or Setup before opening a round.")
+    : memberCountMismatch && data.rounds.length === 0 ? memberCountMessage
     : data.rounds.length >= data.positionCount ? t("All rounds are open.")
-    : futureRound ? t("Round {number} is already scheduled for {date}. Open the next round on or after that date.", { number: futureRound.roundNo, date: futureRound.dueDate ?? "" })
     : latestRound && !latestRound.drawn ? t("Draw this round's winner before opening the next round.")
     : latestRound && latestRound.paidPositionCount === 0 ? t("Record at least one member's saving payment before opening the next round.")
     : undefined;
@@ -217,10 +230,30 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
         : installment.status === "REJECTED" ? t("Resubmit payment to unlock next round") : t("Pay and unlock next round")
     : t("Add round");
   const roundActionDisabled = pending
+    || memberCountMismatch && data?.rounds.length === 0
     || (isPerRoundBilling && !installment)
     || (isPerRoundBilling && installment?.status === "SUBMITTED")
     || (installmentPaid && !canAddRound)
     || (!isPerRoundBilling && !canAddRound);
+
+  // Membership edits happen on another page or session. Refresh a blocked first-round
+  // gate when this page becomes active again, and offer an explicit refresh in the notice.
+  useEffect(() => {
+    if (!data || !isPerRoundBilling || !memberCountMismatch || data.rounds.length > 0) return;
+    const refreshRoster = () => {
+      if (document.visibilityState === "hidden") return;
+      void equbRequest<EqubCollectionRounds>(`${path}/rounds`)
+        .then(setData)
+        .catch(() => { /* Keep showing the current gate; manual retry remains available. */ });
+    };
+    window.addEventListener("focus", refreshRoster);
+    document.addEventListener("visibilitychange", refreshRoster);
+    return () => {
+      window.removeEventListener("focus", refreshRoster);
+      document.removeEventListener("visibilitychange", refreshRoster);
+    };
+  }, [path, data, isPerRoundBilling, memberCountMismatch]);
+
   function runRoundAction() {
     if (isPerRoundBilling && !installmentPaid) openInstallmentDialog();
     else void addRound();
@@ -232,13 +265,14 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
     {installment?.status === "REJECTED" && installment.reviewNote && <Notice tone="error">{t("Payment rejected")}: {installment.reviewNote}</Notice>}
     {installment?.status === "PAID" && installment.notes?.includes("allocated across") && <Notice tone="success">{t("Your approved payment has been credited across the cycle's {count} round installments. No additional subscription payment is due.", { count: data?.positionCount ?? 0 })}</Notice>}
     {!!data && data.rounds.length > 0 && data.rounds.length < data.positionCount && (latestRound?.paidPositionCount ?? 0) === 0 && <Notice tone="info">{t("Record at least one member's saving payment in round {number} before opening the next round.", { number: latestRound?.roundNo ?? data.rounds.length })}</Notice>}
+    {memberCountMismatch && data?.rounds.length === 0 && <Notice tone="error">{memberCountMessage} <Button type="button" variant="ghost" disabled={pending} onClick={() => void run(() => load())}>{t("Refresh member count")}</Button></Notice>}
     {isPerRoundBilling && !installment && (data?.rounds.length ?? 0) < (data?.positionCount ?? 0) && <Notice tone="error">{data?.subscriptionScheduleReady === false
       ? t("The subscription schedule no longer matches the cycle's round count. The platform administrator must review the plan amounts before another round can open.")
       : t("The next round payment is missing from the subscription schedule. Contact the platform administrator before opening another round.")}</Notice>}
 
     <SectionCard>
       {!data ? !error && <LoadingState label={t("Loading saving records...")} />
-        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{canRecord ? isPerRoundBilling && !installmentPaid ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{memberCountMismatch ? memberCountMessage : canRecord ? isPerRoundBilling && !installmentPaid ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
         : <>
         {canRecord && <DirectoryToolbar
           action={<Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button>}
@@ -323,7 +357,9 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
                     <tbody>
                       {filtered.map(member => {
                         // Expected / Paid / Remaining add the saving, the additional saving, and any penalty.
-                        const { expectedAmount: rowExpected, paidAmount: rowPaid, outstandingAmount: rowOutstanding } = getEqubRoundMemberTotals(member);
+                        const rowExpected = Number(member.expectedAmount) + Number(member.additionalExpectedAmount || 0) + Number(member.penaltyChargedAmount || 0);
+                        const rowPaid = Number(member.paidAmount) + Number(member.additionalPaidAmount || 0) + Number(member.penaltyPaidAmount || 0);
+                        const rowOutstanding = Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0) + Number(member.penaltyOutstanding || 0);
                         // When the saving (and additional) is settled but a penalty is still due, the
                         // action is specifically to pay that penalty.
                         const rowSavingDue = Number(member.outstandingAmount) + Number(member.additionalOutstandingAmount || 0);
@@ -409,19 +445,23 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
       onClose={() => setInstallmentDialog(false)}
     >
       <form className="ui-form" onSubmit={submitInstallment}>
-        <Field required id="subscription-payment-method" label={t("Payment method")}>
-          <Select value={installmentMethod} onChange={event => setInstallmentMethod(event.target.value)} disabled={installmentSubmitting}>
-            {paymentMethodOptions.filter(option => data.paymentMethods.includes(option.value)).map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
-          </Select>
-        </Field>
-        <Field required id="subscription-payment-date" label={t("Payment date")}>
-          <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={installmentSubmitting} />
-        </Field>
-        {isTransfer(installmentMethod) && <>
-          <Field id="subscription-payment-reference" label={t("Transaction ID")}>
-            <Input name="paymentReference" maxLength={200} disabled={installmentSubmitting} />
+        <div className="ui-form-grid">
+          <Field required id="subscription-payment-method" label={t("Payment method")}>
+            <Select value={installmentMethod} onChange={event => setInstallmentMethod(event.target.value)} disabled={installmentSubmitting}>
+              {paymentMethodOptions.filter(option => data.paymentMethods.includes(option.value)).map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
+            </Select>
           </Field>
-          <EvidenceUpload id="subscription-payment-evidence" tenantId={tenantId} hint={evidenceHint(installmentMethod)} value={installmentEvidence} disabled={installmentSubmitting} onChange={setInstallmentEvidence} />
+          <Field required id="subscription-payment-date" label={t("Payment date")}>
+            <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={installmentSubmitting} />
+          </Field>
+        </div>
+        {isTransfer(installmentMethod) && <>
+          <div className="ui-form-grid">
+            <Field id="subscription-payment-reference" label={t("Transaction ID")}>
+              <Input name="paymentReference" maxLength={200} disabled={installmentSubmitting} />
+            </Field>
+            <EvidenceUpload id="subscription-payment-evidence" tenantId={tenantId} hint={evidenceHint(installmentMethod)} value={installmentEvidence} disabled={installmentSubmitting} onChange={setInstallmentEvidence} />
+          </div>
         </>}
         <Field id="subscription-payment-note" label={t("Note")}>
           <Input name="notes" maxLength={500} disabled={installmentSubmitting} />

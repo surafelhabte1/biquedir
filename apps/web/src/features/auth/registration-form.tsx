@@ -24,7 +24,7 @@ export function RegistrationForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const contactRole = t(product === "EDIR" ? "Secretary" : "Admin");
+  const contactRole = t("Chairperson");
 
   const parse = (current: Values) => RegistrationRequestSchema.safeParse({
     product,
@@ -94,7 +94,7 @@ export function RegistrationForm() {
       </div>
       <div id="registration-panel" role="tabpanel" aria-labelledby={`register-tab-${product.toLowerCase()}`}>
         <p className="intro registration-intro">{t("Request a {product} account. The BIQUEDIR team will review your request and contact you before access is enabled.", { product: t(product) })}</p>
-        {submitted && <Notice tone="success">{t("Your {product} registration request was submitted for review. If approved, the {role} can verify this phone number with the OTP and set a password.", { product: t(product), role: product === "EDIR" ? t("secretary") : t("admin") })}</Notice>}
+        {submitted && <Notice tone="success">{t("Your {product} registration request was submitted for review. If approved, the {role} can verify this phone number with the OTP and set a password.", { product: t(product), role: contactRole })}</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
         <form onSubmit={(event) => void submit(event)} aria-busy={pending} noValidate>
           <Field id="registration-name" label={t("{product} name", { product: t(product) })} required error={fieldError("name")}>

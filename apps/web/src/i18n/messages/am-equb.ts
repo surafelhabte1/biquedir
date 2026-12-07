@@ -90,7 +90,7 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Set up an EQUB to begin managing contributions and members.": "ቁጠባዎችንና አባላትን ማስተዳደር ለመጀመር ዕቁብ ያዘጋጁ።",
   "No EQUB has been established": "ምንም ዕቁብ አልተቋቋመም",
   "No EQUB cycle is available": "የሚገኝ የዕቁብ ዙር የለም",
-  "No active EQUB": "ንቁ ዕቁብ የለም",
+  "No active EQUB": "አክቲቭ ዕቁብ የለም",
   "An EQUB is currently active.": "አሁን በሂደት ላይ ያለ ዕቁብ አለ።",
   "EQUB service unavailable.": "የዕቁብ አገልግሎት አሁን አይገኝም።",
   "Unable to load the EQUB overview.": "የዕቁብ አጠቃላይ መረጃን መጫን አልተቻለም።",
@@ -224,7 +224,7 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Deactivate member": "አባሉን አቦዝን",
   "Remove from EQUB": "ከእቁብ አስወግድ",
   "Member activated.": "አባሉ ነቅቷል።",
-  "Keep member active": "አባሉ ንቁ ሆነው ይቀጥሉ",
+  "Keep member active": "አባሉ አክቲቭ ሆነው ይቀጥሉ",
   "Member leaving?": "አባሉ እየለቀቁ ነው?",
   "Member left. No savings are due back.": "አባሉ ለቀዋል፤ የሚመለስ ቁጠባ የለም።",
   "Tenant role assigned to this member": "ለዚህ አባል የተሰጠ የድርጅት ኃላፊነት",
@@ -340,7 +340,7 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Collect this round’s payment in Collections first.": "መጀመሪያ የዚህን ዙር ክፍያ በ«ቁጠባ መሰብሰቢያ» ይሰብስቡ።",
 
   // Member savings
-  "No active savings": "ንቁ ቁጠባ የለም",
+  "No active savings": "አክቲቭ ቁጠባ የለም",
   "Report a payment": "ክፍያ አሳውቅ",
   "Report payment": "ክፍያ አሳውቅ",
   "How did you pay?": "በምን ከፈሉ?",

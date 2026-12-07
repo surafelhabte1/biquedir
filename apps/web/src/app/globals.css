@@ -151,6 +151,10 @@ h1 {
   background: var(--ui-surface);
   box-shadow: var(--ui-shadow);
 }
+.registration-tabs button:hover:not(:disabled) {
+  color: var(--ui-on-primary);
+  background: var(--ui-primary-hover);
+}
 .registration-login-link {
   margin: 22px 0 0;
   color: var(--ui-muted);

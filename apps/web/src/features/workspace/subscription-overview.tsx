@@ -61,7 +61,8 @@ function periodProgress(startedAt: string, expiresAt: string | null, t: Translat
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
   const now = Date.now();
   const remainingDays = Math.ceil((end - now) / 86_400_000);
-  const percent = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
+  // Keep the serialized CSS width identical during server and client hydration.
+  const percent = Math.round(Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100)) * 10_000) / 10_000;
   const remaining = remainingDays < 0
     ? t(Math.abs(remainingDays) === 1 ? "Expired {count} day ago" : "Expired {count} days ago", { count: Math.abs(remainingDays) })
     : remainingDays === 0 ? t("Expires today") : t(remainingDays === 1 ? "{count} day remaining" : "{count} days remaining", { count: remainingDays });
@@ -100,8 +101,9 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
           </div>
         ) : (
           <div className="platform-subscription-list">
-            {subscriptions.map((item) => (
-              <article className={`platform-subscription-card${item.cycleName ? " platform-subscription-card--equb" : ""}`} key={item.cycleId ?? item.workspaceId}>
+            {subscriptions.map((item) => {
+              const period = item.plan?.expiresAt ? periodProgress(item.plan.startedAt, item.plan.expiresAt, t) : null;
+              return <article className={`platform-subscription-card${item.cycleName ? " platform-subscription-card--equb" : ""}`} key={item.cycleId ?? item.workspaceId}>
                 <header>
                   <div>
                     <h3>{item.cycleName ?? item.workspaceName}</h3>
@@ -182,9 +184,9 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                   </section>}
                   <section className="platform-subscription-period" aria-label={t("Subscription period")}>
                     <div><div><span>{t("Subscription period")}</span><strong>{item.plan.expiresAt ? formatDate(item.plan.expiresAt, t.locale) : t("Cycle end date not set")}</strong></div>
-                      {item.plan.expiresAt && <small>{periodProgress(item.plan.startedAt, item.plan.expiresAt, t)?.remaining}</small>}
+                      {item.plan.expiresAt && <small>{period?.remaining}</small>}
                     </div>
-                    {item.plan.expiresAt && <div className="platform-subscription-meter platform-subscription-period-meter" role="progressbar" aria-label={t("Subscription period elapsed")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(periodProgress(item.plan.startedAt, item.plan.expiresAt)?.percent ?? 0)}><i style={{ width: `${periodProgress(item.plan.startedAt, item.plan.expiresAt)?.percent ?? 0}%` }} /></div>}
+                    {item.plan.expiresAt && <div className="platform-subscription-meter platform-subscription-period-meter" role="progressbar" aria-label={t("Subscription period elapsed")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(period?.percent ?? 0)}><i style={{ width: `${period?.percent ?? 0}%` }} /></div>}
                     <small>Started {formatDate(item.plan.startedAt, t.locale)}{item.plan.expiresAt ? ` · Ends ${formatDate(item.plan.expiresAt, t.locale)}` : ""}</small>
                   </section>
                   {item.plan.includedFeatures.length > 0 && <div className="platform-subscription-features">
@@ -197,8 +199,8 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                     ))}</ul>
                   </div>}
                 </> : <div className="platform-subscription-unassigned"><span>{item.cycleName ? t("No plan assigned to this cycle") : t("No plan assigned to this workspace")}</span></div>}
-              </article>
-            ))}
+              </article>;
+            })}
           </div>
         )}
       </SectionCard>

@@ -2,13 +2,7 @@ export {
   getEqubOverviewSteps,
   subtractMoneyAmounts,
   type EqubOverviewStepKey,
-} from "./overview.ts";
-
-export {
-  getEqubRoundMemberStatus,
-  getEqubRoundMemberTotals,
-  type EqubRoundMemberStatus,
-} from "./collection.ts";
+} from "./overview";
 
 export interface EqubRules {
   contributionAmount: string;
@@ -74,12 +68,7 @@ export interface EqubWorkspace {
   };
   allowedActions?: string[];
 }
-export type EqubPenaltyReason =
-  | "LATE_PAYMENT"
-  | "MISSED_ROUND"
-  | "PARTIAL_PAYMENT"
-  | "ABSENCE"
-  | "OTHER";
+export type EqubPenaltyReason = "LATE_PAYMENT" | "MISSED_ROUND" | "PARTIAL_PAYMENT" | "ABSENCE" | "OTHER";
 export type EqubFeeType = "REGISTRATION" | "ROUND_SALE" | "OTHER";
 export interface EqubFinancialAmountSettings {
   penaltyAmounts: Record<EqubPenaltyReason, string>;
@@ -87,12 +76,7 @@ export interface EqubFinancialAmountSettings {
   customPenaltyAmounts: { id: string; name: string; amount: string }[];
   customFeeAmounts: { id: string; name: string; amount: string }[];
 }
-export interface EqubTemplate {
-  equbTemplateId: string;
-  name: string;
-  versionNo: number;
-  rules: EqubRules;
-}
+export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }
 export interface EqubShareHolder {
   shareHolderId: string;
   /** Only present when the share holder also has a person record. */
@@ -142,16 +126,6 @@ export interface EqubSavingRound {
   currency: string;
   status: string;
 }
-export interface EqubSavingPenaltyPayment {
-  paymentId: string;
-  amount: string;
-  currency: string;
-  paymentMethod: string;
-  paidAt: string;
-  externalReference?: string | null;
-  evidenceFileId?: string | null;
-  status: string;
-}
 export interface EqubSavingPenalty {
   savingPenaltyId: string;
   equbObligationId?: string | null;
@@ -167,7 +141,6 @@ export interface EqubSavingPenalty {
   createdByName?: string | null;
   waivedAt?: string | null;
   waiveReason?: string | null;
-  payments?: EqubSavingPenaltyPayment[];
 }
 /** One cell of the collections matrix: a position's obligation for one round. */
 export interface EqubCollectionCell {
@@ -219,11 +192,7 @@ export interface EqubCollectionCellDetail {
   participationNo: number;
   positions?: string | null;
   /** Everyone holding a share of this position, the holder first. */
-  holders: Array<{
-    personName?: string | null;
-    share: number;
-    isHolder: boolean;
-  }>;
+  holders: Array<{ personName?: string | null; share: number; isHolder: boolean }>;
   roundNo?: number | null;
   dueDate?: string | null;
   expectedAmount: string;
@@ -296,7 +265,7 @@ export interface EqubRoundGroup {
 export interface EqubCollectionRounds {
   rounds: EqubRoundGroup[];
   positionCount: number;
-  maximumPositions?: number;
+  maximumPositions?: number | null;
   savingPerRound: string;
   currency: string;
   roundsGenerated: boolean;
@@ -413,8 +382,6 @@ export interface EqubParticipantPage {
   totalItems: number;
   page: number;
   pageSize: number;
-  /** Current tenant-wide office holders, independent of the paginated participant list. */
-  officerAssignments?: Array<{ roleCode: "CHAIRPERSON" | "SECRETARY" | "COLLECTOR"; personName: string }>;
   /** True from the second-last round on: the Participants page shows the continue checkboxes. */
   selectionWindowOpen?: boolean;
 }
@@ -427,21 +394,9 @@ export interface EqubContributionHistoryItem {
   outstandingAmount: string;
   currency: string;
   status: string;
-  payments: {
-    amount: string;
-    paidAt: string;
-    status: string;
-    method: string;
-  }[];
+  payments: { amount: string; paidAt: string; status: string; method: string }[];
 }
-export interface EqubActivationReadiness {
-  positionCount: number;
-  maximumPositions?: number;
-  participantCount?: number;
-  maximumParticipants?: number;
-  ready: boolean;
-  reasons: string[];
-}
+export interface EqubActivationReadiness { positionCount: number; maximumPositions?: number; participantCount?: number; maximumParticipants?: number; ready: boolean; reasons: string[] }
 export interface EqubCycle {
   equbCycleId: string;
   name: string;
@@ -452,11 +407,7 @@ export interface EqubCycle {
   endsOn?: string;
   /** Current cycle plan's allowed saving frequencies; omitted when unrestricted/unassigned. */
   allowedFrequencies?: string[];
-  planLimits?: {
-    participantLimit: number | null;
-    maximumPoolEtb: number | null;
-    activePositions: number;
-  };
+  planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
   /** True when an active per-round subscription has begun or the first saving round exists. */
   maxPositionsLocked?: boolean;
   snapshot: { versionNo: number; rules: EqubRules };
@@ -465,47 +416,21 @@ export interface EqubCycle {
 }
 
 export interface EqubCycleOverview {
-  cycle: Pick<
-    EqubCycle,
-    | "equbCycleId"
-    | "name"
-    | "lifecycleStatus"
-    | "startsOn"
-    | "endsOn"
-    | "equbTemplateId"
-    | "snapshot"
-  >;
+  cycle: Pick<EqubCycle, "equbCycleId" | "name" | "lifecycleStatus" | "startsOn" | "endsOn" | "equbTemplateId" | "snapshot">;
   participants: { people: number; positions: number };
-  contributions: {
-    expectedAmount: string;
-    collectedAmount: string;
-    outstandingAmount: string;
-    missedCount: number;
-    currency: string;
-  };
-  payouts: {
-    authorizedCount: number;
-    fulfilledCount: number;
-    authorizedAmount: string;
-    fulfilledAmount: string;
-    currency: string;
-  };
+  contributions: { expectedAmount: string; collectedAmount: string; outstandingAmount: string; missedCount: number; currency: string };
+  payouts: { authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string; currency: string };
   /** Counts partition the expected rounds: finished, waiting on assigned signatures, or all other unfinished states. */
-  roundProgress: {
-    total: number;
-    awaitingSignature: number;
-    finished: number;
-    remaining: number;
-  };
+  roundProgress: { total: number; awaitingSignature: number; finished: number; remaining: number };
   expenses: { count: number; amount: string; currency: string };
   income: { count: number; amount: string; currency: string };
   reconciliation: { latestStatus?: string; discrepancyAmount?: string };
 }
 
 /**
- * The close-out checklist for an active cycle. Payouts and member obligations
- * must be settled, then the comparison must be saved. A saved discrepancy can
- * be accepted at close; net income is distributed only after a balanced check.
+ * The close-out checklist for an active cycle. The officer clears one step at a
+ * time; `nextStep` is the single action still open, and `canFinish` turns true
+ * only when every step is done.
  */
 export interface EqubCycleCloseout {
   roundsTotal: number;
@@ -513,10 +438,6 @@ export interface EqubCycleCloseout {
   roundsPaid: number;
   outstandingAmount: string;
   currency: string;
-  /** A saved BALANCED or DISCREPANCY comparison matching current totals. */
-  comparisonChecked: boolean;
-  comparisonDifference: string;
-  reconciliationStatus?: string;
   steps: {
     draw: { done: boolean; remaining: number };
     payout: { done: boolean; remaining: number };
@@ -525,31 +446,22 @@ export interface EqubCycleCloseout {
     reconcile: { done: boolean; discrepancyAmount: string };
     distribute: { done: boolean; netIncome: string };
   };
-  nextStep:
-    | "draw"
-    | "payout"
-    | "contributions"
-    | "returns"
-    | "reconcile"
-    | "distribute"
-    | null;
+  nextStep: "draw" | "payout" | "contributions" | "returns" | "reconcile" | "distribute" | null;
   canFinish: boolean;
 }
 
 /**
  * The reconciliation for a cycle, the final "Reconcile and close" step. It
  * compares the money collected from members against what was actually paid out,
- * and surfaces income and expenses as supporting totals. `BALANCED` means the
- * discrepancy is zero. A recorded discrepancy can be accepted at close after
- * all round payouts and member obligations are settled.
+ * and surfaces income and expenses as supporting totals. Reconciliation is
+ * successful — `BALANCED` — only when `discrepancyAmount` is zero; a successful
+ * reconciliation is required before the cycle can be closed.
  */
 export interface EqubCycleReconciliation {
   cycleStatus: string;
   currency: string;
   /** True once every round is drawn and paid out and all contributions are settled. */
   canReconcile: boolean;
-  /** True when the latest saved comparison still matches the current totals. */
-  comparisonChecked: boolean;
   totals: {
     collectedContributions: string;
     payoutsFulfilled: string;
@@ -592,7 +504,7 @@ export interface EqubCycleReconciliation {
 /** An officer's request for the platform administrator to open the next cycle. */
 export interface EqubCycleRequest {
   equbCycleRequestId: string;
-  status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+  status: "PENDING" | "APPROVED" | "REJECTED";
   predecessorCycleId?: string;
   createdCycleId?: string;
   reviewNote?: string;
@@ -601,22 +513,13 @@ export interface EqubCycleRequest {
 }
 
 // Payout and Spinner Types
-export type PayoutStatus =
-  | "NO_WINNER"
-  | "SELECTED"
-  | "AUTHORIZED"
-  | "FULFILLED"
-  | "REJECTED";
+export type PayoutStatus = "NO_WINNER" | "SELECTED" | "AUTHORIZED" | "FULFILLED" | "REJECTED";
 export type SelectionMethod = "RANDOM_DRAW" | "AGREED_ORDER" | "ROTATION";
 export type PaymentMethod = "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
 
 /** Why a position was held out of a draw; absent when it took part. */
 export type DrawExclusionReason =
-  | "UNPAID"
-  | "ALREADY_WON"
-  | "INACTIVE"
-  | "WANTS_LAST_ROUND"
-  | "PAYOUT_UNFULFILLED"
+  | "UNPAID" | "ALREADY_WON" | "INACTIVE" | "WANTS_LAST_ROUND" | "PAYOUT_UNFULFILLED"
   /** The position has no saving record for the round, so nothing shows it paid. */
   | "NOT_BILLED"
   /** The shares on the position do not add up to one full saving. */
@@ -804,12 +707,7 @@ export interface EqubContributionActivity {
   periods: EqubContributionPeriodItem[];
 }
 
-export type ExpenseApprovalStatus =
-  | "DRAFT"
-  | "PENDING_APPROVAL"
-  | "APPROVED"
-  | "REJECTED"
-  | "VOID";
+export type ExpenseApprovalStatus = "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "VOID";
 
 export interface EqubExpenseItem {
   cycleExpenseId: string;

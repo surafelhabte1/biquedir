@@ -5,5 +5,5 @@
 -- carried_over: marks a participation created by carry-over so the UI can badge it. Removal
 --   until first payment is enforced from payment existence, not this flag.
 ALTER TABLE "equb"."cycle_participation"
-  ADD COLUMN "continue_next_cycle" BOOLEAN NOT NULL DEFAULT false,
-  ADD COLUMN "carried_over" BOOLEAN NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS "continue_next_cycle" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS "carried_over" BOOLEAN NOT NULL DEFAULT false;
