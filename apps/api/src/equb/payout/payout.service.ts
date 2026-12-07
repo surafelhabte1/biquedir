@@ -13,7 +13,7 @@ import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
 import { SIGNATURE_ROLES, assertFullySigned } from "./signatures.service.js";
-import { queueSms } from "../../comms/emit-sms.js";
+import { paymentSmsText, queueSms } from "../../comms/emit-sms.js";
 import { assertEqubCycleWritable } from "../workspace/cycle-access.js";
 
 const ACTIVE_PAYMENT = Prisma.sql`pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')`;
@@ -453,7 +453,7 @@ export class EqubPayoutService {
           sourceEntityId: payoutId,
           eventType: "EQUB_PAYOUT_DISBURSED",
           subject: "EQUB payout",
-          message: `Your EQUB payout of ETB ${amount.toString()} has been disbursed to you.`,
+          message: paymentSmsText("sent", amount.toString(), "ETB"),
           recipients: [{ userId: winner.userId, phone: winner.phone, roleContext: "EQUB_WINNER" }],
           createdByUserId: actor,
         });

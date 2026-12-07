@@ -8,6 +8,20 @@ export interface SmsRecipient {
   roleContext?: string;
 }
 
+/** Fixed plain-text payment wording shared across payment SMS events. */
+export function paymentSmsText(
+  action: "recorded" | "approved" | "sent",
+  amount: string | number,
+  currency = "ETB",
+): string {
+  const label = {
+    recorded: "Payment recorded.",
+    approved: "Payment approved.",
+    sent: "Payout sent.",
+  }[action];
+  return `${label} Amount: ${currency.trim()} ${new Prisma.Decimal(amount).toFixed(2)}.`;
+}
+
 /**
  * Queue one SMS communication event for later delivery by SmsDispatchScheduler.
  *
