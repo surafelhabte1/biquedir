@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, NotFoundException, Param, Patch, Post, Req } from "@nestjs/common";
-import { Prisma, prisma } from "@biquedir/database";
+import { Prisma, prisma, withPlatformUserTransaction } from "@biquedir/database";
 import { PlatformValidation } from "@biquedir/validation";
 import { EDIR_SUBSCRIPTION_FEATURE_CATALOG } from "@biquedir/validation/platform";
 import type { IncomingHttpHeaders } from "node:http";
@@ -87,7 +87,7 @@ export class PlatformSubscriptionPlanController {
     const parsed = PlatformValidation.SubscriptionPlanSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the subscription plan details.");
     const input = parsed.data;
-    return prisma.$transaction(async (tx) => {
+    return withPlatformUserTransaction(actorUserId, async (tx) => {
       const plan = await tx.platformSubscriptionPlan.create({
         data: {
           productCode: input.productCode, name: input.name, description: input.description || null,
@@ -118,7 +118,7 @@ export class PlatformSubscriptionPlanController {
     const parsed = PlatformValidation.SubscriptionPlanSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the subscription plan details.");
     const input = parsed.data;
-    return prisma.$transaction(async (tx) => {
+    return withPlatformUserTransaction(actorUserId, async (tx) => {
       await tx.$queryRaw`SELECT plan_id FROM platform.subscription_plan WHERE plan_id=${planId}::uuid FOR UPDATE`;
       const existing = await tx.platformSubscriptionPlan.findUnique({ where: { planId } });
       if (!existing) throw new NotFoundException("Subscription plan not found.");
@@ -149,7 +149,7 @@ export class PlatformSubscriptionPlanController {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId)) throw new BadRequestException("Invalid plan.");
     const parsed = PlatformValidation.SubscriptionPlanStatusSchema.safeParse(body && typeof body === "object" ? (body as Record<string, unknown>).status : undefined);
     if (!parsed.success) throw new BadRequestException("Plan status must be ACTIVE or ARCHIVED.");
-    return prisma.$transaction(async (tx) => {
+    return withPlatformUserTransaction(actorUserId, async (tx) => {
       await tx.$queryRaw`SELECT plan_id FROM platform.subscription_plan WHERE plan_id=${planId}::uuid FOR UPDATE`;
       const existing = await tx.platformSubscriptionPlan.findUnique({ where: { planId } });
       if (!existing) throw new NotFoundException("Subscription plan not found.");
@@ -168,7 +168,7 @@ export class PlatformSubscriptionPlanController {
   async remove(@Req() request: Request, @Param("planId") planId: string) {
     const actorUserId = await requirePlatformAdmin(request.headers);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(planId)) throw new BadRequestException("Invalid plan.");
-    return prisma.$transaction(async (tx) => {
+    return withPlatformUserTransaction(actorUserId, async (tx) => {
       await tx.$queryRaw`SELECT plan_id FROM platform.subscription_plan WHERE plan_id=${planId}::uuid FOR UPDATE`;
       const existing = await tx.platformSubscriptionPlan.findUnique({ where: { planId } });
       if (!existing) throw new NotFoundException("Subscription plan not found.");

@@ -1678,12 +1678,28 @@ export class EqubWorkspaceService {
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
-          // True from the second-last round on: the Participants page then shows the
-          // "continue to next cycle" checkboxes.
-          selectionWindowOpen: await this.continueSelectionOpen(tx, tenant, cycleId),
+          // The cycle's configured round threshold controls when next-EQUB selection opens.
+          selectionWindowOpen: await this.continueSelectionOpen(tx, tenant, cycleId, cycle.snapshot.rules.memberCarryForwardLeadRounds ?? 2),
         };
       },
     );
+  }
+  nextCycleParticipants(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_READ", workspaceId, async (tx, tenant, _actor, context) => {
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
+      const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
+      const rows = await this.participantPositionRows(
+        tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined,
+        page.search, "ACTIVE", "ALL", page.pageSize, (page.page - 1) * page.pageSize, true,
+      );
+      return {
+        items: rows.map((row) => this.mapParticipantRow(row)),
+        totalItems: rows[0]?.totalCount ?? 0,
+        page: page.page,
+        pageSize: page.pageSize,
+      };
+    });
   }
   private mapParticipantRow(row: ParticipantPositionRow): EqubContracts.EqubParticipation {
     const shareHolders = row.shareHoldersJson
@@ -1728,13 +1744,14 @@ export class EqubWorkspaceService {
     payoutStatus = "ALL",
     limit = 1,
     offset = 0,
+    nextCycleOnly = false,
   ) {
     return tx.$queryRaw<ParticipantPositionRow[]>`
       WITH directory AS (SELECT cp.cycle_participation_id AS "cycleParticipationId",
         cp.user_id AS "userId", cp.participation_no AS "participationNo",
         cp.contribution_fraction::text AS "contributionFraction",
         cp.current_status AS "currentStatus",
-        cp.continue_next_cycle AS "continueNextCycle",
+        bool_or(cp.continue_next_cycle) OVER (PARTITION BY cp.tenant_id, cp.equb_cycle_id, cp.user_id, cp.current_status) AS "continueNextCycle",
         cp.carried_over AS "carriedOver",
         cp.joined_at::text AS "joinedAt",
         CASE WHEN ${canReadPerson}::boolean THEN NULLIF(TRIM(concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)), '') END AS "personName",
@@ -1873,6 +1890,7 @@ export class EqubWorkspaceService {
         count(*) OVER()::int AS "totalCount" FROM member
       WHERE (${status} = 'ALL' OR member."currentStatus" = ${status})
         AND (${payoutStatus} = 'ALL' OR member."payoutStatus" = ${payoutStatus})
+        AND (${nextCycleOnly}::boolean = false OR member."continueNextCycle" = true)
         AND (${search} = '' OR member."cycleParticipationId"::text ILIKE '%' || ${search} || '%'
           OR member."participationNo"::text ILIKE '%' || ${search} || '%'
           OR COALESCE(member.positions, '') ILIKE '%' || ${search} || '%'
@@ -2106,10 +2124,10 @@ export class EqubWorkspaceService {
     });
   }
   /**
-   * Whether the "continue to next cycle" selection is open — true from the due date of the
-   * second-last round onward (the last round when a cycle has only one or two rounds).
+   * Whether next-cycle selection is open: from the configured round's due date onward,
+   * clamping to the first scheduled round when the cycle has fewer rounds than the lead.
    */
-  private async continueSelectionOpen(tx: TenantTransaction, tenant: string, cycleId: string): Promise<boolean> {
+  private async continueSelectionOpen(tx: TenantTransaction, tenant: string, cycleId: string, leadRounds = 2): Promise<boolean> {
     const rounds = await tx.$queryRaw<Array<{ dueSessionNo: number; dueDate: Date | null }>>`
       SELECT DISTINCT due_session_no AS "dueSessionNo", due_date AS "dueDate"
       FROM equb.contribution_schedule_item
@@ -2118,13 +2136,13 @@ export class EqubWorkspaceService {
       ORDER BY due_session_no`;
     if (!rounds.length) return false;
     const total = Math.max(...rounds.map((r) => r.dueSessionNo));
-    const target = Math.max(1, total - 1);
+    const target = Math.max(1, total - Math.max(1, leadRounds) + 1);
     const targetRound = rounds.find((r) => r.dueSessionNo === target);
     if (!targetRound?.dueDate) return false;
     return new Date() >= new Date(targetRound.dueDate);
   }
 
-  /** Officer ticks/unticks a member to be carried into the next cycle. */
+  /** Officer confirms a member's choice to be carried into the next cycle. */
   setContinueNextCycle(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string, input: unknown) {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
@@ -2132,16 +2150,39 @@ export class EqubWorkspaceService {
       if (typeof flag !== "boolean") throw new BadRequestException("Specify whether the member continues (true/false).");
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (cycle.lifecycleStatus !== "ACTIVE") throw new ConflictException("Members can be selected to continue only while the cycle is active.");
-      if (!(await this.continueSelectionOpen(tx, tenant, cycleId)))
-        throw new ConflictException("Member carry-over selection opens on the second-last round.");
+      if (!(await this.continueSelectionOpen(tx, tenant, cycleId, cycle.snapshot.rules.memberCarryForwardLeadRounds ?? 2)))
+        throw new ConflictException("Next EQUB member selection is not open yet.");
       const participant = await tx.equbCycleParticipation.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
-        select: { cycleParticipationId: true },
+        select: { cycleParticipationId: true, userId: true },
       });
       if (!participant) throw new NotFoundException();
-      await tx.equbCycleParticipation.update({ where: { cycleParticipationId: participationId }, data: { continueNextCycle: flag } });
+      const memberPositions = { tenantId: tenant, equbCycleId: cycleId, userId: participant.userId, currentStatus: "ACTIVE" };
+      await tx.$queryRaw`SELECT cycle_participation_id FROM equb.cycle_participation WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid AND user_id=${participant.userId}::uuid AND current_status='ACTIVE' FOR UPDATE`;
+      const [positionCount, selectedCount] = await Promise.all([
+        tx.equbCycleParticipation.count({ where: memberPositions }),
+        tx.equbCycleParticipation.count({ where: { ...memberPositions, continueNextCycle: true } }),
+      ]);
+      if ((flag && positionCount === selectedCount) || (!flag && selectedCount === 0))
+        return { cycleParticipationId: participationId, continueNextCycle: flag, changed: false };
+      await tx.equbCycleParticipation.updateMany({ where: memberPositions, data: { continueNextCycle: flag } });
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_CONTINUE_SET", { cycleId, continueNextCycle: flag });
-      return { cycleParticipationId: participationId, continueNextCycle: flag };
+      const member = await tx.platformUserAccount.findUnique({ where: { userId: participant.userId }, select: { givenName: true, fatherName: true, grandfatherName: true, phone: true, accountStatus: true } });
+      const memberName = member ? [member.givenName, member.fatherName, member.grandfatherName].filter(Boolean).join(" ") : "Member";
+      const eventType = flag ? "EQUB_NEXT_CYCLE_MEMBER_ADDED" : "EQUB_NEXT_CYCLE_MEMBER_REMOVED";
+      const payload = { cycleId, cycleName: cycle.name, memberName };
+      await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType, userIds: [participant.userId], payload });
+      await queueSms(tx, {
+        tenantId: tenant, sourceDomain: "EQUB", sourceEntityType: "EQUB_CYCLE_PARTICIPATION", sourceEntityId: participationId,
+        eventType, templateCode: eventType,
+        subject: flag ? "Added to next EQUB registration" : "Removed from next EQUB registration",
+        message: flag
+          ? `You have been added to the registration list for the next EQUB after ${cycle.name}.`
+          : `You have been removed from the registration list for the next EQUB after ${cycle.name}.`,
+        recipients: member?.accountStatus === "ACTIVE" && member.phone ? [{ userId: participant.userId, phone: member.phone, roleContext: "EQUB_PARTICIPANT" }] : [],
+        templateVariables: { memberName, cycleName: cycle.name }, createdByUserId: actor,
+      });
+      return { cycleParticipationId: participationId, continueNextCycle: flag, changed: true };
     });
   }
 
@@ -5101,6 +5142,7 @@ export class EqubWorkspaceService {
         if (freq === "CUSTOM") { const days = typeof p.frequencyIntervalDays === "number" ? p.frequencyIntervalDays : cyc.snapshot.rules.frequencyIntervalDays; if (days) rules.frequencyIntervalDays = days; }
         else delete rules.frequencyIntervalDays;
         if (typeof p.memberCapacity === "number") rules.memberCapacity = p.memberCapacity;
+        if (typeof p.memberCarryForwardLeadRounds === "number") rules.memberCarryForwardLeadRounds = p.memberCarryForwardLeadRounds;
         if (typeof p.hospitalityContribution === "string") rules.hospitalityContribution = p.hospitalityContribution;
         if (typeof p.meetingDay === "string") rules.meetingDay = p.meetingDay;
         if (typeof p.meetingTime === "string") rules.meetingTime = p.meetingTime;

@@ -209,6 +209,25 @@ for (const item of NOTIFICATION_TEMPLATE_DEFAULTS) {
   if (completeCopy) item.translations = completeCopy;
 }
 
+NOTIFICATION_TEMPLATE_DEFAULTS.push(
+  {
+    templateCode: "EQUB_NEXT_CYCLE_MEMBER_ADDED", name: "EQUB member added to next EQUB registration", category: "EQUB", channels: ["SMS", "IN_APP"],
+    variables: ["memberName", "cycleName"], exampleValues: { memberName: "Abebe Kebede", cycleName: "December 2026" },
+    translations: text(
+      { smsBody: "You have been added to the registration list for the next EQUB after {{cycleName}}.", inAppTitle: "Added to next EQUB registration", inAppBody: "You have been added to the registration list for the next EQUB after {{cycleName}}." },
+      { smsBody: "ከ{{cycleName}} በኋላ በሚጀምረው ቀጣይ እቁብ እንዲሳተፉ ተመርጠዋል።", inAppTitle: "ለቀጣይ እቁብ ተመርጠዋል", inAppBody: "ከ{{cycleName}} በኋላ በሚጀምረው ቀጣይ እቁብ እንዲሳተፉ ተመርጠዋል።" },
+    ),
+  },
+  {
+    templateCode: "EQUB_NEXT_CYCLE_MEMBER_REMOVED", name: "EQUB member removed from next EQUB registration", category: "EQUB", channels: ["SMS", "IN_APP"],
+    variables: ["memberName", "cycleName"], exampleValues: { memberName: "Abebe Kebede", cycleName: "December 2026" },
+    translations: text(
+      { smsBody: "You have been removed from the registration list for the next EQUB after {{cycleName}}.", inAppTitle: "Next EQUB registration updated", inAppBody: "You have been removed from the registration list for the next EQUB after {{cycleName}}." },
+      { smsBody: "ከ{{cycleName}} በኋላ በሚጀምረው ቀጣይ እቁብ ለመሳተፍ ከተመረጡት ውስጥ ተሰርዘዋል።", inAppTitle: "የቀጣይ እቁብ ምርጫ ተቀይሯል", inAppBody: "ከ{{cycleName}} በኋላ በሚጀምረው ቀጣይ እቁብ ለመሳተፍ ከተመረጡት ውስጥ ተሰርዘዋል።" },
+    ),
+  },
+);
+
 // Keep the admin catalog aligned with every event currently rendered in the
 // notification bell. Codes are also the runtime assignment key used by SMS
 // and in-app delivery, so an administrator-created template must target one

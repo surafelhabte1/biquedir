@@ -14,6 +14,8 @@ export interface EqubRules {
   /** Maximum participation-position capacity, not distinct Person count. */
   memberCapacity?: number;
   allowMultiplePositions?: boolean;
+  /** How many scheduled rounds before the end to open next-EQUB member selection. Defaults to 2 (second-last round). */
+  memberCarryForwardLeadRounds?: number;
   /** Officer roles this EQUB uses; unselected roles are hidden from assignment and signatures. */
   officerRoles?: ("CHAIRPERSON" | "SECRETARY" | "COLLECTOR")[];
   sessionSchedule?: string;
@@ -53,6 +55,7 @@ export interface EqubWorkspace {
     frequencyIntervalDays?: number;
     hospitalityContribution?: string;
     memberCapacity?: number;
+    memberCarryForwardLeadRounds?: number;
     officerRoles?: ("CHAIRPERSON" | "SECRETARY" | "COLLECTOR")[];
     venue?: string;
     sessionSchedule?: string;
@@ -108,7 +111,7 @@ export interface EqubParticipation {
   currency?: string;
   payoutStatus?: string;
   shareHolders?: EqubShareHolder[];
-  /** Ticked to continue into the next cycle (shown from the second-last round). */
+  /** Selected to continue into the next cycle. */
   continueNextCycle?: boolean;
   /** This participation was carried over from the previous cycle. */
   carriedOver?: boolean;
@@ -387,7 +390,7 @@ export interface EqubParticipantPage {
   totalItems: number;
   page: number;
   pageSize: number;
-  /** True from the second-last round on: the Participants page shows the continue checkboxes. */
+  /** True after the configured next-EQUB member selection opening round. */
   selectionWindowOpen?: boolean;
 }
 export interface EqubContributionHistoryItem {
