@@ -1,26 +1,19 @@
-import { Controller, ForbiddenException, Get, Header, UnauthorizedException, Req } from "@nestjs/common";
-import { auth, authorizeSelectedPlatformContext, Permissions } from "@biquedir/auth";
-import { prisma } from "@biquedir/database";
-import { fromNodeHeaders } from "better-auth/node";
+import { Controller, Get, Header, Req } from "@nestjs/common";
+import { withPlatformUserDiscoveryTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
+import { requirePlatformAdmin } from "../platform-admin.js";
 
 @Controller("api/platform/admin-audit")
 export class AdminAuditController {
   @Get()
   @Header("Cache-Control", "no-store")
   async list(@Req() request: { headers: IncomingHttpHeaders }) {
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
-    if (!session?.user?.id) throw new UnauthorizedException();
-    try {
-      await authorizeSelectedPlatformContext(session.user.id);
-    } catch (error) {
-      if (error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
-      throw error;
-    }
-    const events = await prisma.auditAuditEvent.findMany({
+    const platformUserId = await requirePlatformAdmin(request.headers);
+    const events = await withPlatformUserDiscoveryTransaction(platformUserId, (tx) => tx.auditAuditEvent.findMany({
       where: {
         OR: [
           { domain: "PLATFORM" },
+          { contextJson: { path: ["source"], string_contains: "platform-admin" } },
           { contextJson: { path: ["performedByRole"], string_contains: "Platform" } },
         ],
       },
@@ -36,7 +29,7 @@ export class AdminAuditController {
         actorUserRef: { select: { authUser: { select: { name: true, email: true } }, loginIdentifier: true } },
         tenantRef: { select: { name: true } },
       },
-    });
+    }));
     return events.map((event) => {
       const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
         ? event.contextJson as Record<string, unknown>

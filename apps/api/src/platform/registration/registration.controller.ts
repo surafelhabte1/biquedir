@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, Body, Controller, Header, Post } from "@nestjs/common";
 import { PlatformValidation, SharedValidation } from "@biquedir/validation";
 import { prisma } from "@biquedir/database";
@@ -40,14 +41,28 @@ export class RegistrationController {
     }
 
     const request = parsed.data;
-    const created = await prisma.platformRegistrationRequest.create({
-      data: {
-        productCode: request.product,
-        workspaceName: request.name,
-        description: request.description || null,
-        administratorPhone: request.phone,
-      },
-      select: { registrationRequestId: true },
+    const created = await prisma.$transaction(async (tx) => {
+      // This is the only actorless platform-audit event. Explicitly clear every
+      // user/tenant scope so a pooled connection cannot inherit another scope.
+      await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true), set_config('app.platform_user_id', '', true), set_config('app.auth_user_id', '', true)`;
+      const registration = await tx.platformRegistrationRequest.create({
+        data: {
+          productCode: request.product,
+          workspaceName: request.name,
+          description: request.description || null,
+          administratorPhone: request.phone,
+        },
+        select: { registrationRequestId: true },
+      });
+      await tx.auditAuditEvent.create({ data: {
+        domain: "PLATFORM",
+        resourceType: "REGISTRATION_REQUEST",
+        resourceId: registration.registrationRequestId,
+        action: "REGISTRATION_REQUEST_SUBMITTED",
+        correlationId: randomUUID(),
+        contextJson: { source: "public-registration", product: request.product, organizationName: request.name },
+      } });
+      return registration;
     });
     await notifyPlatformAdmins({
       eventType: "PLATFORM_REGISTRATION_SUBMITTED", product: request.product,

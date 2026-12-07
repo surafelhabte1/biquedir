@@ -119,6 +119,12 @@ function describe(item: Notification, t: Translate, tenantId: string) {
     if (text(p.cycleId)) query.set("cycle", text(p.cycleId));
     return `/workspace/${encodeURIComponent(tenantId)}/equb/${view}${query.size ? `?${query}` : ""}`;
   };
+  const equbMembers = () => {
+    const query = new URLSearchParams();
+    if (item.workspaceId) query.set("equb", item.workspaceId);
+    if (text(p.cycleId)) query.set("cycle", text(p.cycleId));
+    return `/workspace/${encodeURIComponent(tenantId)}/equb/participants${query.size ? `?${query}` : ""}`;
+  };
   const roundList = (value: unknown) => Array.isArray(value) ? value.filter((round) => typeof round === "number" || typeof round === "string").join(", ") : "";
   switch (item.eventType) {
     case "EDIR_PLAN_UPDATED":
@@ -132,6 +138,10 @@ function describe(item: Notification, t: Translate, tenantId: string) {
       };
     case "EQUB_CYCLE_REQUEST_APPROVED":
       return { tone: "green", title: t("New cycle approved"), body: t("Your request was approved. {cycle} is ready to set up.", { cycle: text(p.cycleName) }), href: equb("savings").replace("/savings", "/configuration") };
+    case "EQUB_NEXT_CYCLE_MEMBER_ADDED":
+      return { tone: "green", title: t("Added to next EQUB registration"), body: t("You have been added to the registration list for the next EQUB after {cycle}.", { cycle: text(p.cycleName) }), href: equbMembers() };
+    case "EQUB_NEXT_CYCLE_MEMBER_REMOVED":
+      return { tone: "blue", title: t("Next EQUB registration updated"), body: t("You have been removed from the registration list for the next EQUB after {cycle}.", { cycle: text(p.cycleName) }), href: equbMembers() };
     case "EQUB_CYCLE_REQUEST_REJECTED":
       return {
         tone: "red",

@@ -16,10 +16,11 @@ export {
   withTenantTransaction,
   withAuthUserTransaction,
   withPlatformUserDiscoveryTransaction,
+  withPlatformUserTransaction,
   type TenantTransaction,
 } from "./transactions/index.ts";
 
-export { setPlatformUserDiscoveryContext } from "./platform-user-context/index.ts";
+export { setPlatformUserContext, setPlatformUserDiscoveryContext } from "./platform-user-context/index.ts";
 
 export {
   Prisma,

@@ -178,6 +178,17 @@ export class EqubWorkspaceController {
   ) {
     return this.service.participants(fromNodeHeaders(r.headers), t, w, c, q);
   }
+  @Get(":workspaceId/cycles/:cycleId/participants/next-cycle")
+  @Header("Cache-Control", "no-store")
+  nextCycleParticipants(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Query() q: unknown,
+  ) {
+    return this.service.nextCycleParticipants(fromNodeHeaders(r.headers), t, w, c, q);
+  }
   @Get(":workspaceId/cycles/:cycleId/participants/:participationId")
   @Header("Cache-Control", "no-store")
   participant(

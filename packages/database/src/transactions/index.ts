@@ -1,7 +1,7 @@
 ﻿import type { Prisma } from "../../generated/client/client.ts";
 import { prisma } from "../client/index.ts";
 import { setTenantContext } from "../tenant-context/index.ts";
-import { setPlatformUserDiscoveryContext } from "../platform-user-context/index.ts";
+import { setPlatformUserContext } from "../platform-user-context/index.ts";
 
 export type TenantTransaction = Prisma.TransactionClient;
 
@@ -35,7 +35,18 @@ export async function withPlatformUserDiscoveryTransaction<T>(
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SET TRANSACTION READ ONLY`;
-    await setPlatformUserDiscoveryContext(tx, platformUserId);
+    await setPlatformUserContext(tx, platformUserId);
+    return work(tx);
+  });
+}
+
+/** Write transaction for authorized platform-admin operations. */
+export async function withPlatformUserTransaction<T>(
+  platformUserId: string,
+  work: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await setPlatformUserContext(tx, platformUserId);
     return work(tx);
   });
 }

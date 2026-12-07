@@ -20,6 +20,7 @@ export async function seedWorkspaceFirstCycle(tx: Tx, tenantId: string, workspac
     frequencyCode: defaultFrequencyCode ?? freq ?? "MONTHLY",
     ...(freq === "CUSTOM" && intervalDays ? { frequencyIntervalDays: intervalDays } : {}),
     ...(typeof p.memberCapacity === "number" ? { memberCapacity: p.memberCapacity } : {}),
+    memberCarryForwardLeadRounds: typeof p.memberCarryForwardLeadRounds === "number" ? p.memberCarryForwardLeadRounds : 2,
     ...(typeof p.hospitalityContribution === "string" ? { hospitalityContribution: p.hospitalityContribution } : {}),
     ...(typeof p.meetingDay === "string" ? { meetingDay: p.meetingDay } : {}),
     ...(typeof p.meetingTime === "string" ? { meetingTime: p.meetingTime } : {}),

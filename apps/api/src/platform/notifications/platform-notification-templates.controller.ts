@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, Body, Controller, Delete, Get, Header, NotFoundException, Param, Patch, Post, Req } from "@nestjs/common";
-import { Prisma, prisma } from "@biquedir/database";
+import { Prisma, prisma, withPlatformUserTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { requirePlatformAdmin } from "../platform-admin.js";
 import { NOTIFICATION_TEMPLATE_DEFAULTS, readTemplateContent, templateVariables, type TemplateText } from "./notification-template.catalog.js";
@@ -40,9 +41,8 @@ export class PlatformNotificationTemplatesController {
   @Get()
   @Header("Cache-Control", "no-store")
   async list(@Req() request: Request) {
-    await requirePlatformAdmin(request.headers);
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
+    const actorUserId = await requirePlatformAdmin(request.headers);
+    const rows = await withPlatformUserTransaction(actorUserId, async (tx) => {
       await tx.platformNotificationTemplate.createMany({
         data: NOTIFICATION_TEMPLATE_DEFAULTS.map((item) => ({
           templateCode: item.templateCode, name: item.name, category: item.category,
@@ -80,8 +80,8 @@ export class PlatformNotificationTemplatesController {
           },
         });
       }
+      return tx.platformNotificationTemplate.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { name: "asc" }] });
     });
-    const rows = await prisma.platformNotificationTemplate.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { name: "asc" }] });
     return rows.map(snapshot);
   }
 
@@ -106,8 +106,7 @@ export class PlatformNotificationTemplatesController {
     const exampleValues = rawExamples as Record<string, unknown>;
     if (variables.some((key) => typeof exampleValues[key] !== "string" || !String(exampleValues[key]).trim())) throw new BadRequestException("Provide an example value for each variable.");
     const content = parseContent(input.content, variables);
-    return prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
+    return withPlatformUserTransaction(actorUserId, async (tx) => {
       const data = {
         templateCode, name, category,
         channels: ["SMS", "IN_APP"],
@@ -124,9 +123,21 @@ export class PlatformNotificationTemplatesController {
           throw new BadRequestException("A template already uses this event code.");
         }
         const row = await tx.platformNotificationTemplate.update({ where: { templateId: inactive.templateId }, data });
+        await tx.auditAuditEvent.create({ data: {
+          actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
+          resourceType: "PLATFORM_NOTIFICATION_TEMPLATE", resourceId: row.templateId,
+          action: "PLATFORM_NOTIFICATION_TEMPLATE_RESTORED", correlationId: randomUUID(),
+          contextJson: { templateCode: row.templateCode, name: row.name, restored: true },
+        } });
         return snapshot(row);
       }
       const row = await tx.platformNotificationTemplate.create({ data: { ...data, isSystem: false } });
+      await tx.auditAuditEvent.create({ data: {
+        actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
+        resourceType: "PLATFORM_NOTIFICATION_TEMPLATE", resourceId: row.templateId,
+        action: "PLATFORM_NOTIFICATION_TEMPLATE_CREATED", correlationId: randomUUID(),
+        contextJson: { templateCode: row.templateCode, name: row.name, category: row.category, channels: row.channels, variables: row.variables, content },
+      } });
       return snapshot(row);
     }).catch((error: unknown) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new BadRequestException("A template already uses this event code.");
@@ -137,15 +148,20 @@ export class PlatformNotificationTemplatesController {
   @Delete(":templateCode")
   @Header("Cache-Control", "no-store")
   async remove(@Req() request: Request, @Param("templateCode") templateCode: string) {
-    await requirePlatformAdmin(request.headers);
+    const actorUserId = await requirePlatformAdmin(request.headers);
     const existing = await prisma.platformNotificationTemplate.findUnique({ where: { templateCode } });
     if (!existing) throw new NotFoundException("Notification template not found.");
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
-      await tx.platformNotificationTemplate.update({
+    await withPlatformUserTransaction(actorUserId, async (tx) => {
+      const updated = await tx.platformNotificationTemplate.update({
         where: { templateId: existing.templateId },
         data: { isActive: false, updatedAt: new Date() },
       });
+      await tx.auditAuditEvent.create({ data: {
+        actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
+        resourceType: "PLATFORM_NOTIFICATION_TEMPLATE", resourceId: updated.templateId,
+        action: "PLATFORM_NOTIFICATION_TEMPLATE_DEACTIVATED", correlationId: randomUUID(),
+        contextJson: { templateCode: updated.templateCode, name: updated.name, deactivated: true },
+      } });
     });
     return { deleted: true, templateCode };
   }
@@ -160,15 +176,20 @@ export class PlatformNotificationTemplatesController {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new BadRequestException("Invalid template update.");
     const input = body as Record<string, unknown>;
     const content = parseContent(input.content, variables);
-    return prisma.$transaction(async (tx) => {
-      // This is a global platform catalog row. Keep the transaction out of any
-      // tenant scope; audit.audit_event is tenant-scoped and cannot accept a
-      // tenantless event under its RLS policy.
-      await tx.$executeRaw`SELECT set_config('app.tenant_id', '', true)`;
+    return withPlatformUserTransaction(actorUserId, async (tx) => {
+      // This is a global platform catalog row, so record a tenantless platform
+      // audit event in the same transaction.
       const updated = await tx.platformNotificationTemplate.update({
         where: { templateId: existing.templateId },
         data: { translations: content as Prisma.InputJsonValue, updatedByUserId: actorUserId, updatedAt: new Date() },
       });
+      const previousContent = readTemplateContent(existing.translations);
+      await tx.auditAuditEvent.create({ data: {
+        actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
+        resourceType: "PLATFORM_NOTIFICATION_TEMPLATE", resourceId: updated.templateId,
+        action: "PLATFORM_NOTIFICATION_TEMPLATE_UPDATED", correlationId: randomUUID(),
+        contextJson: { templateCode: updated.templateCode, name: updated.name, before: previousContent, after: content },
+      } });
       return snapshot(updated);
     });
   }
