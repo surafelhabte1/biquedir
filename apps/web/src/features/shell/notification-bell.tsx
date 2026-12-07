@@ -550,7 +550,18 @@ export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "pla
             : !items.length ? <p className="notification-empty">{t("You have no notifications yet.")}</p>
             : <ul className="notification-list">
               {items.map((item) => {
-                const view = scope === "platform" ? describePlatform(item, t) : describe(item, t, tenantId!);
+                const described = scope === "platform" ? describePlatform(item, t) : describe(item, t, tenantId!);
+                const translatedPayload = item.payload?._templateText;
+                const templateText = translatedPayload && typeof translatedPayload === "object"
+                  ? translatedPayload as Record<string, unknown>
+                  : null;
+                const customText = templateText && typeof templateText.title === "string" && typeof templateText.body === "string"
+                  ? templateText
+                  : templateText?.[locale];
+                const custom = customText && typeof customText === "object" ? customText as Record<string, unknown> : null;
+                const view = custom && typeof custom.title === "string" && typeof custom.body === "string"
+                  ? { ...described, title: custom.title, body: custom.body }
+                  : described;
                 return <li key={item.notificationId} className={item.readAt ? "is-read" : "is-unread"}>
                   <a href={view.href} onClick={() => { void markRead(item); setOpen(false); }}>
                     <span className={`notification-dot notification-dot--${view.tone}`} aria-hidden="true" />

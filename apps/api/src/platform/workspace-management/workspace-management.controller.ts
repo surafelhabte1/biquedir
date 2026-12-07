@@ -28,6 +28,7 @@ import { assertEqubCycleFrequency, assertEqubCyclePoolAmount, assertEqubPlanPosi
 import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds } from "../notifications/in-app.js";
+import { queueSms } from "../../comms/emit-sms.js";
 
 type Request = { headers: IncomingHttpHeaders };
 type Product = "EDIR" | "EQUB";
@@ -737,6 +738,27 @@ export class PlatformWorkspaceManagementController {
           contextJson: { subscriptionId, installmentNo: installment.installmentNo, amountEtb: installment.amountEtb.toFixed(2), paymentReference: installment.paymentReference, paymentMethod: installment.paymentMethod, reviewNote: reviewNote || null },
         },
       });
+      if (decision === "APPROVE" && installment.submittedByUserId) {
+        const submitter = await tx.platformUserAccount.findFirst({
+          where: { userId: installment.submittedByUserId, accountStatus: "ACTIVE", phone: { not: null } },
+          select: { userId: true, phone: true },
+        });
+        if (submitter?.phone) {
+          await queueSms(tx, {
+            tenantId: existing.tenantId,
+            sourceDomain: "EQUB",
+            sourceEntityType: "EQUB_SUBSCRIPTION_INSTALLMENT",
+            sourceEntityId: installmentId,
+            eventType: "EQUB_SUBSCRIPTION_INSTALLMENT_APPROVED",
+            subject: "EQUB subscription payment approved",
+            message: `Subscription payment approved for Round ${installment.installmentNo}. Amount: ETB ${installment.amountEtb.toFixed(2)}.`,
+            recipients: [{ userId: submitter.userId, phone: submitter.phone, roleContext: "EQUB_OFFICER" }],
+            createdByUserId: actorUserId,
+            extraPayload: { subscriptionId, installmentNo: installment.installmentNo, amount: installment.amountEtb.toFixed(2), currency: "ETB" },
+            templateVariables: { installmentNo: installment.installmentNo, amount: installment.amountEtb.toFixed(2), currency: "ETB", cycleName: existing.subscriptionRef.equbCycleRef?.name ?? "EQUB" },
+          });
+        }
+      }
       const cycle = existing.subscriptionRef.equbCycleRef;
       const cycleId = existing.subscriptionRef.equbCycleId;
       if (cycle && cycleId) {

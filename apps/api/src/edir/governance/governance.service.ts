@@ -14,6 +14,7 @@ import {
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
+import { renderSmsTemplate } from "../../comms/emit-sms.js";
 
 function dateText(value: Date | null) {
   return value?.toISOString().slice(0, 10) ?? null;
@@ -263,6 +264,8 @@ export class EdirGovernanceService {
             timeStyle: "short",
             timeZone: "Africa/Addis_Ababa",
           }).format(meeting.scheduledAt!);
+          const fallbackMessage = `EDIR meeting "${meeting.title}" is scheduled for ${whenLabel}${meeting.location ? ` at ${meeting.location}` : ""}.`;
+          const message = await renderSmsTemplate(tx, "EDIR_MEETING_SCHEDULED", fallbackMessage, { title: meeting.title, scheduledDate: whenLabel });
           const event = await tx.commsCommunicationEvent.create({
             data: {
               tenantId,
@@ -272,7 +275,7 @@ export class EdirGovernanceService {
               eventType: "EDIR_MEETING_SCHEDULED",
               subject: `EDIR meeting: ${meeting.title}`,
               contentPayload: {
-                message: `EDIR meeting "${meeting.title}" is scheduled for ${whenLabel}${meeting.location ? ` at ${meeting.location}` : ""}.`,
+                message,
                 title: meeting.title,
                 meetingType: meeting.meetingType,
                 scheduledAt: meeting.scheduledAt!.toISOString(),

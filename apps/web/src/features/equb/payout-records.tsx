@@ -54,7 +54,13 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
   }
 
   function rowStatus(row: PayoutRow) {
-    if (row.finished) return "FINISHED";
+    if (row.finished) {
+      const newlyPayable = Math.min(
+        Number(row.collectedAmount) - Number(row.paidAmount),
+        Number(row.outstandingAmount),
+      );
+      return newlyPayable > 0 ? "TOP_UP_DUE" : "FINISHED";
+    }
     if (Number(row.paidAmount) > 0) return "PART_PAID";
     if (row.signedCount >= 4) return "READY_TO_PAY";
     return "AWAITING_SIGNATURES";
@@ -114,6 +120,7 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
                 value: statusFilter,
                 onChange: setStatusFilter,
                 options: [
+                  { value: "TOP_UP_DUE", label: t("Additional payment due") },
                   { value: "FINISHED", label: t("Finished") },
                   { value: "PART_PAID", label: t("Part paid") },
                   { value: "READY_TO_PAY", label: t("Ready to pay") },
@@ -332,8 +339,12 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
 
   const fullySigned = !!detail && detail.signatures.length > 0 && detail.signatures.every((s: PayoutSignatureSlot) => s.signed);
   const available = detail
-    ? Math.max(0, Number(detail.collectedAmount) - Number(detail.paidAmount))
+    ? Math.max(0, Math.min(
+        Number(detail.collectedAmount) - Number(detail.paidAmount),
+        Number(detail.outstandingAmount),
+      ))
     : 0;
+  const canPay = !!detail && (!detail.finished || available > 0);
 
   return <Dialog
     title={detail ? `Round ${detail.period} payout` : t("Payout")}
@@ -478,7 +489,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
 
       {(detail.decision !== "DRAWN" || action === "keep" || detail.signatures.some((s: PayoutSignatureSlot) => s.signed) || Number(detail.paidAmount) > 0 || detail.finished) && (
       <>
-      {action === "none" && !detail.finished && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>
+      {action === "none" && canPay && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>
         <Button
           type="button" variant="primary"
           disabled={pending || !fullySigned || available <= 0}
@@ -490,7 +501,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
           <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirmFinish(true)}>{t("Finish")}</Button>
         )}
       </div>}
-      {action === "keep" && !detail.finished && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>
+      {action === "keep" && canPay && <div className="ui-actions" style={{ flexWrap: "wrap", gap: "0.5rem", marginTop: "1.5rem" }}>
         <Button
           type="button" variant="primary"
           disabled={pending || !fullySigned || available <= 0}

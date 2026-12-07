@@ -11,6 +11,7 @@ import { PersonJsonMiddleware } from "./platform/person/person-json.middleware.j
 import { EdirController } from "./edir/workspace/edir.controller.js";
 import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.js";
 import { EqubSavingsController } from "./equb/savings/savings.controller.js";
+import { EqubContributionReminderScheduler } from "./equb/savings/contribution-reminder.scheduler.js";
 import { PlatformFilesController } from "./platform/files/files.controller.js";
 import { EqubPayoutSignatureController } from "./equb/payout/signatures.controller.js";
 import { EqubPayoutController } from "./equb/payout/payout.controller.js";
@@ -20,6 +21,7 @@ import { PlatformWorkspaceManagementController } from "./platform/workspace-mana
 import { PlatformOverviewController } from "./platform/platform-overview.controller.js";
 import { NotificationsController } from "./platform/notifications/notifications.controller.js";
 import { PlatformNotificationsController } from "./platform/notifications/platform-notifications.controller.js";
+import { PlatformNotificationTemplatesController } from "./platform/notifications/platform-notification-templates.controller.js";
 import { PlatformSubscriptionPlanController } from "./platform/subscription-plans/subscription-plan.controller.js";
 import { TenantSettingsController } from "./platform/tenant-settings/tenant-settings.controller.js";
 import { RegistrationController } from "./platform/registration/registration.controller.js";
@@ -49,6 +51,7 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     PlatformOverviewController,
     NotificationsController,
     PlatformNotificationsController,
+    PlatformNotificationTemplatesController,
     PlatformSubscriptionPlanController,
     TenantSettingsController,
     RegistrationController,
@@ -57,7 +60,7 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     AdminAuditController,
     BylawController,
   ],
-  providers: [EdirContributionScheduler, SmsDispatchScheduler, SubscriptionLapseScheduler],
+  providers: [EdirContributionScheduler, EqubContributionReminderScheduler, SmsDispatchScheduler, SubscriptionLapseScheduler],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
