@@ -4,7 +4,6 @@ type UtilValue = {
   activeItemsTab: any;
   appName?: string;
   appVersion?: string;
-  theme?: "Dark" | "Light";
   [key: string]: any;
 };
 
@@ -22,7 +21,6 @@ export const useUtilStore = create<UtilState>((set, get) => ({
     activeItemsTab: 0,
     appName: "Biquedir",
     appVersion: "BIQ v2.1",
-    theme: "Light",
   },
 
   set: (name, value) =>
@@ -49,7 +47,6 @@ export const useUtilStore = create<UtilState>((set, get) => ({
         activeItemsTab: undefined,
         appName: undefined,
         appVersion: undefined,
-        theme: "Light",
       },
     }),
 }));

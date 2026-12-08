@@ -20,6 +20,7 @@ import { RegistrationSettingsDetails } from "./dashboard/registration-settings-d
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
 import { ProfileSection } from "@/src/components/common/profile-section";
 import { SignOutSection } from "@/src/components/common/sign-out-section";
+import { ThemeSwitcher } from "@/src/components/common/theme-switcher";
 import { useTranslation } from "react-i18next";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
@@ -142,6 +143,7 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
         </View>
         <LanguageSwitcher />
       </View>
+      <ThemeSwitcher />
       {menuItems.map(({ title, description, icon: Icon, onPress }) => (
         <TouchableOpacity
           key={title}

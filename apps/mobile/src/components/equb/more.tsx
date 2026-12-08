@@ -19,6 +19,7 @@ import { useTheme } from "react-native-paper";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
 import { ProfileSection } from "@/src/components/common/profile-section";
 import { SignOutSection } from "@/src/components/common/sign-out-section";
+import { ThemeSwitcher } from "@/src/components/common/theme-switcher";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
@@ -109,6 +110,7 @@ export function More() {
         </View>
         <LanguageSwitcher />
       </View>
+      <ThemeSwitcher />
       {items.map(({ title, description, icon: Icon, path }) => (
         <TouchableOpacity
           key={title}

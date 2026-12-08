@@ -360,6 +360,12 @@
       "title": "Language",
       "current": "Choose the language used throughout the app."
     },
+    "theme": {
+      "title": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "applying": "Applying theme..."
+    },
     "members": {
       "title": "Members",
       "description": "Browse and manage your organization's members."

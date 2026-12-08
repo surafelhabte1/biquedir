@@ -80,7 +80,7 @@ export const Index = ({
       <Avatar.Text
         size={avatarSize}
         label={title ? initials(title) : ""}
-        color="#FFFFFF"
+        color={colors.onPrimary}
         style={[
           {
             borderRadius: 16,

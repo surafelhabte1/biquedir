@@ -166,21 +166,16 @@ const FlatList = <T,>({
     const element = renderItem(info);
     const isOdd = info.index % 2 === 1;
     const rowStyle = {
-      backgroundColor: isOdd ? colors.primary : "white",
-      color: isOdd ? "white" : "black",
+      backgroundColor: isOdd ? colors.primary : colors.surface,
+      color: isOdd ? colors.onPrimary : colors.onSurface,
     };
 
     if (React.isValidElement(element)) {
       const elementAny = element as React.ReactElement<any>;
       const mergedStyle = [elementAny.props?.style, rowStyle].filter(Boolean);
-      const mergedClassName =
-        typeof elementAny.props?.className === "string"
-          ? `${elementAny.props.className} ${isOdd ? "text-white" : "text-black"}`
-          : elementAny.props?.className;
 
       return React.cloneElement(elementAny, {
         style: mergedStyle,
-        className: mergedClassName,
       });
     }
 

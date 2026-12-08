@@ -172,7 +172,7 @@ export function SpinWheel({
               height: hubSize,
               borderRadius: hubSize / 2,
               borderColor: colors.primary,
-              backgroundColor: "#ffffff",
+              backgroundColor: colors.surface,
             },
           ]}
         >
@@ -192,14 +192,19 @@ export function SpinWheel({
             </Text>
           ) : (
             <>
-              <Text disableTranslation style={styles.hubCaption}>
+              <Text
+                disableTranslation
+                style={[styles.hubCaption, { color: colors.onSurfaceVariant }]}
+              >
                 {translateKey(en.equb.round)}
               </Text>
               <Text
                 disableTranslation
                 style={[
                   styles.hubRound,
-                  { color: hub.round ? colors.primary : "#9ca3af" },
+                  {
+                    color: hub.round ? colors.primary : colors.onSurfaceVariant,
+                  },
                 ]}
               >
                 {hub.round ? String(hub.round) : "—"}
@@ -231,7 +236,6 @@ const styles = StyleSheet.create({
   },
   hubCaption: {
     fontSize: 10,
-    color: "#6b7280",
     fontFamily: "PlusJakartaSansSemiBold",
   },
   hubRound: {

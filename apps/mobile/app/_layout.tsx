@@ -1,9 +1,10 @@
 import "@/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PaperProvider, useTheme, type MD3Theme } from "react-native-paper";
-import { StyleSheet, useColorScheme } from "react-native";
+import { StyleSheet } from "react-native";
 import {
   SafeAreaProvider,
   SafeAreaView,
@@ -24,6 +25,7 @@ import {
   lightTheme,
   statusColors as lightStatusColors,
 } from "@/src/themes/light-theme";
+import { useThemePreferenceStore } from "@/src/store/theme-preference.store";
 import { useFonts } from "expo-font";
 
 import relativeTime from "dayjs/plugin/relativeTime";
@@ -49,7 +51,6 @@ import {
   X,
 } from "lucide-react-native";
 import { scale } from "react-native-size-matters";
-import { useUtilStore } from "@/src/store/util.store";
 
 registerTranslation("en", en);
 
@@ -260,8 +261,8 @@ const PositionedFlashMessage = () => {
 };
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const savedTheme = useUtilStore.getState().data.theme;
+  const savedTheme = useThemePreferenceStore((state) => state.theme);
+  const themeHydrated = useThemePreferenceStore((state) => state.isHydrated);
   const [languageReady, setLanguageReady] = useState(false);
 
   useEffect(() => {
@@ -285,28 +286,27 @@ export default function RootLayout() {
     GeistMonoBold: require("../assets/fonts/GeistMono-Bold.ttf"),
   });
 
-  if (!fontsLoaded || !languageReady) {
+  if (!fontsLoaded || !languageReady || !themeHydrated) {
     return null;
   }
 
-  const theme =
-    savedTheme === "Light"
-      ? lightTheme
-      : savedTheme === "Dark"
-        ? darkTheme
-        : colorScheme === "dark"
-          ? darkTheme
-          : lightTheme;
+  const theme = savedTheme === "Dark" ? darkTheme : lightTheme;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+    >
       <SafeAreaProvider>
         <PaperProvider theme={theme} settings={{ icon: renderPaperIcon }}>
           <QueryClientProvider client={queryClient}>
             <SafeAreaView
               className="flex-1 flex-col justify-between"
+              style={{ backgroundColor: theme.colors.background }}
               // edges={["top", "left", "right", "bottom"]}
             >
+              <StatusBar
+                style={theme.dark ? "light" : "dark"}
+              />
               <Stack screenOptions={{ headerShown: false, animation: "none" }}>
                 <Stack.Screen name="index" />
                 <Stack.Screen name="contexts" />
