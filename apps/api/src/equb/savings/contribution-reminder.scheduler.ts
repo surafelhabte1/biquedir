@@ -99,6 +99,7 @@ export class EqubContributionReminderScheduler implements OnModuleInit, OnModule
                 count += await queueSms(tx, {
                   tenantId,
                   sourceDomain: "EQUB",
+                  equbCycleId: cycle.equbCycleId,
                   sourceEntityType: "EQUB_CONTRIBUTION_OBLIGATION",
                   sourceEntityId: item.obligationId,
                   eventType: "EQUB_CONTRIBUTION_DUE_REMINDER",
