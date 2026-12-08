@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import FlatList from "@/src/components/common/flat-list";
 import { Index as Header } from "@/src/components/common/header";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
@@ -14,8 +15,15 @@ import type {
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { StatusIndicator } from "../../common/status";
-import { formatMoney, formatStatus, InfoRow, styles } from "../workspace-shared";
+import {
+  formatMoney,
+  formatStatus,
+  InfoRow,
+  styles,
+} from "../workspace-shared";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function CollectionRoundDetails({
   round,
@@ -29,8 +37,7 @@ export function CollectionRoundDetails({
   onSelectMember: (member: EqubRoundMemberRow) => void;
 }) {
   const { colors } = useTheme();
-  const collectingNow =
-    round.isCurrent && Number(round.outstandingAmount) > 0;
+  const collectingNow = round.isCurrent && Number(round.outstandingAmount) > 0;
   const paidPercent =
     round.memberCount > 0
       ? Math.min(100, (round.settledCount / round.memberCount) * 100)
@@ -54,7 +61,10 @@ export function CollectionRoundDetails({
           return (
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel={`View ${member.personName ?? "member"} details`}
+              accessibilityLabel={i18n.t(
+                translateKey(en.equb.viewValueDetails),
+                { value0: member.personName ?? "member" },
+              )}
               onPress={() => onSelectMember(member)}
               style={[
                 styles.card,
@@ -70,18 +80,24 @@ export function CollectionRoundDetails({
                     disableTranslation
                     style={[styles.cardTitle, { color: colors.onSurface }]}
                   >
-                    {member.personName || "Name unavailable"}
+                    {member.personName ||
+                      translateKey(en.equb.members.nameUnavailable)}
                   </Text>
                   <Text
                     disableTranslation
                     style={[styles.body, { color: colors.onSurfaceVariant }]}
                   >
-                    {`Position${member.positions.length === 1 ? "" : "s"} ${member.positions.join(", ")}`}
+                    {i18n.t(translateKey(en.equb.positionValueValue), {
+                      value0: member.positions.length === 1 ? "" : "s",
+                      value1: member.positions.join(", "),
+                    })}
                     {member.coMemberNames.length
                       ? ` · Shared with ${member.coMemberNames.join(", ")}`
                       : ""}
                     {member.hasPendingRequest
-                      ? " · Payment awaiting review"
+                      ? ` ${translateKey(
+                          en.equb.collection.paymentAwaitingReview,
+                        )}`
                       : ""}
                   </Text>
                 </View>
@@ -148,13 +164,16 @@ export function CollectionRoundDetails({
                     disableTranslation
                     style={[styles.cardTitle, { color: colors.onSurface }]}
                   >
-                    Round summary
+                    {translateKey(en.equb.collection.roundSummary)}
                   </Text>
                   <Text
                     disableTranslation
                     style={[styles.body, { color: colors.onSurfaceVariant }]}
                   >
-                    {`${round.settledCount.toLocaleString()} of ${round.memberCount.toLocaleString()} members paid`}
+                    {i18n.t(translateKey(en.equb.valueOfValueMembersPaid), {
+                      value0: round.settledCount.toLocaleString(),
+                      value1: round.memberCount.toLocaleString(),
+                    })}
                   </Text>
                 </View>
                 {collectingNow ? (
@@ -171,7 +190,7 @@ export function CollectionRoundDetails({
                         { color: colors.onPrimaryContainer },
                       ]}
                     >
-                      Collecting now
+                      {translateKey(en.equb.collection.collectingNow)}
                     </Text>
                   </View>
                 ) : null}
@@ -193,7 +212,10 @@ export function CollectionRoundDetails({
                 />
               </View>
               <InfoRow
-                label="Outstanding"
+                label={translateKey(
+                  en.equb.collection.outstanding,
+                  "equb.collection.outstanding",
+                )}
                 value={formatMoney(round.outstandingAmount, currency)}
               />
             </View>
@@ -201,11 +223,13 @@ export function CollectionRoundDetails({
               disableTranslation
               style={[styles.cardTitle, { color: colors.onSurface }]}
             >
-              Members
+              {translateKey(en.more.members.title, "more.members.title")}
             </Text>
           </View>
         }
-        emptyDataTitle="No members are assigned to this round."
+        emptyDataTitle={translateKey(
+          en.equb.collection.noMembersAreAssignedToThisRound,
+        )}
         alternateRowStyle={false}
         contentContainerStyle={[
           styles.content,

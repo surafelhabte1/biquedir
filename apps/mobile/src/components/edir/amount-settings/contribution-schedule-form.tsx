@@ -24,6 +24,8 @@ import {
   type ContributionInterval,
   type ContributionSchedule,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type ScheduleValues = {
   amount: string;
@@ -40,14 +42,24 @@ function scheduleSchema(today: string) {
       amount: z
         .string()
         .trim()
-        .refine(isPositiveMoney, "Enter an amount greater than zero."),
+        .refine(
+          isPositiveMoney,
+          translateKey(en.edir.contributions.enterAnAmountGreaterThanZero),
+        ),
       interval: z.enum(["WEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM"]),
       customIntervalDays: z.string().trim(),
-      effectiveFrom: z.string().min(1, "Choose the effective date."),
-      firstDueDate: z.string().min(1, "Choose the first payment date."),
+      effectiveFrom: z
+        .string()
+        .min(1, translateKey(en.edir.amountsettings.chooseTheEffectiveDate)),
+      firstDueDate: z
+        .string()
+        .min(1, translateKey(en.edir.amountsettings.chooseTheFirstPaymentDate)),
       collectionTime: z
         .string()
-        .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a collection time."),
+        .regex(
+          /^([01]\d|2[0-3]):[0-5]\d$/,
+          translateKey(en.edir.amountsettings.chooseACollectionTime),
+        ),
     })
     .superRefine((value, context) => {
       if (value.interval === "CUSTOM") {
@@ -56,7 +68,9 @@ function scheduleSchema(today: string) {
           context.addIssue({
             code: "custom",
             path: ["customIntervalDays"],
-            message: "Enter a whole number of days between 1 and 3650.",
+            message: translateKey(
+              en.edir.amountsettings.enterAWholeNumberOfDaysBetween1And3650,
+            ),
           });
         }
       }
@@ -64,7 +78,9 @@ function scheduleSchema(today: string) {
         context.addIssue({
           code: "custom",
           path: ["effectiveFrom"],
-          message: "The effective date cannot be in the past.",
+          message: translateKey(
+            en.edir.amountsettings.theEffectiveDateCannotBeInThePast,
+          ),
         });
       }
       const dueMin = firstDueMin(value.effectiveFrom, today);
@@ -72,7 +88,7 @@ function scheduleSchema(today: string) {
         context.addIssue({
           code: "custom",
           path: ["firstDueDate"],
-          message: `The first payment must be on or after ${dueMin}.`,
+          message: `${translateKey(en.edir.amountsettings.theFirstPaymentMustBeOnOrAfter)} ${dueMin}.`,
         });
       }
     });
@@ -122,8 +138,8 @@ export function ContributionScheduleForm({
       name: "amount",
       element: TextInput,
       props: {
-        label: "Contribution amount (ETB)",
-        placeholder: "For example, 250",
+        label: translateKey(en.edir.amountsettings.contributionAmountEtb),
+        placeholder: translateKey(en.edir.amountsettings.forExample250),
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -132,8 +148,8 @@ export function ContributionScheduleForm({
       name: "interval",
       element: StaticSelect,
       props: {
-        label: "Collection interval",
-        placeholder: "Select an interval",
+        label: translateKey(en.edir.amountsettings.collectionInterval),
+        placeholder: translateKey(en.edir.amountsettings.selectAnInterval),
         options: intervalOptions,
       },
     },
@@ -143,7 +159,7 @@ export function ContributionScheduleForm({
       dependsOn: "interval",
       showIf: (interval) => interval === "CUSTOM",
       props: {
-        label: "Repeat every (days)",
+        label: translateKey(en.edir.amountsettings.repeatEveryDays),
         placeholder: "30",
         mode: textInputMode.OUTLINE,
         keyboardType: "number-pad",
@@ -152,17 +168,26 @@ export function ContributionScheduleForm({
     {
       name: "effectiveFrom",
       element: DateField,
-      props: { label: "Effective from", minDate: today },
+      props: {
+        label: translateKey(
+          en.edir.governance.effectiveFrom,
+          "edir.governance.effectiveFrom",
+        ),
+        minDate: today,
+      },
     },
     {
       name: "firstDueDate",
       element: DateField,
-      props: { label: "First payment due", minDate: today },
+      props: {
+        label: translateKey(en.edir.amountsettings.firstPaymentDue),
+        minDate: today,
+      },
     },
     {
       name: "collectionTime",
       element: TimeField,
-      props: { label: "Collection time" },
+      props: { label: translateKey(en.edir.amountsettings.collectionTime) },
     },
   ];
 
@@ -179,7 +204,10 @@ export function ContributionScheduleForm({
       collectionTime: values.collectionTime,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Review the schedule details.");
+      setError(
+        parsed.error.issues[0]?.message ??
+          translateKey(en.edir.amountsettings.reviewTheScheduleDetails),
+      );
       return;
     }
     setSaving(true);
@@ -187,7 +215,9 @@ export function ContributionScheduleForm({
       await saveContributionSchedule(scope, parsed.data);
       Toast.show({
         type: "success",
-        text1: "Regular contribution schedule saved.",
+        text1: translateKey(
+          en.edir.amountsettings.regularContributionScheduleSaved,
+        ),
       });
       await onDone();
     } catch {
@@ -199,11 +229,15 @@ export function ContributionScheduleForm({
 
   return (
     <FormWrapper<ScheduleValues>
-      headerTitle="Regular contributions"
+      headerTitle={translateKey(en.edir.contributions.regularContributions)}
       defaultValues={initialValues(schedule, today)}
       schema={scheduleSchema(today)}
       fields={fields}
-      buttonTitle={schedule ? "Save schedule" : "Set contribution schedule"}
+      buttonTitle={
+        schedule
+          ? translateKey(en.edir.amountsettings.saveSchedule)
+          : translateKey(en.edir.amountsettings.setContributionSchedule)
+      }
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}

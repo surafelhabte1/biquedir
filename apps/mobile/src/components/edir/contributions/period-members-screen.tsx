@@ -22,6 +22,9 @@ import {
   type Obligation,
   type PaymentStatus,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 type MemberItem = {
   id: string;
@@ -61,28 +64,37 @@ export function PeriodMembersScreen({
   if (!period) {
     return (
       <WorkspaceMessage
-        title="Period unavailable"
-        description="This contribution period could not be found. It may have been removed."
+        title={translateKey(en.edir.contributions.periodUnavailable)}
+        description={translateKey(
+          en.edir.contributions
+            .thisContributionPeriodCouldNotBeFoundItMayHaveBeenRemoved,
+        )}
       />
     );
   }
 
   const totals = periodTotals(period, pending);
-  const hasPenaltyDue = period.members.some((item) => isPenaltyDue(item, pending));
+  const hasPenaltyDue = period.members.some((item) =>
+    isPenaltyDue(item, pending),
+  );
 
   return (
     <View style={styles.screen}>
       <View style={styles.summary}>
         <View style={styles.metrics}>
           <Metric
-            label="Collected"
+            label={translateKey(en.edir.contributions.collected2)}
             value={formatEtb(totals.collected)}
-            hint={`of ${formatEtb(totals.expected)}`}
+            hint={i18n.t(translateKey(en.edir.ofValue), {
+              value0: formatEtb(totals.expected),
+            })}
           />
           <Metric
-            label="Paid members"
+            label={translateKey(en.edir.contributions.paidMembers)}
             value={`${totals.paidCount}/${period.members.length}`}
-            hint={`${period.members.length - totals.paidCount} still to pay`}
+            hint={i18n.t(translateKey(en.edir.valueStillToPay), {
+              value0: period.members.length - totals.paidCount,
+            })}
           />
         </View>
         {canRecord ? (
@@ -91,7 +103,9 @@ export function PeriodMembersScreen({
             disabled={!hasPenaltyDue}
             onPress={() => openPenalizeMembers(period.id)}
             textColor={colors.error}
-            style={{ borderColor: hasPenaltyDue ? colors.error : colors.outline }}
+            style={{
+              borderColor: hasPenaltyDue ? colors.error : colors.outline,
+            }}
             icon={({ size }) => (
               <Gavel
                 size={size}
@@ -99,7 +113,13 @@ export function PeriodMembersScreen({
               />
             )}
           >
-            {hasPenaltyDue ? "Penalize unpaid members" : "No overdue unpaid members"}
+            {hasPenaltyDue
+              ? i18n.t(
+                  translateKey(en.edir.contributions.penalizeUnpaidMembers),
+                )
+              : i18n.t(
+                  translateKey(en.edir.contributions.noOverdueUnpaidMembers),
+                )}
           </Button>
         ) : null}
       </View>
@@ -115,17 +135,23 @@ export function PeriodMembersScreen({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title="Assigned members"
-        itemLabel="members"
-        searchPlaceholder="Search by name or member number"
-        filterLabel="Payment status"
-        filterSheetTitle="Filter by payment status"
+        title={translateKey(en.edir.contributions.assignedMembers)}
+        itemLabel={translateKey(en.edir.members)}
+        searchPlaceholder={translateKey(en.edir.searchByNameOrMemberNumber)}
+        filterLabel={translateKey(en.edir.contributions.paymentStatus)}
+        filterSheetTitle={translateKey(
+          en.edir.contributions.filterByPaymentStatus,
+        )}
         filterOptions={paymentStatusOptions}
         allFilterValue="ALL"
-        allFilterLabel="All statuses"
-        emptyTitle="No assigned members"
-        emptyMessage="No members are assigned to this contribution period."
-        noResultsMessage="No assigned members match these filters."
+        allFilterLabel={translateKey(en.edir.contributions.allStatuses)}
+        emptyTitle={translateKey(en.edir.contributions.noAssignedMembers)}
+        emptyMessage={translateKey(
+          en.edir.contributions.noMembersAreAssignedToThisContributionPeriod,
+        )}
+        noResultsMessage={translateKey(
+          en.edir.contributions.noAssignedMembersMatchTheseFilters,
+        )}
         matchesFilter={(item, value) => item.status === value}
         renderItem={(item) => (
           <MemberContributionRow

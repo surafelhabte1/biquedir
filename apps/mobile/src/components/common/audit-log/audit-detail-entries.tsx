@@ -4,6 +4,9 @@ import { StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type { AuditDetailEntry } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 const listPreview = 10;
 
@@ -26,7 +29,7 @@ function ListValue({ lines }: { lines: string[] }) {
           textColor={colors.primary}
           onPress={() => setExpanded((value) => !value)}
         >
-          {expanded ? "Show less" : `Show all ${lines.length.toLocaleString()}`}
+          {expanded ? i18n.t(translateKey(en.common.showLess)) : `Show all ${lines.length.toLocaleString()}`}
         </Button>
       ) : null}
     </View>
@@ -46,12 +49,12 @@ export function AuditDetailEntries({
   return (
     <View style={styles.section}>
       <Text disableTranslation style={[styles.title, { color: colors.onSurface }]}>
-        Details
+        {translateKey(en.common.details)}
       </Text>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
         {noDetails ? (
           <Text disableTranslation style={[styles.text, { color: colors.onSurfaceVariant }]}>
-            No additional details recorded.
+            {translateKey(en.audit.noAdditionalDetailsRecorded)}
           </Text>
         ) : (
           entries.map((entry, index) => (

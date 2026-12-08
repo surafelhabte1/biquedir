@@ -20,6 +20,9 @@ import {
   periodTotals,
   type ContributionPeriod,
 } from "./types";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type PeriodItem = {
   id: string;
@@ -39,7 +42,8 @@ export function ContributionPeriodsScreen({
   actions: AvailableActions | null;
 }) {
   const { colors } = useTheme();
-  const canRead = Boolean(scope.workspaceId) && actions?.readContributions === true;
+  const canRead =
+    Boolean(scope.workspaceId) && actions?.readContributions === true;
   const canGenerate = actions?.configureContributionSchedule === true;
   const contributions = useContributions(scope, canRead);
   const invalidate = useInvalidateContributions(scope);
@@ -78,8 +82,12 @@ export function ContributionPeriodsScreen({
       const count = result?.createdCount ?? 0;
       Toast.show({
         type: "success",
-        text1: `${count} member contribution${count === 1 ? " was" : "s were"} generated`,
-        text2: `For ${result?.periodStart ? formatDate(result.periodStart) : "the next collection date"}.`,
+        text1: `${count} ${translateKey(en.common.member)} ${translateKey(en.common.contribution)}${count === 1 ? translateKey(en.common.was) : translateKey(en.common.were)} ${translateKey(en.common.generated)}.`,
+        text2: i18n.t(translateKey(en.edir.forValue), {
+          value0: result?.periodStart
+            ? formatDate(result.periodStart)
+            : translateKey(en.edir.contributions.theNextCollectionDate),
+        }),
       });
       await invalidate();
     } catch {
@@ -92,8 +100,10 @@ export function ContributionPeriodsScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Contributions unavailable"
-        description="You do not have permission to view contributions."
+        title={translateKey(en.edir.contributions.contributionsUnavailable)}
+        description={translateKey(
+          en.edir.contributions.youDoNotHavePermissionToViewContributions,
+        )}
       />
     );
   }
@@ -107,10 +117,14 @@ export function ContributionPeriodsScreen({
             onPress={() => void generate()}
             loading={generating}
             disabled={generating}
-            icon={({ size, color }) => <CalendarPlus size={size} color={color} />}
+            icon={({ size, color }) => (
+              <CalendarPlus size={size} color={color} />
+            )}
             textColor={colors.onSecondaryContainer}
           >
-            Generate next contribution early
+            {i18n.t(
+              translateKey(en.edir.contributions.generateNextContributionEarly),
+            )}
           </Button>
         </View>
       ) : null}
@@ -126,26 +140,47 @@ export function ContributionPeriodsScreen({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title="Contribution periods"
-        itemLabel="periods"
-        searchPlaceholder="Search by collected date"
-        searchAccessibilityLabel="Search contribution periods"
-        searchPromptTitle="Search contribution periods"
-        searchPromptDescription="Search by date, or open Filters to choose a collected date."
+        title={translateKey(en.edir.contributions.contributionPeriods)}
+        itemLabel={translateKey(en.edir.periods)}
+        searchPlaceholder={translateKey(
+          en.edir.contributions.searchByCollectedDate,
+        )}
+        searchAccessibilityLabel={translateKey(
+          en.edir.contributions.searchContributionPeriods,
+        )}
+        searchPromptTitle={translateKey(
+          en.edir.contributions.searchContributionPeriods,
+        )}
+        searchPromptDescription={translateKey(
+          en.edir.contributions.searchByDateOrOpenFiltersToChooseACollectedDate,
+        )}
         searchPromptIcon="search"
-        filterLabel="Collected date"
-        filterSheetTitle="Filter by collected date"
+        filterLabel={translateKey(en.edir.contributions.collectedDate)}
+        filterSheetTitle={translateKey(
+          en.edir.contributions.filterByCollectedDate,
+        )}
         filterOptions={dateOptions}
         allFilterValue="ALL"
-        allFilterLabel="All collected dates"
-        pageSizeLabel="Periods per page"
-        clearSearchAccessibilityLabel="Clear period search"
+        allFilterLabel={translateKey(en.edir.contributions.allCollectedDates)}
+        pageSizeLabel={translateKey(en.edir.contributions.periodsPerPage)}
+        clearSearchAccessibilityLabel={translateKey(
+          en.edir.contributions.clearPeriodSearch,
+        )}
         matchesFilter={(item, value) => item.period.dueDate === value}
-        emptyTitle="No contributions recorded"
-        emptyMessage="Scheduled contributions will appear as collection dates arrive."
-        noResultsMessage="No contribution periods match these filters."
+        emptyTitle={translateKey(en.edir.contributions.noContributionsRecorded)}
+        emptyMessage={translateKey(
+          en.edir.contributions
+            .scheduledContributionsWillAppearAsCollectionDatesArrive,
+        )}
+        noResultsMessage={translateKey(
+          en.edir.contributions.noContributionPeriodsMatchTheseFilters,
+        )}
         loading={contributions.isLoading}
-        error={contributions.error ? "We couldn't load the contribution register." : undefined}
+        error={
+          contributions.error
+            ? "We couldn't load the contribution register."
+            : undefined
+        }
         onRetry={() => void contributions.refetch()}
         renderItem={(item) => (
           <PeriodCard

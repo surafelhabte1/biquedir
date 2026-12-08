@@ -5,12 +5,14 @@ import { WorkspaceMessage } from "@/src/components/equb/workspace-shared";
 import { router, type Href } from "expo-router";
 import { UserRoundPlus } from "lucide-react-native";
 import { useTheme } from "react-native-paper";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export default function EqubMembersRoute() {
   const { colors } = useTheme();
   return (
     <EqubWorkspaceGate
-      title="Members"
+      title={translateKey(en.more.members.title, "more.members.title")}
       subject="members"
       headerActions={({ actions, cycle }) =>
         cycle && canManageMembers(actions, cycle)
@@ -19,7 +21,7 @@ export default function EqubMembersRoute() {
                 icon: <UserRoundPlus size={24} color={colors.onPrimary} />,
                 onPress: () => router.push("/equb/add-member" as Href),
                 animated: false,
-                accessibilityLabel: "Add member",
+                accessibilityLabel: translateKey(en.members.addMember),
               },
             ]
           : []
@@ -36,8 +38,8 @@ export default function EqubMembersRoute() {
           />
         ) : (
           <WorkspaceMessage
-            title="No current cycle"
-            description="Members will appear here when an active or ready cycle is available."
+            title={translateKey(en.equb.overviewtsx.noCurrentCycle)}
+            description={translateKey(en.equb.membersWillAppearHereWhenAnActiveOrReadyCycleIsAvailable)}
           />
         )
       }

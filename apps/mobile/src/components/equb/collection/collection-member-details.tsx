@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { InfoRow } from "@/src/components/common/workspace-components";
@@ -36,6 +37,8 @@ import {
   WorkspaceMessage,
 } from "./../workspace-shared";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type EntryForm = "payment" | "penalty" | null;
 type EvidencePreview = {
@@ -83,24 +86,30 @@ function PenaltyDetailsSheet({
           disableTranslation
           style={[styles.body, { color: colors.onSurface }]}
         >
-          {`Payment ${index + 1}`}
+          {i18n.t(translateKey(en.equb.paymentValue), { value0: index + 1 })}
         </Text>
         <InfoRow
-          label="Amount"
+          label={translateKey(en.common.amount, "common.amount")}
           value={formatMoney(
             payment.amount,
             payment.currency || penaltyCurrency,
           )}
         />
-        <InfoRow label="Payment status" value={formatStatus(payment.status)} />
-        <InfoRow label="Payment date" value={payment.paidAt.slice(0, 10)} />
         <InfoRow
-          label="Payment method"
+          label={translateKey(en.edir.contributions.paymentStatus)}
+          value={formatStatus(payment.status)}
+        />
+        <InfoRow
+          label={translateKey(en.equb.collection.paymentDate)}
+          value={payment.paidAt.slice(0, 10)}
+        />
+        <InfoRow
+          label={translateKey(en.edir.contributions.paymentMethod)}
           value={paymentMethodLabel(payment.paymentMethod)}
         />
         {payment.externalReference ? (
           <InfoRow
-            label="Transaction reference"
+            label={translateKey(en.edir.financialregister.transactionReference)}
             value={payment.externalReference}
           />
         ) : null}
@@ -130,7 +139,7 @@ function PenaltyDetailsSheet({
           disableTranslation
           style={[styles.cardTitle, { color: colors.onSurface }]}
         >
-          Penalty Reason
+          {translateKey(en.equb.collection.penaltyReason)}
         </Text>
         <Text
           disableTranslation
@@ -144,26 +153,35 @@ function PenaltyDetailsSheet({
           disableTranslation
           style={[styles.cardTitle, { color: colors.onSurface }]}
         >
-          Payment Details
+          {translateKey(en.equb.collection.paymentDetails2)}
         </Text>
         <InfoRow
-          label="Penalty amount"
+          label={translateKey(en.equb.setup.penaltyAmount)}
           value={formatMoney(penalty.amount, penaltyCurrency)}
         />
-        <InfoRow label="Payment status" value={formatStatus(penalty.status)} />
         <InfoRow
-          label="Total paid"
+          label={translateKey(en.edir.contributions.paymentStatus)}
+          value={formatStatus(penalty.status)}
+        />
+        <InfoRow
+          label={translateKey(en.equb.collection.totalPaid)}
           value={formatMoney(penalty.paidAmount, penaltyCurrency)}
         />
         {Number(penalty.outstandingAmount) > 0 ? (
           <InfoRow
-            label="Outstanding"
+            label={translateKey(
+              en.equb.collection.outstanding,
+              "equb.collection.outstanding",
+            )}
             value={formatMoney(penalty.outstandingAmount, penaltyCurrency)}
           />
         ) : null}
         {paymentDetails}
         {!payments.length && penalty.paidAt ? (
-          <InfoRow label="Payment date" value={penalty.paidAt.slice(0, 10)} />
+          <InfoRow
+            label={translateKey(en.equb.collection.paymentDate)}
+            value={penalty.paidAt.slice(0, 10)}
+          />
         ) : null}
       </View>
     </View>
@@ -246,10 +264,18 @@ function PenaltyWaiverSheet({
           queryKey: ["equb-collection-member", tenantId, workspaceId, cycleId],
         }),
       ]);
-      Toast.show({ type: "success", text1: "Penalty waived" });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.collection.penaltyWaived),
+      });
       onSaved();
     } catch (submitError) {
-      setError(getErrorMessage(submitError, "Could not waive this penalty."));
+      setError(
+        getErrorMessage(
+          submitError,
+          translateKey(en.equb.collection.couldNotWaiveThisPenalty),
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -261,10 +287,13 @@ function PenaltyWaiverSheet({
         disableTranslation
         style={{ color: colors.onSurfaceVariant, lineHeight: 20 }}
       >
-        {`Waive ${formatMoney(penalty.amount, penalty.currency || currency)} penalty for ${penalty.reason}?`}
+        {i18n.t(translateKey(en.equb.waiveValuePenaltyForValue), {
+          value0: formatMoney(penalty.amount, penalty.currency || currency),
+          value1: penalty.reason,
+        })}
       </Text>
       <TextArea
-        label="Reason for waiving"
+        label={translateKey(en.equb.collection.reasonForWaiving)}
         mode={textInputMode.OUTLINE}
         bottomSheetInput
         value={reason}
@@ -279,7 +308,7 @@ function PenaltyWaiverSheet({
       />
       <View style={{ flexDirection: "row", gap: 10 }}>
         <Button
-          title="Cancel"
+          title={translateKey(en.common.cancel, "common.cancel")}
           onPress={onCancel}
           mode={buttonMode.OUTLINE}
           tranparent
@@ -289,7 +318,7 @@ function PenaltyWaiverSheet({
           contentStyle={{ height: 46 }}
         />
         <Button
-          title="Confirm waiver"
+          title={translateKey(en.equb.collection.confirmWaiver)}
           onPress={() => void confirmWaiver()}
           loading={saving}
           disabled={saving}
@@ -459,7 +488,13 @@ export function CollectionMemberDetails({
         text1: approved
           ? "Could not approve payment"
           : "Could not reject payment",
-        text2: getErrorMessage(error, "Please try again."),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setReviewingRequest(null);
@@ -468,7 +503,11 @@ export function CollectionMemberDetails({
 
   function openWaiver(penalty: EqubSavingPenalty) {
     openBottomSheet({
-      title: <Text disableTranslation>Waive penalty</Text>,
+      title: (
+        <Text disableTranslation>
+          {translateKey(en.equb.collection.waivePenalty)}
+        </Text>
+      ),
       snapPoints: ["65%"],
       keyboardBehavior: "extend",
       children: (
@@ -491,7 +530,11 @@ export function CollectionMemberDetails({
 
   function openPenaltyDetails(penalty: EqubSavingPenalty) {
     openBottomSheet({
-      title: <Text disableTranslation>Penalty details</Text>,
+      title: (
+        <Text disableTranslation>
+          {translateKey(en.equb.collection.penaltyDetails)}
+        </Text>
+      ),
       fitToContents: true,
       showCloseIcon: true,
       snapPoints: ["60%"],
@@ -528,7 +571,11 @@ export function CollectionMemberDetails({
       );
       const mediaType = file.type.split(";")[0];
       if (mediaType !== "application/pdf" && !mediaType.startsWith("image/")) {
-        throw new Error("This evidence file type cannot be previewed.");
+        throw new Error(
+          translateKey(
+            en.edir.contributions.thisEvidenceFileTypeCannotBePreviewed,
+          ),
+        );
       }
       if (mediaType === "application/pdf") {
         setEvidencePreview({ mediaType });
@@ -542,8 +589,14 @@ export function CollectionMemberDetails({
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not preview evidence",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.edir.contributions.couldNotPreviewEvidence),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setPreviewingEvidenceId(null);
@@ -576,12 +629,14 @@ export function CollectionMemberDetails({
         >
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Close evidence preview"
+            accessibilityLabel={translateKey(
+              en.edir.contributions.closeEvidencePreview,
+            )}
             onPress={() => setEvidencePreview(null)}
             style={componentStyles.previewClose}
           >
             <Text disableTranslation style={{ color: colors.onPrimary }}>
-              Close
+              {translateKey(en.common.close, "common.close")}
             </Text>
           </TouchableOpacity>
           {evidencePreview?.uri ? (
@@ -595,7 +650,9 @@ export function CollectionMemberDetails({
               disableTranslation
               style={{ color: colors.onPrimary, textAlign: "center" }}
             >
-              PDF preview is not available in the app yet.
+              {translateKey(
+                en.edir.contributions.pdfPreviewIsNotAvailableInTheAppYet,
+              )}
             </Text>
           ) : null}
         </View>
@@ -604,8 +661,8 @@ export function CollectionMemberDetails({
         title={
           entryForm
             ? entryForm === "payment"
-              ? "Add payment"
-              : "Add penalty"
+              ? translateKey(en.equb.collection.addPayment)
+              : translateKey(en.equb.collection.addPenalty)
             : member.personName || "Member details"
         }
         onBackPress={handleBack}
@@ -615,11 +672,14 @@ export function CollectionMemberDetails({
         <LoadingWorkspace />
       ) : detailsQuery.error ? (
         <WorkspaceMessage
-          title="Member details unavailable"
-          description="We could not load this member's round details. Check your connection and try again."
+          title={translateKey(en.equb.collection.memberDetailsUnavailable)}
+          description={translateKey(
+            en.equb.collection
+              .weCouldNotLoadThisMembersRoundDetailsCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void detailsQuery.refetch()}
               loading={detailsQuery.isFetching}
               mode={buttonMode.OUTLINE}
@@ -656,8 +716,14 @@ export function CollectionMemberDetails({
           <View style={componentStyles.tabBar}>
             <SegmentedButtons<CollectionMemberTab>
               buttons={[
-                { value: "collection", label: "Collection Payment" },
-                { value: "penalty", label: "Penalty" },
+                {
+                  value: "collection",
+                  label: translateKey(en.equb.collection.collectionPayment),
+                },
+                {
+                  value: "penalty",
+                  label: translateKey(en.equb.collection.penalty),
+                },
               ]}
               value={activeTab}
               onValueChange={setActiveTab}
@@ -680,13 +746,17 @@ export function CollectionMemberDetails({
                       disableTranslation
                       style={[styles.cardTitle, { color: colors.onSurface }]}
                     >
-                      Round summary
+                      {translateKey(en.equb.collection.roundSummary)}
                     </Text>
                     <Text
                       disableTranslation
                       style={[styles.body, { color: colors.onSurfaceVariant }]}
                     >
-                      {`${round.label} · Position${member.positions.length === 1 ? "" : "s"} ${member.positions.join(", ")}`}
+                      {i18n.t(translateKey(en.equb.valuePositionValueValue), {
+                        value0: round.label,
+                        value1: member.positions.length === 1 ? "" : "s",
+                        value2: member.positions.join(", "),
+                      })}
                     </Text>
                     {member.coMemberNames.length ? (
                       <Text
@@ -705,8 +775,8 @@ export function CollectionMemberDetails({
                       memberStatus.status === "IN_REVIEW"
                         ? "In review"
                         : memberStatus.status === "PAID"
-                          ? "Paid"
-                          : "Unpaid"
+                          ? translateKey(en.edir.contributions.paid3)
+                          : translateKey(en.common.unpaid, "common.unpaid")
                     }
                   />
                 </View>
@@ -722,26 +792,26 @@ export function CollectionMemberDetails({
                   </Text>
                 ) : null}
                 <InfoRow
-                  label="Expected contribution"
+                  label={translateKey(en.equb.members.expectedContribution)}
                   value={formatMoney(String(expectedAmount), currency)}
                 />
                 {additionalAmount > 0 ? (
                   <InfoRow
-                    label="Additional saving"
+                    label={translateKey(en.equb.collection.additionalSaving)}
                     value={formatMoney(String(additionalAmount), currency)}
                   />
                 ) : null}
                 <InfoRow
-                  label="Total amount paid"
+                  label={translateKey(en.equb.collection.totalAmountPaid)}
                   value={formatMoney(String(totalPaidAmount), currency)}
                 />
                 <InfoRow
-                  label="Outstanding amount"
+                  label={translateKey(en.equb.collection.outstandingAmount)}
                   value={formatMoney(String(totalOutstandingAmount), currency)}
                 />
                 {penaltyOutstandingAmount > 0 ? (
                   <InfoRow
-                    label="Penalty outstanding"
+                    label={translateKey(en.equb.collection.penaltyOutstanding)}
                     value={formatMoney(
                       String(penaltyOutstandingAmount),
                       currency,
@@ -754,7 +824,7 @@ export function CollectionMemberDetails({
                       disableTranslation
                       style={[styles.cardTitle, { color: colors.onSurface }]}
                     >
-                      Payment details
+                      {translateKey(en.equb.collection.paymentDetails)}
                     </Text>
                     {paidPayments.map((payment, index) => (
                       <View
@@ -777,28 +847,35 @@ export function CollectionMemberDetails({
                         />
                         {payment.paidAt ? (
                           <InfoRow
-                            label="Payment date"
+                            label={translateKey(en.equb.collection.paymentDate)}
                             value={payment.paidAt.slice(0, 10)}
                           />
                         ) : null}
                         {payment.paymentMethod ? (
                           <InfoRow
-                            label="Payment method"
+                            label={translateKey(
+                              en.edir.contributions.paymentMethod,
+                            )}
                             value={paymentMethodLabel(payment.paymentMethod)}
                           />
                         ) : null}
                         {payment.externalReference ? (
                           <InfoRow
-                            label="Transaction reference"
+                            label={translateKey(
+                              en.edir.financialregister.transactionReference,
+                            )}
                             value={payment.externalReference}
                           />
                         ) : null}
                         {payment.payerName ? (
-                          <InfoRow label="Paid by" value={payment.payerName} />
+                          <InfoRow
+                            label={translateKey(en.equb.collection.paidBy)}
+                            value={payment.payerName}
+                          />
                         ) : null}
                         {payment.recordedByName ? (
                           <InfoRow
-                            label="Recorded by"
+                            label={translateKey(en.equb.collection.recordedBy)}
                             value={payment.recordedByName}
                           />
                         ) : null}
@@ -822,13 +899,16 @@ export function CollectionMemberDetails({
                   disableTranslation
                   style={[styles.cardTitle, { color: colors.onSurface }]}
                 >
-                  Penalties
+                  {translateKey(en.common.penalties)}
                 </Text>
                 {penalties.map((penalty) => (
                   <View key={penalty.savingPenaltyId}>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      accessibilityLabel={`View payment details for ${penalty.reason}`}
+                      accessibilityLabel={i18n.t(
+                        translateKey(en.equb.viewPaymentDetailsForValue),
+                        { value0: penalty.reason },
+                      )}
                       onPress={() => openPenaltyDetails(penalty)}
                       style={[
                         componentStyles.penaltyRow,
@@ -852,7 +932,13 @@ export function CollectionMemberDetails({
                             },
                           ]}
                         >
-                          {`${formatMoney(penalty.amount, penalty.currency || currency)} · ${formatStatus(penalty.status)}`}
+                          {i18n.t(translateKey(en.equb.valueValue), {
+                            value0: formatMoney(
+                              penalty.amount,
+                              penalty.currency || currency,
+                            ),
+                            value1: formatStatus(penalty.status),
+                          })}
                         </Text>
                       </View>
                       <ChevronRight size={18} color={colors.onSurfaceVariant} />
@@ -862,7 +948,10 @@ export function CollectionMemberDetails({
                     Number(penalty.paidAmount) === 0 ? (
                       <TouchableOpacity
                         accessibilityRole="button"
-                        accessibilityLabel={`Waive penalty: ${penalty.reason}`}
+                        accessibilityLabel={i18n.t(
+                          translateKey(en.equb.waivePenaltyValue),
+                          { value0: penalty.reason },
+                        )}
                         onPress={() => openWaiver(penalty)}
                         style={[
                           componentStyles.waiveInlineButton,
@@ -877,7 +966,10 @@ export function CollectionMemberDetails({
                             fontSize: scale(11),
                           }}
                         >
-                          Waive
+                          {translateKey(
+                            en.equb.collection.waive,
+                            "equb.collection.waive",
+                          )}
                         </Text>
                       </TouchableOpacity>
                     ) : null}
@@ -899,7 +991,9 @@ export function CollectionMemberDetails({
                   disableTranslation
                   style={[styles.body, { color: colors.onSurfaceVariant }]}
                 >
-                  No penalties have been recorded for this round.
+                  {translateKey(
+                    en.equb.collection.noPenaltiesHaveBeenRecordedForThisRound,
+                  )}
                 </Text>
               </View>
             ) : null}
@@ -919,41 +1013,48 @@ export function CollectionMemberDetails({
                     disableTranslation
                     style={[styles.cardTitle, { color: colors.onSurface }]}
                   >
-                    Payment reported by member
+                    {translateKey(en.equb.collection.paymentReportedByMember)}
                   </Text>
                   <InfoRow
-                    label="Reported amount"
+                    label={translateKey(en.equb.collection.reportedAmount)}
                     value={formatMoney(
                       request.amount,
                       request.currency || currency,
                     )}
                   />
                   <InfoRow
-                    label="Payment method"
+                    label={translateKey(en.edir.contributions.paymentMethod)}
                     value={paymentMethodLabel(request.paymentMethod)}
                   />
                   <InfoRow
-                    label="Payment date"
+                    label={translateKey(en.equb.collection.paymentDate)}
                     value={request.paidAt.slice(0, 10)}
                   />
                   <InfoRow
-                    label="Transaction reference"
+                    label={translateKey(
+                      en.edir.financialregister.transactionReference,
+                    )}
                     value={request.externalReference || "—"}
                   />
                   {request.memberNote ? (
-                    <InfoRow label="Member note" value={request.memberNote} />
+                    <InfoRow
+                      label={translateKey(en.edir.contributions.memberNote)}
+                      value={request.memberNote}
+                    />
                   ) : null}
                   <View style={componentStyles.evidenceRow}>
                     <Text
                       disableTranslation
                       style={[styles.body, { color: colors.onSurfaceVariant }]}
                     >
-                      Evidence
+                      {translateKey(en.common.evidence)}
                     </Text>
                     {request.evidenceFileId ? (
                       <TouchableOpacity
                         accessibilityRole="button"
-                        accessibilityLabel="Preview payment evidence"
+                        accessibilityLabel={translateKey(
+                          en.equb.collection.previewPaymentEvidence,
+                        )}
                         onPress={() =>
                           void previewEvidence(
                             request.evidenceFileId,
@@ -967,7 +1068,7 @@ export function CollectionMemberDetails({
                           style={[styles.body, { color: colors.primary }]}
                         >
                           {previewingEvidenceId === request.requestId
-                            ? "Loading preview..."
+                            ? translateKey(en.equb.collection.loadingPreview)
                             : "Preview"}
                         </Text>
                       </TouchableOpacity>
@@ -976,14 +1077,16 @@ export function CollectionMemberDetails({
                         disableTranslation
                         style={[styles.body, { color: colors.onSurface }]}
                       >
-                        Not attached
+                        {translateKey(en.equb.collection.notAttached)}
                       </Text>
                     )}
                   </View>
                   {canRecord ? (
                     <View style={componentStyles.actions}>
                       <Button
-                        title="Approve and record"
+                        title={translateKey(
+                          en.equb.collection.approveAndRecord,
+                        )}
                         onPress={() =>
                           void reviewRequest(request.requestId, true)
                         }
@@ -995,7 +1098,7 @@ export function CollectionMemberDetails({
                         style={componentStyles.actionButton}
                       />
                       <Button
-                        title="Reject"
+                        title={translateKey(en.common.reject, "common.reject")}
                         onPress={() =>
                           void reviewRequest(request.requestId, false)
                         }
@@ -1016,7 +1119,7 @@ export function CollectionMemberDetails({
             {canRecord && activeTab === "collection" ? (
               <View style={componentStyles.actions}>
                 <Button
-                  title="Add Payment"
+                  title={translateKey(en.equb.collection.addPayment2)}
                   onPress={() => setEntryForm("payment")}
                   disabled={
                     outstandingAmount <= 0 && penaltyOutstandingAmount <= 0
@@ -1033,7 +1136,7 @@ export function CollectionMemberDetails({
             {canRecord && activeTab === "penalty" ? (
               <View style={componentStyles.actions}>
                 <Button
-                  title="Add Penalty"
+                  title={translateKey(en.edir.contributions.addPenalty)}
                   onPress={() => setEntryForm("penalty")}
                   mode={buttonMode.OUTLINE}
                   tranparent

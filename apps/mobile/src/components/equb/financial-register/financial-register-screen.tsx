@@ -19,6 +19,8 @@ import type {
 } from "../../../../../../packages/contracts/src/equb";
 import { workspacePath } from "../workspace-data";
 import { EqubFinancialEntryForm } from "./financial-entry-form";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type RegisterResponse = EqubIncomeResponse | EqubExpensesResponse;
 
@@ -123,7 +125,7 @@ export function EqubFinancialRegisterScreen({
     openBottomSheet({
       title: (
         <Text disableTranslation>
-          Record {direction === "INCOME" ? "income" : "expense"}
+          {translateKey(en.common.record, "common.record")} {direction === "INCOME" ? "income" : "expense"}
         </Text>
       ),
       snapPoints: ["85%"],
@@ -182,7 +184,9 @@ export function EqubFinancialRegisterScreen({
     return (
       <View className="flex-1 items-center justify-center px-6">
         <Text disableTranslation>
-          You do not have permission to view this financial register.
+          {translateKey(
+            en.edir.financialregister.youDoNotHavePermissionToViewThisFinancialRegister,
+          )}
         </Text>
       </View>
     );

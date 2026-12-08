@@ -14,6 +14,8 @@ import { useState } from "react";
 import { createCommittee } from "../data";
 import { DateField } from "../date-field";
 import { CommitteeCreate } from "../../../../../../packages/validation/src/edir";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type CommitteeValues = { name: string; effectiveFrom: string };
 
@@ -26,12 +28,12 @@ const fields: FieldConfig<CommitteeValues>[] = [
   {
     name: "name",
     element: TextInput,
-    props: { label: "Committee name", mode: textInputMode.OUTLINE, maxLength: 200 },
+    props: { label: translateKey(en.edir.governance.committeeName), mode: textInputMode.OUTLINE, maxLength: 200 },
   },
   {
     name: "effectiveFrom",
     element: DateField,
-    props: { label: "Effective from" },
+    props: { label: translateKey(en.edir.governance.effectiveFrom, "edir.governance.effectiveFrom") },
   },
 ];
 
@@ -52,13 +54,13 @@ export function GovernanceCommitteeForm({
       await queryClient.invalidateQueries({
         queryKey: ["edir-governance", tenantId, workspaceId],
       });
-      Toast.show({ type: "success", text1: "Committee created." });
+      Toast.show({ type: "success", text1: translateKey(en.edir.governance.committeeCreated) });
       router.back();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not create committee",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.edir.governance.couldNotCreateCommittee),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -67,12 +69,12 @@ export function GovernanceCommitteeForm({
 
   return (
     <FormWrapper<CommitteeValues>
-      headerTitle="Add committee"
+      headerTitle={translateKey(en.edir.governance.addCommittee)}
       defaultValues={{ name: "", effectiveFrom: today() }}
       schema={CommitteeCreate}
       fields={fields}
-      buttonTitle="Create committee"
-      cancelButtonTitle="Cancel"
+      buttonTitle={translateKey(en.edir.governance.createCommittee)}
+      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
       onCancel={() => router.back()}
       submitButtonPosition="footer"
       loading={saving}

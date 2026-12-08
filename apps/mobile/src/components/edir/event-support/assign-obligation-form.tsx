@@ -5,6 +5,7 @@ import {
 import { StaticSelect } from "@/src/components/common/static-select";
 import { TextArea, textInputMode } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
+import i18n from "@/i18n";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { isAxiosError } from "axios";
@@ -22,6 +23,8 @@ import {
   type EventAssistance,
   type EventMembership,
 } from "./events-support-model";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type ActivityType = (typeof EdirValidation.BenefitActivityTypes)[number];
 type AssignmentFormValues = {
@@ -60,7 +63,7 @@ export function AssignObligationHeader({
     <View className="flex-row items-center gap-3 px-1">
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel="Back to event details"
+        accessibilityLabel={translateKey(en.edir.eventsupport.backToEventDetails)}
         onPress={onBack}
         className="h-10 w-10 items-center justify-center rounded-full"
         style={{ backgroundColor: colors.surfaceVariant }}
@@ -76,14 +79,14 @@ export function AssignObligationHeader({
             fontFamily: "PlusJakartaSansSemiBold",
           }}
         >
-          Assign obligation
+          {translateKey(en.edir.eventsupport.assignObligation)}
         </Text>
         <Text
           disableTranslation
           className="text-sm"
           style={{ color: colors.onSurfaceVariant }}
         >
-          For {event.subjectName}
+          {translateKey(en.edir.eventsupport.for, "edir.eventsupport.for")} {event.subjectName}
         </Text>
       </View>
     </View>
@@ -116,9 +119,9 @@ export function AssignObligationForm({
       name: "activityType",
       element: StaticSelect,
       props: {
-        label: "Activity",
-        placeholder: "Select an activity",
-        headerTitle: "Select an activity",
+        label: translateKey(en.edir.eventsupport.activity, "edir.eventsupport.activity"),
+        placeholder: translateKey(en.edir.eventsupport.selectAnActivity),
+        headerTitle: translateKey(en.edir.eventsupport.selectAnActivity),
         options: EdirValidation.BenefitActivityTypes.map((value) => ({
           value,
           label: value === "TRANSPORT" ? "Transportation" : formatLabel(value),
@@ -129,9 +132,9 @@ export function AssignObligationForm({
       name: "assignments.0.membershipId" as const,
       element: StaticSelect,
       props: {
-        label: "Member",
-        placeholder: "Select a member",
-        headerTitle: "Select a member",
+        label: translateKey(en.equb.member.member),
+        placeholder: translateKey(en.edir.eventsupport.selectAMember),
+        headerTitle: translateKey(en.edir.eventsupport.selectAMember),
         options: eligibleMemberships
           .filter(
             (member) =>
@@ -148,7 +151,7 @@ export function AssignObligationForm({
           })),
         menuSearch: {
           enabled: true,
-          placeholder: "Search by member name or number",
+          placeholder: translateKey(en.members.searchByMemberNameOrNumber),
           filterKey: "title",
         },
       },
@@ -159,11 +162,11 @@ export function AssignObligationForm({
       name: "assignments.0.role",
       element: StaticSelect,
       props: {
-        label: "Role",
-        placeholder: "Select a role",
+        label: translateKey(en.common.role),
+        placeholder: translateKey(en.edir.eventsupport.selectARole),
         options: [
-          { value: "MEMBER", label: "Member" },
-          { value: "COORDINATOR", label: "Coordinator" },
+          { value: "MEMBER", label: translateKey(en.equb.member.member) },
+          { value: "COORDINATOR", label: translateKey(en.edir.eventsupport.coordinator, "edir.eventsupport.coordinator") },
         ],
       },
     },
@@ -171,7 +174,7 @@ export function AssignObligationForm({
       name: "scheduledDate",
       element: DateTimeField,
       props: {
-        label: "Activity date and time",
+        label: translateKey(en.edir.eventsupport.activityDateAndTime),
         minDate: todayLocal(),
       },
     },
@@ -179,7 +182,7 @@ export function AssignObligationForm({
       name: "note",
       element: TextArea,
       props: {
-        label: "Activity note (required for Other)",
+        label: translateKey(en.edir.eventsupport.activityNoteRequiredForOther),
         mode: textInputMode.OUTLINE,
         numberOfLines: 3,
         maxLength: 500,
@@ -192,7 +195,7 @@ export function AssignObligationForm({
     if (!parsed.success) {
       Toast.show({
         type: "error",
-        text1: "Error",
+        text1: translateKey(en.auth.login.error.title, "auth.login.error.title"),
         text2: parsed.error.issues[0]?.message ?? "Review the assignment details.",
       });
       return;
@@ -200,8 +203,8 @@ export function AssignObligationForm({
     if (Date.parse(parsed.data.scheduledDate) <= Date.now()) {
       Toast.show({
         type: "error",
-        text1: "Error",
-        text2: "Choose an activity date and time that is now or later.",
+        text1: translateKey(en.auth.login.error.title, "auth.login.error.title"),
+        text2: translateKey(en.edir.eventsupport.chooseAnActivityDateAndTimeThatIsNowOrLater),
       });
       return;
     }
@@ -214,8 +217,8 @@ export function AssignObligationForm({
       if (!isAxiosError(submitError)) {
         Toast.show({
           type: "error",
-          text1: "Error",
-          text2: getErrorMessage(submitError, "Could not assign the activity."),
+          text1: translateKey(en.auth.login.error.title, "auth.login.error.title"),
+          text2: getErrorMessage(submitError, translateKey(en.edir.eventsupport.couldNotAssignTheActivity)),
         });
       }
     } finally {
@@ -226,7 +229,7 @@ export function AssignObligationForm({
   return (
     <View className="flex-1 px-1 pb-4">
       <FormWrapper<AssignmentFormValues>
-        headerTitle="Assign obligation"
+        headerTitle={translateKey(en.edir.eventsupport.assignObligation)}
         headerShown={false}
         defaultValues={{
           assignments: [{ membershipId: "", role: "MEMBER" }],
@@ -245,12 +248,16 @@ export function AssignObligationForm({
               color: colors.onSurfaceVariant,
             }}
           >
-            Select a member to help the household of {event.subjectName}. The
-            affected household is excluded.
+            {translateKey(
+              en.edir.eventsupport.selectAMemberToHelpTheHouseholdOf,
+            )} {event.subjectName}
+            {i18n.t(
+              translateKey(en.edir.eventsupport.theAffectedHouseholdIsExcluded),
+            )}
           </Text>
         }
-        buttonTitle="Assign activity"
-        cancelButtonTitle="Cancel"
+        buttonTitle={translateKey(en.edir.eventsupport.assignActivity)}
+        cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
         onCancel={onBack}
         submitButtonPosition="footer"
         loading={saving}

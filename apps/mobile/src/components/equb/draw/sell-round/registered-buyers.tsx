@@ -7,6 +7,8 @@ import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { blockedReasons, holders, type BuyRequest, type EligiblePosition } from "../types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 const shortDate = (value: string) =>
   new Date(value).toLocaleDateString("en-ET", { month: "short", day: "numeric" });
@@ -40,16 +42,16 @@ export function RegisteredBuyers({
 
   return (
     <SettingsCard
-      title="Registered buyers"
-      description="Members who asked to buy this round, in the order they registered."
+      title={translateKey(en.equb.draw.registeredBuyers)}
+      description={translateKey(en.equb.draw.membersWhoAskedToBuyThisRoundInTheOrderTheyRegistered)}
     >
       {loading ? (
         <Text disableTranslation style={[styles.muted, { color: colors.onSurfaceVariant }]}>
-          Loading…
+          {translateKey(en.equb.draw.loading)}
         </Text>
       ) : registered.length === 0 ? (
         <Text disableTranslation style={[styles.muted, { color: colors.onSurfaceVariant }]}>
-          None yet
+          {translateKey(en.equb.draw.noneYet)}
         </Text>
       ) : (
         registered.map(({ request, position: standing }, i) => (
@@ -68,7 +70,7 @@ export function RegisteredBuyers({
               ]}
             >
               {standing && !standing.isEligible
-                ? (blockedReasons[standing.reason ?? ""] ?? "not eligible")
+                ? (blockedReasons[standing.reason ?? ""] ?? translateKey(en.equb.draw.notEligible))
                 : shortDate(request.registeredAt)}
             </Text>
           </View>
@@ -77,8 +79,8 @@ export function RegisteredBuyers({
       <View style={styles.register}>
         <View style={{ flex: 1 }}>
           <StaticSelect
-            label="Register a buyer"
-            placeholder="Select a position"
+            label={translateKey(en.equb.draw.registerABuyer)}
+            placeholder={translateKey(en.equb.members.selectAPosition)}
             options={canRegister.map((p) => ({
               value: String(p.positionNumber),
               label: `#${p.positionNumber} · ${holders(p)}`,
@@ -88,7 +90,7 @@ export function RegisteredBuyers({
           />
         </View>
         <Button
-          title="Add"
+          title={translateKey(en.equb.draw.add, "equb.draw.add")}
           onPress={() => void register()}
           loading={registering}
           disabled={!position || registering || loading}

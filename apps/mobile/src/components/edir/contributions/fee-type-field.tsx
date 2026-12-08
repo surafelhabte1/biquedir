@@ -4,6 +4,8 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { formatEtb } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export type FeeTypeOption = {
   value: string;
@@ -33,9 +35,9 @@ export function FeeTypeField({
   return (
     <View style={{ gap: 6, marginTop: 10 }}>
       <StaticSelect
-        label="Penalty Fee type"
-        placeholder="Select a Penalty Fee type"
-        headerTitle="Select Penalty Fee type"
+        label={translateKey(en.edir.penaltyFeeType)}
+        placeholder={translateKey(en.edir.selectAPenaltyFeeType)}
+        headerTitle={translateKey(en.edir.selectPenaltyFeeType)}
         options={options}
         value={value}
         onChangeText={onChangeText}
@@ -50,11 +52,17 @@ export function FeeTypeField({
         >
           {configured
             ? `Fixed amount: ${formatEtb(selected.amount!)} per member (from Amount settings)`
-            : "No amount is configured for this type. Set it in More → Amount settings first."}
+            : translateKey(
+                en.edir.contributions
+                  .noAmountIsConfiguredForThisTypeSetItInMoreAmountSettingsFirst,
+              )}
         </Text>
       ) : null}
       {errorMessage ? (
-        <Text disableTranslation style={{ color: colors.error, fontSize: scale(12) }}>
+        <Text
+          disableTranslation
+          style={{ color: colors.error, fontSize: scale(12) }}
+        >
           {errorMessage}
         </Text>
       ) : null}

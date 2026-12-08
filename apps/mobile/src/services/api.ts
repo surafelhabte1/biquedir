@@ -6,6 +6,8 @@ import { getErrorMessage } from "@/src/utils/error-message";
 import { useUserStore } from "@/src/store/auth.store";
 import { API_ENDPOINT } from "@/constants/constants";
 import { authClient } from "@/lib/auth/auth-client";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_ENDPOINT || API_ENDPOINT
@@ -72,7 +74,10 @@ api.interceptors.response.use(
         Toast.show({
           type: "error",
           text1: error.message,
-          text2: getErrorMessage(error, "Please sign in again."),
+          text2: getErrorMessage(
+            error,
+            translateKey(en.common.pleaseSignInAgain),
+          ),
         });
         router.replace("/(auth)/login");
         isHandlingSessionExpiry = false;
@@ -80,9 +85,14 @@ api.interceptors.response.use(
     } else {
       Toast.show({
         type: "error",
-        text1: "Error",
-        text2:
-          getErrorMessage(error, "unknown error occured."),
+        text1: translateKey(
+          en.auth.login.error.title,
+          "auth.login.error.title",
+        ),
+        text2: getErrorMessage(
+          error,
+          translateKey(en.common.unknownErrorOccured),
+        ),
       });
     }
 

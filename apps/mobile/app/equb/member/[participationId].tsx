@@ -5,13 +5,15 @@ import { WorkspaceMessage } from "@/src/components/equb/workspace-shared";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { Pencil } from "lucide-react-native";
 import { useTheme } from "react-native-paper";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export default function EqubMemberDetailsRoute() {
   const { colors } = useTheme();
   const { participationId = "" } = useLocalSearchParams<{ participationId?: string }>();
   return (
     <EqubWorkspaceGate
-      title="Member"
+      title={translateKey(en.equb.member.member)}
       subject="members"
       headerActions={({ actions, cycle }) =>
         cycle && canManageMembers(actions, cycle)
@@ -20,7 +22,7 @@ export default function EqubMemberDetailsRoute() {
                 icon: <Pencil size={22} color={colors.onPrimary} />,
                 onPress: () => router.push(`/equb/member/${participationId}/edit` as Href),
                 animated: false,
-                accessibilityLabel: "Edit member",
+                accessibilityLabel: translateKey(en.equb.members.editMember),
               },
             ]
           : []
@@ -36,8 +38,8 @@ export default function EqubMemberDetailsRoute() {
           />
         ) : (
           <WorkspaceMessage
-            title="Member unavailable"
-            description="You do not have permission to view this member."
+            title={translateKey(en.equb.members.memberUnavailable)}
+            description={translateKey(en.equb.youDoNotHavePermissionToViewThisMember)}
           />
         )
       }

@@ -3,6 +3,8 @@ import { Check } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function DrawFinished() {
   const { colors } = useTheme();
@@ -12,10 +14,10 @@ export function DrawFinished() {
         <Check size={22} color={colors.primary} />
       </View>
       <Text disableTranslation style={[styles.title, { color: colors.onSurface }]}>
-        Draw finished
+        {translateKey(en.equb.draw.drawFinished)}
       </Text>
       <Text disableTranslation style={[styles.body, { color: colors.onSurfaceVariant }]}>
-        All positions have been drawn.
+        {translateKey(en.equb.draw.allPositionsHaveBeenDrawn)}
       </Text>
     </View>
   );

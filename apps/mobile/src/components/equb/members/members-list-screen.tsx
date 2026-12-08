@@ -13,21 +13,19 @@ import {
   type EqubParticipation,
   type MembersScope,
 } from "./types";
+import { translateKey, translateText } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import { useTranslation } from "react-i18next";
 
 // One filter control holds both the member and the payout status, so payout
 // options carry a prefix that is split back out for the request.
 const PAYOUT_PREFIX = "PAYOUT:";
-const filterOptions = [
-  ...memberStatusOptions,
-  ...payoutStatusOptions.map((option) => ({
-    value: `${PAYOUT_PREFIX}${option.value}`,
-    label: `Payout: ${option.label}`,
-  })),
-];
-
 function toQueryFilter(filterValue: string) {
   if (filterValue.startsWith(PAYOUT_PREFIX)) {
-    return { status: "ALL", payoutStatus: filterValue.slice(PAYOUT_PREFIX.length) };
+    return {
+      status: "ALL",
+      payoutStatus: filterValue.slice(PAYOUT_PREFIX.length),
+    };
   }
   return { status: filterValue || "ALL", payoutStatus: "ALL" };
 }
@@ -43,6 +41,14 @@ export function MembersListScreen({
   canRead: boolean;
   canReadPersons: boolean;
 }) {
+  const { t } = useTranslation();
+  const filterOptions = [
+    ...memberStatusOptions,
+    ...payoutStatusOptions.map((option) => ({
+      value: `${PAYOUT_PREFIX}${option.value}`,
+      label: `${translateText(en.common.payout, t)}: ${translateText(option.label, t)}`,
+    })),
+  ];
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState("");
@@ -56,8 +62,10 @@ export function MembersListScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Member access unavailable"
-        description="You do not have permission to view Equb members."
+        title={translateKey(en.equb.members.memberAccessUnavailable)}
+        description={translateKey(
+          en.equb.youDoNotHavePermissionToViewEqubMembers,
+        )}
       />
     );
   }
@@ -75,7 +83,8 @@ export function MembersListScreen({
       .filter(Boolean)
       .join(" · "),
     status: formatStatus(member.currentStatus),
-    onPress: () => router.push(`/equb/member/${member.cycleParticipationId}` as Href),
+    onPress: () =>
+      router.push(`/equb/member/${member.cycleParticipationId}` as Href),
   }));
 
   return (
@@ -91,7 +100,11 @@ export function MembersListScreen({
           setPage(1);
         }}
         loading={query.isLoading}
-        error={query.error && !query.data ? "We could not load Equb members." : undefined}
+        error={
+          query.error && !query.data
+            ? "We could not load Equb members."
+            : undefined
+        }
         onRetry={() => void query.refetch()}
         onSearch={(nextSearch, nextFilter) => {
           setSearch(nextSearch);
@@ -102,21 +115,25 @@ export function MembersListScreen({
         searchTextForItem={() => search}
         matchesFilter={() => true}
         defaultPageSize={10}
-        title="Members"
-        itemLabel="members"
-        pageSizeLabel="Members per page"
-        searchPlaceholder="Search name, phone, or position"
-        searchAccessibilityLabel="Search Equb members"
-        clearSearchAccessibilityLabel="Clear member search"
-        filterLabel="Status"
+        title={translateKey(en.more.members.title, "more.members.title")}
+        itemLabel={translateKey(en.edir.members)}
+        pageSizeLabel={translateKey(en.members.membersPerPage)}
+        searchPlaceholder={translateKey(
+          en.equb.members.searchNamePhoneOrPosition,
+        )}
+        searchAccessibilityLabel={translateKey(en.equb.searchEqubMembers)}
+        clearSearchAccessibilityLabel={translateKey(
+          en.members.clearMemberSearch,
+        )}
+        filterLabel={translateKey(en.edir.member.status, "edir.member.status")}
         filterOptions={filterOptions}
-        emptyTitle="No members yet"
+        emptyTitle={translateKey(en.members.noMembersYet)}
         emptyMessage={
           cycle.lifecycleStatus === "READY"
             ? "Add a member and assign one or more positions in this cycle."
             : "No positions have been enrolled in this cycle."
         }
-        noResultsMessage="No members match these filters."
+        noResultsMessage={translateKey(en.members.noMembersMatchTheseFilters)}
       />
     </View>
   );

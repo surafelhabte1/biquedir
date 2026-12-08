@@ -14,7 +14,8 @@
     "android": {
       "icon": "./assets/images/icon.png",
       "package": "com.yourcompany.biquedir",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "enableProguardInReleaseBuilds": true
     },
     "web": {
       "output": "server",

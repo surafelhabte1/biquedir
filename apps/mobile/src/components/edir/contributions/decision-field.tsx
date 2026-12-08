@@ -2,6 +2,8 @@ import { SegmentedButtons } from "@/src/components/common/segmented-buttons";
 import { Text } from "@/src/components/ui/text";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type ReviewDecision = "APPROVED" | "REJECTED";
 
@@ -26,8 +28,8 @@ export function DecisionField({
         value={value}
         onValueChange={(next) => onChangeText?.(next)}
         buttons={[
-          { value: "APPROVED", label: "Approve" },
-          { value: "REJECTED", label: "Reject" },
+          { value: "APPROVED", label: translateKey(en.edir.contributions.approve, "edir.contributions.approve") },
+          { value: "REJECTED", label: translateKey(en.edir.contributions.reject, "edir.contributions.reject") },
         ]}
       />
       {errorMessage ? (

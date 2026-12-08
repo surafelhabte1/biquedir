@@ -3,6 +3,8 @@ import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // Free position numbers to choose from; ones another member holds are shown
 // but closed, and once enough are chosen the rest close until one is given back.
@@ -33,11 +35,11 @@ export function PositionPicker({
   return (
     <View style={styles.field}>
       <Text disableTranslation style={[styles.label, { color: colors.onSurfaceVariant }]}>
-        {needed === 1 ? "Position" : `Positions (choose ${needed})`}
+        {needed === 1 ? translateKey(en.common.position, "common.position") : `Positions (choose ${needed})`}
       </Text>
       {slots.length === 0 ? (
         <Text disableTranslation style={[styles.hint, { color: colors.error }]}>
-          Set “Max positions” in Setup to choose positions.
+          {translateKey(en.equb.members.setMaxPositionsInSetupToChoosePositions)}
         </Text>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slots}>

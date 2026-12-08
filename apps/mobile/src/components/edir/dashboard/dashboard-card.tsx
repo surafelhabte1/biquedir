@@ -1,3 +1,6 @@
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
+import { translateKey } from "@/i18n/translationUtil";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { ArrowRight, ChevronDown } from "lucide-react-native";
@@ -33,7 +36,12 @@ export function DashboardCard({
   const open = !collapsible || expanded !== false;
   const Head = collapsible ? TouchableOpacity : View;
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outline },
+      ]}
+    >
       <Head
         {...(collapsible
           ? {
@@ -46,11 +54,17 @@ export function DashboardCard({
         style={styles.head}
       >
         <View style={styles.copy}>
-          <Text disableTranslation style={[styles.title, { color: colors.onSurface }]}>
+          <Text
+            disableTranslation
+            style={[styles.title, { color: colors.onSurface }]}
+          >
             {title}
           </Text>
           {description ? (
-            <Text disableTranslation style={[styles.description, { color: colors.onSurfaceVariant }]}>
+            <Text
+              disableTranslation
+              style={[styles.description, { color: colors.onSurfaceVariant }]}
+            >
               {description}
             </Text>
           ) : null}
@@ -66,11 +80,17 @@ export function DashboardCard({
       {open && linkLabel && onLinkPress ? (
         <TouchableOpacity
           accessibilityRole="link"
-          accessibilityLabel={`${linkLabel}: ${title}`}
+          accessibilityLabel={i18n.t(translateKey(en.edir.valueValue2), {
+            value0: linkLabel,
+            value1: title,
+          })}
           onPress={onLinkPress}
           style={styles.link}
         >
-          <Text disableTranslation style={[styles.linkText, { color: colors.primary }]}>
+          <Text
+            disableTranslation
+            style={[styles.linkText, { color: colors.primary }]}
+          >
             {linkLabel}
           </Text>
           <ArrowRight size={14} color={colors.primary} />
@@ -80,14 +100,26 @@ export function DashboardCard({
   );
 }
 
-export function DashboardEmpty({ title, message }: { title: string; message: string }) {
+export function DashboardEmpty({
+  title,
+  message,
+}: {
+  title: string;
+  message: string;
+}) {
   const { colors } = useTheme();
   return (
     <View style={styles.empty}>
-      <Text disableTranslation style={[styles.emptyTitle, { color: colors.onSurface }]}>
+      <Text
+        disableTranslation
+        style={[styles.emptyTitle, { color: colors.onSurface }]}
+      >
         {title}
       </Text>
-      <Text disableTranslation style={[styles.description, { color: colors.onSurfaceVariant }]}>
+      <Text
+        disableTranslation
+        style={[styles.description, { color: colors.onSurfaceVariant }]}
+      >
         {message}
       </Text>
     </View>
@@ -100,7 +132,12 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 2 },
   title: { fontSize: scale(14), fontFamily: "PlusJakartaSansBold" },
   description: { fontSize: scale(11), lineHeight: scale(16) },
-  link: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" },
+  link: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+  },
   linkText: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
   empty: { paddingVertical: 8, gap: 2 },
   emptyTitle: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },

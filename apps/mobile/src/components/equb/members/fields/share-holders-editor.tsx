@@ -11,6 +11,9 @@ import {
   type SavingPlan,
   type ShareHolderDraft,
 } from "../types";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // A shared position: this member's share plus the people saving the rest.
 // The shares must add up to exactly one full saving.
@@ -31,7 +34,7 @@ export function ShareHoldersEditor({
   return (
     <View style={[styles.box, { backgroundColor: colors.surfaceVariant }]}>
       <TextInput
-        label="This member's share (a full saving is 1.00)"
+        label={translateKey(en.equb.members.thisMembersShareAFullSavingIs100)}
         mode={textInputMode.OUTLINE}
         keyboardType="decimal-pad"
         value={plan.holderShare}
@@ -42,7 +45,7 @@ export function ShareHoldersEditor({
         <View key={index} style={[styles.row, { borderColor: colors.outlineVariant }]}>
           <View style={styles.grow}>
             <TextInput
-              label="Share holder name"
+              label={translateKey(en.equb.members.shareHolderName)}
               mode={textInputMode.OUTLINE}
               maxLength={200}
               value={holder.name}
@@ -52,7 +55,7 @@ export function ShareHoldersEditor({
               }
             />
             <TextInput
-              label="Their share"
+              label={translateKey(en.equb.members.theirShare)}
               mode={textInputMode.OUTLINE}
               keyboardType="decimal-pad"
               value={holder.share}
@@ -64,7 +67,7 @@ export function ShareHoldersEditor({
           </View>
           {!disabled ? (
             <IconButton
-              accessibilityLabel={`Remove ${holder.name || "share holder"}`}
+              accessibilityLabel={`Remove ${holder.name || i18n.t(translateKey(en.equb.members.shareHolder2))}`}
               icon={({ size }) => <Trash2 size={size} color={colors.error} />}
               onPress={() => setHolders(plan.shareHolders.filter((_, i) => i !== index))}
             />
@@ -80,8 +83,7 @@ export function ShareHoldersEditor({
           icon={({ size }) => <Plus size={size} color={colors.primary} />}
           onPress={() => setHolders([...plan.shareHolders, { name: "", share: fromParts(left) }])}
         >
-          Add share holder
-        </Button>
+          {i18n.t(translateKey(en.equb.members.addShareHolder))}</Button>
       ) : null}
       <Text
         disableTranslation

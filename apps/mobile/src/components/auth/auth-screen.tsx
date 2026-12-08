@@ -3,6 +3,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { Card, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { Text } from "@/src/components/ui/text";
+import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type AuthScreenProps = {
   eyebrow: string;
@@ -22,8 +25,11 @@ export function AuthScreen({
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
+      <View style={{ position: "absolute", top: 12, right: 16, zIndex: 1 }}>
+        <LanguageSwitcher />
+      </View>
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
@@ -130,7 +136,10 @@ export function AuthScreen({
               marginTop: 22,
             }}
           >
-            Organization management with BIQUEDIR
+            {translateKey(
+              en.auth.footer,
+              "auth.footer",
+            )}
           </Text>
         </View>
       </ScrollView>

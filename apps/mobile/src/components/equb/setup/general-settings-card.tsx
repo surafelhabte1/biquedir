@@ -9,6 +9,9 @@ import {
   frequencyLabel,
   type EqubProfile,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export function GeneralSettingsCard({
   profile,
@@ -18,33 +21,78 @@ export function GeneralSettingsCard({
   onEdit?: () => void;
 }) {
   const rows: { label: string; value?: string }[] = [
-    { label: "Saving per round", value: profile.contributionAmount && formatEtb(profile.contributionAmount) },
-    { label: "Saving frequency", value: profile.frequencyCode && frequencyLabel(profile.frequencyCode) },
+    {
+      label: translateKey(en.equb.historyscreentsx.savingPerRound),
+      value:
+        profile.contributionAmount && formatEtb(profile.contributionAmount),
+    },
+    {
+      label: translateKey(en.equb.historyscreentsx.savingFrequency),
+      value: profile.frequencyCode && frequencyLabel(profile.frequencyCode),
+    },
     ...(profile.frequencyCode === "CUSTOM" && profile.frequencyIntervalDays
-      ? [{ label: "Custom interval", value: `${profile.frequencyIntervalDays} days` }]
+      ? [
+          {
+            label: translateKey(en.edir.amountsettings.customInterval),
+            value: `${profile.frequencyIntervalDays} days`,
+          },
+        ]
       : []),
-    { label: "Draw style", value: drawModeLabel(profile.drawMode) },
-    { label: "Additional contribution", value: profile.hospitalityContribution && formatEtb(profile.hospitalityContribution) },
-    { label: "Max positions", value: profile.memberCapacity != null ? String(profile.memberCapacity) : undefined },
-    { label: "Meeting day", value: profile.meetingDay && dayLabel(profile.meetingDay) },
-    { label: "Meeting time", value: profile.meetingTime },
-    { label: "Venue", value: profile.venue },
     {
-      label: "Payment deadline",
-      value: profile.paymentDeadlineHours != null ? `${profile.paymentDeadlineHours} hours before draw` : undefined,
+      label: translateKey(en.equb.setup.drawStyle),
+      value: drawModeLabel(profile.drawMode),
     },
     {
-      label: "Guarantor required",
-      value: profile.guarantorRequired != null ? (profile.guarantorRequired ? "Yes" : "No") : undefined,
+      label: translateKey(en.equb.setup.additionalContribution),
+      value:
+        profile.hospitalityContribution &&
+        formatEtb(profile.hospitalityContribution),
     },
-    { label: "Bank account", value: profile.bankAccountInfo },
+    {
+      label: translateKey(en.equb.setup.maxPositions),
+      value:
+        profile.memberCapacity != null
+          ? String(profile.memberCapacity)
+          : undefined,
+    },
+    {
+      label: translateKey(en.equb.setup.meetingDay),
+      value: profile.meetingDay && dayLabel(profile.meetingDay),
+    },
+    {
+      label: translateKey(en.equb.setup.meetingTime),
+      value: profile.meetingTime,
+    },
+    { label: translateKey(en.common.venue), value: profile.venue },
+    {
+      label: translateKey(en.equb.setup.paymentDeadline),
+      value:
+        profile.paymentDeadlineHours != null
+          ? `${profile.paymentDeadlineHours} hours before draw`
+          : undefined,
+    },
+    {
+      label: translateKey(en.equb.setup.guarantorRequired),
+      value:
+        profile.guarantorRequired != null
+          ? profile.guarantorRequired
+            ? "Yes"
+            : "No"
+          : undefined,
+    },
+    {
+      label: translateKey(en.equb.setup.bankAccount),
+      value: profile.bankAccountInfo,
+    },
   ];
 
   return (
     <SettingsCard
-      title="General settings"
-      description="Saving amount, schedule and how winners are drawn."
-      actionLabel="Edit"
+      title={translateKey(en.equb.setup.generalSettings)}
+      description={translateKey(
+        en.equb.setup.savingAmountScheduleAndHowWinnersAreDrawn,
+      )}
+      actionLabel={i18n.t(translateKey(en.common.edit))}
       onAction={onEdit}
     >
       {rows.map((row) => (

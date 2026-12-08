@@ -12,12 +12,17 @@ import { AmountSectionForm } from "./amount-section-form";
 import { GeneralSettingsForm } from "./general-settings-form";
 import { useEqubAmountSettings, useInvalidateSetup } from "./setup-data";
 import { isSetupFormSection, type EqubProfile, type SetupScope } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function Shell({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title="Setup" showBackIcon />
+      <Header
+        title={translateKey(en.equb.setup2, "equb.setup2")}
+        showBackIcon
+      />
       {children}
     </View>
   );
@@ -51,8 +56,11 @@ export function SetupFormScreen({
     return (
       <Shell>
         <WorkspaceMessage
-          title="Not allowed"
-          description="You do not have permission to change this Equb's setup, or its cycle is finished."
+          title={translateKey(en.common.notAllowed)}
+          description={translateKey(
+            en.equb
+              .youDoNotHavePermissionToChangeThisEqubSSetupOrItsCycleIsFinished,
+          )}
         />
       </Shell>
     );
@@ -61,7 +69,12 @@ export function SetupFormScreen({
   if (!valid) {
     return (
       <Shell>
-        <WorkspaceMessage title="Unknown setting" description="This setup section could not be found." />
+        <WorkspaceMessage
+          title={translateKey(en.edir.amountsettings.unknownSetting)}
+          description={translateKey(
+            en.equb.setup.thisSetupSectionCouldNotBeFound,
+          )}
+        />
       </Shell>
     );
   }
@@ -83,7 +96,9 @@ export function SetupFormScreen({
   if (amounts.isLoading) {
     return (
       <Shell>
-        <WorkspaceLoading label="Loading amount settings..." />
+        <WorkspaceLoading
+          label={translateKey(en.edir.amountsettings.loadingAmountSettings)}
+        />
       </Shell>
     );
   }
@@ -91,8 +106,11 @@ export function SetupFormScreen({
     return (
       <Shell>
         <WorkspaceMessage
-          title="Amount settings unavailable"
-          description="We couldn't load the current values. Go back and try again."
+          title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
+          description={translateKey(
+            en.edir.amountsettings
+              .weCouldntLoadTheCurrentValuesGoBackAndTryAgain,
+          )}
         />
       </Shell>
     );

@@ -1,9 +1,17 @@
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
 import { memo } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import Svg, { Circle, G, Path, Polygon, Text as SvgText } from "react-native-svg";
+import Svg, {
+  Circle,
+  G,
+  Path,
+  Polygon,
+  Text as SvgText,
+} from "react-native-svg";
 import { segmentColor, type EligiblePosition } from "./types";
 
 export type HubState =
@@ -38,15 +46,28 @@ const WheelFace = memo(function WheelFace({
   const count = entries.length;
   const seg = 360 / Math.max(count, 1);
   const showLabels = count > 0 && count <= 30;
-  const fontSize = Math.max(10, Math.min(16, (size / Math.max(count, 1)) * 0.8));
+  const fontSize = Math.max(
+    10,
+    Math.min(16, (size / Math.max(count, 1)) * 0.8),
+  );
 
   return (
     <Svg width={size} height={size}>
       <G x={size / 2} y={size / 2}>
         {count === 0 ? (
-          <Circle r={radius} fill="hsl(210, 10%, 88%)" stroke="rgba(255,255,255,0.65)" strokeWidth={1.5} />
+          <Circle
+            r={radius}
+            fill="hsl(210, 10%, 88%)"
+            stroke="rgba(255,255,255,0.65)"
+            strokeWidth={1.5}
+          />
         ) : count === 1 ? (
-          <Circle r={radius} fill={segmentColor(0, 1)} stroke="#ffffff" strokeWidth={winnerIndex === 0 ? 4 : 1} />
+          <Circle
+            r={radius}
+            fill={segmentColor(0, 1)}
+            stroke="#ffffff"
+            strokeWidth={winnerIndex === 0 ? 4 : 1}
+          />
         ) : (
           entries.map((entry, i) => (
             <Path
@@ -112,7 +133,12 @@ export function SpinWheel({
       </Animated.View>
 
       {/* Rim and pointer stay still while the face turns. */}
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg
+        width={size}
+        height={size}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      >
         <Circle
           cx={size / 2}
           cy={size / 2}
@@ -130,7 +156,10 @@ export function SpinWheel({
         />
       </Svg>
 
-      <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
+      <View
+        style={[StyleSheet.absoluteFill, styles.center]}
+        pointerEvents="box-none"
+      >
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={hub.kind === "spin" ? hub.label : "Draw wheel"}
@@ -143,26 +172,40 @@ export function SpinWheel({
               height: hubSize,
               borderRadius: hubSize / 2,
               borderColor: colors.primary,
-              backgroundColor: "#ffffff",
+              backgroundColor: colors.surface,
             },
           ]}
         >
           {hub.kind === "spin" ? (
-            <Text disableTranslation style={[styles.hubAction, { color: colors.primary }]}>
+            <Text
+              disableTranslation
+              style={[styles.hubAction, { color: colors.primary }]}
+            >
               {hub.label}
             </Text>
           ) : hub.kind === "spinning" ? (
-            <Text disableTranslation style={[styles.hubAction, { color: colors.primary }]}>
+            <Text
+              disableTranslation
+              style={[styles.hubAction, { color: colors.primary }]}
+            >
               ···
             </Text>
           ) : (
             <>
-              <Text disableTranslation style={styles.hubCaption}>
-                ROUND
+              <Text
+                disableTranslation
+                style={[styles.hubCaption, { color: colors.onSurfaceVariant }]}
+              >
+                {translateKey(en.equb.round)}
               </Text>
               <Text
                 disableTranslation
-                style={[styles.hubRound, { color: hub.round ? colors.primary : "#9ca3af" }]}
+                style={[
+                  styles.hubRound,
+                  {
+                    color: hub.round ? colors.primary : colors.onSurfaceVariant,
+                  },
+                ]}
               >
                 {hub.round ? String(hub.round) : "—"}
               </Text>
@@ -193,7 +236,6 @@ const styles = StyleSheet.create({
   },
   hubCaption: {
     fontSize: 10,
-    color: "#6b7280",
     fontFamily: "PlusJakartaSansSemiBold",
   },
   hubRound: {

@@ -3,6 +3,8 @@ import {
   TouchableOpacity as MainTouchableOpacity,
   TouchableOpacityProps,
 } from "react-native";
+import { useTranslation } from "react-i18next";
+import { translateText } from "@/i18n/translationUtil";
 
 export const Index = ({
   children,
@@ -12,6 +14,9 @@ export const Index = ({
 }: TouchableOpacityProps & {
   children?: ReactNode;
 }) => {
+  const { t } = useTranslation();
+  const { accessibilityLabel, accessibilityHint, ...restProps } = props;
+
   return (
     // A gentler press fade than React Native's default 0.2.
     <MainTouchableOpacity
@@ -24,7 +29,17 @@ export const Index = ({
           right: 10,
         }
       }
-      {...props}
+      {...restProps}
+      accessibilityLabel={
+        accessibilityLabel
+          ? translateText(accessibilityLabel, t)
+          : undefined
+      }
+      accessibilityHint={
+        accessibilityHint
+          ? translateText(accessibilityHint, t)
+          : undefined
+      }
     >
       {children}
     </MainTouchableOpacity>

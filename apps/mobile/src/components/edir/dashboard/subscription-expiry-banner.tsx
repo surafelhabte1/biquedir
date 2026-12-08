@@ -4,6 +4,8 @@ import { StyleSheet, View } from "react-native";
 import { scale } from "react-native-size-matters";
 import type { EdirDashboard } from "./dashboard-data";
 import { formatDate, useToneColors } from "./format";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // Shown when the EDIR plan expires within 10 days, as on the web.
 export function SubscriptionExpiryBanner({ expiry }: { expiry: EdirDashboard["subscriptionExpiry"] }) {
@@ -15,10 +17,12 @@ export function SubscriptionExpiryBanner({ expiry }: { expiry: EdirDashboard["su
       <CalendarClock size={20} color={tone.fg} />
       <View style={styles.copy}>
         <Text disableTranslation style={[styles.title, { color: tone.fg }]}>
-          EDIR plan expires in {days} {days === 1 ? "day" : "days"}
+          {translateKey(en.edir.dashboard.edirPlanExpiresIn)} {days} {days === 1 ? "day" : "days"}
         </Text>
         <Text disableTranslation style={[styles.body, { color: tone.fg }]}>
-          Plan period ends {formatDate(expiry.expiresAt)}. Renew it from the web portal's subscription page.
+          {translateKey(
+            en.edir.dashboard.planPeriodEnds,
+          )} {formatDate(expiry.expiresAt)}{translateKey(en.edir.dashboard.renewItFromTheWebPortalsSubscriptionPage)}
         </Text>
       </View>
     </View>

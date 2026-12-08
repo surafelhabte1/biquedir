@@ -9,12 +9,14 @@ import { positionHolders, type EqubCycle, type MemberResolution, type MembersSco
 import { AlreadyEnrolled } from "./already-enrolled";
 import { PhoneLookupForm } from "./phone-lookup-form";
 import { RegisterMemberForm } from "./register-member-form";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function Shell({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title="Add member" showBackIcon />
+      <Header title={translateKey(en.members.addMember)} showBackIcon />
       {children}
     </View>
   );
@@ -44,7 +46,7 @@ export function AddMemberScreen({ scope, cycle }: { scope: MembersScope; cycle: 
     return (
       <Shell>
         <WorkspaceMessage
-          title="This cycle is full"
+          title={translateKey(en.equb.members.thisCycleIsFull)}
           description={
             full
               ? `All ${maxPositions} positions are taken. To add more members, increase “Max positions” in Setup.`

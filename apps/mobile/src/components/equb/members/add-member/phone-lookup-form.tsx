@@ -6,18 +6,20 @@ import { useTheme } from "react-native-paper";
 import { z } from "zod";
 import { resolveMember } from "../members-data";
 import { toE164, type MemberResolution, type MembersScope } from "../types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type LookupValues = { phone: string };
 
 const schema = z.object({
-  phone: z.string().trim().regex(/^[79]\d{8}$/, "Enter a valid Ethiopian phone number."),
+  phone: z.string().trim().regex(/^[79]\d{8}$/, translateKey(en.equb.members.enterAValidEthiopianPhoneNumber)),
 });
 
 const fields: FieldConfig<LookupValues>[] = [
   {
     name: "phone",
     element: PhoneNumberInput,
-    props: { label: "Phone number", mode: textInputMode.OUTLINE },
+    props: { label: translateKey(en.equb.members.phoneNumber), mode: textInputMode.OUTLINE },
   },
 ];
 
@@ -46,7 +48,7 @@ export function PhoneLookupForm({
 
   return (
     <FormWrapper<LookupValues>
-      headerTitle="Add member"
+      headerTitle={translateKey(en.members.addMember)}
       defaultValues={{ phone: "" }}
       schema={schema}
       fields={fields}
@@ -59,12 +61,12 @@ export function PhoneLookupForm({
       onError={() => {}}
       topElement={
         <Text
-          disableTranslation
           className="rounded-xl p-3 text-sm"
           style={{ backgroundColor: colors.surfaceVariant, color: colors.onSurfaceVariant }}
         >
-          Start with the member's phone number. If they already have an account, it is linked so
-          they keep one profile across organizations.
+          {translateKey(
+            en.equb.members.startWithTheMembersPhoneNumberIfTheyAlreadyHaveAnAccountItIsLinkedSoTheyKeepOneProfileAcrossOrganizations,
+          )}
         </Text>
       }
     />

@@ -1,12 +1,16 @@
 import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import { WorkspaceMessage } from "@/src/components/common/workspace-components";
+import i18n from "@/i18n";
 import { PlusCircle } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 import type { AvailableActions } from "../../../../../../packages/contracts/src/edir";
 import { useContributions, type ContributionScope } from "./contribution-data";
-import { openAddPenaltyFee, openPenaltyFeeCategory } from "./contribution-routes";
+import {
+  openAddPenaltyFee,
+  openPenaltyFeeCategory,
+} from "./contribution-routes";
 import { PenaltyCategoryCard } from "./penalty-category-card";
 import {
   categoryTotals,
@@ -15,6 +19,8 @@ import {
   penaltyFeeTypeOptions,
   type PenaltyFeeCategory,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type CategoryItem = {
   id: string;
@@ -35,7 +41,8 @@ export function PenaltyFeesScreen({
   actions: AvailableActions | null;
 }) {
   const { colors } = useTheme();
-  const canRead = Boolean(scope.workspaceId) && actions?.readContributions === true;
+  const canRead =
+    Boolean(scope.workspaceId) && actions?.readContributions === true;
   const canRecord = actions?.recordContributions === true;
   const contributions = useContributions(scope, canRead);
   const [page, setPage] = useState(1);
@@ -59,7 +66,9 @@ export function PenaltyFeesScreen({
           searchText: [
             typeName,
             category.reason,
-            ...category.members.map((item) => `${item.memberName} ${item.memberNumber}`),
+            ...category.members.map(
+              (item) => `${item.memberName} ${item.memberNumber}`,
+            ),
           ]
             .filter(Boolean)
             .join(" "),
@@ -86,10 +95,15 @@ export function PenaltyFeesScreen({
       const custom = customObligationAmounts.find(
         (entry) => entry.id === value.slice("CUSTOM:".length),
       );
-      return Boolean(custom && item.category.reason?.startsWith(`${custom.name}: `));
+      return Boolean(
+        custom && item.category.reason?.startsWith(`${custom.name}: `),
+      );
     }
     // A custom type is recorded as OTHER; keep it out of the plain "Other" filter.
-    if (value === "OTHER" && customTypeFor(item.category.reason, customObligationAmounts)) {
+    if (
+      value === "OTHER" &&
+      customTypeFor(item.category.reason, customObligationAmounts)
+    ) {
       return false;
     }
     return item.category.type === value;
@@ -98,8 +112,10 @@ export function PenaltyFeesScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Penalty fees unavailable"
-        description="You do not have permission to view Penalty Fees."
+        title={translateKey(en.edir.contributions.penaltyFeesUnavailable)}
+        description={translateKey(
+          en.edir.youDoNotHavePermissionToViewPenaltyFees,
+        )}
       />
     );
   }
@@ -115,7 +131,7 @@ export function PenaltyFeesScreen({
             icon={({ size, color }) => <PlusCircle size={size} color={color} />}
             textColor={colors.onSecondaryContainer}
           >
-            Add Penalty Fee
+            {i18n.t(translateKey(en.edir.addPenaltyFee))}
           </Button>
         </View>
       ) : null}
@@ -131,26 +147,37 @@ export function PenaltyFeesScreen({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title="Penalty Fees"
-        itemLabel="Penalty Fees"
-        searchPlaceholder="Penalty Fee type, reason, or member"
-        searchAccessibilityLabel="Search Penalty Fees"
+        title={translateKey(en.edir.penaltyFees)}
+        itemLabel={translateKey(en.edir.penaltyFees)}
+        searchPlaceholder={translateKey(en.edir.penaltyFeeTypeReasonOrMember)}
+        searchAccessibilityLabel={translateKey(en.edir.searchPenaltyFees)}
         searchPromptTitle="Search Penalty Fees"
-        searchPromptDescription="Search by type, reason or member, or open Filters to choose a type."
+        searchPromptDescription={translateKey(
+          en.edir.contributions
+            .searchByTypeReasonOrMemberOrOpenFiltersToChooseAType,
+        )}
         searchPromptIcon="search"
-        filterLabel="Penalty Fee type"
-        filterSheetTitle="Filter by Penalty Fee type"
+        filterLabel={translateKey(en.edir.penaltyFeeType)}
+        filterSheetTitle={translateKey(en.edir.filterByPenaltyFeeType)}
         filterOptions={typeOptions}
         allFilterValue="ALL"
-        allFilterLabel="All Penalty Fee types"
-        pageSizeLabel="Penalty Fees per page"
-        clearSearchAccessibilityLabel="Clear Penalty Fee search"
+        allFilterLabel={translateKey(en.edir.allPenaltyFeeTypes)}
+        pageSizeLabel={translateKey(en.edir.penaltyFeesPerPage)}
+        clearSearchAccessibilityLabel={translateKey(
+          en.edir.clearPenaltyFeeSearch,
+        )}
         matchesFilter={matchesType}
-        emptyTitle="No Penalty Fees recorded"
-        emptyMessage="No one-time Penalty Fees have been recorded."
-        noResultsMessage="No Penalty Fees match these filters."
+        emptyTitle={translateKey(en.edir.noPenaltyFeesRecorded)}
+        emptyMessage={translateKey(
+          en.edir.noOneTimePenaltyFeesHaveBeenRecorded,
+        )}
+        noResultsMessage={translateKey(en.edir.noPenaltyFeesMatchTheseFilters)}
         loading={contributions.isLoading}
-        error={contributions.error ? "We couldn't load the Penalty Fee register." : undefined}
+        error={
+          contributions.error
+            ? "We couldn't load the Penalty Fee register."
+            : undefined
+        }
         onRetry={() => void contributions.refetch()}
         renderItem={(item) => (
           <PenaltyCategoryCard

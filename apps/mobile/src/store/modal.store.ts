@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import type { ReactElement } from "react";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // Confirmation modal
 export type ConfirmationModalPropsType = {
@@ -13,10 +15,10 @@ export type ConfirmationModalPropsType = {
 };
 
 export const defaultConfirmationModalProps: ConfirmationModalPropsType = {
-  title: "Confirmation",
+  title: translateKey(en.common.confirmation),
   content: "Are you sure want to delete this item ?",
-  okButtonText: "Yes, delete",
-  cancelButtonText: "No, leave it that.",
+  okButtonText: translateKey(en.common.yesDelete),
+  cancelButtonText: translateKey(en.common.noLeaveItThat),
   show: false,
   onOk: () => {},
   onCancel: () => {},
@@ -98,7 +100,7 @@ export type ModalPropsType<T = any> = {
 
 export const defaultModalProps: ModalPropsType = {
   showLoadingSpin: true,
-  loadingText: "Loading...",
+  loadingText: translateKey(en.common.loading),
   content: undefined,
   show: false,
   widthPercent: 90,

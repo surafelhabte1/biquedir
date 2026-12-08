@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
 import type { PayoutRow } from "../../../../../../packages/contracts/src/equb";
@@ -5,6 +6,8 @@ import { formatMoney } from "../workspace-shared";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function payoutRowStatus(row: PayoutRow) {
   if (row.finished) return "FINISHED";
@@ -48,7 +51,9 @@ export function PayoutCard({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`Open round ${row.period} payout`}
+      accessibilityLabel={i18n.t(translateKey(en.equb.openRoundValuePayout), {
+        value0: row.period,
+      })}
       onPress={onPress}
       style={[
         styles.card,
@@ -56,8 +61,12 @@ export function PayoutCard({
       ]}
     >
       <View style={styles.top}>
-        <Text disableTranslation style={[styles.round, { color: colors.onSurface }]}>
-          Round {row.period}
+        <Text
+          disableTranslation
+          style={[styles.round, { color: colors.onSurface }]}
+        >
+          {translateKey(en.equb.payouts.round, "equb.payouts.round")}{" "}
+          {row.period}
         </Text>
         <Text
           disableTranslation
@@ -83,13 +92,16 @@ export function PayoutCard({
         disableTranslation
         style={[styles.details, { color: colors.onSurfaceVariant }]}
       >
-        {payoutStatusLabel(row.decision)} · Pot {formatMoney(row.potAmount, row.currency)}
+        {payoutStatusLabel(row.decision)} {translateKey(en.equb.payouts.pot)}{" "}
+        {formatMoney(row.potAmount, row.currency)}
       </Text>
       <Text
         disableTranslation
         style={[styles.details, { color: colors.onSurfaceVariant }]}
       >
-        Paid {formatMoney(row.paidAmount, row.currency)} · Collected{" "}
+        {translateKey(en.edir.contributions.paid3)}{" "}
+        {formatMoney(row.paidAmount, row.currency)}{" "}
+        {translateKey(en.equb.payouts.collected)}{" "}
         {formatMoney(row.collectedAmount, row.currency)}
       </Text>
     </TouchableOpacity>

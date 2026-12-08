@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { StyleSheet, View } from "react-native";
@@ -10,6 +11,8 @@ import {
   type Obligation,
   type PaymentStatus,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function MemberContributionRow({
   obligation,
@@ -26,7 +29,10 @@ export function MemberContributionRow({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`View ${obligation.memberName} payment details`}
+      accessibilityLabel={i18n.t(
+        translateKey(en.edir.viewValuePaymentDetails),
+        { value0: obligation.memberName },
+      )}
       onPress={onPress}
       style={[
         styles.row,
@@ -45,7 +51,8 @@ export function MemberContributionRow({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          #{obligation.memberNumber} · Paid {latestPaidDate(obligation)}
+          #{obligation.memberNumber} {translateKey(en.edir.contributions.paid)}{" "}
+          {latestPaidDate(obligation)}
         </Text>
       </View>
       <View style={styles.right}>
@@ -60,7 +67,7 @@ export function MemberContributionRow({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            {formatEtb(outstanding)} left
+            {formatEtb(outstanding)} {translateKey(en.edir.left)}
           </Text>
         ) : null}
         <PaymentStatusBadge status={status} />

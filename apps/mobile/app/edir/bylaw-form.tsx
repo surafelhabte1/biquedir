@@ -13,6 +13,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export default function EdirBylawFormRoute() {
   const { colors } = useTheme();
@@ -32,13 +34,17 @@ export default function EdirBylawFormRoute() {
   if (isLoading || !tenantId || !workspaceId) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <Header title="ByLaw" showBackIcon />
+        <Header title={translateKey(en.common.bylaw)} showBackIcon />
         {isLoading ? (
-          <WorkspaceLoading label="Loading your Edir workspace..." />
+          <WorkspaceLoading
+            label={translateKey(en.edir.loadingYourEdirWorkspace)}
+          />
         ) : (
           <WorkspaceMessage
-            title="Workspace unavailable"
-            description="Select an Edir organization to manage its bylaws."
+            title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
+            description={translateKey(
+              en.edir.selectAnEdirOrganizationToManageItsBylaws,
+            )}
           />
         )}
       </View>

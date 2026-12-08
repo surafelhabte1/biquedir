@@ -11,6 +11,9 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, Card, useTheme } from "react-native-paper";
 import type { EdirMeeting, MeetingData, MeetingMember } from "../data";
 import { MeetingAttendanceRow } from "./meeting-attendance-row";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 function dateLabel(value: string | null) {
   if (!value) return "—";
@@ -68,8 +71,7 @@ export function MeetingDetail({
       }
       style={styles.saveButton}
     >
-      Save attendance
-    </Button>
+      {i18n.t(translateKey(en.edir.meeting.saveAttendance))}</Button>
   ) : undefined;
 
   const header = (
@@ -129,7 +131,7 @@ export function MeetingDetail({
                 disableTranslation
                 style={[styles.infoLabel, { color: colors.onSurfaceVariant }]}
               >
-                Scheduled
+                {translateKey(en.edir.meeting.scheduled, "edir.meeting.scheduled")}
               </Text>
               <Text
                 disableTranslation
@@ -144,7 +146,7 @@ export function MeetingDetail({
                 disableTranslation
                 style={[styles.infoLabel, { color: colors.onSurfaceVariant }]}
               >
-                Held
+                {translateKey(en.edir.meeting.held, "edir.meeting.held")}
               </Text>
               <Text
                 disableTranslation
@@ -159,14 +161,14 @@ export function MeetingDetail({
                 disableTranslation
                 style={[styles.infoLabel, { color: colors.onSurfaceVariant }]}
               >
-                Location
+                {translateKey(en.common.location)}
               </Text>
               <Text
                 disableTranslation
                 numberOfLines={2}
                 style={[styles.infoValue, { color: colors.onSurface }]}
               >
-                {meeting.location || "Not set"}
+                {meeting.location || translateKey(en.common.notSet)}
               </Text>
             </View>
           </View>
@@ -184,7 +186,7 @@ export function MeetingDetail({
                   disableTranslation
                   style={[styles.agendaLabel, { color: colors.onSurface }]}
                 >
-                  Agenda
+                  {translateKey(en.common.agenda)}
                 </Text>
               </View>
               <Text
@@ -206,7 +208,7 @@ export function MeetingDetail({
                 variant="titleMedium"
                 style={{ color: colors.onSurface }}
               >
-                Record attendance
+                {translateKey(en.edir.meeting.recordAttendance)}
               </Text>
               <Text
                 disableTranslation
@@ -215,7 +217,7 @@ export function MeetingDetail({
                   { color: colors.onSurfaceVariant },
                 ]}
               >
-                Press and hold a member to set their status
+                {translateKey(en.edir.meeting.pressAndHoldAMemberToSetTheirStatus)}
               </Text>
             </View>
             <Text
@@ -234,7 +236,7 @@ export function MeetingDetail({
       data={data.members}
       alternateRowStyle={false}
       keyExtractor={(member) => member.membershipId}
-      emptyDataTitle="No active members are available."
+      emptyDataTitle={translateKey(en.edir.meeting.noActiveMembersAreAvailable)}
       contentContainerStyle={styles.listContent}
       header={header}
       renderItem={({ item }) => (

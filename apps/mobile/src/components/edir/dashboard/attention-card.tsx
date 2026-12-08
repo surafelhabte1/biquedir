@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { CheckCircle2, ChevronRight } from "lucide-react-native";
@@ -6,6 +7,8 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { DashboardCard } from "./dashboard-card";
 import { useToneColors, type DashboardTone } from "./format";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export type AttentionItem = {
   key: string;
@@ -36,7 +39,10 @@ export function AttentionCard({
       title={label}
       accessory={
         <View style={[styles.badge, { backgroundColor: toneColors.bg }]}>
-          <Text disableTranslation style={[styles.badgeText, { color: toneColors.fg }]}>
+          <Text
+            disableTranslation
+            style={[styles.badgeText, { color: toneColors.fg }]}
+          >
             {count.toLocaleString()}
           </Text>
         </View>
@@ -49,15 +55,26 @@ export function AttentionCard({
           <TouchableOpacity
             key={item.key}
             accessibilityRole="button"
-            accessibilityLabel={`${item.title}, ${item.detail}`}
+            accessibilityLabel={i18n.t(translateKey(en.edir.valueValue), {
+              value0: item.title,
+              value1: item.detail,
+            })}
             onPress={item.onPress}
             style={[styles.row, { borderColor: colors.outlineVariant }]}
           >
             <View style={styles.copy}>
-              <Text disableTranslation numberOfLines={1} style={[styles.title, { color: colors.onSurface }]}>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.title, { color: colors.onSurface }]}
+              >
                 {item.title}
               </Text>
-              <Text disableTranslation numberOfLines={2} style={[styles.detail, { color: colors.onSurfaceVariant }]}>
+              <Text
+                disableTranslation
+                numberOfLines={2}
+                style={[styles.detail, { color: colors.onSurfaceVariant }]}
+              >
                 {item.detail}
               </Text>
             </View>
@@ -65,14 +82,23 @@ export function AttentionCard({
           </TouchableOpacity>
         ))
       ) : count > 0 ? (
-        <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
-          Record details are unavailable. Open the full list to review them.
+        <Text
+          disableTranslation
+          style={[styles.detail, { color: colors.onSurfaceVariant }]}
+        >
+          {translateKey(
+            en.edir.dashboard
+              .recordDetailsAreUnavailableOpenTheFullListToReviewThem,
+          )}
         </Text>
       ) : (
         <View style={styles.clear}>
           <CheckCircle2 size={16} color={colors.primary} />
-          <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
-            Nothing needs attention
+          <Text
+            disableTranslation
+            style={[styles.detail, { color: colors.onSurfaceVariant }]}
+          >
+            {translateKey(en.edir.dashboard.nothingNeedsAttention)}
           </Text>
         </View>
       )}
@@ -81,7 +107,13 @@ export function AttentionCard({
 }
 
 const styles = StyleSheet.create({
-  badge: { minWidth: 32, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignItems: "center" },
+  badge: {
+    minWidth: 32,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    alignItems: "center",
+  },
   badgeText: { fontSize: scale(12), fontFamily: "PlusJakartaSansBold" },
   row: {
     flexDirection: "row",

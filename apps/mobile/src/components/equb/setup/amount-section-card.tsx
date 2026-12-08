@@ -8,6 +8,9 @@ import {
   type AmountSection,
   type EqubFinancialAmountSettings,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export function AmountSectionCard({
   section,
@@ -26,7 +29,7 @@ export function AmountSectionCard({
     <SettingsCard
       title={definition.title}
       description={definition.description}
-      actionLabel="Edit"
+      actionLabel={i18n.t(translateKey(en.common.edit))}
       onAction={onEdit}
     >
       {definition.fields.map((field) => (

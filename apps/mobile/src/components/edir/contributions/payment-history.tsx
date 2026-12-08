@@ -9,6 +9,8 @@ import {
   paymentMethodLabel,
   type ObligationPayment,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function PaymentHistory({
   tenantId,
@@ -28,14 +30,14 @@ export function PaymentHistory({
         disableTranslation
         style={[styles.title, { color: colors.onSurface }]}
       >
-        Payment history
+        {translateKey(en.edir.contributions.paymentHistory)}
       </Text>
       {sorted.length === 0 ? (
         <Text
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          No payments have been recorded yet.
+          {translateKey(en.edir.contributions.noPaymentsHaveBeenRecordedYet)}
         </Text>
       ) : (
         sorted.map((payment, index) => (

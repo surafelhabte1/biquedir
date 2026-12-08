@@ -10,6 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export default function EdirAmountSettingsFormRoute() {
   const { colors } = useTheme();
@@ -26,13 +28,23 @@ export default function EdirAmountSettingsFormRoute() {
   if (isLoading || !tenantId || !workspaceId) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <Header title="Amount settings" showBackIcon />
+        <Header
+          title={translateKey(
+            en.edir.contributions.amountSettings,
+            "edir.contributions.amountSettings",
+          )}
+          showBackIcon
+        />
         {isLoading ? (
-          <WorkspaceLoading label="Loading your Edir workspace..." />
+          <WorkspaceLoading
+            label={translateKey(en.edir.loadingYourEdirWorkspace)}
+          />
         ) : (
           <WorkspaceMessage
-            title="Workspace unavailable"
-            description="Select an Edir organization to manage its amount settings."
+            title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
+            description={translateKey(
+              en.edir.selectAnEdirOrganizationToManageItsAmountSettings,
+            )}
           />
         )}
       </View>

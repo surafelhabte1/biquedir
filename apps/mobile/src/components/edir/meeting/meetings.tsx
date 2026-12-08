@@ -10,6 +10,9 @@ import { loadMeetingData, type EdirMeeting } from "../data";
 import { MeetingCard } from "./meeting-card";
 import { CalendarDays, Search, X } from "lucide-react-native";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 export function Meetings({
   tenantId,
@@ -48,7 +51,7 @@ export function Meetings({
         </View>
         <ActivityIndicator color={colors.primary} />
         <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
-          Loading meetings...
+          {translateKey(en.edir.meeting.loadingMeetings)}
         </Text>
       </View>
     );
@@ -75,7 +78,7 @@ export function Meetings({
             disableTranslation
             style={[styles.errorTitle, { color: colors.onSurface }]}
           >
-            Meetings unavailable
+            {translateKey(en.edir.meeting.meetingsUnavailable)}
           </Text>
           <Text
             disableTranslation
@@ -83,7 +86,7 @@ export function Meetings({
           >
             {error instanceof Error
               ? error.message
-              : "Meetings could not be loaded. Please try again."}
+              : translateKey(en.edir.meeting.meetingsCouldNotBeLoadedPleaseTryAgain)}
           </Text>
           <Button
             mode="contained"
@@ -91,8 +94,7 @@ export function Meetings({
             style={styles.retryButton}
             icon="refresh"
           >
-            Try again
-          </Button>
+            {i18n.t(translateKey(en.common.tryAgain))}</Button>
         </View>
       </View>
     );
@@ -123,19 +125,19 @@ export function Meetings({
                 disableTranslation
                 style={[styles.title, { color: colors.onSurface }]}
               >
-                Meetings
+                {translateKey(en.edir.meetings, "edir.meetings")}
               </Text>
               <Text
                 disableTranslation
                 style={[styles.subtitle, { color: colors.onSurfaceVariant }]}
               >
-                Browse and manage your scheduled meetings
+                {translateKey(en.edir.meeting.browseAndManageYourScheduledMeetings)}
               </Text>
             </View>
             <View style={styles.searchRow}>
               <View style={styles.searchInput}>
                 <TextInput
-                  label="Search meetings"
+                  label={translateKey(en.edir.meeting.searchMeetings)}
                   value={search}
                   onChangeText={setSearch}
                   mode={textInputMode.OUTLINE}
@@ -148,7 +150,7 @@ export function Meetings({
               {search ? (
                 <TouchableOpacity
                   onPress={() => setSearch("")}
-                  accessibilityLabel="Clear meeting search"
+                  accessibilityLabel={translateKey(en.edir.meeting.clearMeetingSearch)}
                   style={[
                     styles.clearButton,
                     { backgroundColor: colors.surfaceVariant },
@@ -163,7 +165,11 @@ export function Meetings({
                 disableTranslation
                 style={[styles.sectionLabel, { color: colors.onSurface }]}
               >
-                {search ? "Search results" : "All meetings"}
+                {search ? translateKey(
+                  en.edir.meeting.searchResults,
+                ) : translateKey(
+                  en.edir.meeting.allMeetings,
+                )}
               </Text>
               <View
                 style={[
