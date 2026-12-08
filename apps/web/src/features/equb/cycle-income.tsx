@@ -1,6 +1,7 @@
 "use client"; import { useT } from "../../i18n/client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import type { EqubCycle, EqubIncomeResponse, RecordIncomeInput } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button,
@@ -213,7 +214,7 @@ function RecordIncomeDialog({
   const [incomeName, setIncomeName] = useState("");
   const [category, setCategory] = useState(INCOME_CATEGORIES[1]);
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(addisCalendarDate());
   const [description, setDescription] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

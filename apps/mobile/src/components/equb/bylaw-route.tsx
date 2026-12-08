@@ -5,6 +5,8 @@ import {
 import { BylawScreen } from "@/src/components/common/bylaw/bylaw-screen";
 import type { ReactNode } from "react";
 import { EqubWorkspaceGate, type ResolvedEqubWorkspace } from "./equb-workspace-gate";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function EqubBylawWorkspace({
   showHeader,
@@ -14,7 +16,7 @@ function EqubBylawWorkspace({
   children: (workspace: ResolvedEqubWorkspace) => ReactNode;
 }) {
   return (
-    <EqubWorkspaceGate title="Bylaws" subject="bylaws" showHeader={showHeader}>
+    <EqubWorkspaceGate title={translateKey(en.equb.bylaws, "equb.bylaws")} subject="bylaws" showHeader={showHeader}>
       {children}
     </EqubWorkspaceGate>
   );

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { addisCalendarDate, addisInstantDayStart } from "../../bootstrap/time.js";
 import { EdirValidation } from "@biquedir/validation";
 import { Prisma, withTenantTransaction } from "@biquedir/database";
 import type { EdirContracts } from "@biquedir/contracts";
@@ -697,7 +698,7 @@ export class EdirWorkspaceService {
         if (!activeTenant || account?.accountStatus !== "ACTIVE" || account.authUserId !== authUserId) throw new Permissions.AuthorizationDeniedError();
         const authorized = await authorizedProductWorkspaces(context, "EDIR", "EDIR_WORKSPACE_READ", now, tx);
         const ids = authorized.map(({ workspaceId }) => workspaceId);
-        const serverDate = now.toISOString().slice(0, 10);
+        const serverDate = addisCalendarDate(now);
         const serverNow = now.toISOString();
         if (!ids.length) return { workspaces: [], hasMore: false, serverDate, serverNow };
         const rows = await tx.edirWorkspace.findMany({
@@ -770,7 +771,7 @@ export class EdirWorkspaceService {
             tenantId,
             edirWorkspaceId: row.edirWorkspaceId,
             versionNo: 1,
-            effectiveFrom: utcDayStart(now),
+            effectiveFrom: addisInstantDayStart(now),
             status: "ACTIVE",
             rulePayload: registrationRules as unknown as Prisma.InputJsonValue,
             createdByUserId: actor,

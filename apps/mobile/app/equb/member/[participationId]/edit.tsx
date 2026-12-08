@@ -3,12 +3,14 @@ import { EditMemberScreen } from "@/src/components/equb/members/edit/edit-member
 import { canManageMembers } from "@/src/components/equb/members/types";
 import { WorkspaceMessage } from "@/src/components/equb/workspace-shared";
 import { useLocalSearchParams } from "expo-router";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 // FormWrapper renders its own header, so the gate only shows one while loading.
 export default function EqubEditMemberRoute() {
   const { participationId = "" } = useLocalSearchParams<{ participationId?: string }>();
   return (
-    <EqubWorkspaceGate title="Edit member" subject="members" showHeader={false}>
+    <EqubWorkspaceGate title={translateKey(en.equb.members.editMember)} subject="members" showHeader={false}>
       {({ tenantId, workspaceId, actions, cycle }) =>
         cycle ? (
           <EditMemberScreen
@@ -18,7 +20,7 @@ export default function EqubEditMemberRoute() {
             canEdit={canManageMembers(actions, cycle)}
           />
         ) : (
-          <WorkspaceMessage title="No current cycle" description="This member's cycle is not available." />
+          <WorkspaceMessage title={translateKey(en.equb.overviewtsx.noCurrentCycle)} description={translateKey(en.equb.thisMembersCycleIsNotAvailable)} />
         )
       }
     </EqubWorkspaceGate>

@@ -3,6 +3,9 @@ import type {
   ContributionInterval,
   ContributionSchedule,
 } from "../../../../../../packages/contracts/src/edir";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export type { ContributionInterval, ContributionSchedule };
 
@@ -56,39 +59,97 @@ type SectionDefinition = {
 // Display order follows the web page: Obligations, Member support, Penalties.
 export const amountSections: Record<AmountSection, SectionDefinition> = {
   obligations: {
-    title: "Obligations",
-    description: "Default amounts used when charging one-off obligations.",
+    title: i18n.t(translateKey(en.common.obligations)),
+    description: i18n.t(
+      translateKey(
+        en.edir.amountsettings.defaultAmountsUsedWhenChargingOneOffObligations,
+      ),
+    ),
     amountsKey: "obligationAmounts",
     fields: [
-      { key: "PENALTY", label: "Penalty Fee" },
-      { key: "ACCIDENT", label: "Accident-related" },
-      { key: "DONATION", label: "Donation" },
-      { key: "EVENT", label: "Event" },
+      { key: "PENALTY", label: i18n.t(translateKey(en.edir.penaltyFee)) },
+      {
+        key: "ACCIDENT",
+        label: i18n.t(
+          translateKey(
+            en.edir.amountsettings.accidentRelated,
+            "edir.amountsettings.accidentRelated",
+          ),
+        ),
+      },
+      {
+        key: "DONATION",
+        label: i18n.t(
+          translateKey(
+            en.edir.amountsettings.donation,
+            "edir.amountsettings.donation",
+          ),
+        ),
+      },
+      {
+        key: "EVENT",
+        label: i18n.t(translateKey(en.edir.amountsettings.event)),
+      },
     ],
     customKey: "customObligationAmounts",
     customGroup: "obligation",
   },
   support: {
-    title: "Member support",
-    description: "Support paid out to members by family relationship.",
+    title: i18n.t(translateKey(en.audit.recordTypes.memberSupport)),
+    description: i18n.t(
+      translateKey(
+        en.edir.amountsettings.supportPaidOutToMembersByFamilyRelationship,
+      ),
+    ),
     amountsKey: "supportAmounts",
     fields: [
-      { key: "HEAD_OF_HOUSEHOLD", label: "Head of household" },
-      { key: "SPOUSE", label: "Spouse" },
-      { key: "CHILD", label: "Child" },
-      { key: "FATHER", label: "Father" },
-      { key: "MOTHER", label: "Mother" },
+      {
+        key: "HEAD_OF_HOUSEHOLD",
+        label: i18n.t(translateKey(en.edir.amountsettings.headOfHousehold)),
+      },
+      {
+        key: "SPOUSE",
+        label: i18n.t(
+          translateKey(en.edir.member.spouse, "edir.member.spouse"),
+        ),
+      },
+      {
+        key: "CHILD",
+        label: i18n.t(translateKey(en.edir.member.child, "edir.member.child")),
+      },
+      {
+        key: "FATHER",
+        label: i18n.t(
+          translateKey(en.edir.member.father, "edir.member.father"),
+        ),
+      },
+      {
+        key: "MOTHER",
+        label: i18n.t(
+          translateKey(en.edir.member.mother, "edir.member.mother"),
+        ),
+      },
     ],
     customKey: "customSupportAmounts",
     customGroup: "support",
   },
   penalties: {
-    title: "Penalties",
-    description: "Fines applied for missed meetings and late payments.",
+    title: i18n.t(translateKey(en.common.penalties)),
+    description: i18n.t(
+      translateKey(
+        en.edir.amountsettings.finesAppliedForMissedMeetingsAndLatePayments,
+      ),
+    ),
     amountsKey: "penaltyAmounts",
     fields: [
-      { key: "MEETING_ABSENCE", label: "Absent from meeting" },
-      { key: "LATE_CONTRIBUTION", label: "Late contribution" },
+      {
+        key: "MEETING_ABSENCE",
+        label: i18n.t(translateKey(en.edir.amountsettings.absentFromMeeting)),
+      },
+      {
+        key: "LATE_CONTRIBUTION",
+        label: i18n.t(translateKey(en.edir.contributions.lateContribution)),
+      },
     ],
   },
 };
@@ -99,13 +160,49 @@ export const amountSectionOrder: AmountSection[] = [
   "penalties",
 ];
 
-export const intervalOptions: { value: ContributionInterval; label: string }[] = [
-  { value: "WEEKLY", label: "Weekly" },
-  { value: "MONTHLY", label: "Monthly" },
-  { value: "QUARTERLY", label: "Quarterly" },
-  { value: "YEARLY", label: "Yearly" },
-  { value: "CUSTOM", label: "Custom interval" },
-];
+export const intervalOptions: { value: ContributionInterval; label: string }[] =
+  [
+    {
+      value: "WEEKLY",
+      label: i18n.t(
+        translateKey(
+          en.edir.amountsettings.weekly,
+          "edir.amountsettings.weekly",
+        ),
+      ),
+    },
+    {
+      value: "MONTHLY",
+      label: i18n.t(
+        translateKey(
+          en.edir.amountsettings.monthly,
+          "edir.amountsettings.monthly",
+        ),
+      ),
+    },
+    {
+      value: "QUARTERLY",
+      label: i18n.t(
+        translateKey(
+          en.edir.amountsettings.quarterly,
+          "edir.amountsettings.quarterly",
+        ),
+      ),
+    },
+    {
+      value: "YEARLY",
+      label: i18n.t(
+        translateKey(
+          en.edir.amountsettings.yearly,
+          "edir.amountsettings.yearly",
+        ),
+      ),
+    },
+    {
+      value: "CUSTOM",
+      label: i18n.t(translateKey(en.edir.amountsettings.customInterval)),
+    },
+  ];
 
 export function intervalLabel(schedule: ContributionSchedule) {
   if (schedule.interval === "CUSTOM") {

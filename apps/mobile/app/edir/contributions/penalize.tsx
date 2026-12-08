@@ -8,6 +8,8 @@ import { PenalizeMembersForm } from "@/src/components/edir/contributions/penaliz
 import { isPenaltyDue } from "@/src/components/edir/contributions/types";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function PenalizeContent({
   context,
@@ -27,27 +29,27 @@ function PenalizeContent({
   if (context.actions.recordContributions !== true) {
     return (
       <FormRouteMessage
-        header="Penalize unpaid members"
-        title="Not allowed"
-        description="You do not have permission to assign penalties."
+        header={translateKey(en.edir.contributions.penalizeUnpaidMembers)}
+        title={translateKey(en.common.notAllowed)}
+        description={translateKey(en.edir.youDoNotHavePermissionToAssignPenalties)}
       />
     );
   }
   if (!period || eligible.length === 0) {
     return (
       <FormRouteMessage
-        header="Penalize unpaid members"
-        title="No overdue unpaid members"
-        description="There are no unpaid members eligible for a penalty in this contribution period."
+        header={translateKey(en.edir.contributions.penalizeUnpaidMembers)}
+        title={translateKey(en.edir.contributions.noOverdueUnpaidMembers)}
+        description={translateKey(en.edir.thereAreNoUnpaidMembersEligibleForAPenaltyInThisContributionPeriod)}
       />
     );
   }
   if (!latePenaltyAmount || Number(latePenaltyAmount) <= 0) {
     return (
       <FormRouteMessage
-        header="Penalize unpaid members"
-        title="Penalty amount not set"
-        description="Set the late contribution penalty in More → Amount settings → Penalties before assigning it."
+        header={translateKey(en.edir.contributions.penalizeUnpaidMembers)}
+        title={translateKey(en.edir.penaltyAmountNotSet)}
+        description={translateKey(en.edir.setTheLateContributionPenaltyInMoreAmountSettingsPenaltiesBeforeAssigningIt)}
       />
     );
   }
@@ -69,7 +71,7 @@ function PenalizeContent({
 export default function EdirPenalizeContributionRoute() {
   const { periodId } = useLocalSearchParams<{ periodId: string }>();
   return (
-    <ContributionRouteShell title="Penalize unpaid members" formHeader>
+    <ContributionRouteShell title={translateKey(en.edir.contributions.penalizeUnpaidMembers)} formHeader>
       {(context) => <PenalizeContent context={context} periodId={periodId ?? ""} />}
     </ContributionRouteShell>
   );

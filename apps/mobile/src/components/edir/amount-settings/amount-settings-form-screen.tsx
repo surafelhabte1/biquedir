@@ -16,12 +16,14 @@ import {
 } from "./amount-settings-data";
 import { ContributionScheduleForm } from "./contribution-schedule-form";
 import { amountSections, type AmountSettingsFormSection } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function Shell({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title="Amount settings" showBackIcon />
+      <Header title={translateKey(en.edir.contributions.amountSettings, "edir.contributions.amountSettings")} showBackIcon />
       {children}
     </View>
   );
@@ -55,8 +57,8 @@ export function AmountSettingsFormScreen({
     return (
       <Shell>
         <WorkspaceMessage
-          title="Not allowed"
-          description="You do not have permission to change this organization's amount settings."
+          title={translateKey(en.common.notAllowed)}
+          description={translateKey(en.edir.amountsettings.youDoNotHavePermissionToChangeThisOrganizationsAmountSettings)}
         />
       </Shell>
     );
@@ -66,8 +68,8 @@ export function AmountSettingsFormScreen({
     return (
       <Shell>
         <WorkspaceMessage
-          title="Unknown setting"
-          description="This amount setting could not be found."
+          title={translateKey(en.edir.amountsettings.unknownSetting)}
+          description={translateKey(en.edir.amountsettings.thisAmountSettingCouldNotBeFound)}
         />
       </Shell>
     );
@@ -77,7 +79,7 @@ export function AmountSettingsFormScreen({
   if (query.isLoading) {
     return (
       <Shell>
-        <WorkspaceLoading label="Loading amount settings..." />
+        <WorkspaceLoading label={translateKey(en.edir.amountsettings.loadingAmountSettings)} />
       </Shell>
     );
   }
@@ -85,8 +87,8 @@ export function AmountSettingsFormScreen({
     return (
       <Shell>
         <WorkspaceMessage
-          title="Amount settings unavailable"
-          description="We couldn't load the current values. Go back and try again."
+          title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
+          description={translateKey(en.edir.amountsettings.weCouldntLoadTheCurrentValuesGoBackAndTryAgain)}
         />
       </Shell>
     );

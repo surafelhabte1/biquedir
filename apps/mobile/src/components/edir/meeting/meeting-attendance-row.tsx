@@ -7,12 +7,14 @@ import { MoreHorizontal } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import type { MeetingMember } from "../data";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 const attendanceOptions = [
-  { value: "", label: "Not recorded" },
-  { value: "PRESENT", label: "Present" },
-  { value: "ABSENT", label: "Absent" },
-  { value: "EXCUSED", label: "Excused" },
+  { value: "", label: translateKey(en.common.notRecorded) },
+  { value: "PRESENT", label: translateKey(en.edir.meeting.present, "edir.meeting.present") },
+  { value: "ABSENT", label: translateKey(en.edir.meeting.absent, "edir.meeting.absent") },
+  { value: "EXCUSED", label: translateKey(en.edir.meeting.excused, "edir.meeting.excused") },
 ];
 
 export function MeetingAttendanceRow({
@@ -47,7 +49,7 @@ export function MeetingAttendanceRow({
   return (
     <ContextMenu
       items={menuItems}
-      headerTitle="Attendance"
+      headerTitle={translateKey(en.edir.meeting.attendance, "edir.meeting.attendance")}
       trigger="longPress"
       disabled={disabled}
       style={styles.menuTrigger}
@@ -95,7 +97,7 @@ export function MeetingAttendanceRow({
               disableTranslation
               style={[styles.memberNumber, { color: colors.onSurfaceVariant }]}
             >
-              Member #{member.memberNumber}
+              {translateKey(en.edir.memberstsx.member)}{member.memberNumber}
             </Text>
           </View>
           <View

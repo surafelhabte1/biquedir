@@ -20,6 +20,8 @@ import { loadMeetingData, createGovernanceDecision } from "../data";
 import { DateField } from "../date-field";
 import { Text } from "@/src/components/ui/text";
 import { GovernanceDecisionCreate } from "../../../../../../packages/validation/src/edir";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type DecisionValues = {
   meetingId: string;
@@ -64,12 +66,12 @@ export function GovernanceDecisionForm({
             name: "meetingId" as const,
             element: StaticSelect,
             props: {
-              label: "Meeting (optional)",
+              label: translateKey(en.edir.governance.meetingOptional),
               placeholder: meetingsQuery.isLoading
                 ? "Loading meetings"
                 : "General decision",
               options: [
-                { value: "", label: "General decision" },
+                { value: "", label: translateKey(en.edir.governance.generalDecision) },
                 ...(meetingsQuery.data?.meetings.map((meeting) => ({
                   value: meeting.meetingId,
                   label: meeting.title,
@@ -83,7 +85,7 @@ export function GovernanceDecisionForm({
       name: "decisionType",
       element: TextInput,
       props: {
-        label: "Decision type",
+        label: translateKey(en.edir.governance.decisionType),
         mode: textInputMode.OUTLINE,
         maxLength: 120,
       },
@@ -92,7 +94,7 @@ export function GovernanceDecisionForm({
       name: "decisionText",
       element: TextArea,
       props: {
-        label: "Decision details",
+        label: translateKey(en.edir.governance.decisionDetails),
         mode: textInputMode.OUTLINE,
         maxLength: 10000,
         numberOfLines: 5,
@@ -101,7 +103,7 @@ export function GovernanceDecisionForm({
     {
       name: "effectiveDate",
       element: DateField,
-      props: { label: "Effective date (optional)" },
+      props: { label: translateKey(en.edir.governance.effectiveDateOptional) },
     },
   ];
 
@@ -117,13 +119,13 @@ export function GovernanceDecisionForm({
       await queryClient.invalidateQueries({
         queryKey: ["edir-governance", tenantId, workspaceId],
       });
-      Toast.show({ type: "success", text1: "Decision recorded." });
+      Toast.show({ type: "success", text1: translateKey(en.edir.governance.decisionRecorded) });
       router.back();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not record decision",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.edir.governance.couldNotRecordDecision),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -143,7 +145,7 @@ export function GovernanceDecisionForm({
         <Text disableTranslation>
           {meetingsQuery.error instanceof Error
             ? meetingsQuery.error.message
-            : "Meeting options could not be loaded."}
+            : translateKey(en.edir.governance.meetingOptionsCouldNotBeLoaded)}
         </Text>
       </View>
     );
@@ -151,12 +153,12 @@ export function GovernanceDecisionForm({
 
   return (
     <FormWrapper<DecisionValues>
-      headerTitle="Record meeting decision"
+      headerTitle={translateKey(en.edir.governance.recordMeetingDecision)}
       defaultValues={defaultValues}
       schema={decisionSchema}
       fields={meetingFields}
-      buttonTitle="Save decision"
-      cancelButtonTitle="Cancel"
+      buttonTitle={translateKey(en.edir.governance.saveDecision)}
+      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
       onCancel={() => router.back()}
       submitButtonPosition="footer"
       loading={saving}

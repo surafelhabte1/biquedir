@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { apiRequest } from "@/src/services/api";
@@ -9,6 +10,8 @@ import { useState } from "react";
 import { ActivityIndicator, Modal, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 const base64Chars =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -62,13 +65,23 @@ export function EvidencePreview({
           uri: `data:${mediaType};base64,${bytesToBase64(bytes)}`,
         });
       } else {
-        throw new Error("This evidence file type cannot be previewed.");
+        throw new Error(
+          translateKey(
+            en.edir.contributions.thisEvidenceFileTypeCannotBePreviewed,
+          ),
+        );
       }
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not preview evidence",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.edir.contributions.couldNotPreviewEvidence),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setLoading(false);
@@ -79,7 +92,9 @@ export function EvidencePreview({
     <>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={`Preview ${filename ?? "evidence"}`}
+        accessibilityLabel={i18n.t(translateKey(en.evidence.previewValue), {
+          value0: filename ?? "evidence",
+        })}
         onPress={() => void open()}
         disabled={loading}
         style={[styles.chip, { borderColor: colors.outline }]}
@@ -94,7 +109,7 @@ export function EvidencePreview({
           numberOfLines={1}
           style={[styles.chipText, { color: colors.primary }]}
         >
-          {filename || "View evidence"}
+          {filename || translateKey(en.edir.contributions.viewEvidence)}
         </Text>
       </TouchableOpacity>
       <Modal
@@ -106,12 +121,14 @@ export function EvidencePreview({
         <View style={[styles.backdrop, { backgroundColor: colors.scrim }]}>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Close evidence preview"
+            accessibilityLabel={translateKey(
+              en.edir.contributions.closeEvidencePreview,
+            )}
             onPress={() => setPreview(null)}
             style={styles.close}
           >
             <Text disableTranslation style={{ color: colors.onPrimary }}>
-              Close
+              {translateKey(en.common.close, "common.close")}
             </Text>
           </TouchableOpacity>
           {preview?.uri ? (
@@ -125,7 +142,9 @@ export function EvidencePreview({
               disableTranslation
               style={{ color: colors.onPrimary, textAlign: "center" }}
             >
-              PDF preview is not available in the app yet.
+              {translateKey(
+                en.edir.contributions.pdfPreviewIsNotAvailableInTheAppYet,
+              )}
             </Text>
           )}
         </View>

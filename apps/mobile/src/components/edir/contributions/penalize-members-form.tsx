@@ -3,6 +3,7 @@ import {
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
 import { Text } from "@/src/components/ui/text";
+import i18n from "@/i18n";
 import Toast from "@/src/utils/toast";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
@@ -11,18 +12,28 @@ import { scale } from "react-native-size-matters";
 import { z } from "zod";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { createObligation, type ContributionScope } from "./contribution-data";
-import { MemberSelectField, type SelectableMember } from "./member-select-field";
+import {
+  MemberSelectField,
+  type SelectableMember,
+} from "./member-select-field";
 import {
   formatDate,
   formatEtb,
   type ContributionPeriod,
   type Obligation,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type PenaltyValues = { membershipIds: string[] };
 
 const schema = z.object({
-  membershipIds: z.array(z.string()).min(1, "Select at least one member to penalize."),
+  membershipIds: z
+    .array(z.string())
+    .min(
+      1,
+      translateKey(en.edir.contributions.selectAtLeastOneMemberToPenalize),
+    ),
 });
 
 // Assigns the configured late-contribution penalty to overdue unpaid members
@@ -70,7 +81,9 @@ export function PenalizeMembersForm({
       dueDate: period.dueDate,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Review the penalty details.");
+      setError(
+        parsed.error.issues[0]?.message ?? "Review the penalty details.",
+      );
       return;
     }
     setSaving(true);
@@ -79,7 +92,10 @@ export function PenalizeMembersForm({
       const count = values.membershipIds.length;
       Toast.show({
         type: "success",
-        text1: `Penalty assigned to ${count} member${count === 1 ? "" : "s"}.`,
+        text1: i18n.t(translateKey(en.edir.penaltyAssignedToValueMemberValue), {
+          value0: count,
+          value1: count === 1 ? "" : "s",
+        }),
       });
       await onDone();
     } catch {
@@ -91,11 +107,11 @@ export function PenalizeMembersForm({
 
   return (
     <FormWrapper<PenaltyValues>
-      headerTitle="Penalize unpaid members"
+      headerTitle={translateKey(en.edir.contributions.penalizeUnpaidMembers)}
       defaultValues={{ membershipIds: [] }}
       schema={schema}
       fields={fields}
-      buttonTitle="Assign penalty"
+      buttonTitle={translateKey(en.edir.contributions.assignPenalty)}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}
@@ -112,13 +128,27 @@ export function PenalizeMembersForm({
         >
           <Text
             disableTranslation
-            style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold", fontSize: scale(13) }}
+            style={{
+              color: colors.onSurface,
+              fontFamily: "PlusJakartaSansSemiBold",
+              fontSize: scale(13),
+            }}
           >
-            Late contribution penalty: {formatEtb(penaltyAmount)}
+            {translateKey(en.edir.contributions.lateContributionPenalty)}{" "}
+            {formatEtb(penaltyAmount)}
           </Text>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            Contribution due {formatDate(period.dueDate)}. Only members whose
-            contribution is still unpaid after the collection time are listed.
+          <Text
+            disableTranslation
+            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+          >
+            {translateKey(en.edir.contributions.contributionDue)}{" "}
+            {formatDate(period.dueDate)}
+            {i18n.t(
+              translateKey(
+                en.edir.contributions
+                  .onlyMembersWhoseContributionIsStillUnpaidAfterTheCollectionTimeAreListed,
+              ),
+            )}
           </Text>
         </View>
       }

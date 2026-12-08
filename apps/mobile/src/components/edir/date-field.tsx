@@ -1,8 +1,12 @@
 import { CalendarDays } from "lucide-react-native";
+import { Text } from "@/src/components/ui/text";
 import { useState } from "react";
 import { View } from "react-native";
-import { Button, IconButton, Text, useTheme } from "react-native-paper";
+import { Button, IconButton, useTheme } from "react-native-paper";
 import { DatePickerModal } from "react-native-paper-dates";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 function dateValue(date: Date) {
   const year = date.getFullYear();
@@ -56,10 +60,12 @@ export function DateField({
             color: value ? colors.onSurface : colors.onSurfaceVariant,
           }}
         >
-          {value || "Choose date"}
+          {value || i18n.t(translateKey(en.edir.datefieldtsx.chooseDate, "edir.datefieldtsx.chooseDate"))}
         </Button>
         <IconButton
-          accessibilityLabel={`Choose ${label.toLowerCase()}`}
+          accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {
+            label: label.toLowerCase(),
+          })}
           icon={({ size }) => <CalendarDays size={size} color={colors.primary} />}
           onPress={() => setVisible(true)}
         />

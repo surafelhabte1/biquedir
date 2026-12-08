@@ -161,4 +161,24 @@ export class PlatformFilesService {
     if (!(await stat(path).catch(() => null))) throw new NotFoundException();
     return { path, filename: file.filename, mediaType: file.mediaType ?? "application/octet-stream" };
   }
+
+  /** Platform reviewers may view only evidence attached to a pending or reviewed plan request. */
+  async locateSubscriptionPlanRequestEvidence(headers: IncomingHttpHeaders, requestId: string) {
+    await requirePlatformAdmin(headers);
+    const request = await prisma.platformSubscriptionPlanRequest.findUnique({
+      where: { requestId },
+      select: { tenantId: true, evidenceFileId: true },
+    });
+    if (!request?.evidenceFileId) throw new NotFoundException();
+    const file = await withTenantTransaction(request.tenantId, (tx) => tx.recordsFileObject.findFirst({
+      where: { tenantId: request.tenantId, fileId: request.evidenceFileId!, status: "ACTIVE" },
+      select: { objectKey: true, filename: true, mediaType: true },
+    }));
+    if (!file) throw new NotFoundException();
+    const root = storageRoot();
+    const path = resolve(root, file.objectKey);
+    if (path !== root && !path.startsWith(root + sep)) throw new NotFoundException();
+    if (!(await stat(path).catch(() => null))) throw new NotFoundException();
+    return { path, filename: file.filename, mediaType: file.mediaType ?? "application/octet-stream" };
+  }
 }

@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import { CustomAmountsField } from "@/src/components/edir/amount-settings/custom-amounts-field";
 import {
@@ -24,6 +25,8 @@ import {
   type EqubFinancialAmountSettings,
   type SetupScope,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type SectionValues = {
   amounts: Record<string, string>;
@@ -34,23 +37,34 @@ type SectionValues = {
 const optionalAmount = z
   .string()
   .trim()
-  .refine((v) => v === "" || isPositiveMoney(v), "Enter an amount greater than zero, or leave it blank.");
+  .refine(
+    (v) => v === "" || isPositiveMoney(v),
+    translateKey(en.equb.setup.enterAnAmountGreaterThanZeroOrLeaveItBlank),
+  );
 
 function sectionSchema(keys: string[]) {
   return z.object({
-    amounts: z.object(Object.fromEntries(keys.map((key) => [key, optionalAmount]))),
+    amounts: z.object(
+      Object.fromEntries(keys.map((key) => [key, optionalAmount])),
+    ),
     custom: z
       .array(z.custom<CustomAmount>())
-      .max(100, "You can add up to 100 custom types.")
+      .max(
+        100,
+        translateKey(en.edir.amountsettings.youCanAddUpTo100CustomTypes),
+      )
       .refine(
         (items) =>
           items.every(
             (item) =>
               item.name.trim().length >= 2 &&
               item.name.trim().length <= 100 &&
-              (item.amount.trim() === "" || isPositiveMoney(item.amount.trim())),
+              (item.amount.trim() === "" ||
+                isPositiveMoney(item.amount.trim())),
           ),
-        "Each custom type needs a name (2-100 characters) and a valid amount.",
+        translateKey(
+          en.equb.setup.eachCustomTypeNeedsAName2100CharactersAndAValidAmount,
+        ),
       ),
   });
 }
@@ -91,7 +105,10 @@ export function AmountSectionForm({
   );
   const openModal = useModalStore((state) => state.openModal);
   const keys = definition.fields.map((field) => field.key);
-  const savedAmounts = settings[definition.amountsKey] as Record<string, string>;
+  const savedAmounts = settings[definition.amountsKey] as Record<
+    string,
+    string
+  >;
   const savedCustom = settings[definition.customKey];
   const savedCustomIds = useMemo(
     () => new Set(savedCustom.map((item) => item.id)),
@@ -103,7 +120,12 @@ export function AmountSectionForm({
     try {
       await deleteCustomAmount(scope, definition.customGroup, item.id);
       remove();
-      Toast.show({ type: "success", text1: `${item.name || "Custom type"} deleted.` });
+      Toast.show({
+        type: "success",
+        text1: i18n.t(translateKey(en.edir.valueDeleted), {
+          value0: item.name || "Custom type",
+        }),
+      });
       await onCustomDeleted();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -119,10 +141,13 @@ export function AmountSectionForm({
       return;
     }
     openConfirmationModal({
-      title: "Delete custom type?",
-      content: `${item.name || "This custom type"} and its saved amount will be deleted from this Equb.`,
-      okButtonText: "Delete type",
-      cancelButtonText: "Cancel",
+      title: translateKey(en.edir.amountsettings.deleteCustomType),
+      content: i18n.t(
+        translateKey(en.equb.valueAndItsSavedAmountWillBeDeletedFromThisEqub),
+        { value0: item.name || "This custom type" },
+      ),
+      okButtonText: translateKey(en.edir.amountsettings.deleteType),
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: () => void removeSaved(item, remove),
       onCancel: () => {},
     });
@@ -146,7 +171,10 @@ export function AmountSectionForm({
     {
       name: "custom" as const,
       element: CustomAmountsField,
-      props: { label: "Custom types", onRemove: handleRemove },
+      props: {
+        label: translateKey(en.edir.amountsettings.customTypes),
+        onRemove: handleRemove,
+      },
     },
   ];
 
@@ -156,13 +184,21 @@ export function AmountSectionForm({
       sectionPayload(section, values),
     );
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Enter valid amounts in this section.");
+      setError(
+        parsed.error.issues[0]?.message ??
+          "Enter valid amounts in this section.",
+      );
       return;
     }
     setSaving(true);
     try {
       await saveAmountSection(scope, parsed.data);
-      Toast.show({ type: "success", text1: `${definition.title} saved.` });
+      Toast.show({
+        type: "success",
+        text1: i18n.t(translateKey(en.equb.valueSaved), {
+          value0: definition.title,
+        }),
+      });
       await onDone();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -175,12 +211,14 @@ export function AmountSectionForm({
     <FormWrapper<SectionValues>
       headerTitle={definition.title}
       defaultValues={{
-        amounts: Object.fromEntries(keys.map((key) => [key, savedAmounts[key] ?? ""])),
+        amounts: Object.fromEntries(
+          keys.map((key) => [key, savedAmounts[key] ?? ""]),
+        ),
         custom: savedCustom,
       }}
       schema={sectionSchema(keys)}
       fields={fields}
-      buttonTitle="Save"
+      buttonTitle={translateKey(en.common.save, "common.save")}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}
@@ -190,9 +228,13 @@ export function AmountSectionForm({
         <Text
           disableTranslation
           className="rounded-xl p-3 text-sm"
-          style={{ backgroundColor: colors.surfaceVariant, color: colors.onSurfaceVariant }}
+          style={{
+            backgroundColor: colors.surfaceVariant,
+            color: colors.onSurfaceVariant,
+          }}
         >
-          {definition.description} Leave an amount blank if it is not used.
+          {definition.description}{" "}
+          {translateKey(en.equb.setup.leaveAnAmountBlankIfItIsNotUsed)}
         </Text>
       }
       bottomElement={

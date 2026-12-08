@@ -59,4 +59,5 @@ export class PlatformFilesController {
     response.setHeader("Content-Disposition", `inline; filename="${file.filename.replace(/[^\w.\-]/g, "_")}"`);
     createReadStream(file.path).pipe(response);
   }
+
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { addisInstantDayStart } from "../../bootstrap/time.js";
 import {
   BadRequestException,
   ConflictException,
@@ -20,10 +21,10 @@ import { EdirValidation, EqubValidation, PlatformValidation } from "@biquedir/va
 import { generateOrganizationCode } from "./workspace-code.js";
 import { approveRegistration } from "../registration/approve-registration.js";
 import { enrollCyclePositionOne, carryForwardMembers, carryForwardBylaws, defaultCycleFrequencyForPlan, seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
-import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
+import { registrationRules } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog } from "../roles/officer-roles.js";
 import { requirePlatformAdmin } from "../platform-admin.js";
-import { assignSubscriptionPlan, renewEdirSubscription } from "../subscription-plans/subscription-assignment.js";
+import { assignSubscriptionPlan, createEqubRoundInstallments, renewEdirSubscription } from "../subscription-plans/subscription-assignment.js";
 import { assertEqubCycleFrequency, assertEqubCyclePoolAmount, assertEqubPlanPositionLimit, edirSubscriptionPeriod, equbPlanEntitlements, isSubscriptionLapseSuspension } from "../subscription-plans/entitlements.js";
 import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
@@ -83,7 +84,7 @@ export class PlatformWorkspaceManagementController {
           tenantId,
           edirWorkspaceId: id,
           versionNo: 1,
-          effectiveFrom: utcDayStart(new Date()),
+          effectiveFrom: addisInstantDayStart(),
           status: "ACTIVE",
           rulePayload: registrationRules as unknown as Prisma.InputJsonValue,
           createdByUserId: actorUserId,
@@ -131,13 +132,13 @@ export class PlatformWorkspaceManagementController {
       orderBy: { name: "asc" },
     });
     const tenants: { tenantId: string; name: string; tenantCode: string; canCreate: boolean; capacity: number | null; workspaceCount: number }[] = [];
-    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorPhone?: string; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; startedAt: string; expiresAt: string | null } }[] = [];
+    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorPhone?: string; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; basePriceEtb: string; additionalMemberCapacity: number; renewalPriceEtb: string | null; startedAt: string; expiresAt: string | null } }[] = [];
 
     for (const tenant of tenantRows) {
       if (tenant.tenantType !== product || tenant.lifecycleStatus === "DECOMMISSIONED") continue;
       const result = await withTenantTransaction(tenant.tenantId, async (tx) => {
         if (product === "EDIR") {
-          const [rows, assignments] = await Promise.all([
+          const [rows, assignments, memberAddons, addonPricing] = await Promise.all([
             tx.edirWorkspace.findMany({
               where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
               select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
@@ -145,11 +146,30 @@ export class PlatformWorkspaceManagementController {
             }),
             tx.platformSubscription.findMany({
               where: { tenantId: tenant.tenantId, productCode: "EDIR", status: "ACTIVE", edirWorkspaceId: { not: null } },
-              select: { edirWorkspaceId: true, planId: true, billingInterval: true, priceEtb: true, startedAt: true, planRef: { select: { name: true, tierName: true } } },
+              select: { subscriptionId: true, edirWorkspaceId: true, planId: true, billingInterval: true, priceEtb: true, startedAt: true, planSnapshot: true, planRef: { select: { name: true, tierName: true, priceEtb: true } } },
               orderBy: { startedAt: "desc" },
             }),
+            tx.platformSubscriptionPlanRequest.findMany({
+              where: { tenantId: tenant.tenantId, productCode: "EDIR", requestType: "CAPACITY_ADDON", status: "APPROVED" },
+              select: { assignedSubscriptionId: true, memberCapacityAdded: true },
+            }),
+            tx.platformSubscriptionPricingSettings.findUnique({
+              where: { settingId: 1 },
+              select: { edirAdditionalMemberMonthlyEtb: true, edirAdditionalMemberYearlyEtb: true },
+            }),
           ]);
-          const planByWorkspace = new Map(assignments.map((item) => [item.edirWorkspaceId!, { planId: item.planId, name: item.planRef.name, tierName: item.planRef.tierName, billingInterval: item.billingInterval, priceEtb: item.priceEtb.toFixed(2), startedAt: item.startedAt.toISOString(), expiresAt: subscriptionPeriodEnd(item.startedAt, item.billingInterval)?.toISOString() ?? null }] as const).reverse());
+          const planByWorkspace = new Map(assignments.map((item) => {
+            const snapshot = item.planSnapshot && typeof item.planSnapshot === "object" && !Array.isArray(item.planSnapshot)
+              ? item.planSnapshot as Record<string, unknown>
+              : {};
+            const carriedMembers = typeof snapshot.additionalMemberCapacity === "number" ? snapshot.additionalMemberCapacity : 0;
+            const additionalMemberCapacity = carriedMembers + memberAddons.reduce((sum, addon) => sum + (addon.assignedSubscriptionId === item.subscriptionId ? addon.memberCapacityAdded : 0), 0);
+            const memberRate = item.billingInterval === "YEARLY" ? addonPricing?.edirAdditionalMemberYearlyEtb : addonPricing?.edirAdditionalMemberMonthlyEtb;
+            const renewalPriceEtb = additionalMemberCapacity > 0 && (!memberRate || memberRate.lessThanOrEqualTo(0))
+              ? null
+              : item.planRef.priceEtb.add((memberRate ?? new Prisma.Decimal(0)).mul(additionalMemberCapacity)).toFixed(2);
+            return [item.edirWorkspaceId!, { planId: item.planId, name: item.planRef.name, tierName: item.planRef.tierName, billingInterval: item.billingInterval, priceEtb: item.priceEtb.toFixed(2), basePriceEtb: item.planRef.priceEtb.toFixed(2), additionalMemberCapacity, renewalPriceEtb, startedAt: item.startedAt.toISOString(), expiresAt: subscriptionPeriodEnd(item.startedAt, item.billingInterval)?.toISOString() ?? null }] as const;
+          }).reverse());
           return {
             entitled: tenant.lifecycleStatus === "ACTIVE",
             canCreate: tenant.lifecycleStatus === "ACTIVE",
@@ -351,7 +371,8 @@ export class PlatformWorkspaceManagementController {
         select: { edirWorkspaceId: true },
       });
       if (!workspace) throw new NotFoundException("EDIR workspace not found.");
-      const { assignment, plan } = await renewEdirSubscription(tx, actorUserId, tenantId, workspaceId);
+      const renewal = await renewEdirSubscription(tx, actorUserId, tenantId, workspaceId);
+      const { assignment, plan } = renewal;
       await createInAppNotifications(tx, { tenantId, workspaceId, eventType: "EDIR_PLAN_UPDATED", userIds: await edirOfficerUserIds(tx, tenantId, workspaceId), payload: { planName: plan.name, expiresAt: subscriptionPeriodEnd(assignment.startedAt, assignment.billingInterval)?.toISOString() ?? null, renewed: true } });
       return {
         workspaceId,
@@ -361,6 +382,9 @@ export class PlatformWorkspaceManagementController {
           tierName: plan.tierName,
           billingInterval: assignment.billingInterval,
           priceEtb: assignment.priceEtb.toFixed(2),
+          basePriceEtb: renewal.basePriceEtb,
+          additionalMemberCapacity: renewal.additionalMemberCapacity,
+          renewalPriceEtb: renewal.renewalPriceEtb,
           startedAt: assignment.startedAt.toISOString(),
           expiresAt: subscriptionPeriodEnd(assignment.startedAt, assignment.billingInterval)?.toISOString() ?? null,
         },
@@ -410,7 +434,7 @@ export class PlatformWorkspaceManagementController {
           if (versions) throw new ConflictException("This EDIR has historical rules but no active rule version. Resolve its registration rules before activation.");
           await tx.edirRuleVersion.create({
             data: {
-              tenantId, edirWorkspaceId: workspaceId, versionNo: 1, effectiveFrom: utcDayStart(new Date()), status: "ACTIVE",
+              tenantId, edirWorkspaceId: workspaceId, versionNo: 1, effectiveFrom: addisInstantDayStart(), status: "ACTIVE",
               rulePayload: registrationRules as unknown as Prisma.InputJsonValue,
               createdByUserId: actorUserId,
             },
@@ -721,6 +745,10 @@ export class PlatformWorkspaceManagementController {
     });
     if (!existing) throw new NotFoundException("This payment is not currently due or has already been recorded.");
     return withTenantTransaction(existing.tenantId, async (tx) => {
+      // Use the same cycle -> installment lock order as round generation and
+      // schedule recalculation to avoid a review/generation deadlock.
+      const cycleId = existing.subscriptionRef.equbCycleId;
+      if (cycleId) await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${existing.tenantId}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT installment_id FROM platform.subscription_installment WHERE tenant_id=${existing.tenantId}::uuid AND installment_id=${installmentId}::uuid FOR UPDATE`;
       const changed = await tx.platformSubscriptionInstallment.updateMany({
         where: { tenantId: existing.tenantId, subscriptionId, installmentId, status: "SUBMITTED" },
@@ -760,8 +788,11 @@ export class PlatformWorkspaceManagementController {
         }
       }
       const cycle = existing.subscriptionRef.equbCycleRef;
-      const cycleId = existing.subscriptionRef.equbCycleId;
       if (cycle && cycleId) {
+        const activePositions = await tx.equbCycleParticipation.count({
+          where: { tenantId: existing.tenantId, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+        });
+        if (activePositions > 0) await createEqubRoundInstallments(tx, existing.tenantId, cycleId, activePositions, new Date());
         await createInAppNotifications(tx, {
           tenantId: existing.tenantId,
           sourceDomain: "EQUB",
@@ -808,6 +839,10 @@ export class PlatformWorkspaceManagementController {
       if (!cycle || cycle.lifecycleStatus !== "READY") throw new ConflictException("Billing can only be changed before the cycle is activated.");
       const installmentCount = await tx.platformSubscriptionInstallment.count({ where: { tenantId: existing.tenantId, subscriptionId } });
       if (installmentCount > 0) throw new ConflictException("Billing cannot be changed after the installment schedule is created.");
+      const generatedRounds = await tx.equbContributionScheduleItem.count({
+        where: { tenantId: existing.tenantId, equbCycleId },
+      });
+      if (generatedRounds > 0) throw new ConflictException("Billing cannot be changed after a saving round has been generated.");
       const updated = await tx.platformSubscription.update({ where: { subscriptionId }, data: { billingMode } });
       await tx.auditAuditEvent.create({
         data: {

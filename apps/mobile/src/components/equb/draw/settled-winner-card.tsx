@@ -5,6 +5,8 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { formatEtb } from "../setup/types";
 import type { RoundWinner } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // A drawn round keeps showing its winner until another round is chosen.
 export function SettledWinnerCard({
@@ -32,7 +34,7 @@ export function SettledWinnerCard({
           {winner.memberName}
         </Text>
         <Text disableTranslation style={[styles.meta, { color: colors.onSurfaceVariant }]}>
-          Winner · {roundLabel}
+          {translateKey(en.equb.draw.winner)} {roundLabel}
           {winner.amount ? ` · ${formatEtb(winner.amount)}` : ""}
         </Text>
       </View>

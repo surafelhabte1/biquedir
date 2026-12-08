@@ -6,6 +6,8 @@ import type {
   EqubPenaltyReason,
   EqubWorkspace,
 } from "../../../../../../packages/contracts/src/equb";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type { EqubFinancialAmountSettings };
 export type EqubProfile = EqubWorkspace["profile"];
@@ -21,13 +23,13 @@ export const isSetupFormSection = (value?: string): value is SetupFormSection =>
   value === "general" || value === "penalties" || value === "fees";
 
 export const frequencies = [
-  { value: "WEEKLY", label: "Weekly" },
-  { value: "BIWEEKLY", label: "Every 2 weeks" },
-  { value: "TRIWEEKLY", label: "Every 3 weeks" },
-  { value: "MONTHLY", label: "Monthly" },
-  { value: "BIMONTHLY", label: "Every 2 months" },
-  { value: "QUARTERLY", label: "Every 3 months" },
-  { value: "CUSTOM", label: "Custom interval" },
+  { value: "WEEKLY", label: translateKey(en.common.weekly, "common.weekly") },
+  { value: "BIWEEKLY", label: translateKey(en.equb.setup.every2Weeks) },
+  { value: "TRIWEEKLY", label: translateKey(en.equb.setup.every3Weeks) },
+  { value: "MONTHLY", label: translateKey(en.common.monthly, "common.monthly") },
+  { value: "BIMONTHLY", label: translateKey(en.equb.setup.every2Months) },
+  { value: "QUARTERLY", label: translateKey(en.equb.setup.every3Months) },
+  { value: "CUSTOM", label: translateKey(en.edir.amountsettings.customInterval) },
 ];
 
 export const frequencyLabel = (code: string) =>
@@ -47,8 +49,8 @@ export const dayLabel = (day: string) =>
   day.charAt(0) + day.slice(1).toLowerCase();
 
 export const drawModes = [
-  { value: "PER_ROUND", label: "Each round" },
-  { value: "UPFRONT", label: "All at once (day one)" },
+  { value: "PER_ROUND", label: translateKey(en.equb.setup.eachRound) },
+  { value: "UPFRONT", label: translateKey(en.equb.setup.allAtOnceDayOne) },
 ];
 
 export const drawModeLabel = (mode?: string) =>
@@ -72,29 +74,29 @@ export const amountSectionOrder: AmountSection[] = ["penalties", "fees"];
 
 export const amountSections: Record<AmountSection, AmountSectionDefinition> = {
   penalties: {
-    title: "Penalty amounts",
-    description: "Default amounts used when penalizing members.",
+    title: translateKey(en.equb.setup.penaltyAmounts),
+    description: translateKey(en.equb.setup.defaultAmountsUsedWhenPenalizingMembers),
     amountsKey: "penaltyAmounts",
     customKey: "customPenaltyAmounts",
     customGroup: "penalty",
     fields: [
-      { key: "LATE_PAYMENT", label: "Late payment" },
-      { key: "MISSED_ROUND", label: "Missed round" },
-      { key: "PARTIAL_PAYMENT", label: "Partial payment" },
-      { key: "ABSENCE", label: "Absence from draw" },
-      { key: "OTHER", label: "Other" },
+      { key: "LATE_PAYMENT", label: translateKey(en.edir.contributions.latePayment) },
+      { key: "MISSED_ROUND", label: translateKey(en.equb.setup.missedRound) },
+      { key: "PARTIAL_PAYMENT", label: translateKey(en.equb.setup.partialPayment) },
+      { key: "ABSENCE", label: translateKey(en.equb.setup.absenceFromDraw) },
+      { key: "OTHER", label: translateKey(en.common.other, "common.other") },
     ],
   },
   fees: {
-    title: "Fee amounts",
-    description: "Default amounts used when charging fees.",
+    title: translateKey(en.equb.setup.feeAmounts),
+    description: translateKey(en.equb.setup.defaultAmountsUsedWhenChargingFees),
     amountsKey: "feeAmounts",
     customKey: "customFeeAmounts",
     customGroup: "fee",
     fields: [
-      { key: "REGISTRATION", label: "Registration fee" },
-      { key: "ROUND_SALE", label: "Round sale price" },
-      { key: "OTHER", label: "Other" },
+      { key: "REGISTRATION", label: translateKey(en.equb.setup.registrationFee) },
+      { key: "ROUND_SALE", label: translateKey(en.equb.setup.roundSalePrice) },
+      { key: "OTHER", label: translateKey(en.common.other, "common.other") },
     ],
   },
 };

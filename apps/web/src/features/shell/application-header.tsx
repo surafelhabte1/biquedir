@@ -35,8 +35,10 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
   const [dateLabel, setDateLabel] = useState("");
 
   useEffect(() => {
-    // Same Ethiopian-calendar format as the rest of the app.
-    setDateLabel(formatEthiopian(new Date(), locale, "weekdayDate"));
+    const updateDate = () => setDateLabel(formatEthiopian(new Date(), locale, "weekdayDate"));
+    updateDate();
+    const timer = window.setInterval(updateDate, 60_000);
+    return () => window.clearInterval(timer);
   }, [locale]);
 
   return (

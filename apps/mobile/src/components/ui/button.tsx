@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { TextStyle, ViewStyle } from "react-native";
+import { translateText } from "@/i18n/translationUtil";
+import { StyleProp, StyleSheet, TextStyle, ViewStyle } from "react-native";
 import { Button as MainButton, useTheme } from "react-native-paper";
 
 export enum buttonMode {
@@ -28,7 +29,7 @@ const Button = ({
   title: string | React.ReactNode;
   onPress: () => void;
   style?: ViewStyle;
-  contentStyle?: ViewStyle;
+  contentStyle?: StyleProp<ViewStyle>;
   textColor?: string;
   loading?: boolean;
   disabled?: boolean;
@@ -57,7 +58,7 @@ const Button = ({
       contentStyle={{
         height: 50,
         flexDirection: iconPosition === "trailing" ? "row-reverse" : "row",
-        ...contentStyle,
+        ...(StyleSheet.flatten(contentStyle) || {}),
       }}
       textColor={textColor ?? colors.onPrimary}
       onPress={onPress}
@@ -71,7 +72,9 @@ const Button = ({
       }}
       icon={icon}
     >
-      {typeof title === "string" ? t(title) : title}
+      {typeof title === "string"
+        ? translateText(title, t)
+        : title}
     </MainButton>
   );
 };

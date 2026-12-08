@@ -9,10 +9,7 @@ import { randomUUID } from "node:crypto";
 import twilio from "twilio";
 import { PlatformValidation } from "@biquedir/validation";
 import { Prisma, prisma, setPlatformUserDiscoveryContext } from "@biquedir/database";
-import {
-  registrationRules,
-  utcDayStart,
-} from "../../edir/rules/registration-rules.js";
+import { registrationRules } from "../../edir/rules/registration-rules.js";
 import { ensureOfficerRolePermissions } from "../roles/officer-roles.js";
 
 const OTP_LIFETIME_MS = 10 * 60 * 1000;
@@ -114,6 +111,33 @@ function phoneValues(phone: string) {
     username: international,
     variants: [e164, `0${international.slice(3)}`],
   };
+}
+
+async function setCredentialPassword(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  password: string,
+) {
+  const account = await tx.authAccount.findFirst({
+    where: { userId, providerId: "credential" },
+    select: { id: true },
+  });
+  if (account) {
+    await tx.authAccount.update({
+      where: { id: account.id },
+      data: { password },
+    });
+    return;
+  }
+
+  await tx.authAccount.create({
+    data: {
+      accountId: userId,
+      providerId: "credential",
+      userId,
+      password,
+    },
+  });
 }
 
 async function candidates(
@@ -285,19 +309,6 @@ export class CredentialSetupService {
     });
     if (!verification)
       throw new BadRequestException("Request a new OTP and try again.");
-    const existing = await prisma.authUser.findFirst({
-      where: { username },
-      select: { id: true },
-    });
-    if (existing)
-      throw new ConflictException(
-        "An account already exists for this phone number. Sign in instead.",
-      );
-    const eligible = await prisma.$transaction((tx) => candidates(tx, e164));
-    if (!eligible.length)
-      throw new BadRequestException(
-        "No active organization administrator or member is registered with this phone number.",
-      );
     const useTwilio = isTwilioConfigured();
     assertOtpProviderConfigured(useTwilio);
     if (useTwilio) {
@@ -309,11 +320,30 @@ export class CredentialSetupService {
       throw new BadRequestException("The OTP is incorrect or has expired.");
     }
 
+    const existing = await prisma.authUser.findFirst({
+      where: { username },
+      select: { id: true },
+    });
+    if (!existing) {
+      const eligible = await prisma.$transaction((tx) => candidates(tx, e164));
+      if (!eligible.length)
+        throw new BadRequestException(
+          "No active organization administrator or member is registered with this phone number.",
+        );
+    }
+
     const token = randomUUID();
     await prisma.authVerification.update({
       where: { id: verification.id },
       data: { value: `VERIFIED:${token}` },
     });
+    if (existing)
+      throw new ConflictException({
+        code: "ACCOUNT_ALREADY_EXISTS",
+        message: "An account already exists for this phone number.",
+        token,
+      });
+
     return { verified: true, token };
   }
 
@@ -343,21 +373,24 @@ export class CredentialSetupService {
     const credentials = await hashPassword(parsed.data.password);
     try {
       await prisma.$transaction(async (tx) => {
+        const existingAuthUser = await tx.authUser.findFirst({
+          where: { username },
+          select: { id: true },
+        });
+        if (existingAuthUser) {
+          await setCredentialPassword(tx, existingAuthUser.id, credentials);
+          await tx.authSession.deleteMany({
+            where: { userId: existingAuthUser.id },
+          });
+          await tx.authVerification.delete({ where: { id: verification.id } });
+          return;
+        }
+
         const eligible = await candidates(tx, e164);
         if (!eligible.length)
           throw new ConflictException(
             "This phone is no longer linked to an active organization or member.",
           );
-        if (
-          await tx.authUser.findFirst({
-            where: { username },
-            select: { id: true },
-          })
-        ) {
-          throw new ConflictException(
-            "An account already exists for this phone number. Sign in instead.",
-          );
-        }
         const authUser = await tx.authUser.create({
           data: {
             name: eligible[0]!.name,
@@ -368,14 +401,7 @@ export class CredentialSetupService {
           },
           select: { id: true },
         });
-        await tx.authAccount.create({
-          data: {
-            accountId: authUser.id,
-            providerId: "credential",
-            userId: authUser.id,
-            password: credentials,
-          },
-        });
+        await setCredentialPassword(tx, authUser.id, credentials);
         const candidateUserIds = [...new Set(eligible.flatMap((entry) => entry.userId ? [entry.userId] : []))];
         const existingAccount = candidateUserIds.length
           ? await tx.platformUserAccount.findFirst({
@@ -489,7 +515,7 @@ export class CredentialSetupService {
                       tenantId,
                       edirWorkspaceId: entry.workspaceId,
                       versionNo: 1,
-                      effectiveFrom: utcDayStart(new Date()),
+                      effectiveFrom: new Date(),
                       status: "ACTIVE",
                       rulePayload:
                         registrationRules as unknown as Prisma.InputJsonValue,

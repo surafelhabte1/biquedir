@@ -6,8 +6,14 @@ import {
 import { AddPenaltyFeeForm } from "@/src/components/edir/contributions/add-penalty-fee-form";
 import { useInvalidateContributions } from "@/src/components/edir/contributions/contribution-data";
 import { router } from "expo-router";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
-function AddPenaltyFeeContent({ context }: { context: ContributionRouteContext }) {
+function AddPenaltyFeeContent({
+  context,
+}: {
+  context: ContributionRouteContext;
+}) {
   const invalidate = useInvalidateContributions(context.scope);
   const { members, obligationAmounts, customObligationAmounts } =
     context.contributions.index;
@@ -15,18 +21,22 @@ function AddPenaltyFeeContent({ context }: { context: ContributionRouteContext }
   if (context.actions.recordContributions !== true) {
     return (
       <FormRouteMessage
-        header="Add Penalty Fee"
-        title="Not allowed"
-        description="You do not have permission to record Penalty Fees."
+        header={translateKey(en.edir.addPenaltyFee)}
+        title={translateKey(en.common.notAllowed)}
+        description={translateKey(
+          en.edir.youDoNotHavePermissionToRecordPenaltyFees,
+        )}
       />
     );
   }
   if (members.length === 0) {
     return (
       <FormRouteMessage
-        header="Add Penalty Fee"
-        title="No active members"
-        description="Register active members before recording a Penalty Fee."
+        header={translateKey(en.edir.addPenaltyFee)}
+        title={translateKey(en.edir.governance.noActiveMembers)}
+        description={translateKey(
+          en.edir.registerActiveMembersBeforeRecordingAPenaltyFee,
+        )}
       />
     );
   }
@@ -47,7 +57,10 @@ function AddPenaltyFeeContent({ context }: { context: ContributionRouteContext }
 
 export default function EdirAddPenaltyFeeRoute() {
   return (
-    <ContributionRouteShell title="Add Penalty Fee" formHeader>
+    <ContributionRouteShell
+      title={translateKey(en.edir.addPenaltyFee)}
+      formHeader
+    >
       {(context) => <AddPenaltyFeeContent context={context} />}
     </ContributionRouteShell>
   );

@@ -4,6 +4,8 @@ import { formatMoney } from "../workspace-shared";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 const decisionLabels: Record<string, string> = {
   DRAWN: "Drawn",
@@ -65,7 +67,7 @@ export function PayoutSummary({ detail }: { detail: PayoutDetail }) {
       {detail.transferredFromName ? (
         <View style={{ borderTopWidth: 1, borderTopColor: colors.outlineVariant, paddingTop: 9 }}>
           <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            Turn moved
+            {translateKey(en.equb.payouts.turnMoved)}
           </Text>
           <Text disableTranslation style={{ color: colors.onSurface, fontSize: scale(11) }}>
             {detail.transferredFromName} → {detail.transferredToName ?? "—"}
@@ -75,7 +77,7 @@ export function PayoutSummary({ detail }: { detail: PayoutDetail }) {
       {detail.holders.length > 1 ? (
         <View style={{ borderTopWidth: 1, borderTopColor: colors.outlineVariant, paddingTop: 9, gap: 5 }}>
           <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            Shared between
+            {translateKey(en.equb.payouts.sharedBetween)}
           </Text>
           {detail.holders.map((holder) => (
             <Text

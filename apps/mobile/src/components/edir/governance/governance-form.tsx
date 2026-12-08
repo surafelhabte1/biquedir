@@ -9,6 +9,8 @@ import { loadEdirData } from "../data";
 import { GovernanceCommitteeForm } from "./governance-committee-form";
 import { GovernanceDecisionForm } from "./governance-decision-form";
 import { GovernanceOfficeForm } from "./governance-office-form";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type FormKind = "decision" | "committee" | "office";
 
@@ -34,19 +36,19 @@ export function GovernanceFormScreen() {
   if (!tenantId || error || !workspaceId || !data?.actions?.manageGovernance) {
     return (
       <View style={styles.screen}>
-        <Header title="Governance" />
+        <Header title={translateKey(en.edir.governance.governance, "edir.governance.governance")} />
         <View style={styles.center}>
           <Text disableTranslation>
             {!tenantId
-              ? "Select an EDIR organization to manage governance."
+              ? translateKey(en.edir.governance.selectAnEdirOrganizationToManageGovernance)
               : !data?.actions?.manageGovernance
-                ? "You do not have permission to manage governance."
+                ? translateKey(en.edir.governance.youDoNotHavePermissionToManageGovernance)
                 : error instanceof Error
                   ? error.message
-                  : "The EDIR workspace could not be loaded."}
+                  : translateKey(en.edir.governance.theEdirWorkspaceCouldNotBeLoaded)}
           </Text>
           <Text disableTranslation onPress={() => router.back()}>
-            Return to governance
+            {translateKey(en.edir.governance.returnToGovernance)}
           </Text>
         </View>
       </View>
@@ -85,11 +87,13 @@ export function GovernanceFormScreen() {
 
   return (
     <View style={styles.screen}>
-      <Header title="Governance" />
+      <Header title={translateKey(en.edir.governance.governance, "edir.governance.governance")} />
       <View style={styles.center}>
-        <Text disableTranslation>Choose a valid governance form.</Text>
+        <Text disableTranslation>{translateKey(
+          en.edir.governance.chooseAValidGovernanceForm,
+        )}</Text>
         <Text disableTranslation onPress={() => router.back()}>
-          Return to governance
+          {translateKey(en.edir.governance.returnToGovernance)}
         </Text>
       </View>
     </View>

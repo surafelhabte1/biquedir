@@ -1,4 +1,5 @@
 "use client"; import { useT } from "../../i18n/client";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import { useReducer, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "../../components/ui/dialog";
 import { Button, Field, Input, Notice, EmptyState, Select } from "../../components/ui";
@@ -55,7 +56,7 @@ export function MemberDialog({
   // The ID is captured as a photo; its uploaded file reference is stored in the existing
   // identityValue field (no schema change).
   const [idPhoto, setIdPhoto] = useState<string | undefined>(undefined);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = addisCalendarDate();
   const defaultJoinDate = registrationDateRange?.minimum && today < registrationDateRange.minimum
       ? registrationDateRange.minimum
       : today;
@@ -325,7 +326,7 @@ export function MemberDialog({
               void run("memberPerson", personInput, async (value) => {
                 const person = value as PersonIdentity;
                 const registration = await edirAction(tenantId, "register", workspace.workspaceId, {
-                  userId: person.userId,
+                  phone: personInput.phone,
                   joinDate: String(f.get("joinDate") ?? ""),
                   ...(role && role !== "MEMBER" ? { role } : {}),
                 });
@@ -433,7 +434,7 @@ export function MemberDialog({
             e.preventDefault();
             setErrors({});
             void run("register", {
-              userId: state.person?.userId ?? state.resolvedUserId!,
+              phone: state.phone,
               joinDate: String(new FormData(e.currentTarget).get("joinDate") ?? ""),
             }, (value) => onAdded?.(value as EdirContracts.Membership));
           }}

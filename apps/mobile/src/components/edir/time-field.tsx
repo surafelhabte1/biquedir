@@ -1,8 +1,12 @@
 import { Clock } from "lucide-react-native";
+import { Text } from "@/src/components/ui/text";
 import { useState } from "react";
 import { View } from "react-native";
-import { Button, IconButton, Text, useTheme } from "react-native-paper";
+import { Button, IconButton, useTheme } from "react-native-paper";
 import { TimePickerModal } from "react-native-paper-dates";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -58,10 +62,12 @@ export function TimeField({
             color: value ? colors.onSurface : colors.onSurfaceVariant,
           }}
         >
-          {value || "Choose time"}
+          {value || i18n.t(translateKey(en.edir.timefieldtsx.chooseTime, "edir.timefieldtsx.chooseTime"))}
         </Button>
         <IconButton
-          accessibilityLabel={`Choose ${label.toLowerCase()}`}
+          accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {
+            label: label.toLowerCase(),
+          })}
           icon={({ size }) => <Clock size={size} color={colors.primary} />}
           onPress={() => setVisible(true)}
         />

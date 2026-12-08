@@ -1,4 +1,5 @@
 "use client"; import { useT } from "../../i18n/client";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -73,7 +74,7 @@ export function EdirWorkflow({
   const [memberPageSize, setMemberPageSize] = useState(10);
   const [focusedFamilyRequestId, setFocusedFamilyRequestId] = useState(focusFamilyRequestId);
   const { workspace, actions, members } = data;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = addisCalendarDate();
   const base = `/workspace/${encodeURIComponent(tenantId)}/edir`;
   const query = workspace
     ? `?edir=${encodeURIComponent(workspace.workspaceId)}`

@@ -1,6 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import type { EdirContracts } from "@biquedir/contracts";
+import { addisInstantDayStart } from "../../bootstrap/time.js";
 export const registrationRules: EdirContracts.RegistrationRules = {
   membership: {
     initialStatus: "ACTIVE",
@@ -42,7 +43,7 @@ export async function ensureBaselineRegistrationRules(
       tenantId,
       edirWorkspaceId: workspaceId,
       versionNo: 1,
-      effectiveFrom: utcDayStart(createdAt),
+      effectiveFrom: addisInstantDayStart(createdAt),
       status: "ACTIVE",
       rulePayload: registrationRules as unknown as Prisma.InputJsonValue,
       createdByUserId: actorUserId,

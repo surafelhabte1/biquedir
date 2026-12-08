@@ -1,4 +1,5 @@
 "use client"; import { useT } from "../../i18n/client";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Button,
@@ -81,7 +82,7 @@ export function FamilyPanel({
     [errors, setErrors] = useState<Record<string, string>>({});
   const [revision, setRevision] = useState(0);
   const lock = useRef(false),
-    today = new Date().toISOString().slice(0, 10);
+    today = addisCalendarDate();
   useEffect(() => {
     let current = true;
     void edirAction(tenantId, "financialAmountSettings", workspace.workspaceId, undefined)

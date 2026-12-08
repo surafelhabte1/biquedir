@@ -1,3 +1,5 @@
+import { addisCalendarDate } from "../../bootstrap/time.js";
+
 /**
  * Ethiopian calendar helpers for financial summaries. The Ethiopian year starts on
  * Meskerem 1 (11 September, or 12 September before a Gregorian leap year) and has
@@ -14,7 +16,7 @@ export function ethiopianDateParts(isoDate: string) {
 
 /** Today's calendar date in Addis Ababa, as "YYYY-MM-DD". */
 export function addisDate(now: Date) {
-  return new Date(now.getTime() + 3 * 3_600_000).toISOString().slice(0, 10);
+  return addisCalendarDate(now);
 }
 
 /** The current Ethiopian year and the Gregorian date ("YYYY-MM-DD") of its Meskerem 1. */

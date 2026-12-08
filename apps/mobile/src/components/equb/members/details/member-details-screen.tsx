@@ -16,6 +16,8 @@ import {
   type MembersScope,
 } from "../types";
 import { ContributionHistory } from "./contribution-history";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString("en-ET", { year: "numeric", month: "short", day: "numeric" });
@@ -39,11 +41,11 @@ export function MemberDetailsScreen({
   if (member.error || !member.data) {
     return (
       <WorkspaceMessage
-        title="Member unavailable"
-        description="We could not load this member. Check your connection and try again."
+        title={translateKey(en.equb.members.memberUnavailable)}
+        description={translateKey(en.equb.members.weCouldNotLoadThisMemberCheckYourConnectionAndTryAgain)}
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void member.refetch()}
             loading={member.isFetching}
             mode={buttonMode.OUTLINE}
@@ -59,29 +61,29 @@ export function MemberDetailsScreen({
   const currency = row.currency ?? cycle.snapshot.rules.currency;
   const restricted = (missing: string) => (canReadPersons ? missing : "Restricted");
   const profile: { label: string; value: string; muted?: boolean }[] = [
-    { label: "Full name", value: row.personName ?? restricted("Name unavailable"), muted: !row.personName },
-    { label: "Phone", value: row.phone ?? restricted("Not provided"), muted: !row.phone },
-    ...(row.alternatePhone ? [{ label: "Additional phone", value: row.alternatePhone }] : []),
+    { label: translateKey(en.equb.members.fullName), value: row.personName ?? restricted("Name unavailable"), muted: !row.personName },
+    { label: translateKey(en.common.phone), value: row.phone ?? restricted("Not provided"), muted: !row.phone },
+    ...(row.alternatePhone ? [{ label: translateKey(en.equb.members.additionalPhone), value: row.alternatePhone }] : []),
     ...(row.identityType ? [{ label: row.identityType, value: row.identityValue ?? "" }] : []),
-    { label: "Role", value: row.role ?? "Member" },
-    { label: "Status", value: formatStatus(row.currentStatus) },
-    { label: "Enrolled", value: row.joinedAt ? formatDate(row.joinedAt) : "Unavailable", muted: !row.joinedAt },
+    { label: translateKey(en.common.role), value: row.role ?? "Member" },
+    { label: translateKey(en.edir.member.status, "edir.member.status"), value: formatStatus(row.currentStatus) },
+    { label: translateKey(en.equb.members.enrolled), value: row.joinedAt ? formatDate(row.joinedAt) : "Unavailable", muted: !row.joinedAt },
   ];
   const saving: { label: string; value: string; muted?: boolean }[] = [
-    { label: "Positions", value: positionsLabel(row) },
-    { label: "Saving per round", value: savingLabel(row, cycle) },
-    { label: "Share of position", value: formatShare(row.contributionFraction ?? 1) },
+    { label: translateKey(en.equb.members.positions, "equb.members.positions"), value: positionsLabel(row) },
+    { label: translateKey(en.equb.historyscreentsx.savingPerRound), value: savingLabel(row, cycle) },
+    { label: translateKey(en.equb.members.shareOfPosition), value: formatShare(row.contributionFraction ?? 1) },
     ...(row.shareHolders ?? []).map((holder) => ({
       label: `Share holder · ${holder.personName ?? "Share holder"}`,
       value: formatShare(Number(holder.contributionFraction)),
     })),
-    { label: "Winning round", value: row.turnNo ? `Round ${row.turnNo}` : "Not assigned", muted: !row.turnNo },
-    { label: "Payout status", value: formatStatus(row.payoutStatus ?? "NOT_SCHEDULED") },
+    { label: translateKey(en.equb.members.winningRound), value: row.turnNo ? `Round ${row.turnNo}` : "Not assigned", muted: !row.turnNo },
+    { label: translateKey(en.equb.members.payoutStatus), value: formatStatus(row.payoutStatus ?? "NOT_SCHEDULED") },
   ];
   const money = [
-    { label: "Expected contributions", value: formatAmount(row.expectedContributions, currency) },
-    { label: "Recorded contributions", value: formatAmount(row.recordedContributions, currency) },
-    { label: "Outstanding", value: formatAmount(row.outstandingAmount, currency) },
+    { label: translateKey(en.equb.members.expectedContributions), value: formatAmount(row.expectedContributions, currency) },
+    { label: translateKey(en.equb.members.recordedContributions), value: formatAmount(row.recordedContributions, currency) },
+    { label: translateKey(en.equb.collection.outstanding, "equb.collection.outstanding"), value: formatAmount(row.outstandingAmount, currency) },
   ];
 
   return (
@@ -98,17 +100,17 @@ export function MemberDetailsScreen({
         />
       }
     >
-      <SettingsCard title={row.personName ?? "Member"} description="Profile in this organization.">
+      <SettingsCard title={row.personName ?? "Member"} description={translateKey(en.equb.members.profileInThisOrganization)}>
         {profile.map((item) => (
           <SettingsRow key={item.label} label={item.label} value={item.value} muted={item.muted} />
         ))}
       </SettingsCard>
-      <SettingsCard title="Saving and positions">
+      <SettingsCard title={translateKey(en.equb.members.savingAndPositions)}>
         {saving.map((item) => (
           <SettingsRow key={item.label} label={item.label} value={item.value} muted={item.muted} />
         ))}
       </SettingsCard>
-      <SettingsCard title="Contributions">
+      <SettingsCard title={translateKey(en.edir.contributions.contributions)}>
         {money.map((item) => (
           <SettingsRow key={item.label} label={item.label} value={item.value} />
         ))}

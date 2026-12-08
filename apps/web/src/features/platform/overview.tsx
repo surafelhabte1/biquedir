@@ -7,6 +7,7 @@ import { getApiOrigin } from "../../lib/api-origin";
 import { DemoBadge, DemoMetric } from "../dashboard/demo-widgets";
 import { getT } from "../../i18n/server";
 import { ethiopianMonthKey, ethiopianMonthName } from "../../i18n/ethiopian";
+import { SubscriptionPlanRequestQueue } from "./subscription-plan-request-queue";
 
 function chartMonthLabel(value: string, locale: "en" | "am") {
   const ethiopianKey = /^EC-\d{4}-(\d{2})$/.exec(value);
@@ -94,6 +95,9 @@ export async function PlatformOverview({ cookie }: { cookie: string }) {
               </a></li>;
             })}
           </ul> : <p className="ui-muted">{t("No EQUB round payments are waiting for approval.")}</p>}
+        </SectionCard>
+        <SectionCard title={t("EDIR and EQUB plan or capacity requests")}>
+          <SubscriptionPlanRequestQueue />
         </SectionCard>
         <SectionCard title={t("Tenant directory")}>
           {recentWorkspaces.length ? <div className="demo-table-wrap"><table className="demo-table">

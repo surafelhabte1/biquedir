@@ -23,6 +23,8 @@ import {
   type SavingPlan,
 } from "../types";
 import { MemberStatusAction } from "./member-status-action";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type EditValues = {
   name: string;
@@ -109,7 +111,7 @@ export function EditMemberForm({
           }
         }
       }
-      Toast.show({ type: "success", text1: "Member profile updated." });
+      Toast.show({ type: "success", text1: translateKey(en.equb.members.memberProfileUpdated) });
       await onDone();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -132,7 +134,7 @@ export function EditMemberForm({
       }}
       schema={schema}
       fields={fields}
-      buttonTitle="Save changes"
+      buttonTitle={translateKey(en.equb.members.saveChanges)}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}

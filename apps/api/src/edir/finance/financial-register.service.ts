@@ -70,6 +70,36 @@ export class EdirFinancialRegisterService {
             });
           }
         }
+        const pendingAdvances = await tx.edirContributionAdvancePayment.findMany({
+          where: { tenantId, edirWorkspaceId: workspace, status: "PENDING" },
+          include: {
+            membership: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
+            payment: { select: {
+              paymentId: true, paidAt: true, createdAt: true, status: true, externalReference: true, paymentMethod: true,
+              financepaymentevidenceByPaymentId: { take: 1, orderBy: { capturedAt: "desc" }, select: { fileId: true, fileRef: { select: { filename: true, mediaType: true } } } },
+            } },
+          },
+        });
+        for (const advance of pendingAdvances) {
+          if (!paymentCounts(advance.payment.status)) continue;
+          const memberName = [advance.membership.userRef.givenName, advance.membership.userRef.fatherName, advance.membership.userRef.grandfatherName].filter(Boolean).join(" ");
+          const evidence = advance.payment.financepaymentevidenceByPaymentId[0];
+          entries.push({
+            entryId: `ADVANCE-${advance.advanceId}`,
+            direction: "INCOME",
+            category: "CONTRIBUTION",
+            description: `#${advance.membership.memberNumber} ${memberName}  -  advance regular contribution`,
+            amount: advance.amount.toString(),
+            occurredAt: advance.payment.paidAt.toISOString(),
+            recordedAt: advance.payment.createdAt.toISOString(),
+            reference: advance.payment.externalReference,
+            source: "MEMBER_PAYMENT" as const,
+            paymentMethod: advance.payment.paymentMethod,
+            evidenceFileId: evidence?.fileId ?? null,
+            evidenceFilename: evidence?.fileRef?.filename ?? null,
+            evidenceMediaType: evidence?.fileRef?.mediaType ?? null,
+          });
+        }
       } else {
         const support = await tx.edirBenefitFulfillment.findMany({
           where: { tenantId, fulfillmentType: "CASH", status: "COMPLETED", fulfilledAmount: { not: null }, benefitCaseRef: { is: { tenantId, edirWorkspaceId: workspace } } },

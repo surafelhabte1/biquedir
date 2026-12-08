@@ -17,6 +17,8 @@ import {
   type MembersScope,
   type SavingPlan,
 } from "../types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type RegisterValues = {
   name: string;
@@ -128,7 +130,7 @@ export function RegisterMemberForm({
           role: values.role,
         });
       }
-      Toast.show({ type: "success", text1: "Member added to this cycle." });
+      Toast.show({ type: "success", text1: translateKey(en.equb.members.memberAddedToThisCycle) });
       await onDone();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -146,7 +148,7 @@ export function RegisterMemberForm({
 
   return (
     <FormWrapper<RegisterValues>
-      headerTitle="Add member"
+      headerTitle={translateKey(en.members.addMember)}
       defaultValues={{
         name: "",
         phone: resolution.phone,

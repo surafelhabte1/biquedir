@@ -8,6 +8,7 @@ import { Prisma } from "@biquedir/database";
 import { Authorization } from "@biquedir/auth";
 import { EdirValidation, SharedValidation } from "@biquedir/validation";
 import type { EdirContracts } from "@biquedir/contracts";
+import { addisCalendarDate, addisDayStart, addisInstantDayStart } from "../../bootstrap/time.js";
 import {
   edirOperation,
   ownedWorkspace,
@@ -96,7 +97,7 @@ export class EdirMembershipService {
         const rowNumber = index + 2;
         const joinDate = household.joinDate
           ? new Date(`${household.joinDate}T00:00:00.000Z`)
-          : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+          : addisDayStart(now);
         const dateViolation = edirRegistrationDateViolation(capacity, joinDate.toISOString().slice(0, 10));
         if (dateViolation) throw new BadRequestException(`Workbook row ${rowNumber}: ${dateViolation}`);
         const currentRule = await effectiveRules(tx, tenantId, workspace, now);
@@ -146,7 +147,7 @@ export class EdirMembershipService {
           data: { tenantId, edirWorkspaceId: workspace, userId: headUserId, memberNumber: allocated.lastMemberNumber.toString(), memberRole: household.role, currentStatus: "ACTIVE", joinDate },
           select: { edirMembershipId: true, memberNumber: true },
         });
-        await tx.edirMembershipHistory.create({ data: { tenantId, edirMembershipId: membership.edirMembershipId, status: "ACTIVE", effectiveFrom: joinDate, changedByUserId: actor } });
+        await tx.edirMembershipHistory.create({ data: { tenantId, edirMembershipId: membership.edirMembershipId, status: "ACTIVE", effectiveFrom: addisInstantDayStart(joinDate), changedByUserId: actor } });
         await setOfficerRole(tx, tenantId, actor, headUserId, household.role, { allowPeerChanges: true });
         if (household.role === "MEMBER") await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, headUserId);
         await audit(tx, tenantId, actor, "EDIR_MEMBERSHIP", membership.edirMembershipId, "EDIR_MEMBERSHIP_REGISTERED", {
@@ -160,7 +161,7 @@ export class EdirMembershipService {
           const support = settings.customSupportAmounts.find((item) => item.name.trim().toLocaleLowerCase() === relationshipType.toLocaleLowerCase());
           const resolvedType = validStandard ? relationshipType.toUpperCase() : support ? `CUSTOM_SUPPORT:${support.id}` : relationshipType;
           if (!validStandard && !support) throw new BadRequestException(`Workbook row ${familyRow}: family member ${familyIndex + 1} has an unknown relationship type "${relationshipType}".`);
-          const effectiveFrom = relative.effectiveFrom ? new Date(`${relative.effectiveFrom}T00:00:00.000Z`) : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+          const effectiveFrom = relative.effectiveFrom ? new Date(`${relative.effectiveFrom}T00:00:00.000Z`) : addisDayStart(now);
           if (effectiveFrom > now) throw new BadRequestException(`Workbook row ${familyRow}: family effective date cannot be in the future.`);
           const person = await personForFamilyName(tx, tenantId, workspace, actor, relative.name, now, context);
           if (person.userId === headUserId) throw new BadRequestException(`Workbook row ${familyRow}: the head of the household cannot be listed as their own family member.`);
@@ -449,7 +450,7 @@ export class EdirMembershipService {
             });
             await tx.edirMembership.update({
               where: { edirMembershipId: existing.edirMembershipId },
-              data: { currentStatus: "INACTIVE", exitDate: new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`) },
+              data: { currentStatus: "INACTIVE", exitDate: addisDayStart(now) },
             });
             await tx.edirMembershipHistory.create({
               data: {
@@ -622,7 +623,7 @@ export class EdirMembershipService {
         if (existing.currentStatus !== "ACTIVE")
           throw new ConflictException("This membership is already inactive.");
 
-        const today = now.toISOString().slice(0, 10);
+        const today = addisCalendarDate(now);
         if (
           existing.exitDate &&
           existing.exitDate.toISOString().slice(0, 10) > today
@@ -645,7 +646,7 @@ export class EdirMembershipService {
         });
 
         const exitDate = new Date(
-          `${now.toISOString().slice(0, 10)}T00:00:00.000Z`,
+          `${today}T00:00:00.000Z`,
         );
         await tx.edirMembership.update({
           where: { edirMembershipId: membership },
@@ -764,7 +765,7 @@ export class EdirMembershipService {
         });
         const joinDate = parsed.data.joinDate
           ? new Date(`${parsed.data.joinDate}T00:00:00.000Z`)
-          : new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+          : addisDayStart(now);
         const dateViolation = edirRegistrationDateViolation(capacity, joinDate.toISOString().slice(0, 10));
         if (dateViolation) throw new BadRequestException(dateViolation);
         const currentRule = await effectiveRules(tx, tenantId, workspace, now);
@@ -773,13 +774,21 @@ export class EdirMembershipService {
             "No registration rule version is active today. Check the EDIR's registration settings.",
           );
         assertRegistrationRules(currentRule.rulePayload);
-        const person = await tx.platformUserAccount.findFirst({
-          where: {
-            userId: parsed.data.userId,
-            platformtenantaccessByUserId: { some: { tenantId, accessStatus: "ACTIVE" } },
-          },
-        });
-        if (!person) throw new NotFoundException();
+        const resolvedPeople = await tx.$queryRaw<Array<{ user_id: string; in_tenant: boolean }>>`
+          SELECT user_id, in_tenant
+          FROM platform.resolve_member_by_phone(${parsed.data.phone}, ${tenantId}::uuid)
+        `;
+        const resolvedPerson = resolvedPeople[0];
+        if (!resolvedPerson) throw new NotFoundException("No account is registered with this phone number. Check the number and try again.");
+        const personUserId = resolvedPerson.user_id;
+        if (!resolvedPerson.in_tenant) {
+          await tx.platformTenantAccess.createMany({
+            data: [{ tenantId, userId: personUserId, accessStatus: "ACTIVE", grantedByUserId: actor }],
+            skipDuplicates: true,
+          });
+        }
+        const person = await tx.platformUserAccount.findUnique({ where: { userId: personUserId } });
+        if (!person) throw new NotFoundException("The account for this phone number is not available in this organization.");
         if (person.accountStatus !== "ACTIVE")
           throw new ConflictException("Person is not active.");
         if (
@@ -787,7 +796,7 @@ export class EdirMembershipService {
             where: {
               tenantId,
               edirWorkspaceId: workspace,
-              userId: person.userId,
+              userId: personUserId,
             },
             select: { edirMembershipId: true },
           })
@@ -834,17 +843,17 @@ export class EdirMembershipService {
             tenantId,
             edirMembershipId: row.edirMembershipId,
             status: "ACTIVE",
-            effectiveFrom: joinDate,
+            effectiveFrom: addisInstantDayStart(joinDate),
             changedByUserId: actor,
           },
         });
         // An office belongs to the organization, so it is set here the same way
         // the EQUB side sets it rather than being an EQUB-only capability.
         if (parsed.data.role !== undefined) {
-          await setOfficerRole(tx, tenantId, actor, parsed.data.userId, parsed.data.role, { allowPeerChanges: true });
+          await setOfficerRole(tx, tenantId, actor, personUserId, parsed.data.role, { allowPeerChanges: true });
         }
         if ((parsed.data.role ?? "MEMBER") === "MEMBER") {
-          await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, parsed.data.userId);
+          await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, personUserId);
         }
         await audit(
           tx,
@@ -853,6 +862,16 @@ export class EdirMembershipService {
           "EDIR_MEMBERSHIP",
           row.edirMembershipId,
           "EDIR_MEMBERSHIP_REGISTERED",
+          {
+            before: null,
+            after: {
+              memberName: [row.userRef.givenName, row.userRef.fatherName, row.userRef.grandfatherName].filter(Boolean).join(" "),
+              memberNumber: row.memberNumber,
+              role: row.memberRole,
+              status: row.currentStatus,
+              joiningDate: row.joinDate.toISOString().slice(0, 10),
+            },
+          },
         );
         return dto(row);
       },

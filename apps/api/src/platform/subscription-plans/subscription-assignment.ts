@@ -1,14 +1,13 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
-import { edirSubscriptionPeriod, reactivateLapsedEdir } from "./entitlements.js";
+import { edirMemberCapacity, edirSubscriptionPeriod, reactivateLapsedEdir } from "./entitlements.js";
 import {
   assertEdirPlanCapacityFitsCurrentUsage,
   assertEqubCycleFrequency,
   assertEqubCyclePoolAmount,
   assertEqubPlanCapacityFitsCurrentUsage,
   assertEqubPlanPositionLimit,
-  equbPerRoundMaximumPositionsLocked,
 } from "./entitlements.js";
 
 type AssignmentScope =
@@ -22,7 +21,17 @@ type AssignmentOptions = {
   auditAction?: string;
   /** EQUB subscriptions may be paid once for the cycle or in equal round installments. */
   billingMode?: "PER_CYCLE" | "PER_ROUND";
+  /** EDIR member capacity already paid for and carried into a renewed period. */
+  additionalMemberCapacity?: number;
+  /** Renewal charge may include the recurring member-capacity add-on. */
+  priceEtb?: Prisma.Decimal;
+  /** Plan terms captured when a workspace submitted its pending request. */
+  requestedPlanSnapshot?: Prisma.JsonValue;
 };
+
+function requestedPlanValue<T>(snapshot: Record<string, Prisma.JsonValue> | null, key: string, fallback: T): T {
+  return snapshot && Object.prototype.hasOwnProperty.call(snapshot, key) ? snapshot[key] as T : fallback;
+}
 
 /** Assign an active catalog plan while preserving the plan details and price at assignment time. */
 export async function assignSubscriptionPlan(
@@ -44,19 +53,44 @@ export async function assignSubscriptionPlan(
     where: { planId, productCode: scope.productCode, status: "ACTIVE" },
   });
   if (!plan) throw new ConflictException(`Choose an active ${scope.productCode} subscription plan.`);
+  const requestedSnapshot = options.requestedPlanSnapshot && typeof options.requestedPlanSnapshot === "object" && !Array.isArray(options.requestedPlanSnapshot)
+    ? options.requestedPlanSnapshot as Record<string, Prisma.JsonValue>
+    : null;
+  const requestedPrice = requestedSnapshot?.priceEtb;
+  const effectivePlan = {
+    ...plan,
+    name: requestedPlanValue(requestedSnapshot, "name", plan.name),
+    tierName: requestedPlanValue(requestedSnapshot, "tierName", plan.tierName),
+    description: requestedPlanValue(requestedSnapshot, "description", plan.description),
+    billingInterval: requestedPlanValue(requestedSnapshot, "billingInterval", plan.billingInterval),
+    priceEtb: typeof requestedPrice === "string" || typeof requestedPrice === "number" ? new Prisma.Decimal(String(requestedPrice)) : plan.priceEtb,
+    memberLimit: requestedPlanValue(requestedSnapshot, "memberLimit", plan.memberLimit),
+    maxPoolEtb: (() => { const value = requestedPlanValue(requestedSnapshot, "maxPoolEtb", plan.maxPoolEtb?.toFixed(2) ?? null); return value === null ? null : new Prisma.Decimal(String(value)); })(),
+    participantLimit: requestedPlanValue(requestedSnapshot, "participantLimit", plan.participantLimit),
+    cycleFrequency: requestedPlanValue(requestedSnapshot, "cycleFrequency", plan.cycleFrequency),
+    maxTenureYears: requestedPlanValue(requestedSnapshot, "maxTenureYears", plan.maxTenureYears),
+    includedSms: requestedPlanValue(requestedSnapshot, "includedSms", plan.includedSms),
+    features: requestedPlanValue(requestedSnapshot, "features", plan.features),
+  };
   if (scope.productCode === "EQUB")
-    await assertEqubPlanCapacityFitsCurrentUsage(tx, scope.tenantId, scope.equbCycleId, plan.participantLimit);
+    await assertEqubPlanCapacityFitsCurrentUsage(tx, scope.tenantId, scope.equbCycleId, effectivePlan.participantLimit);
   const planEntitlements: Record<string, Prisma.JsonValue> = {
-    participantLimit: plan.participantLimit,
-    maxPoolEtb: plan.maxPoolEtb?.toFixed(2) ?? null,
-    cycleFrequency: plan.cycleFrequency,
+    participantLimit: effectivePlan.participantLimit,
+    maxPoolEtb: effectivePlan.maxPoolEtb?.toFixed(2) ?? null,
+    cycleFrequency: effectivePlan.cycleFrequency,
   };
   const expectedInterval = scope.productCode === "EQUB" ? "PER_CYCLE" : null;
-  if (expectedInterval ? plan.billingInterval !== expectedInterval : !["MONTHLY", "YEARLY"].includes(plan.billingInterval)) {
+  if (expectedInterval ? effectivePlan.billingInterval !== expectedInterval : !["MONTHLY", "YEARLY"].includes(effectivePlan.billingInterval)) {
     throw new BadRequestException(`The selected plan does not have a valid ${scope.productCode} billing interval.`);
   }
   if (scope.productCode === "EDIR") {
-    await assertEdirPlanCapacityFitsCurrentUsage(tx, scope.tenantId, scope.edirWorkspaceId, plan.memberLimit);
+    const carriedMemberCapacity = Math.max(0, options.additionalMemberCapacity ?? 0);
+    await assertEdirPlanCapacityFitsCurrentUsage(
+      tx,
+      scope.tenantId,
+      scope.edirWorkspaceId,
+      effectivePlan.memberLimit === null ? null : effectivePlan.memberLimit + carriedMemberCapacity,
+    );
   } else {
     const latestRules = await tx.equbCycleRuleSnapshot.findFirst({
       where: { tenantId: scope.tenantId, equbCycleId: scope.equbCycleId },
@@ -77,27 +111,31 @@ export async function assignSubscriptionPlan(
     }
   }
   const billingMode = scope.productCode === "EQUB" ? options.billingMode ?? "PER_CYCLE" : "PER_CYCLE";
+  const assignedPrice = options.priceEtb ?? effectivePlan.priceEtb;
   const target = scope.productCode === "EDIR"
     ? { tenantId: scope.tenantId, productCode: scope.productCode, edirWorkspaceId: scope.edirWorkspaceId, status: "ACTIVE" }
     : { tenantId: scope.tenantId, productCode: scope.productCode, equbCycleId: scope.equbCycleId, status: "ACTIVE" };
   await tx.platformSubscription.updateMany({ where: target, data: { status: "ENDED", endedAt: now } });
 
   const planSnapshot = {
-    planId: plan.planId,
-    productCode: plan.productCode,
-    tierName: plan.tierName,
-    name: plan.name,
-    description: plan.description,
-    billingInterval: plan.billingInterval,
-    priceEtb: plan.priceEtb.toFixed(2),
-    memberLimit: plan.memberLimit,
-    maxPoolEtb: plan.maxPoolEtb?.toFixed(2) ?? null,
-    participantLimit: plan.participantLimit,
-    cycleFrequency: plan.cycleFrequency,
-    maxTenureYears: plan.maxTenureYears,
-    includedSms: plan.includedSms,
-    extraSmsPriceEtb: plan.extraSmsPriceEtb?.toFixed(2) ?? null,
-    features: plan.features,
+    ...(requestedSnapshot ?? {}),
+    planId: effectivePlan.planId,
+    productCode: effectivePlan.productCode,
+    tierName: effectivePlan.tierName,
+    name: effectivePlan.name,
+    description: effectivePlan.description,
+    billingInterval: effectivePlan.billingInterval,
+    priceEtb: assignedPrice.toFixed(2),
+    memberLimit: effectivePlan.memberLimit,
+    ...(scope.productCode === "EDIR" && (options.additionalMemberCapacity ?? 0) > 0
+      ? { additionalMemberCapacity: Math.floor(options.additionalMemberCapacity!) }
+      : {}),
+    maxPoolEtb: effectivePlan.maxPoolEtb?.toFixed(2) ?? null,
+    participantLimit: effectivePlan.participantLimit,
+    cycleFrequency: effectivePlan.cycleFrequency,
+    maxTenureYears: effectivePlan.maxTenureYears,
+    includedSms: effectivePlan.includedSms,
+    features: effectivePlan.features,
   } satisfies Prisma.InputJsonObject;
 
   const assignment = await tx.platformSubscription.create({
@@ -107,9 +145,9 @@ export async function assignSubscriptionPlan(
       planId: plan.planId,
       edirWorkspaceId: scope.productCode === "EDIR" ? scope.edirWorkspaceId : null,
       equbCycleId: scope.productCode === "EQUB" ? scope.equbCycleId : null,
-      billingInterval: plan.billingInterval,
+      billingInterval: effectivePlan.billingInterval,
       billingMode,
-      priceEtb: plan.priceEtb,
+      priceEtb: assignedPrice,
       planSnapshot,
       status: "ACTIVE",
       startedAt: options.periodStart ?? now,
@@ -145,16 +183,18 @@ export async function assignSubscriptionPlan(
         tierName: plan.tierName,
         billingInterval: plan.billingInterval,
         billingMode,
-        priceEtb: plan.priceEtb.toFixed(2),
+        basePriceEtb: plan.priceEtb.toFixed(2),
+        priceEtb: assignedPrice.toFixed(2),
+        ...(scope.productCode === "EDIR" ? { additionalMemberCapacity: Math.max(0, options.additionalMemberCapacity ?? 0) } : {}),
         scopeId,
         periodStart: (options.periodStart ?? now).toISOString(),
       },
     },
   });
-  return { assignment, plan };
+  return { assignment, plan: effectivePlan };
 }
 
-/** Create or refresh one equal, whole-ETB installment per configured Max positions slot. */
+/** Create or refresh one installment per active position. Committed installments are immutable. */
 export async function createEqubRoundInstallments(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -171,58 +211,84 @@ export async function createEqubRoundInstallments(
     select: { subscriptionId: true, billingMode: true, priceEtb: true, startedAt: true },
   });
   if (!assignment || assignment.billingMode !== "PER_ROUND") return;
-  const cents = BigInt(assignment.priceEtb.mul(100).toFixed(0));
-  if (cents <= 0n) throw new ConflictException("Round-based payments require a plan price greater than ETB 0.00.");
-  const roundCountBig = BigInt(roundCount);
-  const wholeEtbDivisor = 100n * roundCountBig;
-  const roundedWholeEtb = (cents + 50n * roundCountBig) / wholeEtbDivisor;
-  if (roundedWholeEtb < 1n)
-    throw new ConflictException(`The plan price is too low to charge at least ETB 1 per round across ${roundCount} rounds.`);
-  const installmentAmount = new Prisma.Decimal(roundedWholeEtb.toString());
+  const planCents = BigInt(assignment.priceEtb.mul(100).toFixed(0));
+  if (planCents <= 0n) throw new ConflictException("Round-based payments require a plan price greater than ETB 0.00.");
   await tx.$queryRaw`SELECT subscription_id FROM platform.subscription_assignment WHERE tenant_id=${tenantId}::uuid AND subscription_id=${assignment.subscriptionId}::uuid FOR UPDATE`;
   const existing = await tx.platformSubscriptionInstallment.findMany({
     where: { tenantId, subscriptionId: assignment.subscriptionId },
     orderBy: { installmentNo: "asc" },
-    select: { installmentId: true, installmentNo: true, amountEtb: true, dueAfterRound: true, dueAt: true, status: true },
+    select: {
+      installmentId: true, installmentNo: true, amountEtb: true, dueAfterRound: true, dueAt: true, status: true,
+      paymentMethod: true, paymentDate: true, evidenceFileId: true, submittedAt: true, submittedByUserId: true,
+      reviewedAt: true, reviewedByUserId: true, reviewNote: true, paidAt: true, paidByUserId: true,
+      paymentReference: true, notes: true,
+    },
   });
-  const locked = await equbPerRoundMaximumPositionsLocked(tx, tenantId, cycleId, assignment.subscriptionId);
-  if (locked) {
-    // Once payment has been submitted or a round generated, never rewrite the schedule.
-    return existing.length === roundCount && existing.every((row, index) =>
-      row.installmentNo === index + 1
-      && row.dueAfterRound === index
-      && row.amountEtb.equals(installmentAmount),
-    );
-  }
-
+  const committed = existing.filter((row) => row.status === "PAID" || row.status === "SUBMITTED" || row.status === "COVERED");
+  // Retain committed rows even if the active position count was reduced. Their
+  // submitted evidence and approval history must never be rewritten or deleted.
+  const targetCount = Math.max(roundCount, ...committed.map((row) => row.installmentNo));
+  const remainingSlots = targetCount - committed.length;
+  const committedCents = committed.reduce((sum, row) => sum + BigInt(row.amountEtb.mul(100).toFixed(0)), 0n);
+  const approvedCents = existing
+    .filter((row) => row.status === "PAID")
+    .reduce((sum, row) => sum + BigInt(row.amountEtb.mul(100).toFixed(0)), 0n);
+  const remainingCents = planCents - committedCents;
+  const divisor = BigInt(Math.max(remainingSlots, 1));
+  const perInstallmentEtb = remainingSlots > 0 && remainingCents > 0n ? (remainingCents + 50n * divisor) / (100n * divisor) : 0n;
+  if (remainingSlots > 0 && remainingCents > 0n && perInstallmentEtb < 1n)
+    throw new ConflictException(`The remaining plan balance is too low to charge at least ETB 1 across ${remainingSlots} unpaid installments.`);
+  const installmentAmount = new Prisma.Decimal(perInstallmentEtb.toString());
+  const balanceCovered = planCents - approvedCents <= 0n;
+  const awaitingApprovalCoversBalance = !balanceCovered && remainingCents <= 0n;
   const existingByNo = new Map(existing.map((row) => [row.installmentNo, row]));
-  for (let index = 0; index < roundCount; index += 1) {
+  const opened = await tx.equbContributionScheduleItem.aggregate({
+    where: { tenantId, equbCycleId: cycleId, status: { notIn: ["CANCELLED", "VOID"] } },
+    _max: { dueSessionNo: true },
+  });
+  const openedRounds = opened._max.dueSessionNo ?? 0;
+  for (let index = 0; index < targetCount; index += 1) {
     const installmentNo = index + 1;
-    const data = {
-      amountEtb: installmentAmount,
-      dueAfterRound: index,
-      dueAt: installmentNo === 1 ? firstDueAt : null,
-      status: installmentNo === 1 ? "DUE" : "SCHEDULED",
-      paymentMethod: null,
-      paymentDate: null,
-      evidenceFileId: null,
-      submittedAt: null,
-      submittedByUserId: null,
-      reviewedAt: null,
-      reviewedByUserId: null,
-      reviewNote: null,
-      paidAt: null,
-      paidByUserId: null,
-      paymentReference: null,
-      notes: null,
-    };
     const row = existingByNo.get(installmentNo);
+    if (row?.status === "PAID" || row?.status === "SUBMITTED") continue;
+    // Do not create zero-value scheduled payments while a submitted payment may
+    // cover the balance. Approval/rejection refreshes this schedule with the
+    // final amount and marks genuinely covered rows separately.
+    if (awaitingApprovalCoversBalance && !row) continue;
+    const dueAfterRound = index;
+    const priorInstallmentStatus = existingByNo.get(installmentNo - 1)?.status;
+    const shouldBeDue = installmentNo === 1 || (installmentNo <= openedRounds + 1
+      && (priorInstallmentStatus === "PAID" || priorInstallmentStatus === "COVERED"));
+    const status: "COVERED" | "REJECTED" | "DUE" | "SCHEDULED" = balanceCovered
+      ? "COVERED"
+      : row?.status === "REJECTED" ? "REJECTED" : shouldBeDue ? "DUE" : "SCHEDULED";
+    const dueAt = installmentNo === 1 ? (row?.dueAt ?? firstDueAt) : shouldBeDue ? (row?.dueAt ?? new Date()) : null;
+    const data = balanceCovered ? {
+      amountEtb: new Prisma.Decimal(0), dueAfterRound, dueAt, status,
+      paymentMethod: null, paymentDate: null, evidenceFileId: null, submittedAt: null,
+      submittedByUserId: null, reviewedAt: null, reviewedByUserId: null, reviewNote: null,
+      paidAt: null, paidByUserId: null, paymentReference: null,
+      notes: "Covered by previously approved subscription payments.",
+    } : row?.status === "REJECTED" ? {
+      amountEtb: awaitingApprovalCoversBalance ? row.amountEtb : installmentAmount, dueAfterRound, dueAt, status,
+      paymentMethod: null, paymentDate: null, evidenceFileId: null, submittedAt: null,
+      submittedByUserId: null, reviewedAt: row.reviewedAt, reviewedByUserId: row.reviewedByUserId,
+      reviewNote: row.reviewNote, paidAt: null, paidByUserId: null, paymentReference: null,
+      notes: row.notes,
+    } : {
+      amountEtb: awaitingApprovalCoversBalance && row ? row.amountEtb : installmentAmount, dueAfterRound, dueAt, status,
+      paymentMethod: null, paymentDate: null, evidenceFileId: null, submittedAt: null,
+      submittedByUserId: null, reviewedAt: null, reviewedByUserId: null, reviewNote: null,
+      paidAt: null, paidByUserId: null, paymentReference: null,
+      notes: awaitingApprovalCoversBalance
+        ? "No additional amount is scheduled while a submitted payment is awaiting approval."
+        : row ? null : "A separate payment and platform approval are required for this round.",
+    };
     if (row) {
-      const expectedDueAt = installmentNo === 1 ? firstDueAt : null;
       const unchanged = row.amountEtb.equals(installmentAmount)
-        && row.dueAfterRound === index
-        && row.status === data.status
-        && (row.dueAt?.getTime() ?? null) === (expectedDueAt?.getTime() ?? null);
+        && row.dueAfterRound === dueAfterRound
+        && row.status === status
+        && (row.dueAt?.getTime() ?? null) === (dueAt?.getTime() ?? null);
       if (!unchanged) await tx.platformSubscriptionInstallment.update({ where: { installmentId: row.installmentId }, data });
     } else {
       await tx.platformSubscriptionInstallment.create({
@@ -230,7 +296,7 @@ export async function createEqubRoundInstallments(
       });
     }
   }
-  const obsoleteIds = existing.filter((row) => row.installmentNo > roundCount).map((row) => row.installmentId);
+  const obsoleteIds = existing.filter((row) => row.installmentNo > targetCount && row.status !== "PAID" && row.status !== "SUBMITTED" && row.status !== "COVERED").map((row) => row.installmentId);
   if (obsoleteIds.length) {
     await tx.platformSubscriptionInstallment.deleteMany({ where: { tenantId, installmentId: { in: obsoleteIds } } });
   }
@@ -253,6 +319,22 @@ export async function renewEdirSubscription(
   await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${edirWorkspaceId}::uuid FOR UPDATE`;
   const period = await edirSubscriptionPeriod(tx, tenantId, edirWorkspaceId, now);
   if (!period) throw new ConflictException("This EDIR has no subscription plan to renew. Assign a plan first.");
+  const snapshot = period.assignment.planSnapshot;
+  const baseMemberLimit = snapshot && typeof snapshot === "object" && !Array.isArray(snapshot)
+    && typeof snapshot.memberLimit === "number"
+    ? snapshot.memberLimit
+    : null;
+  const memberCapacity = await edirMemberCapacity(tx, tenantId, edirWorkspaceId, now);
+  const additionalMemberCapacity = baseMemberLimit !== null && memberCapacity.maximum !== null
+    ? Math.max(0, memberCapacity.maximum - baseMemberLimit)
+    : 0;
+  const plan = await tx.platformSubscriptionPlan.findFirst({ where: { planId: period.assignment.planId, productCode: "EDIR", status: "ACTIVE" }, select: { priceEtb: true } });
+  if (!plan) throw new ConflictException("The current EDIR plan is no longer active and cannot be renewed.");
+  const settings = await tx.platformSubscriptionPricingSettings.findUnique({ where: { settingId: 1 }, select: { edirAdditionalMemberMonthlyEtb: true, edirAdditionalMemberYearlyEtb: true } });
+  const memberUnitPrice = period.assignment.billingInterval === "YEARLY" ? settings?.edirAdditionalMemberYearlyEtb : settings?.edirAdditionalMemberMonthlyEtb;
+  if (additionalMemberCapacity > 0 && (!memberUnitPrice || memberUnitPrice.lessThanOrEqualTo(0)))
+    throw new ConflictException("Set the global price for additional EDIR members before renewing this plan.");
+  const renewalPrice = plan.priceEtb.add((memberUnitPrice ?? new Prisma.Decimal(0)).mul(additionalMemberCapacity)).toDecimalPlaces(2);
   const periodStart = period.expiresAt && period.expiresAt > now ? period.expiresAt : now;
   return assignSubscriptionPlan(
     tx,
@@ -260,6 +342,6 @@ export async function renewEdirSubscription(
     { productCode: "EDIR", tenantId, edirWorkspaceId },
     period.assignment.planId,
     now,
-    { periodStart, auditAction: "EDIR_SUBSCRIPTION_RENEWED" },
-  );
+    { periodStart, auditAction: "EDIR_SUBSCRIPTION_RENEWED", additionalMemberCapacity, priceEtb: renewalPrice },
+  ).then((result) => ({ ...result, additionalMemberCapacity, basePriceEtb: plan.priceEtb.toFixed(2), renewalPriceEtb: renewalPrice.toFixed(2) }));
 }

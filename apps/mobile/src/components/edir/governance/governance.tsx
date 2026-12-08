@@ -10,11 +10,14 @@ import {
   GovernanceSection,
   type GovernanceSectionData,
 } from "./governance-section";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 const governanceActions = [
-  { value: "decision", label: "Record decision" },
-  { value: "committee", label: "Add committee" },
-  { value: "office", label: "Appoint office holder" },
+  { value: "decision", label: translateKey(en.edir.governance.recordDecision) },
+  { value: "committee", label: translateKey(en.edir.governance.addCommittee) },
+  { value: "office", label: translateKey(en.edir.governance.appointOfficeHolder) },
 ];
 
 export function Governance({
@@ -45,11 +48,10 @@ export function Governance({
         <Text disableTranslation>
           {error instanceof Error
             ? error.message
-            : "Governance records could not be loaded."}
+            : translateKey(en.edir.governance.governanceRecordsCouldNotBeLoaded)}
         </Text>
         <Button mode="outlined" onPress={() => void refetch()}>
-          Try again
-        </Button>
+          {i18n.t(translateKey(en.common.tryAgain))}</Button>
       </View>
     );
   }
@@ -65,18 +67,18 @@ export function Governance({
       data={sections}
       alternateRowStyle={false}
       keyExtractor={(section) => section.kind}
-      emptyDataTitle="No governance records are available."
+      emptyDataTitle={translateKey(en.edir.governance.noGovernanceRecordsAreAvailable)}
       contentContainerStyle={styles.listContent}
       header={
         <View style={styles.heading}>
           <Text disableTranslation variant="titleLarge">
-            Governance
+            {translateKey(en.edir.governance.governance, "edir.governance.governance")}
           </Text>
           {canManage ? (
             <View style={styles.actionPicker}>
               <StaticSelect
-                label="Manage governance"
-                placeholder="Add record"
+                label={translateKey(en.edir.governance.manageGovernance)}
+                placeholder={translateKey(en.edir.governance.addRecord)}
                 value=""
                 options={governanceActions}
                 onChangeText={(form) => {

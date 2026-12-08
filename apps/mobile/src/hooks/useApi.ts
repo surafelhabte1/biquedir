@@ -8,6 +8,8 @@ import {
 import axios from "axios";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type PaginatedResponse<T> = {
   data: T[];
@@ -59,8 +61,8 @@ export const useApiQuery = <T>(
 
         Toast.show({
           type: "error",
-          text1: "Error",
-          text2: getErrorMessage(error, "An error occurred"),
+          text1: translateKey(en.auth.login.error.title, "auth.login.error.title"),
+          text2: getErrorMessage(error, translateKey(en.common.anErrorOccurred)),
         });
       },
     },
@@ -102,7 +104,7 @@ export const useApiMutation = <T>(
       });
       Toast.show({
         type: "success",
-        text1: "Success",
+        text1: translateKey(en.common.success),
         text2:
           result?.message ??
           (method === "DELETE"
@@ -113,8 +115,8 @@ export const useApiMutation = <T>(
     onError: (error: any) => {
       Toast.show({
         type: "error",
-        text1: "Error",
-        text2: getErrorMessage(error, "An error occurred"),
+        text1: translateKey(en.auth.login.error.title, "auth.login.error.title"),
+        text2: getErrorMessage(error, translateKey(en.common.anErrorOccurred)),
       });
     },
   });

@@ -1,9 +1,12 @@
 import { Text } from "@/src/components/ui/text";
+import i18n from "@/i18n";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, Checkbox, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export type SelectableMember = {
   membershipId: string;
@@ -62,8 +65,8 @@ export function MemberSelectField({
   return (
     <View style={styles.section}>
       <TextInput
-        label="Search members"
-        placeholder="Search by member name or index"
+        label={translateKey(en.members.searchMembers)}
+        placeholder={translateKey(en.edir.contributions.searchByMemberNameOrIndex)}
         mode={textInputMode.OUTLINE}
         value={search}
         onChangeText={setSearch}
@@ -73,7 +76,7 @@ export function MemberSelectField({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          {value.length.toLocaleString()} of {members.length.toLocaleString()} selected
+          {value.length.toLocaleString()} {translateKey(en.edir.contributions.of)} {members.length.toLocaleString()} {translateKey(en.edir.contributions.selected)}
         </Text>
         <Button
           mode="text"
@@ -83,7 +86,7 @@ export function MemberSelectField({
           textColor={colors.primary}
         >
           {allMatchingSelected
-            ? "Clear matching"
+            ? i18n.t(translateKey(en.edir.contributions.clearMatching))
             : `Select all ${matching.length.toLocaleString()} matching`}
         </Button>
       </View>
@@ -93,7 +96,7 @@ export function MemberSelectField({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          No matching members. Try a different name or index.
+          {translateKey(en.edir.contributions.noMatchingMembersTryADifferentNameOrIndex)}
         </Text>
       ) : (
         matching.slice(0, visibleLimit).map((member) => {
@@ -138,9 +141,14 @@ export function MemberSelectField({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          Showing the first {visibleLimit} of {matching.length.toLocaleString()}{" "}
-          matching members. Search to narrow the list, or use “Select all
-          matching”.
+          {translateKey(
+            en.edir.contributions.showingTheFirst,
+          )} {visibleLimit} {translateKey(en.edir.contributions.of)} {matching.length.toLocaleString()}{" "}
+          {i18n.t(
+            translateKey(
+              en.edir.contributions.matchingMembersSearchToNarrowTheListOrUseSelectAllMatching,
+            ),
+          )}
         </Text>
       ) : null}
       {errorMessage ? (

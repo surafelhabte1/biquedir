@@ -1,6 +1,7 @@
 "use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import type {
   EqubCollectionRounds, EqubRoundGroup, EqubRoundMemberRow,
   EqubCollectionCellDetail, EqubSavingPenalty,
@@ -201,25 +202,17 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   );
   const installment = data?.subscriptionInstallment;
   const isPerRoundBilling = data?.subscriptionBillingMode === "PER_ROUND" || !!installment;
-  const memberCountMismatch = isPerRoundBilling
-    && (data?.maximumPositions == null || data.maximumPositions !== data.positionCount);
-  const memberCountMessage = data?.maximumPositions == null
-    ? t("Set available positions in Setup first.")
-    : t("Enroll all {maximum} positions before opening the first round.", {
-        maximum: data.maximumPositions,
-      });
-  const installmentPaid = installment?.status === "PAID";
+  const installmentSettled = installment?.status === "PAID" || installment?.status === "COVERED";
   const canAddRound = !!data
     && data.rounds.length < data.positionCount
     && (data.rounds.length === 0 || (!!latestRound?.drawn && (latestRound.paidPositionCount ?? 0) > 0))
-    && (!isPerRoundBilling || installmentPaid);
+    && (!isPerRoundBilling || installmentSettled);
   const addRoundHint = !data || canAddRound ? undefined
-    : memberCountMismatch && data.rounds.length === 0 ? memberCountMessage
     : data.rounds.length >= data.positionCount ? t("All rounds are open.")
     : latestRound && !latestRound.drawn ? t("Draw this round's winner before opening the next round.")
     : latestRound && latestRound.paidPositionCount === 0 ? t("Record at least one member's saving payment before opening the next round.")
     : undefined;
-  const roundActionLabel = isPerRoundBilling && !installmentPaid
+  const roundActionLabel = isPerRoundBilling && !installmentSettled
     ? !installment ? t("Payment schedule unavailable")
       : installment.status === "SUBMITTED" ? t("Awaiting approval")
       : installment.installmentNo <= (data?.rounds.length ?? 0)
@@ -229,32 +222,13 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
         : installment.status === "REJECTED" ? t("Resubmit payment to unlock next round") : t("Pay and unlock next round")
     : t("Add round");
   const roundActionDisabled = pending
-    || memberCountMismatch && data?.rounds.length === 0
     || (isPerRoundBilling && !installment)
     || (isPerRoundBilling && installment?.status === "SUBMITTED")
-    || (installmentPaid && !canAddRound)
+    || (installmentSettled && !canAddRound)
     || (!isPerRoundBilling && !canAddRound);
 
-  // Membership edits happen on another page or session. Refresh the first-round gate
-  // when this page becomes active again.
-  useEffect(() => {
-    if (!data || !isPerRoundBilling || !memberCountMismatch || data.rounds.length > 0) return;
-    const refreshRoster = () => {
-      if (document.visibilityState === "hidden") return;
-      void equbRequest<EqubCollectionRounds>(`${path}/rounds`)
-        .then(setData)
-        .catch(() => { /* Keep showing the current gate; manual retry remains available. */ });
-    };
-    window.addEventListener("focus", refreshRoster);
-    document.addEventListener("visibilitychange", refreshRoster);
-    return () => {
-      window.removeEventListener("focus", refreshRoster);
-      document.removeEventListener("visibilitychange", refreshRoster);
-    };
-  }, [path, data, isPerRoundBilling, memberCountMismatch]);
-
   function runRoundAction() {
-    if (isPerRoundBilling && !installmentPaid) openInstallmentDialog();
+    if (isPerRoundBilling && !installmentSettled) openInstallmentDialog();
     else void addRound();
   }
 
@@ -270,7 +244,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
 
     <SectionCard>
       {!data ? !error && <LoadingState label={t("Loading saving records...")} />
-        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{memberCountMismatch ? memberCountMessage : canRecord ? isPerRoundBilling && !installmentPaid ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{canRecord ? isPerRoundBilling && !installmentSettled ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
         : <>
         {canRecord && <DirectoryToolbar
           action={<Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button>}
@@ -430,7 +404,6 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
       key={`${target.round.roundNo}:${target.member.userId}`}
       path={path} tenantId={tenantId} canRecord={canRecord} memberUserId={memberUserId} cycleId={cycleId}
       rounds={data.rounds} round={target.round} member={target.member}
-      maxRounds={data.positionCount}
       methods={data.paymentMethods} currency={data.currency} penaltyAmounts={penaltyAmounts}
       startPayment={target.startPayment}
       onClose={() => setTarget(undefined)}
@@ -451,7 +424,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
             </Select>
           </Field>
           <Field required id="subscription-payment-date" label={t("Payment date")}>
-            <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={installmentSubmitting} />
+            <Input name="paidAt" type="date" required defaultValue={addisCalendarDate()} disabled={installmentSubmitting} />
           </Field>
         </div>
         {isTransfer(installmentMethod) && <>
@@ -517,10 +490,9 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
  * One member's money for one round. Records against every position they hold in the
  * round, and can spread a payment into later rounds for someone paying ahead.
  */
-function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, maxRounds, methods, currency, penaltyAmounts, startPayment, onClose, onSaved }: {
+function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, methods, currency, penaltyAmounts, startPayment, onClose, onSaved }: {
   path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
   rounds: EqubRoundGroup[]; round: EqubRoundGroup; member: EqubRoundMemberRow;
-  maxRounds: number;
   methods: string[]; currency: string; penaltyAmounts?: Record<string, string>; startPayment?: boolean;
   onClose: () => void; onSaved: (message: string) => void;
 }) { const t = useT();
@@ -537,7 +509,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     String(Number(member.outstandingAmount || 0) + Number(member.additionalOutstandingAmount || 0)),
   );
   const [ahead, setAhead] = useState<Record<string, string>>({});
-  const [futureRoundPayments, setFutureRoundPayments] = useState<number[]>([]);
   const [payPenalties, setPayPenalties] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -580,7 +551,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const penalties = [...new Map((details ?? []).flatMap(d => d.penalties).map(p => [p.savingPenaltyId, p])).values()];
   const paymentMap = new Map<string, PaymentDetailRow>();
   for (const detail of details ?? []) for (const payment of detail.payments) {
-    const key = `${payment.paymentId}:${payment.source ?? "SAVING"}:${payment.targetRoundNo ?? ""}`;
+    const key = `${payment.paymentId}:${payment.source ?? "SAVING"}`;
     const existing = paymentMap.get(key);
     if (existing) {
       existing.amount = (Number(existing.amount) + Number(payment.amount)).toFixed(4);
@@ -593,8 +564,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     ...payment,
     positions: payment.positions.sort((a, b) => a - b),
   }));
-  const currentRoundPayments = payments.filter(payment => payment.source !== "FUTURE_ROUND");
-  const nextRoundPayments = payments.filter(payment => payment.source === "FUTURE_ROUND");
   const configuredMethods = methods.length
     ? paymentMethodOptions.filter(option => methods.includes(option.value))
     : [];
@@ -619,18 +588,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       !!entry.member && Number(entry.member.outstandingAmount) > 0);
 
   const aheadTotal = Object.values(ahead).reduce((sum, v) => sum + (Number(v) || 0), 0);
-  const latestOpenedRound = rounds.reduce((latest, item) => Math.max(latest, item.roundNo), 0);
-  const nextUnopenedRound = Math.max(
-    latestOpenedRound,
-    ...(member.futureRoundPayments ?? []).map(item => item.roundNo),
-    ...requests.filter(request => request.status === "PENDING")
-      .flatMap(request => request.futureRoundPayments?.map(item => item.roundNo) ?? []),
-  ) + 1;
-  const canAddFutureRounds = nextUnopenedRound <= maxRounds;
-  const futureRoundSavingAmount = Number(member.expectedAmount || 0);
-  const futureRoundAdditionalAmount = Number(member.additionalExpectedAmount || 0);
-  const futureRoundAmount = futureRoundSavingAmount + futureRoundAdditionalAmount;
-  const futureTotal = futureRoundPayments.length * futureRoundAmount;
   const penaltyTotal = payPenalties.reduce((sum, id) => {
     const p = unpaidPenalties.find(x => x.savingPenaltyId === id);
     return sum + (p ? Number(p.outstandingAmount) : 0);
@@ -663,7 +620,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const enteredNow = Number(roundAmount) || 0;
   const savingPart = Math.min(enteredNow, savingOutstandingNow) + aheadTotal;
   const additionalPart = Math.max(0, Math.min(enteredNow - savingOutstandingNow, additionalOutstanding));
-  const grandTotal = savingPart + additionalPart + penaltyTotal + futureTotal;
+  const grandTotal = savingPart + additionalPart + penaltyTotal;
 
   /** Fills each obligation up to its outstanding, in order, until the amount runs out. */
   function spread(obligationIds: string[], outstandingByObligation: Map<string, number>, amount: number) {
@@ -684,7 +641,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const thisRound = Number(String(data.get("amount") ?? "0"));
-    if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length && !futureRoundPayments.length) {
+    if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length) {
       setError(t("Enter the amount received, or select a penalty to settle."));
       return;
     }
@@ -713,7 +670,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       const penalty = unpaidPenalties.find(p => p.savingPenaltyId === penaltyId);
       if (penalty) allocations.push({ obligationId: penaltyId, amount: penalty.outstandingAmount });
     }
-    if (!allocations.length && !futureRoundPayments.length) { setError(t("Enter the amount received.")); return; }
+    if (!allocations.length) { setError(t("Enter the amount received.")); return; }
 
     await run(async () => {
       await equbRequest(`${path}/payments`, {
@@ -723,7 +680,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         ...(String(data.get("externalReference") ?? "").trim() ? { externalReference: String(data.get("externalReference")).trim() } : {}),
         ...(evidenceFileId ? { evidenceFileId } : {}),
         allocations,
-        ...(futureRoundPayments.length ? { futureRoundPayments: futureRoundPayments.map(roundNo => ({ roundNo, cycleParticipationIds: member.cycleParticipationIds })) } : {}),
       });
       onSaved("Payment recorded.");
     });
@@ -734,7 +690,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     if (!cycleId) return;
     const data = new FormData(event.currentTarget);
     const thisRound = Number(String(data.get("amount") ?? "0"));
-    if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length && !futureRoundPayments.length) {
+    if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length) {
       setError(t("Enter the amount you paid, or select a penalty to settle."));
       return;
     }
@@ -761,7 +717,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
       const penalty = unpaidPenalties.find(p => p.savingPenaltyId === penaltyId);
       if (penalty) allocations.push({ obligationId: penaltyId, amount: penalty.outstandingAmount });
     }
-    if (!allocations.length && !futureRoundPayments.length) { setError(t("Enter the amount you paid.")); return; }
+    if (!allocations.length) { setError(t("Enter the amount you paid.")); return; }
     await run(async () => {
       const memberPortalPath = `/api/member-portal/${encodeURIComponent(tenantId)}/EQUB/payment-requests`;
       const response = await fetch(memberPortalPath, {
@@ -775,7 +731,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           ...(evidenceFileId ? { evidenceFileId } : {}),
           ...(String(data.get("memberNote") ?? "").trim() ? { memberNote: String(data.get("memberNote")).trim() } : {}),
           allocations,
-          ...(futureRoundPayments.length ? { futureRoundPayments: futureRoundPayments.map(roundNo => ({ roundNo, cycleParticipationIds: member.cycleParticipationIds })) } : {}),
         }),
       });
       if (!response.ok) {
@@ -838,8 +793,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const totalPaid = Number(member.paidAmount || 0)
     + additionalPaidSoFar
     + penalties.reduce((total, penalty) => total + (Number(penalty.paidAmount) || 0), 0);
-  const nextRoundsPaid = nextRoundPayments.reduce((total, payment) => total + Number(payment.amount || 0), 0);
-  const allRoundsPaid = totalPaid + nextRoundsPaid;
 
   return <Dialog
     title={member.personName ?? t("Member")}
@@ -885,7 +838,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Reported by the member")}</h4>
         <dl className="ui-config-grid">
           <div><dt>{t("Amount")}</dt><dd>{money(request.amount)}</dd></div>
-          {!!request.futureRoundPayments?.length && <div><dt>{t("Next rounds")}</dt><dd>{request.futureRoundPayments.map(item => t("Round {number}", { number: item.roundNo })).join(", ")}</dd></div>}
           <div><dt>{t("Method")}</dt><dd>{t(paymentMethodLabel(request.paymentMethod))}</dd></div>
           <div><dt>{t("Paid on")}</dt><dd>{formatDate(request.paidAt, t.locale)}</dd></div>
           <div><dt>{t("Transaction ID")}</dt><dd>{request.externalReference ?? "—"}</dd></div>
@@ -957,7 +909,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           </Select>
         </Field>
         <Field required id="round-paid-at" label={t("Payment date")}>
-          <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
+          <Input name="paidAt" type="date" required defaultValue={addisCalendarDate()} disabled={pending} />
         </Field>
         {isTransfer(method) && <>
           <Field id="round-reference" label={t("Transaction ID")}>
@@ -991,29 +943,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           ))}
         </div>}
 
-        {(canAddFutureRounds || !!member.futureRoundPayments?.length) && <div style={{ margin: "1rem 0", padding: "0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem", display: "grid", gap: "0.5rem" }}>
-          <h4 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600 }}>{t("Next round payments")}</h4>
-          {member.futureRoundPayments?.map(item => <div key={`saved-${item.roundNo}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", padding: "0.35rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
-            <span>{t("Round {number}", { number: item.roundNo })}</span>
-            <strong>{money(item.amount)} · {t("Recorded")}</strong>
-          </div>)}
-          {futureRoundPayments.map(roundNo => <div key={roundNo} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", padding: "0.35rem 0", borderBottom: "1px solid var(--ui-border, #e5e7eb)" }}>
-            <div>
-              <span>{t("Round {number}", { number: roundNo })}</span>
-              <div className="ui-help">{t("Saving")} {money(String(futureRoundSavingAmount))}{futureRoundAdditionalAmount > 0 ? ` · ${t("Additional saving")} ${money(String(futureRoundAdditionalAmount))}` : ""}</div>
-            </div>
-            <strong>{money(String(futureRoundAmount))}</strong>
-            <Button type="button" variant="ghost" disabled={pending} onClick={() => setFutureRoundPayments(items => items.filter(item => item !== roundNo).map((_, index) => nextUnopenedRound + index))}>{t("Remove")}</Button>
-          </div>)}
-          {nextUnopenedRound + futureRoundPayments.length <= maxRounds && <Button type="button" variant="secondary" style={{ justifySelf: "start", width: "fit-content" }} disabled={pending} onClick={() => setFutureRoundPayments(items => [...items, nextUnopenedRound + items.length])}>{t("Add next round payment")}</Button>}
-          {!!futureRoundPayments.length && <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}><span>{t("Future rounds total")}</span><span>{money(String(futureTotal))}</span></div>}
-        </div>}
-
         {grandTotal > 0 && <div style={{ padding: "0.75rem 0", borderTop: "1px solid var(--ui-border, #e5e7eb)", display: "grid", gap: "0.35rem" }}>
           {savingPart > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}><span>{t("Saving")}</span><span>{money(String(savingPart))}</span></div>}
           {additionalPart > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}><span>{t("Additional saving")}</span><span>{money(String(additionalPart))}</span></div>}
           {penaltyTotal > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}><span>{t("Penalty")}</span><span>{money(String(penaltyTotal))}</span></div>}
-          {futureTotal > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}><span>{t("Next round payments")}</span><span>{money(String(futureTotal))}</span></div>}
           <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, borderTop: "1px solid var(--ui-border, #e5e7eb)", paddingTop: "0.35rem" }}><span>{t("Total")}</span><span>{money(String(grandTotal))}</span></div>
         </div>}
         {isMemberSelf && <Field id="round-note" label={t("Note (optional)")}>
@@ -1075,7 +1008,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         </DataTable>
       </div>}
 
-      {!!currentRoundPayments.length && <div style={{ marginTop: "1.5rem" }}>
+      {!!payments.length && <div style={{ marginTop: "1.5rem" }}>
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Payments")}</h4>
         <DataTable caption={t("Payments against this round")}>
           <thead><tr>
@@ -1083,7 +1016,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
             <th scope="col">{t("Reference")}</th><th scope="col">{t("Evidence")}</th>
           </tr></thead>
           <tbody>
-            {currentRoundPayments.map(p => (
+            {payments.map(p => (
               <tr key={`${p.paymentId}:${p.source ?? "SAVING"}`}>
                 <td>{formatDate(p.paidAt, t.locale)}</td>
                 <td>{p.positions.join(", ")}</td>
@@ -1100,44 +1033,8 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           </tbody>
         </DataTable>
       </div>}
-      {!!nextRoundPayments.length && <div style={{ marginTop: "1.5rem" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Next round payments")}</h4>
-        <DataTable caption={t("Payments recorded for future rounds")}>
-          <thead><tr>
-            <th scope="col">{t("Payment date")}</th><th scope="col">{t("Round")}</th><th scope="col">Position(s)</th>
-            <th scope="col">{t("Amount")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Method")}</th>
-            <th scope="col">{t("Reference")}</th><th scope="col">{t("Evidence")}</th>
-          </tr></thead>
-          <tbody>
-            {nextRoundPayments.map(p => (
-              <tr key={`${p.paymentId}:future:${p.targetRoundNo}`}>
-                <td>{formatDate(p.paidAt, t.locale)}</td>
-                <td>{t("Round {number}", { number: p.targetRoundNo ?? "—" })}</td>
-                <td>{p.positions.join(", ")}</td>
-                <td>{money(p.amount)}</td>
-                <td><StatusBadge status={p.status === "RECORDED" ? "PAID" : p.status} /></td>
-                <td>{t(paymentMethodLabel(p.paymentMethod))}</td>
-                <td>{p.externalReference ?? "—"}</td>
-                <td>{p.evidenceFileId
-                  ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(p.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">{t("Open")}</a>
-                  : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>
-      </div>}
-      {allRoundsPaid > 0 && <div style={{ display: "grid", justifyItems: "end", gap: "0.3rem", marginTop: "0.75rem", padding: "0.75rem 1rem", borderTop: "1px solid var(--ui-border, #e5e7eb)" }}>
-        {nextRoundsPaid > 0 && <>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "2rem", width: "min(100%, 22rem)" }}>
-            <span>{t("This round paid")}</span><span>{money(String(totalPaid))}</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "2rem", width: "min(100%, 22rem)" }}>
-            <span>{t("Next round payments")}</span><span>{money(String(nextRoundsPaid))}</span>
-          </div>
-        </>}
-        <strong style={{ display: "flex", justifyContent: "space-between", gap: "2rem", width: "min(100%, 22rem)" }}>
-          <span>Total paid:</span><span>{money(String(allRoundsPaid))}</span>
-        </strong>
+      {totalPaid > 0 && <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", padding: "0.75rem 1rem", borderTop: "1px solid var(--ui-border, #e5e7eb)" }}>
+        <strong>Total paid: {money(String(totalPaid))}</strong>
       </div>}
 
     </>}

@@ -1,7 +1,8 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
+import { addisDayStart, addisInstantDayStart } from "../../bootstrap/time.js";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
-import { registrationRules, utcDayStart } from "../../edir/rules/registration-rules.js";
+import { registrationRules } from "../../edir/rules/registration-rules.js";
 import { ensureEdirRoleCatalog, ensureEqubRoleCatalog, splitFullName } from "../roles/officer-roles.js";
 import { defaultCycleFrequencyForPlan, seedWorkspaceFirstCycle } from "../../equb/workspace/seed-cycle.js";
 import { assignSubscriptionPlan } from "../subscription-plans/subscription-assignment.js";
@@ -137,7 +138,7 @@ export async function approveRegistration(
         memberNumber: "1",
         currentStatus: "ACTIVE",
         memberRole: "CHAIRPERSON",
-        joinDate: utcDayStart(new Date()),
+        joinDate: addisDayStart(),
       },
       select: { edirMembershipId: true },
     });
@@ -146,7 +147,7 @@ export async function approveRegistration(
         tenantId,
         edirMembershipId: membership.edirMembershipId,
         status: "ACTIVE",
-        effectiveFrom: utcDayStart(new Date()),
+        effectiveFrom: addisInstantDayStart(),
         changedByUserId: actorUserId,
       },
     });
@@ -155,7 +156,7 @@ export async function approveRegistration(
         tenantId,
         edirWorkspaceId: workspaceId,
         versionNo: 1,
-        effectiveFrom: utcDayStart(new Date()),
+        effectiveFrom: addisInstantDayStart(),
         status: "ACTIVE",
         rulePayload: registrationRules as unknown as Prisma.InputJsonValue,
         createdByUserId: actorUserId,

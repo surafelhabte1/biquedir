@@ -7,6 +7,9 @@ import { ArrowLeft } from "lucide-react-native";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { useTenantStore } from "@/src/store/tenant.store";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import { useTranslation } from "react-i18next";
 
 type HeaderProps = {
   title: string | ReactElement;
@@ -38,6 +41,9 @@ export const Index = ({
   animateBackIcon = true,
 }: HeaderProps) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
+  const resolvedTitle =
+    typeof title === "string" ? t(translateKey(title)) : title;
   const historicalCycle = useTenantStore((state) => state.historicalCycle);
   const clearHistoricalCycle = useTenantStore(
     (state) => state.clearHistoricalCycle,
@@ -58,7 +64,7 @@ export const Index = ({
             isLeading
             onPress={onBackPress ?? router.back}
             icon={() => <ArrowLeft size={22} color={colors.onPrimary} />}
-            accessibilityLabel="Go back"
+            accessibilityLabel={t(translateKey(en.common.goBack))}
             rippleColor="rgba(255, 255, 255, 0.2)"
             animated={animateBackIcon}
           />
@@ -71,7 +77,7 @@ export const Index = ({
             color: colors.onPrimary,
           }}
           style={{ marginLeft: showBackIcon ? 0 : 8 }}
-          title={title as string}
+          title={resolvedTitle as string}
         />
         {actions.map(
           (
@@ -89,7 +95,11 @@ export const Index = ({
                 key={index}
                 icon={() => item.icon}
                 onPress={item.onPress}
-                accessibilityLabel={item.accessibilityLabel}
+                accessibilityLabel={
+                  item.accessibilityLabel
+                    ? t(translateKey(item.accessibilityLabel))
+                    : undefined
+                }
                 style={{ borderRadius: 999 }}
                 rippleColor="rgba(255, 255, 255, 0.2)"
                 animated={item?.animated}
@@ -116,7 +126,8 @@ export const Index = ({
               fontFamily: "PlusJakartaSansSemiBold",
             }}
           >
-            Viewing historical data · {historicalCycle.cycleName}
+            {translateKey(en.common.viewingHistoricalData)}{" "}
+            {historicalCycle.cycleName}
           </Text>
           <TouchableOpacity
             accessibilityRole="button"
@@ -134,7 +145,7 @@ export const Index = ({
                 textDecorationLine: "underline",
               }}
             >
-              Switch back to Current Cycle
+              {translateKey(en.common.switchBackToCurrentCycle)}
             </Text>
           </TouchableOpacity>
         </View>

@@ -1,5 +1,7 @@
 import type { LucideIcon } from "lucide-react-native";
 import { Building2, UsersRound, WalletCards } from "lucide-react-native";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type OnboardingSlide = {
   id: string;
@@ -11,23 +13,20 @@ export type OnboardingSlide = {
 export const onboardingSlides: OnboardingSlide[] = [
   {
     id: "1",
-    title: "Your organizations, in one place",
-    description:
-      "Choose an organization and access the BIQUEDIR products available to you.",
+    title: translateKey(en.onboarding.slides.organizations.title, "onboarding.slides.organizations.title"),
+    description: translateKey(en.onboarding.slides.organizations.description, "onboarding.slides.organizations.description"),
     Icon: Building2,
   },
   {
     id: "2",
-    title: "Manage EDIR memberships",
-    description:
-      "Keep member details, membership status, and organization records organized.",
+    title: translateKey(en.onboarding.slides.edir.title, "onboarding.slides.edir.title"),
+    description: translateKey(en.onboarding.slides.edir.description, "onboarding.slides.edir.description"),
     Icon: UsersRound,
   },
   {
     id: "3",
-    title: "Coordinate EQUB activity",
-    description:
-      "Work with your team to manage contributions, schedules, and records.",
+    title: translateKey(en.onboarding.slides.equb.title, "onboarding.slides.equb.title"),
+    description: translateKey(en.onboarding.slides.equb.description, "onboarding.slides.equb.description"),
     Icon: WalletCards,
   },
 ];

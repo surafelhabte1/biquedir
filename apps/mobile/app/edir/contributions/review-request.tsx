@@ -6,6 +6,8 @@ import {
 import { useInvalidateContributions } from "@/src/components/edir/contributions/contribution-data";
 import { ReviewPaymentRequestForm } from "@/src/components/edir/contributions/review-payment-request-form";
 import { router, useLocalSearchParams } from "expo-router";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 function ReviewRequestContent({
   context,
@@ -23,18 +25,18 @@ function ReviewRequestContent({
   if (context.actions.recordContributions !== true) {
     return (
       <FormRouteMessage
-        header="Review payment request"
-        title="Not allowed"
-        description="You do not have permission to review payment requests."
+        header={translateKey(en.edir.contributions.reviewPaymentRequest)}
+        title={translateKey(en.common.notAllowed)}
+        description={translateKey(en.edir.youDoNotHavePermissionToReviewPaymentRequests)}
       />
     );
   }
   if (!request) {
     return (
       <FormRouteMessage
-        header="Review payment request"
-        title="Request unavailable"
-        description="This payment request was already reviewed or is no longer available."
+        header={translateKey(en.edir.contributions.reviewPaymentRequest)}
+        title={translateKey(en.edir.requestUnavailable)}
+        description={translateKey(en.edir.thisPaymentRequestWasAlreadyReviewedOrIsNoLongerAvailable)}
       />
     );
   }
@@ -57,7 +59,7 @@ function ReviewRequestContent({
 export default function EdirReviewPaymentRequestRoute() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   return (
-    <ContributionRouteShell title="Review payment request" formHeader>
+    <ContributionRouteShell title={translateKey(en.edir.contributions.reviewPaymentRequest)} formHeader>
       {(context) => <ReviewRequestContent context={context} requestId={requestId ?? ""} />}
     </ContributionRouteShell>
   );

@@ -6,12 +6,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
-import {
-  LoadingWorkspace,
-  WorkspaceMessage,
-} from "../workspace-shared";
+import { LoadingWorkspace, WorkspaceMessage } from "../workspace-shared";
 import { EqubFinancialRegisterScreen } from "./financial-register-screen";
 import { loadEqubWorkspace } from "../workspace-data";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 const finishedCycleStatuses = new Set([
   "COMPLETED",
@@ -47,7 +46,7 @@ export function EqubFinancialRegisterRoute() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Header
-        title="Income and expenses"
+        title={translateKey(en.equb.moretsx.incomeAndExpenses)}
         showBackIcon
         actions={actions}
       />
@@ -55,11 +54,16 @@ export function EqubFinancialRegisterRoute() {
         <LoadingWorkspace />
       ) : error ? (
         <WorkspaceMessage
-          title="Financial register unavailable"
-          description="We could not load the Equb workspace. Check your connection and try again."
+          title={translateKey(
+            en.equb.financialregister.financialRegisterUnavailable,
+          )}
+          description={translateKey(
+            en.equb
+              .weCouldNotLoadTheEqubWorkspaceCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void refetch()}
               loading={isFetching}
               mode={buttonMode.OUTLINE}
@@ -70,13 +74,18 @@ export function EqubFinancialRegisterRoute() {
         />
       ) : !tenantId || !data?.workspace ? (
         <WorkspaceMessage
-          title="No Equb workspace"
-          description="Select an Equb organization to view its financial register."
+          title={translateKey(en.equb.noEqubWorkspace)}
+          description={translateKey(
+            en.equb.selectAnEqubOrganizationToViewItsFinancialRegister,
+          )}
         />
       ) : !data.cycle ? (
         <WorkspaceMessage
-          title="No current cycle"
-          description="Income and expenses will appear here when an active or ready cycle is available."
+          title={translateKey(en.equb.overviewtsx.noCurrentCycle)}
+          description={translateKey(
+            en.equb.financialregister
+              .incomeAndExpensesWillAppearHereWhenAnActiveOrReadyCycleIsAvailable,
+          )}
         />
       ) : (
         <EqubFinancialRegisterScreen

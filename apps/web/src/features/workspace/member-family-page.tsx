@@ -5,9 +5,10 @@ import type { EdirMemberFamilyPage as FamilyPageData } from "../../../../../pack
 import { Button, DataTable, DirectoryToolbar, EmptyState, Field, Input, Notice, Pagination, Select, StatusBadge } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 
 type RequestDraft = { key: string; name: string; relationshipType: string; effectiveFrom: string; error: string };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => addisCalendarDate();
 function newRequestDraft(): RequestDraft {
   return { key: crypto.randomUUID(), name: "", relationshipType: "SPOUSE", effectiveFrom: today(), error: "" };
 }

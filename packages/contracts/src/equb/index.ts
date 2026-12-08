@@ -488,9 +488,9 @@ export interface EqubCycleReconciliation {
   expectedTotal: string;
   recordedTotal: string;
   discrepancyAmount: string;
-  /** True when the latest reconciliation records the current totals, balanced or not. */
-  comparisonChecked: boolean;
   reconciled: boolean;
+  /** True once an administrator has recorded a reconciliation check, balanced or not. */
+  comparisonChecked: boolean;
   /** Income less expenses — the surplus shared out equally to members at close. */
   netIncome: string;
   /** The amount still available to distribute (netIncome when positive, else 0). */

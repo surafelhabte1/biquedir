@@ -13,6 +13,8 @@ import {
 } from "../types";
 import { PositionPicker } from "./position-picker";
 import { ShareHoldersEditor } from "./share-holders-editor";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 /**
  * FormWrapper field element for how a member saves: the saving choice, a
@@ -66,8 +68,8 @@ export function SavingPlanField({
   return (
     <View style={{ marginTop: 4 }}>
       <StaticSelect
-        label="Saving amount (one full saving takes one position)"
-        placeholder="Select saving"
+        label={translateKey(en.equb.members.savingAmountOneFullSavingTakesOnePosition)}
+        placeholder={translateKey(en.equb.members.selectSaving)}
         options={savingOptions}
         value={plan.choice}
         onChangeText={(choice) => {
@@ -76,7 +78,7 @@ export function SavingPlanField({
       />
       {plan.choice === "custom" ? (
         <TextInput
-          label="How many full savings (up to 20)"
+          label={translateKey(en.equb.members.howManyFullSavingsUpTo20)}
           mode={textInputMode.OUTLINE}
           keyboardType="number-pad"
           value={plan.count}
@@ -103,7 +105,7 @@ export function SavingPlanField({
         <View style={{ marginTop: 4 }}>
           <StaticSelect
             label={ownPositions.length > 1 ? "Position to move" : "Position"}
-            placeholder="Select a position"
+            placeholder={translateKey(en.equb.members.selectAPosition)}
             options={Array.from({ length: capacity }, (_, i) => i + 1).map((no) => {
               const holder = othersHolding.get(no);
               return {
@@ -121,7 +123,7 @@ export function SavingPlanField({
             }}
           />
           <Text disableTranslation style={{ fontSize: scale(11), color: colors.onSurfaceVariant, marginTop: 4 }}>
-            Choosing a position another member holds swaps the two.
+            {translateKey(en.equb.members.choosingAPositionAnotherMemberHoldsSwapsTheTwo)}
           </Text>
         </View>
       )}

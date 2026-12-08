@@ -7,6 +7,8 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { getErrorMessage } from "@/src/utils/error-message";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type EvidenceUploadFieldProps = {
   tenantId: string;
@@ -58,10 +60,10 @@ export function EvidenceUploadField({
       if (!asset) return;
       const mediaType = asset.mimeType ?? getEvidenceType(asset.name);
       if (!mediaType || !evidenceTypes.includes(mediaType)) {
-        throw new Error("Attach a JPEG or PNG image, or a PDF.");
+        throw new Error(translateKey(en.evidence.attachAJpegOrPngImageOrAPdf));
       }
       if (asset.size !== undefined && asset.size > maxEvidenceBytes) {
-        throw new Error("The file must be 5 MB or smaller.");
+        throw new Error(translateKey(en.evidence.theFileMustBe5MBOrSmaller));
       }
 
       setUploading(true);
@@ -90,7 +92,10 @@ export function EvidenceUploadField({
       onChangeText?.(uploaded.fileId);
     } catch (error) {
       setUploadError(
-        getErrorMessage(error, "We could not upload the file."),
+        getErrorMessage(
+          error,
+          translateKey(en.evidence.weCouldNotUploadTheFile),
+        ),
       );
       onChangeText?.("");
     } finally {
@@ -115,7 +120,7 @@ export function EvidenceUploadField({
           fontFamily: "PlusJakartaSansMedium",
         }}
       >
-        Evidence
+        {translateKey(en.common.evidence)}
       </Text>
       {value && filename ? (
         <View
@@ -138,12 +143,12 @@ export function EvidenceUploadField({
               disableTranslation
               style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}
             >
-              Document attached
+              {translateKey(en.evidence.documentAttached)}
             </Text>
           </View>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Remove evidence"
+            accessibilityLabel={translateKey(en.evidence.removeEvidence)}
             onPress={removeDocument}
             disabled={uploading}
           >
@@ -151,14 +156,16 @@ export function EvidenceUploadField({
               disableTranslation
               style={{ color: colors.primary, fontSize: scale(11) }}
             >
-              Remove
+              {translateKey(en.common.remove)}
             </Text>
           </TouchableOpacity>
         </View>
       ) : (
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="Choose an evidence document"
+          accessibilityLabel={translateKey(
+            en.evidence.chooseAnEvidenceDocument,
+          )}
           onPress={() => void pickDocument()}
           disabled={uploading}
           style={{
@@ -175,13 +182,15 @@ export function EvidenceUploadField({
         >
           <View style={{ flex: 1, gap: 3 }}>
             <Text disableTranslation>
-              {uploading ? "Uploading document..." : "Choose a document"}
+              {uploading
+                ? translateKey(en.evidence.uploadingDocument)
+                : translateKey(en.evidence.chooseADocument)}
             </Text>
             <Text
               disableTranslation
               style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}
             >
-              PDF, JPEG, or PNG · up to 5 MB
+              {translateKey(en.evidence.acceptedTypesAndMaxSize)}
             </Text>
           </View>
         </TouchableOpacity>
@@ -190,7 +199,7 @@ export function EvidenceUploadField({
         disableTranslation
         style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}
       >
-        Screenshot of the transfer.
+        {translateKey(en.evidence.screenshotOfTheTransfer)}
       </Text>
       {uploadError || error ? (
         <Text

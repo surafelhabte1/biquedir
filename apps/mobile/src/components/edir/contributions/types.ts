@@ -1,6 +1,9 @@
 // Edir contributions - mirrors the admin "contributions" view of
 // apps/web/src/features/edir/contributions.tsx.
 import type { ContributionInterval } from "../../../../../../packages/contracts/src/edir";
+import i18n from "@/i18n";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type { ContributionInterval };
 
@@ -81,7 +84,11 @@ export type ContributionsPage = {
   generatedCount?: number;
 };
 
-export type CustomObligationAmount = { id: string; name: string; amount: string };
+export type CustomObligationAmount = {
+  id: string;
+  name: string;
+  amount: string;
+};
 
 export type PaymentStatus = "PENDING" | "PAID" | "PARTIAL" | "UNPAID";
 
@@ -96,53 +103,87 @@ export type ContributionPeriod = {
 };
 
 export const paymentStatusOptions: { value: PaymentStatus; label: string }[] = [
-  { value: "PENDING", label: "Pending" },
-  { value: "UNPAID", label: "Unpaid" },
-  { value: "PARTIAL", label: "Partially paid" },
-  { value: "PAID", label: "Paid" },
+  {
+    value: "PENDING",
+    label: translateKey(
+      en.edir.contributions.pending,
+      "edir.contributions.pending",
+    ),
+  },
+  {
+    value: "UNPAID",
+    label: translateKey(
+      en.edir.contributions.unpaid,
+      "edir.contributions.unpaid",
+    ),
+  },
+  {
+    value: "PARTIAL",
+    label: translateKey(en.edir.contributions.partiallyPaid),
+  },
+  { value: "PAID", label: translateKey(en.edir.contributions.paid3) },
 ];
 
 export const paymentStatusLabel = (status: PaymentStatus) =>
-  paymentStatusOptions.find((option) => option.value === status)?.label ??
-  status;
+  i18n.t(
+    paymentStatusOptions.find((option) => option.value === status)?.label ??
+      status,
+  );
 
 export const paymentMethodOptions = [
-  { value: "CASH", label: "Cash" },
-  { value: "MOBILE_TRANSFER", label: "Mobile transfer" },
-  { value: "BRANCH_TRANSFER", label: "Branch transfer" },
+  {
+    value: "CASH",
+    label: translateKey(en.edir.contributions.cash, "edir.contributions.cash"),
+  },
+  {
+    value: "MOBILE_TRANSFER",
+    label: translateKey(en.edir.contributions.mobileTransfer),
+  },
+  {
+    value: "BRANCH_TRANSFER",
+    label: translateKey(en.edir.contributions.branchTransfer),
+  },
 ] as const;
 
 export type PaymentMethod = (typeof paymentMethodOptions)[number]["value"];
 
 const methodLabels: Record<string, string> = {
-  CASH: "Cash",
-  MOBILE_TRANSFER: "Mobile transfer",
-  BRANCH_TRANSFER: "Branch transfer",
+  CASH: translateKey(en.edir.contributions.cash),
+  MOBILE_TRANSFER: translateKey(en.edir.contributions.mobileTransfer),
+  BRANCH_TRANSFER: translateKey(en.edir.contributions.branchTransfer),
   // Retired values kept readable for older records.
-  BANK_TRANSFER: "Bank transfer",
-  MOBILE_MONEY: "Mobile money",
+  BANK_TRANSFER: translateKey(en.edir.contributions.bankTransfer),
+  MOBILE_MONEY: translateKey(en.edir.contributions.mobileMoney),
   CHEQUE: "Cheque",
-  OTHER: "Other",
+  OTHER: translateKey(en.common.other),
 };
 
-export const paymentMethodLabel = (method: string) =>
-  methodLabels[method] ?? method.replaceAll("_", " ").toLowerCase();
+export const paymentMethodLabel = (method: string) => {
+  const label = methodLabels[method];
+  return label ? i18n.t(label) : method.replaceAll("_", " ").toLowerCase();
+};
 
 /** Only a transfer carries a transaction id and supporting evidence. */
 export const isTransfer = (method: string) => method !== "CASH";
 
 export function evidenceHint(method: string) {
-  if (method === "MOBILE_TRANSFER") return "Attach a screenshot of the transfer.";
-  if (method === "BRANCH_TRANSFER") return "Attach a photo of the confirmation paper.";
+  if (method === "MOBILE_TRANSFER") {
+    return translateKey(en.edir.contributions.attachAScreenshotOfTheTransfer);
+  }
+  if (method === "BRANCH_TRANSFER") {
+    return translateKey(
+      en.edir.contributions.attachAPhotoOfTheConfirmationPaper,
+    );
+  }
   return undefined;
 }
 
 const intervalLabels: Record<ContributionInterval, string> = {
-  WEEKLY: "Weekly",
-  MONTHLY: "Monthly",
-  QUARTERLY: "Quarterly",
-  YEARLY: "Yearly",
-  CUSTOM: "Custom",
+  WEEKLY: translateKey(en.common.weekly),
+  MONTHLY: translateKey(en.common.monthly),
+  QUARTERLY: translateKey(en.common.quarterly),
+  YEARLY: translateKey(en.common.yearly),
+  CUSTOM: translateKey(en.common.custom),
 };
 
 export function intervalName(
@@ -152,7 +193,7 @@ export function intervalName(
   if (!interval) return null;
   return interval === "CUSTOM"
     ? `Every ${customDays ?? 1} days`
-    : intervalLabels[interval];
+    : i18n.t(intervalLabels[interval]);
 }
 
 export function formatEtb(value: string | number) {
@@ -169,7 +210,9 @@ export function formatEtb(value: string | number) {
 
 export function formatDate(value?: string | null) {
   if (!value) return "-";
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
+  const date = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value,
+  );
   return Number.isNaN(date.getTime())
     ? value
     : new Intl.DateTimeFormat("en-ET", { dateStyle: "medium" }).format(date);
@@ -206,7 +249,10 @@ export function pendingRequestsByObligation(requests: PaymentRequest[] = []) {
   const map = new Map<string, PaymentRequest[]>();
   for (const request of requests) {
     if (request.status !== "PENDING") continue;
-    map.set(request.obligationId, [...(map.get(request.obligationId) ?? []), request]);
+    map.set(request.obligationId, [
+      ...(map.get(request.obligationId) ?? []),
+      request,
+    ]);
   }
   return map;
 }
@@ -310,20 +356,29 @@ export function localTime(date = new Date()) {
 /* ── Penalty fees (one-time obligations) ───────────────────── */
 
 export const obligationTypeLabels: Record<string, string> = {
-  REGULAR_CONTRIBUTION: "Regular contribution",
-  PENALTY: "Penalty Fee",
-  ACCIDENT: "Accident-related",
-  DONATION: "Donation",
-  EVENT: "Event",
-  OTHER: "Other",
+  REGULAR_CONTRIBUTION: translateKey(en.edir.contributions.regularContribution),
+  PENALTY: translateKey(en.edir.penaltyFee),
+  ACCIDENT: translateKey(en.edir.amountsettings.accidentRelated),
+  DONATION: translateKey(en.edir.amountsettings.donation),
+  EVENT: translateKey(en.edir.amountsettings.event),
+  OTHER: translateKey(en.common.other),
 };
 
 export const penaltyFeeTypeOptions = [
-  { value: "PENALTY", label: "Penalty Fee" },
-  { value: "ACCIDENT", label: "Accident-related cost" },
-  { value: "DONATION", label: "Donation" },
-  { value: "EVENT", label: "Event" },
-  { value: "OTHER", label: "Other fee" },
+  { value: "PENALTY", label: translateKey(en.edir.penaltyFee) },
+  {
+    value: "ACCIDENT",
+    label: translateKey(en.edir.contributions.accidentRelatedCost),
+  },
+  {
+    value: "DONATION",
+    label: translateKey(
+      en.edir.amountsettings.donation,
+      "edir.amountsettings.donation",
+    ),
+  },
+  { value: "EVENT", label: translateKey(en.edir.amountsettings.event) },
+  { value: "OTHER", label: translateKey(en.edir.contributions.otherFee) },
 ] as const;
 
 export type PenaltyFeeType = (typeof penaltyFeeTypeOptions)[number]["value"];
@@ -341,7 +396,10 @@ export function obligationTypeName(
   reason: string | null,
   customs: CustomObligationAmount[] = [],
 ) {
-  return customTypeFor(reason, customs)?.name ?? obligationTypeLabels[type] ?? type;
+  const customName = customTypeFor(reason, customs)?.name;
+  if (customName) return customName;
+  const label = obligationTypeLabels[type];
+  return label ? i18n.t(label) : type;
 }
 
 export type PenaltyFeeCategory = {

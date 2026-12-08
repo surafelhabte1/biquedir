@@ -1,4 +1,8 @@
-import { isTranslationKeyValid } from "@/i18n/translationUtil";
+import {
+  isTranslationKeyValid,
+  resolveTranslationKey,
+  translateText as translateResolvedText,
+} from "@/i18n/translationUtil";
 import { createContext, ReactNode, useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleProp, StyleSheet, Text, TextStyle } from "react-native";
@@ -52,6 +56,24 @@ const CustomText = ({
   numberOfLines?: number;
 }) => {
   const { t } = useTranslation();
+
+  const translateText = (value: string) => {
+    const translated = translateResolvedText(value, t);
+    if (translated !== value) return translated;
+
+    const leading = value.match(/^\s*/)?.[0] ?? "";
+    const trailing = value.match(/\s*$/)?.[0] ?? "";
+    const content = value.slice(leading.length, value.length - trailing.length);
+    if (!content) return value;
+
+    return `${leading}${translateResolvedText(content, t)}${trailing}`;
+  };
+
+  const translateChildren = (node: ReactNode): ReactNode => {
+    if (typeof node === "string") return translateText(node);
+    if (Array.isArray(node)) return node.map(translateChildren);
+    return node;
+  };
 
   useEffect(() => {
     if (disableTranslation) {
@@ -114,7 +136,7 @@ const CustomText = ({
       numberOfLines={numberOfLines}
     >
       <NestedTextContext.Provider value>
-        {disableTranslation ? children : t(children?.toString() ?? "")}
+        {translateChildren(children)}
       </NestedTextContext.Provider>
     </Text>
   );

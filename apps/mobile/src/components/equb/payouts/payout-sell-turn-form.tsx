@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { StaticSelect } from "@/src/components/common/static-select";
 import {
   FormWrapper,
@@ -16,8 +17,14 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { LoadingWorkspace, WorkspaceMessage } from "../workspace-shared";
-import { payoutBasePath, payoutRecordsQueryKey, type PayoutScope } from "./payout-data";
+import {
+  payoutBasePath,
+  payoutRecordsQueryKey,
+  type PayoutScope,
+} from "./payout-data";
 import { z } from "zod";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type AvailablePositions = {
   seller?: { positionNumber: number; personName: string };
@@ -34,11 +41,19 @@ type SellTurnValues = {
 };
 
 const schema = z.object({
-  targetPosition: z.string().regex(/^[1-9]\d*$/, "Choose a buyer position."),
+  targetPosition: z
+    .string()
+    .regex(/^[1-9]\d*$/, translateKey(en.equb.payouts.chooseABuyerPosition)),
   buyAmount: z
     .string()
-    .regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/, "Enter a valid sale amount.")
-    .refine((value) => Number(value) > 0, "Enter an amount greater than zero."),
+    .regex(
+      /^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/,
+      translateKey(en.equb.payouts.enterAValidSaleAmount),
+    )
+    .refine(
+      (value) => Number(value) > 0,
+      translateKey(en.edir.contributions.enterAnAmountGreaterThanZero),
+    ),
 });
 
 export function PayoutSellTurnForm({
@@ -57,7 +72,13 @@ export function PayoutSellTurnForm({
   const [saving, setSaving] = useState(false);
   const base = payoutBasePath(scope);
   const query = useQuery({
-    queryKey: ["equb-payout-available-positions", scope.tenantId, scope.workspaceId, scope.cycleId, detail.period],
+    queryKey: [
+      "equb-payout-available-positions",
+      scope.tenantId,
+      scope.workspaceId,
+      scope.cycleId,
+      detail.period,
+    ],
     queryFn: () =>
       apiRequest<AvailablePositions>(
         `${base}/payouts/available-positions?round=${detail.period}`,
@@ -76,29 +97,48 @@ export function PayoutSellTurnForm({
           buyAmount: values.buyAmount,
         },
       });
-      await queryClient.invalidateQueries({ queryKey: payoutRecordsQueryKey(scope) });
-      Toast.show({ type: "success", text1: "Turn sold" });
+      await queryClient.invalidateQueries({
+        queryKey: payoutRecordsQueryKey(scope),
+      });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.payouts.turnSold),
+      });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not sell turn",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.equb.payouts.couldNotSellTurn),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setSaving(false);
     }
   }
 
-  if (query.isLoading) return <LoadingWorkspace label="Loading eligible buyers..." />;
+  if (query.isLoading)
+    return (
+      <LoadingWorkspace
+        label={translateKey(en.equb.payouts.loadingEligibleBuyers)}
+      />
+    );
   if (query.error) {
     return (
       <WorkspaceMessage
-        title="Eligible buyers unavailable"
-        description="We could not load eligible positions. Check your connection and try again."
+        title={translateKey(en.equb.payouts.eligibleBuyersUnavailable)}
+        description={translateKey(
+          en.equb.payouts
+            .weCouldNotLoadEligiblePositionsCheckYourConnectionAndTryAgain,
+        )}
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void query.refetch()}
             loading={query.isFetching}
             mode={buttonMode.OUTLINE}
@@ -129,12 +169,12 @@ export function PayoutSellTurnForm({
       name: "targetPosition",
       element: StaticSelect,
       props: {
-        label: "To (buyer)",
-        placeholder: "Select buyer",
+        label: translateKey(en.equb.payouts.toBuyer),
+        placeholder: translateKey(en.equb.payouts.selectBuyer),
         menuSearch: {
-          placeholder: "Search eligible buyers",
+          placeholder: translateKey(en.equb.payouts.searchEligibleBuyers),
           filterKey: "title",
-          emptyText: "No eligible positions match.",
+          emptyText: translateKey(en.equb.payouts.noEligiblePositionsMatch),
         },
         options: available.positions.map((position) => ({
           value: String(position.positionNumber),
@@ -149,7 +189,9 @@ export function PayoutSellTurnForm({
       name: "buyAmount",
       element: TextInput,
       props: {
-        label: `Sale amount (${detail.currency})`,
+        label: i18n.t(translateKey(en.equb.saleAmountValue), {
+          value0: detail.currency,
+        }),
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -158,23 +200,34 @@ export function PayoutSellTurnForm({
 
   return (
     <FormWrapper<SellTurnValues>
-      headerTitle={`Sell turn · Round ${detail.period}`}
+      headerTitle={i18n.t(translateKey(en.equb.sellTurnRoundValue), {
+        value0: detail.period,
+      })}
       headerShown={false}
       defaultValues={{ targetPosition: "", buyAmount: "" }}
       schema={schema}
       fields={fields}
       topElement={
         <View style={{ gap: 5 }}>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            From (winner)
+          <Text
+            disableTranslation
+            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+          >
+            {translateKey(en.equb.payouts.fromWinner)}
           </Text>
-          <Text disableTranslation style={{ fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" }}>
+          <Text
+            disableTranslation
+            style={{
+              fontSize: scale(13),
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          >
             #{available.seller.positionNumber} · {available.seller.personName}
           </Text>
         </View>
       }
-      buttonTitle="Confirm sale"
-      cancelButtonTitle="Cancel"
+      buttonTitle={translateKey(en.equb.draw.confirmSale)}
+      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
       onCancel={onCancel}
       submitButtonPosition="footer"
       loading={saving}

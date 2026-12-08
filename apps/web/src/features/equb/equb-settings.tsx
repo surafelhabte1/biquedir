@@ -30,17 +30,6 @@ const OFFICER_ROLES = [
   ["COLLECTOR", "Collector"],
 ] as const;
 type OfficerRole = typeof OFFICER_ROLES[number][0];
-function memberRegistrationRoundLabel(roundsBeforeEnd: number) {
-  if (roundsBeforeEnd === 1) return "Last round";
-  if (roundsBeforeEnd === 2) return "Second-last round";
-  if (roundsBeforeEnd === 3) return "Third-last round";
-  const remainder100 = roundsBeforeEnd % 100;
-  const suffix = remainder100 >= 11 && remainder100 <= 13 ? "th"
-    : roundsBeforeEnd % 10 === 1 ? "st"
-    : roundsBeforeEnd % 10 === 2 ? "nd"
-    : roundsBeforeEnd % 10 === 3 ? "rd" : "th";
-  return `${roundsBeforeEnd}${suffix}-last round`;
-}
 
 const penaltyFields = [
   { key: "LATE_PAYMENT", label: "Late payment" },
@@ -58,13 +47,12 @@ const feeFields = [
 
 /* ── General Settings ─────────────────────────────────────── */
 
-function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, maxPositionsLocked = false, canEdit = true, onSaved, onActivated }: {
+function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, canEdit = true, onSaved, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
   cycleStatus?: string; cycleId?: string;
   cycleOfficerRoles?: OfficerRole[];
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
-  maxPositionsLocked?: boolean;
   onSaved?: (w: EqubWorkspace) => void;
   onActivated?: () => void;
 }) { const t = useT();
@@ -79,9 +67,6 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
   const [amount, setAmount] = useState(p.contributionAmount ?? "");
   const [freqCode, setFreqCode] = useState(p.frequencyCode ?? "");
   const [maxPositions, setMaxPositions] = useState(p.memberCapacity == null ? "" : String(p.memberCapacity));
-  const [memberCarryForwardLeadRounds, setMemberCarryForwardLeadRounds] = useState(Math.min(p.memberCarryForwardLeadRounds ?? 2, Number(p.memberCapacity) || 100000));
-  const availableRegistrationRounds = Math.max(1, Number(maxPositions) || Math.max(2, memberCarryForwardLeadRounds));
-  const registrationLeadRounds = Math.min(p.memberCarryForwardLeadRounds ?? 2, Number(p.memberCapacity) || 100000);
   const [intervalDays, setIntervalDays] = useState(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : "");
   const [officerRoles, setOfficerRoles] = useState<OfficerRole[]>(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code));
   const [lockedRoles, setLockedRoles] = useState<OfficerRole[]>([]);
@@ -116,8 +101,8 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
   // An equb cannot run without a saving amount and a frequency, so both are required.
   const amountValid = amount.trim() !== "" && Number(amount) > 0;
   const freqValid = freqCode.trim() !== "" && (freqCode !== "CUSTOM" || (intervalDays.trim() !== "" && Number(intervalDays) >= 1));
-  // Available positions is mandatory: the cycle cannot be sized without it.
-  const positionsValid = maxPositions.trim() !== "" && Number.isFinite(Number(maxPositions)) && Number(maxPositions) >= 1;
+  // A maximum enrollment cap is optional; an entered value must be a positive integer.
+  const positionsValid = maxPositions.trim() === "" || (Number.isInteger(Number(maxPositions)) && Number(maxPositions) >= 1);
   const canSave = amountValid && freqValid && positionsValid;
   const frequencyOptions = allowedFrequencies?.length
     ? FREQUENCIES.filter((frequency) => allowedFrequencies.includes(frequency.code))
@@ -144,7 +129,6 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
       frequencyIntervalDays: freqCode === "CUSTOM" ? Number(intervalDays) : null,
       hospitalityContribution: str("hospitalityContribution") || null,
       memberCapacity: str("memberCapacity") ? Number(str("memberCapacity")) : null,
-      memberCarryForwardLeadRounds,
       meetingDay: str("meetingDay") || null,
       meetingTime: str("meetingTime") || null,
       venue: str("venue") || null,
@@ -177,7 +161,6 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
         <div><dt>{t("Officer roles")}</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || t("Not set")}</dd></div>
         <div><dt>{t("Additional contribution")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
         <div><dt>{t("Available positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
-        <div><dt>{t("Member registration opens")}</dt><dd>{t(memberRegistrationRoundLabel(registrationLeadRounds))}</dd></div>
         <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
         <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
         <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
@@ -190,7 +173,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
     <SectionCard title={t("General settings")} actions={!editing
       ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>{t("Edit")}</Button>
       : alreadySetUp
-        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); setMemberCarryForwardLeadRounds(Math.min(p.memberCarryForwardLeadRounds ?? 2, Number(p.memberCapacity) || 100000)); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>{t("Cancel")}</Button>
+        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>{t("Cancel")}</Button>
         : undefined}>
       {error && <Notice tone="error">{error}</Notice>}
       {!editing ? (
@@ -202,7 +185,6 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
           <div><dt>{t("Draw style")}</dt><dd>{p.drawMode === "UPFRONT" ? t("All at once (day one)") : t("Each round")}</dd></div>
           <div><dt>{t("Additional Expense")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
           <div><dt>{t("Available positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
-          <div><dt>{t("Member registration opens")}</dt><dd>{t(memberRegistrationRoundLabel(registrationLeadRounds))}</dd></div>
           <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
           <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
           <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
@@ -250,18 +232,8 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
               </div>
             </Field>
             {roleLoadError && <Notice tone="error">{roleLoadError}</Notice>}
-            <Field id="eq-memberCapacity" label={t("Available positions")} required error={maxPositions !== "" && !positionsValid ? t("Enter a number of positions greater than 0.") : undefined} hint={maxPositionsLocked ? t("Locked after the first per-round payment is submitted or a saving round is generated.") : poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
-              <Input name="memberCapacity" type="number" required min={1} max={maxPositionLimit} step={1} value={maxPositions} readOnly={maxPositionsLocked} onChange={e => {
-                const value = e.target.value;
-                setMaxPositions(value);
-                const positions = Number(value);
-                if (Number.isInteger(positions) && positions >= 1) setMemberCarryForwardLeadRounds(current => Math.min(current, positions));
-              }} />
-            </Field>
-            <Field id="eq-memberRegistrationOpens" label={t("Member registration opens")}>
-              <Select name="memberCarryForwardLeadRounds" value={memberCarryForwardLeadRounds} onChange={e => setMemberCarryForwardLeadRounds(Number(e.target.value))}>
-                {Array.from({ length: availableRegistrationRounds }, (_, index) => index + 1).map(roundsBeforeEnd => <option key={roundsBeforeEnd} value={roundsBeforeEnd}>{t(memberRegistrationRoundLabel(roundsBeforeEnd))}</option>)}
-              </Select>
+            <Field id="eq-memberCapacity" label={t("Available positions")} optional error={maxPositions !== "" && !positionsValid ? t("Enter a number of positions greater than 0.") : undefined} hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("Optional enrollment limit. This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : t("Optional enrollment limit. Subscription installments follow the active position count and adjust when members join.")}>
+              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
             </Field>
             <Field id="eq-meetingDay" label={t("Meeting day")} optional>
               <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
@@ -435,13 +407,12 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
 
 /* ── Combined Settings Page ────────────────────────────────── */
 
-export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, maxPositionsLocked = false, canEdit = true, onWorkspaceUpdated, onActivated }: {
+export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, canEdit = true, onWorkspaceUpdated, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
   cycleStatus?: string; cycleId?: string;
   cycleOfficerRoles?: OfficerRole[];
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
-  maxPositionsLocked?: boolean;
   onWorkspaceUpdated?: (w: EqubWorkspace) => void;
   onActivated?: () => void;
 }) { const t = useT();
@@ -458,7 +429,7 @@ export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleO
   }, [path]);
 
   return <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}:${cycleOfficerRoles?.join(",") ?? ""}:${maxPositionsLocked}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} cycleOfficerRoles={cycleOfficerRoles} allowedFrequencies={allowedFrequencies} planLimits={planLimits} maxPositionsLocked={maxPositionsLocked} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
+    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}:${cycleOfficerRoles?.join(",") ?? ""}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} cycleOfficerRoles={cycleOfficerRoles} allowedFrequencies={allowedFrequencies} planLimits={planLimits} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
     {loadError && <Notice tone="error">{t("Could not load financial amount settings.")}</Notice>}
     {amounts && <FinancialSettings path={path} initial={amounts} canEdit={canEdit} onSaved={setAmounts} />}
   </div>;

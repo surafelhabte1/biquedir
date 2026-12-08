@@ -7,12 +7,12 @@ import { Dialog } from "../../components/ui/dialog";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { validationMessage } from "../../components/ui/forms";
 import { edirAction } from "./actions";
-import { formatEthiopian } from "../../i18n/ethiopian.ts";
+import { addisCalendarDate, formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type ContributionInterval = "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM";
 type ContributionSchedule = { version: number; amount: string; currency: string; interval: ContributionInterval; customIntervalDays: number | null; effectiveFrom: string; latestEffectiveFrom?: string; firstDueDate?: string; collectionTime: string };
 type ScheduleDraft = { amount: string; interval: ContributionInterval; customIntervalDays: number | null; effectiveFrom: string; firstDueDate: string; collectionTime: string };
-const localDate = () => new Date().toISOString().slice(0, 10);
+const localDate = () => addisCalendarDate();
 const nextLocalDate = (date: string) => { const value = new Date(`${date}T00:00:00.000Z`); value.setUTCDate(value.getUTCDate() + 1); return value.toISOString().slice(0, 10); };
 const formatEthiopiaWallTime = (value: string) => {
   const match = /^(\d{2}):(\d{2})$/.exec(value);

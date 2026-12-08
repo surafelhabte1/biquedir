@@ -1,12 +1,14 @@
 import { WorkspaceMessage } from "@/src/components/common/workspace-components";
 import { EdirWorkspaceRoute } from "@/src/components/edir/edir-workspace";
 import { Governance } from "@/src/components/edir/governance/governance";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export default function EdirDecisionsRoute() {
   return (
     <EdirWorkspaceRoute
       selectedTab="governance"
-      title="Decisions"
+      title={translateKey(en.edir.decisions)}
       showBackIcon
       renderContent={({ data, tenantId }) =>
         data.workspace && data.actions?.readGovernance ? (
@@ -17,7 +19,7 @@ export default function EdirDecisionsRoute() {
           />
         ) : (
           <WorkspaceMessage
-            title="Governance unavailable"
+            title={translateKey(en.edir.governanceUnavailable)}
             description={
               data.workspace
                 ? "You do not have access to governance records."

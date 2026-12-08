@@ -12,6 +12,9 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type { EdirDashboard } from "./dashboard-data";
 import { money } from "./format";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type MetricItem = {
   label: string;
@@ -32,7 +35,11 @@ function MetricTile({ metric }: { metric: MetricItem }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${metric.label}: ${valueText}. ${metric.hint}`}
+      accessibilityLabel={i18n.t(translateKey(en.edir.valueValueValue), {
+        value0: metric.label,
+        value1: valueText,
+        value2: metric.hint,
+      })}
       style={[
         styles.tile,
         {
@@ -95,42 +102,49 @@ function MetricTile({ metric }: { metric: MetricItem }) {
 export function DashboardMetrics({ dashboard }: { dashboard: EdirDashboard }) {
   const metrics: MetricItem[] = [
     {
-      label: "Active members",
+      label: translateKey(en.edir.dashboard.activeMembers),
       value: dashboard.activeMembers,
-      hint: `${dashboard.inactiveMembers.toLocaleString()} inactive`,
+      hint: i18n.t(translateKey(en.edir.valueInactive), {
+        value0: dashboard.inactiveMembers.toLocaleString(),
+      }),
       icon: UsersRound,
     },
     {
-      label: "Family requests to review",
+      label: translateKey(en.edir.dashboard.familyRequestsToReview),
       value: dashboard.pendingFamilyRequests,
-      hint: "Awaiting your decision",
+      hint: translateKey(en.edir.dashboard.awaitingYourDecision),
       icon: FileText,
       attention: dashboard.pendingFamilyRequests > 0,
     },
     {
-      label: "Unpaid Penalty Fees",
+      label: translateKey(en.edir.unpaidPenaltyFees),
       value: dashboard.openObligations,
-      hint: `${money(dashboard.outstandingAmount)} outstanding`,
+      hint: i18n.t(translateKey(en.edir.valueOutstanding), {
+        value0: money(dashboard.outstandingAmount),
+      }),
       icon: Wallet,
       attention: dashboard.openObligations > 0,
     },
     {
-      label: "Payments to review",
+      label: translateKey(en.edir.dashboard.paymentsToReview),
       value: dashboard.pendingPaymentReviews,
-      hint: "Member submissions",
+      hint: translateKey(en.edir.dashboard.memberSubmissions),
       icon: CreditCard,
       attention: dashboard.pendingPaymentReviews > 0,
     },
     {
-      label: "Open cases",
+      label: translateKey(en.edir.dashboard.openCases),
       value: dashboard.openBenefitCases,
-      hint: "Awaiting follow-up",
+      hint: translateKey(en.edir.dashboard.awaitingFollowUp),
       icon: CheckCircle2,
       attention: dashboard.openBenefitCases > 0,
     },
   ];
   return (
-    <View accessibilityLabel="EDIR summary" style={styles.grid}>
+    <View
+      accessibilityLabel={i18n.t(translateKey(en.edir.dashboard.edirSummary))}
+      style={styles.grid}
+    >
       {metrics.map((metric) => (
         <MetricTile key={metric.label} metric={metric} />
       ))}

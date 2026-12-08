@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import {
   InfoRow,
@@ -19,6 +20,8 @@ import {
   type Obligation,
   type PaymentStatus,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type MemberItem = {
   id: string;
@@ -57,8 +60,10 @@ export function PenaltyCategoryScreen({
   if (!category) {
     return (
       <WorkspaceMessage
-        title="Penalty Fee unavailable"
-        description="This Penalty Fee could not be found. It may have been removed."
+        title={translateKey(en.edir.penaltyFeeUnavailable)}
+        description={translateKey(
+          en.edir.thisPenaltyFeeCouldNotBeFoundItMayHaveBeenRemoved,
+        )}
       />
     );
   }
@@ -70,22 +75,39 @@ export function PenaltyCategoryScreen({
       <View style={styles.summary}>
         <View>
           <InfoRow
-            label="Penalty Fee type"
-            value={obligationTypeName(category.type, category.reason, customObligationAmounts)}
+            label={translateKey(en.edir.penaltyFeeType)}
+            value={obligationTypeName(
+              category.type,
+              category.reason,
+              customObligationAmounts,
+            )}
           />
-          <InfoRow label="Reason" value={category.reason || "-"} />
-          <InfoRow label="Due date" value={formatDate(category.dueDate)} />
+          <InfoRow
+            label={translateKey(
+              en.edir.contributions.reason2,
+              "edir.contributions.reason2",
+            )}
+            value={category.reason || "-"}
+          />
+          <InfoRow
+            label={translateKey(en.edir.contributions.dueDate)}
+            value={formatDate(category.dueDate)}
+          />
         </View>
         <View style={styles.metrics}>
           <Metric
-            label="Collected"
+            label={translateKey(en.edir.contributions.collected2)}
             value={formatEtb(totals.collected)}
-            hint={`of ${formatEtb(totals.expected)}`}
+            hint={i18n.t(translateKey(en.edir.ofValue), {
+              value0: formatEtb(totals.expected),
+            })}
           />
           <Metric
-            label="Paid members"
+            label={translateKey(en.edir.contributions.paidMembers)}
             value={`${totals.paidCount}/${category.members.length}`}
-            hint={`${category.members.length - totals.paidCount} still to pay`}
+            hint={i18n.t(translateKey(en.edir.valueStillToPay), {
+              value0: category.members.length - totals.paidCount,
+            })}
           />
         </View>
       </View>
@@ -101,17 +123,23 @@ export function PenaltyCategoryScreen({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title="Assigned members"
-        itemLabel="members"
-        searchPlaceholder="Search by name or member number"
-        filterLabel="Payment status"
-        filterSheetTitle="Filter by payment status"
+        title={translateKey(en.edir.contributions.assignedMembers)}
+        itemLabel={translateKey(en.edir.members)}
+        searchPlaceholder={translateKey(en.edir.searchByNameOrMemberNumber)}
+        filterLabel={translateKey(en.edir.contributions.paymentStatus)}
+        filterSheetTitle={translateKey(
+          en.edir.contributions.filterByPaymentStatus,
+        )}
         filterOptions={paymentStatusOptions}
         allFilterValue="ALL"
-        allFilterLabel="All statuses"
-        emptyTitle="No assigned members"
-        emptyMessage="No members are assigned to this Penalty Fee."
-        noResultsMessage="No assigned members match these filters."
+        allFilterLabel={translateKey(en.edir.contributions.allStatuses)}
+        emptyTitle={translateKey(en.edir.contributions.noAssignedMembers)}
+        emptyMessage={translateKey(
+          en.edir.noMembersAreAssignedToThisPenaltyFee,
+        )}
+        noResultsMessage={translateKey(
+          en.edir.contributions.noAssignedMembersMatchTheseFilters,
+        )}
         matchesFilter={(item, value) => item.status === value}
         renderItem={(item) => (
           <MemberContributionRow

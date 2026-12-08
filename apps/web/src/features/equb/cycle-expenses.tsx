@@ -1,6 +1,7 @@
 "use client"; import { useT } from "../../i18n/client";
 
 import { useEffect, useState } from "react";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import type {
   EqubCycle,
   EqubExpensesResponse,
@@ -315,7 +316,7 @@ function RecordExpenseDialog({
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [roundNo, setRoundNo] = useState(String(defaultRound));
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(addisCalendarDate());
   const [description, setDescription] = useState("");
   const [evidence, setEvidence] = useState("");
   const [pending, setPending] = useState(false);

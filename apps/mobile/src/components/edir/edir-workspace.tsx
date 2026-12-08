@@ -12,6 +12,8 @@ import { scale } from "react-native-size-matters";
 import { loadEdirData } from "./data";
 import { Overview } from "./overview";
 import type { EdirData } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type WorkspaceContent = {
   data: EdirData;
@@ -34,17 +36,18 @@ function WorkspaceError({
         disableTranslation
         style={[styles.sectionTitle, { color: colors.onSurface }]}
       >
-        Workspace unavailable
+        {translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
       </Text>
       <Text
         disableTranslation
         style={[styles.body, { color: colors.onSurfaceVariant }]}
       >
-        We could not load your Edir workspace. Check your connection and try
-        again.
+        {translateKey(
+          en.edir.weCouldNotLoadYourEdirWorkspaceCheckYourConnectionAndTryAgain,
+        )}
       </Text>
       <Button
-        title="Try again"
+        title={translateKey(en.common.tryAgain)}
         onPress={onRetry}
         loading={isFetching}
         mode={buttonMode.OUTLINE}
@@ -64,10 +67,12 @@ function NoOrganizationSelected() {
         disableTranslation
         style={[styles.body, { color: colors.onSurfaceVariant }]}
       >
-        Select an EDIR organization to continue.
+        {translateKey(
+          en.edir.edirworkspacetsx.selectAnEdirOrganizationToContinue,
+        )}
       </Text>
       <Button
-        title="Choose an organization"
+        title={translateKey(en.edir.edirworkspacetsx.chooseAnOrganization)}
         onPress={() =>
           router.replace({
             pathname: "/workspaces/[product]",
@@ -99,11 +104,15 @@ export function EdirWorkspaceRoute({
   const [recordMemberEventAction, setRecordMemberEventAction] = useState<
     (() => void) | undefined
   >();
-  const [recordFinancialEntryAction, setRecordFinancialEntryAction] =
-    useState<(() => void) | undefined>();
-  const registerRecordMemberEventAction = useCallback((onPress?: () => void) => {
-    setRecordMemberEventAction(() => onPress);
-  }, []);
+  const [recordFinancialEntryAction, setRecordFinancialEntryAction] = useState<
+    (() => void) | undefined
+  >();
+  const registerRecordMemberEventAction = useCallback(
+    (onPress?: () => void) => {
+      setRecordMemberEventAction(() => onPress);
+    },
+    [],
+  );
   const registerRecordFinancialEntryAction = useCallback(
     (onPress?: () => void) => {
       setRecordFinancialEntryAction(() => onPress);
@@ -145,7 +154,7 @@ export function EdirWorkspaceRoute({
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            Loading your Edir workspace...
+            {translateKey(en.edir.loadingYourEdirWorkspace)}
           </Text>
         </View>
       ) : error ? (
@@ -186,10 +195,10 @@ function HomeFallback() {
           disableTranslation
           style={[styles.sectionTitle, { color: colors.onSurface }]}
         >
-          Choose a product to continue
+          {translateKey(en.edir.edirworkspacetsx.chooseAProductToContinue)}
         </Text>
         <Button
-          title="Choose product"
+          title={translateKey(en.edir.edirworkspacetsx.chooseProduct)}
           onPress={() => router.replace("/contexts")}
           mode={buttonMode.OUTLINE}
           tranparent

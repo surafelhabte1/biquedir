@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { addisDayStart } from "../../bootstrap/time.js";
 import { EdirValidation, SharedValidation } from "@biquedir/validation";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
@@ -6,7 +7,7 @@ import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
 import { paymentSmsText, queueSms, renderSmsTemplate } from "../../comms/emit-sms.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
-import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
+import { assertEdirFeature, edirSubscriptionPeriod, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import {
@@ -34,13 +35,23 @@ function addInterval(anchor: Date, count: number, interval: Schedule["interval"]
 }
 function dateText(value: Date | null) { return value?.toISOString().slice(0, 10) ?? null; }
 function money(value: Prisma.Decimal) { return value.toFixed(4); }
+function nextContributionPeriod(anchor: Date, today: Date, schedule: Schedule, endExclusive: Date | null, generated: Set<string>) {
+  for (let ordinal = 0; ordinal < 2400; ordinal++) {
+    const start = addInterval(anchor, ordinal, schedule.interval, schedule.customIntervalDays);
+    if (endExclusive && start >= endExclusive) return null;
+    const nextStart = addInterval(anchor, ordinal + 1, schedule.interval, schedule.customIntervalDays);
+    if (start >= today && !generated.has(dateText(start)!)) return { start, end: new Date(nextStart.getTime() - 86_400_000) };
+  }
+  return null;
+}
 
 export class EdirContributionService {
   async list(headers: Headers, tenant: string, workspace: string) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_READ", workspace, async (tx, actor, tenantId, now) => {
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const created = await this.materialize(tx, tenantId, workspace, actor, now);
-      const currentDate = utcDayStart(now);
+      const currentDate = addisDayStart(now);
+      let advancePayments: { membershipId: string; amount: string; paidAt: string; paymentMethod: string; status: string }[] = [];
       const activeSchedule = await tx.edirContributionSchedule.findFirst({
         where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: currentDate }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: currentDate } }] },
         orderBy: { versionNo: "desc" },
@@ -52,7 +63,36 @@ export class EdirContributionService {
         select: { effectiveFrom: true },
       });
       const schedule = upcomingSchedule ? { ...scheduleValue(upcomingSchedule), latestEffectiveFrom: dateText(latestSchedule?.effectiveFrom ?? null) } : null;
-      const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" }, orderBy: [{ memberNumber: "asc" }], select: { edirMembershipId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
+      let nextContributionDate: string | null = null;
+      if (upcomingSchedule && upcomingSchedule.effectiveFrom <= currentDate && (!upcomingSchedule.effectiveTo || upcomingSchedule.effectiveTo > currentDate)) {
+        const generatedRows = await tx.edirContributionObligation.findMany({
+          where: { tenantId, edirWorkspaceId: workspace, edirContributionScheduleId: upcomingSchedule.scheduleId, obligationType: "REGULAR_CONTRIBUTION" },
+          select: { periodStart: true },
+        });
+        const generated = new Set(generatedRows.map((row) => dateText(row.periodStart)).filter((value): value is string => !!value));
+        const next = nextContributionPeriod(
+          utcDayStart(new Date(`${upcomingSchedule.firstDueDate.toISOString().slice(0, 10)}T00:00:00.000Z`)),
+          currentDate,
+          scheduleValue(upcomingSchedule),
+          upcomingSchedule.effectiveTo ? utcDayStart(upcomingSchedule.effectiveTo) : null,
+          generated,
+        );
+        nextContributionDate = next ? dateText(next.start) : null;
+        if (next) {
+          const advances = await tx.edirContributionAdvancePayment.findMany({
+            where: { tenantId, edirWorkspaceId: workspace, scheduleId: upcomingSchedule.scheduleId, periodStart: next.start },
+            select: { membershipId: true, amount: true, status: true, payment: { select: { paidAt: true, paymentMethod: true, status: true } } },
+          });
+          advancePayments = advances.filter((advance) => paymentCounts(advance.payment.status)).map((advance) => ({
+            membershipId: advance.membershipId,
+            amount: advance.amount.toString(),
+            paidAt: advance.payment.paidAt.toISOString(),
+            paymentMethod: advance.payment.paymentMethod,
+            status: advance.status,
+          }));
+        }
+      }
+      const members = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" }, orderBy: [{ memberNumber: "asc" }], select: { edirMembershipId: true, memberNumber: true, joinDate: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       const rows = await tx.edirContributionObligation.findMany({
         where: { tenantId, edirMembershipRef: { is: { tenantId, edirWorkspaceId: workspace } } },
         orderBy: [{ dueDate: "desc" }, { createdAt: "desc" }],
@@ -121,6 +161,9 @@ export class EdirContributionService {
       return {
         amountSettings: currentEdirFinancialAmountSettings(workspaceRow.profileJson),
         schedule: schedule && upcomingSchedule ? { version: upcomingSchedule.versionNo, ...schedule, effectiveFrom: dateText(upcomingSchedule.effectiveFrom)! } : null,
+        nextContributionDate,
+        advancePayments,
+        eligibleMembershipIds: nextContributionDate ? members.filter((member) => utcDayStart(member.joinDate) <= new Date(`${nextContributionDate}T00:00:00.000Z`)).map((member) => member.edirMembershipId) : [],
         members: members.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: [member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" ") })),
         obligations,
         paymentRequests: paymentRequests.map((request) => ({
@@ -212,7 +255,7 @@ export class EdirContributionService {
       });
       if (approvedMember?.phone) {
         await queueSms(tx, {
-          tenantId, sourceDomain: "EDIR",
+          tenantId, sourceDomain: "EDIR", edirWorkspaceId: workspace,
           sourceEntityType: "EDIR_PAYMENT_REQUEST", sourceEntityId: requestId,
           eventType: "EDIR_PAYMENT_REQUEST_APPROVED", subject: "EDIR payment approved",
           message: paymentSmsText("approved", paymentAmount.toString(), request.currency),
@@ -233,7 +276,7 @@ export class EdirContributionService {
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the contribution schedule fields.");
       const effectiveFrom = new Date(`${parsed.data.effectiveFrom}T00:00:00.000Z`);
       const firstDueDate = new Date(`${parsed.data.firstDueDate}T00:00:00.000Z`);
-      if (effectiveFrom < utcDayStart(now)) throw new BadRequestException("A contribution schedule cannot take effect in the past.");
+      if (effectiveFrom < addisDayStart(now)) throw new BadRequestException("A contribution schedule cannot take effect in the past.");
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       if (workspaceRow.status !== "ACTIVE") throw new ConflictException("Only an active EDIR can configure a contribution schedule.");
       await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
@@ -243,11 +286,16 @@ export class EdirContributionService {
         where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: effectiveFrom }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: effectiveFrom } }] },
         orderBy: { versionNo: "desc" },
       });
-      if (current && effectiveFrom.getTime() === utcDayStart(now).getTime() && firstDueDate.getTime() <= utcDayStart(now).getTime()) {
+      if (current && effectiveFrom.getTime() === addisDayStart(now).getTime() && firstDueDate.getTime() <= addisDayStart(now).getTime()) {
         throw new BadRequestException("When updating an active schedule, the first payment date must be after today.");
       }
       const scheduled = await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { gte: effectiveFrom } } });
       if (scheduled) throw new ConflictException(`A contribution schedule already exists on ${dateText(scheduled.effectiveFrom)}. Choose a later effective date.`);
+      const pendingAdvance = await tx.edirContributionAdvancePayment.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, status: "PENDING", periodStart: { gte: effectiveFrom } },
+        select: { advanceId: true, periodStart: true },
+      });
+      if (pendingAdvance) throw new ConflictException(`Advance contribution payments are recorded for ${dateText(pendingAdvance.periodStart)}. Generate that period before changing the schedule.`);
       const latest = await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: { versionNo: "desc" }, select: { versionNo: true } });
       if ((latest?.versionNo ?? 0) >= 2147483647) throw new ConflictException("Contribution schedule version sequence exhausted.");
       if (current) {
@@ -271,7 +319,7 @@ export class EdirContributionService {
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       if (workspaceRow.status !== "ACTIVE") throw new ConflictException("Only an active EDIR can generate contributions.");
 
-      const today = utcDayStart(now);
+      const today = addisDayStart(now);
       const scheduleRow = await tx.edirContributionSchedule.findFirst({
         where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
         orderBy: { versionNo: "desc" },
@@ -295,6 +343,14 @@ export class EdirContributionService {
         }
       }
       if (!nextPeriod) throw new ConflictException("This contribution schedule has no upcoming collection date.");
+
+      // Do not create a future obligation whose due date falls beyond the EDIR's
+      // paid subscription period. Workspaces without a subscription retain the
+      // existing legacy behavior.
+      const subscription = await edirSubscriptionPeriod(tx, tenantId, workspace, now);
+      if (subscription?.expiresAt && dateText(subscription.expiresAt)! < dateText(nextPeriod.start)!) {
+        throw new ConflictException(`The next contribution date (${dateText(nextPeriod.start)}) is after this EDIR plan expires (${dateText(subscription.expiresAt)}). Renew the subscription before generating it early.`);
+      }
 
       // Early generation is only allowed once at least one member has fully
       // paid the most recent contribution period that was already generated.
@@ -334,11 +390,119 @@ export class EdirContributionService {
         await tx.financeObligationIdentity.createMany({ data: batch.map((row) => ({ obligationIdentityId: row.obligationIdentityId, tenantId, domain: "EDIR", obligationType: "REGULAR_CONTRIBUTION", status: "ACTIVE", createdAt: now })) });
         await tx.edirContributionObligation.createMany({ data: batch });
       }
+      const advancePaymentsApplied = await this.applyAdvancePayments(tx, tenantId, workspace, scheduleRow.scheduleId, nextPeriod.start, now);
       await audit(tx, tenantId, actor, "EDIR_WORKSPACE", workspace, "EDIR_RECURRING_CONTRIBUTIONS_GENERATED", {
-        generation: "MANUAL_EARLY", periodStart: dateText(nextPeriod.start), periodEnd: dateText(nextPeriod.end), createdCount: obligations.length,
+        generation: "MANUAL_EARLY", periodStart: dateText(nextPeriod.start), periodEnd: dateText(nextPeriod.end), createdCount: obligations.length, advancePaymentsApplied,
       });
       return { createdCount: obligations.length, periodStart: dateText(nextPeriod.start), periodEnd: dateText(nextPeriod.end) };
     });
+  }
+
+  collectNextContribution(headers: Headers, tenant: string, workspace: string, body: unknown) {
+    return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now) => {
+      const parsed = EdirValidation.NextContributionAdvanceCreate.safeParse(body);
+      if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the contribution advance payment details.");
+      await assertEdirFeature(tx, tenantId, workspace, "penaltyAndRegularFeeTracking");
+      await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
+      if (workspaceRow.status !== "ACTIVE") throw new ConflictException("Only an active EDIR can collect a contribution in advance.");
+      const today = addisDayStart(now);
+      const scheduleRow = await tx.edirContributionSchedule.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
+        orderBy: { versionNo: "desc" },
+      });
+      if (!scheduleRow) throw new ConflictException("There is no active contribution schedule.");
+      const schedule = scheduleValue(scheduleRow);
+      const existingRows = await tx.edirContributionObligation.findMany({
+        where: { tenantId, edirWorkspaceId: workspace, edirContributionScheduleId: scheduleRow.scheduleId, obligationType: "REGULAR_CONTRIBUTION" },
+        select: { periodStart: true },
+      });
+      const generated = new Set(existingRows.map((row) => dateText(row.periodStart)).filter((value): value is string => !!value));
+      const nextPeriod = nextContributionPeriod(
+        utcDayStart(new Date(`${schedule.firstDueDate}T00:00:00.000Z`)), today, schedule,
+        scheduleRow.effectiveTo ? utcDayStart(scheduleRow.effectiveTo) : null, generated,
+      );
+      if (!nextPeriod) throw new ConflictException("There is no upcoming contribution date available for advance collection.");
+      const rules = await tx.edirRuleVersion.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: nextPeriod.start } }, orderBy: { effectiveFrom: "asc" } });
+      const rule = rules.filter((candidate) => !candidate.effectiveTo || candidate.effectiveTo > nextPeriod.start).at(-1);
+      if (!rule) throw new ConflictException("No registration rule version covers the next contribution date.");
+      const members = await tx.edirMembership.findMany({
+        where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE", joinDate: { lte: nextPeriod.start } },
+        select: { edirMembershipId: true, memberNumber: true, userId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true, accountStatus: true, phone: true } } },
+      });
+      if (members.length !== parsed.data.membershipIds.length) throw new NotFoundException("One or more selected members are inactive or not eligible for the next contribution date.");
+      const existingAdvance = await tx.edirContributionAdvancePayment.findFirst({ where: { tenantId, scheduleId: scheduleRow.scheduleId, periodStart: nextPeriod.start, membershipId: { in: parsed.data.membershipIds } }, select: { advanceId: true } });
+      if (existingAdvance) throw new ConflictException("One or more selected members already paid this next contribution in advance.");
+      const alreadyGenerated = await tx.edirContributionObligation.findFirst({
+        where: { tenantId, edirContributionScheduleId: scheduleRow.scheduleId, periodStart: nextPeriod.start, edirMembershipId: { in: parsed.data.membershipIds } }, select: { edirObligationId: true },
+      });
+      if (alreadyGenerated) throw new ConflictException("A contribution obligation already exists for one or more selected members on this date. Record payment from the contribution period instead.");
+
+      const perMemberAmount = new Prisma.Decimal(schedule.amount);
+      const total = perMemberAmount.mul(members.length);
+      const paymentId = await recordPayment(tx, tenantId, {
+        payerUserId: null, amount: total, currency: schedule.currency, paymentMethod: parsed.data.paymentMethod,
+        paidAt: new Date(parsed.data.paidAt), externalReference: parsed.data.externalReference || null, recordedByUserId: actor,
+      });
+      if (parsed.data.evidenceFileId) await attachPaymentEvidence(tx, tenantId, paymentId, parsed.data.evidenceFileId, actor);
+      await tx.edirContributionAdvancePayment.createMany({ data: members.map((member) => ({
+        tenantId, edirWorkspaceId: workspace, scheduleId: scheduleRow.scheduleId, membershipId: member.edirMembershipId,
+        periodStart: nextPeriod.start, paymentId, amount: perMemberAmount, status: "PENDING",
+      })) });
+      const assignedMembers = members.map((member) => ({
+        memberNumber: member.memberNumber,
+        memberName: [member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" "),
+      }));
+      await audit(tx, tenantId, actor, "FINANCE_PAYMENT", paymentId, "EDIR_CONTRIBUTION_ADVANCE_PAYMENT_RECORDED", {
+        "Next contribution date": dateText(nextPeriod.start),
+        "Amount per member": `${perMemberAmount.toFixed(2)} ETB`,
+        "Member count": members.length,
+        "Total received": `${total.toFixed(2)} ETB`,
+        "Payment method": parsed.data.paymentMethod,
+        "Paid at": parsed.data.paidAt,
+        "External reference": parsed.data.externalReference || null,
+        Members: assignedMembers,
+      });
+      await createInAppNotifications(tx, {
+        tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_RECORDED", userIds: members.map((member) => member.userId),
+        payload: { paymentId, amount: perMemberAmount.toString(), obligationType: "REGULAR_CONTRIBUTION", settled: true, remaining: "0", paidAt: parsed.data.paidAt, advance: true, nextContributionDate: dateText(nextPeriod.start) }, now,
+      });
+      const smsRecipients = members.flatMap((member) => member.userRef.accountStatus === "ACTIVE" && member.userRef.phone
+        ? [{ userId: member.userId, phone: member.userRef.phone, roleContext: "EDIR_MEMBER" }]
+        : []);
+      if (smsRecipients.length) await queueSms(tx, {
+        tenantId, sourceDomain: "EDIR", edirWorkspaceId: workspace,
+        sourceEntityType: "FINANCE_PAYMENT", sourceEntityId: paymentId,
+        eventType: "EDIR_CONTRIBUTION_PAYMENT_RECORDED", subject: "EDIR payment recorded",
+        message: paymentSmsText("recorded", perMemberAmount.toString(), schedule.currency),
+        recipients: smsRecipients, createdByUserId: actor,
+      });
+      return { paymentId, nextContributionDate: dateText(nextPeriod.start), memberCount: members.length, amountPerMember: perMemberAmount.toString(), totalAmount: total.toString() };
+    });
+  }
+
+  private async applyAdvancePayments(tx: Prisma.TransactionClient, tenantId: string, workspace: string, scheduleId: string, periodStart: Date, now: Date) {
+    const advances = await tx.edirContributionAdvancePayment.findMany({
+      where: { tenantId, edirWorkspaceId: workspace, scheduleId, periodStart, status: "PENDING" },
+      select: { advanceId: true, membershipId: true, paymentId: true, amount: true, payment: { select: { status: true } } },
+    });
+    if (!advances.length) return 0;
+    const obligations = await tx.edirContributionObligation.findMany({
+      where: { tenantId, edirWorkspaceId: workspace, edirContributionScheduleId: scheduleId, periodStart, obligationType: "REGULAR_CONTRIBUTION", edirMembershipId: { in: advances.map((item) => item.membershipId) } },
+      select: { edirObligationId: true, edirMembershipId: true, obligationIdentityId: true, amount: true },
+    });
+    const byMembership = new Map(obligations.map((item) => [item.edirMembershipId, item]));
+    const applied: typeof advances = [];
+    for (const advance of advances) {
+      if (!paymentCounts(advance.payment.status)) continue;
+      const obligation = byMembership.get(advance.membershipId);
+      if (!obligation || !advance.amount.equals(obligation.amount)) continue;
+      await allocatePayment(tx, tenantId, advance.paymentId, [{ obligationIdentityId: obligation.obligationIdentityId, allocatedAmount: advance.amount }]);
+      await tx.edirContributionObligation.update({ where: { edirObligationId: obligation.edirObligationId }, data: { status: "PAID" } });
+      applied.push(advance);
+    }
+    if (applied.length) await tx.edirContributionAdvancePayment.updateMany({ where: { advanceId: { in: applied.map((item) => item.advanceId) }, status: "PENDING" }, data: { status: "APPLIED", appliedAt: now } });
+    return applied.length;
   }
 
   createOneOff(headers: Headers, tenant: string, workspace: string, body: unknown) {
@@ -475,7 +639,7 @@ export class EdirContributionService {
       });
       if (paidMember?.phone) {
         await queueSms(tx, {
-          tenantId, sourceDomain: "EDIR",
+          tenantId, sourceDomain: "EDIR", edirWorkspaceId: workspace,
           sourceEntityType: "FINANCE_PAYMENT", sourceEntityId: paymentId,
           eventType: "EDIR_CONTRIBUTION_PAYMENT_RECORDED", subject: "EDIR payment recorded",
           message: paymentSmsText("recorded", paymentAmount.toString(), obligation.currency),
@@ -502,14 +666,20 @@ export class EdirContributionService {
     if (lockedWorkspace.length === 0) return 0;
     const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
     if (workspaceRow.status !== "ACTIVE") return 0;
+    // The scheduler bypasses user request authorization. Keep it from creating
+    // contribution obligations while the EDIR is read-only after plan expiry;
+    // pending advance receipts will be allocated on the next run after renewal.
+    const subscription = await edirSubscriptionPeriod(tx, tenantId, workspace, now);
+    if (subscription?.expired) return 0;
     // Regular contribution obligations are generated at the configured collection
     // time in Ethiopia, matching the reminder scheduler below.
-    const ethiopiaNow = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-    const today = utcDayStart(ethiopiaNow);
+    const today = addisDayStart(now);
     const schedules = await tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today } }, orderBy: { effectiveFrom: "asc" } });
     const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", joinDate: { lte: today } }, select: { edirMembershipId: true, joinDate: true } });
     const rules = await tx.edirRuleVersion.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: now } }, orderBy: { effectiveFrom: "asc" } });
     let created = 0;
+    let advancePaymentsApplied = 0;
+    const generatedPeriods = new Set<string>();
     for (const version of schedules) {
       const schedule = scheduleValue(version);
       const anchor = utcDayStart(new Date(`${schedule.firstDueDate}T00:00:00.000Z`));
@@ -554,9 +724,17 @@ export class EdirContributionService {
         await tx.financeObligationIdentity.createMany({ data: identities.slice(offset, offset + 500) });
         await tx.edirContributionObligation.createMany({ data: obligations.slice(offset, offset + 500) });
       }
+      for (const period of obligations) generatedPeriods.add(dateText(period.periodStart)!);
+      for (const period of periods) advancePaymentsApplied += await this.applyAdvancePayments(tx, tenantId, workspace, version.scheduleId, period.start, now);
       created += obligations.length;
     }
-    if (created) await audit(tx, tenantId, actor, "EDIR_WORKSPACE", workspace, "EDIR_RECURRING_CONTRIBUTIONS_GENERATED");
+    if (created || advancePaymentsApplied) await audit(tx, tenantId, actor, "EDIR_WORKSPACE", workspace, "EDIR_RECURRING_CONTRIBUTIONS_GENERATED", {
+      generation: "AUTOMATIC",
+      generatedPeriodCount: generatedPeriods.size,
+      generatedPeriods: [...generatedPeriods].sort(),
+      createdCount: created,
+      advancePaymentsApplied,
+    });
     return created;
   }
 
@@ -564,7 +742,7 @@ export class EdirContributionService {
     const workspaceRow = await tx.edirWorkspace.findFirst({ where: { tenantId, edirWorkspaceId: workspace }, select: { name: true, status: true } });
     if (!workspaceRow || workspaceRow.status !== "ACTIVE") return 0;
     // Collection dates and times follow Ethiopia's UTC+03:00 calendar.
-    const today = utcDayStart(new Date(now.getTime() + 3 * 60 * 60 * 1000));
+    const today = addisDayStart(now);
     const schedules = await tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today } }, orderBy: { effectiveFrom: "asc" } });
     const inAppRecipients = await tx.edirMembership.findMany({
       where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { accountStatus: "ACTIVE" } } },
