@@ -10,8 +10,16 @@ import { useTheme } from "react-native-paper";
 import type { EqubCycle } from "../../../../../../packages/contracts/src/equb";
 import { AmountSectionForm } from "./amount-section-form";
 import { GeneralSettingsForm } from "./general-settings-form";
-import { useEqubAmountSettings, useInvalidateSetup } from "./setup-data";
-import { isSetupFormSection, type EqubProfile, type SetupScope } from "./types";
+import {
+  useEqubAmountSettings,
+  useInvalidateSetup,
+} from "./setup-data";
+import {
+  isSetupFormSection,
+  type EqubProfile,
+  type OfficerRole,
+  type SetupScope,
+} from "./types";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
@@ -35,12 +43,14 @@ export function SetupFormScreen({
   section,
   profile,
   cycle,
+  cycleOfficerRoles,
   canEdit,
 }: {
   scope: SetupScope;
   section?: string;
   profile: EqubProfile;
   cycle: EqubCycle | null;
+  cycleOfficerRoles?: OfficerRole[];
   canEdit: boolean;
 }) {
   const valid = isSetupFormSection(section);
@@ -86,6 +96,7 @@ export function SetupFormScreen({
         profile={profile}
         cycleId={cycle?.equbCycleId}
         cycleStatus={cycle?.lifecycleStatus}
+        cycleOfficerRoles={cycleOfficerRoles}
         allowedFrequencies={cycle?.allowedFrequencies}
         planLimits={cycle?.planLimits}
         onDone={done}

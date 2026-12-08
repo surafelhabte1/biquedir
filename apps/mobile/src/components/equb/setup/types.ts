@@ -8,6 +8,7 @@ import type {
 } from "../../../../../../packages/contracts/src/equb";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export type { EqubFinancialAmountSettings };
 export type EqubProfile = EqubWorkspace["profile"];
@@ -26,11 +27,40 @@ export const frequencies = [
   { value: "WEEKLY", label: translateKey(en.common.weekly, "common.weekly") },
   { value: "BIWEEKLY", label: translateKey(en.equb.setup.every2Weeks) },
   { value: "TRIWEEKLY", label: translateKey(en.equb.setup.every3Weeks) },
-  { value: "MONTHLY", label: translateKey(en.common.monthly, "common.monthly") },
+  {
+    value: "MONTHLY",
+    label: translateKey(en.common.monthly, "common.monthly"),
+  },
   { value: "BIMONTHLY", label: translateKey(en.equb.setup.every2Months) },
   { value: "QUARTERLY", label: translateKey(en.equb.setup.every3Months) },
-  { value: "CUSTOM", label: translateKey(en.edir.amountsettings.customInterval) },
+  {
+    value: "CUSTOM",
+    label: translateKey(en.edir.amountsettings.customInterval),
+  },
 ];
+
+export const officerRoleCodes = [
+  "CHAIRPERSON",
+  "SECRETARY",
+  "COLLECTOR",
+] as const;
+export type OfficerRole = (typeof officerRoleCodes)[number];
+
+export const officerRoleOptions = [
+  {
+    value: "CHAIRPERSON",
+    label: translateKey(en.equb.setup.chairperson),
+  },
+  { value: "SECRETARY", label: translateKey(en.equb.setup.secretary) },
+  { value: "COLLECTOR", label: translateKey(en.equb.setup.collector) },
+] as const satisfies readonly { value: OfficerRole; label: string }[];
+
+export function isOfficerRole(value: string): value is OfficerRole {
+  return officerRoleCodes.some((role) => role === value);
+}
+
+export const officerRoleLabel = (value: string) =>
+  officerRoleOptions.find((role) => role.value === value)?.label ?? value;
 
 export const frequencyLabel = (code: string) =>
   frequencies.find((frequency) => frequency.value === code)?.label ?? code;
@@ -57,7 +87,13 @@ export const drawModeLabel = (mode?: string) =>
   mode === "UPFRONT" ? "All at once (day one)" : "Each round";
 
 // A finished cycle is read-only, as on the web.
-const finishedStatuses = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
+const finishedStatuses = [
+  "COMPLETED",
+  "CLOSED",
+  "CANCELLED",
+  "ARCHIVED",
+  "FINISHED",
+];
 export const isFinishedCycle = (cycle?: EqubCycle | null) =>
   Boolean(cycle && finishedStatuses.includes(cycle.lifecycleStatus));
 
@@ -74,29 +110,57 @@ export const amountSectionOrder: AmountSection[] = ["penalties", "fees"];
 
 export const amountSections: Record<AmountSection, AmountSectionDefinition> = {
   penalties: {
-    title: translateKey(en.equb.setup.penaltyAmounts),
-    description: translateKey(en.equb.setup.defaultAmountsUsedWhenPenalizingMembers),
+    title: i18n.t(translateKey(en.equb.setup.penaltyAmounts)),
+    description: i18n.t(
+      translateKey(en.equb.setup.defaultAmountsUsedWhenPenalizingMembers),
+    ),
     amountsKey: "penaltyAmounts",
     customKey: "customPenaltyAmounts",
     customGroup: "penalty",
     fields: [
-      { key: "LATE_PAYMENT", label: translateKey(en.edir.contributions.latePayment) },
-      { key: "MISSED_ROUND", label: translateKey(en.equb.setup.missedRound) },
-      { key: "PARTIAL_PAYMENT", label: translateKey(en.equb.setup.partialPayment) },
-      { key: "ABSENCE", label: translateKey(en.equb.setup.absenceFromDraw) },
-      { key: "OTHER", label: translateKey(en.common.other, "common.other") },
+      {
+        key: "LATE_PAYMENT",
+        label: i18n.t(translateKey(en.edir.contributions.latePayment)),
+      },
+      {
+        key: "MISSED_ROUND",
+        label: i18n.t(translateKey(en.equb.setup.missedRound)),
+      },
+      {
+        key: "PARTIAL_PAYMENT",
+        label: i18n.t(translateKey(en.equb.setup.partialPayment)),
+      },
+      {
+        key: "ABSENCE",
+        label: i18n.t(translateKey(en.equb.setup.absenceFromDraw)),
+      },
+      {
+        key: "OTHER",
+        label: i18n.t(translateKey(en.common.other, "common.other")),
+      },
     ],
   },
   fees: {
-    title: translateKey(en.equb.setup.feeAmounts),
-    description: translateKey(en.equb.setup.defaultAmountsUsedWhenChargingFees),
+    title: i18n.t(translateKey(en.equb.setup.feeAmounts)),
+    description: i18n.t(
+      translateKey(en.equb.setup.defaultAmountsUsedWhenChargingFees),
+    ),
     amountsKey: "feeAmounts",
     customKey: "customFeeAmounts",
     customGroup: "fee",
     fields: [
-      { key: "REGISTRATION", label: translateKey(en.equb.setup.registrationFee) },
-      { key: "ROUND_SALE", label: translateKey(en.equb.setup.roundSalePrice) },
-      { key: "OTHER", label: translateKey(en.common.other, "common.other") },
+      {
+        key: "REGISTRATION",
+        label: i18n.t(translateKey(en.equb.setup.registrationFee)),
+      },
+      {
+        key: "ROUND_SALE",
+        label: i18n.t(translateKey(en.equb.setup.roundSalePrice)),
+      },
+      {
+        key: "OTHER",
+        label: i18n.t(translateKey(en.common.other, "common.other")),
+      },
     ],
   },
 };
@@ -145,7 +209,8 @@ export function setupLimits(
       ? 100000
       : Math.min(
           100000,
-          Math.floor((planLimits.maximumPoolEtb / plannedPositions) * 100) / 100,
+          Math.floor((planLimits.maximumPoolEtb / plannedPositions) * 100) /
+            100,
         );
   const poolLimitedPositions =
     planLimits?.maximumPoolEtb != null && Number(amount) > 0

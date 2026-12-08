@@ -132,6 +132,22 @@
     "newPasswordMin": "ቢያንስ 8 ቁምፊ መሆን አለበት።",
     "passwordMismatch": "የይለፍ ቃሎቹ አይዛመዱም"
   },
+  "equb": {
+    "setup": {
+      "officerRoles": "የባለሥልጣናት ሚናዎች",
+      "chairperson": "ሰብሳቢ",
+      "secretary": "ጸሐፊ",
+      "collector": "ገንዘብ ሰብሳቢ",
+      "assigned": "ተመድቧል",
+      "assignedRolesMustStayEnabled": "ለአባላት የተመደቡ ሚናዎች እንደነቁ መቆየት አለባቸው።",
+      "checkingOfficerRoles": "የተመደቡ የባለሥልጣን ሚናዎችን በመፈተሽ ላይ...",
+      "couldNotCheckOfficerRoles": "የተመደቡትን ሚናዎች መፈተሽ አልተቻለም። ከማስቀመጥዎ በፊት እንደገና ይሞክሩ።",
+      "selectAtLeastOneOfficerRole": "ቢያንስ አንድ የባለሥልጣን ሚና ይምረጡ።",
+      "officerRolesMustBeUnique": "የባለሥልጣን ሚናዎች ልዩ መሆን አለባቸው።",
+      "enterAValidMeetingTime": "ትክክለኛ የስብሰባ ሰዓት ያስገቡ።",
+      "removeUnsupportedControlCharacters": "የማይደገፉ የቁጥጥር ቁምፊዎችን ያስወግዱ።"
+    }
+  },
   "more": {
     "profile": {
       "unknownName": "ተጠቃሚ",

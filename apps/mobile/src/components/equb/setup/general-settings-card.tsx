@@ -7,6 +7,8 @@ import {
   drawModeLabel,
   formatEtb,
   frequencyLabel,
+  officerRoleLabel,
+  type OfficerRole,
   type EqubProfile,
 } from "./types";
 import { translateKey } from "@/i18n/translationUtil";
@@ -15,11 +17,15 @@ import i18n from "@/i18n";
 
 export function GeneralSettingsCard({
   profile,
+  cycleOfficerRoles,
   onEdit,
 }: {
   profile: EqubProfile;
+  cycleOfficerRoles?: OfficerRole[];
   onEdit?: () => void;
 }) {
+  const activeOfficerRoles =
+    profile.officerRoles ?? cycleOfficerRoles ?? [];
   const rows: { label: string; value?: string }[] = [
     {
       label: translateKey(en.equb.historyscreentsx.savingPerRound),
@@ -29,6 +35,14 @@ export function GeneralSettingsCard({
     {
       label: translateKey(en.equb.historyscreentsx.savingFrequency),
       value: profile.frequencyCode && frequencyLabel(profile.frequencyCode),
+    },
+    {
+      label: translateKey(en.equb.setup.officerRoles),
+      value: activeOfficerRoles.length
+        ? activeOfficerRoles
+            .map((role) => i18n.t(officerRoleLabel(role)))
+            .join(", ")
+        : undefined,
     },
     ...(profile.frequencyCode === "CUSTOM" && profile.frequencyIntervalDays
       ? [
