@@ -1661,7 +1661,7 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_PARTICIPATION_READ",
       workspaceId,
-      async (tx, tenant, _actor, context) => {
+      async (tx, tenant, actor, context) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
         if (participationId) {
@@ -1669,12 +1669,12 @@ export class EqubWorkspaceService {
             throw new BadRequestException();
           const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, participationId);
           if (!rows[0]) throw new NotFoundException();
-          return this.mapParticipantRow(rows[0]);
+          return { ...this.mapParticipantRow(rows[0]), roleEditable: rows[0].userId !== actor };
         }
         const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
         const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined, page.search, page.status, page.payoutStatus, page.pageSize, (page.page - 1) * page.pageSize);
         return {
-          items: rows.map(r => this.mapParticipantRow(r)),
+          items: rows.map(r => ({ ...this.mapParticipantRow(r), roleEditable: r.userId !== actor })),
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
@@ -2586,7 +2586,7 @@ export class EqubWorkspaceService {
 
       const value = this.parse(EqubValidation.UpdateParticipantProfileSchema, input);
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
-      await this.cycle(tx, tenant, workspaceId, cycleId);
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       const participant = await tx.equbCycleParticipation.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId },
       });
@@ -2616,7 +2616,10 @@ export class EqubWorkspaceService {
       });
 
       if (value.role !== undefined && participant.userId) {
-        await setOfficerRole(tx, tenant, actor, participant.userId, value.role);
+        await setOfficerRole(tx, tenant, actor, participant.userId, value.role, {
+          allowedRoles: cycle.snapshot.rules.officerRoles ?? OFFICER_ROLES,
+          allowDuplicateHolders: true,
+        });
       }
 
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPANT_PROFILE_UPDATED", {

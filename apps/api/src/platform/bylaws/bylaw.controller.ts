@@ -17,7 +17,8 @@ import type { IncomingHttpHeaders } from "node:http";
 import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
 import { withTenantTransaction, type TenantTransaction } from "@biquedir/database";
 import { SharedValidation } from "@biquedir/validation";
-import { AuthenticationRequiredError, resolveAuthorizedRequest } from "../identity-access/authenticated-request.js";
+import { assertEqubCycleMembership } from "../../equb/workspace/cycle-access.js";
+import { AuthenticationRequiredError, resolveAuthenticatedTenantRequest, resolveAuthorizedRequest } from "../identity-access/authenticated-request.js";
 import { BylawService } from "./bylaw.service.js";
 
 type Request = { headers: IncomingHttpHeaders };
@@ -48,6 +49,46 @@ export class BylawController {
     const product = this.resolveProduct(req);
     const headers = fromNodeHeaders(req.headers);
     const now = new Date();
+    if (product === "EQUB") {
+      if (!SharedValidation.UuidSchema.safeParse(workspaceId).success) throw new ForbiddenException();
+      try {
+        const resolved = await resolveAuthenticatedTenantRequest(headers, tenantId, now);
+        return await withTenantTransaction(resolved.tenant.tenantId, async (tx) => {
+          const cycle = await tx.equbCycle.findFirst({
+            where: { tenantId: resolved.tenant.tenantId, equbCycleId: workspaceId },
+            select: { equbWorkspaceId: true },
+          });
+          if (!cycle) throw new ForbiddenException();
+
+          const user = await tx.platformUserAccount.findUnique({
+            where: { userId: resolved.tenant.userId },
+            select: { accountStatus: true, authUserId: true },
+          });
+          const tenant = await tx.platformTenant.findFirst({
+            where: { tenantId: resolved.tenant.tenantId, lifecycleStatus: "ACTIVE" },
+            select: { tenantId: true },
+          });
+          if (!tenant || user?.accountStatus !== "ACTIVE" || user.authUserId !== resolved.authUserId)
+            throw new Permissions.AuthorizationDeniedError();
+
+          const authorizationRequest = {
+            permissionCode: perm,
+            domainScope: "EQUB" as const,
+            productCode: "EQUB" as const,
+            resourceType: "EQUB_WORKSPACE",
+            resourceId: cycle.equbWorkspaceId,
+          };
+          await Authorization.authorizeTenantOperation(resolved.tenant, authorizationRequest, now, tx);
+          await assertEqubCycleMembership(tx, tenant.tenantId, resolved.tenant.userId, cycle.equbWorkspaceId, workspaceId);
+          return work(tx, tenant.tenantId, resolved.tenant.userId);
+        });
+      } catch (error) {
+        if (error instanceof AuthenticationRequiredError) throw new UnauthorizedException();
+        if (error instanceof Permissions.AuthorizationDeniedError || error instanceof TenantContext.TenantContextResolutionError)
+          throw new ForbiddenException();
+        throw error;
+      }
+    }
     const request = {
       permissionCode: perm,
       domainScope: product as "EDIR" | "EQUB",

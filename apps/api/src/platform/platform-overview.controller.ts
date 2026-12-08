@@ -73,6 +73,13 @@ export class PlatformOverviewController {
       if (tenant.tenantType !== "EDIR" && tenant.tenantType !== "EQUB") continue;
       const product = tenant.tenantType;
       await withTenantTransaction(tenant.tenantId, async (tx) => {
+        const [subscriptionAssignmentTotal] = await tx.$queryRaw<{ amount: string }[]>`
+          SELECT COALESCE(sum(assignment.price_etb), 0)::text AS amount
+          FROM platform.subscription_assignment assignment
+          WHERE assignment.tenant_id = ${tenant.tenantId}::uuid
+            AND assignment.status = 'ACTIVE'
+        `;
+        collectedMoney.subscriptionEtb += amountToCents(subscriptionAssignmentTotal?.amount ?? "0");
         if (product === "EDIR") {
           const [row] = await tx.$queryRaw<{ amount: string }[]>`
             SELECT COALESCE(sum(receipts.amount), 0)::text AS amount
@@ -91,7 +98,7 @@ export class PlatformOverviewController {
             ) receipts`;
           collectedMoney.edirEtb += amountToCents(row?.amount ?? "0");
         } else {
-          const [row] = await tx.$queryRaw<{ amount: string; subscriptions: string }[]>`
+          const [row] = await tx.$queryRaw<{ amount: string }[]>`
             SELECT
               COALESCE((
                 SELECT sum(payment.amount)
@@ -115,19 +122,8 @@ export class PlatformOverviewController {
                         AND advance.payment_id = payment.payment_id
                     )
                   )
-              ), 0)::text AS amount,
-              COALESCE((
-                SELECT sum(installment.amount_etb)
-                FROM platform.subscription_installment installment
-                JOIN platform.subscription_assignment assignment
-                  ON assignment.tenant_id = installment.tenant_id
-                  AND assignment.subscription_id = installment.subscription_id
-                WHERE installment.tenant_id = ${tenant.tenantId}::uuid
-                  AND assignment.product_code = 'EQUB'
-                  AND installment.status = 'PAID'
-              ), 0)::text AS subscriptions`;
+              ), 0)::text AS amount`;
           collectedMoney.equbEtb += amountToCents(row?.amount ?? "0");
-          collectedMoney.subscriptionEtb += amountToCents(row?.subscriptions ?? "0");
         }
         const subscriptions = await tx.platformSubscription.findMany({
           where: { tenantId: tenant.tenantId, productCode: product, status: "ACTIVE" },

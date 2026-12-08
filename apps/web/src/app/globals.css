@@ -4526,25 +4526,7 @@ a { color: var(--ui-primary); }
 .notification-sound-toggle { padding: 3px 8px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-muted); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
 .notification-sound-toggle[aria-pressed="true"] { border-color: #b7dcea; background: #eef7fb; color: var(--ui-primary); }
 
-/* Subscription installment review table */
-.platform-installment-review { margin-top: 1rem; }
-.platform-installment-review > h4 { margin: 0 0 .75rem; font-size: 1rem; }
-.platform-installment-table .ui-table { min-width: 920px; }
-.platform-installment-table .ui-table th,
-.platform-installment-table .ui-table td { padding: .7rem .8rem; vertical-align: top; }
-.platform-installment-table .ui-table th:nth-child(1) { min-width: 115px; }
-.platform-installment-table .ui-table th:nth-child(2) { min-width: 135px; }
-.platform-installment-table .ui-table th:nth-child(3) { min-width: 125px; }
-.platform-installment-table .ui-table th:nth-child(4) { min-width: 135px; }
-.platform-installment-table .ui-table th:nth-child(5) { min-width: 220px; }
-.platform-installment-table .ui-table th:nth-child(6) { min-width: 270px; }
-.platform-installment-table .ui-table tr.platform-installment-pending { background: #f2f8fc; }
-.platform-installment-payment-details { display: grid; gap: .3rem; min-width: 180px; color: var(--ui-text); }
-.platform-installment-payment-details small,
-.platform-installment-review-note { display: block; margin-top: .35rem; color: var(--ui-muted); line-height: 1.4; overflow-wrap: anywhere; }
 .platform-installment-evidence { display: inline-flex; width: fit-content; align-items: center; padding: .35rem .65rem; border: 1px solid var(--ui-border); border-radius: .4rem; background: var(--ui-surface); font-weight: 650; text-decoration: none; }
-.platform-installment-review-controls { display: grid; gap: .55rem; min-width: 245px; }
-.platform-installment-review-controls > div { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .notification-template-manager { display: grid; grid-template-columns: minmax(250px, .75fr) minmax(0, 2fr); align-items: start; gap: 1rem; }
 .notification-template-list-card .ui-section-header { align-items: center; }

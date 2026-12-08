@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth/client";
 import { Button, Field, Input, Notice, PasswordInput } from "../../components/ui";
 import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace.js";
@@ -8,6 +9,7 @@ import { useT } from "../../i18n/client";
 
 export function LoginForm() {
   const t = useT();
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [identifier, setIdentifier] = useState("");
@@ -56,7 +58,7 @@ export function LoginForm() {
         }
         setError(message);
       } else {
-        window.location.replace("/welcome");
+        router.replace("/welcome");
         return;
       }
     } catch {
