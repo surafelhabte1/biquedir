@@ -65,6 +65,7 @@
         "otp": "ወደ {{phone}} የተላከውን ባለስድስት አሃዝ ኮድ ያስገቡ።",
         "password": "ቢያንስ 8 ቁምፊ ያለው፣ አቢይ ፊደል፣ ቁጥርና ልዩ ምልክት የያዘ የይለፍ ቃል ይምረጡ።"
       },
+      "existingAccountConfirmation": "ለዚህ ስልክ ቁጥር መለያ አስቀድሞ አለ። በምትኩ የይለፍ ቃልዎን ዳግም ማስጀመር ይፈልጋሉ?",
       "phone": "የተመዘገበ ስልክ ቁጥር",
       "phonePlaceholder": "09XXXXXXXX ወይም +2519XXXXXXXX",
       "sendOtp": "OTP ላክ",

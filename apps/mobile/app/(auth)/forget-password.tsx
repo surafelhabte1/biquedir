@@ -21,6 +21,11 @@ import {
   PhoneNumberInput,
 } from "@/src/components/ui/text-inputs";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
+import {
+  useConfirmationModalStore,
+  useModalStore,
+} from "@/src/store/modal.store";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { useTranslation } from "react-i18next";
@@ -31,7 +36,20 @@ import { translateKey } from "@/i18n/translationUtil";
 type CredentialSetupResponse = {
   message?: string | string[];
   token?: string;
+  code?: string;
 };
+
+class CredentialSetupHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    readonly token: string | undefined,
+    message: string,
+  ) {
+    super(message);
+    this.name = "CredentialSetupHttpError";
+  }
+}
 
 async function postCredentialSetup(
   path: string,
@@ -49,7 +67,10 @@ async function postCredentialSetup(
       ? result.message[0]
       : result.message;
 
-    throw new Error(
+    throw new CredentialSetupHttpError(
+      response.status,
+      result.code,
+      result.token,
       message ??
         i18n.t(
           translateKey(
@@ -71,10 +92,19 @@ type SetupStep = "phone" | "otp" | "password";
 export default function ForgetPassword() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
+  const openModal = useModalStore((state) => state.openModal);
   const [step, setStep] = useState<SetupStep>("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [token, setToken] = useState("");
+  const [existingAccountResetToken, setExistingAccountResetToken] = useState<
+    string | null
+  >(null);
+  const [isResettingExistingPassword, setIsResettingExistingPassword] =
+    useState(false);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState(false);
@@ -91,6 +121,32 @@ export default function ForgetPassword() {
         "auth.forgotPassword.error.title",
       ),
       text2: getErrorMessage(error, fallback),
+    });
+  };
+
+  const showExistingAccountConfirmation = (verifiedToken: string) => {
+    openConfirmationModal({
+      title: t(translateKey(en.common.confirmation)),
+      content: t(
+        translateKey(
+          en.auth.forgotPassword.existingAccountConfirmation,
+          "auth.forgotPassword.existingAccountConfirmation",
+        ),
+      ),
+      okButtonText: t(translateKey(en.auth.resetPassword.reset)),
+      cancelButtonText: t(translateKey(en.common.cancel)),
+      onOk: () => {
+        setToken(verifiedToken);
+        setExistingAccountResetToken(null);
+        setIsResettingExistingPassword(true);
+        setStep("password");
+      },
+      onCancel: () => {},
+    });
+    openModal({
+      content: <ConfirmationModal />,
+      showLoadingSpin: false,
+      widthPercent: 90,
     });
   };
 
@@ -115,6 +171,11 @@ export default function ForgetPassword() {
   };
 
   const verifyOtp = async () => {
+    if (existingAccountResetToken) {
+      showExistingAccountConfirmation(existingAccountResetToken);
+      return;
+    }
+
     const parsed = credentialOtpVerifySchema.safeParse({ phone, code });
     if (!parsed.success) {
       setCodeError(translateKey(en.auth.forgotPassword.validation.otp));
@@ -136,7 +197,17 @@ export default function ForgetPassword() {
       setToken(result.token);
       setStep("password");
     } catch (error) {
-      showError(error, translateKey(en.auth.forgotPassword.error.verifyAgain));
+      if (
+        error instanceof CredentialSetupHttpError &&
+        error.status === 409 &&
+        error.code === "ACCOUNT_ALREADY_EXISTS" &&
+        error.token
+      ) {
+        setExistingAccountResetToken(error.token);
+        showExistingAccountConfirmation(error.token);
+      } else {
+        showError(error, translateKey(en.auth.forgotPassword.error.verifyAgain));
+      }
     } finally {
       setPending(false);
     }
@@ -191,19 +262,32 @@ export default function ForgetPassword() {
     setStep("phone");
     setCode("");
     setToken("");
+    setExistingAccountResetToken(null);
+    setIsResettingExistingPassword(false);
     setCodeError("");
     setPhoneError("");
   };
 
   return (
     <AuthScreen
-      eyebrow={translateKey(
-        en.auth.forgotPassword.eyebrow[step],
-        `auth.forgotPassword.eyebrow.${step}`,
-      )}
+      eyebrow={
+        isResettingExistingPassword && step === "password"
+          ? translateKey(
+              en.auth.resetPassword.eyebrow,
+              "auth.resetPassword.eyebrow",
+            )
+          : translateKey(
+              en.auth.forgotPassword.eyebrow[step],
+              `auth.forgotPassword.eyebrow.${step}`,
+            )
+      }
       title={translateKey(
-        en.auth.forgotPassword.title,
-        "auth.forgotPassword.title",
+        isResettingExistingPassword
+          ? en.auth.resetPassword.title
+          : en.auth.forgotPassword.title,
+        isResettingExistingPassword
+          ? "auth.resetPassword.title"
+          : "auth.forgotPassword.title",
       )}
       description={
         step === "phone"
@@ -216,10 +300,15 @@ export default function ForgetPassword() {
                 ),
                 { phone },
               )
-            : translateKey(
-                en.auth.forgotPassword.description.password,
-                "auth.forgotPassword.description.password",
-              )
+            : isResettingExistingPassword
+              ? translateKey(
+                  en.auth.resetPassword.description,
+                  "auth.resetPassword.description",
+                )
+              : translateKey(
+                  en.auth.forgotPassword.description.password,
+                  "auth.forgotPassword.description.password",
+                )
       }
     >
       {step === "phone" && (
@@ -334,12 +423,20 @@ export default function ForgetPassword() {
             error={!!passwordError}
             errorMessage={passwordError}
             label={translateKey(
-              en.auth.forgotPassword.createPassword,
-              "auth.forgotPassword.createPassword",
+              isResettingExistingPassword
+                ? en.auth.resetPassword.newPassword
+                : en.auth.forgotPassword.createPassword,
+              isResettingExistingPassword
+                ? "auth.resetPassword.newPassword"
+                : "auth.forgotPassword.createPassword",
             )}
             placeholder={translateKey(
-              en.auth.forgotPassword.createPassword,
-              "auth.forgotPassword.createPassword",
+              isResettingExistingPassword
+                ? en.auth.resetPassword.newPassword
+                : en.auth.forgotPassword.createPassword,
+              isResettingExistingPassword
+                ? "auth.resetPassword.newPassword"
+                : "auth.forgotPassword.createPassword",
             )}
             maxLength={128}
             mode={textInputMode.OUTLINE}
@@ -358,8 +455,12 @@ export default function ForgetPassword() {
             error={!!confirmationError}
             errorMessage={confirmationError}
             label={translateKey(
-              en.auth.forgotPassword.confirmPassword,
-              "auth.forgotPassword.confirmPassword",
+              isResettingExistingPassword
+                ? en.auth.resetPassword.confirmPassword
+                : en.auth.forgotPassword.confirmPassword,
+              isResettingExistingPassword
+                ? "auth.resetPassword.confirmPassword"
+                : "auth.forgotPassword.confirmPassword",
             )}
             maxLength={128}
             mode={textInputMode.OUTLINE}
@@ -373,7 +474,9 @@ export default function ForgetPassword() {
             title={
               pending
                 ? translateKey(en.auth.forgotPassword.savingPassword)
-                : translateKey(en.auth.forgotPassword.savePassword)
+                : isResettingExistingPassword
+                  ? translateKey(en.auth.resetPassword.reset)
+                  : translateKey(en.auth.forgotPassword.savePassword)
             }
             onPress={() => void savePassword()}
             loading={pending}

@@ -281,6 +281,7 @@
         "otp": "Enter the six-digit code sent to {{phone}}.",
         "password": "Choose a password with at least 8 characters, including an uppercase letter, a number, and a special character."
       },
+      "existingAccountConfirmation": "An account already exists for this phone number. Would you like to reset your password instead?",
       "phone": "Registered phone number",
       "phonePlaceholder": "09XXXXXXXX or +2519XXXXXXXX",
       "sendOtp": "Send OTP",
