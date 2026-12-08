@@ -39,6 +39,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const [nextRoster, setNextRoster] = useState<EqubParticipantPage>();
   const [memberTab, setMemberTab] = useState<"current" | "next">("current");
   const [nextPageNumber, setNextPageNumber] = useState(1);
+  const [nextPageSize, setNextPageSize] = useState(10);
   const [selectionToConfirm, setSelectionToConfirm] = useState<{ row: EqubParticipation; add: boolean }>();
   const [readiness, setReadiness] = useState<EqubActivationReadiness>();
   const [search, setSearch] = useState("");
@@ -78,7 +79,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
 
   async function load() {
     const query = new URLSearchParams({ page: String(pageNumber), pageSize: String(pageSize), search: appliedSearch, status: statusFilter, payoutStatus: payoutFilter });
-    const nextQuery = new URLSearchParams({ page: String(nextPageNumber), pageSize: "10", search: "", status: "ALL", payoutStatus: "ALL" });
+    const nextQuery = new URLSearchParams({ page: String(nextPageNumber), pageSize: String(nextPageSize), search: "", status: "ALL", payoutStatus: "ALL" });
     const [page, ready, next] = await Promise.all([
       equbRequest<EqubParticipantPage>(`${path}/participants?${query}`),
       equbRequest<EqubActivationReadiness>(`${path}/activation-readiness`),
@@ -94,7 +95,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  useEffect(() => { void run(() => load()); }, [path, cycle.lifecycleStatus, pageNumber, pageSize, appliedSearch, statusFilter, payoutFilter, nextPageNumber]);
+  useEffect(() => { void run(() => load()); }, [path, cycle.lifecycleStatus, pageNumber, pageSize, appliedSearch, statusFilter, payoutFilter, nextPageNumber, nextPageSize]);
   useEffect(() => {
     if (roster && !roster.selectionWindowOpen && memberTab === "next") setMemberTab("current");
   }, [roster?.selectionWindowOpen, memberTab]);
@@ -503,7 +504,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           </tbody>
         </DirectoryTable> : <EmptyState title={roster.totalItems ? t("No positions on this page") : (search || statusFilter !== "ALL" || payoutFilter !== "ALL" ? t("No matching members") : t("No members yet"))} action={(search || statusFilter !== "ALL" || payoutFilter !== "ALL") && <Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setPayoutFilter("ALL"); setPageNumber(1); }}>{t("Clear filters")}</Button>}>{roster.totalItems ? t("Choose another page.") : cycle.lifecycleStatus === "READY" ? t("Register a member and assign one or more positions in this cycle.") : t("No positions have been enrolled in this cycle.")}</EmptyState>}
         </>}
-        {memberTab === "next" && (!nextRoster ? <LoadingState label={t("Loading next EQUB registrations...")} /> : nextRoster.items.length ? <DirectoryTable caption={t("Members selected for next EQUB registration")} pagination={{ currentPage: nextPageNumber, totalPages: Math.max(1, Math.ceil(nextRoster.totalItems / nextRoster.pageSize)), totalItems: nextRoster.totalItems, pageSize: nextRoster.pageSize, onPageChange: setNextPageNumber }}>
+        {memberTab === "next" && (!nextRoster ? <LoadingState label={t("Loading next EQUB registrations...")} /> : nextRoster.items.length ? <DirectoryTable caption={t("Members selected for next EQUB registration")} pagination={{ currentPage: nextPageNumber, totalPages: Math.max(1, Math.ceil(nextRoster.totalItems / nextRoster.pageSize)), totalItems: nextRoster.totalItems, pageSize: nextRoster.pageSize, onPageChange: setNextPageNumber, onPageSizeChange: size => { setNextPageSize(size); setNextPageNumber(1); } }}>
           <thead><tr><th scope="col">{t("Full name")}</th><th scope="col">{t("Phone")}</th></tr></thead>
           <tbody>{nextRoster.items.map(row => <tr key={row.cycleParticipationId}><td>{row.personName ?? (actions.includes("PERSON_READ") ? t("Name unavailable") : t("Restricted"))}</td><td>{row.phone ?? (actions.includes("PERSON_READ") ? t("Not provided") : t("Restricted"))}</td></tr>)}</tbody>
         </DirectoryTable> : <EmptyState title={t("No members selected for next EQUB registration")} />)}

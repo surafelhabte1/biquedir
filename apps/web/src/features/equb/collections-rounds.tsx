@@ -1112,7 +1112,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
             {nextRoundPayments.map(p => (
               <tr key={`${p.paymentId}:future:${p.targetRoundNo}`}>
                 <td>{formatDate(p.paidAt, t.locale)}</td>
-                <td>{t("Round {number}", { number: p.targetRoundNo })}</td>
+                <td>{t("Round {number}", { number: p.targetRoundNo ?? "—" })}</td>
                 <td>{p.positions.join(", ")}</td>
                 <td>{money(p.amount)}</td>
                 <td><StatusBadge status={p.status === "RECORDED" ? "PAID" : p.status} /></td>
