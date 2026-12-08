@@ -14,6 +14,7 @@ export function memberNavigation(tenantId: string, product: "EDIR" | "EQUB", wor
     if (cycleId) {
       items.push({ label: "Collections", href: equbPath(tenantId, "savings", workspaceId, cycleId), icon: "payments", group: "Operations" });
       items.push({ label: "Draw", href: equbPath(tenantId, "draw", workspaceId, cycleId), icon: "calendar", group: "Operations" });
+      items.push({ label: "Bylaws", href: equbPath(tenantId, "rules", workspaceId, cycleId), icon: "book", group: "Operations" });
     }
     // History sits last, like the officer menu. The "open the active EQUB" banner on that page
     // only shows when arriving from a finished cycle, so carry the marker through, and keep the

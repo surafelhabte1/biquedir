@@ -777,16 +777,16 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         <Field id="edit-participant-alternate-phone" label={t("Additional phone number")} optional error={errors["alternatePhone"]}>
           <Input name="alternatePhone" type="tel" maxLength={64} defaultValue={activePosition.alternatePhone ?? ""} disabled={pending} />
         </Field>
-        <Field id="edit-participant-role" label={t("Role")} hint={t("Role can't be changed here.")}>
-          <Select defaultValue={activePosition.role ?? "Member"} disabled>
+        <Field id="edit-participant-role" label={t("Role")} hint={activePosition.roleEditable === false ? t("Your own role is read-only.") : undefined}>
+          <Select name="role" defaultValue={activePosition.role ?? "Member"} disabled={pending || activePosition.roleEditable === false}>
             <option value="Member">{t("Member")}</option>
-            <option value="Collector">{t("Collector")}</option>
-            <option value="Secretary">{t("Secretary")}</option>
-            <option value="Chairperson">{t("Chairperson")}</option>
+            {enabledOfficerRoles.includes("COLLECTOR") && <option value="Collector">{t("Collector")}</option>}
+            {enabledOfficerRoles.includes("SECRETARY") && <option value="Secretary">{t("Secretary")}</option>}
+            {enabledOfficerRoles.includes("CHAIRPERSON") && <option value="Chairperson">{t("Chairperson")}</option>}
           </Select>
         </Field>
-        {/* Disabled controls are not submitted; preserve the unchanged role. */}
-        <input type="hidden" name="role" value={activePosition.role ?? "Member"} />
+        {/* Disabled self-role controls are not submitted; preserve the current role. */}
+        {activePosition.roleEditable === false && <input type="hidden" name="role" value={activePosition.role ?? "Member"} />}
         <div className="ui-form-grid">
           <Field id="edit-identityType" label={t("Identifier type")} optional>
             <Select name="identityType" defaultValue={activePosition.identityType ?? ""} disabled={pending}>

@@ -7,8 +7,7 @@ import { administratorPermissions, type ProductDomain } from "./administrator-pe
  * secretary and collector serve its EDIR and its EQUB. The rules lived inside the
  * EQUB service, which left EDIR with no way to appoint anyone at all.
  *
- * There is no separate administrator: the secretary is the organization's
- * technical officer and is the one who sets the other two up.
+ * The configured officers manage organization membership and office assignments.
  */
 export const OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
 
@@ -19,16 +18,13 @@ export function isOfficerRole(value: string | null | undefined): value is Office
 }
 
 /**
- * An office may only be changed by one of the other two officers. Nobody may
- * appoint or remove themselves from their own office, so a holder can neither
- * entrench themselves nor resign the duty unilaterally.
+ * Any current officer may update another member's office. Nobody may change
+ * their own office; that change must be made by another officer.
  */
 async function assertMayChangeOffice(
   tx: TenantTransaction,
   tenant: string,
   actor: string,
-  targetRole: string,
-  targetUserId: string,
 ) {
   const held = await tx.$queryRaw<Array<{ roleCode: string }>>`
     SELECT r.role_code AS "roleCode"
@@ -38,13 +34,8 @@ async function assertMayChangeOffice(
        AND r.role_code = ANY(${[...OFFICER_ROLES]}::text[])
        AND ra.effective_from <= NOW()
        AND (ra.effective_to IS NULL OR ra.effective_to > NOW())`;
-  const mine = new Set(held.map((row) => row.roleCode.toUpperCase()));
-  if (!mine.size)
+  if (!held.length)
     throw new ForbiddenException("Only the chairperson, secretary or collector can change who holds an office.");
-  if (actor === targetUserId)
-    throw new ForbiddenException("An officer cannot change their own office; one of the other two must do it.");
-  if (mine.has(targetRole))
-    throw new ForbiddenException(`The ${targetRole.toLowerCase()} cannot appoint or remove another ${targetRole.toLowerCase()}.`);
 }
 
 /**
@@ -60,10 +51,14 @@ export async function setOfficerRole(
   actor: string,
   userId: string,
   role: string | null,
-  options: { allowPeerChanges?: boolean } = {},
+  options: { allowedRoles?: readonly string[]; allowPeerChanges?: boolean; allowDuplicateHolders?: boolean } = {},
 ) {
   const wanted = (role ?? "").trim().toUpperCase();
   const wantsOffice = isOfficerRole(wanted);
+  if (wanted && wanted !== "MEMBER" && !wantsOffice)
+    throw new ConflictException("Choose Member or an officer role configured for this organization.");
+  if (wantsOffice && options.allowedRoles && !options.allowedRoles.some((allowed) => allowed.toUpperCase() === wanted))
+    throw new ConflictException(`The ${wanted.toLowerCase()} role is not enabled in this cycle's setup.`);
   const now = new Date();
 
   const access = await tx.platformTenantAccess.findFirst({
@@ -87,8 +82,7 @@ export async function setOfficerRole(
   if (wantsOffice && !target)
     throw new ConflictException(`This organization has no ${wanted.toLowerCase()} role configured.`);
 
-  // Serialize appointments for this office across the tenant. Without the role
-  // row lock, two concurrent requests could both observe the vacancy and assign it.
+  // Serialize assignment changes for this office across the tenant.
   if (target) {
     await tx.$queryRaw`SELECT role_id FROM platform.role WHERE tenant_id = ${tenant}::uuid AND role_id = ${target.roleId}::uuid FOR UPDATE`;
   }
@@ -103,8 +97,9 @@ export async function setOfficerRole(
     },
     select: { roleAssignmentId: true, roleId: true },
   });
-  if (target && held.some((row) => row.roleId === target.roleId)) return;
-  if (target) {
+  if ((target && held.some((row) => row.roleId === target.roleId)) || (!target && held.length === 0)) return;
+
+  if (target && !options.allowDuplicateHolders) {
     const existingHolder = await tx.$queryRaw<{ userId: string }[]>`
       SELECT ra.user_id AS "userId"
       FROM platform.role_assignment ra
@@ -125,14 +120,9 @@ export async function setOfficerRole(
   }
 
   // Nothing is changing unless an office is being given or taken away.
-  const losing = officerRoles.filter((row) => held.some((h) => h.roleId === row.roleId));
   if (actor === userId)
-    throw new ForbiddenException("An officer cannot change their own office; another administrator must do it.");
-  if (!options.allowPeerChanges) {
-    if (target) await assertMayChangeOffice(tx, tenant, actor, target.roleCode.toUpperCase(), userId);
-    for (const row of losing)
-      await assertMayChangeOffice(tx, tenant, actor, row.roleCode.toUpperCase(), userId);
-  }
+    throw new ForbiddenException("An officer cannot change their own office; another officer must do it.");
+  if (!options.allowPeerChanges) await assertMayChangeOffice(tx, tenant, actor);
 
   // One office at a time, so an earlier one is ended rather than left running.
   for (const row of held) {

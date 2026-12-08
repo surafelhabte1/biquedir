@@ -5,7 +5,7 @@ export interface PlatformOverviewStats {
   pendingRegistrations: Record<"EDIR" | "EQUB", number>;
   /** Every EDIR falls in exactly one bucket. */
   edirSubscriptions: { current: number; expiringSoon: number; inGrace: number; lapsed: number; noPlan: number };
-  /** Confirmed receipts only; current subscription payment records are EQUB per-round installments. */
+  /** Sum of prices on currently active EDIR and EQUB subscription assignments. */
   collectedMoney: { subscriptionEtb: string; edirEtb: string; equbEtb: string };
   /** Workspaces created in each of the last 12 months, oldest first. */
   monthlyNewWorkspaces: { month: string; edir: number; equb: number }[];

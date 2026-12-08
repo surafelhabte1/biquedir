@@ -47,9 +47,9 @@ export function PrimaryNavigation({ context, brandName, items, desktopCollapsed,
 
   const renderItem = (item: NavigationItem) => (
     <li key={item.href}>
-      <a href={item.href} title={t(item.label)} aria-label={t(item.label)} aria-current={isActive(item.href) ? "page" : undefined} onClick={onMobileClose}>
+      <Link href={item.href} title={t(item.label)} aria-label={t(item.label)} aria-current={isActive(item.href) ? "page" : undefined} onClick={onMobileClose}>
         <NavigationIcon name={item.icon} /><span className="navigation-label">{t(item.label)}</span>
-      </a>
+      </Link>
     </li>
   );
 

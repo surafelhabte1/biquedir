@@ -117,6 +117,8 @@ export interface EqubParticipation {
   carriedOver?: boolean;
   /** May be removed cleanly: true until the member records their first payment. */
   removable?: boolean;
+  /** False for the signed-in user's own role; other member roles are officer-editable. */
+  roleEditable?: boolean;
 }
 /** One round's saving obligation for a single position. */
 export interface EqubSavingRound {
