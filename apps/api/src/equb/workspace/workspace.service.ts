@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
+import { addisCalendarDate } from "../../bootstrap/time.js";
 import { createInAppNotifications, equbParticipantUserIds, personName } from "../../platform/notifications/in-app.js";
 import { notifyPlatformAdmins } from "../../platform/notifications/platform-notifications.js";
 import { createEqubRoundInstallments } from "../../platform/subscription-plans/subscription-assignment.js";
@@ -45,7 +46,6 @@ import {
   equbPlanParticipantLimit,
   equbPlanPoolBounds,
   equbPerRoundMaximumPositionsLocked,
-  assertEqubPerRoundMaximumPositionsUnchanged,
 } from "../../platform/subscription-plans/entitlements.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
@@ -126,21 +126,6 @@ export class EqubWorkspaceService {
           JOIN equb.cycle c ON c.equb_cycle_id = ac.equb_cycle_id AND c.tenant_id = ac.tenant_id
           WHERE a.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
             AND ac.status <> 'VOID' AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
-            AND NOT EXISTS (
-              SELECT 1 FROM equb.advance_round_payment advance
-              JOIN equb.contribution_schedule_item si
-                ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
-              WHERE advance.tenant_id = ac.tenant_id AND advance.payment_id = p.payment_id
-                AND advance.cycle_participation_id = ac.cycle_participation_id
-                AND advance.round_no = si.due_session_no AND advance.additional_amount > 0
-            )
-          UNION ALL
-          SELECT 'INCOME'::text, advance.additional_amount, p.paid_at
-          FROM equb.advance_round_payment advance
-          JOIN finance.payment p ON p.payment_id = advance.payment_id AND p.tenant_id = advance.tenant_id
-          JOIN equb.cycle c ON c.equb_cycle_id = advance.equb_cycle_id AND c.tenant_id = advance.tenant_id
-          WHERE advance.tenant_id = ${tenant}::uuid AND c.equb_workspace_id = ${workspaceId}::uuid
-            AND advance.additional_amount > 0 AND p.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
           UNION ALL
           SELECT 'EXPENSE'::text, e.amount, e.incurred_at
           FROM equb.cycle_expense e
@@ -847,7 +832,7 @@ export class EqubWorkspaceService {
             SELECT COALESCE(sum(amount),0)::text AS expected,
               COALESCE(sum(LEAST(collected, amount)),0)::text AS collected,
               COALESCE(sum(GREATEST(amount - collected, 0)),0)::text AS outstanding,
-              count(*) FILTER (WHERE due_date < CURRENT_DATE AND collected < amount)::int AS missed
+              count(*) FILTER (WHERE due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date AND collected < amount)::int AS missed
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
             WITH payout_rows AS (
@@ -914,22 +899,10 @@ export class EqubWorkspaceService {
               ((SELECT count(*) FROM equb.cycle_income
                   WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid)
                 + (SELECT count(*) FROM equb.additional_contribution ac
-                  JOIN equb.contribution_schedule_item si
-                    ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
                   JOIN finance.payment_allocation a ON a.tenant_id = ac.tenant_id AND a.obligation_identity_id = ac.obligation_identity_id
                   JOIN finance.payment p ON p.tenant_id = a.tenant_id AND p.payment_id = a.payment_id
                   WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
-                    AND ac.status <> 'VOID' AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
-                    AND NOT EXISTS (
-                      SELECT 1 FROM equb.advance_round_payment advance
-                      WHERE advance.tenant_id = ac.tenant_id AND advance.payment_id = p.payment_id
-                        AND advance.cycle_participation_id = ac.cycle_participation_id
-                        AND advance.round_no = si.due_session_no AND advance.additional_amount > 0
-                    ))
-                + (SELECT count(*) FROM equb.advance_round_payment advance
-                  JOIN finance.payment p ON p.tenant_id = advance.tenant_id AND p.payment_id = advance.payment_id
-                  WHERE advance.tenant_id = ${tenant}::uuid AND advance.equb_cycle_id = ${cycleId}::uuid
-                    AND advance.additional_amount > 0 AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED'))
+                    AND ac.status <> 'VOID' AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED'))
                 + (SELECT count(*) FROM equb.saving_penalty sp
                   JOIN finance.payment_allocation a ON a.tenant_id = sp.tenant_id AND a.obligation_identity_id = sp.obligation_identity_id
                   JOIN finance.payment p ON p.tenant_id = a.tenant_id AND p.payment_id = a.payment_id
@@ -943,24 +916,11 @@ export class EqubWorkspaceService {
                     SELECT ac.amount,
                       COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
                     FROM equb.additional_contribution ac
-                    JOIN equb.contribution_schedule_item si
-                      ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
                     LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = ac.obligation_identity_id AND a.tenant_id = ac.tenant_id
                     LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = ac.tenant_id
                     WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid AND ac.status <> 'VOID'
-                      AND NOT EXISTS (
-                        SELECT 1 FROM equb.advance_round_payment advance
-                        WHERE advance.tenant_id = ac.tenant_id AND advance.payment_id = p.payment_id
-                          AND advance.cycle_participation_id = ac.cycle_participation_id
-                          AND advance.round_no = si.due_session_no AND advance.additional_amount > 0
-                      )
                     GROUP BY ac.additional_contribution_id, ac.amount
                   ) add_sum), 0)
-                + COALESCE((SELECT sum(advance.additional_amount)
-                  FROM equb.advance_round_payment advance
-                  JOIN finance.payment p ON p.tenant_id = advance.tenant_id AND p.payment_id = advance.payment_id
-                  WHERE advance.tenant_id = ${tenant}::uuid AND advance.equb_cycle_id = ${cycleId}::uuid
-                    AND advance.additional_amount > 0 AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0)
                 + COALESCE((
                   SELECT sum(LEAST(collected, amount)) FROM (
                     SELECT sp.amount,
@@ -1066,14 +1026,12 @@ export class EqubWorkspaceService {
     const contributionsDone = Number(outstandingAmount) <= 0;
     const returnsDone = Number(returnAmount) <= 0;
     // Reconciliation and distribution are the final steps: they only open once the
-    // rounds are drawn, paid and settled. A recorded difference is a completed check
-    // that the officer may acknowledge when closing; it does not have to balance.
+    // rounds are drawn, paid and settled. Reconciliation must balance; any positive
+    // net income must be paid out before the cycle can close.
     const operationsComplete = drawDone && payoutDone && contributionsDone && returnsDone;
-    const comparisonChecked = !!reconciliation
+    const reconciled = reconciliation?.status === "BALANCED"
       && new Prisma.Decimal(reconciliation.expectedTotal ?? 0).equals(totals.expectedTotal)
       && new Prisma.Decimal(reconciliation.recordedTotal ?? 0).equals(totals.recordedTotal)
-      && new Prisma.Decimal(reconciliation.discrepancyAmount ?? 0).equals(totals.discrepancyAmount);
-    const reconciled = comparisonChecked && reconciliation?.status === "BALANCED"
       && new Prisma.Decimal(totals.discrepancyAmount).isZero();
     const netIncome = Number(totals.totals.income) - Number(totals.totals.expenses);
     const distributeDone = netIncome <= 0 || Number(totals.totals.distributed) > 0;
@@ -1081,23 +1039,21 @@ export class EqubWorkspaceService {
       : !payoutDone ? "payout" as const
       : !contributionsDone ? "contributions" as const
       : !returnsDone ? "returns" as const
-      : !comparisonChecked ? "reconcile" as const
+      : !reconciled ? "reconcile" as const
       : !distributeDone ? "distribute" as const
       : null;
     return {
       roundsTotal, roundsDrawn, roundsPaid, outstandingAmount, currency,
-      comparisonChecked,
-      reconciled,
       steps: {
         draw: { done: drawDone, remaining: Math.max(0, roundsTotal - roundsDrawn) },
         payout: { done: payoutDone, remaining: Math.max(0, roundsTotal - roundsPaid) },
         contributions: { done: contributionsDone, outstandingAmount },
         returns: { done: returnsDone, amount: returnAmount },
-        reconcile: { done: comparisonChecked, discrepancyAmount: totals.discrepancyAmount },
+        reconcile: { done: reconciled, discrepancyAmount: reconciliation?.discrepancyAmount?.toString() ?? "0" },
         distribute: { done: distributeDone, netIncome: netIncome.toFixed(2) },
       },
       nextStep,
-      canFinish: operationsComplete && comparisonChecked && distributeDone,
+      canFinish: operationsComplete && reconciled && distributeDone,
     };
   }
   /**
@@ -1146,26 +1102,13 @@ export class EqubWorkspaceService {
           SELECT ac.amount,
             COALESCE(sum(a.allocated_amount) FILTER (WHERE p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0) AS collected
           FROM equb.additional_contribution ac
-          JOIN equb.contribution_schedule_item si
-            ON si.tenant_id = ac.tenant_id AND si.equb_obligation_id = ac.equb_obligation_id
           LEFT JOIN finance.payment_allocation a ON a.obligation_identity_id = ac.obligation_identity_id AND a.tenant_id = ac.tenant_id
           LEFT JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = ac.tenant_id
           WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
             AND ac.status <> 'VOID'
-            AND NOT EXISTS (
-              SELECT 1 FROM equb.advance_round_payment advance
-              WHERE advance.tenant_id = ac.tenant_id AND advance.payment_id = p.payment_id
-                AND advance.cycle_participation_id = ac.cycle_participation_id
-                AND advance.round_no = si.due_session_no AND advance.additional_amount > 0
-            )
           GROUP BY ac.additional_contribution_id, ac.amount
         )
-        SELECT (COALESCE((SELECT sum(LEAST(collected, amount)) FROM additional), 0)
-          + COALESCE((SELECT sum(advance.additional_amount)
-            FROM equb.advance_round_payment advance
-            JOIN finance.payment p ON p.tenant_id = advance.tenant_id AND p.payment_id = advance.payment_id
-            WHERE advance.tenant_id = ${tenant}::uuid AND advance.equb_cycle_id = ${cycleId}::uuid
-              AND advance.additional_amount > 0 AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')), 0))::text AS collected`,
+        SELECT COALESCE(sum(LEAST(collected, amount)),0)::text AS collected FROM additional`,
       tx.$queryRaw<Array<{ collected: string }>>`
         WITH penalties AS (
           SELECT sp.amount,
@@ -1325,8 +1268,8 @@ export class EqubWorkspaceService {
       expectedTotal: totals.expectedTotal,
       recordedTotal: totals.recordedTotal,
       discrepancyAmount: totals.discrepancyAmount,
-      comparisonChecked: state.comparisonChecked,
-      reconciled: state.reconciled,
+      reconciled: state.steps.reconcile.done,
+      comparisonChecked: latest !== null,
       netIncome: netIncomeStr,
       distributable,
       distributed,
@@ -1368,7 +1311,7 @@ export class EqubWorkspaceService {
         if (!(state.steps.draw.done && state.steps.payout.done && state.steps.contributions.done && state.steps.returns.done))
           throw new ConflictException("Finish every round, settle contributions, and return any savings owed before reconciling.");
         const totals = await this.financialTotals(tx, tenant, cycleId);
-        const balanced = new Prisma.Decimal(totals.discrepancyAmount).isZero();
+        const balanced = Number(totals.discrepancyAmount) === 0;
         const status = balanced ? "BALANCED" : "DISCREPANCY";
         await tx.equbCycleReconciliation.create({
           data: {
@@ -1462,13 +1405,13 @@ export class EqubWorkspaceService {
         await queueSms(tx, {
           tenantId: tenant,
           sourceDomain: "EQUB",
+          equbCycleId: cycleId,
           sourceEntityType: "EQUB_CYCLE",
           sourceEntityId: cycleId,
           eventType: "EQUB_CYCLE_FINISHED",
           subject: "EQUB cycle completed",
           message: `The EQUB cycle "${cycle.name}" has been completed. Thank you for participating.`,
           recipients: await this.cycleAudience(tx, tenant, cycleId),
-          templateVariables: { cycleName: cycle.name },
           createdByUserId: actor,
         });
         return this.cycle(tx, tenant, workspaceId, cycleId);
@@ -1590,13 +1533,6 @@ export class EqubWorkspaceService {
         const locked = await this.cycle(tx, tenant, workspaceId, cycleId);
         const plan = await equbPlanEntitlements(tx, tenant, cycleId);
         assertEqubCycleFrequency(plan, value.rules.frequencyCode);
-        await assertEqubPerRoundMaximumPositionsUnchanged(
-          tx,
-          tenant,
-          cycleId,
-          locked.snapshot.rules.memberCapacity,
-          value.rules.memberCapacity,
-        );
         const activePositions = await tx.equbCycleParticipation.count({
           where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
         });
@@ -1633,7 +1569,7 @@ export class EqubWorkspaceService {
             where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
             select: { startedAt: true },
           });
-          if (subscription) await createEqubRoundInstallments(tx, tenant, cycleId, value.rules.memberCapacity, subscription.startedAt);
+          if (subscription && activePositions > 0) await createEqubRoundInstallments(tx, tenant, cycleId, activePositions, subscription.startedAt);
         }
         await this.audit(
           tx,
@@ -1661,7 +1597,7 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_PARTICIPATION_READ",
       workspaceId,
-      async (tx, tenant, actor, context) => {
+      async (tx, tenant, _actor, context) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
         if (participationId) {
@@ -1669,37 +1605,60 @@ export class EqubWorkspaceService {
             throw new BadRequestException();
           const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, participationId);
           if (!rows[0]) throw new NotFoundException();
-          return { ...this.mapParticipantRow(rows[0]), roleEditable: rows[0].userId !== actor };
+          return this.mapParticipantRow(rows[0]);
         }
         const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
         const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined, page.search, page.status, page.payoutStatus, page.pageSize, (page.page - 1) * page.pageSize);
         return {
-          items: rows.map(r => ({ ...this.mapParticipantRow(r), roleEditable: r.userId !== actor })),
+          items: rows.map(r => this.mapParticipantRow(r)),
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
-          // The cycle's configured round threshold controls when next-EQUB selection opens.
-          selectionWindowOpen: await this.continueSelectionOpen(tx, tenant, cycleId, cycle.snapshot.rules.memberCarryForwardLeadRounds ?? 2),
+          // True from the second-last round on: the Participants page then shows the
+          // "continue to next cycle" checkboxes.
+          selectionWindowOpen: await this.continueSelectionOpen(tx, tenant, cycleId),
         };
       },
     );
   }
-  nextCycleParticipants(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown) {
-    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_READ", workspaceId, async (tx, tenant, _actor, context) => {
-      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-      const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
-      const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
-      const rows = await this.participantPositionRows(
-        tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined,
-        page.search, "ACTIVE", "ALL", page.pageSize, (page.page - 1) * page.pageSize, true,
-      );
-      return {
-        items: rows.map((row) => this.mapParticipantRow(row)),
-        totalItems: rows[0]?.totalCount ?? 0,
-        page: page.page,
-        pageSize: page.pageSize,
-      };
-    });
+  nextCycleParticipants(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_PARTICIPATION_READ",
+      workspaceId,
+      async (tx, tenant, _actor, context) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
+        const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
+        const rows = await this.participantPositionRows(
+          tx,
+          tenant,
+          cycleId,
+          cycle.snapshot.rules.currency,
+          canReadPerson,
+          undefined,
+          page.search,
+          "ACTIVE",
+          "ALL",
+          page.pageSize,
+          (page.page - 1) * page.pageSize,
+          true,
+        );
+        return {
+          items: rows.map((row) => this.mapParticipantRow(row)),
+          totalItems: rows[0]?.totalCount ?? 0,
+          page: page.page,
+          pageSize: page.pageSize,
+        };
+      },
+    );
   }
   private mapParticipantRow(row: ParticipantPositionRow): EqubContracts.EqubParticipation {
     const shareHolders = row.shareHoldersJson
@@ -1744,14 +1703,14 @@ export class EqubWorkspaceService {
     payoutStatus = "ALL",
     limit = 1,
     offset = 0,
-    nextCycleOnly = false,
+    onlyContinuing = false,
   ) {
     return tx.$queryRaw<ParticipantPositionRow[]>`
       WITH directory AS (SELECT cp.cycle_participation_id AS "cycleParticipationId",
         cp.user_id AS "userId", cp.participation_no AS "participationNo",
         cp.contribution_fraction::text AS "contributionFraction",
         cp.current_status AS "currentStatus",
-        bool_or(cp.continue_next_cycle) OVER (PARTITION BY cp.tenant_id, cp.equb_cycle_id, cp.user_id, cp.current_status) AS "continueNextCycle",
+        cp.continue_next_cycle AS "continueNextCycle",
         cp.carried_over AS "carriedOver",
         cp.joined_at::text AS "joinedAt",
         CASE WHEN ${canReadPerson}::boolean THEN NULLIF(TRIM(concat_ws(' ', p.given_name, p.father_name, p.grandfather_name)), '') END AS "personName",
@@ -1888,9 +1847,9 @@ export class EqubWorkspaceService {
             AND cp2.user_id = member."userId" AND cp2.current_status = 'ACTIVE'
         ))::boolean AS "removable",
         count(*) OVER()::int AS "totalCount" FROM member
-      WHERE (${status} = 'ALL' OR member."currentStatus" = ${status})
+      WHERE (${onlyContinuing}::boolean = false OR (member."currentStatus" = 'ACTIVE' AND member."continueNextCycle" = true))
+        AND (${status} = 'ALL' OR member."currentStatus" = ${status})
         AND (${payoutStatus} = 'ALL' OR member."payoutStatus" = ${payoutStatus})
-        AND (${nextCycleOnly}::boolean = false OR member."continueNextCycle" = true)
         AND (${search} = '' OR member."cycleParticipationId"::text ILIKE '%' || ${search} || '%'
           OR member."participationNo"::text ILIKE '%' || ${search} || '%'
           OR COALESCE(member.positions, '') ILIKE '%' || ${search} || '%'
@@ -1961,7 +1920,7 @@ export class EqubWorkspaceService {
         throw new ConflictException("Positions can only be changed while the cycle is active or being set up.");
       const perRoundSubscription = await tx.platformSubscription.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
-        select: { subscriptionId: true },
+        select: { subscriptionId: true, startedAt: true },
       });
       if (perRoundSubscription && await equbPerRoundMaximumPositionsLocked(tx, tenant, cycleId, perRoundSubscription.subscriptionId))
         throw new ConflictException("Member saving positions cannot be changed after the first per-round payment is submitted or a saving round has been generated.");
@@ -1991,6 +1950,8 @@ export class EqubWorkspaceService {
         const adding = value.positionCount - held.length;
         if (capacity !== undefined && active + adding > capacity)
           throw new ConflictException("This cycle has no positions left.");
+        const plan = await equbPlanEntitlements(tx, tenant, cycleId);
+        assertEqubCyclePoolAmount(plan, cycle.snapshot.rules.contributionAmount, active + adding);
 
         const taken = new Set(
           (await tx.equbCycleParticipation.findMany({
@@ -2045,6 +2006,13 @@ export class EqubWorkspaceService {
             },
           });
         }
+      }
+
+      if (perRoundSubscription) {
+        const activePositions = await tx.equbCycleParticipation.count({
+          where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+        });
+        if (activePositions > 0) await createEqubRoundInstallments(tx, tenant, cycleId, activePositions, perRoundSubscription.startedAt);
       }
 
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_POSITIONS_SET", {
@@ -2124,10 +2092,10 @@ export class EqubWorkspaceService {
     });
   }
   /**
-   * Whether next-cycle selection is open: from the configured round's due date onward,
-   * clamping to the first scheduled round when the cycle has fewer rounds than the lead.
+   * Whether the "continue to next cycle" selection is open — true from the due date of the
+   * second-last round onward (the last round when a cycle has only one or two rounds).
    */
-  private async continueSelectionOpen(tx: TenantTransaction, tenant: string, cycleId: string, leadRounds = 2): Promise<boolean> {
+  private async continueSelectionOpen(tx: TenantTransaction, tenant: string, cycleId: string): Promise<boolean> {
     const rounds = await tx.$queryRaw<Array<{ dueSessionNo: number; dueDate: Date | null }>>`
       SELECT DISTINCT due_session_no AS "dueSessionNo", due_date AS "dueDate"
       FROM equb.contribution_schedule_item
@@ -2136,13 +2104,13 @@ export class EqubWorkspaceService {
       ORDER BY due_session_no`;
     if (!rounds.length) return false;
     const total = Math.max(...rounds.map((r) => r.dueSessionNo));
-    const target = Math.max(1, total - Math.max(1, leadRounds) + 1);
+    const target = Math.max(1, total - 1);
     const targetRound = rounds.find((r) => r.dueSessionNo === target);
     if (!targetRound?.dueDate) return false;
     return new Date() >= new Date(targetRound.dueDate);
   }
 
-  /** Officer confirms a member's choice to be carried into the next cycle. */
+  /** Officer ticks/unticks a member to be carried into the next cycle. */
   setContinueNextCycle(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, participationId: string, input: unknown) {
     return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
@@ -2150,39 +2118,16 @@ export class EqubWorkspaceService {
       if (typeof flag !== "boolean") throw new BadRequestException("Specify whether the member continues (true/false).");
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (cycle.lifecycleStatus !== "ACTIVE") throw new ConflictException("Members can be selected to continue only while the cycle is active.");
-      if (!(await this.continueSelectionOpen(tx, tenant, cycleId, cycle.snapshot.rules.memberCarryForwardLeadRounds ?? 2)))
-        throw new ConflictException("Next EQUB member selection is not open yet.");
+      if (!(await this.continueSelectionOpen(tx, tenant, cycleId)))
+        throw new ConflictException("Member carry-over selection opens on the second-last round.");
       const participant = await tx.equbCycleParticipation.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
-        select: { cycleParticipationId: true, userId: true },
+        select: { cycleParticipationId: true },
       });
       if (!participant) throw new NotFoundException();
-      const memberPositions = { tenantId: tenant, equbCycleId: cycleId, userId: participant.userId, currentStatus: "ACTIVE" };
-      await tx.$queryRaw`SELECT cycle_participation_id FROM equb.cycle_participation WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid AND user_id=${participant.userId}::uuid AND current_status='ACTIVE' FOR UPDATE`;
-      const [positionCount, selectedCount] = await Promise.all([
-        tx.equbCycleParticipation.count({ where: memberPositions }),
-        tx.equbCycleParticipation.count({ where: { ...memberPositions, continueNextCycle: true } }),
-      ]);
-      if ((flag && positionCount === selectedCount) || (!flag && selectedCount === 0))
-        return { cycleParticipationId: participationId, continueNextCycle: flag, changed: false };
-      await tx.equbCycleParticipation.updateMany({ where: memberPositions, data: { continueNextCycle: flag } });
+      await tx.equbCycleParticipation.update({ where: { cycleParticipationId: participationId }, data: { continueNextCycle: flag } });
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_CONTINUE_SET", { cycleId, continueNextCycle: flag });
-      const member = await tx.platformUserAccount.findUnique({ where: { userId: participant.userId }, select: { givenName: true, fatherName: true, grandfatherName: true, phone: true, accountStatus: true } });
-      const memberName = member ? [member.givenName, member.fatherName, member.grandfatherName].filter(Boolean).join(" ") : "Member";
-      const eventType = flag ? "EQUB_NEXT_CYCLE_MEMBER_ADDED" : "EQUB_NEXT_CYCLE_MEMBER_REMOVED";
-      const payload = { cycleId, cycleName: cycle.name, memberName };
-      await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType, userIds: [participant.userId], payload });
-      await queueSms(tx, {
-        tenantId: tenant, sourceDomain: "EQUB", sourceEntityType: "EQUB_CYCLE_PARTICIPATION", sourceEntityId: participationId,
-        eventType, templateCode: eventType,
-        subject: flag ? "Added to next EQUB registration" : "Removed from next EQUB registration",
-        message: flag
-          ? `You have been added to the registration list for the next EQUB after ${cycle.name}.`
-          : `You have been removed from the registration list for the next EQUB after ${cycle.name}.`,
-        recipients: member?.accountStatus === "ACTIVE" && member.phone ? [{ userId: participant.userId, phone: member.phone, roleContext: "EQUB_PARTICIPANT" }] : [],
-        templateVariables: { memberName, cycleName: cycle.name }, createdByUserId: actor,
-      });
-      return { cycleParticipationId: participationId, continueNextCycle: flag, changed: true };
+      return { cycleParticipationId: participationId, continueNextCycle: flag };
     });
   }
 
@@ -2586,7 +2531,7 @@ export class EqubWorkspaceService {
 
       const value = this.parse(EqubValidation.UpdateParticipantProfileSchema, input);
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
-      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      await this.cycle(tx, tenant, workspaceId, cycleId);
       const participant = await tx.equbCycleParticipation.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId },
       });
@@ -2616,10 +2561,7 @@ export class EqubWorkspaceService {
       });
 
       if (value.role !== undefined && participant.userId) {
-        await setOfficerRole(tx, tenant, actor, participant.userId, value.role, {
-          allowedRoles: cycle.snapshot.rules.officerRoles ?? OFFICER_ROLES,
-          allowDuplicateHolders: true,
-        });
+        await setOfficerRole(tx, tenant, actor, participant.userId, value.role);
       }
 
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPANT_PROFILE_UPDATED", {
@@ -2659,10 +2601,8 @@ export class EqubWorkspaceService {
           );
         const perRoundSubscription = await tx.platformSubscription.findFirst({
           where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
-          select: { subscriptionId: true },
+          select: { subscriptionId: true, startedAt: true },
         });
-        if (perRoundSubscription && await equbPerRoundMaximumPositionsLocked(tx, tenant, cycleId, perRoundSubscription.subscriptionId))
-          throw new ConflictException("Members can no longer be added after the first per-round payment is submitted or a saving round has been generated.");
         // The account may belong to another organization and not yet to this one, so it must be
         // read tenant-agnostically. Clearing the tenant alone is not enough: the
         // user_account_read RLS policy would still hide the row (no auth link, not the caller, no
@@ -2705,6 +2645,7 @@ export class EqubWorkspaceService {
           },
         });
         const plan = await equbPlanEntitlements(tx, tenant, cycleId);
+        assertEqubCyclePoolAmount(plan, cycle.snapshot.rules.contributionAmount, existingPositions + newPositions);
         const participantLimit = equbPlanParticipantLimit(plan);
         if (!heldAlready && participantLimit !== null) {
           const enrolledUsers = await tx.equbCycleParticipation.findMany({
@@ -2839,6 +2780,13 @@ export class EqubWorkspaceService {
           );
           created.push({ ...row, contributionFraction: Number(row.contributionFraction) });
         }
+        if (perRoundSubscription) {
+          const activePositionCount = await tx.equbCycleParticipation.count({
+            where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+          });
+          if (activePositionCount > 0)
+            await createEqubRoundInstallments(tx, tenant, cycleId, activePositionCount, perRoundSubscription.startedAt);
+        }
         return newPositions === 1 ? created[0] : { positions: created };
       },
     );
@@ -2875,31 +2823,13 @@ export class EqubWorkspaceService {
       reasons.push("Only a configured cycle can be activated.");
     if (active.length === 0)
       reasons.push("Enroll at least one valid participation position.");
-    if (perRoundSubscription && cycle.snapshot.rules.memberCapacity == null)
-      reasons.push("Set Max positions in Setup before activating a cycle with per-round subscription billing.");
-    if (perRoundSubscription && cycle.snapshot.rules.memberCapacity != null) {
-      const installmentCount = cycle.snapshot.rules.memberCapacity;
+    if (perRoundSubscription && active.length > 0) {
+      const installmentCount = active.length;
       const totalCents = BigInt(perRoundSubscription.priceEtb.mul(100).toFixed(0));
       const count = BigInt(installmentCount);
       const installmentEtb = totalCents > 0n ? (totalCents + 50n * count) / (100n * count) : 0n;
       if (installmentEtb < 1n)
-        reasons.push(`The per-round plan price is too low to charge at least ETB 1 across ${installmentCount} Max positions.`);
-      const locked = await equbPerRoundMaximumPositionsLocked(tx, tenant, cycleId, perRoundSubscription.subscriptionId);
-      if (locked) {
-        const installments = await tx.platformSubscriptionInstallment.findMany({
-          where: { tenantId: tenant, subscriptionId: perRoundSubscription.subscriptionId },
-          orderBy: { installmentNo: "asc" },
-          select: { installmentNo: true, dueAfterRound: true, amountEtb: true },
-        });
-        const expectedAmount = new Prisma.Decimal(installmentEtb.toString());
-        const scheduleMatches = installments.length === installmentCount && installments.every((row, index) =>
-          row.installmentNo === index + 1
-          && row.dueAfterRound === index
-          && row.amountEtb.equals(expectedAmount),
-        );
-        if (!scheduleMatches)
-          reasons.push("The locked per-round payment schedule does not match Max positions. Contact the platform administrator before activating this cycle.");
-      }
+        reasons.push(`The per-round plan price is too low to charge at least ETB 1 across ${installmentCount} active positions.`);
     }
     if (participantLimit !== null && uniqueParticipantCount > participantLimit)
       reasons.push(`This EQUB plan allows up to ${participantLimit} participants in a cycle.`);
@@ -3001,10 +2931,8 @@ export class EqubWorkspaceService {
           where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
           select: { startedAt: true },
         });
-        if (subscription) {
-          if (checked.maximumPositions == null) throw new ConflictException("Set Max positions in Setup before activating a cycle with per-round subscription billing.");
-          await createEqubRoundInstallments(tx, tenant, cycleId, checked.maximumPositions, subscription.startedAt);
-        }
+        if (subscription && checked.positionCount > 0)
+          await createEqubRoundInstallments(tx, tenant, cycleId, checked.positionCount, subscription.startedAt);
         await this.audit(
           tx,
           tenant,
@@ -3090,7 +3018,7 @@ export class EqubWorkspaceService {
           COALESCE(sum(collected), 0)::text AS "collectedAmount",
           COALESCE(sum(CASE WHEN active THEN GREATEST(amount - collected, 0) ELSE 0 END), 0)::text AS "outstandingAmount",
           count(*) FILTER (WHERE active)::int AS "participantsCount",
-          count(*) FILTER (WHERE active AND due_date < CURRENT_DATE AND collected < amount)::int AS "missedCount"
+          count(*) FILTER (WHERE active AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date AND collected < amount)::int AS "missedCount"
         FROM obligations
         GROUP BY due_session_no, due_date
         ORDER BY due_session_no ASC, due_date ASC
@@ -3827,13 +3755,13 @@ export class EqubWorkspaceService {
         await queueSms(tx, {
           tenantId: tenant,
           sourceDomain: "EQUB",
+          equbCycleId: cycleId,
           sourceEntityType: "EQUB_PAYOUT",
           sourceEntityId: cycleId,
           eventType: "EQUB_DRAW_WINNER_SELECTED",
           subject: "EQUB draw result",
           message: `EQUB draw: round ${round} winner is ${winnerName} (position #${winner.positionNumber}).`,
           recipients: await this.cycleAudience(tx, tenant, cycleId),
-          templateVariables: { round, winnerName, position: winner.positionNumber },
           createdByUserId: actor,
         });
 
@@ -3990,36 +3918,6 @@ export class EqubWorkspaceService {
           LEFT JOIN platform.user_account payer ON payer.user_id = pay.payer_user_id
           WHERE ac.tenant_id = ${tenant}::uuid AND ac.equb_cycle_id = ${cycleId}::uuid
             AND ac.status <> 'VOID' AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
-            AND NOT EXISTS (
-              SELECT 1 FROM equb.advance_round_payment advance
-              WHERE advance.tenant_id = ac.tenant_id
-                AND advance.payment_id = pay.payment_id
-                AND advance.cycle_participation_id = ac.cycle_participation_id
-                AND advance.round_no = si.due_session_no
-                AND advance.additional_amount > 0
-            )
-
-          UNION ALL
-
-          SELECT ('future-additional-' || advance.advance_round_payment_id::text) AS "cycleIncomeId",
-            advance.round_no AS "roundNo", 'ADDITIONAL_SAVING' AS source,
-            'Additional saving' AS "incomeName", 'Additional saving' AS category,
-            concat_ws(' ', 'Position ' || cp.participation_no::text,
-              NULLIF(concat_ws(' ', member.given_name, member.father_name, member.grandfather_name), '')) AS description,
-            NULL::integer AS "buyerPosition", advance.additional_amount::text AS amount,
-            pay.currency, pay.paid_at AS "receivedAt", pay.created_at AS "createdAt",
-            COALESCE(recorder.login_identifier, payer.login_identifier, 'System User') AS "recordedByName"
-          FROM equb.advance_round_payment advance
-          JOIN finance.payment pay ON pay.tenant_id = advance.tenant_id AND pay.payment_id = advance.payment_id
-          JOIN equb.cycle_participation cp
-            ON cp.tenant_id = advance.tenant_id AND cp.cycle_participation_id = advance.cycle_participation_id
-          JOIN platform.user_account member ON member.user_id = cp.user_id
-          LEFT JOIN platform.user_account recorder ON recorder.user_id = pay.recorded_by_user_id
-          LEFT JOIN platform.user_account payer ON payer.user_id = pay.payer_user_id
-          WHERE advance.tenant_id = ${tenant}::uuid AND advance.equb_cycle_id = ${cycleId}::uuid
-            AND advance.additional_amount > 0
-            AND advance.status IN ('PENDING', 'APPLIED')
-            AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
 
           UNION ALL
 
@@ -4581,7 +4479,7 @@ export class EqubWorkspaceService {
         SELECT COALESCE(max(s.due_session_no), 1)::int AS "currentRound"
         FROM equb.contribution_schedule_item s
         WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
-          AND s.due_date <= CURRENT_DATE
+          AND s.due_date <= (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date
       `;
       const currentRound = currentPeriodResult[0]?.currentRound ?? 1;
 
@@ -4692,7 +4590,7 @@ export class EqubWorkspaceService {
           description: r.description,
           amount: r.amount,
           currency: r.currency || "ETB",
-          date: r.incurredAt ? new Date(r.incurredAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+          date: r.incurredAt ? new Date(r.incurredAt).toISOString().split("T")[0] : addisCalendarDate(),
           recordedByUserId: r.recordedByUserId,
           recordedByName: r.recordedByName || "Authorized User",
           approvalStatus: status,
@@ -5092,14 +4990,6 @@ export class EqubWorkspaceService {
         });
         if (activeCycle) {
           await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${activeCycle.equbCycleId}::uuid FOR UPDATE`;
-          const cycle = await this.cycle(tx, tenant, workspaceId, activeCycle.equbCycleId);
-          await assertEqubPerRoundMaximumPositionsUnchanged(
-            tx,
-            tenant,
-            activeCycle.equbCycleId,
-            cycle.snapshot.rules.memberCapacity,
-            parsed.data.memberCapacity ?? undefined,
-          );
         }
       }
       const row = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId } });
@@ -5145,7 +5035,7 @@ export class EqubWorkspaceService {
         if (freq === "CUSTOM") { const days = typeof p.frequencyIntervalDays === "number" ? p.frequencyIntervalDays : cyc.snapshot.rules.frequencyIntervalDays; if (days) rules.frequencyIntervalDays = days; }
         else delete rules.frequencyIntervalDays;
         if (typeof p.memberCapacity === "number") rules.memberCapacity = p.memberCapacity;
-        if (typeof p.memberCarryForwardLeadRounds === "number") rules.memberCarryForwardLeadRounds = p.memberCarryForwardLeadRounds;
+        else if (p.memberCapacity === null) delete rules.memberCapacity;
         if (typeof p.hospitalityContribution === "string") rules.hospitalityContribution = p.hospitalityContribution;
         if (typeof p.meetingDay === "string") rules.meetingDay = p.meetingDay;
         if (typeof p.meetingTime === "string") rules.meetingTime = p.meetingTime;
@@ -5164,12 +5054,12 @@ export class EqubWorkspaceService {
           if (JSON.stringify(reparsed.data) !== JSON.stringify(cyc.snapshot.rules)) {
             await this.snapshot(tx, tenant, current.equbCycleId, cyc.snapshot.versionNo + 1, reparsed.data);
           }
-          if (cyc.lifecycleStatus === "ACTIVE" && reparsed.data.memberCapacity !== undefined && reparsed.data.memberCapacity !== cyc.snapshot.rules.memberCapacity) {
+          if (cyc.lifecycleStatus === "ACTIVE" && reparsed.data.memberCapacity !== cyc.snapshot.rules.memberCapacity) {
             const subscription = await tx.platformSubscription.findFirst({
               where: { tenantId: tenant, equbCycleId: current.equbCycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
               select: { startedAt: true },
             });
-            if (subscription) await createEqubRoundInstallments(tx, tenant, current.equbCycleId, reparsed.data.memberCapacity, subscription.startedAt);
+            if (subscription && activePositions > 0) await createEqubRoundInstallments(tx, tenant, current.equbCycleId, activePositions, subscription.startedAt);
           }
         }
       }

@@ -79,6 +79,17 @@ function displayBeforeValue(value: unknown) {
   return /^(not present|not captured|not set)$/i.test(display.trim()) ? "-" : display;
 }
 
+function translateAuditValue(value: string, translate: (text: string) => string) {
+  const symbolic: Record<string, string> = {
+    ACTIVE: "Active", ALIVE: "Alive", APPROVED: "Approved", BANK_TRANSFER: "Bank transfer", CAPACITY_ADDON: "Capacity add-on",
+    CASH: "Cash", CHAIRPERSON: "Chairperson", COLLECTOR: "Collector", DECEASED: "Deceased", DUE: "Due",
+    MANUAL_EARLY: "Manual early collection", MEMBER: "Member", MOBILE_TRANSFER: "Mobile transfer", PAID: "Paid",
+    PENDING: "Pending", PER_CYCLE: "Per cycle", PER_ROUND: "Per round", REJECTED: "Rejected", SCHEDULED: "Scheduled",
+    SECRETARY: "Secretary", SUBMITTED: "Submitted", AUTOMATIC: "Automatic", XLSX_HOUSEHOLD_IMPORT: "XLSX household import",
+  };
+  return translate(symbolic[value] ?? value);
+}
+
 function comparisonValue(key: string, value: unknown) {
   if (key.toLocaleLowerCase() === "body" && value && typeof value === "object" && !Array.isArray(value)) {
     const body = value as Record<string, unknown>;
@@ -109,6 +120,11 @@ function comparisonValue(key: string, value: unknown) {
 
 function normalizeComparisonField(value: string) {
   return value.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").replaceAll(/\s+/g, " ").trim().toLocaleLowerCase();
+}
+
+function auditFieldLabel(value: string) {
+  const spaced = value.replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2").replaceAll("_", " ").replaceAll(/\s+/g, " ").trim();
+  return spaced ? spaced[0]!.toLocaleUpperCase() + spaced.slice(1) : value;
 }
 
 function isRequestMetadataField(value: string) {
@@ -156,7 +172,7 @@ function financialAmountChanges(details: Record<string, unknown>) {
   return { title: section.title, rows };
 }
 
-function displayDetailValue(key: string, value: unknown, locale: "en" | "am" = "en") {
+function displayDetailValue(key: string, value: unknown, locale: "en" | "am" = "en", translate: (text: string) => string = (text) => text) {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
     const date = new Date(value);
     if (Number.isFinite(date.getTime())) return formatEthiopian(value, locale, "dateTime");
@@ -164,6 +180,9 @@ function displayDetailValue(key: string, value: unknown, locale: "en" | "am" = "
   if (key === "Action") {
     const legacyAction = String(value).toLocaleUpperCase().replaceAll(" ", "_");
     if (["EDIR_SETTING_CREATED", "EDIR_SETTING_UPDATED", "EDIR_SETTING_DELETED"].includes(legacyAction)) return displayAction(legacyAction);
+  }
+  if (typeof value === "string") {
+    return translateAuditValue(value, translate);
   }
   return key === "Action" ? String(value).replaceAll("_", " ").toLocaleLowerCase() : String(value);
 }
@@ -263,20 +282,20 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
             return <Fragment key={event.id}>
               <tr className="admin-audit-row" role="button" tabIndex={0} aria-expanded={expanded} aria-label={`${expanded ? t("Hide") : t("Show")} details for ${t(displayAction(event.action))}`} onClick={() => setExpandedId(expanded ? null : event.id)} onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter" || keyEvent.key === " ") { keyEvent.preventDefault(); setExpandedId(expanded ? null : event.id); } }}>
                 <td><span className="admin-audit-action"><span aria-hidden="true">{expanded ? "−" : "+"}</span><strong>{t(displayAction(event.action))}</strong></span></td>
-                <td>{event.performedByName}</td><td>{event.performedByRole}</td><td>{formatEthiopian(event.occurredAt, t.locale, "dateTime")}</td>
+                <td>{event.performedByName}</td><td>{t(event.performedByRole)}</td><td>{formatEthiopian(event.occurredAt, t.locale, "dateTime")}</td>
               </tr>
               {expanded && <tr className="admin-audit-detail-row"><td colSpan={4}><div className="admin-audit-detail-panel">
                 {event.action === "EDIR_MEMBER_INFORMATION_UPDATED" && (!event.details.Before || !event.details.After) && <p className="admin-audit-snapshot-unavailable">{t("This entry was recorded before before-and-after snapshots were available. Its earlier values cannot be recovered. Restart the API, then make a new edit to capture the comparison.")}</p>}
                 {changedFields.length > 0 && before && after && <section className="admin-audit-comparison">
                   <DataTable caption={t("Before and after values")}>
                     <thead><tr><th>{t("Field")}</th><th>{t("Before")}</th><th>{t("After")}</th></tr></thead>
-                  <tbody>{changedFields.map((field) => <tr key={field}><th scope="row">{field.toLocaleLowerCase() === "body" ? t("Article text") : field}</th><td className="admin-audit-comparison-text">{displayBeforeValue(comparisonValue(field, before[field]))}</td><td className="admin-audit-comparison-text">{comparisonValue(field, after[field])}</td></tr>)}</tbody>
+                    <tbody>{changedFields.map((field) => <tr key={field}><th scope="row">{field.toLocaleLowerCase() === "body" ? t("Article text") : t(auditFieldLabel(field))}</th><td className="admin-audit-comparison-text">{displayBeforeValue(translateAuditValue(comparisonValue(field, before[field]), t))}</td><td className="admin-audit-comparison-text">{translateAuditValue(comparisonValue(field, after[field]), t)}</td></tr>)}</tbody>
                   </DataTable>
                 </section>}
                 {!isFinancialAmountUpdate && changedFields.length === 0 && fallbackComparison.length > 0 && <section className="admin-audit-comparison">
                   <DataTable caption={t("Before and after values")}>
                     <thead><tr><th>{t("Field")}</th><th>{t("Before")}</th><th>{t("After")}</th></tr></thead>
-                    <tbody>{fallbackComparison.map((row) => <tr key={row.field}><th scope="row">{row.field.toLocaleLowerCase() === "body" ? t("Article text") : row.field}</th><td className="admin-audit-comparison-text">{displayBeforeValue(row.before)}</td><td className="admin-audit-comparison-text">{row.after}</td></tr>)}</tbody>
+                    <tbody>{fallbackComparison.map((row) => <tr key={row.field}><th scope="row">{row.field.toLocaleLowerCase() === "body" ? t("Article text") : t(auditFieldLabel(row.field))}</th><td className="admin-audit-comparison-text">{displayBeforeValue(translateAuditValue(row.before, t))}</td><td className="admin-audit-comparison-text">{translateAuditValue(row.after, t)}</td></tr>)}</tbody>
                   </DataTable>
                 </section>}
                 {amountChanges && <section className="admin-audit-comparison">
@@ -284,7 +303,7 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
                   {amountChanges.rows.length ? <DataTable caption={t("{section} amount changes", { section: t(amountChanges.title) })}><thead><tr><th>{t("Type")}</th><th>{t("Before")}</th><th>{t("After")}</th></tr></thead><tbody>{amountChanges.rows.map((row) => <tr key={row.field}><th scope="row">{row.field}</th><td>{displayBeforeValue(row.before)}</td><td>{row.after}</td></tr>)}</tbody></DataTable> : <p>{t("No changed amounts were recorded.")}</p>}
                 </section>}
                 <dl>
-                  {displayDetailEntries.map(([key, value]) => <div key={key}><dt>{key === "invitedMembers" ? t("Invited members") : key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").trim()}</dt><dd>{["assignedMembers", "invitedMembers"].includes(key) && Array.isArray(value) ? <><ul className="admin-audit-member-list">{visibleMemberList.map((item, index) => <li key={(memberListPage - 1) * 10 + index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul>{memberList.length > 10 && <Pagination currentPage={memberListPage} totalPages={memberListTotalPages} totalItems={memberList.length} pageSize={10} onPageChange={(nextPage) => setAssignedMembersPageByEvent((current) => ({ ...current, [event.id]: nextPage }))} onPageSizeChange={() => undefined} pageSizeOptions={[10]} />}</> : Array.isArray(value) ? <ul className="admin-audit-member-list">{value.map((item, index) => <li key={index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul> : value !== null && typeof value === "object" ? <pre>{JSON.stringify(value, null, 2)}</pre> : displayDetailValue(key, value, t.locale)}</dd></div>)}
+                  {displayDetailEntries.map(([key, value]) => <div key={key}><dt>{key === "invitedMembers" ? t("Invited members") : t(auditFieldLabel(key))}</dt><dd>{["assignedMembers", "invitedMembers"].includes(key) && Array.isArray(value) ? <><ul className="admin-audit-member-list">{visibleMemberList.map((item, index) => <li key={(memberListPage - 1) * 10 + index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul>{memberList.length > 10 && <Pagination currentPage={memberListPage} totalPages={memberListTotalPages} totalItems={memberList.length} pageSize={10} onPageChange={(nextPage) => setAssignedMembersPageByEvent((current) => ({ ...current, [event.id]: nextPage }))} onPageSizeChange={() => undefined} pageSizeOptions={[10]} />}</> : Array.isArray(value) ? <ul className="admin-audit-member-list">{value.map((item, index) => <li key={index}>{item && typeof item === "object" && "memberName" in item ? `#${String(item.memberNumber)} ${String(item.memberName)}` : String(item)}</li>)}</ul> : value !== null && typeof value === "object" ? <pre>{JSON.stringify(value, null, 2)}</pre> : displayDetailValue(key, value, t.locale, t)}</dd></div>)}
                   {displayDetailEntries.length === 0 && !event.resourceId && <div><dt>{t("Details")}</dt><dd>{t("No additional details recorded.")}</dd></div>}
                 </dl>
               </div></td></tr>}

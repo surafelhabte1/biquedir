@@ -7,6 +7,7 @@ import { getLocale } from "../../i18n/server";
 import { translator } from "../../i18n/translate";
 import { dateLocale, type Locale } from "../../i18n/config";
 import { formatEthiopian, ethiopianMonthKeyLabel } from "../../i18n/ethiopian.ts";
+import { SmsQuotaBanner } from "../workspace/sms-quota-banner";
 
 function meetingDate(value: string, locale: Locale) {
   const date = new Date(value);
@@ -27,7 +28,7 @@ function shortMonth(value: string, locale: Locale) {
 
 const withQuery = (href: string, key: string, value: string) => `${href}${href.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(value)}`;
 
-export async function EdirDashboard({ dashboard, membersHref, contributionsHref, obligationsHref, benefitsHref, governanceHref, subscriptionHref }: {
+export async function EdirDashboard({ dashboard, membersHref, contributionsHref, obligationsHref, benefitsHref, governanceHref, subscriptionHref, smsLimitReached = false }: {
   dashboard: EdirContracts.Dashboard;
   membersHref: string;
   contributionsHref: string;
@@ -35,6 +36,7 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
   benefitsHref: string;
   governanceHref: string;
   subscriptionHref: string;
+  smsLimitReached?: boolean;
 }) {
   const locale = await getLocale();
   const t = translator(locale);
@@ -96,6 +98,7 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
       <div><strong>{t("EDIR plan expires in {days}", { days: days(reminderDays) })}</strong><span>{t("Plan period ends {date}.", { date: addisDate(subscriptionExpiry.expiresAt) })}</span></div>
       <a href={subscriptionHref}>{t("View subscription")}</a>
     </aside>}
+    {smsLimitReached && <SmsQuotaBanner href={subscriptionHref} />}
 
     <section className="edir-dashboard-attention-section" aria-label={t("Needs attention")}>
       <div className="edir-dashboard-attention-grid">

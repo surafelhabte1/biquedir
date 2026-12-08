@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Dialog } from "../../components/ui/dialog";
 
-export function PaymentEvidencePreview({ tenantId, fileId, filename, mediaType }: { tenantId: string; fileId?: string | null; filename?: string | null; mediaType?: string | null }) { const t = useT();
+export function PaymentEvidencePreview({ tenantId, fileId, filename, mediaType, source }: { tenantId: string; fileId?: string | null; filename?: string | null; mediaType?: string | null; source?: string }) { const t = useT();
   const [open, setOpen] = useState(false);
   if (!fileId) return null;
-  const src = `/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(fileId)}`;
+  const src = source ?? `/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(fileId)}`;
   const displayName = filename || "Payment evidence";
   const isImage = mediaType?.startsWith("image/");
   return <>

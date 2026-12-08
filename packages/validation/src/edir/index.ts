@@ -9,6 +9,7 @@ import { z } from "zod";
 import { EthiopianPhoneSchema, WorkspaceAdministratorSchema } from "../shared/workspace.ts";
 import { InstallmentAmountSchema, PaymentMethodSchema, PaymentMethodValues, PaymentRecordingFields } from "../finance/index.ts";
 import { IdentifierTypeSchema, PersonNameSchema } from "../platform/person.ts";
+import { addisCalendarDate } from "../shared/time.ts";
 const text = (max: number) => z.string().trim().min(1).max(max).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 const workspaceName = z.string().trim().min(2).max(200).refine(v => !/[\u0000-\u001f\u007f]/.test(v));
 export const WorkspaceProfileSchema = z.strictObject({
@@ -88,6 +89,11 @@ export const ContributionPaymentCreate = z.strictObject({
   currency: z.literal("ETB").default("ETB"),
   paidAt: z.iso.datetime({ offset: true }),
 });
+export const NextContributionAdvanceCreate = z.strictObject({
+  ...PaymentRecordingFields,
+  membershipIds: z.array(z.uuid()).min(1).max(5000).refine((ids) => new Set(ids).size === ids.length, "Select each member only once."),
+  paidAt: z.iso.datetime({ offset: true }),
+});
 export const MemberPaymentRequestCreate = z.strictObject({
   ...PaymentRecordingFields,
   obligationId: z.uuid(),
@@ -136,7 +142,7 @@ export const PaymentRequestReview = z.strictObject({
 export const BenefitDeathEventCreate = z.strictObject({
   membershipId: z.uuid(),
   subjectUserId: z.uuid(),
-  dateOfDeath: z.iso.date().refine(value => value <= new Date().toISOString().slice(0, 10), "Date of death must be today or earlier."),
+  dateOfDeath: z.iso.date().refine(value => value <= addisCalendarDate(), "Date of death must be today or earlier."),
   description: optionalText(2000),
 });
 export const BenefitSupportCreate = z.strictObject({
@@ -203,7 +209,7 @@ export const MembershipRole = z
 
 /** Joining date may be historical when the EDIR plan limits membership to an age range. */
 export const MembershipCreate = z.strictObject({
-  userId: z.uuid(),
+  phone: EthiopianPhoneSchema,
   joinDate: z.iso.date().optional(),
   role: MembershipRole.optional(),
 });

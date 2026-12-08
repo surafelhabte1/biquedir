@@ -5,6 +5,7 @@ import { Button, Field, Input, Select, Notice, SectionCard } from "../../compone
 import { formErrors } from "../../components/ui/forms";
 import { equbCycleDate, ruleLabels, ruleValue, ruleSections } from "./presentation";
 import { equbRequest } from "./request";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 
 const FREQUENCIES = [
   { code: "WEEKLY", label: "Weekly" },
@@ -15,7 +16,7 @@ const FREQUENCIES = [
   { code: "QUARTERLY", label: "Every 3 months" },
   { code: "CUSTOM", label: "Custom interval" },
 ];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => addisCalendarDate();
 
 export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false, onSaved, onDirtyChange }: {
   path: string; cycle?: EqubCycle; cycles?: EqubCycle[]; canSubmit?: boolean;
@@ -84,7 +85,7 @@ export function CycleConfiguration({ path, cycle, cycles = [], canSubmit = false
             <Field required id="rule-frequencyCode" label={t("Contribution frequency")} error={errors["rule-frequencyCode"]}><Select name="frequencyCode" required value={frequencyCode} onChange={e => setFrequencyCode(e.target.value)}><option value="">{t("Select frequency")}</option>{!FREQUENCIES.some(f => f.code === frequencyCode) && frequencyCode && <option value={frequencyCode}>{frequencyCode}</option>}{FREQUENCIES.map(f => <option key={f.code} value={f.code}>{t(f.label)}</option>)}</Select></Field>
             {frequencyCode === "CUSTOM" && <Field required id="rule-frequencyIntervalDays" label={t("Interval in days")} error={errors["rule-frequencyIntervalDays"]}><Input name="frequencyIntervalDays" required type="number" min={1} max={100000} step={1} value={intervalDays} onChange={e => setIntervalDays(e.target.value)} /></Field>}
             <Field id="rule-hospitalityContribution" label={t("Additional contribution (ETB)")} optional><Input name="hospitalityContribution" type="number" min={0} step={0.01} inputMode="decimal" value={extraContribution} onChange={e => setExtraContribution(e.target.value)} /></Field>
-            <Field id="rule-memberCapacity" label={t("Maximum positions")} optional hint={cycle?.maxPositionsLocked ? t("Locked after the first per-round payment is submitted or a saving round is generated.") : undefined}><Input name="memberCapacity" type="number" min={1} max={100000} step={1} value={memberCapacity} disabled={cycle?.maxPositionsLocked} onChange={e => setMemberCapacity(e.target.value)} /></Field>
+            <Field id="rule-memberCapacity" label={t("Maximum positions")} optional hint={t("Optional enrollment limit. The subscription installments are based on active positions and can be recalculated as members join.")}><Input name="memberCapacity" type="number" min={1} max={100000} step={1} value={memberCapacity} onChange={e => setMemberCapacity(e.target.value)} /></Field>
         </div>
         <div className="equb-form-actions">{canSubmit && <Button type="submit" disabled={busy}>{busy ? t("Saving...") : t("Save setup")}</Button>}</div>
       </fieldset>

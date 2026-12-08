@@ -22,7 +22,7 @@ type Plan = {
   planId: string; productCode: Product; tierName: string | null; name: string; description: string | null;
   billingInterval: Interval; priceEtb: string; memberLimit: number | null;
   maxPoolEtb: string | null; participantLimit: number | null; cycleFrequency: Frequency | null;
-  maxTenureYears: number | null; includedSms: number | null; extraSmsPriceEtb: string | null;
+  maxTenureYears: number | null; includedSms: number | null;
   features: EdirFeatures | null;
   status: "ACTIVE" | "ARCHIVED"; createdAt: string; updatedAt: string;
   createdByUserId: string | null;
@@ -39,7 +39,7 @@ type PlanSubscriber = {
 type Draft = {
   tierName: string; description: string; billingInterval: Interval; priceEtb: string;
   capacity: string; maxPoolEtb: string; cycleFrequency: Frequency;
-  maxTenureYears: string; includedSms: string; extraSmsPriceEtb: string;
+  maxTenureYears: string; includedSms: string;
   features: EdirFeatures;
 };
 const defaultTier = (product: Product) => product === "EDIR" ? "Basic" : "Basic";
@@ -52,7 +52,9 @@ function defaultEdirFeatures(tier: string): EdirFeatures {
     selfServiceImport: !standard, assistedImport: standard, basicSms: true, duesAndMourningAlerts: standard,
     urgentFuneralBroadcasts: premium, customSenderId: premium, auditRetentionDays: premium ? null : standard ? 365 : 30 };
 }
-const blankDraft = (product: Product): Draft => ({ tierName: defaultTier(product), description: "", billingInterval: product === "EDIR" ? "MONTHLY" : "PER_CYCLE", priceEtb: "", capacity: "", maxPoolEtb: "", cycleFrequency: "MONTHLY_BIWEEKLY", maxTenureYears: "", includedSms: "", extraSmsPriceEtb: "", features: defaultEdirFeatures(defaultTier(product)) });
+const blankDraft = (product: Product): Draft => ({ tierName: defaultTier(product), description: "", billingInterval: product === "EDIR" ? "MONTHLY" : "PER_CYCLE", priceEtb: "", capacity: "", maxPoolEtb: "", cycleFrequency: "MONTHLY_BIWEEKLY", maxTenureYears: "", includedSms: "", features: defaultEdirFeatures(defaultTier(product)) });
+type AddonPricing = { edirAdditionalMemberMonthlyEtb: string | null; edirAdditionalMemberYearlyEtb: string | null; edirAdditionalSmsPriceEtb: string | null; equbAdditionalParticipantEtb: string | null; equbAdditionalSmsPriceEtb: string | null };
+const emptyAddonPricing: AddonPricing = { edirAdditionalMemberMonthlyEtb: null, edirAdditionalMemberYearlyEtb: null, edirAdditionalSmsPriceEtb: null, equbAdditionalParticipantEtb: null, equbAdditionalSmsPriceEtb: null };
 
 async function readApiError(response: Response) {
   const payload = await response.json().catch(() => null) as { message?: unknown } | null;
@@ -112,6 +114,8 @@ function featureSummary(features: EdirFeatures | null, tier: string | null, opti
 export function SubscriptionPlanCatalog() {
   const t = useT();
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [addonDraft, setAddonDraft] = useState<Record<keyof AddonPricing, string>>({ edirAdditionalMemberMonthlyEtb: "", edirAdditionalMemberYearlyEtb: "", edirAdditionalSmsPriceEtb: "", equbAdditionalParticipantEtb: "", equbAdditionalSmsPriceEtb: "" });
+  const [pricingBusy, setPricingBusy] = useState(false);
   const [featureOptions, setFeatureOptions] = useState<{ key: keyof Omit<EdirFeatures, "auditRetentionDays">; label: string }[]>([]);
   const [product, setProduct] = useState<Product>("EDIR");
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
@@ -120,6 +124,7 @@ export function SubscriptionPlanCatalog() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const [addonPricingOpen, setAddonPricingOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorStep, setEditorStep] = useState<1 | 2>(1);
   const planFormRef = useRef<HTMLFormElement>(null);
@@ -137,15 +142,18 @@ export function SubscriptionPlanCatalog() {
   async function load() {
     setLoading(true); setError("");
     try {
-      const [plansResponse, featuresResponse] = await Promise.all([
+      const [plansResponse, featuresResponse, pricingResponse] = await Promise.all([
         fetch("/api/platform/subscription-plans", { credentials: "same-origin", cache: "no-store" }),
         fetch("/api/platform/subscription-plans/feature-catalog", { credentials: "same-origin", cache: "no-store" }),
+        fetch("/api/platform/subscription-plans/addon-pricing", { credentials: "same-origin", cache: "no-store" }),
       ]);
       if (!plansResponse.ok) throw new Error(await readApiError(plansResponse));
       if (!featuresResponse.ok) throw new Error(await readApiError(featuresResponse));
-      const [value, features] = await Promise.all([plansResponse.json(), featuresResponse.json()]) as [Plan[], { key: keyof Omit<EdirFeatures, "auditRetentionDays">; label: string }[]];
+      if (!pricingResponse.ok) throw new Error(await readApiError(pricingResponse));
+      const [value, features, pricing] = await Promise.all([plansResponse.json(), featuresResponse.json(), pricingResponse.json()]) as [Plan[], { key: keyof Omit<EdirFeatures, "auditRetentionDays">; label: string }[], AddonPricing];
       setPlans(Array.isArray(value) ? value : []);
       setFeatureOptions(Array.isArray(features) ? features : []);
+      setAddonDraft(Object.fromEntries(Object.entries(pricing ?? emptyAddonPricing).map(([key, amount]) => [key, amount ?? ""])) as Record<keyof AddonPricing, string>);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load the plan catalog."); }
     finally { setLoading(false); }
   }
@@ -209,7 +217,7 @@ export function SubscriptionPlanCatalog() {
     setDraft({ tierName: plan.tierName ?? defaultTier(plan.productCode), description: plan.description ?? "", billingInterval: plan.billingInterval, priceEtb: plan.priceEtb,
       capacity: String(plan.productCode === "EDIR" ? plan.memberLimit ?? "" : plan.participantLimit ?? ""),
       maxPoolEtb: plan.maxPoolEtb ?? "", cycleFrequency: plan.cycleFrequency ?? "MONTHLY_BIWEEKLY",
-      maxTenureYears: String(plan.maxTenureYears ?? ""), includedSms: String(plan.includedSms ?? ""), extraSmsPriceEtb: plan.extraSmsPriceEtb ?? "", features: normalizeFeatures(plan.features, plan.tierName ?? "Basic") });
+      maxTenureYears: String(plan.maxTenureYears ?? ""), includedSms: String(plan.includedSms ?? ""), features: normalizeFeatures(plan.features, plan.tierName ?? "Basic") });
     setEditorStep(1); setError(""); setEditorOpen(true);
   }
   function continueToFeatures() {
@@ -230,7 +238,7 @@ export function SubscriptionPlanCatalog() {
       maxPoolEtb: edir ? null : nullableAmount(draft.maxPoolEtb),
       participantLimit: edir ? null : nullableNumber(draft.capacity), cycleFrequency: edir ? null : draft.cycleFrequency,
       maxTenureYears: edir ? nullableNumber(draft.maxTenureYears) : null,
-      includedSms: edir ? nullableNumber(draft.includedSms) : null, extraSmsPriceEtb: edir ? nullableAmount(draft.extraSmsPriceEtb) : null,
+      includedSms: nullableNumber(draft.includedSms),
       features: edir ? {
         ...draft.features,
         duesAndFines: false, multiAccountTreasury: false, interEdirLiabilityInvoices: false, assetMaintenanceTracking: false,
@@ -246,6 +254,20 @@ export function SubscriptionPlanCatalog() {
       setEditorOpen(false); setToast(`${payload.name} ${editing ? "updated" : "created"}.`); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the subscription plan."); }
     finally { setBusy(false); }
+  }
+  async function saveAddonPricing() {
+    if (pricingBusy) return;
+    setPricingBusy(true); setError("");
+    try {
+      const payload = Object.fromEntries(Object.entries(addonDraft).map(([key, value]) => [key, nullableAmount(value)]));
+      const response = await fetch("/api/platform/subscription-plans/addon-pricing", { method: "PATCH", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      if (!response.ok) throw new Error(await readApiError(response));
+      const value = await response.json() as AddonPricing;
+      setAddonDraft(Object.fromEntries(Object.entries(value).map(([key, amount]) => [key, amount ?? ""])) as Record<keyof AddonPricing, string>);
+      setAddonPricingOpen(false);
+      setToast(t("Global add-on prices saved."));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("Could not save global add-on prices.")); }
+    finally { setPricingBusy(false); }
   }
   async function changeStatus() {
     if (!statusTarget || busy) return; const target = statusTarget, status = target.status === "ACTIVE" ? "ARCHIVED" : "ACTIVE";
@@ -270,16 +292,32 @@ export function SubscriptionPlanCatalog() {
   }
 
   return <div className="ui-workflow platform-plan-catalog">
-    {error && !editorOpen && !statusTarget && <Notice tone="error">{t(error)}</Notice>}
+    {error && !editorOpen && !statusTarget && !addonPricingOpen && <Notice tone="error">{t(error)}</Notice>}
     {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
-    <div className="platform-plan-tabs" role="tablist" aria-label={t("Plan product")}>
-      {(["EDIR", "EQUB"] as const).map((item) => <button type="button" role="tab" aria-selected={product === item} className={product === item ? "is-active" : ""} key={item} onClick={() => { setProduct(item); setStatusFilter("ACTIVE"); }}>{item === "EDIR" ? t("EDIR monthly and yearly") : t("EQUB per cycle")}</button>)}
-      <Button className="platform-plan-create-button" onClick={openCreate} disabled={busy}>{t("Create plan")}</Button>
+    <div className="platform-plan-tab-row">
+      <div className="platform-plan-tabs" role="tablist" aria-label={t("Plan product")}>
+        {(["EDIR", "EQUB"] as const).map((item) => <button type="button" role="tab" aria-selected={product === item} className={product === item ? "is-active" : ""} key={item} onClick={() => { setProduct(item); setStatusFilter("ACTIVE"); }}>{item === "EDIR" ? t("EDIR monthly and yearly") : t("EQUB per cycle")}</button>)}
+      </div>
+      <div className="platform-plan-tab-actions">
+        <Button type="button" variant="secondary" onClick={() => { setError(""); setAddonPricingOpen(true); }}>{t("Add-on pricing")}</Button>
+        <Button className="platform-plan-create-button" onClick={openCreate} disabled={busy}>{t("Create plan")}</Button>
+      </div>
     </div>
+    {addonPricingOpen && <Dialog title={t("Global add-on pricing")} description={t("These rates apply across plans for each product. Set them once here.")} busy={pricingBusy} onClose={() => { if (!pricingBusy) { setAddonPricingOpen(false); setError(""); } }}>
+      <div className="platform-plan-form-grid">
+        <Field id="global-edir-member-monthly" label={t("EDIR additional member (ETB per month)")}><Input type="number" min="0" step="0.01" inputMode="decimal" value={addonDraft.edirAdditionalMemberMonthlyEtb} onChange={(event) => setAddonDraft((v) => ({ ...v, edirAdditionalMemberMonthlyEtb: event.target.value }))} /></Field>
+        <Field id="global-edir-member-yearly" label={t("EDIR additional member (ETB per year)")}><Input type="number" min="0" step="0.01" inputMode="decimal" value={addonDraft.edirAdditionalMemberYearlyEtb} onChange={(event) => setAddonDraft((v) => ({ ...v, edirAdditionalMemberYearlyEtb: event.target.value }))} /></Field>
+        <Field id="global-edir-sms-price" label={t("EDIR additional SMS (ETB each)")}><Input type="number" min="0" step="0.0001" inputMode="decimal" value={addonDraft.edirAdditionalSmsPriceEtb} onChange={(event) => setAddonDraft((v) => ({ ...v, edirAdditionalSmsPriceEtb: event.target.value }))} /></Field>
+        <Field id="global-equb-participant-price" label={t("EQUB additional participant (ETB per cycle)")}><Input type="number" min="0" step="0.01" inputMode="decimal" value={addonDraft.equbAdditionalParticipantEtb} onChange={(event) => setAddonDraft((v) => ({ ...v, equbAdditionalParticipantEtb: event.target.value }))} /></Field>
+        <Field id="global-equb-sms-price" label={t("EQUB additional SMS (ETB each)")}><Input type="number" min="0" step="0.0001" inputMode="decimal" value={addonDraft.equbAdditionalSmsPriceEtb} onChange={(event) => setAddonDraft((v) => ({ ...v, equbAdditionalSmsPriceEtb: event.target.value }))} /></Field>
+      </div>
+      {error && <Notice tone="error">{t(error)}</Notice>}
+      <div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={pricingBusy} onClick={() => { setAddonPricingOpen(false); setError(""); }}>{t("Cancel")}</Button><Button type="button" disabled={pricingBusy} onClick={() => void saveAddonPricing()}>{pricingBusy ? t("Saving...") : t("Save global prices")}</Button></div>
+    </Dialog>}
     <SectionCard title={product === "EDIR" ? t("EDIR plan tiers") : t("EQUB cycle pricing matrix")}>
       <div className="platform-plan-toolbar"><DirectoryToolbar search={search} onSearchChange={setSearch} searchPlaceholder={t("Search plans")} filters={[{ id: "plan-status", label: t("Status"), value: statusFilter, onChange: setStatusFilter, allLabel: t("All statuses"), options: [{ value: "ACTIVE", label: t("Active") }, { value: "ARCHIVED", label: t("Archived") }] }]} onClearFilters={() => setStatusFilter("ALL")} idPrefix="platform-plans" /></div>
       {loading ? <LoadingState label={t("Loading subscription plans...")} /> : visible.length ? <div className="ui-table-scroll"><table className={`ui-table platform-plan-table platform-plan-table--${product.toLocaleLowerCase()}`}>
-        <thead><tr>{product === "EDIR" ? <><th>{t("Plan tier")}</th><th>{t("Billing")}</th><th>{t("Price")}</th><th>{t("Maximum active memberships")}</th><th>{t("Maximum EDIR age")}</th><th>{t("SMS per month")}</th></> : <><th>{t("Recommended tier")}</th><th>{t("Maximum pool amount")}</th><th>{t("Cycle frequency")}</th><th>{t("Price per cycle")}</th><th>{t("Maximum participants")}</th></>}<th>{t("Status")}</th></tr></thead>
+      <thead><tr>{product === "EDIR" ? <><th>{t("Plan tier")}</th><th>{t("Billing")}</th><th>{t("Price")}</th><th>{t("Maximum active memberships")}</th><th>{t("Maximum EDIR age")}</th><th>{t("SMS per month")}</th></> : <><th>{t("Recommended tier")}</th><th>{t("Maximum pool amount")}</th><th>{t("Cycle frequency")}</th><th>{t("Price per cycle")}</th><th>{t("Maximum participants")}</th><th>{t("SMS per cycle")}</th></>}<th>{t("Status")}</th></tr></thead>
         <tbody>{visible.map((plan) => {
           const participantCountLabel = plan.participantLimit == null ? t("Unlimited") : String(plan.participantLimit);
           return <tr key={plan.planId} className={selectedPlan?.planId === plan.planId ? "is-selected" : ""} role="button" tabIndex={0} aria-label={t("View {name} details", { name: `${plan.tierName ?? plan.name} plan` })} aria-expanded={selectedPlan?.planId === plan.planId} onClick={() => setSelectedPlan(plan)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedPlan(plan); } }}>
@@ -290,7 +328,7 @@ export function SubscriptionPlanCatalog() {
               <td><strong>{money(plan.priceEtb, t)}</strong></td>
               <td>{memberRange(plan, t)}</td>
               <td>{tenureRange(plan, t)}</td>
-              <td>{plan.includedSms == null ? "-" : `${plan.includedSms.toLocaleString(t.locale === "am" ? "am-ET" : "en-ET")} ${t("included")}${plan.extraSmsPriceEtb ? `; ${money(plan.extraSmsPriceEtb, t)}/${t("extra")}` : ""}`}</td>
+              <td>{plan.includedSms == null ? t("Unlimited") : `${plan.includedSms.toLocaleString(t.locale === "am" ? "am-ET" : "en-ET")} ${t("included")}`}</td>
             </>
           ) : (
             <>
@@ -299,6 +337,7 @@ export function SubscriptionPlanCatalog() {
               <td>{t(frequencyLabel(plan.cycleFrequency))}</td>
               <td><strong>{money(plan.priceEtb, t)}</strong></td>
               <td>{participantCountLabel}</td>
+              <td>{plan.includedSms == null ? t("Unlimited") : `${plan.includedSms.toLocaleString(t.locale === "am" ? "am-ET" : "en-ET")} ${t("per cycle")}`}</td>
             </>
           )}
           <td><StatusBadge status={plan.status} label={plan.status === "ACTIVE" ? t("Active") : t("Archived")} /></td>
@@ -312,9 +351,9 @@ export function SubscriptionPlanCatalog() {
         <div className="platform-plan-client-price"><strong>{money(plan.priceEtb, t)}</strong><span>{plan.productCode === "EDIR" ? t("per {interval}", { interval: t(plan.billingInterval === "YEARLY" ? "year" : "month") }) : t("per cycle")}</span></div>
         {plan.description && <p className="platform-plan-client-description">{plan.description}</p>}
         {plan.productCode === "EDIR" ? <>
-          <dl className="platform-plan-client-limits"><div><dt>{t("Maximum active memberships")}</dt><dd>{memberRange(plan, t)}</dd></div><div><dt>{t("Maximum EDIR age")}</dt><dd>{tenureRange(plan, t)}</dd></div><div><dt>{t("Included SMS")}</dt><dd>{plan.includedSms == null ? t("Not included") : `${plan.includedSms.toLocaleString()} ${t("per month")}`}</dd></div>{plan.extraSmsPriceEtb && <div><dt>{t("Additional SMS")}</dt><dd>{money(plan.extraSmsPriceEtb, t)} {t("each")}</dd></div>}</dl>
+          <dl className="platform-plan-client-limits"><div><dt>{t("Maximum active memberships")}</dt><dd>{memberRange(plan, t)}</dd></div><div><dt>{t("Maximum EDIR age")}</dt><dd>{tenureRange(plan, t)}</dd></div><div><dt>{t("Included SMS")}</dt><dd>{plan.includedSms == null ? t("Unlimited") : `${plan.includedSms.toLocaleString()} ${t("per month")}`}</dd></div></dl>
           <div className="platform-plan-client-features"><strong>{t("Included features")}</strong>{featureSummary(plan.features, plan.tierName, featureOptions).length ? <ul>{featureSummary(plan.features, plan.tierName, featureOptions).map((feature) => <li key={feature}>{feature}</li>)}</ul> : <span>{t("No additional features")}</span>}</div>
-        </> : <dl className="platform-plan-client-limits"><div><dt>{t("Pool amount")}</dt><dd>{poolRange(plan, t)}</dd></div><div><dt>{t("Cycle frequency")}</dt><dd>{t(frequencyLabel(plan.cycleFrequency))}</dd></div><div><dt>{t("Participants")}</dt><dd>{plan.participantLimit == null ? t("Unlimited") : t("Up to {count}", { count: plan.participantLimit })}</dd></div></dl>}
+        </> : <dl className="platform-plan-client-limits"><div><dt>{t("Pool amount")}</dt><dd>{poolRange(plan, t)}</dd></div><div><dt>{t("Cycle frequency")}</dt><dd>{t(frequencyLabel(plan.cycleFrequency))}</dd></div><div><dt>{t("Participants")}</dt><dd>{plan.participantLimit == null ? t("Unlimited") : t("Up to {count}", { count: plan.participantLimit })}</dd></div><div><dt>{t("Included SMS")}</dt><dd>{plan.includedSms == null ? t("Unlimited") : `${plan.includedSms.toLocaleString()} ${t("per cycle")}`}</dd></div></dl>}
       </article>)}</div> : <EmptyState title={t("No active plans to preview")}>{t("Activate a plan to see how it will appear to organizations.")}</EmptyState>}
     </SectionCard>
     {selectedPlan && <Dialog placement="right" className="platform-plan-detail-dialog" title={t("{name} plan", { name: selectedPlan.tierName ?? selectedPlan.name })} description={selectedPlan.productCode === "EDIR" ? t("{billing} billing", { billing: t(billingLabel(selectedPlan.billingInterval)) }) : t("{frequency} cycle", { frequency: t(frequencyLabel(selectedPlan.cycleFrequency)) })} onClose={() => setSelectedPlan(null)}>
@@ -326,10 +365,10 @@ export function SubscriptionPlanCatalog() {
         <div><dt>{t("Price")}</dt><dd>{money(selectedPlan.priceEtb, t)}{selectedPlan.productCode === "EDIR" ? ` ${t("per")} ` + t(selectedPlan.billingInterval === "YEARLY" ? "year" : "month") : ` ${t("per cycle")}`}</dd></div>
         {selectedPlan.productCode === "EDIR" ? <>
           <div><dt>{t("Maximum active memberships")}</dt><dd>{memberRange(selectedPlan, t)}</dd></div><div><dt>{t("Maximum EDIR age")}</dt><dd>{tenureRange(selectedPlan, t)}</dd></div>
-          <div><dt>{t("Included SMS per month")}</dt><dd>{selectedPlan.includedSms == null ? "-" : selectedPlan.includedSms.toLocaleString()}</dd></div>
-          <div><dt>{t("Extra SMS price")}</dt><dd>{selectedPlan.extraSmsPriceEtb ? money(selectedPlan.extraSmsPriceEtb, t) + ` ${t("per SMS")}` : "-"}</dd></div>
+          <div><dt>{t("Included SMS per month")}</dt><dd>{selectedPlan.includedSms == null ? t("Unlimited") : selectedPlan.includedSms.toLocaleString()}</dd></div>
         </> : <>
           <div><dt>{t("Maximum pool amount")}</dt><dd>{poolRange(selectedPlan, t)}</dd></div><div><dt>{t("Maximum participants")}</dt><dd>{selectedPlan.participantLimit == null ? t("Unlimited") : t("Up to {count}", { count: selectedPlan.participantLimit })}</dd></div>
+          <div><dt>{t("Included SMS per cycle")}</dt><dd>{selectedPlan.includedSms == null ? t("Unlimited") : selectedPlan.includedSms.toLocaleString()}</dd></div>
         </>}
         <div><dt>{t("Status")}</dt><dd><StatusBadge status={selectedPlan.status} label={selectedPlan.status === "ACTIVE" ? t("Active") : t("Archived")} /></dd></div>
         {selectedPlan.description && <div className="platform-plan-detail-description"><dt>{t("Plan details")}</dt><dd>{selectedPlan.description}</dd></div>}
@@ -382,9 +421,8 @@ export function SubscriptionPlanCatalog() {
           </>}
           {product === "EDIR" && <>
             <Field id="platform-plan-tenure-max" label={t("Maximum EDIR age (years)")} hint={t("Leave blank for no upper limit.")}><Input type="number" min="0" max="200" step="1" value={draft.maxTenureYears} onChange={(event) => setDraft((v) => ({ ...v, maxTenureYears: event.target.value }))} /></Field>
-            <Field id="platform-plan-included-sms" label={t("Included SMS per month")}><Input type="number" min="0" step="1" value={draft.includedSms} onChange={(event) => setDraft((v) => ({ ...v, includedSms: event.target.value }))} /></Field>
-            <Field id="platform-plan-extra-sms" label={t("Extra SMS price (ETB)")}><Input type="number" min="0" step="0.01" value={draft.extraSmsPriceEtb} onChange={(event) => setDraft((v) => ({ ...v, extraSmsPriceEtb: event.target.value }))} /></Field>
           </>}
+          <Field id="platform-plan-included-sms" label={t(product === "EQUB" ? "Included SMS per cycle" : "Included SMS per month")} required={product === "EQUB"}><Input type="number" min="0" step="1" required={product === "EQUB"} value={draft.includedSms} onChange={(event) => setDraft((v) => ({ ...v, includedSms: event.target.value }))} /></Field>
         </div>}
         {product === "EDIR" && editorStep === 2 && <div className="platform-plan-feature-editor">
           <h3>{t("Included features")}</h3>

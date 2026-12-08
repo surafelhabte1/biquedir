@@ -14,6 +14,7 @@ import { paymentBalance, validateInstallment } from "../../finance/payment-recor
 import { assertEdirFeature, assertEdirSubscriptionCurrent } from "../subscription-plans/entitlements.js";
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds, personName } from "../notifications/in-app.js";
 import { assertEqubCycleWritable } from "../../equb/workspace/cycle-access.js";
+import { addisCalendarDate, addisDayStart } from "../../bootstrap/time.js";
 
 const edirContributions = new EdirContributionService();
 
@@ -133,7 +134,7 @@ export class MemberPortalService {
             )
             SELECT currency, COUNT(*)::int AS "obligationCount",
               COUNT(*) FILTER (WHERE GREATEST(amount - paid_amount, 0) > 0)::int AS "openCount",
-              COUNT(*) FILTER (WHERE due_date < CURRENT_DATE AND GREATEST(amount - paid_amount, 0) > 0)::int AS "overdueCount",
+              COUNT(*) FILTER (WHERE due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date AND GREATEST(amount - paid_amount, 0) > 0)::int AS "overdueCount",
               COALESCE(SUM(amount), 0)::text AS "scheduledAmount",
               COALESCE(SUM(paid_amount), 0)::text AS "paidAmount",
               COALESCE(SUM(GREATEST(amount - paid_amount, 0)), 0)::text AS "outstandingAmount",
@@ -199,20 +200,20 @@ export class MemberPortalService {
               currency,
               obligation_type AS "obligationType",
               CASE WHEN GREATEST(amount - paid_amount, 0) = 0 THEN 'PAID'
-                   WHEN due_date < CURRENT_DATE THEN 'OVERDUE' ELSE 'DUE' END AS status,
+                   WHEN due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date THEN 'OVERDUE' ELSE 'DUE' END AS status,
               workspace_name AS "workspaceName"
             FROM (
               SELECT obligation_payments.*,
                 ROW_NUMBER() OVER (
                   PARTITION BY (obligation_type = 'REGULAR_CONTRIBUTION')
-                  ORDER BY CASE WHEN obligation_type = 'REGULAR_CONTRIBUTION' AND GREATEST(amount - paid_amount, 0) > 0 AND due_date < CURRENT_DATE THEN 0 ELSE 1 END,
+                  ORDER BY CASE WHEN obligation_type = 'REGULAR_CONTRIBUTION' AND GREATEST(amount - paid_amount, 0) > 0 AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date THEN 0 ELSE 1 END,
                     CASE WHEN obligation_type = 'REGULAR_CONTRIBUTION' THEN due_date END ASC,
                     CASE WHEN obligation_type <> 'REGULAR_CONTRIBUTION' THEN created_at END DESC
                 ) AS category_rank
               FROM obligation_payments
             ) categorized
             WHERE category_rank <= 8
-            ORDER BY CASE WHEN GREATEST(amount - paid_amount, 0) > 0 AND due_date < CURRENT_DATE THEN 0 ELSE 1 END,
+            ORDER BY CASE WHEN GREATEST(amount - paid_amount, 0) > 0 AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date THEN 0 ELSE 1 END,
               due_date ASC
           `,
         ]) : [[], [{ openCount: 0, outstandingAmount: "0" }], []];
@@ -952,6 +953,7 @@ export class MemberPortalService {
     const context = await this.authorizeMember(authUserId, tenantId, "EDIR");
     return withTenantTransaction(tenantId, async (tx) => {
       const now = new Date();
+      const today = addisDayStart(now);
       const membershipsForScheduling = await tx.edirMembership.findMany({
         where: { tenantId, userId: context.userId!, currentStatus: "ACTIVE" },
         select: { edirMembershipId: true, edirWorkspaceId: true, edirWorkspaceRef: { select: { name: true } } },
@@ -962,10 +964,10 @@ export class MemberPortalService {
       for (const [workspaceId, workspaceName] of [...workspaceNames].sort(([left], [right]) => left.localeCompare(right))) {
         await edirContributions.materialize(tx, tenantId, workspaceId, context.userId, now);
         const activeSchedule = await tx.edirContributionSchedule.findFirst({
-          where: { tenantId, edirWorkspaceId: workspaceId, effectiveFrom: { lte: now }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] },
+          where: { tenantId, edirWorkspaceId: workspaceId, effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] },
           orderBy: { versionNo: "desc" },
         });
-        const schedule = activeSchedule ?? await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId, effectiveFrom: { gt: now } }, orderBy: { effectiveFrom: "asc" } });
+        const schedule = activeSchedule ?? await tx.edirContributionSchedule.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId, effectiveFrom: { gt: today } }, orderBy: { effectiveFrom: "asc" } });
         if (schedule) schedules.push({ workspaceId, workspaceName, version: schedule.versionNo, amount: schedule.amount.toString(), currency: "ETB", interval: schedule.interval, customIntervalDays: schedule.customIntervalDays, effectiveFrom: schedule.effectiveFrom.toISOString().slice(0, 10), firstDueDate: schedule.firstDueDate.toISOString().slice(0, 10), collectionTime: schedule.collectionTime });
       }
       const portalPerson = await tx.platformUserAccount.findFirst({ where: { userId: context.userId! }, select: { givenName: true, fatherName: true, grandfatherName: true } });
@@ -1153,7 +1155,7 @@ export class MemberPortalService {
       relatedPersonName: request.relatedPersonName.trim().replace(/\s+/g, " "),
       effectiveFrom: new Date(`${request.effectiveFrom}T00:00:00.000Z`),
     }));
-    const today = new Date();
+    const today = addisDayStart();
     today.setUTCHours(23, 59, 59, 999);
     if (requests.some((request) => request.effectiveFrom > today)) throw new BadRequestException("Choose today or an earlier effective date for every family member.");
     const uniqueRequests = new Set(requests.map((request) => `${request.relatedPersonName.toLocaleLowerCase()}\u0000${request.relationshipType}`));
@@ -1302,7 +1304,7 @@ export class MemberPortalService {
     if (typeof body?.membershipId !== "string" || typeof body.subjectUserId !== "string" || typeof body.dateOfDeath !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.dateOfDeath)) throw new BadRequestException("Choose the EDIR, person affected, and date of death.");
     if (body.description !== undefined && (typeof body.description !== "string" || body.description.trim().length > 2000)) throw new BadRequestException("Keep the event description within 2,000 characters.");
     const dateOfDeath = new Date(`${body.dateOfDeath}T00:00:00.000Z`);
-    if (Number.isNaN(dateOfDeath.getTime()) || dateOfDeath > new Date()) throw new BadRequestException("Date of death must be today or earlier.");
+    if (Number.isNaN(dateOfDeath.getTime()) || dateOfDeath.toISOString().slice(0, 10) > addisCalendarDate()) throw new BadRequestException("Date of death must be today or earlier.");
     const context = await this.authorizeMember(authUserId, tenantId, "EDIR");
     return withTenantTransaction(tenantId, async (tx) => {
       const member = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: body.membershipId as string, userId: context.userId!, currentStatus: "ACTIVE", edirWorkspaceRef: { status: "ACTIVE" } }, select: { edirMembershipId: true, edirWorkspaceId: true, userId: true, currentHeadUserId: true } });
@@ -1311,7 +1313,8 @@ export class MemberPortalService {
       await assertEdirFeature(tx, tenantId, member.edirWorkspaceId, "deathPayoutTracking");
       const subjectUserId = body.subjectUserId as string;
       const isHead = member.userId === subjectUserId || member.currentHeadUserId === subjectUserId;
-      const relationship = isHead ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: new Date() }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }] } });
+      const today = addisDayStart();
+      const relationship = isHead ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] } });
       if (!isHead && !relationship) throw new BadRequestException("Select the current household head or an active family member in this EDIR.");
       const reportedEvent = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, subjectMembershipId: member.edirMembershipId, subjectUserId }, select: { deathEventId: true } });
       if (reportedEvent) throw new ConflictException("An event for this person has already been reported in this household.");

@@ -478,6 +478,7 @@ export class EqubPayoutService {
         await queueSms(tx, {
           tenantId: tenant,
           sourceDomain: "EQUB",
+          equbCycleId: cycleId,
           sourceEntityType: "EQUB_PAYOUT",
           sourceEntityId: payoutId,
           eventType: "EQUB_PAYOUT_DISBURSED",

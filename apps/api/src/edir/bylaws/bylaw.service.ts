@@ -6,6 +6,7 @@ import {
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { EdirValidation, SharedValidation } from "@biquedir/validation";
 import type { EdirContracts } from "@biquedir/contracts";
+import { addisCalendarDate } from "../../bootstrap/time.js";
 import {
   edirOperation,
   ownedWorkspace,
@@ -239,7 +240,7 @@ export class EdirBylawService {
             "Draft has changed or is already adopted.",
           );
         const { adoptionDate, effectiveFrom } = parsed.data,
-          today = now.toISOString().slice(0, 10);
+          today = addisCalendarDate(now);
         if (adoptionDate > effectiveFrom || effectiveFrom > today)
           throw new BadRequestException(
             "Adoption must precede effectiveness; future scheduling is not supported.",

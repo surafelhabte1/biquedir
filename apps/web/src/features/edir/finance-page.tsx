@@ -8,6 +8,9 @@ import { EdirContributions } from "./contributions";
 type FinancePage = {
   memberName?: string;
   schedule: { version: number; amount: string; currency: string; interval: "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM"; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string } | null;
+  nextContributionDate?: string | null;
+  advancePayments?: { membershipId: string; amount: string; paidAt: string; paymentMethod: string; status: string }[];
+  eligibleMembershipIds?: string[];
   schedules?: { workspaceId: string; workspaceName: string; amount: string; currency: string; interval: "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM"; customIntervalDays: number | null; effectiveFrom: string; firstDueDate?: string; collectionTime: string }[];
   members: { membershipId: string; memberNumber: string; memberName: string }[];
   obligations: { obligationId: string; batchId?: string | null; scheduleId?: string | null; scheduleInterval?: "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY" | "CUSTOM" | null; scheduleCustomIntervalDays?: number | null; membershipId: string; memberNumber: string; memberName: string; type: string; reason: string | null; periodStart: string | null; periodEnd: string | null; dueDate: string; createdAt?: string; amount: string; allocatedAmount: string; outstandingAmount: string; currency: string; status: string; payments: { amount: string; paidAt: string; method: string; reference: string | null; evidence?: { fileId: string; filename: string; mediaType: string }[] }[] }[];

@@ -11,7 +11,7 @@ import {
   Select,
 } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
-import { formatEthiopian } from "../../i18n/ethiopian.ts";
+import { addisCalendarDate, formatEthiopian } from "../../i18n/ethiopian.ts";
 
 /* ── Types ──────────────────────────────────────────────────── */
 
@@ -50,7 +50,7 @@ type DraftArticle = { id: string; number: string; title: string; subs: DraftSub[
 const AMHARIC = ["ሀ","ለ","ሐ","መ","ሠ","ረ","ሰ","ሸ","ቀ","በ","ተ","ቸ","ነ","ኘ","አ","ከ","ወ","ዘ","የ","ደ","ጀ","ገ","ጠ","ጨ","ጰ","ፀ","ፈ","ፐ"];
 const amLetter = (i: number) => AMHARIC[i] ?? String(i + 1);
 const uid = () => crypto.randomUUID();
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => addisCalendarDate();
 
 /* ── API helper ─────────────────────────────────────────────── */
 

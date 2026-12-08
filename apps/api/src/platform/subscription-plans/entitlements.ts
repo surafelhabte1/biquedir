@@ -1,6 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
+import { addisCalendarDate } from "../../bootstrap/time.js";
 import { subscriptionPeriodEnd } from "./subscription-period.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 
@@ -31,17 +32,56 @@ function numeric(value: Prisma.JsonValue | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-async function activePlan(db: Db, scope: { tenantId: string; edirWorkspaceId: string } | { tenantId: string; equbCycleId: string }) {
+export function edirSmsPeriodStart(now = new Date(), billingInterval = "MONTHLY", subscriptionStartedAt?: Date) {
+  if (billingInterval === "YEARLY" && subscriptionStartedAt) return subscriptionStartedAt;
+  const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit" }).formatToParts(now);
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  // Addis Ababa is UTC+3. The local month's first midnight is the prior day's 21:00 UTC.
+  return new Date(Date.UTC(year, month - 1, 1) - 3 * 60 * 60 * 1000);
+}
+
+export function edirSmsPeriodKey(now = new Date(), billingInterval = "MONTHLY", subscriptionStartedAt?: Date) {
+  if (billingInterval === "YEARLY" && subscriptionStartedAt) return `Y:${subscriptionStartedAt.toISOString().slice(0, 10)}`;
+  const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit" }).formatToParts(now);
+  return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}`;
+}
+
+async function activePlan(db: Db, scope: { tenantId: string; edirWorkspaceId: string } | { tenantId: string; equbCycleId: string }, now = new Date()) {
   const row = "edirWorkspaceId" in scope
     ? await db.platformSubscription.findFirst({
         where: { tenantId: scope.tenantId, edirWorkspaceId: scope.edirWorkspaceId, productCode: "EDIR", status: "ACTIVE" },
-        orderBy: { startedAt: "desc" }, select: { planSnapshot: true },
+        orderBy: { startedAt: "desc" }, select: { subscriptionId: true, planSnapshot: true, startedAt: true, billingInterval: true },
       })
     : await db.platformSubscription.findFirst({
         where: { tenantId: scope.tenantId, equbCycleId: scope.equbCycleId, productCode: "EQUB", status: "ACTIVE" },
-        orderBy: { startedAt: "desc" }, select: { planSnapshot: true },
+        orderBy: { startedAt: "desc" }, select: { subscriptionId: true, planSnapshot: true, startedAt: true, billingInterval: true },
       });
-  return row ? snapshotObject(row.planSnapshot) : null;
+  if (!row) return null;
+  const snapshot = snapshotObject(row.planSnapshot);
+  if (!snapshot) return null;
+  const additions = await db.platformSubscriptionPlanRequest.findMany({
+    where: {
+      tenantId: scope.tenantId,
+      requestType: "CAPACITY_ADDON",
+      status: "APPROVED",
+      ...( "edirWorkspaceId" in scope ? { edirWorkspaceId: scope.edirWorkspaceId } : { assignedSubscriptionId: row.subscriptionId }),
+    },
+    select: { assignedSubscriptionId: true, memberCapacityAdded: true, participantCapacityAdded: true, smsCapacityAdded: true, capacityPeriodKey: true },
+  });
+  const currentPeriodKey = edirSmsPeriodKey(now, row.billingInterval, row.startedAt);
+  return {
+    ...snapshot,
+    additionalMemberCapacity: (numeric(snapshot.additionalMemberCapacity) ?? 0) + additions.reduce((total, item) => total + (item.assignedSubscriptionId === row.subscriptionId ? item.memberCapacityAdded : 0), 0),
+    additionalParticipantCapacity: additions.reduce((total, item) => total + (item.assignedSubscriptionId === row.subscriptionId ? item.participantCapacityAdded : 0), 0),
+    // EDIR SMS purchases cover the named calendar month, even if the EDIR
+    // switches plans during that month. EQUB purchases remain tied to a cycle.
+    additionalSmsCapacity: additions.reduce((total, item) => total + (
+      "equbCycleId" in scope
+        ? item.assignedSubscriptionId === row.subscriptionId && item.capacityPeriodKey === null ? item.smsCapacityAdded : 0
+        : item.capacityPeriodKey === currentPeriodKey || (row.billingInterval !== "YEARLY" && item.capacityPeriodKey === currentPeriodKey.slice(0, 7)) ? item.smsCapacityAdded : 0
+    ), 0),
+  } as Record<string, Prisma.JsonValue>;
 }
 
 /** Server-side feature gate. Workspaces without an assigned plan retain legacy access. */
@@ -147,7 +187,7 @@ export async function edirMemberCapacity(db: Db, tenantId: string, workspaceId: 
     activePlan(db, { tenantId, edirWorkspaceId: workspaceId }),
     db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } }),
   ]);
-  const asOfDate = asOf.toISOString().slice(0, 10);
+  const asOfDate = addisCalendarDate(asOf);
   const maxYears = numeric(plan?.maxTenureYears);
   const addYears = (value: string, years: number) => {
     const [year, month, day] = value.split("-").map(Number);
@@ -157,7 +197,9 @@ export async function edirMemberCapacity(db: Db, tenantId: string, workspaceId: 
   };
   return {
     activeCount,
-    maximum: numeric(plan?.memberLimit),
+    maximum: plan && numeric(plan.memberLimit) !== null
+      ? numeric(plan.memberLimit)! + (numeric(plan.additionalMemberCapacity) ?? 0)
+      : null,
     // Maximum EDIR age sets only the earliest accepted joining date. Joining dates
     // may be in the future, so there is deliberately no upper bound.
     minimumRegistrationDate: maxYears !== null ? addYears(asOfDate, -maxYears) : null,
@@ -288,8 +330,16 @@ export async function reactivateLapsedEdir(db: Db, tenantId: string, workspaceId
   return true;
 }
 
-/** SMS sent this calendar month (Addis Ababa time) for one EDIR, counted the same way the subscription page shows it. */
-export async function edirSmsUsedThisMonth(db: Db, tenantId: string, workspaceId: string, now = new Date()) {
+/** SMS sent in the active EDIR allowance period: Addis calendar month or yearly subscription term. */
+export async function edirSmsUsedThisPeriod(
+  db: Db,
+  tenantId: string,
+  workspaceId: string,
+  billingInterval = "MONTHLY",
+  subscriptionStartedAt?: Date,
+  now = new Date(),
+) {
+  const periodStart = edirSmsPeriodStart(now, billingInterval, subscriptionStartedAt);
   const rows = await db.$queryRaw<{ used: number }[]>`
     SELECT count(DISTINCT recipient.recipient_snapshot_id)::int AS used
     FROM comms.delivery_attempt attempt
@@ -313,10 +363,12 @@ export async function edirSmsUsedThisMonth(db: Db, tenantId: string, workspaceId
       AND death_event.death_event_id = communication.source_entity_id
     WHERE attempt.tenant_id = ${tenantId}::uuid
       AND attempt.channel = 'SMS'
-      AND attempt.status NOT IN ('FAILED', 'CANCELLED', 'VOID')
-      AND attempt.attempted_at >= date_trunc('month', ${now}::timestamptz AT TIME ZONE 'Africa/Addis_Ababa') AT TIME ZONE 'Africa/Addis_Ababa'
+      AND attempt.status NOT IN ('FAILED', 'CANCELLED', 'VOID', 'SKIPPED')
+      AND attempt.attempted_at >= ${periodStart}::timestamptz
       AND communication.source_domain = 'EDIR'
       AND (
+        communication.content_payload->>'edirWorkspaceId' = ${workspaceId}
+        OR
         schedule.edir_workspace_id = ${workspaceId}::uuid
         OR meeting.edir_workspace_id = ${workspaceId}::uuid
         OR death_event.edir_workspace_id = ${workspaceId}::uuid
@@ -325,9 +377,9 @@ export async function edirSmsUsedThisMonth(db: Db, tenantId: string, workspaceId
 }
 
 /**
- * Creates the SMS delivery attempts for an EDIR message within the plan's monthly
- * allowance. A plan with an extra-SMS price allows overage (it is billable); a plan
- * without one stops at the allowance and the remaining recipients are recorded as
+ * Creates the SMS delivery attempts for an EDIR message within its monthly or yearly
+ * allowance, including add-ons approved for the active subscription period.
+ * Remaining recipients are recorded as
  * CANCELLED with SMS_ALLOWANCE_EXCEEDED, so they are visible but never sent or counted.
  * Nothing is sent while the plan is expired. No plan, or no allowance on the plan,
  * keeps the previous unlimited behaviour.
@@ -343,11 +395,15 @@ export async function queueEdirSms(
   // Serialize SMS queuing per EDIR so two messages cannot both use the last of the allowance.
   await db.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspaceId}::uuid FOR UPDATE`;
   const period = await edirSubscriptionPeriod(db, tenantId, workspaceId, now);
-  const plan = period ? snapshotObject(period.assignment.planSnapshot) : null;
-  const allowance = numeric(plan?.includedSms);
-  const overageAllowed = numeric(plan?.extraSmsPriceEtb) !== null;
+  const plan = period ? await activePlan(db, { tenantId, edirWorkspaceId: workspaceId }, now) : null;
+  const baseAllowance = numeric(plan?.includedSms);
+  const allowance = baseAllowance === null ? null : baseAllowance + (numeric(plan?.additionalSmsCapacity) ?? 0);
   let sendable = recipientSnapshotIds.length;
-  let skipReason = { errorCode: "SMS_ALLOWANCE_EXCEEDED", errorDetail: "The EDIR plan's monthly SMS allowance is used up." };
+  const interval = period?.assignment.billingInterval ?? "MONTHLY";
+  const subscriptionStartedAt = period?.assignment.startedAt;
+  const periodKey = edirSmsPeriodKey(now, interval, subscriptionStartedAt);
+  const periodLabel = interval === "YEARLY" ? "subscription year" : "month";
+  let skipReason = { errorCode: "SMS_ALLOWANCE_EXCEEDED", errorDetail: `The EDIR plan's SMS allowance for this ${periodLabel} is used up.` };
   if (period && plan) {
     const sources = await db.$queryRaw<Array<{ sourceEntityType: string | null }>>`
       SELECT DISTINCT communication.source_entity_type AS "sourceEntityType"
@@ -372,8 +428,8 @@ export async function queueEdirSms(
     // Scheduled reminders can still be generated while expired; they are recorded but not sent.
     sendable = 0;
     skipReason = { errorCode: "SUBSCRIPTION_EXPIRED", errorDetail: "The EDIR subscription plan has expired." };
-  } else if (sendable > 0 && allowance !== null && !overageAllowed) {
-    const used = await edirSmsUsedThisMonth(db, tenantId, workspaceId, now);
+  } else if (sendable > 0 && allowance !== null) {
+    const used = await edirSmsUsedThisPeriod(db, tenantId, workspaceId, interval, subscriptionStartedAt, now);
     sendable = Math.max(0, Math.min(sendable, allowance - used));
   }
   const queuedIds = recipientSnapshotIds.slice(0, sendable);
@@ -387,13 +443,12 @@ export async function queueEdirSms(
     ],
   });
   if (skippedIds.length && skipReason.errorCode === "SMS_ALLOWANCE_EXCEEDED") {
-    // Once per EDIR per month: tell platform admins the allowance ran out.
-    const month = new Date(now.getTime() + 3 * 3_600_000).toISOString().slice(0, 7);
+    // Once per EDIR per allowance period: tell platform admins the allowance ran out.
     const workspace = await db.edirWorkspace.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId }, select: { name: true } });
     await notifyPlatformAdmins({
       eventType: "PLATFORM_SMS_ALLOWANCE_USED_UP", product: "EDIR", tenantId, workspaceId,
-      dedupeKey: `sms-allowance:${workspaceId}:${month}`,
-      payload: { organizationName: workspace?.name ?? "", allowance, skipped: skippedIds.length, month },
+      dedupeKey: `sms-allowance:${workspaceId}:${periodKey}`,
+      payload: { organizationName: workspace?.name ?? "", allowance, skipped: skippedIds.length, period: periodLabel, periodKey },
     });
   }
   return { queued: queuedIds.length, skipped: skippedIds.length };
@@ -422,7 +477,8 @@ export function equbAllowedCycleFrequencies(plan: Record<string, Prisma.JsonValu
 }
 
 export function equbPlanParticipantLimit(plan: Record<string, Prisma.JsonValue> | null) {
-  return numeric(plan?.participantLimit);
+  const base = numeric(plan?.participantLimit);
+  return base === null ? null : base + (numeric(plan?.additionalParticipantCapacity) ?? 0);
 }
 
 /** Keeps cycle position capacity within its assigned participant plan limit. */
@@ -470,26 +526,7 @@ export function assertEqubCyclePoolAmount(
   }
 }
 
-/** A per-round plan's installment count and amounts are based on Max positions. */
-export async function assertEqubPerRoundMaximumPositionsUnchanged(
-  db: Db,
-  tenantId: string,
-  cycleId: string,
-  currentMaximum: number | undefined,
-  requestedMaximum: number | undefined,
-) {
-  if (currentMaximum === requestedMaximum) return;
-  const assignment = await db.platformSubscription.findFirst({
-    where: { tenantId, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
-    select: { subscriptionId: true },
-  });
-  if (!assignment) return;
-  const locked = await equbPerRoundMaximumPositionsLocked(db, tenantId, cycleId, assignment.subscriptionId);
-  if (locked) throw new ConflictException("Max positions cannot be changed after the first per-round payment is submitted or a round has been generated.");
-}
-
-/** Max positions determines the per-round installment amount, so it locks at the first
- * submitted payment (including one awaiting review) or once any saving round is generated. */
+/** Detects prior financial activity before changing/removing an existing roster position. */
 export async function equbPerRoundMaximumPositionsLocked(
   db: Db,
   tenantId: string,
