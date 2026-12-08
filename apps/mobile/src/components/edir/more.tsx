@@ -18,6 +18,7 @@ import { scale } from "react-native-size-matters";
 import type { Workspace } from "../../../../../packages/contracts/src/edir";
 import { RegistrationSettingsDetails } from "./dashboard/registration-settings-details";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import { ProfileSection } from "@/src/components/common/profile-section";
 import { useTranslation } from "react-i18next";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
@@ -116,6 +117,7 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <ProfileSection />
       <View
         style={[
           styles.item,

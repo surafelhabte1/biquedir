@@ -17,6 +17,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import { ProfileSection } from "@/src/components/common/profile-section";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
@@ -83,6 +84,7 @@ export function More() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <ProfileSection />
       <View
         style={[
           styles.item,

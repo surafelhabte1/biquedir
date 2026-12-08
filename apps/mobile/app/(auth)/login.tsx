@@ -102,12 +102,19 @@ export default function Index() {
         setLoading(false);
       },
       onSuccess: async (context: any) => {
+        console.log("Login successful, context:", context);
+        const accountEmail = context?.data?.user?.email;
         setUserData((prev: UserDataType) => ({
           ...prev,
           name: context?.data?.user?.name,
           image: context?.data?.user?.image,
-          phone: context?.data?.user?.phone,
-          email: context?.data?.user?.email,
+          phone:
+            context?.data?.user?.phone ?? context?.data?.user?.displayUsername,
+          email:
+            typeof accountEmail === "string" &&
+            !accountEmail.endsWith("@phone.biquedir.invalid")
+              ? accountEmail
+              : undefined,
           role: context?.data?.user?.role,
           id: context?.data?.user?.id,
           token: context?.data?.token,

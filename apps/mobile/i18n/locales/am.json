@@ -132,6 +132,14 @@
     "passwordMismatch": "የይለፍ ቃሎቹ አይዛመዱም"
   },
   "more": {
+    "profile": {
+      "unknownName": "ተጠቃሚ",
+      "contactUnavailable": "የመገኛ መረጃ የለም",
+      "roleUnavailable": "አልተገለጸም",
+      "organization": "ድርጅት",
+      "organizationUnavailable": "ምንም ድርጅት አልተመረጠም",
+      "switchOrganization": "ድርጅት ቀይር"
+    },
     "language": {
       "title": "ቋንቋ",
       "current": "በመተግበሪያው ውስጥ የሚጠቀሙትን ቋንቋ ይምረጡ።"

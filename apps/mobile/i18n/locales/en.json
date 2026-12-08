@@ -348,6 +348,14 @@
     "passwordMismatch": "Passwords do not match"
   },
   "more": {
+    "profile": {
+      "unknownName": "User",
+      "contactUnavailable": "No contact information",
+      "roleUnavailable": "Not provided",
+      "organization": "Organization",
+      "organizationUnavailable": "No organization selected",
+      "switchOrganization": "Switch organization"
+    },
     "language": {
       "title": "Language",
       "current": "Choose the language used throughout the app."
