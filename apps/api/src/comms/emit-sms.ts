@@ -1,5 +1,5 @@
 import { Prisma, type TenantTransaction } from "@biquedir/database";
-import { hasTemplateValues, readTemplateContent, renderTemplate } from "../platform/notifications/notification-template.catalog.js";
+import { hasTemplateValues, isValidTemplateText, readTemplateContent, renderTemplate } from "../platform/notifications/notification-template.catalog.js";
 
 export async function renderSmsTemplate(
   tx: TenantTransaction,
@@ -11,8 +11,8 @@ export async function renderSmsTemplate(
   if (!template?.isActive || !Array.isArray(template.channels) || !template.channels.includes("SMS")) return fallback;
   const body = readTemplateContent(template.translations).smsBody;
   if (!body) return fallback;
-  if (!hasTemplateValues(body, values)) return fallback;
   const variables = Array.isArray(template.variables) ? template.variables.filter((item): item is string => typeof item === "string") : [];
+  if (!isValidTemplateText(body, variables) || !hasTemplateValues(body, values)) return fallback;
   return renderTemplate(body, values, variables);
 }
 

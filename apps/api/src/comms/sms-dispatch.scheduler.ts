@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { prisma, withTenantTransaction } from "@biquedir/database";
 import { sendSms } from "./sms-sender.js";
+import { hasUnsupportedSmsMarkup } from "../platform/notifications/notification-template.catalog.js";
 
 const SWEEP_INTERVAL_MS = 20_000;
 const BATCH_PER_TENANT = 100;
@@ -135,8 +136,8 @@ export class SmsDispatchScheduler implements OnModuleInit, OnModuleDestroy {
     // 4. Send each OUTSIDE the transaction.
     const results = await Promise.all(
       claimed.map(async (item) => {
-        if (!item.message) {
-          return { id: item.id, data: { status: "FAILED", errorDetail: "Empty message payload." } };
+        if (!item.message || hasUnsupportedSmsMarkup(item.message)) {
+          return { id: item.id, data: { status: "FAILED", errorDetail: item.message ? "SMS body contains unsupported template markup." : "Empty message payload." } };
         }
         try {
           const res = await sendSms({ to: item.to, message: item.message });

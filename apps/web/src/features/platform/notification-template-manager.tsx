@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, ConfirmationDialog, Input, Notice, SectionCard } from "../../components/ui";
+import { Button, ConfirmationDialog, Input, Notice, Pagination, SectionCard } from "../../components/ui";
+import { Dialog } from "../../components/ui/dialog";
 import { useT } from "../../i18n/client";
 
 type TemplateText = { smsBody: string; inAppTitle: string; inAppBody: string };
@@ -35,6 +36,8 @@ export function NotificationTemplateManager() {
   const t = useT();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [draft, setDraft] = useState<TemplateText | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -44,13 +47,11 @@ export function NotificationTemplateManager() {
   const [newTemplate, setNewTemplate] = useState<NewTemplate>(emptyNewTemplate());
   const [deleteTarget, setDeleteTarget] = useState<Template | null>(null);
 
-  const selected = templates.find((item) => item.templateId === selectedId) ?? templates[0] ?? null;
-  const variables = useMemo(() => getVariables(selected?.variables), [selected]);
-  const channels = useMemo(() => Array.isArray(selected?.channels) ? selected.channels.filter((value): value is string => typeof value === "string") : [], [selected]);
-  const examples = useMemo(() => getExamples(selected?.exampleValues), [selected]);
+  const selected = templates.find((item) => item.templateId === selectedId) ?? null;
+  const totalPages = Math.max(1, Math.ceil(templates.length / pageSize));
+  const visibleTemplates = useMemo(() => templates.slice((page - 1) * pageSize, page * pageSize), [templates, page, pageSize]);
   const savedText = selected ? getText(selected.content) : null;
   const currentDraft = draft ?? savedText ?? emptyText();
-  const sameText = !!savedText && (["smsBody", "inAppTitle", "inAppBody"] as const).every((field) => currentDraft[field] === savedText[field]);
 
   async function load() {
     setLoading(true);
@@ -61,11 +62,12 @@ export function NotificationTemplateManager() {
       const rows = await response.json() as Template[];
       const safeRows = Array.isArray(rows) ? rows : [];
       setTemplates(safeRows);
-      setSelectedId((current) => safeRows.some((item) => item.templateId === current) ? current : safeRows[0]?.templateId ?? "");
+      setSelectedId((current) => safeRows.some((item) => item.templateId === current) ? current : "");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to load notification templates."); }
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, []);
+  useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
   useEffect(() => {
     if (!selected) return;
     setDraft(getText(selected.content));
@@ -107,7 +109,9 @@ export function NotificationTemplateManager() {
       });
       if (!response.ok) throw new Error(await apiError(response, "Unable to create notification template."));
       const created = await response.json() as Template;
-      setTemplates((rows) => [...rows, created].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)));
+      const nextRows = [...templates, created].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+      setTemplates(nextRows);
+      setPage(Math.floor(nextRows.findIndex((item) => item.templateId === created.templateId) / pageSize) + 1);
       setSelectedId(created.templateId); setDraft(getText(created.content)); setCreating(false); setNewTemplate(emptyNewTemplate());
       setNotice(t("Template created and assigned to its event code."));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to create notification template."); }
@@ -125,8 +129,10 @@ export function NotificationTemplateManager() {
       const remaining = templates.filter((item) => item.templateId !== deleteTarget.templateId);
       setTemplates(remaining);
       if (selectedId === deleteTarget.templateId) {
-        setSelectedId(remaining[0]?.templateId ?? "");
-        setDraft(remaining[0] ? getText(remaining[0].content) : null);
+        const nextSelected = remaining[0];
+        setSelectedId(nextSelected?.templateId ?? "");
+        setDraft(nextSelected ? getText(nextSelected.content) : null);
+        if (nextSelected) setPage(Math.floor(remaining.findIndex((item) => item.templateId === nextSelected.templateId) / pageSize) + 1);
       }
       setNotice(t("Template deleted. The event will use its built-in fallback text."));
       setDeleteTarget(null);
@@ -140,23 +146,64 @@ export function NotificationTemplateManager() {
 
   if (loading) return <SectionCard><p className="ui-muted">{t("Loading notification templates...")}</p></SectionCard>;
   if (error && !templates.length) return <Notice tone="error">{error}</Notice>;
-  if (!selected && !creating) return <SectionCard><p className="ui-muted">{t("No notification templates are available.")}</p></SectionCard>;
+  if (!templates.length && !creating) return <SectionCard><p className="ui-muted">{t("No notification templates are available.")}</p></SectionCard>;
 
   return <div className="notification-template-manager">
     <SectionCard
       title="Notification templates"
       className="notification-template-list-card"
-      actions={<Button onClick={() => { setCreating((value) => !value); setError(""); setNotice(""); }}>{creating ? t("Cancel") : t("New template")}</Button>}
+      actions={<Button onClick={() => { setCreating(true); setError(""); setNotice(""); }}>{t("New template")}</Button>}
     >
-      {templates.map((item) => <div key={item.templateId} className={`notification-template-option${item.templateId === selected?.templateId ? " is-selected" : ""}`}>
-        <button type="button" className="notification-template-select" onClick={() => { setSelectedId(item.templateId); setDraft(getText(item.content)); setCreating(false); setError(""); setNotice(""); }}>
-          <span><strong>{item.name}</strong><small>{item.category} · {item.templateCode}</small></span>
-        </button>
-      </div>)}
+      <div className="notification-template-list">
+        {visibleTemplates.map((item) => {
+          const isSelected = item.templateId === selected?.templateId;
+          const rowVariables = getVariables(item.variables);
+          const rowChannels = Array.isArray(item.channels) ? item.channels.filter((value): value is string => typeof value === "string") : [];
+          const rowExamples = getExamples(item.exampleValues);
+          const rowText = isSelected ? currentDraft : getText(item.content);
+          const rowSaved = getText(item.content);
+          const rowUnchanged = (["smsBody", "inAppTitle", "inAppBody"] as const).every((field) => rowText[field] === rowSaved[field]);
+          return <details key={item.templateId} className="notification-template-row" open={!creating && isSelected} onToggle={(event) => {
+            if (event.currentTarget.open) {
+              setSelectedId(item.templateId); setDraft(getText(item.content)); setCreating(false); setError(""); setNotice("");
+            } else if (selectedId === item.templateId) {
+              setSelectedId(""); setDraft(null);
+            }
+          }}>
+            <summary><span className="notification-template-row-heading"><strong>{item.name}</strong><small>{item.category} | {item.templateCode}</small></span></summary>
+            <div className="notification-template-row-content">
+              {rowVariables.length > 0 && <div className="notification-template-variables"><span>{t("Available values")}</span>{rowVariables.map((name) => <code key={name}>{`{{${name}}}`} <small>{rowExamples[name] ?? "-"}</small></code>)}</div>}
+              <div className="notification-template-editor">
+                {rowChannels.includes("SMS") && <label>{t("SMS message")}<textarea className="ui-control" rows={3} maxLength={1000} placeholder="Payment recorded. Amount: {{currency}} {{amount}}." value={rowText.smsBody} onChange={(event) => updateText("smsBody", event.target.value)} /></label>}
+                {rowChannels.includes("IN_APP") && <>
+                  <label>{t("In-app title")}<Input maxLength={140} placeholder="Payment recorded" value={rowText.inAppTitle} onChange={(event) => updateText("inAppTitle", event.target.value)} /></label>
+                  <label>{t("In-app message")}<textarea className="ui-control" rows={3} maxLength={1000} placeholder="Your payment of {{currency}} {{amount}} was recorded." value={rowText.inAppBody} onChange={(event) => updateText("inAppBody", event.target.value)} /></label>
+                </>}
+              </div>
+              <div className={`notification-template-preview-grid${rowChannels.length === 1 ? " is-single" : ""}`}>
+                {rowChannels.includes("SMS") && <div><span>{t("SMS preview")}</span><p>{preview(rowText.smsBody, rowExamples) || t("No SMS message")}</p></div>}
+                {rowChannels.includes("IN_APP") && <div><span>{t("In-app preview")}</span><strong>{preview(rowText.inAppTitle, rowExamples) || t("No title")}</strong><p>{preview(rowText.inAppBody, rowExamples) || t("No in-app message")}</p></div>}
+              </div>
+              {isSelected && error && <Notice tone="error">{error}</Notice>}{isSelected && notice && <Notice tone="success">{notice}</Notice>}
+              <div className="notification-template-actions">
+                <Button type="button" variant="danger" disabled={busy} onClick={(event) => { event.preventDefault(); setDeleteTarget(item); }}>{t("Delete template")}</Button>
+                <Button type="button" onClick={(event) => { event.preventDefault(); void save(); }} disabled={busy || rowUnchanged}>{busy ? t("Saving...") : t("Save template")}</Button>
+              </div>
+            </div>
+          </details>;
+        })}
+      </div>
+      {templates.length > 0 && <Pagination currentPage={page} totalPages={totalPages} totalItems={templates.length} pageSize={pageSize} pageSizeOptions={[5, 10, 20, 50]} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
     </SectionCard>
 
-    {creating ? <SectionCard title={t("Create template") }>
-      <p className="ui-muted">{t("The event code assigns this template to the matching application event. Write in any language. Both channels are included; delivery follows the event's existing rules.")}</p>
+    {creating && <Dialog
+      title={t("Create template")}
+      description={t("The event code assigns this template to the matching application event. Write in any language. Both channels are included; delivery follows the event's existing rules.")}
+      size="wide"
+      busy={busy}
+      onClose={() => { if (!busy) setCreating(false); }}
+    >
+      <form className="ui-form" onSubmit={(event) => { event.preventDefault(); void createTemplate(); }}>
       <div className="notification-template-editor">
         <label>{t("Event code") }<Input placeholder="EDIR_EVENT_NAME" value={newTemplate.templateCode} onChange={(event) => setNewTemplate((item) => ({ ...item, templateCode: event.target.value.toUpperCase() }))} /></label>
         <label>{t("Template name") }<Input value={newTemplate.name} onChange={(event) => setNewTemplate((item) => ({ ...item, name: event.target.value }))} /></label>
@@ -170,30 +217,14 @@ export function NotificationTemplateManager() {
           </div>)}
           <Button type="button" variant="secondary" className="notification-template-add-variable" onClick={() => setNewTemplate((item) => ({ ...item, variables: [...item.variables, { key: "", exampleValue: "" }] }))}>{t("Add variable")}</Button>
         </div>
-        {([["SMS message", "smsBody"], ["In-app title", "inAppTitle"], ["In-app message", "inAppBody"]] as const).map(([label, field]) => <label key={field}>{t(label)}<textarea className="ui-control" rows={field === "inAppTitle" ? 1 : 3} maxLength={field === "inAppTitle" ? 140 : 1000} value={newTemplate.content[field]} onChange={(event) => setNewTemplate((item) => ({ ...item, content: { ...item.content, [field]: event.target.value } }))} /></label>)}
+        {([["SMS message", "smsBody"], ["In-app title", "inAppTitle"], ["In-app message", "inAppBody"]] as const).map(([label, field]) => <label key={field}>{t(label)}<textarea className="ui-control" rows={field === "inAppTitle" ? 1 : 3} maxLength={field === "inAppTitle" ? 140 : 1000} placeholder={field === "smsBody" ? "Payment recorded. Amount: {{currency}} {{amount}}." : field === "inAppTitle" ? "Payment recorded" : "Your payment of {{currency}} {{amount}} was recorded."} value={newTemplate.content[field]} onChange={(event) => setNewTemplate((item) => ({ ...item, content: { ...item.content, [field]: event.target.value } }))} /></label>)}
       </div>
       {error && <Notice tone="error">{error}</Notice>}
-      <div className="ui-dialog-footer"><Button onClick={() => void createTemplate()} disabled={busy}>{busy ? t("Creating...") : t("Create template")}</Button></div>
-    </SectionCard> : selected && <SectionCard title={selected.name}>
-      <p className="ui-muted">{selected.templateCode}</p>
-      {variables.length > 0 && <div className="notification-template-variables"><span>{t("Available values")}</span>{variables.map((name) => <code key={name}>{`{{${name}}}`} <small>{examples[name] ?? "—"}</small></code>)}</div>}
-      <div className="notification-template-editor">
-        {channels.includes("SMS") && <label>{t("SMS message")}<textarea className="ui-control" rows={3} maxLength={1000} value={currentDraft.smsBody} onChange={(event) => updateText("smsBody", event.target.value)} /></label>}
-        {channels.includes("IN_APP") && <>
-          <label>{t("In-app title")}<Input maxLength={140} value={currentDraft.inAppTitle} onChange={(event) => updateText("inAppTitle", event.target.value)} /></label>
-          <label>{t("In-app message")}<textarea className="ui-control" rows={3} maxLength={1000} value={currentDraft.inAppBody} onChange={(event) => updateText("inAppBody", event.target.value)} /></label>
-        </>}
+      <div className="ui-dialog-footer">
+        <Button type="submit" disabled={busy}>{busy ? t("Creating...") : t("Create template")}</Button>
       </div>
-      <div className={`notification-template-preview-grid${channels.length === 1 ? " is-single" : ""}`}>
-        {channels.includes("SMS") && <div><span>{t("SMS preview")}</span><p>{preview(currentDraft.smsBody, examples) || t("No SMS message")}</p></div>}
-        {channels.includes("IN_APP") && <div><span>{t("In-app preview")}</span><strong>{preview(currentDraft.inAppTitle, examples) || t("No title")}</strong><p>{preview(currentDraft.inAppBody, examples) || t("No in-app message")}</p></div>}
-      </div>
-      {error && <Notice tone="error">{error}</Notice>}{notice && <Notice tone="success">{notice}</Notice>}
-      <div className="notification-template-actions">
-        <Button type="button" variant="danger" disabled={busy} onClick={() => setDeleteTarget(selected)}>{t("Delete template")}</Button>
-        <Button onClick={() => void save()} disabled={busy || sameText}>{busy ? t("Saving...") : t("Save template")}</Button>
-      </div>
-    </SectionCard>}
+      </form>
+    </Dialog>}
     {deleteTarget && <ConfirmationDialog
       title={t("Delete template?")}
       description={t("{name} will be removed. Future notifications for this event will use the built-in fallback text.", { name: deleteTarget.name })}
