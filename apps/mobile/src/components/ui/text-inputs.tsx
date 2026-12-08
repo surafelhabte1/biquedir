@@ -10,7 +10,7 @@ import {
   TextStyle,
   View,
   ViewStyle,
-  FlexStyle
+  FlexStyle,
 } from "react-native";
 import {
   HelperText,
@@ -180,15 +180,9 @@ export const TextInput = (props: TextInputPropsType) => {
     <>
       <MainTextInput
         {...result}
-        label={
-          result.label
-            ? translateText(result.label, t)
-            : undefined
-        }
+        label={result.label ? translateText(result.label, t) : undefined}
         placeholder={
-          result.placeholder
-            ? translateText(result.placeholder, t)
-            : undefined
+          result.placeholder ? translateText(result.placeholder, t) : undefined
         }
         accessibilityLabel={
           result.accessibilityLabel
@@ -205,18 +199,19 @@ export const TextInput = (props: TextInputPropsType) => {
         }}
       />
       {result?.errorMessage && (
-        <ErrorMessage
-          message={result?.errorMessage && result?.errorMessage}
-          show={result?.error}
-        />
+        <ErrorMessage message={result.errorMessage} show={result.error} />
       )}
     </>
   );
 };
 
-export const PhoneNumberInput = (
-  props: TextInputPropsType & { iconSize?: number },
-) => {
+export const PhoneNumberInput = ({
+  includeCountryCode = false,
+  ...props
+}: TextInputPropsType & {
+  iconSize?: number;
+  includeCountryCode?: boolean;
+}) => {
   const [inputValue, setInputValue] = useState(() =>
     localPhoneNumber(props?.value),
   );
@@ -238,15 +233,9 @@ export const PhoneNumberInput = (
     <>
       <MainTextInput
         {...result}
-        label={
-          result.label
-            ? translateText(result.label, t)
-            : undefined
-        }
+        label={result.label ? translateText(result.label, t) : undefined}
         placeholder={
-          result.placeholder
-            ? translateText(result.placeholder, t)
-            : undefined
+          result.placeholder ? translateText(result.placeholder, t) : undefined
         }
         left={<MainTextInput.Affix text="🇪🇹 +251" />}
         onChangeText={(text: string) => {
@@ -255,16 +244,18 @@ export const PhoneNumberInput = (
             /(\d{2})(\d{2})?(\d{2})?(\d{2})?/,
             (_, p1, p2, p3, p4) => [p1, p2, p3, p4].filter(Boolean).join(" "),
           );
-          props?.onChangeText && props?.onChangeText(rawValue);
+          props?.onChangeText &&
+            props.onChangeText(
+              includeCountryCode && rawValue ? `+251${rawValue}` : rawValue,
+            );
           setInputValue(formattedValue);
         }}
-        maxLength={13}
+        maxLength={12}
       />
 
-      <ErrorMessage
-        message={result?.errorMessage && result?.errorMessage}
-        show={result?.error}
-      />
+      {result?.errorMessage && (
+        <ErrorMessage message={result.errorMessage} show={result.error} />
+      )}
     </>
   );
 };
@@ -320,15 +311,9 @@ export const PasswordInput = (
     <>
       <MainTextInput
         {...result}
-        label={
-          result.label
-            ? translateText(result.label, t)
-            : undefined
-        }
+        label={result.label ? translateText(result.label, t) : undefined}
         placeholder={
-          result.placeholder
-            ? translateText(result.placeholder, t)
-            : undefined
+          result.placeholder ? translateText(result.placeholder, t) : undefined
         }
         onChangeText={(text: string) => {
           // const newValue = text.replace(/\D/g, "");

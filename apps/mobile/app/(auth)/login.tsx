@@ -1,7 +1,13 @@
 import Button from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { PasswordInput, TextInput } from "@/src/components/ui/text-inputs";
+import {
+  PasswordInput,
+  PhoneNumberInput,
+  TextInput,
+  textInputMode,
+} from "@/src/components/ui/text-inputs";
 import { LoginForm, loginSchema } from "@/schema";
+import { EthiopianPhoneSchema } from "../../../../packages/validation/src/shared/workspace";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -21,18 +27,16 @@ import { signIn } from "@/lib/auth/auth-client";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import { AuthScreen } from "@/src/components/auth/auth-screen";
-import { textInputMode } from "@/src/components/ui/text-inputs";
 import { useTranslation } from "react-i18next";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
-// Crude check mirroring apps/web's login page: contains "@" and at least
-// one "." after it -> treat as an email, otherwise treat it as a username.
 const looksLikeEmail = (value: string) => /\S+@\S+\.\S+/.test(value);
 
 export default function Index() {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
+  const [loginMode, setLoginMode] = useState<"email" | "phone">("email");
   const { setUserData } = useUserStore((state) => state);
   const { setModalProps } = useModalStore((state) => state);
 
@@ -41,18 +45,41 @@ export default function Index() {
   const {
     control,
     handleSubmit,
+    setError,
+    clearErrors,
+    setValue,
     formState: { errors },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      emailOrUsername: "tenantadmin@gmail.com",
+      identifier: "tenantadmin@gmail.com",
       password: "Abcd@1234",
       rememberMe: true,
     },
   });
 
-  const handlelogin = async (values: any) => {
-    const identifier = values.emailOrUsername.trim();
+  const handlelogin = async (values: LoginForm) => {
+    let identifier = values.identifier.trim();
+    if (loginMode === "email" && !looksLikeEmail(identifier)) {
+      setError("identifier", {
+        type: "validate",
+        message: translateKey(en.common.invalidEmailAddress),
+      });
+      return;
+    }
+
+    if (loginMode === "phone") {
+      const parsedPhone = EthiopianPhoneSchema.safeParse(identifier);
+      if (!parsedPhone.success) {
+        setError("identifier", {
+          type: "validate",
+          message: translateKey(en.auth.login.invalidPhone),
+        });
+        return;
+      }
+      identifier = parsedPhone.data;
+    }
+
     const callbacks = {
       onRequest: () => {
         setLoading(true);
@@ -60,8 +87,17 @@ export default function Index() {
       onError: (ctx: any) => {
         Toast.show({
           type: "error",
-          text1: translateKey(en.auth.login.error.title, "auth.login.error.title"),
-          text2: getErrorMessage(ctx.error, translateKey(en.auth.login.error.tryAgain, "auth.login.error.tryAgain")),
+          text1: translateKey(
+            en.auth.login.error.title,
+            "auth.login.error.title",
+          ),
+          text2: getErrorMessage(
+            ctx.error,
+            translateKey(
+              en.auth.login.error.tryAgain,
+              "auth.login.error.tryAgain",
+            ),
+          ),
         });
         setLoading(false);
       },
@@ -88,7 +124,7 @@ export default function Index() {
       },
     };
 
-    if (looksLikeEmail(identifier)) {
+    if (loginMode === "email") {
       await signIn.email(
         {
           email: identifier,
@@ -122,27 +158,88 @@ export default function Index() {
     <AuthScreen
       eyebrow={translateKey(en.auth.login.eyebrow, "auth.login.eyebrow")}
       title={translateKey(en.auth.login.title, "auth.login.title")}
-      description={translateKey(en.auth.login.description, "auth.login.description")}
+      description={translateKey(
+        en.auth.login.description,
+        "auth.login.description",
+      )}
     >
       <Controller
         control={control}
-        name="emailOrUsername"
-        render={({ field }) => (
-          <TextInput
-            value={field.value}
-            onChangeText={field.onChange}
-            error={!!errors.emailOrUsername}
-            errorMessage={errors?.emailOrUsername?.message}
-            label={translateKey(en.auth.login.emailOrUsername, "auth.login.emailOrUsername")}
-            mode={textInputMode.OUTLINE}
-            outlineStyle={{
-              borderRadius: 7,
-              borderColor: colors.onSurfaceVariant,
-            }}
-            style={{ marginTop: 0, marginBottom: 16 }}
-          />
-        )}
+        name="identifier"
+        render={({ field }) =>
+          loginMode === "phone" ? (
+            <PhoneNumberInput
+              includeCountryCode
+              autoFocus
+              value={field.value}
+              onChangeText={(value) => {
+                field.onChange(value);
+                clearErrors("identifier");
+              }}
+              error={!!errors.identifier}
+              errorMessage={errors.identifier?.message}
+              label={t(translateKey(en.auth.login.phone, "auth.login.phone"))}
+              mode={textInputMode.OUTLINE}
+              outlineStyle={{
+                borderRadius: 7,
+                borderColor: colors.onSurfaceVariant,
+              }}
+              style={{ marginTop: 0, marginBottom: 0 }}
+            />
+          ) : (
+            <TextInput
+              value={field.value}
+              onChangeText={(value) => {
+                field.onChange(value);
+                clearErrors("identifier");
+              }}
+              keyboardType="email-address"
+              error={!!errors.identifier}
+              errorMessage={errors.identifier?.message}
+              label={t(translateKey(en.auth.login.email, "auth.login.email"))}
+              mode={textInputMode.OUTLINE}
+              outlineStyle={{
+                borderRadius: 7,
+                borderColor: colors.onSurfaceVariant,
+              }}
+              style={{ marginTop: 0, marginBottom: 0 }}
+            />
+          )
+        }
       />
+      <View
+        style={{
+          alignItems: "flex-start",
+          marginBottom: 16,
+        }}
+      >
+        <TouchableOpacity
+          onPress={() => {
+            setLoginMode(loginMode === "email" ? "phone" : "email");
+            setValue("identifier", "", { shouldDirty: false });
+            clearErrors("identifier");
+          }}
+        >
+          <Text
+            style={{
+              color: colors.primary,
+              fontFamily: "PlusJakartaSansSemiBold",
+              fontSize: scale(11),
+            }}
+          >
+            {t(
+              translateKey(
+                loginMode === "email"
+                  ? en.auth.login.switchToPhone
+                  : en.auth.login.switchToEmail,
+                loginMode === "email"
+                  ? "auth.login.switchToPhone"
+                  : "auth.login.switchToEmail",
+              ),
+            )}
+          </Text>
+        </TouchableOpacity>
+      </View>
       <Controller
         control={control}
         name="password"
@@ -183,7 +280,11 @@ export default function Index() {
       </View>
 
       <Button
-        title={loading ? translateKey(en.auth.login.signingIn) : translateKey(en.auth.login.signIn)}
+        title={
+          loading
+            ? translateKey(en.auth.login.signingIn)
+            : translateKey(en.auth.login.signIn)
+        }
         onPress={handleSubmit(
           async (values) => {
             handlelogin(values);

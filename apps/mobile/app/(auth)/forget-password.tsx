@@ -48,11 +48,18 @@ async function postCredentialSetup(
     const message = Array.isArray(result.message)
       ? result.message[0]
       : result.message;
+
     throw new Error(
       message ??
-        i18n.t(translateKey(en.auth.forgotPassword.error.requestFailed, "auth.forgotPassword.error.requestFailed"), {
-          status: response.status,
-        }),
+        i18n.t(
+          translateKey(
+            en.auth.forgotPassword.error.requestFailed,
+            "auth.forgotPassword.error.requestFailed",
+          ),
+          {
+            status: response.status,
+          },
+        ),
     );
   }
 
@@ -79,7 +86,10 @@ export default function ForgetPassword() {
   const showError = (error: unknown, fallback: string) => {
     Toast.show({
       type: "error",
-      text1: translateKey(en.auth.forgotPassword.error.title, "auth.forgotPassword.error.title"),
+      text1: translateKey(
+        en.auth.forgotPassword.error.title,
+        "auth.forgotPassword.error.title",
+      ),
       text2: getErrorMessage(error, fallback),
     });
   };
@@ -117,7 +127,10 @@ export default function ForgetPassword() {
       const result = await postCredentialSetup("otp/verify", parsed.data);
       if (!result.token) {
         throw new Error(
-          translateKey(en.auth.forgotPassword.validation.phoneVerification, "auth.forgotPassword.validation.phoneVerification"),
+          translateKey(
+            en.auth.forgotPassword.validation.phoneVerification,
+            "auth.forgotPassword.validation.phoneVerification",
+          ),
         );
       }
       setToken(result.token);
@@ -133,7 +146,9 @@ export default function ForgetPassword() {
     setPasswordError("");
     setConfirmationError("");
     if (password !== confirmation) {
-      setConfirmationError(translateKey(en.auth.forgotPassword.validation.passwordMismatch));
+      setConfirmationError(
+        translateKey(en.auth.forgotPassword.validation.passwordMismatch),
+      );
       return;
     }
 
@@ -155,8 +170,14 @@ export default function ForgetPassword() {
       await postCredentialSetup("password", parsed.data);
       Toast.show({
         type: "success",
-        text1: translateKey(en.auth.forgotPassword.success.title, "auth.forgotPassword.success.title"),
-        text2: translateKey(en.auth.forgotPassword.success.description, "auth.forgotPassword.success.description"),
+        text1: translateKey(
+          en.auth.forgotPassword.success.title,
+          "auth.forgotPassword.success.title",
+        ),
+        text2: translateKey(
+          en.auth.forgotPassword.success.description,
+          "auth.forgotPassword.success.description",
+        ),
       });
       router.replace("/(auth)/login");
     } catch (error) {
@@ -180,19 +201,32 @@ export default function ForgetPassword() {
         en.auth.forgotPassword.eyebrow[step],
         `auth.forgotPassword.eyebrow.${step}`,
       )}
-      title={translateKey(en.auth.forgotPassword.title, "auth.forgotPassword.title")}
+      title={translateKey(
+        en.auth.forgotPassword.title,
+        "auth.forgotPassword.title",
+      )}
       description={
         step === "phone"
           ? translateKey(en.auth.forgotPassword.description.phone)
           : step === "otp"
-            ? t(translateKey(en.auth.forgotPassword.description.otp, "auth.forgotPassword.description.otp"), { phone })
-            : translateKey(en.auth.forgotPassword.description.password, "auth.forgotPassword.description.password")
+            ? t(
+                translateKey(
+                  en.auth.forgotPassword.description.otp,
+                  "auth.forgotPassword.description.otp",
+                ),
+                { phone },
+              )
+            : translateKey(
+                en.auth.forgotPassword.description.password,
+                "auth.forgotPassword.description.password",
+              )
       }
     >
       {step === "phone" && (
         <>
           <PhoneNumberInput
             keyboardType="phone-pad"
+            includeCountryCode
             value={phone}
             onChangeText={(value) => {
               setPhone(value);
@@ -200,8 +234,14 @@ export default function ForgetPassword() {
             }}
             error={!!phoneError}
             errorMessage={phoneError}
-            label={translateKey(en.auth.forgotPassword.phone, "auth.forgotPassword.phone")}
-            placeholder={translateKey(en.auth.forgotPassword.phonePlaceholder, "auth.forgotPassword.phonePlaceholder")}
+            label={translateKey(
+              en.auth.forgotPassword.phone,
+              "auth.forgotPassword.phone",
+            )}
+            placeholder={translateKey(
+              en.auth.forgotPassword.phonePlaceholder,
+              "auth.forgotPassword.phonePlaceholder",
+            )}
             mode={textInputMode.OUTLINE}
             style={{ marginTop: 0, marginBottom: 0 }}
             outlineStyle={{
@@ -237,8 +277,14 @@ export default function ForgetPassword() {
             }}
             error={!!codeError}
             errorMessage={codeError}
-            label={translateKey(en.auth.forgotPassword.otp, "auth.forgotPassword.otp")}
-            placeholder={translateKey(en.auth.forgotPassword.otpPlaceholder, "auth.forgotPassword.otpPlaceholder")}
+            label={translateKey(
+              en.auth.forgotPassword.otp,
+              "auth.forgotPassword.otp",
+            )}
+            placeholder={translateKey(
+              en.auth.forgotPassword.otpPlaceholder,
+              "auth.forgotPassword.otpPlaceholder",
+            )}
             maxLength={6}
             mode={textInputMode.OUTLINE}
             style={{ marginTop: 0, marginBottom: 0 }}
@@ -261,7 +307,10 @@ export default function ForgetPassword() {
             labelStyle={styles.buttonLabel}
           />
           <Button
-            title={translateKey(en.auth.forgotPassword.changePhone, "auth.forgotPassword.changePhone")}
+            title={translateKey(
+              en.auth.forgotPassword.changePhone,
+              "auth.forgotPassword.changePhone",
+            )}
             onPress={changePhone}
             disabled={pending}
             mode={buttonMode.TEXT}
@@ -284,8 +333,14 @@ export default function ForgetPassword() {
             }}
             error={!!passwordError}
             errorMessage={passwordError}
-            label={translateKey(en.auth.forgotPassword.createPassword, "auth.forgotPassword.createPassword")}
-            placeholder={translateKey(en.auth.forgotPassword.createPassword, "auth.forgotPassword.createPassword")}
+            label={translateKey(
+              en.auth.forgotPassword.createPassword,
+              "auth.forgotPassword.createPassword",
+            )}
+            placeholder={translateKey(
+              en.auth.forgotPassword.createPassword,
+              "auth.forgotPassword.createPassword",
+            )}
             maxLength={128}
             mode={textInputMode.OUTLINE}
             style={{ marginTop: 0, marginBottom: 16 }}
@@ -302,7 +357,10 @@ export default function ForgetPassword() {
             }}
             error={!!confirmationError}
             errorMessage={confirmationError}
-            label={translateKey(en.auth.forgotPassword.confirmPassword, "auth.forgotPassword.confirmPassword")}
+            label={translateKey(
+              en.auth.forgotPassword.confirmPassword,
+              "auth.forgotPassword.confirmPassword",
+            )}
             maxLength={128}
             mode={textInputMode.OUTLINE}
             style={{ marginTop: 0, marginBottom: 0 }}

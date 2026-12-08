@@ -4,10 +4,8 @@ import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
 export const loginSchema = z.object({
-  // Accepts either an email or a username - see looksLikeEmail in
-  // app/(auth)/login.tsx, which picks signIn.email vs signIn.username based
-  // on this same value, so it can't be constrained to email format here.
-  emailOrUsername: z
+  // The selected login mode validates this identifier before dispatching sign-in.
+  identifier: z
     .string()
     .nonempty({
       message: translateKey(en.validation.required, "validation.required"),
