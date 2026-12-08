@@ -204,10 +204,9 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   const memberCountMismatch = isPerRoundBilling
     && (data?.maximumPositions == null || data.maximumPositions !== data.positionCount);
   const memberCountMessage = data?.maximumPositions == null
-    ? t("Set Available positions in Setup before requesting the first payment or opening the first round.")
-    : t("Available positions is set to {maximum}, but {active} active positions are enrolled in this EQUB cycle. Update Setup or enroll the remaining members in this cycle before requesting payment or opening the first round.", {
+    ? t("Set available positions in Setup first.")
+    : t("Enroll all {maximum} positions before opening the first round.", {
         maximum: data.maximumPositions,
-        active: data.positionCount,
       });
   const installmentPaid = installment?.status === "PAID";
   const canAddRound = !!data
@@ -236,8 +235,8 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
     || (installmentPaid && !canAddRound)
     || (!isPerRoundBilling && !canAddRound);
 
-  // Membership edits happen on another page or session. Refresh a blocked first-round
-  // gate when this page becomes active again, and offer an explicit refresh in the notice.
+  // Membership edits happen on another page or session. Refresh the first-round gate
+  // when this page becomes active again.
   useEffect(() => {
     if (!data || !isPerRoundBilling || !memberCountMismatch || data.rounds.length > 0) return;
     const refreshRoster = () => {
@@ -265,7 +264,6 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
     {installment?.status === "REJECTED" && installment.reviewNote && <Notice tone="error">{t("Payment rejected")}: {installment.reviewNote}</Notice>}
     {installment?.status === "PAID" && installment.notes?.includes("allocated across") && <Notice tone="success">{t("Your approved payment has been credited across the cycle's {count} round installments. No additional subscription payment is due.", { count: data?.positionCount ?? 0 })}</Notice>}
     {!!data && data.rounds.length > 0 && data.rounds.length < data.positionCount && (latestRound?.paidPositionCount ?? 0) === 0 && <Notice tone="info">{t("Record at least one member's saving payment in round {number} before opening the next round.", { number: latestRound?.roundNo ?? data.rounds.length })}</Notice>}
-    {memberCountMismatch && data?.rounds.length === 0 && <Notice tone="error">{memberCountMessage} <Button type="button" variant="ghost" disabled={pending} onClick={() => void run(() => load())}>{t("Refresh member count")}</Button></Notice>}
     {isPerRoundBilling && !installment && (data?.rounds.length ?? 0) < (data?.positionCount ?? 0) && <Notice tone="error">{data?.subscriptionScheduleReady === false
       ? t("The subscription schedule no longer matches the cycle's round count. The platform administrator must review the plan amounts before another round can open.")
       : t("The next round payment is missing from the subscription schedule. Contact the platform administrator before opening another round.")}</Notice>}

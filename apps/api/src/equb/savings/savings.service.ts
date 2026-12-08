@@ -2496,7 +2496,7 @@ export class EqubSavingsService {
       await this.notifyMember(tx, tenant, participation.userId, {
         eventType: "EQUB_SAVING_PAYMENT_RECORDED",
         templateCode: "EQUB_PAYMENT_RECORDED",
-        templateVariables: { amount: result.amount, currency: rules.currency, rounds: result.rounds.join(", ") },
+        templateVariables: { amount: result.amount, currency: rules.currency, rounds: String(result.rounds) },
         subject: "EQUB payment recorded",
         message: paymentSmsText("recorded", result.amount, rules.currency),
         sourceEntityType: "EQUB_PAYMENT",
