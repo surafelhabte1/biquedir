@@ -126,7 +126,8 @@ export const Index = ({
               fontFamily: "PlusJakartaSansSemiBold",
             }}
           >
-            {"Viewing historical data ·"} {historicalCycle.cycleName}
+            {translateKey(en.common.viewingHistoricalData)}{" "}
+            {historicalCycle.cycleName}
           </Text>
           <TouchableOpacity
             accessibilityRole="button"
@@ -144,7 +145,7 @@ export const Index = ({
                 textDecorationLine: "underline",
               }}
             >
-              {"Switch back to Current Cycle"}
+              {translateKey(en.common.switchBackToCurrentCycle)}
             </Text>
           </TouchableOpacity>
         </View>

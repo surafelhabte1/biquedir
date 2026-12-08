@@ -60,13 +60,22 @@ type PersonFormValues = {
 type RegistrationValues = { joinDate: string };
 
 const personSchema = z.object({
-  givenName: z.string().trim().min(1, translateKey(en.edir.givenNameIsRequired)).max(200),
+  givenName: z
+    .string()
+    .trim()
+    .min(1, translateKey(en.edir.givenNameIsRequired))
+    .max(200),
   fatherName: z.string().trim().optional(),
   grandfatherName: z.string().trim().optional(),
   phone: z
     .union([
       z.literal(""),
-      z.string().regex(/^[79]\d{8}$/, translateKey(en.equb.members.enterAValidEthiopianPhoneNumber)),
+      z
+        .string()
+        .regex(
+          /^[79]\d{8}$/,
+          translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
+        ),
     ])
     .optional(),
   email: z.union([z.literal(""), z.email()]).optional(),
@@ -76,7 +85,11 @@ const personFields: FieldConfig<PersonFormValues>[] = [
   {
     name: "givenName",
     element: TextInput,
-    props: { label: translateKey(en.edir.givenName), mode: textInputMode.OUTLINE, maxLength: 200 },
+    props: {
+      label: translateKey(en.edir.givenName),
+      mode: textInputMode.OUTLINE,
+      maxLength: 200,
+    },
   },
   {
     name: "fatherName",
@@ -136,7 +149,13 @@ function personName(person: PersonCandidate) {
 }
 
 function errorText(error: unknown) {
-  return getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain"));
+  return getErrorMessage(
+    error,
+    translateKey(
+      en.edir.governance.pleaseTryAgain,
+      "edir.governance.pleaseTryAgain",
+    ),
+  );
 }
 
 function dateFromIso(value: string) {
@@ -496,7 +515,7 @@ function SearchPeople({
             disableTranslation
             style={[styles.eyebrow, { color: colors.primary }]}
           >
-            {"ADD A MEMBER"}
+            {translateKey(en.edir.addAMEMBER)}
           </Text>
           <Text
             disableTranslation
@@ -510,9 +529,12 @@ function SearchPeople({
           >
             {canSearch
               ? translateKey(
-                en.edir.searchByPhoneNumberToFindPeopleAlreadyRecordedForYourOrganization,
-              )
-              : translateKey(en.edir.youCanCreateANewPersonAndThenRegisterTheirMembership)}
+                  en.edir
+                    .searchByPhoneNumberToFindPeopleAlreadyRecordedForYourOrganization,
+                )
+              : translateKey(
+                  en.edir.youCanCreateANewPersonAndThenRegisterTheirMembership,
+                )}
           </Text>
         </View>
         {canSearch && (
@@ -602,7 +624,9 @@ export default function AddMember() {
         )
         .refine(
           (value) => !effectiveDate || value >= effectiveDate,
-          translateKey(en.edir.joiningDateMustBeOnOrAfterRegistrationSettingsTakeEffect),
+          translateKey(
+            en.edir.joiningDateMustBeOnOrAfterRegistrationSettingsTakeEffect,
+          ),
         ),
     });
   }, [data?.serverDate, data?.workspace?.rule?.effectiveFrom]);
@@ -659,7 +683,9 @@ export default function AddMember() {
       Toast.show({
         type: "success",
         text1: translateKey(en.equb.members.memberAdded),
-        text2: translateKey(en.edir.theNextMemberNumberWasAssignedAutomatically),
+        text2: translateKey(
+          en.edir.theNextMemberNumberWasAssignedAutomatically,
+        ),
       });
       router.back();
     } catch (registerError) {
@@ -689,7 +715,7 @@ export default function AddMember() {
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            {"Could not load the active Edir workspace."}
+            {translateKey(en.edir.couldNotLoadTheActiveEdirWorkspace)}
           </Text>
           <Button
             title={translateKey(en.common.goBack)}
@@ -711,7 +737,9 @@ export default function AddMember() {
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            {"You do not have permission to register members in this Edir."}
+            {translateKey(
+              en.edir.youDoNotHavePermissionToRegisterMembersInThisEdir,
+            )}
           </Text>
         </View>
       </View>
@@ -726,8 +754,10 @@ export default function AddMember() {
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            This Edir workspace is not active yet. Complete its registration
-            settings before adding members.
+            {translateKey(
+              en.edir
+                .thisEdirWorkspaceIsNotActiveYetCompleteItsRegistrationSettingsBeforeAddingMembers,
+            )}
           </Text>
         </View>
       </View>
@@ -738,11 +768,10 @@ export default function AddMember() {
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <Header title={translateKey(en.members.addMember)} />
         <View style={styles.center}>
-          <Text
-            style={[styles.body, { color: colors.onSurfaceVariant }]}
-          >
+          <Text style={[styles.body, { color: colors.onSurfaceVariant }]}>
             {translateKey(
-              en.edir.couldNotGetTheCurrentDateFromTheServerTryAgainBeforeAddingAMember,
+              en.edir
+                .couldNotGetTheCurrentDateFromTheServerTryAgainBeforeAddingAMember,
             )}
           </Text>
           <Button
@@ -814,7 +843,7 @@ export default function AddMember() {
                 disableTranslation
                 style={[styles.eyebrow, { color: colors.primary }]}
               >
-                {"PERSON DETAILS"}
+                {translateKey(en.edir.personDETAILS)}
               </Text>
               <Text
                 disableTranslation
@@ -826,7 +855,9 @@ export default function AddMember() {
                 disableTranslation
                 style={[styles.body, { color: colors.onSurfaceVariant }]}
               >
-                {translateKey(en.edir.recordThePersonDetailsThenRegisterTheirMembership)}
+                {translateKey(
+                  en.edir.recordThePersonDetailsThenRegisterTheirMembership,
+                )}
               </Text>
             </View>
             <Button
@@ -889,7 +920,7 @@ export default function AddMember() {
               disableTranslation
               style={[styles.eyebrow, { color: colors.primary }]}
             >
-              {"SELECTED PERSON"}
+              {translateKey(en.edir.selectedPERSON)}
             </Text>
             <Text
               disableTranslation
@@ -897,11 +928,10 @@ export default function AddMember() {
             >
               {person ? personName(person) : ""}
             </Text>
-            <Text
-              style={[styles.body, { color: colors.onSurfaceVariant }]}
-            >
+            <Text style={[styles.body, { color: colors.onSurfaceVariant }]}>
               {translateKey(
-                en.edir.biquedirAssignsTheNextMemberNumberWhenRegistrationSucceeds,
+                en.edir
+                  .biquedirAssignsTheNextMemberNumberWhenRegistrationSucceeds,
               )}
             </Text>
           </View>

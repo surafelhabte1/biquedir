@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import {
   FormWrapper,
   type FieldConfig,
@@ -51,10 +52,25 @@ const meetingFields: FieldConfig<MeetingFormValues>[] = [
       label: translateKey(en.edir.meeting.meetingType),
       placeholder: translateKey(en.edir.meeting.chooseMeetingType),
       options: [
-        { value: "GENERAL_ASSEMBLY", label: translateKey(en.edir.meeting.generalAssembly) },
-        { value: "COMMITTEE", label: translateKey(en.edir.meeting.committee, "edir.meeting.committee") },
-        { value: "SPECIAL", label: translateKey(en.edir.meeting.specialMeeting) },
-        { value: "OTHER", label: translateKey(en.edir.meeting.other, "edir.meeting.other") },
+        {
+          value: "GENERAL_ASSEMBLY",
+          label: translateKey(en.edir.meeting.generalAssembly),
+        },
+        {
+          value: "COMMITTEE",
+          label: translateKey(
+            en.edir.meeting.committee,
+            "edir.meeting.committee",
+          ),
+        },
+        {
+          value: "SPECIAL",
+          label: translateKey(en.edir.meeting.specialMeeting),
+        },
+        {
+          value: "OTHER",
+          label: translateKey(en.edir.meeting.other, "edir.meeting.other"),
+        },
       ],
     },
   },
@@ -87,7 +103,9 @@ const meetingFields: FieldConfig<MeetingFormValues>[] = [
     name: "notifyMembers",
     element: CheckboxField,
     props: {
-      label: translateKey(en.edir.meeting.queueSmsNotificationsForMembersWithAPhoneNumber),
+      label: translateKey(
+        en.edir.meeting.queueSmsNotificationsForMembersWithAPhoneNumber,
+      ),
     },
   },
 ];
@@ -143,7 +161,9 @@ export function MeetingFormScreen() {
     if (!tenantId || !workspaceId || !data?.actions?.manageMeetings) {
       Toast.show({
         type: "error",
-        text1: translateKey(en.edir.meeting.youCannotScheduleMeetingsInThisWorkspace),
+        text1: translateKey(
+          en.edir.meeting.youCannotScheduleMeetingsInThisWorkspace,
+        ),
       });
       return;
     }
@@ -157,14 +177,22 @@ export function MeetingFormScreen() {
       Toast.show({
         type: "success",
         text1: translateKey(en.edir.meeting.meetingScheduled),
-        text2: `${result.recipientsQueued} SMS notifications queued.`,
+        text2: i18n.t(translateKey(en.edir.valueSMSNotificationsQueued), {
+          value0: result.recipientsQueued,
+        }),
       });
       router.back();
     } catch (saveError) {
       Toast.show({
         type: "error",
         text1: translateKey(en.edir.meeting.couldNotScheduleMeeting),
-        text2: getErrorMessage(saveError, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          saveError,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setSaving(false);
@@ -201,18 +229,25 @@ export function MeetingFormScreen() {
         >
           <Text disableTranslation>
             {!tenantId
-              ? translateKey(en.edir.meeting.selectAnEdirOrganizationToScheduleAMeeting)
+              ? translateKey(
+                  en.edir.meeting.selectAnEdirOrganizationToScheduleAMeeting,
+                )
               : !data?.actions?.manageMeetings
-                ? translateKey(en.edir.meeting.youDoNotHavePermissionToScheduleMeetings)
+                ? translateKey(
+                    en.edir.meeting.youDoNotHavePermissionToScheduleMeetings,
+                  )
                 : error instanceof Error
                   ? error.message
                   : !data.serverNow ||
                       !data.serverNowReceivedAt ||
                       !Number.isFinite(Date.parse(data.serverNow))
                     ? translateKey(
-                      en.edir.meeting.theCurrentServerTimeCouldNotBeLoadedPleaseTryAgain,
-                    )
-                    : translateKey(en.edir.governance.theEdirWorkspaceCouldNotBeLoaded)}
+                        en.edir.meeting
+                          .theCurrentServerTimeCouldNotBeLoadedPleaseTryAgain,
+                      )
+                    : translateKey(
+                        en.edir.governance.theEdirWorkspaceCouldNotBeLoaded,
+                      )}
           </Text>
           <Text disableTranslation onPress={() => router.back()}>
             {translateKey(en.edir.meeting.returnToMeetings)}

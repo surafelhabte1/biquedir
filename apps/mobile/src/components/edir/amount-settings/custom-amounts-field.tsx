@@ -62,7 +62,7 @@ export function CustomAmountsField({
               onChangeText={(name: string) => update(item.id, { name })}
             />
             <TextInput
-              label={`${translateKey(en.common.amount)} (${translateKey(en.common.etb)})`}
+              label={`${i18n.t(translateKey(en.common.amount))} (${i18n.t(translateKey(en.common.etb))})`}
               mode={textInputMode.OUTLINE}
               keyboardType="decimal-pad"
               value={item.amount}

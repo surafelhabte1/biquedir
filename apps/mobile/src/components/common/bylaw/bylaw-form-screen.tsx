@@ -44,6 +44,7 @@ import {
 } from "./types";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export type BylawFormMode = "create" | "add" | "edit";
 
@@ -176,7 +177,7 @@ function CreateBylawForm({
 
   return (
     <FormWrapper<CreateValues>
-      headerTitle={translateKey(en.bylaws.addBylaws)}
+      headerTitle={i18n.t(translateKey(en.bylaws.addBylaws))}
       defaultValues={{
         title: "",
         effectiveFrom: todayDate(),
@@ -185,7 +186,7 @@ function CreateBylawForm({
       }}
       schema={createSchema}
       fields={fields}
-      buttonTitle={translateKey(en.bylaws.publish)}
+      buttonTitle={i18n.t(translateKey(en.bylaws.publish))}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void publish(values)}
@@ -226,7 +227,7 @@ function ArticleForm({
       name: "title",
       element: TextInput,
       props: {
-        label: translateKey(en.bylaws.articleTitle),
+        label: i18n.t(translateKey(en.bylaws.articleTitle)),
         mode: textInputMode.OUTLINE,
         maxLength: 300,
       },
@@ -317,14 +318,14 @@ function ArticleForm({
 
   return (
     <FormWrapper<ArticleValues>
-      headerTitle={`${isEdit ? translateKey(en.common.edit) : translateKey(en.common.add)} ${translateKey(en.bylaws.article)} ${draft.number}`}
+      headerTitle={`${isEdit ? i18n.t(translateKey(en.common.edit)) : i18n.t(translateKey(en.common.add))} ${i18n.t(translateKey(en.bylaws.article))} ${draft.number}`}
       defaultValues={{ title: draft.title, subs: draft.subs }}
       schema={articleSchema}
       fields={fields}
       buttonTitle={
         isEdit
-          ? translateKey(en.common.save)
-          : translateKey(en.bylaws.addArticle)
+          ? i18n.t(translateKey(en.common.save))
+          : i18n.t(translateKey(en.bylaws.addArticle))
       }
       loading={saving}
       disabled={saving}
@@ -334,7 +335,7 @@ function ArticleForm({
       bottomElement={
         isEdit && canRemove ? (
           <Button
-            title={translateKey(en.bylaws.removeArticle)}
+            title={i18n.t(translateKey(en.bylaws.removeArticle))}
             onPress={confirmRemove}
             mode={buttonMode.OUTLINE}
             tranparent

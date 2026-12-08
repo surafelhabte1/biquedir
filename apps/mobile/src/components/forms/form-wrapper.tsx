@@ -189,7 +189,10 @@ export const FormWrapper = forwardRef(function FormWrapper<
             onError(error);
             Toast.show({
               type: "error",
-              text1: translateKey(en.auth.login.error.title, "auth.login.error.title"),
+              text1: translateKey(
+                en.auth.login.error.title,
+                "auth.login.error.title",
+              ),
               text2: getErrorMessage(
                 error,
                 isAxiosError(error) && error.response?.status === 403
@@ -261,7 +264,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
                             opacity: disabled ? 0.5 : 1,
                           }}
                         >
-                          SAVE
+                          {translateKey(en.common.save)}
                         </Text>
                       </TouchableOpacity>
                     ),

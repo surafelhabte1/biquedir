@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { ChevronRight } from "lucide-react-native";
@@ -28,7 +29,11 @@ export function PenaltyCategoryCard({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`${typeName}: ${category.reason || "No reason"}; ${total} members`}
+      accessibilityLabel={i18n.t(translateKey(en.edir.valueValueValueMembers), {
+        value0: typeName,
+        value1: category.reason || "No reason",
+        value2: total,
+      })}
       onPress={onPress}
       style={[
         styles.card,
@@ -48,7 +53,8 @@ export function PenaltyCategoryCard({
             numberOfLines={2}
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            {category.reason || translateKey(en.edir.contributions.noReasonGiven)}
+            {category.reason ||
+              translateKey(en.edir.contributions.noReasonGiven)}
           </Text>
         </View>
         <ChevronRight size={18} color={colors.onSurfaceVariant} />
@@ -60,13 +66,15 @@ export function PenaltyCategoryCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            {translateKey(en.edir.contributions.due, "edir.contributions.due")} {formatDate(category.dueDate)}
+            {translateKey(en.edir.contributions.due, "edir.contributions.due")}{" "}
+            {formatDate(category.dueDate)}
           </Text>
           <Text
             disableTranslation
             style={[styles.value, { color: colors.onSurface }]}
           >
-            {formatEtb(category.amount)} {translateKey(en.edir.contributions.each)}
+            {formatEtb(category.amount)}{" "}
+            {translateKey(en.edir.contributions.each)}
           </Text>
         </View>
         <View style={styles.right}>
@@ -74,13 +82,17 @@ export function PenaltyCategoryCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            {total.toLocaleString()} {translateKey(en.edir.contributions.member)}{total === 1 ? "" : "s"} · {formatEtb(collected)} {translateKey(en.edir.contributions.collected)}
+            {total.toLocaleString()}{" "}
+            {translateKey(en.edir.contributions.member)}
+            {total === 1 ? "" : "s"} · {formatEtb(collected)}{" "}
+            {translateKey(en.edir.contributions.collected)}
           </Text>
           <Text
             disableTranslation
             style={[styles.value, { color: colors.onSurface }]}
           >
-            {paidCount.toLocaleString()}/{total.toLocaleString()} {translateKey(en.edir.contributions.paid2)}
+            {paidCount.toLocaleString()}/{total.toLocaleString()}{" "}
+            {translateKey(en.edir.contributions.paid2)}
           </Text>
         </View>
       </View>

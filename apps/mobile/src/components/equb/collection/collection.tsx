@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import FlatList from "@/src/components/common/flat-list";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
@@ -73,13 +74,24 @@ export function Collection({
       ),
     onSuccess: async ({ round }) => {
       await queryClient.invalidateQueries({ queryKey: collectionQueryKey });
-      Toast.show({ type: "success", text1: `Round ${round} opened` });
+      Toast.show({
+        type: "success",
+        text1: i18n.t(translateKey(en.equb.roundValueOpened), {
+          value0: round,
+        }),
+      });
     },
     onError: (error) => {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.collection.couldNotOpenRound),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     },
   });
@@ -127,7 +139,9 @@ export function Collection({
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.collection.collectionAccessUnavailable)}
-        description="You do not have permission to view Equb collection records."
+        description={translateKey(
+          en.equb.youDoNotHavePermissionToViewEqubCollectionRecords,
+        )}
       />
     );
   }
@@ -135,7 +149,10 @@ export function Collection({
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.overviewtsx.noCurrentCycle)}
-        description={translateKey(en.equb.collection.collectionRoundsWillAppearHereWhenAnActiveOrReadyCycleIsAvailable)}
+        description={translateKey(
+          en.equb.collection
+            .collectionRoundsWillAppearHereWhenAnActiveOrReadyCycleIsAvailable,
+        )}
       />
     );
   }
@@ -144,7 +161,10 @@ export function Collection({
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.collection.collectionUnavailable)}
-        description={translateKey(en.equb.collection.weCouldNotLoadCollectionRoundsCheckYourConnectionAndTryAgain)}
+        description={translateKey(
+          en.equb.collection
+            .weCouldNotLoadCollectionRoundsCheckYourConnectionAndTryAgain,
+        )}
         action={
           <Button
             title={translateKey(en.common.tryAgain)}
@@ -181,7 +201,17 @@ export function Collection({
         return (
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={`View ${round.label} collection details. ${round.settledCount} of ${round.memberCount} members paid. ${outstandingDescription}.`}
+            accessibilityLabel={i18n.t(
+              translateKey(
+                en.equb.viewValueCollectionDetailsValueOfValueMembersPaidValue,
+              ),
+              {
+                value0: round.label,
+                value1: round.settledCount,
+                value2: round.memberCount,
+                value3: outstandingDescription,
+              },
+            )}
             onPress={() =>
               router.push({
                 pathname: "/equb/collection/round/[roundNo]",
@@ -235,7 +265,10 @@ export function Collection({
                 disableTranslation
                 style={[styles.body, { color: colors.onSurfaceVariant }]}
               >
-                {`${round.settledCount.toLocaleString()}/${round.memberCount.toLocaleString()} members paid`}
+                {i18n.t(translateKey(en.equb.valueValueMembersPaid), {
+                  value0: round.settledCount.toLocaleString(),
+                  value1: round.memberCount.toLocaleString(),
+                })}
               </Text>
               <Text
                 disableTranslation
@@ -274,7 +307,7 @@ export function Collection({
       header={
         <View style={componentStyles.listHeader}>
           <SectionTitle
-            eyebrow="EQUB / COLLECTION"
+            eyebrow={translateKey(en.equb.equbCOLLECTION)}
             title={translateKey(en.equb.collection.collectionRounds)}
             description={cycle.name}
           />
@@ -287,7 +320,10 @@ export function Collection({
         >
           {data?.roundsGenerated
             ? translateKey(en.equb.collection.noCollectionRoundsAreAvailableYet)
-            : translateKey(en.equb.collection.collectionRoundsHaveNotBeenOpenedForThisCycle)}
+            : translateKey(
+                en.equb.collection
+                  .collectionRoundsHaveNotBeenOpenedForThisCycle,
+              )}
         </Text>
       }
       alternateRowStyle={false}

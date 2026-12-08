@@ -26,10 +26,7 @@ import { EqubOverview } from "./overview";
 import { More } from "./more";
 import { PayoutsScreen } from "./payouts/payouts-screen";
 import { isFinishedCycle } from "./setup/types";
-import {
-  actionsForCycleContext,
-  loadEqubWorkspace,
-} from "./workspace-data";
+import { actionsForCycleContext, loadEqubWorkspace } from "./workspace-data";
 import { LoadingWorkspace, styles, WorkspaceMessage } from "./workspace-shared";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
@@ -73,7 +70,9 @@ function EqubWorkspace() {
       queryFn: () => {
         if (!tenantId) {
           throw new Error(
-            "Select an Equb organization before loading its workspace.",
+            translateKey(
+              en.equb.selectAnEqubOrganizationBeforeLoadingItsWorkspace,
+            ),
           );
         }
         return loadEqubWorkspace(tenantId, cycleContext);
@@ -139,24 +138,26 @@ function EqubWorkspace() {
     ? []
     : [
         ...getWorkspaceHeaderActions({
-      selectedTab,
-      color: colors.onPrimary,
-    }),
-    ...(selectedTab === "collection" && collectionAddRoundAction
-      ? [
-          {
-            icon: collectionAddRoundAction.loading ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : (
-              <PlusCircle size={25} color={colors.onPrimary} />
-            ),
-            onPress: collectionAddRoundAction.onPress,
-            animated: false,
-            disabled: collectionAddRoundAction.disabled,
-            accessibilityLabel: translateKey(en.equb.equbworkspacetsx.addRound),
-          },
-        ]
-      : []),
+          selectedTab,
+          color: colors.onPrimary,
+        }),
+        ...(selectedTab === "collection" && collectionAddRoundAction
+          ? [
+              {
+                icon: collectionAddRoundAction.loading ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <PlusCircle size={25} color={colors.onPrimary} />
+                ),
+                onPress: collectionAddRoundAction.onPress,
+                animated: false,
+                disabled: collectionAddRoundAction.disabled,
+                accessibilityLabel: translateKey(
+                  en.equb.equbworkspacetsx.addRound,
+                ),
+              },
+            ]
+          : []),
       ];
 
   return (
@@ -171,7 +172,10 @@ function EqubWorkspace() {
       ) : error ? (
         <WorkspaceMessage
           title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
-          description="We could not load your Equb workspace. Check your connection and try again."
+          description={translateKey(
+            en.equb
+              .weCouldNotLoadYourEqubWorkspaceCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
               title={translateKey(en.common.tryAgain)}
@@ -188,10 +192,12 @@ function EqubWorkspace() {
       ) : !tenantId ? (
         <WorkspaceMessage
           title={translateKey(en.equb.equbworkspacetsx.noOrganizationSelected)}
-          description="Select an Equb organization to continue."
+          description={translateKey(en.equb.selectAnEqubOrganizationToContinue)}
           action={
             <Button
-              title={translateKey(en.edir.edirworkspacetsx.chooseAnOrganization)}
+              title={translateKey(
+                en.edir.edirworkspacetsx.chooseAnOrganization,
+              )}
               onPress={() =>
                 router.replace({
                   pathname: "/workspaces/[product]",
@@ -283,7 +289,9 @@ function EqubWorkspace() {
       ) : (
         <WorkspaceMessage
           title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
-          description="We could not find an Equb workspace for this organization."
+          description={translateKey(
+            en.equb.weCouldNotFindAnEqubWorkspaceForThisOrganization,
+          )}
         />
       )}
     </View>

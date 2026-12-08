@@ -35,7 +35,11 @@ function MetricTile({ metric }: { metric: MetricItem }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${metric.label}: ${valueText}. ${metric.hint}`}
+      accessibilityLabel={i18n.t(translateKey(en.edir.valueValueValue), {
+        value0: metric.label,
+        value1: valueText,
+        value2: metric.hint,
+      })}
       style={[
         styles.tile,
         {
@@ -100,7 +104,9 @@ export function DashboardMetrics({ dashboard }: { dashboard: EdirDashboard }) {
     {
       label: translateKey(en.edir.dashboard.activeMembers),
       value: dashboard.activeMembers,
-      hint: `${dashboard.inactiveMembers.toLocaleString()} inactive`,
+      hint: i18n.t(translateKey(en.edir.valueInactive), {
+        value0: dashboard.inactiveMembers.toLocaleString(),
+      }),
       icon: UsersRound,
     },
     {
@@ -111,9 +117,11 @@ export function DashboardMetrics({ dashboard }: { dashboard: EdirDashboard }) {
       attention: dashboard.pendingFamilyRequests > 0,
     },
     {
-      label: "Unpaid Penalty Fees",
+      label: translateKey(en.edir.unpaidPenaltyFees),
       value: dashboard.openObligations,
-      hint: `${money(dashboard.outstandingAmount)} outstanding`,
+      hint: i18n.t(translateKey(en.edir.valueOutstanding), {
+        value0: money(dashboard.outstandingAmount),
+      }),
       icon: Wallet,
       attention: dashboard.openObligations > 0,
     },
@@ -133,7 +141,10 @@ export function DashboardMetrics({ dashboard }: { dashboard: EdirDashboard }) {
     },
   ];
   return (
-    <View accessibilityLabel={i18n.t(translateKey(en.edir.dashboard.edirSummary))} style={styles.grid}>
+    <View
+      accessibilityLabel={i18n.t(translateKey(en.edir.dashboard.edirSummary))}
+      style={styles.grid}
+    >
       {metrics.map((metric) => (
         <MetricTile key={metric.label} metric={metric} />
       ))}

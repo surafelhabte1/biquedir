@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { router, type Href } from "expo-router";
@@ -10,12 +11,18 @@ import { formatDate, roleLabel } from "./format";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
-export function RecentMembersCard({ members }: { members: EdirDashboard["recentMembers"] }) {
+export function RecentMembersCard({
+  members,
+}: {
+  members: EdirDashboard["recentMembers"];
+}) {
   const { colors } = useTheme();
   return (
     <DashboardCard
       title={translateKey(en.edir.dashboard.recentlyAddedMembers)}
-      description={translateKey(en.edir.dashboard.latestEntriesInTheMembershipRegister)}
+      description={translateKey(
+        en.edir.dashboard.latestEntriesInTheMembershipRegister,
+      )}
       linkLabel={translateKey(en.edir.dashboard.viewAll)}
       onLinkPress={() => router.push("/edir/members" as Href)}
     >
@@ -24,7 +31,9 @@ export function RecentMembersCard({ members }: { members: EdirDashboard["recentM
           <TouchableOpacity
             key={member.membershipId}
             accessibilityRole="button"
-            accessibilityLabel={`View ${member.name}`}
+            accessibilityLabel={i18n.t(translateKey(en.edir.viewValue), {
+              value0: member.name,
+            })}
             onPress={() =>
               router.push({
                 pathname: "/edir/member/[membershipId]",
@@ -34,27 +43,48 @@ export function RecentMembersCard({ members }: { members: EdirDashboard["recentM
             style={[styles.row, { borderColor: colors.outlineVariant }]}
           >
             <View style={styles.copy}>
-              <Text disableTranslation numberOfLines={1} style={[styles.title, { color: colors.onSurface }]}>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.title, { color: colors.onSurface }]}
+              >
                 {member.name}
               </Text>
-              <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
+              <Text
+                disableTranslation
+                style={[styles.detail, { color: colors.onSurfaceVariant }]}
+              >
                 #{member.memberNumber} · {roleLabel(member.role)}
               </Text>
             </View>
-            <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
+            <Text
+              disableTranslation
+              style={[styles.detail, { color: colors.onSurfaceVariant }]}
+            >
               {formatDate(member.joinedAt)}
             </Text>
           </TouchableOpacity>
         ))
       ) : (
-        <DashboardEmpty title={translateKey(en.edir.dashboard.noMembersRecorded)} message={translateKey(en.edir.dashboard.membersWillAppearHereAfterRegistration)} />
+        <DashboardEmpty
+          title={translateKey(en.edir.dashboard.noMembersRecorded)}
+          message={translateKey(
+            en.edir.dashboard.membersWillAppearHereAfterRegistration,
+          )}
+        />
       )}
     </DashboardCard>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+  },
   copy: { flex: 1, gap: 2 },
   title: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
   detail: { fontSize: scale(11) },

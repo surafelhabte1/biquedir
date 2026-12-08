@@ -1,3 +1,5 @@
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 import { BylawScreen } from "@/src/components/common/bylaw/bylaw-screen";
 import { EdirWorkspaceRoute } from "@/src/components/edir/edir-workspace";
 
@@ -5,7 +7,7 @@ export default function EdirBylawRoute() {
   return (
     <EdirWorkspaceRoute
       selectedTab="bylaw"
-      title="ByLaw"
+      title={translateKey(en.common.bylaw)}
       showBackIcon
       renderContent={({ data, tenantId }) => (
         <BylawScreen

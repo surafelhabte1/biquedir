@@ -55,15 +55,33 @@ function paymentSchema(outstanding: number) {
       amount: z
         .string()
         .trim()
-        .regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/, translateKey(en.edir.contributions.enterAValidAmount))
-        .refine((value) => Number(value) > 0, translateKey(en.edir.contributions.enterAnAmountGreaterThanZero))
+        .regex(
+          /^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/,
+          translateKey(en.edir.contributions.enterAValidAmount),
+        )
+        .refine(
+          (value) => Number(value) > 0,
+          translateKey(en.edir.contributions.enterAnAmountGreaterThanZero),
+        )
         .refine(
           (value) => Number(value) <= outstanding,
           `The payment cannot exceed the outstanding balance (${formatEtb(outstanding)}).`,
         ),
       paymentMethod: z.enum(["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"]),
-      paidDate: z.string().min(1, translateKey(en.edir.contributions.chooseTheDateThePaymentWasReceived)),
-      paidTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, translateKey(en.edir.contributions.chooseATime)),
+      paidDate: z
+        .string()
+        .min(
+          1,
+          translateKey(
+            en.edir.contributions.chooseTheDateThePaymentWasReceived,
+          ),
+        ),
+      paidTime: z
+        .string()
+        .regex(
+          /^([01]\d|2[0-3]):[0-5]\d$/,
+          translateKey(en.edir.contributions.chooseATime),
+        ),
       externalReference: z.string().trim().max(200),
       evidenceFileId: z.string(),
     })
@@ -73,7 +91,9 @@ function paymentSchema(outstanding: number) {
         context.addIssue({
           code: "custom",
           path: ["paidDate"],
-          message: translateKey(en.edir.contributions.thePaymentCannotBeReceivedInTheFuture),
+          message: translateKey(
+            en.edir.contributions.thePaymentCannotBeReceivedInTheFuture,
+          ),
         });
       }
     });
@@ -100,7 +120,7 @@ export function RecordPaymentForm({
       name: "amount",
       element: TextInput,
       props: {
-        label: "Amount received (ETB)",
+        label: translateKey(en.edir.amountReceivedETB),
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -162,7 +182,9 @@ export function RecordPaymentForm({
         : {}),
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Review the payment details.");
+      setError(
+        parsed.error.issues[0]?.message ?? "Review the payment details.",
+      );
       return;
     }
     setSaving(true);
@@ -212,25 +234,40 @@ export function RecordPaymentForm({
             backgroundColor: colors.surfaceVariant,
           }}
         >
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            {isContribution ? translateKey(
-              en.edir.contributions.outstandingContribution,
-            ) : "Outstanding Penalty Fee"}
+          <Text
+            disableTranslation
+            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+          >
+            {isContribution
+              ? translateKey(en.edir.contributions.outstandingContribution)
+              : "Outstanding Penalty Fee"}
           </Text>
           <Text
             disableTranslation
-            style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold", fontSize: scale(13) }}
+            style={{
+              color: colors.onSurface,
+              fontFamily: "PlusJakartaSansSemiBold",
+              fontSize: scale(13),
+            }}
           >
             {obligation.memberName} · #{obligation.memberNumber}
           </Text>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            {translateKey(en.edir.contributions.due, "edir.contributions.due")} {formatDate(obligation.dueDate)} {translateKey(
-              en.edir.contributions.balance,
-            )} {formatEtb(outstanding)}
+          <Text
+            disableTranslation
+            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+          >
+            {translateKey(en.edir.contributions.due, "edir.contributions.due")}{" "}
+            {formatDate(obligation.dueDate)}{" "}
+            {translateKey(en.edir.contributions.balance)}{" "}
+            {formatEtb(outstanding)}
           </Text>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
+          <Text
+            disableTranslation
+            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+          >
             {translateKey(
-              en.edir.contributions.enterAnyAmountUpToTheBalanceYouCanRecordTheRestLater,
+              en.edir.contributions
+                .enterAnyAmountUpToTheBalanceYouCanRecordTheRestLater,
             )}
           </Text>
         </View>
@@ -255,9 +292,7 @@ function PaymentMethodHint() {
   const hints = paymentMethodOptions
     .map((option) => {
       const hint = evidenceHint(option.value);
-      return hint
-        ? `${i18n.t(option.label)}: ${i18n.t(hint)}`
-        : null;
+      return hint ? `${i18n.t(option.label)}: ${i18n.t(hint)}` : null;
     })
     .filter(Boolean);
   return (

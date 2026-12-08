@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { apiRequest } from "@/src/services/api";
@@ -64,13 +65,23 @@ export function EvidencePreview({
           uri: `data:${mediaType};base64,${bytesToBase64(bytes)}`,
         });
       } else {
-        throw new Error(translateKey(en.edir.contributions.thisEvidenceFileTypeCannotBePreviewed));
+        throw new Error(
+          translateKey(
+            en.edir.contributions.thisEvidenceFileTypeCannotBePreviewed,
+          ),
+        );
       }
     } catch (error) {
       Toast.show({
         type: "error",
         text1: translateKey(en.edir.contributions.couldNotPreviewEvidence),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setLoading(false);
@@ -81,7 +92,9 @@ export function EvidencePreview({
     <>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={`Preview ${filename ?? "evidence"}`}
+        accessibilityLabel={i18n.t(translateKey(en.evidence.previewValue), {
+          value0: filename ?? "evidence",
+        })}
         onPress={() => void open()}
         disabled={loading}
         style={[styles.chip, { borderColor: colors.outline }]}
@@ -108,7 +121,9 @@ export function EvidencePreview({
         <View style={[styles.backdrop, { backgroundColor: colors.scrim }]}>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={translateKey(en.edir.contributions.closeEvidencePreview)}
+            accessibilityLabel={translateKey(
+              en.edir.contributions.closeEvidencePreview,
+            )}
             onPress={() => setPreview(null)}
             style={styles.close}
           >
@@ -127,7 +142,9 @@ export function EvidencePreview({
               disableTranslation
               style={{ color: colors.onPrimary, textAlign: "center" }}
             >
-              {translateKey(en.edir.contributions.pdfPreviewIsNotAvailableInTheAppYet)}
+              {translateKey(
+                en.edir.contributions.pdfPreviewIsNotAvailableInTheAppYet,
+              )}
             </Text>
           )}
         </View>

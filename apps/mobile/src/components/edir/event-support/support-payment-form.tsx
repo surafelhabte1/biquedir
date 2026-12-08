@@ -34,7 +34,7 @@ const fields: FieldConfig<SupportPaymentValues>[] = [
     name: "amount",
     element: TextInput,
     props: {
-      label: "Payment amount (ETB)",
+      label: translateKey(en.edir.paymentAmountETB),
       mode: textInputMode.OUTLINE,
       keyboardType: "decimal-pad",
     },
@@ -47,9 +47,21 @@ const fields: FieldConfig<SupportPaymentValues>[] = [
       placeholder: translateKey(en.edir.contributions.selectAPaymentMethod),
       headerTitle: translateKey(en.edir.contributions.selectPaymentMethod),
       options: [
-        { value: "CASH", label: translateKey(en.edir.contributions.cash, "edir.contributions.cash") },
-        { value: "MOBILE_TRANSFER", label: translateKey(en.edir.contributions.mobileTransfer) },
-        { value: "BRANCH_TRANSFER", label: translateKey(en.edir.contributions.branchTransfer) },
+        {
+          value: "CASH",
+          label: translateKey(
+            en.edir.contributions.cash,
+            "edir.contributions.cash",
+          ),
+        },
+        {
+          value: "MOBILE_TRANSFER",
+          label: translateKey(en.edir.contributions.mobileTransfer),
+        },
+        {
+          value: "BRANCH_TRANSFER",
+          label: translateKey(en.edir.contributions.branchTransfer),
+        },
       ],
     },
   },
@@ -88,7 +100,9 @@ export function SupportPaymentHeader({
     <View className="flex-row items-center gap-3 px-1">
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={translateKey(en.edir.eventsupport.backToEventDetails)}
+        accessibilityLabel={translateKey(
+          en.edir.eventsupport.backToEventDetails,
+        )}
         onPress={onBack}
         className="h-10 w-10 items-center justify-center rounded-full"
         style={{ backgroundColor: colors.surfaceVariant }}
@@ -111,7 +125,8 @@ export function SupportPaymentHeader({
           className="text-sm"
           style={{ color: colors.onSurfaceVariant }}
         >
-          {translateKey(en.edir.eventsupport.for, "edir.eventsupport.for")} {event.subjectName}
+          {translateKey(en.edir.eventsupport.for, "edir.eventsupport.for")}{" "}
+          {event.subjectName}
         </Text>
       </View>
     </View>
@@ -202,9 +217,8 @@ export function SupportPaymentForm({
               className="text-xs"
               style={{ color: colors.onSurfaceVariant }}
             >
-              {translateKey(
-                en.edir.eventsupport.eventReported,
-              )} {new Date(event.reportedAt).toLocaleDateString()}.
+              {translateKey(en.edir.eventsupport.eventReported)}{" "}
+              {new Date(event.reportedAt).toLocaleDateString()}.
             </Text>
           </View>
         }

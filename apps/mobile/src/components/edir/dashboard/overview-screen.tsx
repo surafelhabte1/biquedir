@@ -24,12 +24,20 @@ export function EdirOverviewScreen({ data }: { data: EdirData }) {
   const tenantId = useTenantStore((state) => state.tenant?.id) ?? "";
   const workspace = data.workspace;
   const canRead = Boolean(workspace) && data.actions?.readWorkspaces === true;
-  const dashboard = useEdirDashboard(tenantId, workspace?.workspaceId ?? "", canRead);
+  const dashboard = useEdirDashboard(
+    tenantId,
+    workspace?.workspaceId ?? "",
+    canRead,
+  );
 
   if (!workspace) {
     return (
       <WorkspaceMessage
-        title={data.actions?.readWorkspaces ? "No Edir workspace yet" : "Workspace access unavailable"}
+        title={
+          data.actions?.readWorkspaces
+            ? "No Edir workspace yet"
+            : "Workspace access unavailable"
+        }
         description={
           data.actions?.readWorkspaces
             ? "An administrator can establish an Edir workspace for your organization."
@@ -51,7 +59,7 @@ export function EdirOverviewScreen({ data }: { data: EdirData }) {
       }
     >
       <WorkspaceSectionTitle
-        eyebrow="EDIR / OVERVIEW"
+        eyebrow={translateKey(en.edir.edirOVERVIEW)}
         title={workspace.name}
         description={
           workspace.status === "SETUP"
@@ -63,16 +71,24 @@ export function EdirOverviewScreen({ data }: { data: EdirData }) {
       {!canRead ? (
         <WorkspaceMessage
           title={translateKey(en.edir.dashboard.dashboardUnavailable)}
-          description={translateKey(en.edir.dashboard.youDoNotHavePermissionToViewThisOrganizationsDashboard)}
+          description={translateKey(
+            en.edir.dashboard
+              .youDoNotHavePermissionToViewThisOrganizationsDashboard,
+          )}
         />
       ) : dashboard.isLoading ? (
         <View style={styles.loading}>
-          <WorkspaceLoading label={translateKey(en.edir.dashboard.loadingTheEdirDashboard)} />
+          <WorkspaceLoading
+            label={translateKey(en.edir.dashboard.loadingTheEdirDashboard)}
+          />
         </View>
       ) : dashboard.error || !dashboard.data ? (
         <WorkspaceMessage
           title={translateKey(en.edir.dashboard.dashboardUnavailable)}
-          description={translateKey(en.edir.dashboard.weCouldntLoadTheEdirDashboardCheckYourConnectionAndTryAgain)}
+          description={translateKey(
+            en.edir.dashboard
+              .weCouldntLoadTheEdirDashboardCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
               title={translateKey(en.common.tryAgain)}
@@ -87,7 +103,9 @@ export function EdirOverviewScreen({ data }: { data: EdirData }) {
       ) : (
         <>
           <DashboardMetrics dashboard={dashboard.data} />
-          <SubscriptionExpiryBanner expiry={dashboard.data.subscriptionExpiry} />
+          <SubscriptionExpiryBanner
+            expiry={dashboard.data.subscriptionExpiry}
+          />
           <AttentionSection dashboard={dashboard.data} />
           <MonthlyCashFlow dashboard={dashboard.data} />
           <UpcomingMeetingsCard meetings={dashboard.data.upcomingMeetings} />

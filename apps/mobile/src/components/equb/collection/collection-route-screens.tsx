@@ -94,7 +94,9 @@ function collectionRouteStatus(
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.collection.collectionPageUnavailable)}
-        description={translateKey(en.equb.collection.theCollectionPageLinkIsMissingRequiredInformation)}
+        description={translateKey(
+          en.equb.collection.theCollectionPageLinkIsMissingRequiredInformation,
+        )}
         action={
           <Button
             title={translateKey(en.equb.payout.back, "equb.payout.back")}
@@ -124,7 +126,10 @@ function collectionRouteStatus(
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.collection.collectionUnavailable)}
-        description={translateKey(en.equb.collection.weCouldNotLoadThisCollectionPageCheckYourConnectionAndTryAgain)}
+        description={translateKey(
+          en.equb.collection
+            .weCouldNotLoadThisCollectionPageCheckYourConnectionAndTryAgain,
+        )}
         action={
           <Button
             title={translateKey(en.common.tryAgain)}
@@ -133,9 +138,11 @@ function collectionRouteStatus(
                 ? route.workspaceQuery.refetch()
                 : route.collectionQuery.refetch())
             }
-            loading={workspaceFailed
-              ? route.workspaceQuery.isFetching || route.cycleQuery.isFetching
-              : route.collectionQuery.isFetching}
+            loading={
+              workspaceFailed
+                ? route.workspaceQuery.isFetching || route.cycleQuery.isFetching
+                : route.collectionQuery.isFetching
+            }
             mode={buttonMode.OUTLINE}
             tranparent
           />
@@ -150,7 +157,9 @@ function collectionRouteStatus(
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
-        description="This collection page does not match an available Equb workspace."
+        description={translateKey(
+          en.equb.thisCollectionPageDoesNotMatchAnAvailableEqubWorkspace,
+        )}
         action={
           <Button
             title={translateKey(en.equb.payout.back, "equb.payout.back")}
@@ -166,7 +175,9 @@ function collectionRouteStatus(
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.collection.collectionAccessUnavailable)}
-        description="You do not have permission to view Equb collection records."
+        description={translateKey(
+          en.equb.youDoNotHavePermissionToViewEqubCollectionRecords,
+        )}
         action={
           <Button
             title={translateKey(en.equb.payout.back, "equb.payout.back")}
@@ -191,7 +202,9 @@ export function CollectionRoundRouteScreen() {
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.collection.roundUnavailable)}
-        description={translateKey(en.equb.collection.thisCollectionRoundCouldNotBeFound)}
+        description={translateKey(
+          en.equb.collection.thisCollectionRoundCouldNotBeFound,
+        )}
         action={
           <Button
             title={translateKey(en.equb.collection.backToCollection)}
@@ -237,7 +250,9 @@ export function CollectionMemberRouteScreen() {
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.members.memberUnavailable)}
-        description={translateKey(en.equb.collection.thisMemberIsNoLongerAssignedToTheSelectedRound)}
+        description={translateKey(
+          en.equb.collection.thisMemberIsNoLongerAssignedToTheSelectedRound,
+        )}
         action={
           <Button
             title={translateKey(en.equb.collection.backToRound)}

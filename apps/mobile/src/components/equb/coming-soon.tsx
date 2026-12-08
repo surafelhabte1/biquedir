@@ -1,3 +1,6 @@
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
+import { translateKey } from "@/i18n/translationUtil";
 import { Index as Header } from "@/src/components/common/header";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -7,8 +10,13 @@ import { WorkspaceMessage } from "./workspace-shared";
 export function EqubComingSoon({ title }: { title: string }) {
   return (
     <WorkspaceMessage
-      title={`${title} is coming soon`}
-      description={`${title} is not available in the mobile app yet. Use the web app in the meantime.`}
+      title={i18n.t(translateKey(en.equb.valueIsComingSoon), { value0: title })}
+      description={i18n.t(
+        translateKey(
+          en.equb.valueIsNotAvailableInTheMobileAppYetUseTheWebAppInTheMeantime,
+        ),
+        { value0: title },
+      )}
     />
   );
 }

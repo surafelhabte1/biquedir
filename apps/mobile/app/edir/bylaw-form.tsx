@@ -34,13 +34,17 @@ export default function EdirBylawFormRoute() {
   if (isLoading || !tenantId || !workspaceId) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <Header title="ByLaw" showBackIcon />
+        <Header title={translateKey(en.common.bylaw)} showBackIcon />
         {isLoading ? (
-          <WorkspaceLoading label="Loading your Edir workspace..." />
+          <WorkspaceLoading
+            label={translateKey(en.edir.loadingYourEdirWorkspace)}
+          />
         ) : (
           <WorkspaceMessage
             title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
-            description="Select an Edir organization to manage its bylaws."
+            description={translateKey(
+              en.edir.selectAnEdirOrganizationToManageItsBylaws,
+            )}
           />
         )}
       </View>

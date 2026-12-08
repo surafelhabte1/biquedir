@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import {
   FormWrapper,
   type FieldConfig,
@@ -58,7 +59,10 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
       amount: z
         .string()
         .regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/)
-        .refine((value) => Number(value) >= 0, translateKey(en.equb.collection.enterAValidPaymentAmount)),
+        .refine(
+          (value) => Number(value) >= 0,
+          translateKey(en.equb.collection.enterAValidPaymentAmount),
+        ),
       paymentMethod: z.enum(SavingPaymentMethods),
       paidAt: z.string(),
       externalReference: z.string().trim().max(200),
@@ -69,14 +73,18 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
         context.addIssue({
           code: "custom",
           path: ["amount"],
-          message: translateKey(en.equb.collection.enterAnAmountOrSelectAPenaltyToSettle),
+          message: translateKey(
+            en.equb.collection.enterAnAmountOrSelectAPenaltyToSettle,
+          ),
         });
       }
       if (Number(values.amount) > maxAmount) {
         context.addIssue({
           code: "custom",
           path: ["amount"],
-          message: translateKey(en.equb.collection.thePaymentCannotExceedTheOutstandingAmount),
+          message: translateKey(
+            en.equb.collection.thePaymentCannotExceedTheOutstandingAmount,
+          ),
         });
       }
       if (
@@ -86,7 +94,9 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
         context.addIssue({
           code: "custom",
           path: ["externalReference"],
-          message: translateKey(en.equb.collection.enterTheTransactionReferenceForATransfer),
+          message: translateKey(
+            en.equb.collection.enterTheTransactionReferenceForATransfer,
+          ),
         });
       }
       if (paymentMethodNeedsReference(values.paymentMethod)) {
@@ -104,7 +114,9 @@ function paymentSchema(maxAmount: number, hasSelectedPenalty: boolean) {
           context.addIssue({
             code: "custom",
             path: ["evidenceFileId"],
-            message: translateKey(en.equb.collection.chooseAValidEvidenceDocument),
+            message: translateKey(
+              en.equb.collection.chooseAValidEvidenceDocument,
+            ),
           });
         }
       }
@@ -168,7 +180,10 @@ export function CollectionPaymentForm({
             name: "amount" as const,
             element: TextInput,
             props: {
-              label: translateKey(en.edir.eventsupport.paymentAmountEtb, "edir.eventsupport.paymentAmountEtb"),
+              label: translateKey(
+                en.edir.eventsupport.paymentAmountEtb,
+                "edir.eventsupport.paymentAmountEtb",
+              ),
               mode: textInputMode.OUTLINE,
               keyboardType: "decimal-pad",
             },
@@ -216,7 +231,9 @@ export function CollectionPaymentForm({
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.collection.couldNotRecordPayment),
-        text2: translateKey(en.equb.collection.noCycleParticipationIsLinkedToThisMember),
+        text2: translateKey(
+          en.equb.collection.noCycleParticipationIsLinkedToThisMember,
+        ),
       });
       return;
     }
@@ -236,7 +253,11 @@ export function CollectionPaymentForm({
         remaining -= amount;
       }
       if (remaining > 0.0001) {
-        throw new Error(translateKey(en.equb.collection.thePaymentAmountExceedsTheOutstandingBalance));
+        throw new Error(
+          translateKey(
+            en.equb.collection.thePaymentAmountExceedsTheOutstandingBalance,
+          ),
+        );
       }
       for (const penalty of unpaidPenalties) {
         if (selectedPenaltyIds.includes(penalty.savingPenaltyId)) {
@@ -247,7 +268,11 @@ export function CollectionPaymentForm({
         }
       }
       if (!allocations.length) {
-        throw new Error(translateKey(en.equb.collection.enterAnAmountOrSelectAPenaltyToSettle));
+        throw new Error(
+          translateKey(
+            en.equb.collection.enterAnAmountOrSelectAPenaltyToSettle,
+          ),
+        );
       }
 
       await apiRequest(
@@ -276,13 +301,22 @@ export function CollectionPaymentForm({
           queryKey: ["equb-collection-member", tenantId, workspaceId, cycleId],
         }),
       ]);
-      Toast.show({ type: "success", text1: translateKey(en.equb.collection.paymentRecorded) });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.collection.paymentRecorded),
+      });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.collection.couldNotRecordPayment),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setSaving(false);
@@ -326,11 +360,13 @@ export function CollectionPaymentForm({
             >
               {collectionPaymentSettled
                 ? translateKey(
-                  en.equb.collection.theCollectionPaymentIsSettledSelectAnyOutstandingPenaltiesBeingPaid,
-                )
+                    en.equb.collection
+                      .theCollectionPaymentIsSettledSelectAnyOutstandingPenaltiesBeingPaid,
+                  )
                 : translateKey(
-                  en.equb.collection.enterTheAmountReceivedForOutstandingRoundBalancesSelectAnyPenaltiesSettledWithThisPayment,
-                )}
+                    en.equb.collection
+                      .enterTheAmountReceivedForOutstandingRoundBalancesSelectAnyPenaltiesSettledWithThisPayment,
+                  )}
             </Text>
             {unpaidPenalties.length ? (
               <>
@@ -348,10 +384,13 @@ export function CollectionPaymentForm({
                 {unpaidPenalties.map((penalty) => (
                   <CheckboxField
                     key={penalty.savingPenaltyId}
-                    label={`${penalty.reason} - ${formatMoney(
-                      penalty.outstandingAmount,
-                      details[0]?.currency,
-                    )}`}
+                    label={i18n.t(translateKey(en.equb.valueValue2), {
+                      value0: penalty.reason,
+                      value1: formatMoney(
+                        penalty.outstandingAmount,
+                        details[0]?.currency,
+                      ),
+                    })}
                     labelStyle={{
                       color: colors.onSurfaceVariant,
                       fontSize: scale(12),
@@ -374,7 +413,10 @@ export function CollectionPaymentForm({
           </View>
         }
         buttonTitle={translateKey(en.edir.contributions.recordPayment)}
-        cancelButtonTitle={translateKey(en.equb.payout.back, "equb.payout.back")}
+        cancelButtonTitle={translateKey(
+          en.equb.payout.back,
+          "equb.payout.back",
+        )}
         onCancel={onCancel}
         submitButtonPosition="footer"
         loading={saving || uploadingEvidence}

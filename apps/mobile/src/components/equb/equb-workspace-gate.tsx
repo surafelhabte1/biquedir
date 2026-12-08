@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as Header } from "@/src/components/common/header";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { useTenantStore } from "@/src/store/tenant.store";
@@ -58,7 +59,9 @@ export function EqubWorkspaceGate({
   });
   const workspace = data?.workspace;
   const workspaceId = workspace?.equbWorkspaceId;
-  const ready = Boolean(!isLoading && !error && tenantId && workspaceId && data);
+  const ready = Boolean(
+    !isLoading && !error && tenantId && workspaceId && data,
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -67,8 +70,24 @@ export function EqubWorkspaceGate({
           title={title}
           showBackIcon
           actions={
-            ready && headerActions && tenantId && workspace && workspaceId && data
-              ? headerActions({ tenantId, workspaceId, workspace, actions: actionsForCycleContext(data.actions, data.isHistorical), cycle: data.cycle, currentCycle: data.currentCycle, isHistorical: data.isHistorical })
+            ready &&
+            headerActions &&
+            tenantId &&
+            workspace &&
+            workspaceId &&
+            data
+              ? headerActions({
+                  tenantId,
+                  workspaceId,
+                  workspace,
+                  actions: actionsForCycleContext(
+                    data.actions,
+                    data.isHistorical,
+                  ),
+                  cycle: data.cycle,
+                  currentCycle: data.currentCycle,
+                  isHistorical: data.isHistorical,
+                })
               : undefined
           }
         />
@@ -77,8 +96,13 @@ export function EqubWorkspaceGate({
         <LoadingWorkspace />
       ) : error ? (
         <WorkspaceMessage
-          title={`${title} unavailable`}
-          description="We could not load the Equb workspace. Check your connection and try again."
+          title={i18n.t(translateKey(en.common.valueUnavailable), {
+            value0: title,
+          })}
+          description={translateKey(
+            en.equb
+              .weCouldNotLoadTheEqubWorkspaceCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
               title={translateKey(en.common.tryAgain)}
@@ -92,8 +116,11 @@ export function EqubWorkspaceGate({
         />
       ) : !tenantId || !workspace || !workspaceId || !data ? (
         <WorkspaceMessage
-          title="No Equb workspace"
-          description={`Select an Equb organization to view its ${subject}.`}
+          title={translateKey(en.equb.noEqubWorkspace)}
+          description={i18n.t(
+            translateKey(en.equb.selectAnEqubOrganizationToViewItsValue),
+            { value0: subject },
+          )}
         />
       ) : (
         children({

@@ -53,7 +53,9 @@ export function AuditLogScreen({
     return (
       <WorkspaceMessage
         title={translateKey(en.audit.auditLogUnavailable)}
-        description={translateKey(en.audit.youDoNotHavePermissionToViewThisWorkspacesAuditHistory)}
+        description={translateKey(
+          en.audit.youDoNotHavePermissionToViewThisWorkspacesAuditHistory,
+        )}
       />
     );
   }
@@ -72,11 +74,16 @@ export function AuditLogScreen({
       defaultPageSize={10}
       clientSidePagination
       title={translateKey(en.audit.auditEvents)}
-      itemLabel="events"
-      searchPlaceholder={translateKey(en.audit.searchActionsAdministratorsOrDetails)}
+      itemLabel={translateKey(en.audit.events)}
+      searchPlaceholder={translateKey(
+        en.audit.searchActionsAdministratorsOrDetails,
+      )}
       searchAccessibilityLabel={translateKey(en.audit.searchAuditEvents)}
       searchPromptTitle={translateKey(en.audit.searchTheAuditLog)}
-      searchPromptDescription={translateKey(en.audit.searchByActionAdministratorOrDetailsOrOpenFiltersToChooseAnAction)}
+      searchPromptDescription={translateKey(
+        en.audit
+          .searchByActionAdministratorOrDetailsOrOpenFiltersToChooseAnAction,
+      )}
       searchPromptIcon="search"
       filterLabel={translateKey(en.common.action)}
       filterSheetTitle={translateKey(en.audit.filterByAction)}
@@ -87,13 +94,18 @@ export function AuditLogScreen({
       clearSearchAccessibilityLabel={translateKey(en.audit.clearAuditSearch)}
       matchesFilter={(item, value) => item.event.action === value}
       emptyTitle={translateKey(en.audit.noAuditEventsYet)}
-      emptyMessage={translateKey(en.audit.administratorActionsWillAppearHereAsTheyAreRecorded)}
-      noResultsMessage={translateKey(en.audit.noMatchingEventsTryChangingTheSearchOrActionFilter)}
+      emptyMessage={translateKey(
+        en.audit.administratorActionsWillAppearHereAsTheyAreRecorded,
+      )}
+      noResultsMessage={translateKey(
+        en.audit.noMatchingEventsTryChangingTheSearchOrActionFilter,
+      )}
       loading={query.isLoading}
       error={
         query.error
           ? translateKey(
-              en.audit.auditHistoryUnavailableTryAgainOrContactYourAdministratorIfThisContinues,
+              en.audit
+                .auditHistoryUnavailableTryAgainOrContactYourAdministratorIfThisContinues,
             )
           : undefined
       }

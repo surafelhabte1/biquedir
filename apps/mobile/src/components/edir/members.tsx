@@ -87,11 +87,10 @@ export function Members({
         <Text disableTranslation style={[{}, { color: colors.onSurface }]}>
           {translateKey(en.edir.memberstsx.membershipAccessUnavailable)}
         </Text>
-        <Text
-          style={[styles.body, { color: colors.onSurfaceVariant }]}
-        >
+        <Text style={[styles.body, { color: colors.onSurfaceVariant }]}>
           {translateKey(
-            en.edir.memberstsx.contactYourOrganizationAdministratorToRequestAccessToMembershipRecords,
+            en.edir.memberstsx
+              .contactYourOrganizationAdministratorToRequestAccessToMembershipRecords,
           )}
         </Text>
       </View>
@@ -117,13 +116,21 @@ export function Members({
       }
       onRetry={() => void query.refetch()}
       title={translateKey(en.more.members.title, "more.members.title")}
-      itemLabel="members"
+      itemLabel={translateKey(en.edir.members)}
       searchPlaceholder={translateKey(en.members.searchByMemberNameOrNumber)}
-      searchAccessibilityLabel={translateKey(en.edir.memberstsx.searchEdirMembers)}
+      searchAccessibilityLabel={translateKey(
+        en.edir.memberstsx.searchEdirMembers,
+      )}
       filterLabel={translateKey(en.edir.memberstsx.membershipStatus)}
       filterOptions={[
-        { value: "ACTIVE", label: translateKey(en.common.active, "common.active") },
-        { value: "INACTIVE", label: translateKey(en.edir.inactive, "edir.inactive") },
+        {
+          value: "ACTIVE",
+          label: translateKey(en.common.active, "common.active"),
+        },
+        {
+          value: "INACTIVE",
+          label: translateKey(en.edir.inactive, "edir.inactive"),
+        },
       ]}
       onSearch={(search: string, status: string) => {
         const normalizedSearch = search.trim();
@@ -134,7 +141,9 @@ export function Members({
       }}
       defaultPageSize={10}
       emptyTitle={translateKey(en.members.noMembersYet)}
-      emptyMessage="Add the first member to begin your Edir register."
+      emptyMessage={translateKey(
+        en.edir.addTheFirstMemberToBeginYourEdirRegister,
+      )}
     />
   );
 }

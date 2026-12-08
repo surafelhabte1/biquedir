@@ -181,7 +181,7 @@ function ListOptionsSheet({
     (_, index) => {
       const optionPage = index + 1;
       return {
-        title: `${translateKey(en.common.page)} ${optionPage}`,
+        title: `${i18n.t(translateKey(en.common.page))} ${optionPage}`,
         value: optionPage,
         onPress: () => setPage(optionPage),
       };
@@ -195,7 +195,7 @@ function ListOptionsSheet({
     }),
   );
   const pageSizeOptions: MenuItemtype[] = pageSizes.map((size) => ({
-    title: `${size} ${translateKey(en.common.perPage)}`,
+    title: `${size} ${i18n.t(translateKey(en.common.perPage))}`,
     value: size,
     onPress: () => {
       setPageSize(size);
@@ -405,7 +405,7 @@ function ListOptionsSheet({
           }}
         />
         <Button
-          title={`${translateKey(en.common.applyFilters)}${activeCount ? `(${activeCount})` : ""}`}
+          title={`${i18n.t(translateKey(en.common.applyFilters))}${activeCount ? `(${activeCount})` : ""}`}
           className="flex-1 h-[52px] mb-0 rounded-xl"
           onPress={() => {
             onApply(
@@ -856,8 +856,13 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 className="text-[11px]"
                 style={{ color: colors.onSurfaceVariant }}
               >
-                {visibleItems.length} {`${translateText(en.common.show, i18n.t)} ·`}{" "}
-                {listTotalCount} total {translateText(itemLabel === "members" ? en.common.members : itemLabel, i18n.t).toLocaleLowerCase()}
+                {visibleItems.length}{" "}
+                {`${translateText(en.common.show, i18n.t)} ·`} {listTotalCount}{" "}
+                {translateKey(en.common.total)}{" "}
+                {translateText(
+                  itemLabel === "members" ? en.common.members : itemLabel,
+                  i18n.t,
+                ).toLocaleLowerCase()}
               </Text>
             ) : null}
           </View>

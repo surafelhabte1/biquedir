@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { StaticSelect } from "@/src/components/common/static-select";
 import {
   FormWrapper,
@@ -16,7 +17,11 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { LoadingWorkspace, WorkspaceMessage } from "../workspace-shared";
-import { payoutBasePath, payoutRecordsQueryKey, type PayoutScope } from "./payout-data";
+import {
+  payoutBasePath,
+  payoutRecordsQueryKey,
+  type PayoutScope,
+} from "./payout-data";
 import { z } from "zod";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
@@ -36,11 +41,19 @@ type SellTurnValues = {
 };
 
 const schema = z.object({
-  targetPosition: z.string().regex(/^[1-9]\d*$/, translateKey(en.equb.payouts.chooseABuyerPosition)),
+  targetPosition: z
+    .string()
+    .regex(/^[1-9]\d*$/, translateKey(en.equb.payouts.chooseABuyerPosition)),
   buyAmount: z
     .string()
-    .regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/, translateKey(en.equb.payouts.enterAValidSaleAmount))
-    .refine((value) => Number(value) > 0, translateKey(en.edir.contributions.enterAnAmountGreaterThanZero)),
+    .regex(
+      /^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/,
+      translateKey(en.equb.payouts.enterAValidSaleAmount),
+    )
+    .refine(
+      (value) => Number(value) > 0,
+      translateKey(en.edir.contributions.enterAnAmountGreaterThanZero),
+    ),
 });
 
 export function PayoutSellTurnForm({
@@ -59,7 +72,13 @@ export function PayoutSellTurnForm({
   const [saving, setSaving] = useState(false);
   const base = payoutBasePath(scope);
   const query = useQuery({
-    queryKey: ["equb-payout-available-positions", scope.tenantId, scope.workspaceId, scope.cycleId, detail.period],
+    queryKey: [
+      "equb-payout-available-positions",
+      scope.tenantId,
+      scope.workspaceId,
+      scope.cycleId,
+      detail.period,
+    ],
     queryFn: () =>
       apiRequest<AvailablePositions>(
         `${base}/payouts/available-positions?round=${detail.period}`,
@@ -78,26 +97,45 @@ export function PayoutSellTurnForm({
           buyAmount: values.buyAmount,
         },
       });
-      await queryClient.invalidateQueries({ queryKey: payoutRecordsQueryKey(scope) });
-      Toast.show({ type: "success", text1: translateKey(en.equb.payouts.turnSold) });
+      await queryClient.invalidateQueries({
+        queryKey: payoutRecordsQueryKey(scope),
+      });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.payouts.turnSold),
+      });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.payouts.couldNotSellTurn),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setSaving(false);
     }
   }
 
-  if (query.isLoading) return <LoadingWorkspace label={translateKey(en.equb.payouts.loadingEligibleBuyers)} />;
+  if (query.isLoading)
+    return (
+      <LoadingWorkspace
+        label={translateKey(en.equb.payouts.loadingEligibleBuyers)}
+      />
+    );
   if (query.error) {
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.payouts.eligibleBuyersUnavailable)}
-        description={translateKey(en.equb.payouts.weCouldNotLoadEligiblePositionsCheckYourConnectionAndTryAgain)}
+        description={translateKey(
+          en.equb.payouts
+            .weCouldNotLoadEligiblePositionsCheckYourConnectionAndTryAgain,
+        )}
         action={
           <Button
             title={translateKey(en.common.tryAgain)}
@@ -151,7 +189,9 @@ export function PayoutSellTurnForm({
       name: "buyAmount",
       element: TextInput,
       props: {
-        label: `Sale amount (${detail.currency})`,
+        label: i18n.t(translateKey(en.equb.saleAmountValue), {
+          value0: detail.currency,
+        }),
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -160,17 +200,28 @@ export function PayoutSellTurnForm({
 
   return (
     <FormWrapper<SellTurnValues>
-      headerTitle={`Sell turn · Round ${detail.period}`}
+      headerTitle={i18n.t(translateKey(en.equb.sellTurnRoundValue), {
+        value0: detail.period,
+      })}
       headerShown={false}
       defaultValues={{ targetPosition: "", buyAmount: "" }}
       schema={schema}
       fields={fields}
       topElement={
         <View style={{ gap: 5 }}>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
+          <Text
+            disableTranslation
+            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+          >
             {translateKey(en.equb.payouts.fromWinner)}
           </Text>
-          <Text disableTranslation style={{ fontSize: scale(13), fontFamily: "PlusJakartaSansSemiBold" }}>
+          <Text
+            disableTranslation
+            style={{
+              fontSize: scale(13),
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          >
             #{available.seller.positionNumber} · {available.seller.personName}
           </Text>
         </View>

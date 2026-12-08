@@ -34,12 +34,20 @@ function reviewSchema(cannotApprove: boolean) {
   return z
     .object({
       decision: z.enum(["APPROVED", "REJECTED"]),
-      reviewNote: z.string().trim().max(1000, translateKey(en.edir.contributions.keepTheNoteUnder1000Characters)),
+      reviewNote: z
+        .string()
+        .trim()
+        .max(
+          1000,
+          translateKey(en.edir.contributions.keepTheNoteUnder1000Characters),
+        ),
     })
     .refine((values) => !(cannotApprove && values.decision === "APPROVED"), {
       path: ["decision"],
-      message:
-        translateKey(en.edir.contributions.theReportedPaymentIsGreaterThanTheRemainingBalanceRejectTheRequestOrResolveTheRecordedBalanceFirst),
+      message: translateKey(
+        en.edir.contributions
+          .theReportedPaymentIsGreaterThanTheRemainingBalanceRejectTheRequestOrResolveTheRecordedBalanceFirst,
+      ),
     });
 }
 
@@ -59,10 +67,15 @@ export function ReviewPaymentRequestForm({
   const requested = Number(request.amount);
   const outstanding = Number(obligation?.outstandingAmount ?? 0);
   const paid = Number(obligation?.allocatedAmount ?? 0);
-  const cannotApprove = !obligation || requested > outstanding || outstanding <= 0;
+  const cannotApprove =
+    !obligation || requested > outstanding || outstanding <= 0;
 
   const fields: FieldConfig<ReviewValues>[] = [
-    { name: "decision", element: DecisionField, props: { label: "Decision" } },
+    {
+      name: "decision",
+      element: DecisionField,
+      props: { label: translateKey(en.edir.decision) },
+    },
     {
       name: "reviewNote",
       element: TextArea,
@@ -127,13 +140,26 @@ export function ReviewPaymentRequestForm({
           >
             <Text
               disableTranslation
-              style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold", fontSize: scale(13) }}
+              style={{
+                color: colors.onSurface,
+                fontFamily: "PlusJakartaSansSemiBold",
+                fontSize: scale(13),
+              }}
             >
-              {request.memberName ?? obligation?.memberName ?? translateKey(en.equb.member.member)}
+              {request.memberName ??
+                obligation?.memberName ??
+                translateKey(en.equb.member.member)}
               {request.memberNumber ? ` · #${request.memberNumber}` : ""}
             </Text>
-            <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-              {translateKey(en.edir.contributions.submitted, "edir.contributions.submitted")} {formatDate(request.submittedAt)}
+            <Text
+              disableTranslation
+              style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+            >
+              {translateKey(
+                en.edir.contributions.submitted,
+                "edir.contributions.submitted",
+              )}{" "}
+              {formatDate(request.submittedAt)}
             </Text>
           </View>
           <View>
@@ -141,23 +167,45 @@ export function ReviewPaymentRequestForm({
               label={translateKey(en.edir.contributions.obligationTotal)}
               value={obligation ? formatEtb(obligation.amount) : "Unavailable"}
             />
-            <InfoRow label={translateKey(en.edir.contributions.paidSoFar)} value={obligation ? formatEtb(paid) : "-"} />
+            <InfoRow
+              label={translateKey(en.edir.contributions.paidSoFar)}
+              value={obligation ? formatEtb(paid) : "-"}
+            />
             <InfoRow
               label={translateKey(en.edir.contributions.balanceBeforeApproval)}
               value={obligation ? formatEtb(outstanding) : "-"}
             />
-            <InfoRow label={translateKey(en.edir.contributions.amountReportedAsPaid)} value={formatEtb(requested)} />
+            <InfoRow
+              label={translateKey(en.edir.contributions.amountReportedAsPaid)}
+              value={formatEtb(requested)}
+            />
             <InfoRow
               label={translateKey(en.edir.contributions.balanceAfterApproval)}
-              value={obligation ? formatEtb(Math.max(0, outstanding - requested)) : "-"}
+              value={
+                obligation
+                  ? formatEtb(Math.max(0, outstanding - requested))
+                  : "-"
+              }
             />
-            <InfoRow label={translateKey(en.edir.contributions.paymentMethod)} value={paymentMethodLabel(request.paymentMethod)} />
-            <InfoRow label={translateKey(en.edir.contributions.datePaid)} value={formatDate(request.paidAt)} />
+            <InfoRow
+              label={translateKey(en.edir.contributions.paymentMethod)}
+              value={paymentMethodLabel(request.paymentMethod)}
+            />
+            <InfoRow
+              label={translateKey(en.edir.contributions.datePaid)}
+              value={formatDate(request.paidAt)}
+            />
             {request.externalReference ? (
-              <InfoRow label={translateKey(en.common.reference)} value={request.externalReference} />
+              <InfoRow
+                label={translateKey(en.common.reference)}
+                value={request.externalReference}
+              />
             ) : null}
             {request.memberNote ? (
-              <InfoRow label={translateKey(en.edir.contributions.memberNote)} value={request.memberNote} />
+              <InfoRow
+                label={translateKey(en.edir.contributions.memberNote)}
+                value={request.memberNote}
+              />
             ) : null}
           </View>
           {request.evidenceFileId ? (
@@ -170,7 +218,8 @@ export function ReviewPaymentRequestForm({
           {cannotApprove ? (
             <Text style={{ color: colors.error, fontSize: scale(12) }}>
               {translateKey(
-                en.edir.contributions.theReportedPaymentIsGreaterThanTheCurrentRemainingBalanceDoNotApproveItRejectTheRequestOrResolveTheRecordedBalanceFirst,
+                en.edir.contributions
+                  .theReportedPaymentIsGreaterThanTheCurrentRemainingBalanceDoNotApproveItRejectTheRequestOrResolveTheRecordedBalanceFirst,
               )}
             </Text>
           ) : null}

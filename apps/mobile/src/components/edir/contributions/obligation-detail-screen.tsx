@@ -36,13 +36,17 @@ export function ObligationDetailScreen({
 }) {
   const { colors } = useTheme();
   const { obligations, pending } = context.contributions.index;
-  const obligation = obligations.find((item) => item.obligationId === obligationId);
+  const obligation = obligations.find(
+    (item) => item.obligationId === obligationId,
+  );
 
   if (!obligation) {
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.contributions.contributionUnavailable)}
-        description={translateKey(en.edir.contributions.thisContributionRecordCouldNotBeFound)}
+        description={translateKey(
+          en.edir.contributions.thisContributionRecordCouldNotBeFound,
+        )}
       />
     );
   }
@@ -97,14 +101,20 @@ export function ObligationDetailScreen({
         ) : (
           <>
             <InfoRow
-              label="Penalty Fee type"
+              label={translateKey(en.edir.penaltyFeeType)}
               value={obligationTypeName(
                 obligation.type,
                 obligation.reason,
                 context.contributions.index.customObligationAmounts,
               )}
             />
-            <InfoRow label={translateKey(en.edir.contributions.reason2, "edir.contributions.reason2")} value={obligation.reason || "-"} />
+            <InfoRow
+              label={translateKey(
+                en.edir.contributions.reason2,
+                "edir.contributions.reason2",
+              )}
+              value={obligation.reason || "-"}
+            />
           </>
         )}
         {obligation.periodStart && obligation.periodEnd ? (
@@ -117,10 +127,22 @@ export function ObligationDetailScreen({
           label={translateKey(en.edir.contributions.dueDate)}
           value={`${formatDate(obligation.dueDate)}${obligation.collectionTime ? ` · ${obligation.collectionTime}` : ""}`}
         />
-        <InfoRow label={translateKey(en.edir.contributions.amountEtb, "edir.contributions.amountEtb")} value={formatEtb(obligation.amount)} />
-        <InfoRow label={translateKey(en.edir.contributions.paidSoFar)} value={formatEtb(obligation.allocatedAmount)} />
+        <InfoRow
+          label={translateKey(
+            en.edir.contributions.amountEtb,
+            "edir.contributions.amountEtb",
+          )}
+          value={formatEtb(obligation.amount)}
+        />
+        <InfoRow
+          label={translateKey(en.edir.contributions.paidSoFar)}
+          value={formatEtb(obligation.allocatedAmount)}
+        />
         {outstanding > 0 ? (
-          <InfoRow label={translateKey(en.edir.contributions.remainingAmount)} value={formatEtb(outstanding)} />
+          <InfoRow
+            label={translateKey(en.edir.contributions.remainingAmount)}
+            value={formatEtb(outstanding)}
+          />
         ) : null}
       </View>
 
@@ -136,21 +158,36 @@ export function ObligationDetailScreen({
         >
           <Text
             disableTranslation
-            style={[styles.sectionTitle, { color: colors.onSecondaryContainer }]}
+            style={[
+              styles.sectionTitle,
+              { color: colors.onSecondaryContainer },
+            ]}
           >
             {translateKey(en.edir.contributions.pendingPaymentRequest)}
           </Text>
-          <InfoRow label={translateKey(en.edir.contributions.amountSubmitted)} value={formatEtb(pendingRequest.amount)} />
+          <InfoRow
+            label={translateKey(en.edir.contributions.amountSubmitted)}
+            value={formatEtb(pendingRequest.amount)}
+          />
           <InfoRow
             label={translateKey(en.edir.contributions.paymentMethod)}
             value={paymentMethodLabel(pendingRequest.paymentMethod)}
           />
-          <InfoRow label={translateKey(en.edir.contributions.datePaid)} value={formatDate(pendingRequest.paidAt)} />
+          <InfoRow
+            label={translateKey(en.edir.contributions.datePaid)}
+            value={formatDate(pendingRequest.paidAt)}
+          />
           {pendingRequest.externalReference ? (
-            <InfoRow label={translateKey(en.common.reference)} value={pendingRequest.externalReference} />
+            <InfoRow
+              label={translateKey(en.common.reference)}
+              value={pendingRequest.externalReference}
+            />
           ) : null}
           {pendingRequest.memberNote ? (
-            <InfoRow label={translateKey(en.edir.contributions.memberNote)} value={pendingRequest.memberNote} />
+            <InfoRow
+              label={translateKey(en.edir.contributions.memberNote)}
+              value={pendingRequest.memberNote}
+            />
           ) : null}
           {pendingRequest.evidenceFileId ? (
             <EvidencePreview

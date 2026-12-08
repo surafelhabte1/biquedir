@@ -6,10 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
-import {
-  LoadingWorkspace,
-  WorkspaceMessage,
-} from "../workspace-shared";
+import { LoadingWorkspace, WorkspaceMessage } from "../workspace-shared";
 import { EqubFinancialRegisterScreen } from "./financial-register-screen";
 import { loadEqubWorkspace } from "../workspace-data";
 import { translateKey } from "@/i18n/translationUtil";
@@ -57,8 +54,13 @@ export function EqubFinancialRegisterRoute() {
         <LoadingWorkspace />
       ) : error ? (
         <WorkspaceMessage
-          title={translateKey(en.equb.financialregister.financialRegisterUnavailable)}
-          description="We could not load the Equb workspace. Check your connection and try again."
+          title={translateKey(
+            en.equb.financialregister.financialRegisterUnavailable,
+          )}
+          description={translateKey(
+            en.equb
+              .weCouldNotLoadTheEqubWorkspaceCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
               title={translateKey(en.common.tryAgain)}
@@ -72,13 +74,18 @@ export function EqubFinancialRegisterRoute() {
         />
       ) : !tenantId || !data?.workspace ? (
         <WorkspaceMessage
-          title="No Equb workspace"
-          description="Select an Equb organization to view its financial register."
+          title={translateKey(en.equb.noEqubWorkspace)}
+          description={translateKey(
+            en.equb.selectAnEqubOrganizationToViewItsFinancialRegister,
+          )}
         />
       ) : !data.cycle ? (
         <WorkspaceMessage
           title={translateKey(en.equb.overviewtsx.noCurrentCycle)}
-          description={translateKey(en.equb.financialregister.incomeAndExpensesWillAppearHereWhenAnActiveOrReadyCycleIsAvailable)}
+          description={translateKey(
+            en.equb.financialregister
+              .incomeAndExpensesWillAppearHereWhenAnActiveOrReadyCycleIsAvailable,
+          )}
         />
       ) : (
         <EqubFinancialRegisterScreen

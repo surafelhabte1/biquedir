@@ -5,6 +5,7 @@ import { SettingsCard, SettingsRow } from "./settings-card";
 import { formatEtb, intervalLabel, type ContributionSchedule } from "./types";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 export function ContributionScheduleCard({
   schedule,
@@ -24,8 +25,8 @@ export function ContributionScheduleCard({
       )}
       actionLabel={
         schedule
-          ? translateKey(en.common.edit)
-          : translateKey(en.common.configure)
+          ? i18n.t(translateKey(en.common.edit))
+          : i18n.t(translateKey(en.common.configure))
       }
       onAction={onEdit}
     >

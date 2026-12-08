@@ -22,7 +22,10 @@ import { useTranslation } from "react-i18next";
 const PAYOUT_PREFIX = "PAYOUT:";
 function toQueryFilter(filterValue: string) {
   if (filterValue.startsWith(PAYOUT_PREFIX)) {
-    return { status: "ALL", payoutStatus: filterValue.slice(PAYOUT_PREFIX.length) };
+    return {
+      status: "ALL",
+      payoutStatus: filterValue.slice(PAYOUT_PREFIX.length),
+    };
   }
   return { status: filterValue || "ALL", payoutStatus: "ALL" };
 }
@@ -60,7 +63,9 @@ export function MembersListScreen({
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.members.memberAccessUnavailable)}
-        description="You do not have permission to view Equb members."
+        description={translateKey(
+          en.equb.youDoNotHavePermissionToViewEqubMembers,
+        )}
       />
     );
   }
@@ -78,7 +83,8 @@ export function MembersListScreen({
       .filter(Boolean)
       .join(" · "),
     status: formatStatus(member.currentStatus),
-    onPress: () => router.push(`/equb/member/${member.cycleParticipationId}` as Href),
+    onPress: () =>
+      router.push(`/equb/member/${member.cycleParticipationId}` as Href),
   }));
 
   return (
@@ -94,7 +100,11 @@ export function MembersListScreen({
           setPage(1);
         }}
         loading={query.isLoading}
-        error={query.error && !query.data ? "We could not load Equb members." : undefined}
+        error={
+          query.error && !query.data
+            ? "We could not load Equb members."
+            : undefined
+        }
         onRetry={() => void query.refetch()}
         onSearch={(nextSearch, nextFilter) => {
           setSearch(nextSearch);
@@ -106,11 +116,15 @@ export function MembersListScreen({
         matchesFilter={() => true}
         defaultPageSize={10}
         title={translateKey(en.more.members.title, "more.members.title")}
-        itemLabel="members"
+        itemLabel={translateKey(en.edir.members)}
         pageSizeLabel={translateKey(en.members.membersPerPage)}
-        searchPlaceholder={translateKey(en.equb.members.searchNamePhoneOrPosition)}
-        searchAccessibilityLabel="Search Equb members"
-        clearSearchAccessibilityLabel={translateKey(en.members.clearMemberSearch)}
+        searchPlaceholder={translateKey(
+          en.equb.members.searchNamePhoneOrPosition,
+        )}
+        searchAccessibilityLabel={translateKey(en.equb.searchEqubMembers)}
+        clearSearchAccessibilityLabel={translateKey(
+          en.members.clearMemberSearch,
+        )}
         filterLabel={translateKey(en.edir.member.status, "edir.member.status")}
         filterOptions={filterOptions}
         emptyTitle={translateKey(en.members.noMembersYet)}

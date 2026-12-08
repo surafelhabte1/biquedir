@@ -65,13 +65,18 @@ export function PeriodMembersScreen({
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.contributions.periodUnavailable)}
-        description={translateKey(en.edir.contributions.thisContributionPeriodCouldNotBeFoundItMayHaveBeenRemoved)}
+        description={translateKey(
+          en.edir.contributions
+            .thisContributionPeriodCouldNotBeFoundItMayHaveBeenRemoved,
+        )}
       />
     );
   }
 
   const totals = periodTotals(period, pending);
-  const hasPenaltyDue = period.members.some((item) => isPenaltyDue(item, pending));
+  const hasPenaltyDue = period.members.some((item) =>
+    isPenaltyDue(item, pending),
+  );
 
   return (
     <View style={styles.screen}>
@@ -80,12 +85,16 @@ export function PeriodMembersScreen({
           <Metric
             label={translateKey(en.edir.contributions.collected2)}
             value={formatEtb(totals.collected)}
-            hint={`of ${formatEtb(totals.expected)}`}
+            hint={i18n.t(translateKey(en.edir.ofValue), {
+              value0: formatEtb(totals.expected),
+            })}
           />
           <Metric
             label={translateKey(en.edir.contributions.paidMembers)}
             value={`${totals.paidCount}/${period.members.length}`}
-            hint={`${period.members.length - totals.paidCount} still to pay`}
+            hint={i18n.t(translateKey(en.edir.valueStillToPay), {
+              value0: period.members.length - totals.paidCount,
+            })}
           />
         </View>
         {canRecord ? (
@@ -94,7 +103,9 @@ export function PeriodMembersScreen({
             disabled={!hasPenaltyDue}
             onPress={() => openPenalizeMembers(period.id)}
             textColor={colors.error}
-            style={{ borderColor: hasPenaltyDue ? colors.error : colors.outline }}
+            style={{
+              borderColor: hasPenaltyDue ? colors.error : colors.outline,
+            }}
             icon={({ size }) => (
               <Gavel
                 size={size}
@@ -102,7 +113,13 @@ export function PeriodMembersScreen({
               />
             )}
           >
-            {hasPenaltyDue ? i18n.t(translateKey(en.edir.contributions.penalizeUnpaidMembers)) : i18n.t(translateKey(en.edir.contributions.noOverdueUnpaidMembers))}
+            {hasPenaltyDue
+              ? i18n.t(
+                  translateKey(en.edir.contributions.penalizeUnpaidMembers),
+                )
+              : i18n.t(
+                  translateKey(en.edir.contributions.noOverdueUnpaidMembers),
+                )}
           </Button>
         ) : null}
       </View>
@@ -119,16 +136,22 @@ export function PeriodMembersScreen({
         defaultPageSize={10}
         clientSidePagination
         title={translateKey(en.edir.contributions.assignedMembers)}
-        itemLabel="members"
-        searchPlaceholder="Search by name or member number"
+        itemLabel={translateKey(en.edir.members)}
+        searchPlaceholder={translateKey(en.edir.searchByNameOrMemberNumber)}
         filterLabel={translateKey(en.edir.contributions.paymentStatus)}
-        filterSheetTitle={translateKey(en.edir.contributions.filterByPaymentStatus)}
+        filterSheetTitle={translateKey(
+          en.edir.contributions.filterByPaymentStatus,
+        )}
         filterOptions={paymentStatusOptions}
         allFilterValue="ALL"
         allFilterLabel={translateKey(en.edir.contributions.allStatuses)}
         emptyTitle={translateKey(en.edir.contributions.noAssignedMembers)}
-        emptyMessage={translateKey(en.edir.contributions.noMembersAreAssignedToThisContributionPeriod)}
-        noResultsMessage={translateKey(en.edir.contributions.noAssignedMembersMatchTheseFilters)}
+        emptyMessage={translateKey(
+          en.edir.contributions.noMembersAreAssignedToThisContributionPeriod,
+        )}
+        noResultsMessage={translateKey(
+          en.edir.contributions.noAssignedMembersMatchTheseFilters,
+        )}
         matchesFilter={(item, value) => item.status === value}
         renderItem={(item) => (
           <MemberContributionRow

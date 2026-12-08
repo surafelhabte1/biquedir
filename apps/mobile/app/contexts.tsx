@@ -66,7 +66,10 @@ export default function Contexts() {
         text1: translateKey(en.app.couldntSignOut),
         text2: getErrorMessage(
           signOutError,
-          translateKey(en.language.error.description, "language.error.description"),
+          translateKey(
+            en.language.error.description,
+            "language.error.description",
+          ),
         ),
       });
     } finally {
@@ -133,7 +136,7 @@ export default function Contexts() {
             disableTranslation
             style={[styles.eyebrow, { color: colors.primary }]}
           >
-            PRODUCTS
+            {translateKey(en.common.products)}
           </Text>
           <Text
             disableTranslation
@@ -145,7 +148,9 @@ export default function Contexts() {
             disableTranslation
             style={[styles.description, { color: colors.onSurfaceVariant }]}
           >
-            {translateKey(en.app.selectEdirOrEqubToSeeTheOrganizationsAvailableToYou)}
+            {translateKey(
+              en.app.selectEdirOrEqubToSeeTheOrganizationsAvailableToYou,
+            )}
           </Text>
           <View
             style={[

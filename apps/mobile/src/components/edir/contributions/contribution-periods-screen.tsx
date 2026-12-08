@@ -83,7 +83,11 @@ export function ContributionPeriodsScreen({
       Toast.show({
         type: "success",
         text1: `${count} ${translateKey(en.common.member)} ${translateKey(en.common.contribution)}${count === 1 ? translateKey(en.common.was) : translateKey(en.common.were)} ${translateKey(en.common.generated)}.`,
-        text2: `For ${result?.periodStart ? formatDate(result.periodStart) : translateKey(en.edir.contributions.theNextCollectionDate)}.`,
+        text2: i18n.t(translateKey(en.edir.forValue), {
+          value0: result?.periodStart
+            ? formatDate(result.periodStart)
+            : translateKey(en.edir.contributions.theNextCollectionDate),
+        }),
       });
       await invalidate();
     } catch {
@@ -137,7 +141,7 @@ export function ContributionPeriodsScreen({
         defaultPageSize={10}
         clientSidePagination
         title={translateKey(en.edir.contributions.contributionPeriods)}
-        itemLabel="periods"
+        itemLabel={translateKey(en.edir.periods)}
         searchPlaceholder={translateKey(
           en.edir.contributions.searchByCollectedDate,
         )}

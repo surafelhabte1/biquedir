@@ -35,9 +35,9 @@ export function FeeTypeField({
   return (
     <View style={{ gap: 6, marginTop: 10 }}>
       <StaticSelect
-        label="Penalty Fee type"
-        placeholder="Select a Penalty Fee type"
-        headerTitle="Select Penalty Fee type"
+        label={translateKey(en.edir.penaltyFeeType)}
+        placeholder={translateKey(en.edir.selectAPenaltyFeeType)}
+        headerTitle={translateKey(en.edir.selectPenaltyFeeType)}
         options={options}
         value={value}
         onChangeText={onChangeText}
@@ -53,12 +53,16 @@ export function FeeTypeField({
           {configured
             ? `Fixed amount: ${formatEtb(selected.amount!)} per member (from Amount settings)`
             : translateKey(
-              en.edir.contributions.noAmountIsConfiguredForThisTypeSetItInMoreAmountSettingsFirst,
-            )}
+                en.edir.contributions
+                  .noAmountIsConfiguredForThisTypeSetItInMoreAmountSettingsFirst,
+              )}
         </Text>
       ) : null}
       {errorMessage ? (
-        <Text disableTranslation style={{ color: colors.error, fontSize: scale(12) }}>
+        <Text
+          disableTranslation
+          style={{ color: colors.error, fontSize: scale(12) }}
+        >
           {errorMessage}
         </Text>
       ) : null}

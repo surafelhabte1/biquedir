@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
 import { Text } from "@/src/components/ui/text";
@@ -63,7 +64,10 @@ function EventSupportListItem({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${subtitle}. Open details`}
+      accessibilityLabel={i18n.t(translateKey(en.edir.valueValueOpenDetails), {
+        value0: item.name,
+        value1: subtitle,
+      })}
       onPress={onPress}
       className="rounded-2xl border px-3 py-3.5"
       style={{
@@ -159,7 +163,11 @@ export function EdirEventsSupport({
     queryKey: ["edir-benefits", tenantId, workspaceId],
     queryFn: () => {
       if (!workspaceId) {
-        throw new Error(translateKey(en.edir.eventsupport.cannotLoadEventsWithoutAnEdirWorkspace));
+        throw new Error(
+          translateKey(
+            en.edir.eventsupport.cannotLoadEventsWithoutAnEdirWorkspace,
+          ),
+        );
       }
       return apiRequest<BenefitPageData>(
         `${workspaceBase(tenantId, workspaceId)}/benefits`,
@@ -216,8 +224,14 @@ export function EdirEventsSupport({
   }));
   const filterOptions = useMemo(
     () => [
-      { value: "EVENT_COUNT_ONE", label: translateKey(en.edir.eventsupport.oneEvent) },
-      { value: "EVENT_COUNT_MULTIPLE", label: translateKey(en.edir.eventsupport.multipleEvents) },
+      {
+        value: "EVENT_COUNT_ONE",
+        label: translateKey(en.edir.eventsupport.oneEvent),
+      },
+      {
+        value: "EVENT_COUNT_MULTIPLE",
+        label: translateKey(en.edir.eventsupport.multipleEvents),
+      },
       ...[...new Set(openCases.map((item) => item.benefitType))]
         .sort()
         .map((value) => ({
@@ -297,7 +311,9 @@ export function EdirEventsSupport({
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.eventsupport.noEdirWorkspace)}
-        description={translateKey(en.edir.eventsupport.eventsAndSupportRequireAnEdirWorkspace)}
+        description={translateKey(
+          en.edir.eventsupport.eventsAndSupportRequireAnEdirWorkspace,
+        )}
       />
     );
   }
@@ -305,7 +321,9 @@ export function EdirEventsSupport({
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.eventsupport.eventsAndSupportUnavailable)}
-        description={translateKey(en.edir.eventsupport.youDoNotHavePermissionToViewEdirMemberEvents)}
+        description={translateKey(
+          en.edir.eventsupport.youDoNotHavePermissionToViewEdirMemberEvents,
+        )}
       />
     );
   }
@@ -313,7 +331,9 @@ export function EdirEventsSupport({
     return (
       <View className="flex-1 items-center justify-center gap-3">
         <ActivityIndicator color={colors.primary} size="large" />
-        <Text disableTranslation>{translateKey(en.edir.eventsupport.loadingEventsAndSupport)}</Text>
+        <Text disableTranslation>
+          {translateKey(en.edir.eventsupport.loadingEventsAndSupport)}
+        </Text>
       </View>
     );
   }
@@ -321,7 +341,10 @@ export function EdirEventsSupport({
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.eventsupport.eventsAndSupportUnavailable)}
-        description={translateKey(en.edir.eventsupport.weCouldNotLoadEdirEventsAndSupportCheckYourConnectionAndTryAgain)}
+        description={translateKey(
+          en.edir.eventsupport
+            .weCouldNotLoadEdirEventsAndSupportCheckYourConnectionAndTryAgain,
+        )}
         action={
           <Button
             title={translateKey(en.common.tryAgain)}
@@ -386,10 +409,7 @@ export function EdirEventsSupport({
           });
         setBottomSheetProps({
           title: (
-            <AssignObligationHeader
-              event={event}
-              onBack={returnToDetails}
-            />
+            <AssignObligationHeader event={event} onBack={returnToDetails} />
           ),
           showCloseIcon: false,
           children: (
@@ -454,28 +474,36 @@ export function EdirEventsSupport({
       ),
       children: (
         <View className="gap-2 pb-4">
-          <Text disableTranslation>{translateKey(
-            en.edir.memberstsx.member,
-          )}{item.memberNumber}</Text>
-          <Text disableTranslation>{translateKey(
-            en.edir.eventsupport.personAffected,
-          )} {item.subjectName}</Text>
           <Text disableTranslation>
-            {translateKey(en.edir.eventsupport.supportType)} {formatLabel(item.benefitType)}
-          </Text>
-          <Text disableTranslation>{translateKey(en.edir.eventsupport.status)} {formatLabel(item.status)}</Text>
-          <Text disableTranslation>
-            {translateKey(en.edir.eventsupport.eligibility)} {formatLabel(item.eligibilityStatus)}
+            {translateKey(en.edir.memberstsx.member)}
+            {item.memberNumber}
           </Text>
           <Text disableTranslation>
-            {translateKey(en.edir.eventsupport.opened)} {new Date(item.openedAt).toLocaleString()}
+            {translateKey(en.edir.eventsupport.personAffected)}{" "}
+            {item.subjectName}
+          </Text>
+          <Text disableTranslation>
+            {translateKey(en.edir.eventsupport.supportType)}{" "}
+            {formatLabel(item.benefitType)}
+          </Text>
+          <Text disableTranslation>
+            {translateKey(en.edir.eventsupport.status)}{" "}
+            {formatLabel(item.status)}
+          </Text>
+          <Text disableTranslation>
+            {translateKey(en.edir.eventsupport.eligibility)}{" "}
+            {formatLabel(item.eligibilityStatus)}
+          </Text>
+          <Text disableTranslation>
+            {translateKey(en.edir.eventsupport.opened)}{" "}
+            {new Date(item.openedAt).toLocaleString()}
           </Text>
           {item.approval?.amount ? (
             <Text disableTranslation>
-              {translateKey(en.edir.eventsupport.approved)} {item.approval.amount} {item.approval.currency} {translateKey(
-                en.edir.eventsupport.paid,
-              )}{" "}
-              {item.paidAmount ?? "0"} {translateKey(en.edir.eventsupport.remaining)}{" "}
+              {translateKey(en.edir.eventsupport.approved)}{" "}
+              {item.approval.amount} {item.approval.currency}{" "}
+              {translateKey(en.edir.eventsupport.paid)} {item.paidAmount ?? "0"}{" "}
+              {translateKey(en.edir.eventsupport.remaining)}{" "}
               {item.remainingAmount ?? "-"}
             </Text>
           ) : null}
@@ -517,12 +545,20 @@ export function EdirEventsSupport({
         title={translateKey(en.edir.eventsupport.edirEventsAndSupport)}
         itemLabel={translateKey(en.edir.eventsupport.eventsAndSupportCases)}
         pageSizeLabel={translateKey(en.edir.eventsupport.recordsPerPage)}
-        searchPlaceholder={translateKey(en.edir.eventsupport.searchMembersOrPeopleAffected)}
-        searchAccessibilityLabel={translateKey(en.edir.eventsupport.searchEdirEventsAndSupportCases)}
+        searchPlaceholder={translateKey(
+          en.edir.eventsupport.searchMembersOrPeopleAffected,
+        )}
+        searchAccessibilityLabel={translateKey(
+          en.edir.eventsupport.searchEdirEventsAndSupportCases,
+        )}
         filterLabel={translateKey(en.edir.eventsupport.eventAndSupportType)}
-        filterSheetTitle={translateKey(en.edir.eventsupport.filterEventsAndSupport)}
+        filterSheetTitle={translateKey(
+          en.edir.eventsupport.filterEventsAndSupport,
+        )}
         filterOptions={filterOptions}
-        allFilterLabel={translateKey(en.edir.eventsupport.allEventsAndSupportTypes)}
+        allFilterLabel={translateKey(
+          en.edir.eventsupport.allEventsAndSupportTypes,
+        )}
         matchesFilter={(item, value) =>
           item.kind === "EVENT_GROUP"
             ? value === "EVENT_COUNT_MULTIPLE"
@@ -542,8 +578,12 @@ export function EdirEventsSupport({
           />
         )}
         emptyTitle={translateKey(en.edir.eventsupport.noEventsOrSupportCases)}
-        emptyMessage={translateKey(en.edir.eventsupport.memberEventsAndOpenSupportCasesWillAppearHere)}
-        noResultsMessage={translateKey(en.edir.eventsupport.noEventsOrSupportCasesMatchTheseFilters)}
+        emptyMessage={translateKey(
+          en.edir.eventsupport.memberEventsAndOpenSupportCasesWillAppearHere,
+        )}
+        noResultsMessage={translateKey(
+          en.edir.eventsupport.noEventsOrSupportCasesMatchTheseFilters,
+        )}
       />
     </View>
   );

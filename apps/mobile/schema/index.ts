@@ -7,15 +7,31 @@ export const loginSchema = z.object({
   // Accepts either an email or a username - see looksLikeEmail in
   // app/(auth)/login.tsx, which picks signIn.email vs signIn.username based
   // on this same value, so it can't be constrained to email format here.
-  emailOrUsername: z.string().nonempty({ message: translateKey(en.validation.required, "validation.required") }),
+  emailOrUsername: z
+    .string()
+    .nonempty({
+      message: translateKey(en.validation.required, "validation.required"),
+    }),
 
   password: z
     .string()
-    .nonempty({ message: translateKey(en.validation.required, "validation.required") })
-    .min(8, { message: translateKey(en.validation.passwordMin, "validation.passwordMin") })
+    .nonempty({
+      message: translateKey(en.validation.required, "validation.required"),
+    })
+    .min(8, {
+      message: translateKey(
+        en.validation.passwordMin,
+        "validation.passwordMin",
+      ),
+    })
     .regex(
       /^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]{8,}$/,
-      { message: translateKey(en.validation.passwordComplexity, "validation.passwordComplexity") },
+      {
+        message: translateKey(
+          en.validation.passwordComplexity,
+          "validation.passwordComplexity",
+        ),
+      },
     ),
   rememberMe: z.boolean().optional(),
 });
@@ -24,7 +40,7 @@ export type LoginForm = z.infer<typeof loginSchema>;
 export const forgetPasswordSchema = z.object({
   email: z
     .string()
-    .nonempty({ message: "required" })
+    .nonempty({ message: translateKey(en.validation.required) })
     .email(translateKey(en.common.invalidEmailAddress)),
 });
 
@@ -34,16 +50,35 @@ export const setNewPasswordSchema = z
   .object({
     password: z
       .string()
-      .nonempty({ message: translateKey(en.validation.required, "validation.required") })
-      .min(8, { message: translateKey(en.validation.newPasswordMin, "validation.newPasswordMin") })
+      .nonempty({
+        message: translateKey(en.validation.required, "validation.required"),
+      })
+      .min(8, {
+        message: translateKey(
+          en.validation.newPasswordMin,
+          "validation.newPasswordMin",
+        ),
+      })
       .regex(
         /^(?=.*[A-Z])(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]{8,}$/,
-        { message: translateKey(en.validation.passwordComplexity, "validation.passwordComplexity") },
+        {
+          message: translateKey(
+            en.validation.passwordComplexity,
+            "validation.passwordComplexity",
+          ),
+        },
       ),
-    confirmPassword: z.string().nonempty({ message: translateKey(en.validation.required, "validation.required") }),
+    confirmPassword: z
+      .string()
+      .nonempty({
+        message: translateKey(en.validation.required, "validation.required"),
+      }),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: translateKey(en.validation.passwordMismatch, "validation.passwordMismatch"),
+    message: translateKey(
+      en.validation.passwordMismatch,
+      "validation.passwordMismatch",
+    ),
     path: ["confirmPassword"],
   });
 
@@ -51,9 +86,9 @@ export type SetNewPasswordForm = z.infer<typeof setNewPasswordSchema>;
 
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().nonempty("required"),
-    newPassword: z.string().nonempty("required"),
-    confirmPassword: z.string().nonempty("required"),
+    currentPassword: z.string().nonempty(translateKey(en.validation.required)),
+    newPassword: z.string().nonempty(translateKey(en.validation.required)),
+    confirmPassword: z.string().nonempty(translateKey(en.validation.required)),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: translateKey(en.common.newPasswordsDoNotMatch),
@@ -64,11 +99,41 @@ export type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 
 const credentialSetupPasswordSchema = z
   .string()
-  .min(8, translateKey(en.auth.forgotPassword.validation.passwordMin, "auth.forgotPassword.validation.passwordMin"))
-  .max(128, translateKey(en.auth.forgotPassword.validation.passwordMax, "auth.forgotPassword.validation.passwordMax"))
-  .regex(/[A-Z]/, translateKey(en.auth.forgotPassword.validation.passwordUppercase, "auth.forgotPassword.validation.passwordUppercase"))
-  .regex(/[0-9]/, translateKey(en.auth.forgotPassword.validation.passwordNumber, "auth.forgotPassword.validation.passwordNumber"))
-  .regex(/[^A-Za-z0-9\s]/, translateKey(en.auth.forgotPassword.validation.passwordSpecial, "auth.forgotPassword.validation.passwordSpecial"));
+  .min(
+    8,
+    translateKey(
+      en.auth.forgotPassword.validation.passwordMin,
+      "auth.forgotPassword.validation.passwordMin",
+    ),
+  )
+  .max(
+    128,
+    translateKey(
+      en.auth.forgotPassword.validation.passwordMax,
+      "auth.forgotPassword.validation.passwordMax",
+    ),
+  )
+  .regex(
+    /[A-Z]/,
+    translateKey(
+      en.auth.forgotPassword.validation.passwordUppercase,
+      "auth.forgotPassword.validation.passwordUppercase",
+    ),
+  )
+  .regex(
+    /[0-9]/,
+    translateKey(
+      en.auth.forgotPassword.validation.passwordNumber,
+      "auth.forgotPassword.validation.passwordNumber",
+    ),
+  )
+  .regex(
+    /[^A-Za-z0-9\s]/,
+    translateKey(
+      en.auth.forgotPassword.validation.passwordSpecial,
+      "auth.forgotPassword.validation.passwordSpecial",
+    ),
+  );
 
 export const credentialOtpRequestSchema = z.strictObject({
   phone: EthiopianPhoneSchema,

@@ -12,6 +12,7 @@ import { useTheme } from "react-native-paper";
 import type { FinancialDirection, FinancialRegisterEntry } from "./types";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 function label(value: string) {
   return value
@@ -183,8 +184,8 @@ export function FinancialRegisterList({
   );
   const title =
     direction === "INCOME"
-      ? translateKey(en.common.income)
-      : translateKey(en.common.expenses);
+      ? i18n.t(translateKey(en.common.income))
+      : i18n.t(translateKey(en.common.expenses));
 
   return (
     <View className="flex-1 gap-3">
@@ -225,11 +226,11 @@ export function FinancialRegisterList({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title={`${title} ${translateKey(en.common.register)}`}
+        title={`${title} ${i18n.t(translateKey(en.common.register))}`}
         itemLabel={
           direction === "INCOME"
-            ? translateKey(en.common.income)
-            : translateKey(en.common.expenses)
+            ? i18n.t(translateKey(en.common.income))
+            : i18n.t(translateKey(en.common.expenses))
         }
         searchPlaceholder={`Search ${title.toLocaleLowerCase()}`}
         searchAccessibilityLabel={`Search ${title.toLocaleLowerCase()}`}

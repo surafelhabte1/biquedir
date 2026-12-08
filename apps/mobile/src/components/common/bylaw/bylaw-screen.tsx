@@ -42,10 +42,22 @@ function ChangeTag({ kind }: { kind: BylawChangeKind | "new" }) {
   const { colors } = useTheme();
   const tone =
     kind === "removed"
-      ? { bg: colors.errorContainer, fg: colors.onErrorContainer, label: translateKey(en.common.removed) }
+      ? {
+          bg: colors.errorContainer,
+          fg: colors.onErrorContainer,
+          label: translateKey(en.common.removed),
+        }
       : kind === "modified"
-        ? { bg: colors.tertiaryContainer, fg: colors.onTertiaryContainer, label: translateKey(en.common.amended) }
-        : { bg: colors.secondaryContainer, fg: colors.onSecondaryContainer, label: translateKey(en.common.new) };
+        ? {
+            bg: colors.tertiaryContainer,
+            fg: colors.onTertiaryContainer,
+            label: translateKey(en.common.amended),
+          }
+        : {
+            bg: colors.secondaryContainer,
+            fg: colors.onSecondaryContainer,
+            label: translateKey(en.common.new),
+          };
   return (
     <View style={[styles.tag, { backgroundColor: tone.bg }]}>
       <Text disableTranslation style={[styles.tagText, { color: tone.fg }]}>
@@ -101,7 +113,7 @@ function ArticleCard({
             disableTranslation
             style={[styles.articleTitle, { color: colors.primary }]}
           >
-            አንቀጽ {article.articleNumber}፡{" "}
+            {translateKey(en.bylaws.article)} {article.articleNumber}፡{" "}
           </Text>
           {article.title}
         </Text>
@@ -116,7 +128,8 @@ function ArticleCard({
             textColor={colors.primary}
             icon={({ size }) => <Pencil size={size} color={colors.primary} />}
           >
-            {i18n.t(translateKey(en.common.edit, "common.edit"))}</PaperButton>
+            {i18n.t(translateKey(en.common.edit, "common.edit"))}
+          </PaperButton>
         ) : null}
       </View>
 
@@ -191,7 +204,10 @@ export function BylawScreen({
   const current = useCurrentBylaw(scope, canRead);
   const document = current.data ?? null;
   const versionsQuery = useBylawVersions(scope, canRead && Boolean(document));
-  const versions = useMemo(() => versionsQuery.data ?? [], [versionsQuery.data]);
+  const versions = useMemo(
+    () => versionsQuery.data ?? [],
+    [versionsQuery.data],
+  );
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     null,
   );
@@ -213,7 +229,9 @@ export function BylawScreen({
   );
 
   const viewingCurrent = !pastVersionId;
-  const display = viewingCurrent ? document : (comparison.data?.version ?? null);
+  const display = viewingCurrent
+    ? document
+    : (comparison.data?.version ?? null);
   const changes = viewingCurrent ? [] : (comparison.data?.changes ?? []);
   const nextArticles = viewingCurrent
     ? []
@@ -235,7 +253,9 @@ export function BylawScreen({
     return (
       <WorkspaceMessage
         title={translateKey(en.bylaws.bylawsUnavailable)}
-        description={translateKey(en.bylaws.youDoNotHavePermissionToViewThisOrganizationsBylaws)}
+        description={translateKey(
+          en.bylaws.youDoNotHavePermissionToViewThisOrganizationsBylaws,
+        )}
       />
     );
   }
@@ -248,7 +268,9 @@ export function BylawScreen({
     return (
       <WorkspaceMessage
         title={translateKey(en.bylaws.bylawsUnavailable)}
-        description={translateKey(en.bylaws.weCouldNotLoadTheBylawsCheckYourConnectionAndTryAgain)}
+        description={translateKey(
+          en.bylaws.weCouldNotLoadTheBylawsCheckYourConnectionAndTryAgain,
+        )}
         action={
           <Button
             title={translateKey(en.common.tryAgain)}
@@ -281,11 +303,21 @@ export function BylawScreen({
           </Text>
           <Text
             disableTranslation
-            style={[styles.body, styles.centered, { color: colors.onSurfaceVariant }]}
+            style={[
+              styles.body,
+              styles.centered,
+              { color: colors.onSurfaceVariant },
+            ]}
           >
             {canManage
-              ? translateKey(en.bylaws.publishYourOrganizationsRulesSoMembersCanReadThemHere)
-              : translateKey(en.bylaws.yourOrganizationsBylawsWillAppearHereOnceTheyArePublished)}
+              ? translateKey(
+                  en.bylaws
+                    .publishYourOrganizationsRulesSoMembersCanReadThemHere,
+                )
+              : translateKey(
+                  en.bylaws
+                    .yourOrganizationsBylawsWillAppearHereOnceTheyArePublished,
+                )}
           </Text>
           {canManage ? (
             <Button
@@ -342,8 +374,8 @@ export function BylawScreen({
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            {translateKey(en.common.version)} {document.versionNumber} {"— Effective"}{" "}
-            {formatBylawDate(document.effectiveFrom)}
+            {translateKey(en.common.version)} {document.versionNumber}{" "}
+            {"— Effective"} {formatBylawDate(document.effectiveFrom)}
           </Text>
         )}
         {editable ? (
@@ -353,7 +385,8 @@ export function BylawScreen({
             icon={({ size, color }) => <Plus size={size} color={color} />}
             style={styles.addArticle}
           >
-            {i18n.t(translateKey(en.bylaws.addArticle))}</PaperButton>
+            {i18n.t(translateKey(en.bylaws.addArticle))}
+          </PaperButton>
         ) : null}
       </View>
 
@@ -390,7 +423,7 @@ export function BylawScreen({
                 disableTranslation
                 style={[styles.articleTitle, { color: colors.onSurface }]}
               >
-                {"መግቢያ / Preamble"}
+                {translateKey(en.bylaws.preamble)}
               </Text>
               <Text
                 disableTranslation

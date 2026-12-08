@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { InfoRow } from "@/src/components/common/workspace-components";
@@ -85,7 +86,7 @@ function PenaltyDetailsSheet({
           disableTranslation
           style={[styles.body, { color: colors.onSurface }]}
         >
-          {`Payment ${index + 1}`}
+          {i18n.t(translateKey(en.equb.paymentValue), { value0: index + 1 })}
         </Text>
         <InfoRow
           label={translateKey(en.common.amount, "common.amount")}
@@ -94,8 +95,14 @@ function PenaltyDetailsSheet({
             payment.currency || penaltyCurrency,
           )}
         />
-        <InfoRow label={translateKey(en.edir.contributions.paymentStatus)} value={formatStatus(payment.status)} />
-        <InfoRow label={translateKey(en.equb.collection.paymentDate)} value={payment.paidAt.slice(0, 10)} />
+        <InfoRow
+          label={translateKey(en.edir.contributions.paymentStatus)}
+          value={formatStatus(payment.status)}
+        />
+        <InfoRow
+          label={translateKey(en.equb.collection.paymentDate)}
+          value={payment.paidAt.slice(0, 10)}
+        />
         <InfoRow
           label={translateKey(en.edir.contributions.paymentMethod)}
           value={paymentMethodLabel(payment.paymentMethod)}
@@ -152,20 +159,29 @@ function PenaltyDetailsSheet({
           label={translateKey(en.equb.setup.penaltyAmount)}
           value={formatMoney(penalty.amount, penaltyCurrency)}
         />
-        <InfoRow label={translateKey(en.edir.contributions.paymentStatus)} value={formatStatus(penalty.status)} />
+        <InfoRow
+          label={translateKey(en.edir.contributions.paymentStatus)}
+          value={formatStatus(penalty.status)}
+        />
         <InfoRow
           label={translateKey(en.equb.collection.totalPaid)}
           value={formatMoney(penalty.paidAmount, penaltyCurrency)}
         />
         {Number(penalty.outstandingAmount) > 0 ? (
           <InfoRow
-            label={translateKey(en.equb.collection.outstanding, "equb.collection.outstanding")}
+            label={translateKey(
+              en.equb.collection.outstanding,
+              "equb.collection.outstanding",
+            )}
             value={formatMoney(penalty.outstandingAmount, penaltyCurrency)}
           />
         ) : null}
         {paymentDetails}
         {!payments.length && penalty.paidAt ? (
-          <InfoRow label={translateKey(en.equb.collection.paymentDate)} value={penalty.paidAt.slice(0, 10)} />
+          <InfoRow
+            label={translateKey(en.equb.collection.paymentDate)}
+            value={penalty.paidAt.slice(0, 10)}
+          />
         ) : null}
       </View>
     </View>
@@ -248,10 +264,18 @@ function PenaltyWaiverSheet({
           queryKey: ["equb-collection-member", tenantId, workspaceId, cycleId],
         }),
       ]);
-      Toast.show({ type: "success", text1: translateKey(en.equb.collection.penaltyWaived) });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.collection.penaltyWaived),
+      });
       onSaved();
     } catch (submitError) {
-      setError(getErrorMessage(submitError, translateKey(en.equb.collection.couldNotWaiveThisPenalty)));
+      setError(
+        getErrorMessage(
+          submitError,
+          translateKey(en.equb.collection.couldNotWaiveThisPenalty),
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -263,7 +287,10 @@ function PenaltyWaiverSheet({
         disableTranslation
         style={{ color: colors.onSurfaceVariant, lineHeight: 20 }}
       >
-        {`Waive ${formatMoney(penalty.amount, penalty.currency || currency)} penalty for ${penalty.reason}?`}
+        {i18n.t(translateKey(en.equb.waiveValuePenaltyForValue), {
+          value0: formatMoney(penalty.amount, penalty.currency || currency),
+          value1: penalty.reason,
+        })}
       </Text>
       <TextArea
         label={translateKey(en.equb.collection.reasonForWaiving)}
@@ -461,7 +488,13 @@ export function CollectionMemberDetails({
         text1: approved
           ? "Could not approve payment"
           : "Could not reject payment",
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setReviewingRequest(null);
@@ -470,7 +503,11 @@ export function CollectionMemberDetails({
 
   function openWaiver(penalty: EqubSavingPenalty) {
     openBottomSheet({
-      title: <Text disableTranslation>{translateKey(en.equb.collection.waivePenalty)}</Text>,
+      title: (
+        <Text disableTranslation>
+          {translateKey(en.equb.collection.waivePenalty)}
+        </Text>
+      ),
       snapPoints: ["65%"],
       keyboardBehavior: "extend",
       children: (
@@ -493,7 +530,11 @@ export function CollectionMemberDetails({
 
   function openPenaltyDetails(penalty: EqubSavingPenalty) {
     openBottomSheet({
-      title: <Text disableTranslation>{translateKey(en.equb.collection.penaltyDetails)}</Text>,
+      title: (
+        <Text disableTranslation>
+          {translateKey(en.equb.collection.penaltyDetails)}
+        </Text>
+      ),
       fitToContents: true,
       showCloseIcon: true,
       snapPoints: ["60%"],
@@ -530,7 +571,11 @@ export function CollectionMemberDetails({
       );
       const mediaType = file.type.split(";")[0];
       if (mediaType !== "application/pdf" && !mediaType.startsWith("image/")) {
-        throw new Error(translateKey(en.edir.contributions.thisEvidenceFileTypeCannotBePreviewed));
+        throw new Error(
+          translateKey(
+            en.edir.contributions.thisEvidenceFileTypeCannotBePreviewed,
+          ),
+        );
       }
       if (mediaType === "application/pdf") {
         setEvidencePreview({ mediaType });
@@ -545,7 +590,13 @@ export function CollectionMemberDetails({
       Toast.show({
         type: "error",
         text1: translateKey(en.edir.contributions.couldNotPreviewEvidence),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setPreviewingEvidenceId(null);
@@ -578,7 +629,9 @@ export function CollectionMemberDetails({
         >
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={translateKey(en.edir.contributions.closeEvidencePreview)}
+            accessibilityLabel={translateKey(
+              en.edir.contributions.closeEvidencePreview,
+            )}
             onPress={() => setEvidencePreview(null)}
             style={componentStyles.previewClose}
           >
@@ -597,7 +650,9 @@ export function CollectionMemberDetails({
               disableTranslation
               style={{ color: colors.onPrimary, textAlign: "center" }}
             >
-              {translateKey(en.edir.contributions.pdfPreviewIsNotAvailableInTheAppYet)}
+              {translateKey(
+                en.edir.contributions.pdfPreviewIsNotAvailableInTheAppYet,
+              )}
             </Text>
           ) : null}
         </View>
@@ -618,7 +673,10 @@ export function CollectionMemberDetails({
       ) : detailsQuery.error ? (
         <WorkspaceMessage
           title={translateKey(en.equb.collection.memberDetailsUnavailable)}
-          description={translateKey(en.equb.collection.weCouldNotLoadThisMembersRoundDetailsCheckYourConnectionAndTryAgain)}
+          description={translateKey(
+            en.equb.collection
+              .weCouldNotLoadThisMembersRoundDetailsCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
               title={translateKey(en.common.tryAgain)}
@@ -658,8 +716,14 @@ export function CollectionMemberDetails({
           <View style={componentStyles.tabBar}>
             <SegmentedButtons<CollectionMemberTab>
               buttons={[
-                { value: "collection", label: translateKey(en.equb.collection.collectionPayment) },
-                { value: "penalty", label: translateKey(en.equb.collection.penalty) },
+                {
+                  value: "collection",
+                  label: translateKey(en.equb.collection.collectionPayment),
+                },
+                {
+                  value: "penalty",
+                  label: translateKey(en.equb.collection.penalty),
+                },
               ]}
               value={activeTab}
               onValueChange={setActiveTab}
@@ -688,7 +752,11 @@ export function CollectionMemberDetails({
                       disableTranslation
                       style={[styles.body, { color: colors.onSurfaceVariant }]}
                     >
-                      {`${round.label} · Position${member.positions.length === 1 ? "" : "s"} ${member.positions.join(", ")}`}
+                      {i18n.t(translateKey(en.equb.valuePositionValueValue), {
+                        value0: round.label,
+                        value1: member.positions.length === 1 ? "" : "s",
+                        value2: member.positions.join(", "),
+                      })}
                     </Text>
                     {member.coMemberNames.length ? (
                       <Text
@@ -785,18 +853,25 @@ export function CollectionMemberDetails({
                         ) : null}
                         {payment.paymentMethod ? (
                           <InfoRow
-                            label={translateKey(en.edir.contributions.paymentMethod)}
+                            label={translateKey(
+                              en.edir.contributions.paymentMethod,
+                            )}
                             value={paymentMethodLabel(payment.paymentMethod)}
                           />
                         ) : null}
                         {payment.externalReference ? (
                           <InfoRow
-                            label={translateKey(en.edir.financialregister.transactionReference)}
+                            label={translateKey(
+                              en.edir.financialregister.transactionReference,
+                            )}
                             value={payment.externalReference}
                           />
                         ) : null}
                         {payment.payerName ? (
-                          <InfoRow label={translateKey(en.equb.collection.paidBy)} value={payment.payerName} />
+                          <InfoRow
+                            label={translateKey(en.equb.collection.paidBy)}
+                            value={payment.payerName}
+                          />
                         ) : null}
                         {payment.recordedByName ? (
                           <InfoRow
@@ -830,7 +905,10 @@ export function CollectionMemberDetails({
                   <View key={penalty.savingPenaltyId}>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      accessibilityLabel={`View payment details for ${penalty.reason}`}
+                      accessibilityLabel={i18n.t(
+                        translateKey(en.equb.viewPaymentDetailsForValue),
+                        { value0: penalty.reason },
+                      )}
                       onPress={() => openPenaltyDetails(penalty)}
                       style={[
                         componentStyles.penaltyRow,
@@ -854,7 +932,13 @@ export function CollectionMemberDetails({
                             },
                           ]}
                         >
-                          {`${formatMoney(penalty.amount, penalty.currency || currency)} · ${formatStatus(penalty.status)}`}
+                          {i18n.t(translateKey(en.equb.valueValue), {
+                            value0: formatMoney(
+                              penalty.amount,
+                              penalty.currency || currency,
+                            ),
+                            value1: formatStatus(penalty.status),
+                          })}
                         </Text>
                       </View>
                       <ChevronRight size={18} color={colors.onSurfaceVariant} />
@@ -864,7 +948,10 @@ export function CollectionMemberDetails({
                     Number(penalty.paidAmount) === 0 ? (
                       <TouchableOpacity
                         accessibilityRole="button"
-                        accessibilityLabel={`Waive penalty: ${penalty.reason}`}
+                        accessibilityLabel={i18n.t(
+                          translateKey(en.equb.waivePenaltyValue),
+                          { value0: penalty.reason },
+                        )}
                         onPress={() => openWaiver(penalty)}
                         style={[
                           componentStyles.waiveInlineButton,
@@ -879,7 +966,10 @@ export function CollectionMemberDetails({
                             fontSize: scale(11),
                           }}
                         >
-                          {translateKey(en.equb.collection.waive, "equb.collection.waive")}
+                          {translateKey(
+                            en.equb.collection.waive,
+                            "equb.collection.waive",
+                          )}
                         </Text>
                       </TouchableOpacity>
                     ) : null}
@@ -901,7 +991,9 @@ export function CollectionMemberDetails({
                   disableTranslation
                   style={[styles.body, { color: colors.onSurfaceVariant }]}
                 >
-                  {translateKey(en.equb.collection.noPenaltiesHaveBeenRecordedForThisRound)}
+                  {translateKey(
+                    en.equb.collection.noPenaltiesHaveBeenRecordedForThisRound,
+                  )}
                 </Text>
               </View>
             ) : null}
@@ -939,11 +1031,16 @@ export function CollectionMemberDetails({
                     value={request.paidAt.slice(0, 10)}
                   />
                   <InfoRow
-                    label={translateKey(en.edir.financialregister.transactionReference)}
+                    label={translateKey(
+                      en.edir.financialregister.transactionReference,
+                    )}
                     value={request.externalReference || "—"}
                   />
                   {request.memberNote ? (
-                    <InfoRow label={translateKey(en.edir.contributions.memberNote)} value={request.memberNote} />
+                    <InfoRow
+                      label={translateKey(en.edir.contributions.memberNote)}
+                      value={request.memberNote}
+                    />
                   ) : null}
                   <View style={componentStyles.evidenceRow}>
                     <Text
@@ -955,7 +1052,9 @@ export function CollectionMemberDetails({
                     {request.evidenceFileId ? (
                       <TouchableOpacity
                         accessibilityRole="button"
-                        accessibilityLabel={translateKey(en.equb.collection.previewPaymentEvidence)}
+                        accessibilityLabel={translateKey(
+                          en.equb.collection.previewPaymentEvidence,
+                        )}
                         onPress={() =>
                           void previewEvidence(
                             request.evidenceFileId,
@@ -985,7 +1084,9 @@ export function CollectionMemberDetails({
                   {canRecord ? (
                     <View style={componentStyles.actions}>
                       <Button
-                        title={translateKey(en.equb.collection.approveAndRecord)}
+                        title={translateKey(
+                          en.equb.collection.approveAndRecord,
+                        )}
                         onPress={() =>
                           void reviewRequest(request.requestId, true)
                         }

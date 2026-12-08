@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import { Index as Header } from "@/src/components/common/header";
 import Button, { buttonMode } from "@/src/components/ui/button";
@@ -112,7 +113,13 @@ export function PayoutDetailScreen({
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.payouts.couldNotRequestSignatureCodes),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setBusy(false);
@@ -121,7 +128,10 @@ export function PayoutDetailScreen({
 
   async function sign(role: string, code: string) {
     if (!/^\d{6}$/.test(code)) {
-      Toast.show({ type: "error", text1: translateKey(en.equb.payouts.enterTheSixDigitCode) });
+      Toast.show({
+        type: "error",
+        text1: translateKey(en.equb.payouts.enterTheSixDigitCode),
+      });
       return false;
     }
     setBusy(true);
@@ -133,14 +143,22 @@ export function PayoutDetailScreen({
       await refresh();
       Toast.show({
         type: "success",
-        text1: `${roleLabels[role] ?? role} signed`,
+        text1: i18n.t(translateKey(en.equb.valueSigned), {
+          value0: roleLabels[role] ?? role,
+        }),
       });
       return true;
     } catch (error) {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.payouts.couldNotSignPayout),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
       return false;
     } finally {
@@ -151,7 +169,11 @@ export function PayoutDetailScreen({
   function openDisbursementForm() {
     if (!detail || !canManage) return;
     openBottomSheet({
-      title: <Text disableTranslation>{translateKey(en.equb.payouts.recordPaymentToWinner)}</Text>,
+      title: (
+        <Text disableTranslation>
+          {translateKey(en.equb.payouts.recordPaymentToWinner)}
+        </Text>
+      ),
       snapPoints: ["85%"],
       children: (
         <PayoutDisbursementForm
@@ -174,7 +196,9 @@ export function PayoutDetailScreen({
   function openSellForm() {
     if (!detail || !canManage) return;
     openBottomSheet({
-      title: <Text disableTranslation>{translateKey(en.equb.payouts.sellTurn)}</Text>,
+      title: (
+        <Text disableTranslation>{translateKey(en.equb.payouts.sellTurn)}</Text>
+      ),
       snapPoints: ["85%"],
       children: (
         <PayoutSellTurnForm
@@ -204,12 +228,21 @@ export function PayoutDetailScreen({
         { method: "POST", data: {} },
       );
       await refresh();
-      Toast.show({ type: "success", text1: translateKey(en.equb.payouts.payoutFinished) });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.payouts.payoutFinished),
+      });
     } catch (error) {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.payouts.couldNotFinishPayout),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setBusy(false);
@@ -220,7 +253,9 @@ export function PayoutDetailScreen({
     if (busy) return;
     openConfirmationModal({
       title: translateKey(en.equb.payouts.finishPayout),
-      content: translateKey(en.equb.payouts.thisPayoutWillBeClosedEvenIfThePotNeverFilled),
+      content: translateKey(
+        en.equb.payouts.thisPayoutWillBeClosedEvenIfThePotNeverFilled,
+      ),
       okButtonText: translateKey(en.equb.payouts.finishPayout2),
       cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: () => void finishPayout(),
@@ -234,12 +269,17 @@ export function PayoutDetailScreen({
   }
 
   if (detailQuery.isLoading)
-    return <LoadingWorkspace label={translateKey(en.equb.payouts.loadingPayout)} />;
+    return (
+      <LoadingWorkspace label={translateKey(en.equb.payouts.loadingPayout)} />
+    );
   if (detailQuery.error || !detail) {
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.payouts.payoutUnavailable)}
-        description={translateKey(en.equb.payouts.weCouldNotLoadThisPayoutCheckYourConnectionAndTryAgain)}
+        description={translateKey(
+          en.equb.payouts
+            .weCouldNotLoadThisPayoutCheckYourConnectionAndTryAgain,
+        )}
         action={
           <View style={{ gap: 8 }}>
             <Button
@@ -289,7 +329,9 @@ export function PayoutDetailScreen({
       keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
       <Header
-        title={`Round ${detail.period} payout`}
+        title={i18n.t(translateKey(en.equb.roundValuePayout), {
+          value0: detail.period,
+        })}
         onBackPress={onBack}
         showBackIcon
       />
@@ -351,7 +393,10 @@ export function PayoutDetailScreen({
               disableTranslation
               style={[styles.sectionTitle, { color: colors.onSurface }]}
             >
-              {translateKey(en.equb.payouts.signatures, "equb.payouts.signatures")}
+              {translateKey(
+                en.equb.payouts.signatures,
+                "equb.payouts.signatures",
+              )}
             </Text>
             <PayoutSignatures
               signatures={detail.signatures}
@@ -424,7 +469,8 @@ export function PayoutDetailScreen({
                       fontSize: scale(10),
                     }}
                   >
-                    {translateKey(en.equb.collection.recordedBy)} {disbursement.recordedBy}
+                    {translateKey(en.equb.collection.recordedBy)}{" "}
+                    {disbursement.recordedBy}
                   </Text>
                 ) : null}
               </View>
@@ -442,7 +488,10 @@ export function PayoutDetailScreen({
             />
             {paid > 0 ? (
               <Button
-                title={translateKey(en.equb.payouts.finish, "equb.payouts.finish")}
+                title={translateKey(
+                  en.equb.payouts.finish,
+                  "equb.payouts.finish",
+                )}
                 onPress={confirmFinishPayout}
                 disabled={busy}
                 mode={buttonMode.OUTLINE}
@@ -458,11 +507,10 @@ export function PayoutDetailScreen({
         fullySigned &&
         available <= 0 &&
         !detail.finished ? (
-          <Text
-            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
-          >
+          <Text style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
             {translateKey(
-              en.equb.payouts.everythingCollectedHasBeenPaidOutMoreCanBeHandedOverAsLateSavingsArrive,
+              en.equb.payouts
+                .everythingCollectedHasBeenPaidOutMoreCanBeHandedOverAsLateSavingsArrive,
             )}
           </Text>
         ) : null}

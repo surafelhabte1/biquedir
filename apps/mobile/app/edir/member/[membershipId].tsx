@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as Header } from "@/src/components/common/header";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import { Index as Avatar } from "@/src/components/ui/avatar";
@@ -504,7 +505,7 @@ function FamilyRelationshipsSheet({
           disableTranslation
           style={[styles.eyebrow, { color: colors.primary }]}
         >
-          {"FAMILY MEMBER"}
+          {translateKey(en.edir.familyMEMBER)}
         </Text>
         <Text
           disableTranslation
@@ -568,7 +569,13 @@ function FamilyRelationshipsSheet({
               onPress={() => {
                 openConfirmationModal({
                   title: translateKey(en.edir.deleteFamilyMember),
-                  content: `Remove ${familyPersonName(relationship.person)} from the current family register? Their relationship history will be preserved.`,
+                  content: i18n.t(
+                    translateKey(
+                      en.edir
+                        .removeValueFromTheCurrentFamilyRegisterTheirRelationshipHistoryWillBePreserved,
+                    ),
+                    { value0: familyPersonName(relationship.person) },
+                  ),
                   okButtonText: translateKey(
                     en.edir.member.delete,
                     "edir.member.delete",
@@ -824,7 +831,7 @@ function MemberDetails({
         disableTranslation
         style={[styles.eyebrow, { color: colors.primary }]}
       >
-        {"MEMBER DETAILS"}
+        {translateKey(en.edir.memberDETAILS)}
       </Text>
       <Text
         disableTranslation

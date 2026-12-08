@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { StaticSelect } from "@/src/components/common/static-select";
 import { TimeField } from "@/src/components/edir/time-field";
 import {
@@ -54,25 +55,39 @@ function generalSchema(planLimits?: EqubPlanLimits) {
       contributionAmount: z
         .string()
         .trim()
-        .refine(isPositiveMoney, translateKey(en.edir.contributions.enterAnAmountGreaterThanZero)),
-      frequencyCode: z.string().min(1, translateKey(en.equb.setup.selectASavingFrequency)),
+        .refine(
+          isPositiveMoney,
+          translateKey(en.edir.contributions.enterAnAmountGreaterThanZero),
+        ),
+      frequencyCode: z
+        .string()
+        .min(1, translateKey(en.equb.setup.selectASavingFrequency)),
       frequencyIntervalDays: z.string().trim(),
       drawMode: z.string(),
       hospitalityContribution: z
         .string()
         .trim()
-        .refine((v) => v === "" || isPositiveMoney(v), translateKey(en.edir.contributions.enterAValidAmount)),
+        .refine(
+          (v) => v === "" || isPositiveMoney(v),
+          translateKey(en.edir.contributions.enterAValidAmount),
+        ),
       memberCapacity: z
         .string()
         .trim()
-        .refine((v) => v === "" || (isWholeNumber(v) && Number(v) >= 1), translateKey(en.equb.setup.enterAWholeNumberOfAtLeast1)),
+        .refine(
+          (v) => v === "" || (isWholeNumber(v) && Number(v) >= 1),
+          translateKey(en.equb.setup.enterAWholeNumberOfAtLeast1),
+        ),
       meetingDay: z.string(),
       meetingTime: z.string(),
       venue: optionalText(300),
       paymentDeadlineHours: z
         .string()
         .trim()
-        .refine((v) => v === "" || (isWholeNumber(v) && Number(v) <= 720), translateKey(en.equb.setup.enter0To720Hours)),
+        .refine(
+          (v) => v === "" || (isWholeNumber(v) && Number(v) <= 720),
+          translateKey(en.equb.setup.enter0To720Hours),
+        ),
       guarantorRequired: z.string(),
       bankAccountInfo: optionalText(500),
     })
@@ -87,25 +102,46 @@ function generalSchema(planLimits?: EqubPlanLimits) {
           });
         }
       }
-      const limits = setupLimits(planLimits, values.contributionAmount, values.memberCapacity);
-      if (isMoney(values.contributionAmount) && Number(values.contributionAmount) > limits.maxSavingAmount) {
+      const limits = setupLimits(
+        planLimits,
+        values.contributionAmount,
+        values.memberCapacity,
+      );
+      if (
+        isMoney(values.contributionAmount) &&
+        Number(values.contributionAmount) > limits.maxSavingAmount
+      ) {
         context.addIssue({
           code: "custom",
           path: ["contributionAmount"],
-          message: `The maximum is ETB ${limits.maxSavingAmount.toFixed(2)} for ${limits.plannedPositions} planned ${limits.plannedPositions === 1 ? "position" : "positions"}.`,
+          message: i18n.t(
+            translateKey(en.equb.theMaximumIsETBValueForValuePlannedValue),
+            {
+              value0: limits.maxSavingAmount.toFixed(2),
+              value1: limits.plannedPositions,
+              value2: limits.plannedPositions === 1 ? "position" : "positions",
+            },
+          ),
         });
       }
-      if (values.memberCapacity && Number(values.memberCapacity) > limits.maxPositions) {
+      if (
+        values.memberCapacity &&
+        Number(values.memberCapacity) > limits.maxPositions
+      ) {
         context.addIssue({
           code: "custom",
           path: ["memberCapacity"],
-          message: `This plan allows up to ${limits.maxPositions.toLocaleString()} positions.`,
+          message: i18n.t(
+            translateKey(en.equb.thisPlanAllowsUpToValuePositions),
+            { value0: limits.maxPositions.toLocaleString() },
+          ),
         });
       }
     });
 }
 
-const toNumber = (value: string) => (value.trim() ? Number(value.trim()) : null);
+const toNumber = (value: string) =>
+  value.trim() ? Number(value.trim()) : null;
 const toText = (value: string) => value.trim() || null;
 
 function profilePayload(values: GeneralValues) {
@@ -113,7 +149,9 @@ function profilePayload(values: GeneralValues) {
     contributionAmount: values.contributionAmount.trim(),
     frequencyCode: values.frequencyCode,
     frequencyIntervalDays:
-      values.frequencyCode === "CUSTOM" ? Number(values.frequencyIntervalDays) : null,
+      values.frequencyCode === "CUSTOM"
+        ? Number(values.frequencyIntervalDays)
+        : null,
     hospitalityContribution: toText(values.hospitalityContribution),
     memberCapacity: toNumber(values.memberCapacity),
     meetingDay: toText(values.meetingDay),
@@ -157,7 +195,13 @@ export function GeneralSettingsForm({
       : frequencies;
     const current = profile.frequencyCode;
     return current && !allowed.some((f) => f.value === current)
-      ? [{ value: current, label: `${frequencyLabel(current)} (not allowed by plan)` }, ...allowed]
+      ? [
+          {
+            value: current,
+            label: `${frequencyLabel(current)} (not allowed by plan)`,
+          },
+          ...allowed,
+        ]
       : allowed;
   }, [allowedFrequencies, profile.frequencyCode]);
 
@@ -165,34 +209,58 @@ export function GeneralSettingsForm({
     {
       name: "contributionAmount",
       element: TextInput,
-      props: { label: translateKey(en.equb.setup.savingPerRoundEtb), mode: textInputMode.OUTLINE, keyboardType: "decimal-pad" },
+      props: {
+        label: translateKey(en.equb.setup.savingPerRoundEtb),
+        mode: textInputMode.OUTLINE,
+        keyboardType: "decimal-pad",
+      },
     },
     {
       name: "frequencyCode",
       element: StaticSelect,
-      props: { label: translateKey(en.equb.historyscreentsx.savingFrequency), placeholder: translateKey(en.equb.setup.selectFrequency), options: frequencyOptions },
+      props: {
+        label: translateKey(en.equb.historyscreentsx.savingFrequency),
+        placeholder: translateKey(en.equb.setup.selectFrequency),
+        options: frequencyOptions,
+      },
     },
     {
       name: "frequencyIntervalDays",
       element: TextInput,
-      props: { label: translateKey(en.equb.setup.customIntervalDays), mode: textInputMode.OUTLINE, keyboardType: "number-pad" },
+      props: {
+        label: translateKey(en.equb.setup.customIntervalDays),
+        mode: textInputMode.OUTLINE,
+        keyboardType: "number-pad",
+      },
       dependsOn: "frequencyCode",
       showIf: (code) => code === "CUSTOM",
     },
     {
       name: "drawMode",
       element: StaticSelect,
-      props: { label: translateKey(en.equb.setup.drawStyle), placeholder: translateKey(en.equb.setup.selectDrawStyle), options: drawModes },
+      props: {
+        label: translateKey(en.equb.setup.drawStyle),
+        placeholder: translateKey(en.equb.setup.selectDrawStyle),
+        options: drawModes,
+      },
     },
     {
       name: "hospitalityContribution",
       element: TextInput,
-      props: { label: translateKey(en.equb.setup.additionalContributionEtbOptional), mode: textInputMode.OUTLINE, keyboardType: "decimal-pad" },
+      props: {
+        label: translateKey(en.equb.setup.additionalContributionEtbOptional),
+        mode: textInputMode.OUTLINE,
+        keyboardType: "decimal-pad",
+      },
     },
     {
       name: "memberCapacity",
       element: TextInput,
-      props: { label: translateKey(en.equb.setup.maxPositionsOptional), mode: textInputMode.OUTLINE, keyboardType: "number-pad" },
+      props: {
+        label: translateKey(en.equb.setup.maxPositionsOptional),
+        mode: textInputMode.OUTLINE,
+        keyboardType: "number-pad",
+      },
     },
     {
       name: "meetingDay",
@@ -200,7 +268,10 @@ export function GeneralSettingsForm({
       props: {
         label: translateKey(en.equb.setup.meetingDayOptional),
         placeholder: translateKey(en.common.notSet),
-        options: [{ value: "", label: translateKey(en.common.notSet) }, ...meetingDays.map((d) => ({ value: d, label: dayLabel(d) }))],
+        options: [
+          { value: "", label: translateKey(en.common.notSet) },
+          ...meetingDays.map((d) => ({ value: d, label: dayLabel(d) })),
+        ],
       },
     },
     {
@@ -211,12 +282,22 @@ export function GeneralSettingsForm({
     {
       name: "venue",
       element: TextInput,
-      props: { label: translateKey(en.equb.setup.venueOptional), mode: textInputMode.OUTLINE, maxLength: 300 },
+      props: {
+        label: translateKey(en.equb.setup.venueOptional),
+        mode: textInputMode.OUTLINE,
+        maxLength: 300,
+      },
     },
     {
       name: "paymentDeadlineHours",
       element: TextInput,
-      props: { label: translateKey(en.equb.setup.paymentDeadlineHoursBeforeDrawOptional), mode: textInputMode.OUTLINE, keyboardType: "number-pad" },
+      props: {
+        label: translateKey(
+          en.equb.setup.paymentDeadlineHoursBeforeDrawOptional,
+        ),
+        mode: textInputMode.OUTLINE,
+        keyboardType: "number-pad",
+      },
     },
     {
       name: "guarantorRequired",
@@ -225,23 +306,38 @@ export function GeneralSettingsForm({
         label: translateKey(en.equb.setup.guarantorRequired),
         placeholder: translateKey(en.common.select, "common.select"),
         options: [
-          { value: "false", label: translateKey(en.equb.setup.no, "equb.setup.no") },
-          { value: "true", label: translateKey(en.equb.setup.yes, "equb.setup.yes") },
+          {
+            value: "false",
+            label: translateKey(en.equb.setup.no, "equb.setup.no"),
+          },
+          {
+            value: "true",
+            label: translateKey(en.equb.setup.yes, "equb.setup.yes"),
+          },
         ],
       },
     },
     {
       name: "bankAccountInfo",
       element: TextInput,
-      props: { label: translateKey(en.equb.setup.bankAccountOptional), mode: textInputMode.OUTLINE, maxLength: 500, placeholder: translateKey(en.equb.setup.jointAccountNumber) },
+      props: {
+        label: translateKey(en.equb.setup.bankAccountOptional),
+        mode: textInputMode.OUTLINE,
+        maxLength: 500,
+        placeholder: translateKey(en.equb.setup.jointAccountNumber),
+      },
     },
   ];
 
   async function save(values: GeneralValues) {
     setError("");
-    const parsed = EqubValidation.UpdateWorkspaceProfileSchema.safeParse(profilePayload(values));
+    const parsed = EqubValidation.UpdateWorkspaceProfileSchema.safeParse(
+      profilePayload(values),
+    );
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Review the settings and try again.");
+      setError(
+        parsed.error.issues[0]?.message ?? "Review the settings and try again.",
+      );
       return;
     }
     setSaving(true);
@@ -249,7 +345,12 @@ export function GeneralSettingsForm({
       await saveProfile(scope, parsed.data);
       // Starting a new cycle: saving its setup activates it, as on the web.
       if (startsCycle && cycleId) await activateCycle(scope, cycleId);
-      Toast.show({ type: "success", text1: startsCycle ? "Settings saved and cycle started." : "Settings saved." });
+      Toast.show({
+        type: "success",
+        text1: startsCycle
+          ? "Settings saved and cycle started."
+          : "Settings saved.",
+      });
       await onDone();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -264,14 +365,20 @@ export function GeneralSettingsForm({
       defaultValues={{
         contributionAmount: profile.contributionAmount ?? "",
         frequencyCode: profile.frequencyCode ?? "",
-        frequencyIntervalDays: profile.frequencyIntervalDays ? String(profile.frequencyIntervalDays) : "",
+        frequencyIntervalDays: profile.frequencyIntervalDays
+          ? String(profile.frequencyIntervalDays)
+          : "",
         drawMode: profile.drawMode ?? "PER_ROUND",
         hospitalityContribution: profile.hospitalityContribution ?? "",
-        memberCapacity: profile.memberCapacity == null ? "" : String(profile.memberCapacity),
+        memberCapacity:
+          profile.memberCapacity == null ? "" : String(profile.memberCapacity),
         meetingDay: profile.meetingDay ?? "",
         meetingTime: profile.meetingTime ?? "",
         venue: profile.venue ?? "",
-        paymentDeadlineHours: profile.paymentDeadlineHours == null ? "" : String(profile.paymentDeadlineHours),
+        paymentDeadlineHours:
+          profile.paymentDeadlineHours == null
+            ? ""
+            : String(profile.paymentDeadlineHours),
         guarantorRequired: profile.guarantorRequired ? "true" : "false",
         bankAccountInfo: profile.bankAccountInfo ?? "",
       }}
@@ -287,13 +394,20 @@ export function GeneralSettingsForm({
         <Text
           disableTranslation
           className="rounded-xl p-3 text-sm"
-          style={{ backgroundColor: colors.surfaceVariant, color: colors.onSurfaceVariant }}
+          style={{
+            backgroundColor: colors.surfaceVariant,
+            color: colors.onSurfaceVariant,
+          }}
         >
           {startsCycle
-            ? translateKey(en.equb.setup.thisCycleHasNotStartedYetSavingTheseSettingsStartsIt)
+            ? translateKey(
+                en.equb.setup
+                  .thisCycleHasNotStartedYetSavingTheseSettingsStartsIt,
+              )
             : translateKey(
-              en.equb.setup.eachRoundDrawAWinnerEveryRoundAllAtOnceDrawTheWholeOrderOnDayOne,
-            )}
+                en.equb.setup
+                  .eachRoundDrawAWinnerEveryRoundAllAtOnceDrawTheWholeOrderOnDayOne,
+              )}
         </Text>
       }
       bottomElement={

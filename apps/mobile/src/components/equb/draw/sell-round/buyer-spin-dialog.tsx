@@ -52,7 +52,7 @@ export function BuyerSpinDialog({
   const hub: HubState = spinning
     ? { kind: "spinning" }
     : winnerIndex === null
-      ? { kind: "spin", label: "SPIN" }
+      ? { kind: "spin", label: translateKey(en.equb.spin) }
       : { kind: "round", round };
 
   return (
@@ -64,7 +64,9 @@ export function BuyerSpinDialog({
         style={{ backgroundColor: colors.surface, borderRadius: 18 }}
       >
         <Dialog.Title style={{ color: colors.onSurface, textAlign: "center" }}>
-          {buyer ? translateKey(en.equb.draw.buyerDrawn) : `Spin for round ${round}`}
+          {buyer
+            ? translateKey(en.equb.draw.buyerDrawn)
+            : `Spin for round ${round}`}
         </Dialog.Title>
         <Dialog.Content style={styles.content}>
           <SpinWheel
@@ -76,11 +78,17 @@ export function BuyerSpinDialog({
             size={260}
           />
           {buyer ? (
-            <Text disableTranslation style={[styles.buyer, { color: colors.onSurface }]}>
+            <Text
+              disableTranslation
+              style={[styles.buyer, { color: colors.onSurface }]}
+            >
               #{buyer.positionNumber} · {holders(buyer)}
             </Text>
           ) : (
-            <Text disableTranslation style={[styles.hint, { color: colors.onSurfaceVariant }]}>
+            <Text
+              disableTranslation
+              style={[styles.hint, { color: colors.onSurfaceVariant }]}
+            >
               {"Tap SPIN to pick a buyer at random."}
             </Text>
           )}
@@ -94,7 +102,12 @@ export function BuyerSpinDialog({
             tranparent
             textColor={colors.primary}
           />
-          {buyer ? <Button title={translateKey(en.equb.draw.useThisBuyer)} onPress={() => onPicked(buyer)} /> : null}
+          {buyer ? (
+            <Button
+              title={translateKey(en.equb.draw.useThisBuyer)}
+              onPress={() => onPicked(buyer)}
+            />
+          ) : null}
         </View>
       </Dialog>
     </Portal>

@@ -42,8 +42,9 @@ function WorkspaceError({
         disableTranslation
         style={[styles.body, { color: colors.onSurfaceVariant }]}
       >
-        We could not load your Edir workspace. Check your connection and try
-        again.
+        {translateKey(
+          en.edir.weCouldNotLoadYourEdirWorkspaceCheckYourConnectionAndTryAgain,
+        )}
       </Text>
       <Button
         title={translateKey(en.common.tryAgain)}
@@ -66,7 +67,9 @@ function NoOrganizationSelected() {
         disableTranslation
         style={[styles.body, { color: colors.onSurfaceVariant }]}
       >
-        {translateKey(en.edir.edirworkspacetsx.selectAnEdirOrganizationToContinue)}
+        {translateKey(
+          en.edir.edirworkspacetsx.selectAnEdirOrganizationToContinue,
+        )}
       </Text>
       <Button
         title={translateKey(en.edir.edirworkspacetsx.chooseAnOrganization)}
@@ -101,11 +104,15 @@ export function EdirWorkspaceRoute({
   const [recordMemberEventAction, setRecordMemberEventAction] = useState<
     (() => void) | undefined
   >();
-  const [recordFinancialEntryAction, setRecordFinancialEntryAction] =
-    useState<(() => void) | undefined>();
-  const registerRecordMemberEventAction = useCallback((onPress?: () => void) => {
-    setRecordMemberEventAction(() => onPress);
-  }, []);
+  const [recordFinancialEntryAction, setRecordFinancialEntryAction] = useState<
+    (() => void) | undefined
+  >();
+  const registerRecordMemberEventAction = useCallback(
+    (onPress?: () => void) => {
+      setRecordMemberEventAction(() => onPress);
+    },
+    [],
+  );
   const registerRecordFinancialEntryAction = useCallback(
     (onPress?: () => void) => {
       setRecordFinancialEntryAction(() => onPress);
@@ -147,7 +154,7 @@ export function EdirWorkspaceRoute({
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            {"Loading your Edir workspace..."}
+            {translateKey(en.edir.loadingYourEdirWorkspace)}
           </Text>
         </View>
       ) : error ? (

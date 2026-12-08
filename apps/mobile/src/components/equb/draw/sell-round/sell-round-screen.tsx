@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { StaticSelect } from "@/src/components/common/static-select";
 import { WorkspaceMessage } from "@/src/components/common/workspace-components";
 import Button from "@/src/components/ui/button";
@@ -7,11 +8,20 @@ import Toast from "@/src/utils/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { formatEtb, isPositiveMoney } from "../../setup/types";
-import { drawQueryKey, registerBuyRequest, sellRoundForIncome } from "../draw-data";
+import {
+  drawQueryKey,
+  registerBuyRequest,
+  sellRoundForIncome,
+} from "../draw-data";
 import { holders, type DrawScope, type EligiblePosition } from "../types";
 import { BuyerSpinDialog } from "./buyer-spin-dialog";
 import { RegisteredBuyers } from "./registered-buyers";
@@ -23,7 +33,10 @@ type Method = "order" | "spin" | "manual";
 
 const methods: { value: Method; label: string }[] = [
   { value: "order", label: translateKey(en.equb.draw.registrationOrder) },
-  { value: "spin", label: translateKey(en.equb.draw.spinAmongRegisteredBuyers) },
+  {
+    value: "spin",
+    label: translateKey(en.equb.draw.spinAmongRegisteredBuyers),
+  },
   { value: "manual", label: translateKey(en.equb.draw.manualPick) },
 ];
 
@@ -56,7 +69,9 @@ export function SellRoundScreen({
       ? sell.ready[0]
       : method === "spin"
         ? (pickedBuyer ?? undefined)
-        : sell.eligible.find((p) => String(p.positionNumber) === manualPosition);
+        : sell.eligible.find(
+            (p) => String(p.positionNumber) === manualPosition,
+          );
 
   async function register(position: EligiblePosition) {
     setError("");
@@ -89,7 +104,10 @@ export function SellRoundScreen({
       await queryClient.invalidateQueries({ queryKey: drawQueryKey(scope) });
       Toast.show({
         type: "success",
-        text1: `Round sold for equb income to position #${buyer.positionNumber}.`,
+        text1: i18n.t(
+          translateKey(en.equb.roundSoldForEqubIncomeToPositionValue),
+          { value0: buyer.positionNumber },
+        ),
       });
       router.back();
     } catch {
@@ -103,7 +121,9 @@ export function SellRoundScreen({
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.draw.buyersUnavailable)}
-        description={translateKey(en.equb.draw.weCouldntLoadThisRoundsBuyersGoBackAndTryAgain)}
+        description={translateKey(
+          en.equb.draw.weCouldntLoadThisRoundsBuyersGoBackAndTryAgain,
+        )}
       />
     );
   }
@@ -112,7 +132,10 @@ export function SellRoundScreen({
     <Text
       disableTranslation
       className="rounded-xl p-3 text-sm"
-      style={{ backgroundColor: colors.surfaceVariant, color: colors.onSurfaceVariant }}
+      style={{
+        backgroundColor: colors.surfaceVariant,
+        color: colors.onSurfaceVariant,
+      }}
     >
       {text}
     </Text>
@@ -159,10 +182,16 @@ export function SellRoundScreen({
           />
         ) : null}
 
-        {method !== "manual" && buyer ? info(`Buyer: #${buyer.positionNumber} · ${holders(buyer)}`) : null}
-        {method === "order" && !loading && !buyer ? info("No registered buyer has paid this round yet.") : null}
+        {method !== "manual" && buyer
+          ? info(`Buyer: #${buyer.positionNumber} · ${holders(buyer)}`)
+          : null}
+        {method === "order" && !loading && !buyer
+          ? info("No registered buyer has paid this round yet.")
+          : null}
         {method === "spin" && !loading && !buyer && sell.ready.length < 2
-          ? info("A spin needs at least two registered buyers who have paid this round.")
+          ? info(
+              "A spin needs at least two registered buyers who have paid this round.",
+            )
           : null}
 
         {price ? (
@@ -185,7 +214,10 @@ export function SellRoundScreen({
         />
 
         {error ? (
-          <Text disableTranslation style={[styles.error, { color: colors.error }]}>
+          <Text
+            disableTranslation
+            style={[styles.error, { color: colors.error }]}
+          >
             {error}
           </Text>
         ) : null}

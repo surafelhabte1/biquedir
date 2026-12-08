@@ -44,7 +44,9 @@ export function SetupScreen({
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.setup.setupUnavailable)}
-        description="You do not have permission to view this Equb's setup."
+        description={translateKey(
+          en.equb.youDoNotHavePermissionToViewThisEqubSSetup,
+        )}
       />
     );
   }
@@ -69,7 +71,10 @@ export function SetupScreen({
             color: colors.onSecondaryContainer,
           }}
         >
-          {translateKey(en.equb.setup.thisCycleHasNotStartedYetSavingTheGeneralSettingsStartsIt)}
+          {translateKey(
+            en.equb.setup
+              .thisCycleHasNotStartedYetSavingTheGeneralSettingsStartsIt,
+          )}
         </Text>
       ) : null}
       <GeneralSettingsCard
@@ -77,11 +82,16 @@ export function SetupScreen({
         onEdit={canEdit ? () => openForm("general") : undefined}
       />
       {amounts.isLoading ? (
-        <WorkspaceLoading label={translateKey(en.edir.amountsettings.loadingAmountSettings)} />
+        <WorkspaceLoading
+          label={translateKey(en.edir.amountsettings.loadingAmountSettings)}
+        />
       ) : amounts.error || !amounts.data ? (
         <WorkspaceMessage
           title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
-          description={translateKey(en.equb.setup.weCouldntLoadPenaltyAndFeeAmountsCheckYourConnectionAndTryAgain)}
+          description={translateKey(
+            en.equb.setup
+              .weCouldntLoadPenaltyAndFeeAmountsCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
               title={translateKey(en.common.tryAgain)}

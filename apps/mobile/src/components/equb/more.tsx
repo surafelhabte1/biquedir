@@ -34,7 +34,9 @@ const items: {
   },
   {
     title: translateKey(en.equb.setup2, "equb.setup2"),
-    description: translateKey(en.equb.moretsx.configureThisCyclesAmountsScheduleAndDrawStyle),
+    description: translateKey(
+      en.equb.moretsx.configureThisCyclesAmountsScheduleAndDrawStyle,
+    ),
     icon: Settings,
     path: "/equb/setup" as Href,
   },
@@ -46,25 +48,29 @@ const items: {
   },
   {
     title: translateKey(en.equb.moretsx.incomeAndExpenses),
-    description: translateKey(en.equb.moretsx.reviewThisCyclesRecordedIncomeAndExpenses),
+    description: translateKey(
+      en.equb.moretsx.reviewThisCyclesRecordedIncomeAndExpenses,
+    ),
     icon: Wallet,
     path: "/equb/income-expense",
   },
   {
     title: translateKey(en.equb.bylaws, "equb.bylaws"),
-    description: "View and manage your Equb's rules and their versions.",
+    description: translateKey(
+      en.equb.viewAndManageYourEqubSRulesAndTheirVersions,
+    ),
     icon: BookOpen,
     path: "/equb/bylaw" as Href,
   },
   {
     title: translateKey(en.audit.auditLog, "audit.auditLog"),
-    description: "Review important activity in your Equb.",
+    description: translateKey(en.equb.reviewImportantActivityInYourEqub),
     icon: ClipboardList,
     path: "/equb/audit-log" as Href,
   },
   {
     title: translateKey(en.equb.history, "equb.history"),
-    description: "Browse this Equb's past cycles.",
+    description: translateKey(en.equb.browseThisEqubSPastCycles),
     icon: History,
     path: "/equb/history" as Href,
   },

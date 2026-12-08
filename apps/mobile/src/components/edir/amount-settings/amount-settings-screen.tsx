@@ -43,20 +43,29 @@ export function AmountSettingsScreen({
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
-        description={translateKey(en.edir.amountsettings.youDoNotHavePermissionToViewThisOrganizationsAmountSettings)}
+        description={translateKey(
+          en.edir.amountsettings
+            .youDoNotHavePermissionToViewThisOrganizationsAmountSettings,
+        )}
       />
     );
   }
 
   if (amounts.isLoading || schedule.isLoading) {
-    return <WorkspaceLoading label={translateKey(en.edir.amountsettings.loadingAmountSettings)} />;
+    return (
+      <WorkspaceLoading
+        label={translateKey(en.edir.amountsettings.loadingAmountSettings)}
+      />
+    );
   }
 
   if (amounts.error || !amounts.data) {
     return (
       <WorkspaceMessage
         title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
-        description="We couldn't load Edir amount settings. Check your connection and try again."
+        description={translateKey(
+          en.edir.weCouldnTLoadEdirAmountSettingsCheckYourConnectionAndTryAgain,
+        )}
         action={
           <Button
             title={translateKey(en.common.tryAgain)}
@@ -88,7 +97,9 @@ export function AmountSettingsScreen({
       <ContributionScheduleCard
         schedule={schedule.data ?? null}
         loadError={Boolean(schedule.error)}
-        onEdit={canManage && !schedule.error ? () => openForm("schedule") : undefined}
+        onEdit={
+          canManage && !schedule.error ? () => openForm("schedule") : undefined
+        }
       />
       {amountSectionOrder.map((section) => (
         <AmountSectionCard

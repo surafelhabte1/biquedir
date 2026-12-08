@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { ChevronRight } from "lucide-react-native";
@@ -34,7 +35,14 @@ export function PeriodCard({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`Contribution collected ${formatDate(period.dueDate)}, ${paidCount} of ${total} members paid`}
+      accessibilityLabel={i18n.t(
+        translateKey(en.edir.contributionCollectedValueValueOfValueMembersPaid),
+        {
+          value0: formatDate(period.dueDate),
+          value1: paidCount,
+          value2: total,
+        },
+      )}
       onPress={onPress}
       style={[
         styles.card,
@@ -103,9 +111,7 @@ export function PeriodCard({
         </View>
       </View>
 
-      <View
-        style={[styles.track, { backgroundColor: colors.surfaceVariant }]}
-      >
+      <View style={[styles.track, { backgroundColor: colors.surfaceVariant }]}>
         <View
           style={[
             styles.fill,

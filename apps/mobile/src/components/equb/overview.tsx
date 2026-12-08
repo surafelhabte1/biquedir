@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
 import { statusColors as darkStatusColors } from "@/src/themes/dark-theme";
@@ -57,13 +58,31 @@ const stepDestinations: Record<
   EqubOverviewStepKey,
   Omit<OverviewStep, "key">
 > = {
-  setup: { label: translateKey(en.equb.setup2, "equb.setup2"), href: "/equb/setup" },
-  members: { label: translateKey(en.common.members, "common.members"), href: "/equb/members" },
-  bylaws: { label: translateKey(en.equb.bylaws, "equb.bylaws"), href: "/equb/bylaw" },
-  collection: { label: translateKey(en.common.collection, "common.collection"), tab: "collection" },
+  setup: {
+    label: translateKey(en.equb.setup2, "equb.setup2"),
+    href: "/equb/setup",
+  },
+  members: {
+    label: translateKey(en.common.members, "common.members"),
+    href: "/equb/members",
+  },
+  bylaws: {
+    label: translateKey(en.equb.bylaws, "equb.bylaws"),
+    href: "/equb/bylaw",
+  },
+  collection: {
+    label: translateKey(en.common.collection, "common.collection"),
+    tab: "collection",
+  },
   draw: { label: translateKey(en.common.draw, "common.draw"), tab: "draw" },
-  payout: { label: translateKey(en.equb.payoutSignatures, "equb.payoutSignatures"), tab: "payout" },
-  reconcile: { label: translateKey(en.equb.overviewtsx.reconcileAndClose), href: "/equb/reconcile" },
+  payout: {
+    label: translateKey(en.equb.payoutSignatures, "equb.payoutSignatures"),
+    tab: "payout",
+  },
+  reconcile: {
+    label: translateKey(en.equb.overviewtsx.reconcileAndClose),
+    href: "/equb/reconcile",
+  },
 };
 
 const ringSize = 112;
@@ -173,8 +192,10 @@ export function EqubOverview({
   if (!workspace) {
     return (
       <WorkspaceMessage
-        title="No Equb workspace yet"
-        description="An administrator can establish an Equb workspace for your organization."
+        title={translateKey(en.equb.noEqubWorkspaceYet)}
+        description={translateKey(
+          en.equb.anAdministratorCanEstablishAnEqubWorkspaceForYourOrganization,
+        )}
       />
     );
   }
@@ -182,9 +203,11 @@ export function EqubOverview({
     return (
       <View style={styles.content}>
         <SectionTitle
-          eyebrow="EQUB / OVERVIEW"
+          eyebrow={translateKey(en.equb.equbOVERVIEW)}
           title={workspace.name}
-          description={translateKey(en.equb.overviewtsx.yourSavingsGroupsOperatingOverview)}
+          description={translateKey(
+            en.equb.overviewtsx.yourSavingsGroupsOperatingOverview,
+          )}
         />
         <View
           style={[
@@ -202,7 +225,10 @@ export function EqubOverview({
             disableTranslation
             style={[styles.body, { color: colors.onSurfaceVariant }]}
           >
-            {translateKey(en.equb.overviewtsx.thereIsNoActiveOrReadyCycleAvailableForThisWorkspace)}
+            {translateKey(
+              en.equb.overviewtsx
+                .thereIsNoActiveOrReadyCycleAvailableForThisWorkspace,
+            )}
           </Text>
         </View>
       </View>
@@ -225,37 +251,50 @@ export function EqubOverview({
     {
       label: translateKey(en.edir.contributions.collected2),
       value: formatMoney(contributions.collectedAmount, undefined),
-      hint: `${Math.round(collectionRate)}% of expected contributions`,
+      hint: i18n.t(translateKey(en.equb.valueOfExpectedContributions), {
+        value0: Math.round(collectionRate),
+      }),
       icon: Wallet,
     },
     {
       label: translateKey(en.common.members, "common.members"),
       value: participants.people.toLocaleString(),
-      hint: `${participants.positions.toLocaleString()} active positions`,
+      hint: i18n.t(translateKey(en.equb.valueActivePositions), {
+        value0: participants.positions.toLocaleString(),
+      }),
       icon: UsersRound,
     },
     {
       label: translateKey(en.equb.overviewtsx.outstandingContributions),
       value: formatMoney(contributions.outstandingAmount, undefined),
-      hint: `${contributions.missedCount.toLocaleString()} overdue`,
+      hint: i18n.t(translateKey(en.equb.valueOverdue), {
+        value0: contributions.missedCount.toLocaleString(),
+      }),
       icon: FileText,
     },
     {
       label: translateKey(en.equb.overviewtsx.paidOut),
       value: formatMoney(payouts.fulfilledAmount, undefined),
-      hint: `${payouts.fulfilledCount.toLocaleString()} fulfilled · ${unfulfilledPayouts.toLocaleString()} remaining`,
+      hint: i18n.t(translateKey(en.equb.valueFulfilledValueRemaining), {
+        value0: payouts.fulfilledCount.toLocaleString(),
+        value1: unfulfilledPayouts.toLocaleString(),
+      }),
       icon: HandCoins,
     },
     {
       label: translateKey(en.equb.overviewtsx.totalIncome),
       value: formatMoney(income.amount, undefined),
-      hint: `${income.count.toLocaleString()} recorded`,
+      hint: i18n.t(translateKey(en.equb.valueRecorded), {
+        value0: income.count.toLocaleString(),
+      }),
       icon: Wallet,
     },
     {
       label: translateKey(en.equb.overviewtsx.totalExpense),
       value: formatMoney(expenses.amount, undefined),
-      hint: `${expenses.count.toLocaleString()} recorded`,
+      hint: i18n.t(translateKey(en.equb.valueRecorded), {
+        value0: expenses.count.toLocaleString(),
+      }),
       icon: FileText,
     },
     {
@@ -435,11 +474,13 @@ export function EqubOverview({
                     { color: colors.onSurface },
                   ]}
                 >
-                  {`${segment.count.toLocaleString()}${
-                    overview.roundProgress.total > 0
-                      ? ` · ${Math.round((segment.count / overview.roundProgress.total) * 100)}%`
-                      : ""
-                  }`}
+                  {i18n.t(translateKey(en.equb.valueValue3), {
+                    value0: segment.count.toLocaleString(),
+                    value1:
+                      overview.roundProgress.total > 0
+                        ? ` · ${Math.round((segment.count / overview.roundProgress.total) * 100)}%`
+                        : "",
+                  })}
                 </Text>
               </View>
             ))}
@@ -492,7 +533,9 @@ export function EqubOverview({
                   overviewStyles.stepBadge,
                   {
                     backgroundColor:
-                      index === 0 ? colors.primaryContainer : colors.surfaceVariant,
+                      index === 0
+                        ? colors.primaryContainer
+                        : colors.surfaceVariant,
                   },
                 ]}
               >
@@ -508,10 +551,9 @@ export function EqubOverview({
                     },
                   ]}
                 >
-                  {index === 0 ? translateKey(
-                    en.onboarding.next,
-                    "onboarding.next",
-                  ) : "Upcoming"}
+                  {index === 0
+                    ? translateKey(en.onboarding.next, "onboarding.next")
+                    : "Upcoming"}
                 </Text>
               </View>
               <ChevronRight size={16} color={colors.onSurfaceVariant} />
@@ -529,7 +571,10 @@ export function EqubOverview({
           </Text>
         )}
         {reconciliationSummary ? (
-          <InfoRow label={translateKey(en.equb.overviewtsx.latestReconciliation)} value={reconciliationSummary} />
+          <InfoRow
+            label={translateKey(en.equb.overviewtsx.latestReconciliation)}
+            value={reconciliationSummary}
+          />
         ) : null}
       </View>
     </ScrollView>

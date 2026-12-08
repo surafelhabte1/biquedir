@@ -12,7 +12,10 @@ import { scale } from "react-native-size-matters";
 import { z } from "zod";
 import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { createObligation, type ContributionScope } from "./contribution-data";
-import { MemberSelectField, type SelectableMember } from "./member-select-field";
+import {
+  MemberSelectField,
+  type SelectableMember,
+} from "./member-select-field";
 import {
   formatDate,
   formatEtb,
@@ -25,7 +28,12 @@ import { translateKey } from "@/i18n/translationUtil";
 type PenaltyValues = { membershipIds: string[] };
 
 const schema = z.object({
-  membershipIds: z.array(z.string()).min(1, translateKey(en.edir.contributions.selectAtLeastOneMemberToPenalize)),
+  membershipIds: z
+    .array(z.string())
+    .min(
+      1,
+      translateKey(en.edir.contributions.selectAtLeastOneMemberToPenalize),
+    ),
 });
 
 // Assigns the configured late-contribution penalty to overdue unpaid members
@@ -73,7 +81,9 @@ export function PenalizeMembersForm({
       dueDate: period.dueDate,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Review the penalty details.");
+      setError(
+        parsed.error.issues[0]?.message ?? "Review the penalty details.",
+      );
       return;
     }
     setSaving(true);
@@ -82,7 +92,10 @@ export function PenalizeMembersForm({
       const count = values.membershipIds.length;
       Toast.show({
         type: "success",
-        text1: `Penalty assigned to ${count} member${count === 1 ? "" : "s"}.`,
+        text1: i18n.t(translateKey(en.edir.penaltyAssignedToValueMemberValue), {
+          value0: count,
+          value1: count === 1 ? "" : "s",
+        }),
       });
       await onDone();
     } catch {
@@ -115,17 +128,25 @@ export function PenalizeMembersForm({
         >
           <Text
             disableTranslation
-            style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold", fontSize: scale(13) }}
+            style={{
+              color: colors.onSurface,
+              fontFamily: "PlusJakartaSansSemiBold",
+              fontSize: scale(13),
+            }}
           >
-            {translateKey(en.edir.contributions.lateContributionPenalty)} {formatEtb(penaltyAmount)}
+            {translateKey(en.edir.contributions.lateContributionPenalty)}{" "}
+            {formatEtb(penaltyAmount)}
           </Text>
-          <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}>
-            {translateKey(
-              en.edir.contributions.contributionDue,
-            )} {formatDate(period.dueDate)}
+          <Text
+            disableTranslation
+            style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
+          >
+            {translateKey(en.edir.contributions.contributionDue)}{" "}
+            {formatDate(period.dueDate)}
             {i18n.t(
               translateKey(
-                en.edir.contributions.onlyMembersWhoseContributionIsStillUnpaidAfterTheCollectionTimeAreListed,
+                en.edir.contributions
+                  .onlyMembersWhoseContributionIsStillUnpaidAfterTheCollectionTimeAreListed,
               ),
             )}
           </Text>

@@ -28,13 +28,23 @@ export default function EdirAmountSettingsFormRoute() {
   if (isLoading || !tenantId || !workspaceId) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <Header title={translateKey(en.edir.contributions.amountSettings, "edir.contributions.amountSettings")} showBackIcon />
+        <Header
+          title={translateKey(
+            en.edir.contributions.amountSettings,
+            "edir.contributions.amountSettings",
+          )}
+          showBackIcon
+        />
         {isLoading ? (
-          <WorkspaceLoading label="Loading your Edir workspace..." />
+          <WorkspaceLoading
+            label={translateKey(en.edir.loadingYourEdirWorkspace)}
+          />
         ) : (
           <WorkspaceMessage
             title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
-            description="Select an Edir organization to manage its amount settings."
+            description={translateKey(
+              en.edir.selectAnEdirOrganizationToManageItsAmountSettings,
+            )}
           />
         )}
       </View>

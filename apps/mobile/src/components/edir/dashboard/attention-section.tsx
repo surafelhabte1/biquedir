@@ -18,7 +18,12 @@ const openContributionTab = (tab: "contributions" | "penalty-fees") =>
 // screens that act on them.
 export function AttentionSection({ dashboard }: { dashboard: EdirDashboard }) {
   return (
-    <View accessibilityLabel={i18n.t(translateKey(en.edir.dashboard.needsAttention))} style={{ gap: 12 }}>
+    <View
+      accessibilityLabel={i18n.t(
+        translateKey(en.edir.dashboard.needsAttention),
+      )}
+      style={{ gap: 12 }}
+    >
       <AttentionCard
         label={translateKey(en.edir.dashboard.paymentsAwaitingReview)}
         count={dashboard.pendingPaymentReviews}
@@ -60,7 +65,7 @@ export function AttentionSection({ dashboard }: { dashboard: EdirDashboard }) {
         }))}
       />
       <AttentionCard
-        label="Unpaid Penalty Fees"
+        label={translateKey(en.edir.unpaidPenaltyFees)}
         count={dashboard.openObligations}
         tone="amber"
         onViewAll={() => openContributionTab("penalty-fees")}

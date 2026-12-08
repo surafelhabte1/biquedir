@@ -86,7 +86,7 @@ function SubArticleEditor({
           />
         </View>
         <IconButton
-          accessibilityLabel={`${translateKey(en.bylaws.removeSubArticle)} ${sub.number}`}
+          accessibilityLabel={`${i18n.t(translateKey(en.bylaws.removeSubArticle))} ${sub.number}`}
           icon={({ size }) => <Trash2 size={size} color={colors.error} />}
           size={18}
           onPress={onRemove}
@@ -117,7 +117,7 @@ function SubArticleEditor({
             />
           </View>
           <IconButton
-            accessibilityLabel={`${translateKey(en.bylaws.removePoint)} ${point.letter}`}
+            accessibilityLabel={`${i18n.t(translateKey(en.bylaws.removePoint))} ${point.letter}`}
             icon={({ size }) => (
               <X size={size} color={colors.onSurfaceVariant} />
             )}
@@ -135,7 +135,7 @@ function SubArticleEditor({
       ))}
 
       <AddButton
-        label={`${translateKey(en.bylaws.addPoint)} (${amLetter(sub.points.length)})`}
+        label={`${i18n.t(translateKey(en.bylaws.addPoint))} (${amLetter(sub.points.length)})`}
         onPress={() =>
           onChange({
             ...sub,
@@ -169,8 +169,7 @@ export function SubArticlesField({
         disableTranslation
         style={[styles.sectionTitle, { color: colors.onSurface }]}
       >
-        {"Sub-articles ("}
-        {value.length})
+        {`${i18n.t(translateKey(en.bylaws.subArticles))} (${value.length})`}
       </Text>
       {value.map((sub) => (
         <SubArticleEditor
@@ -190,7 +189,10 @@ export function SubArticlesField({
         />
       ))}
       <AddButton
-        label={`Add sub-article (${articleNumber}.${value.length + 1})`}
+        label={i18n.t(translateKey(en.bylaws.addSubArticleValueValue), {
+          value0: articleNumber,
+          value1: value.length + 1,
+        })}
         onPress={() =>
           update([...value, newDraftSub(articleNumber, value.length)])
         }
@@ -232,7 +234,7 @@ export function ArticlesField({
               disableTranslation
               style={[styles.articleNumber, { color: colors.primary }]}
             >
-              አንቀጽ {article.number}
+              {translateKey(en.bylaws.article)} {article.number}
             </Text>
             {value.length > 1 ? (
               <Button

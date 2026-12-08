@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
 import {
   FormWrapper,
@@ -99,15 +100,48 @@ export function FinancialEntryForm({
   const categories =
     direction === "INCOME"
       ? [
-          { value: "DONATION", label: translateKey(en.edir.amountsettings.donation, "edir.amountsettings.donation") },
-          { value: "GRANT", label: translateKey(en.edir.financialregister.grant, "edir.financialregister.grant") },
-          { value: "OTHER_INCOME", label: translateKey(en.edir.financialregister.otherIncome) },
+          {
+            value: "DONATION",
+            label: translateKey(
+              en.edir.amountsettings.donation,
+              "edir.amountsettings.donation",
+            ),
+          },
+          {
+            value: "GRANT",
+            label: translateKey(
+              en.edir.financialregister.grant,
+              "edir.financialregister.grant",
+            ),
+          },
+          {
+            value: "OTHER_INCOME",
+            label: translateKey(en.edir.financialregister.otherIncome),
+          },
         ]
       : [
-          { value: "BENEFIT_SUPPORT", label: translateKey(en.audit.recordTypes.memberSupport) },
-          { value: "MEETING", label: translateKey(en.edir.financialregister.meeting, "edir.financialregister.meeting") },
-          { value: "OPERATIONS", label: translateKey(en.edir.financialregister.operations, "edir.financialregister.operations") },
-          { value: "OTHER_EXPENSE", label: translateKey(en.edir.financialregister.otherExpense) },
+          {
+            value: "BENEFIT_SUPPORT",
+            label: translateKey(en.audit.recordTypes.memberSupport),
+          },
+          {
+            value: "MEETING",
+            label: translateKey(
+              en.edir.financialregister.meeting,
+              "edir.financialregister.meeting",
+            ),
+          },
+          {
+            value: "OPERATIONS",
+            label: translateKey(
+              en.edir.financialregister.operations,
+              "edir.financialregister.operations",
+            ),
+          },
+          {
+            value: "OTHER_EXPENSE",
+            label: translateKey(en.edir.financialregister.otherExpense),
+          },
         ];
   const fields: FieldConfig<EntryFormValues>[] = [
     {
@@ -123,7 +157,7 @@ export function FinancialEntryForm({
       name: "amount",
       element: TextInput,
       props: {
-        label: "Amount (ETB)",
+        label: translateKey(en.edir.amountETB),
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -166,7 +200,9 @@ export function FinancialEntryForm({
       name: "reference",
       element: TextInput,
       props: {
-        label: translateKey(en.edir.financialregister.transactionReferenceOptional),
+        label: translateKey(
+          en.edir.financialregister.transactionReferenceOptional,
+        ),
         mode: textInputMode.OUTLINE,
         maxLength: 200,
       },
@@ -215,7 +251,9 @@ export function FinancialEntryForm({
   return (
     <View className="flex-1 px-1 pb-4">
       <FormWrapper<EntryFormValues>
-        headerTitle={`Record ${direction === "INCOME" ? "income" : "expense"}`}
+        headerTitle={i18n.t(translateKey(en.edir.recordValue), {
+          value0: direction === "INCOME" ? "income" : "expense",
+        })}
         headerShown={false}
         defaultValues={{
           direction,

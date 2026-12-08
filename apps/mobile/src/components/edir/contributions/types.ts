@@ -84,7 +84,11 @@ export type ContributionsPage = {
   generatedCount?: number;
 };
 
-export type CustomObligationAmount = { id: string; name: string; amount: string };
+export type CustomObligationAmount = {
+  id: string;
+  name: string;
+  amount: string;
+};
 
 export type PaymentStatus = "PENDING" | "PAID" | "PARTIAL" | "UNPAID";
 
@@ -99,9 +103,24 @@ export type ContributionPeriod = {
 };
 
 export const paymentStatusOptions: { value: PaymentStatus; label: string }[] = [
-  { value: "PENDING", label: translateKey(en.edir.contributions.pending, "edir.contributions.pending") },
-  { value: "UNPAID", label: translateKey(en.edir.contributions.unpaid, "edir.contributions.unpaid") },
-  { value: "PARTIAL", label: translateKey(en.edir.contributions.partiallyPaid) },
+  {
+    value: "PENDING",
+    label: translateKey(
+      en.edir.contributions.pending,
+      "edir.contributions.pending",
+    ),
+  },
+  {
+    value: "UNPAID",
+    label: translateKey(
+      en.edir.contributions.unpaid,
+      "edir.contributions.unpaid",
+    ),
+  },
+  {
+    value: "PARTIAL",
+    label: translateKey(en.edir.contributions.partiallyPaid),
+  },
   { value: "PAID", label: translateKey(en.edir.contributions.paid3) },
 ];
 
@@ -112,9 +131,18 @@ export const paymentStatusLabel = (status: PaymentStatus) =>
   );
 
 export const paymentMethodOptions = [
-  { value: "CASH", label: translateKey(en.edir.contributions.cash, "edir.contributions.cash") },
-  { value: "MOBILE_TRANSFER", label: translateKey(en.edir.contributions.mobileTransfer) },
-  { value: "BRANCH_TRANSFER", label: translateKey(en.edir.contributions.branchTransfer) },
+  {
+    value: "CASH",
+    label: translateKey(en.edir.contributions.cash, "edir.contributions.cash"),
+  },
+  {
+    value: "MOBILE_TRANSFER",
+    label: translateKey(en.edir.contributions.mobileTransfer),
+  },
+  {
+    value: "BRANCH_TRANSFER",
+    label: translateKey(en.edir.contributions.branchTransfer),
+  },
 ] as const;
 
 export type PaymentMethod = (typeof paymentMethodOptions)[number]["value"];
@@ -132,9 +160,7 @@ const methodLabels: Record<string, string> = {
 
 export const paymentMethodLabel = (method: string) => {
   const label = methodLabels[method];
-  return label
-    ? i18n.t(label)
-    : method.replaceAll("_", " ").toLowerCase();
+  return label ? i18n.t(label) : method.replaceAll("_", " ").toLowerCase();
 };
 
 /** Only a transfer carries a transaction id and supporting evidence. */
@@ -184,7 +210,9 @@ export function formatEtb(value: string | number) {
 
 export function formatDate(value?: string | null) {
   if (!value) return "-";
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
+  const date = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value,
+  );
   return Number.isNaN(date.getTime())
     ? value
     : new Intl.DateTimeFormat("en-ET", { dateStyle: "medium" }).format(date);
@@ -221,7 +249,10 @@ export function pendingRequestsByObligation(requests: PaymentRequest[] = []) {
   const map = new Map<string, PaymentRequest[]>();
   for (const request of requests) {
     if (request.status !== "PENDING") continue;
-    map.set(request.obligationId, [...(map.get(request.obligationId) ?? []), request]);
+    map.set(request.obligationId, [
+      ...(map.get(request.obligationId) ?? []),
+      request,
+    ]);
   }
   return map;
 }
@@ -326,7 +357,7 @@ export function localTime(date = new Date()) {
 
 export const obligationTypeLabels: Record<string, string> = {
   REGULAR_CONTRIBUTION: translateKey(en.edir.contributions.regularContribution),
-  PENALTY: "Penalty Fee",
+  PENALTY: translateKey(en.edir.penaltyFee),
   ACCIDENT: translateKey(en.edir.amountsettings.accidentRelated),
   DONATION: translateKey(en.edir.amountsettings.donation),
   EVENT: translateKey(en.edir.amountsettings.event),
@@ -334,9 +365,18 @@ export const obligationTypeLabels: Record<string, string> = {
 };
 
 export const penaltyFeeTypeOptions = [
-  { value: "PENALTY", label: "Penalty Fee" },
-  { value: "ACCIDENT", label: translateKey(en.edir.contributions.accidentRelatedCost) },
-  { value: "DONATION", label: translateKey(en.edir.amountsettings.donation, "edir.amountsettings.donation") },
+  { value: "PENALTY", label: translateKey(en.edir.penaltyFee) },
+  {
+    value: "ACCIDENT",
+    label: translateKey(en.edir.contributions.accidentRelatedCost),
+  },
+  {
+    value: "DONATION",
+    label: translateKey(
+      en.edir.amountsettings.donation,
+      "edir.amountsettings.donation",
+    ),
+  },
   { value: "EVENT", label: translateKey(en.edir.amountsettings.event) },
   { value: "OTHER", label: translateKey(en.edir.contributions.otherFee) },
 ] as const;

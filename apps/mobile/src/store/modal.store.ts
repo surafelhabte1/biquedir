@@ -18,7 +18,7 @@ export const defaultConfirmationModalProps: ConfirmationModalPropsType = {
   title: translateKey(en.common.confirmation),
   content: "Are you sure want to delete this item ?",
   okButtonText: translateKey(en.common.yesDelete),
-  cancelButtonText: "No, leave it that.",
+  cancelButtonText: translateKey(en.common.noLeaveItThat),
   show: false,
   onOk: () => {},
   onCancel: () => {},

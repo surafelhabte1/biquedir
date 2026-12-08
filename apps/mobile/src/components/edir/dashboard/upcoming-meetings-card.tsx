@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { router, type Href } from "expo-router";
@@ -11,12 +12,18 @@ import { meetingDate, typeLabel } from "./format";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
-export function UpcomingMeetingsCard({ meetings }: { meetings: EdirDashboard["upcomingMeetings"] }) {
+export function UpcomingMeetingsCard({
+  meetings,
+}: {
+  meetings: EdirDashboard["upcomingMeetings"];
+}) {
   const { colors } = useTheme();
   return (
     <DashboardCard
       title={translateKey(en.edir.dashboard.upcomingMeetings)}
-      description={translateKey(en.edir.dashboard.theNextScheduledMeetingsForThisEdir)}
+      description={translateKey(
+        en.edir.dashboard.theNextScheduledMeetingsForThisEdir,
+      )}
       linkLabel={translateKey(en.edir.dashboard.viewSchedule)}
       onLinkPress={() => router.push("/edir/meetings" as Href)}
     >
@@ -25,7 +32,10 @@ export function UpcomingMeetingsCard({ meetings }: { meetings: EdirDashboard["up
           <TouchableOpacity
             key={meeting.meetingId}
             accessibilityRole="button"
-            accessibilityLabel={`${meeting.title}, ${meetingDate(meeting.scheduledAt)}`}
+            accessibilityLabel={i18n.t(translateKey(en.edir.valueValue), {
+              value0: meeting.title,
+              value1: meetingDate(meeting.scheduledAt),
+            })}
             onPress={() =>
               router.push({
                 pathname: "/edir/meeting/[meetingId]",
@@ -34,29 +44,59 @@ export function UpcomingMeetingsCard({ meetings }: { meetings: EdirDashboard["up
             }
             style={[styles.row, { borderColor: colors.outlineVariant }]}
           >
-            <View style={[styles.icon, { backgroundColor: colors.secondaryContainer }]}>
+            <View
+              style={[
+                styles.icon,
+                { backgroundColor: colors.secondaryContainer },
+              ]}
+            >
               <CalendarDays size={16} color={colors.primary} />
             </View>
             <View style={styles.copy}>
-              <Text disableTranslation numberOfLines={1} style={[styles.title, { color: colors.onSurface }]}>
+              <Text
+                disableTranslation
+                numberOfLines={1}
+                style={[styles.title, { color: colors.onSurface }]}
+              >
                 {meeting.title}
               </Text>
-              <Text disableTranslation style={[styles.detail, { color: colors.onSurfaceVariant }]}>
-                {typeLabel(meeting.meetingType)} · {meetingDate(meeting.scheduledAt)}
+              <Text
+                disableTranslation
+                style={[styles.detail, { color: colors.onSurfaceVariant }]}
+              >
+                {typeLabel(meeting.meetingType)} ·{" "}
+                {meetingDate(meeting.scheduledAt)}
               </Text>
             </View>
           </TouchableOpacity>
         ))
       ) : (
-        <DashboardEmpty title={translateKey(en.edir.dashboard.noUpcomingMeetings)} message={translateKey(en.edir.dashboard.scheduledMeetingsWillAppearHere)} />
+        <DashboardEmpty
+          title={translateKey(en.edir.dashboard.noUpcomingMeetings)}
+          message={translateKey(
+            en.edir.dashboard.scheduledMeetingsWillAppearHere,
+          )}
+        />
       )}
     </DashboardCard>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
-  icon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+  },
+  icon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   copy: { flex: 1, gap: 2 },
   title: { fontSize: scale(12), fontFamily: "PlusJakartaSansSemiBold" },
   detail: { fontSize: scale(11) },

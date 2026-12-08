@@ -24,7 +24,9 @@ export function DrawTab({
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.draw.drawUnavailable)}
-        description="You do not have permission to view this Equb's draw."
+        description={translateKey(
+          en.equb.youDoNotHavePermissionToViewThisEqubSDraw,
+        )}
       />
     );
   }
@@ -32,7 +34,9 @@ export function DrawTab({
     return (
       <WorkspaceMessage
         title={translateKey(en.equb.overviewtsx.noCurrentCycle)}
-        description={translateKey(en.equb.draw.theDrawWillAppearHereWhenAnActiveCycleIsAvailable)}
+        description={translateKey(
+          en.equb.draw.theDrawWillAppearHereWhenAnActiveCycleIsAvailable,
+        )}
       />
     );
   }
@@ -40,7 +44,9 @@ export function DrawTab({
     <DrawScreen
       key={cycle.equbCycleId}
       scope={{ tenantId, workspaceId, cycleId: cycle.equbCycleId }}
-      drawMode={cycle.snapshot.rules.drawMode === "UPFRONT" ? "UPFRONT" : "PER_ROUND"}
+      drawMode={
+        cycle.snapshot.rules.drawMode === "UPFRONT" ? "UPFRONT" : "PER_ROUND"
+      }
       // A finished cycle is read-only, as on the web.
       canManage={actions.activateCycles && !isFinishedCycle(cycle)}
       onGoToPayout={onGoToPayout}

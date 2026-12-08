@@ -29,7 +29,7 @@ export default function Platform() {
           disableTranslation
           style={[styles.eyebrow, { color: colors.primary }]}
         >
-          {"PLATFORM ADMINISTRATION"}
+          {translateKey(en.app.platformADMINISTRATION)}
         </Text>
         <Text
           disableTranslation
@@ -41,7 +41,9 @@ export default function Platform() {
           disableTranslation
           style={[styles.description, { color: colors.onSurfaceVariant }]}
         >
-          {translateKey(en.app.administrativeToolsAreNotYetAvailableInThisInterface)}
+          {translateKey(
+            en.app.administrativeToolsAreNotYetAvailableInThisInterface,
+          )}
         </Text>
         <Button
           title={translateKey(en.app.returnToYourAvailableDestinations)}

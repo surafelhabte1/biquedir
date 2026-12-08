@@ -19,7 +19,10 @@ function Shell({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title={translateKey(en.equb.setup2, "equb.setup2")} showBackIcon />
+      <Header
+        title={translateKey(en.equb.setup2, "equb.setup2")}
+        showBackIcon
+      />
       {children}
     </View>
   );
@@ -54,7 +57,10 @@ export function SetupFormScreen({
       <Shell>
         <WorkspaceMessage
           title={translateKey(en.common.notAllowed)}
-          description="You do not have permission to change this Equb's setup, or its cycle is finished."
+          description={translateKey(
+            en.equb
+              .youDoNotHavePermissionToChangeThisEqubSSetupOrItsCycleIsFinished,
+          )}
         />
       </Shell>
     );
@@ -63,7 +69,12 @@ export function SetupFormScreen({
   if (!valid) {
     return (
       <Shell>
-        <WorkspaceMessage title={translateKey(en.edir.amountsettings.unknownSetting)} description={translateKey(en.equb.setup.thisSetupSectionCouldNotBeFound)} />
+        <WorkspaceMessage
+          title={translateKey(en.edir.amountsettings.unknownSetting)}
+          description={translateKey(
+            en.equb.setup.thisSetupSectionCouldNotBeFound,
+          )}
+        />
       </Shell>
     );
   }
@@ -85,7 +96,9 @@ export function SetupFormScreen({
   if (amounts.isLoading) {
     return (
       <Shell>
-        <WorkspaceLoading label={translateKey(en.edir.amountsettings.loadingAmountSettings)} />
+        <WorkspaceLoading
+          label={translateKey(en.edir.amountsettings.loadingAmountSettings)}
+        />
       </Shell>
     );
   }
@@ -94,7 +107,10 @@ export function SetupFormScreen({
       <Shell>
         <WorkspaceMessage
           title={translateKey(en.edir.amountsettings.amountSettingsUnavailable)}
-          description={translateKey(en.edir.amountsettings.weCouldntLoadTheCurrentValuesGoBackAndTryAgain)}
+          description={translateKey(
+            en.edir.amountsettings
+              .weCouldntLoadTheCurrentValuesGoBackAndTryAgain,
+          )}
         />
       </Shell>
     );

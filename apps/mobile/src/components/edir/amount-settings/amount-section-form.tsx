@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import {
   FormWrapper,
@@ -208,7 +209,9 @@ export function AmountSectionForm({
       await saveAmountSection(scope, parsed.data);
       Toast.show({
         type: "success",
-        text1: `${definition.title} amounts saved.`,
+        text1: i18n.t(translateKey(en.edir.valueAmountsSaved), {
+          value0: definition.title,
+        }),
       });
       await onDone();
     } catch {

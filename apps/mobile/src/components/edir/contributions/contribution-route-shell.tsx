@@ -36,38 +36,60 @@ export function ContributionRouteShell({
 }) {
   const { colors } = useTheme();
   const workspace = useEdirWorkspaceContext();
-  const scope = { tenantId: workspace.tenantId, workspaceId: workspace.workspaceId };
+  const scope = {
+    tenantId: workspace.tenantId,
+    workspaceId: workspace.workspaceId,
+  };
   const canRead = workspace.actions?.readContributions === true;
   const contributions = useContributions(scope, canRead);
 
   const loading =
     workspace.query.isLoading || (canRead && contributions.isLoading);
   const ready = Boolean(
-    !loading && workspace.actions && scope.workspaceId && canRead && contributions.data,
+    !loading &&
+    workspace.actions &&
+    scope.workspaceId &&
+    canRead &&
+    contributions.data,
   );
 
   let content: ReactNode;
   if (loading) {
-    content = <WorkspaceLoading label={translateKey(en.edir.contributions.loadingContributions)} />;
-  } else if (workspace.query.error || !scope.workspaceId || !workspace.actions) {
+    content = (
+      <WorkspaceLoading
+        label={translateKey(en.edir.contributions.loadingContributions)}
+      />
+    );
+  } else if (
+    workspace.query.error ||
+    !scope.workspaceId ||
+    !workspace.actions
+  ) {
     content = (
       <WorkspaceMessage
         title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
-        description="Select an Edir organization to view its contributions."
+        description={translateKey(
+          en.edir.selectAnEdirOrganizationToViewItsContributions,
+        )}
       />
     );
   } else if (!canRead) {
     content = (
       <WorkspaceMessage
         title={translateKey(en.edir.contributions.contributionsUnavailable)}
-        description={translateKey(en.edir.contributions.youDoNotHavePermissionToViewContributions)}
+        description={translateKey(
+          en.edir.contributions.youDoNotHavePermissionToViewContributions,
+        )}
       />
     );
   } else if (contributions.error || !contributions.data) {
     content = (
       <WorkspaceMessage
         title={translateKey(en.edir.contributions.contributionsUnavailable)}
-        description={translateKey(en.edir.contributions.weCouldntLoadTheContributionRegisterCheckYourConnectionAndTryAgain)}
+        description={translateKey(
+          en.edir.contributions
+            .weCouldntLoadTheContributionRegisterCheckYourConnectionAndTryAgain,
+        )}
         action={
           <Button
             title={translateKey(en.common.tryAgain)}

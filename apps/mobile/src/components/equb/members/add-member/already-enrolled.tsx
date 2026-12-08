@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as Header } from "@/src/components/common/header";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { View } from "react-native";
@@ -18,10 +19,22 @@ export function AlreadyEnrolled({
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Header title={translateKey(en.equb.members.alreadyInThisCycle)} showBackIcon />
+      <Header
+        title={translateKey(en.equb.members.alreadyInThisCycle)}
+        showBackIcon
+      />
       <WorkspaceMessage
         title={translateKey(en.equb.members.alreadyInThisCycle)}
-        description={`${resolvedName(resolution)} already holds ${resolution.enrolledLabel ?? "a position"} in this cycle. To change how much they save, edit their saving instead.`}
+        description={i18n.t(
+          translateKey(
+            en.equb
+              .valueAlreadyHoldsValueInThisCycleToChangeHowMuchTheySaveEditTheirSavingInstead,
+          ),
+          {
+            value0: resolvedName(resolution),
+            value1: resolution.enrolledLabel ?? "a position",
+          },
+        )}
         action={
           <Button
             title={translateKey(en.equb.members.useAnotherNumber)}
