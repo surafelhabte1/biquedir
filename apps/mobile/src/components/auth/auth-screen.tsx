@@ -25,7 +25,7 @@ export function AuthScreen({
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View style={{ position: "absolute", top: 12, right: 16, zIndex: 1 }}>
         <LanguageSwitcher />
