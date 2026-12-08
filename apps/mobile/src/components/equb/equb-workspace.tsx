@@ -4,6 +4,7 @@ import Button, { buttonMode } from "@/src/components/ui/button";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
+import { useTranslation } from "react-i18next";
 import {
   CalendarDays,
   HandCoins,
@@ -25,11 +26,10 @@ import { EqubOverview } from "./overview";
 import { More } from "./more";
 import { PayoutsScreen } from "./payouts/payouts-screen";
 import { isFinishedCycle } from "./setup/types";
-import {
-  actionsForCycleContext,
-  loadEqubWorkspace,
-} from "./workspace-data";
+import { actionsForCycleContext, loadEqubWorkspace } from "./workspace-data";
 import { LoadingWorkspace, styles, WorkspaceMessage } from "./workspace-shared";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type EqubTab = {
   key: string;
@@ -40,6 +40,7 @@ type EqubTab = {
 
 function EqubWorkspace() {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const tenant = useTenantStore((state) => state.tenant);
   const historicalCycle = useTenantStore((state) => state.historicalCycle);
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -69,7 +70,9 @@ function EqubWorkspace() {
       queryFn: () => {
         if (!tenantId) {
           throw new Error(
-            "Select an Equb organization before loading its workspace.",
+            translateKey(
+              en.equb.selectAnEqubOrganizationBeforeLoadingItsWorkspace,
+            ),
           );
         }
         return loadEqubWorkspace(tenantId, cycleContext);
@@ -96,32 +99,32 @@ function EqubWorkspace() {
   const routes: EqubTab[] = [
     {
       key: "overview",
-      title: "Overview",
+      title: t(translateKey(en.tabs.overview)),
       focusedIcon: () => <LayoutGridCircles color={colors.primary} />,
       unfocusedIcon: () => <LayoutGridCircles color={colors.primary} />,
     },
     {
       key: "collection",
-      title: "Collection",
+      title: t(translateKey(en.common.collection, "common.collection")),
       focusedIcon: () => <CalendarDays color={colors.primary} />,
       unfocusedIcon: () => <CalendarDays color={colors.primary} />,
     },
     {
       key: "draw",
-      title: "Draw",
+      title: t(translateKey(en.common.draw, "common.draw")),
       // Drawn by RaisedTabButton over the bar, so it can rise above it.
       focusedIcon: () => <RaisedTabPlaceholder />,
       unfocusedIcon: () => <RaisedTabPlaceholder />,
     },
     {
       key: "payout",
-      title: "Payout",
+      title: t(translateKey(en.equb.payout.payout, "equb.payout.payout")),
       focusedIcon: () => <HandCoins color={colors.primary} />,
       unfocusedIcon: () => <HandCoins color={colors.primary} />,
     },
     {
       key: "more",
-      title: "More",
+      title: t(translateKey(en.tabs.more)),
       focusedIcon: () => <Landmark color={colors.primary} />,
       unfocusedIcon: () => <Landmark color={colors.primary} />,
     },
@@ -135,24 +138,26 @@ function EqubWorkspace() {
     ? []
     : [
         ...getWorkspaceHeaderActions({
-      selectedTab,
-      color: colors.onPrimary,
-    }),
-    ...(selectedTab === "collection" && collectionAddRoundAction
-      ? [
-          {
-            icon: collectionAddRoundAction.loading ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : (
-              <PlusCircle size={25} color={colors.onPrimary} />
-            ),
-            onPress: collectionAddRoundAction.onPress,
-            animated: false,
-            disabled: collectionAddRoundAction.disabled,
-            accessibilityLabel: "Add round",
-          },
-        ]
-      : []),
+          selectedTab,
+          color: colors.onPrimary,
+        }),
+        ...(selectedTab === "collection" && collectionAddRoundAction
+          ? [
+              {
+                icon: collectionAddRoundAction.loading ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <PlusCircle size={25} color={colors.onPrimary} />
+                ),
+                onPress: collectionAddRoundAction.onPress,
+                animated: false,
+                disabled: collectionAddRoundAction.disabled,
+                accessibilityLabel: translateKey(
+                  en.equb.equbworkspacetsx.addRound,
+                ),
+              },
+            ]
+          : []),
       ];
 
   return (
@@ -166,11 +171,14 @@ function EqubWorkspace() {
         <LoadingWorkspace />
       ) : error ? (
         <WorkspaceMessage
-          title="Workspace unavailable"
-          description="We could not load your Equb workspace. Check your connection and try again."
+          title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
+          description={translateKey(
+            en.equb
+              .weCouldNotLoadYourEqubWorkspaceCheckYourConnectionAndTryAgain,
+          )}
           action={
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void refetch()}
               loading={isFetching}
               mode={buttonMode.OUTLINE}
@@ -183,11 +191,13 @@ function EqubWorkspace() {
         <LoadingWorkspace />
       ) : !tenantId ? (
         <WorkspaceMessage
-          title="No organization selected"
-          description="Select an Equb organization to continue."
+          title={translateKey(en.equb.equbworkspacetsx.noOrganizationSelected)}
+          description={translateKey(en.equb.selectAnEqubOrganizationToContinue)}
           action={
             <Button
-              title="Choose an organization"
+              title={translateKey(
+                en.edir.edirworkspacetsx.chooseAnOrganization,
+              )}
               onPress={() =>
                 router.replace({
                   pathname: "/workspaces/[product]",
@@ -271,15 +281,17 @@ function EqubWorkspace() {
           />
           <RaisedTabButton
             icon={Shuffle}
-            label="Draw"
+            label={t(translateKey(en.common.draw, "common.draw"))}
             focused={selectedTab === "draw"}
             onPress={() => setActiveTab("draw")}
           />
         </View>
       ) : (
         <WorkspaceMessage
-          title="Workspace unavailable"
-          description="We could not find an Equb workspace for this organization."
+          title={translateKey(en.edir.edirworkspacetsx.workspaceUnavailable)}
+          description={translateKey(
+            en.equb.weCouldNotFindAnEqubWorkspaceForThisOrganization,
+          )}
         />
       )}
     </View>

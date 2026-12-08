@@ -27,6 +27,7 @@ export const ruleLabels: Record<keyof EqubRules, string> = {
   contributionAmount: "Saving per round", currency: "Currency", frequencyCode: "Saving frequency",
   frequencyIntervalDays: "Custom interval (days)", expectedTurnCount: "Expected turns", durationPeriods: "Duration (periods)",
   paymentMethods: "Accepted ways to pay", hospitalityContribution: "Additional contribution per round", memberCapacity: "Maximum positions",
+  memberCarryForwardLeadRounds: "Member registration opens",
   allowMultiplePositions: "Multiple positions per person", sessionSchedule: "Session schedule", meetingDay: "Meeting day", meetingTime: "Meeting time", venue: "Meeting place", eligibilityRules: "Eligibility rules",
   selectionMethod: "How the winner is decided", drawMode: "Draw style", missedContributionRules: "What happens when a round is missed", penalties: "Penalties",
   drawOrderRules: "Draw order rules", payoutConditions: "Payout conditions", cycleCompletionRules: "When the cycle is finished",

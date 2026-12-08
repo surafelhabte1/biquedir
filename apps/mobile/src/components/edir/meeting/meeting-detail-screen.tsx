@@ -21,9 +21,12 @@ import {
   recordMeetingAttendance,
 } from "../data";
 import { MeetingDetail } from "./meeting-detail";
+import i18n from "@/i18n";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 function errorText(error: unknown) {
-  return getErrorMessage(error, "Please try again.");
+  return getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain"));
 }
 
 export function MeetingDetailScreen() {
@@ -72,21 +75,21 @@ export function MeetingDetailScreen() {
     if (!tenantId || !workspaceId || !meetingId || !canManageMeetings) {
       Toast.show({
         type: "error",
-        text1: "You cannot record attendance for this meeting.",
+        text1: translateKey(en.edir.meeting.youCannotRecordAttendanceForThisMeeting),
       });
       return;
     }
     if (!meeting?.scheduledAt) {
       Toast.show({
         type: "error",
-        text1: "This meeting has no scheduled date.",
+        text1: translateKey(en.edir.meeting.thisMeetingHasNoScheduledDate),
       });
       return;
     }
     if (!attendance.length) {
       Toast.show({
         type: "error",
-        text1: "Select attendance for at least one member.",
+        text1: translateKey(en.edir.meeting.selectAttendanceForAtLeastOneMember),
       });
       return;
     }
@@ -100,11 +103,11 @@ export function MeetingDetailScreen() {
       await queryClient.invalidateQueries({
         queryKey: ["edir-meetings", tenantId, workspaceId],
       });
-      Toast.show({ type: "success", text1: "Meeting attendance saved." });
+      Toast.show({ type: "success", text1: translateKey(en.edir.meeting.meetingAttendanceSaved) });
     } catch (saveError) {
       Toast.show({
         type: "error",
-        text1: "Could not save attendance",
+        text1: translateKey(en.edir.meeting.couldNotSaveAttendance),
         text2: errorText(saveError),
       });
     } finally {
@@ -116,7 +119,7 @@ export function MeetingDetailScreen() {
     if (!tenantId || !workspaceId || !meetingId || !canManageMeetings) {
       Toast.show({
         type: "error",
-        text1: "You cannot close this meeting.",
+        text1: translateKey(en.edir.meeting.youCannotCloseThisMeeting),
       });
       return;
     }
@@ -127,11 +130,11 @@ export function MeetingDetailScreen() {
       await queryClient.invalidateQueries({
         queryKey: ["edir-meetings", tenantId, workspaceId],
       });
-      Toast.show({ type: "success", text1: "Meeting closed." });
+      Toast.show({ type: "success", text1: translateKey(en.edir.meeting.meetingClosed) });
     } catch (closeError) {
       Toast.show({
         type: "error",
-        text1: "Could not close meeting",
+        text1: translateKey(en.edir.meeting.couldNotCloseMeeting),
         text2: errorText(closeError),
       });
     } finally {
@@ -142,11 +145,11 @@ export function MeetingDetailScreen() {
   function confirmCloseMeeting() {
     if (closing || saving) return;
     openConfirmationModal({
-      title: "Close meeting?",
+      title: translateKey(en.edir.meeting.closeMeeting),
       content:
-        "Closing this meeting will finalize it and prevent further attendance changes.",
-      okButtonText: "Close meeting",
-      cancelButtonText: "Cancel",
+        translateKey(en.edir.meeting.closingThisMeetingWillFinalizeItAndPreventFurtherAttendanceChanges),
+      okButtonText: translateKey(en.edir.meeting.closeMeeting2),
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: () => void closeCurrentMeeting(),
       onCancel: () => {},
     });
@@ -185,12 +188,11 @@ export function MeetingDetailScreen() {
 
     return (
       <View style={styles.screen}>
-        <Header title="Meeting details" />
+        <Header title={translateKey(en.edir.meeting.meetingDetails)} />
         <View style={styles.center}>
           <Text disableTranslation>{message}</Text>
           <Button mode="outlined" onPress={() => router.back()}>
-            Back to meetings
-          </Button>
+            {i18n.t(translateKey(en.edir.meeting.backToMeetings))}</Button>
         </View>
       </View>
     );
@@ -199,7 +201,7 @@ export function MeetingDetailScreen() {
   return (
     <View style={styles.screen}>
       <Header
-        title="Meeting details"
+        title={translateKey(en.edir.meeting.meetingDetails)}
         actions={
           canManageMeetings && meeting.status !== "CLOSED"
             ? [
@@ -208,7 +210,7 @@ export function MeetingDetailScreen() {
                   onPress: confirmCloseMeeting,
                   animated: false,
                   disabled: closing || saving,
-                  accessibilityLabel: "Close meeting",
+                  accessibilityLabel: translateKey(en.edir.meeting.closeMeeting2),
                 },
               ]
             : []

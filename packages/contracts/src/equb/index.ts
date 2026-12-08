@@ -14,6 +14,8 @@ export interface EqubRules {
   /** Maximum participation-position capacity, not distinct Person count. */
   memberCapacity?: number;
   allowMultiplePositions?: boolean;
+  /** How many scheduled rounds before the end to open next-EQUB member selection. Defaults to 2 (second-last round). */
+  memberCarryForwardLeadRounds?: number;
   /** Officer roles this EQUB uses; unselected roles are hidden from assignment and signatures. */
   officerRoles?: ("CHAIRPERSON" | "SECRETARY" | "COLLECTOR")[];
   sessionSchedule?: string;
@@ -53,6 +55,7 @@ export interface EqubWorkspace {
     frequencyIntervalDays?: number;
     hospitalityContribution?: string;
     memberCapacity?: number;
+    memberCarryForwardLeadRounds?: number;
     officerRoles?: ("CHAIRPERSON" | "SECRETARY" | "COLLECTOR")[];
     venue?: string;
     sessionSchedule?: string;
@@ -108,12 +111,14 @@ export interface EqubParticipation {
   currency?: string;
   payoutStatus?: string;
   shareHolders?: EqubShareHolder[];
-  /** Ticked to continue into the next cycle (shown from the second-last round). */
+  /** Selected to continue into the next cycle. */
   continueNextCycle?: boolean;
   /** This participation was carried over from the previous cycle. */
   carriedOver?: boolean;
   /** May be removed cleanly: true until the member records their first payment. */
   removable?: boolean;
+  /** False for the signed-in user's own role; other member roles are officer-editable. */
+  roleEditable?: boolean;
 }
 /** One round's saving obligation for a single position. */
 export interface EqubSavingRound {
@@ -242,6 +247,8 @@ export interface EqubRoundMemberRow {
   paymentMethod?: string | null;
   status: string;
   hasPendingRequest: boolean;
+  /** Stored advances shown only inside the member payment dialog, not the collection table. */
+  futureRoundPayments?: Array<{ roundNo: number; amount: string }>;
 }
 export interface EqubRoundGroup {
   roundNo: number;
@@ -294,7 +301,9 @@ export interface EqubSavingPaymentAllocation {
 export interface EqubSavingPayment {
   paymentId: string;
   /** Portion of the receipt allocated to the round saving or its additional saving. */
-  source?: "SAVING" | "ADDITIONAL_SAVING";
+  source?: "SAVING" | "ADDITIONAL_SAVING" | "FUTURE_ROUND";
+  /** Target round for an advance payment that has not yet been applied to an opened round. */
+  targetRoundNo?: number;
   amount: string;
   currency: string;
   paymentMethod: string;
@@ -353,6 +362,7 @@ export interface EqubSavingRequest {
   evidenceFileId?: string | null;
   memberNote?: string | null;
   allocations: EqubSavingPaymentAllocation[];
+  futureRoundPayments?: Array<{ roundNo: number; cycleParticipationIds: string[] }>;
   status: string;
   submittedAt: string;
   reviewedAt?: string | null;
@@ -382,7 +392,7 @@ export interface EqubParticipantPage {
   totalItems: number;
   page: number;
   pageSize: number;
-  /** True from the second-last round on: the Participants page shows the continue checkboxes. */
+  /** True after the configured next-EQUB member selection opening round. */
   selectionWindowOpen?: boolean;
 }
 export interface EqubContributionHistoryItem {
@@ -430,7 +440,8 @@ export interface EqubCycleOverview {
 /**
  * The close-out checklist for an active cycle. The officer clears one step at a
  * time; `nextStep` is the single action still open, and `canFinish` turns true
- * only when every step is done.
+ * only when every step is done. A recorded difference counts as a completed
+ * money check once the officer has reviewed and saved the current totals.
  */
 export interface EqubCycleCloseout {
   roundsTotal: number;
@@ -438,6 +449,8 @@ export interface EqubCycleCloseout {
   roundsPaid: number;
   outstandingAmount: string;
   currency: string;
+  comparisonChecked: boolean;
+  reconciled: boolean;
   steps: {
     draw: { done: boolean; remaining: number };
     payout: { done: boolean; remaining: number };
@@ -455,7 +468,8 @@ export interface EqubCycleCloseout {
  * compares the money collected from members against what was actually paid out,
  * and surfaces income and expenses as supporting totals. Reconciliation is
  * successful — `BALANCED` — only when `discrepancyAmount` is zero; a successful
- * reconciliation is required before the cycle can be closed.
+ * balanced reconciliation is reported separately from a checked difference;
+ * either recorded result can be confirmed when closing the cycle.
  */
 export interface EqubCycleReconciliation {
   cycleStatus: string;
@@ -474,6 +488,8 @@ export interface EqubCycleReconciliation {
   expectedTotal: string;
   recordedTotal: string;
   discrepancyAmount: string;
+  /** True when the latest reconciliation records the current totals, balanced or not. */
+  comparisonChecked: boolean;
   reconciled: boolean;
   /** True once an administrator has recorded a reconciliation check, balanced or not. */
   comparisonChecked: boolean;

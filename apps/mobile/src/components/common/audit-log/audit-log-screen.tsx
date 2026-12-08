@@ -6,6 +6,8 @@ import { AuditEventCard } from "./audit-event-card";
 import { useAuditEvents } from "./audit-log-data";
 import { auditSearchText, displayAction } from "./audit-format";
 import { auditEventRoute, type AuditLogEntry, type AuditScope } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 type AuditItem = {
   id: string;
@@ -50,8 +52,10 @@ export function AuditLogScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title="Audit log unavailable"
-        description="You do not have permission to view this workspace's audit history."
+        title={translateKey(en.audit.auditLogUnavailable)}
+        description={translateKey(
+          en.audit.youDoNotHavePermissionToViewThisWorkspacesAuditHistory,
+        )}
       />
     );
   }
@@ -69,28 +73,40 @@ export function AuditLogScreen({
       }}
       defaultPageSize={10}
       clientSidePagination
-      title="Audit events"
-      itemLabel="events"
-      searchPlaceholder="Search actions, administrators, or details"
-      searchAccessibilityLabel="Search audit events"
-      searchPromptTitle="Search the audit log"
-      searchPromptDescription="Search by action, administrator or details, or open Filters to choose an action."
+      title={translateKey(en.audit.auditEvents)}
+      itemLabel={translateKey(en.audit.events)}
+      searchPlaceholder={translateKey(
+        en.audit.searchActionsAdministratorsOrDetails,
+      )}
+      searchAccessibilityLabel={translateKey(en.audit.searchAuditEvents)}
+      searchPromptTitle={translateKey(en.audit.searchTheAuditLog)}
+      searchPromptDescription={translateKey(
+        en.audit
+          .searchByActionAdministratorOrDetailsOrOpenFiltersToChooseAnAction,
+      )}
       searchPromptIcon="search"
-      filterLabel="Action"
-      filterSheetTitle="Filter by action"
+      filterLabel={translateKey(en.common.action)}
+      filterSheetTitle={translateKey(en.audit.filterByAction)}
       filterOptions={actionOptions}
       allFilterValue="ALL"
-      allFilterLabel="All actions"
-      pageSizeLabel="Events per page"
-      clearSearchAccessibilityLabel="Clear audit search"
+      allFilterLabel={translateKey(en.audit.allActions)}
+      pageSizeLabel={translateKey(en.audit.eventsPerPage)}
+      clearSearchAccessibilityLabel={translateKey(en.audit.clearAuditSearch)}
       matchesFilter={(item, value) => item.event.action === value}
-      emptyTitle="No audit events yet"
-      emptyMessage="Administrator actions will appear here as they are recorded."
-      noResultsMessage="No matching events. Try changing the search or action filter."
+      emptyTitle={translateKey(en.audit.noAuditEventsYet)}
+      emptyMessage={translateKey(
+        en.audit.administratorActionsWillAppearHereAsTheyAreRecorded,
+      )}
+      noResultsMessage={translateKey(
+        en.audit.noMatchingEventsTryChangingTheSearchOrActionFilter,
+      )}
       loading={query.isLoading}
       error={
         query.error
-          ? "Audit history unavailable. Try again or contact your administrator if this continues."
+          ? translateKey(
+              en.audit
+                .auditHistoryUnavailableTryAgainOrContactYourAdministratorIfThisContinues,
+            )
           : undefined
       }
       onRetry={() => void query.refetch()}

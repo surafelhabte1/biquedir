@@ -15,7 +15,7 @@ import {
   Query,
   Req,
 } from "@nestjs/common";
-import { Prisma, prisma, withTenantTransaction } from "@biquedir/database";
+import { Prisma, prisma, withPlatformUserTransaction, withTenantTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { EdirValidation, EqubValidation, PlatformValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
@@ -29,6 +29,7 @@ import { assertEqubCycleFrequency, assertEqubCyclePoolAmount, assertEqubPlanPosi
 import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds } from "../notifications/in-app.js";
+import { queueSms } from "../../comms/emit-sms.js";
 
 type Request = { headers: IncomingHttpHeaders };
 type Product = "EDIR" | "EQUB";
@@ -234,7 +235,7 @@ export class PlatformWorkspaceManagementController {
     const parsed = PlatformValidation.SubscriptionPlanAssignmentSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Choose a subscription plan before approving this registration.");
     const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
-    const result = await prisma.$transaction((tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId, parsed.data.billingMode));
+    const result = await withPlatformUserTransaction(actorUserId, (tx) => approveRegistration(tx, actorUserId, product, requestId, parsed.data.planId, parsed.data.billingMode));
     await notifyPlatformAdmins({ eventType: "PLATFORM_REGISTRATION_REVIEWED", product, exceptUserId: actorUserId, payload: { requestId, organizationName: registrationName, decision: "APPROVED" } });
     return result;
   }
@@ -254,7 +255,7 @@ export class PlatformWorkspaceManagementController {
       throw new BadRequestException("A pending registration can only be rejected or approved.");
     }
     const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withPlatformUserTransaction(actorUserId, async (tx) => {
       await tx.$queryRaw`SELECT registration_request_id FROM platform.registration_request WHERE registration_request_id=${requestId}::uuid AND product_code=${product} FOR UPDATE`;
       const result = await tx.platformRegistrationRequest.updateMany({
         where: { registrationRequestId: requestId, productCode: product, status: "PENDING" },
@@ -286,7 +287,7 @@ export class PlatformWorkspaceManagementController {
     const product = this.product(value);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) throw new BadRequestException("Invalid registration request.");
     const registrationName = (await prisma.platformRegistrationRequest.findUnique({ where: { registrationRequestId: requestId }, select: { workspaceName: true } }))?.workspaceName ?? "";
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withPlatformUserTransaction(actorUserId, async (tx) => {
       await tx.$queryRaw`SELECT registration_request_id FROM platform.registration_request WHERE registration_request_id=${requestId}::uuid AND product_code=${product} FOR UPDATE`;
       const result = await tx.platformRegistrationRequest.deleteMany({
         where: { registrationRequestId: requestId, productCode: product, status: "PENDING" },
@@ -596,7 +597,7 @@ export class PlatformWorkspaceManagementController {
     const profileDetails = profile as { description?: string; administrator?: { name?: string; phone?: string } };
     const administratorPhone = profileDetails.administrator?.phone;
     if (!administratorPhone) throw new BadRequestException("Enter the secretary's phone number.");
-    return prisma.$transaction(async (tx) => {
+    return withPlatformUserTransaction(actorUserId, async (tx) => {
       // Use the same approval provisioning path as a submitted registration.
       // This links the secretary's account, grants tenant access, assigns the
       // officer role, creates the tenant/workspace and seeds the first EQUB cycle.
@@ -765,6 +766,27 @@ export class PlatformWorkspaceManagementController {
           contextJson: { subscriptionId, installmentNo: installment.installmentNo, amountEtb: installment.amountEtb.toFixed(2), paymentReference: installment.paymentReference, paymentMethod: installment.paymentMethod, reviewNote: reviewNote || null },
         },
       });
+      if (decision === "APPROVE" && installment.submittedByUserId) {
+        const submitter = await tx.platformUserAccount.findFirst({
+          where: { userId: installment.submittedByUserId, accountStatus: "ACTIVE", phone: { not: null } },
+          select: { userId: true, phone: true },
+        });
+        if (submitter?.phone) {
+          await queueSms(tx, {
+            tenantId: existing.tenantId,
+            sourceDomain: "EQUB",
+            sourceEntityType: "EQUB_SUBSCRIPTION_INSTALLMENT",
+            sourceEntityId: installmentId,
+            eventType: "EQUB_SUBSCRIPTION_INSTALLMENT_APPROVED",
+            subject: "EQUB subscription payment approved",
+            message: `Subscription payment approved for Round ${installment.installmentNo}. Amount: ETB ${installment.amountEtb.toFixed(2)}.`,
+            recipients: [{ userId: submitter.userId, phone: submitter.phone, roleContext: "EQUB_OFFICER" }],
+            createdByUserId: actorUserId,
+            extraPayload: { subscriptionId, installmentNo: installment.installmentNo, amount: installment.amountEtb.toFixed(2), currency: "ETB" },
+            templateVariables: { installmentNo: installment.installmentNo, amount: installment.amountEtb.toFixed(2), currency: "ETB", cycleName: existing.subscriptionRef.equbCycleRef?.name ?? "EQUB" },
+          });
+        }
+      }
       const cycle = existing.subscriptionRef.equbCycleRef;
       if (cycle && cycleId) {
         const activePositions = await tx.equbCycleParticipation.count({

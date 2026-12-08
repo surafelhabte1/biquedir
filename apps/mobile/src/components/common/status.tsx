@@ -4,6 +4,8 @@ import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import { statusColors as lightStatusColors } from "@/src/themes/light-theme";
 import { statusColors as darkStatusColors } from "@/src/themes/dark-theme";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type StatusGroup = keyof typeof lightStatusColors;
 
@@ -75,7 +77,7 @@ export const StatusIndicator = ({ status }: { status?: string }) => {
             letterSpacing: 0.2,
           }}
         >
-          {status || "Pending"}
+          {status || translateKey(en.common.pending, "common.pending")}
         </Text>
       </View>
     </View>

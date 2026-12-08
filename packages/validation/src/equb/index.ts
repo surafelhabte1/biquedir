@@ -15,6 +15,7 @@ export const ProfileSchema = z.strictObject({
   frequencyIntervalDays: count.optional(),
   hospitalityContribution: amount.optional(),
   memberCapacity: count.optional(),
+  memberCarryForwardLeadRounds: z.number().int().min(1).max(100000).optional(),
   officerRoles: z.array(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR"])).min(1).refine((v) => new Set(v).size === v.length).optional(),
   venue: text(300).optional(),
   sessionSchedule: text(500).optional(),
@@ -60,6 +61,7 @@ export const UpdateWorkspaceProfileSchema = z.strictObject({
   frequencyIntervalDays: count.optional().nullable(),
   hospitalityContribution: amount.optional().nullable(),
   memberCapacity: count.optional().nullable(),
+  memberCarryForwardLeadRounds: z.number().int().min(1).max(100000).optional().nullable(),
   officerRoles: z.array(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR"])).min(1).refine((v) => new Set(v).size === v.length).optional().nullable(),
   meetingDay: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]).optional().nullable(),
   meetingTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().nullable(),
@@ -75,6 +77,8 @@ export const RulesSchema = z.strictObject({
   frequencyCode: text(80), frequencyIntervalDays: count.optional(),
   expectedTurnCount: count.optional(), durationPeriods: count.optional(), memberCapacity: count.optional(),
   allowMultiplePositions: z.boolean().default(true),
+  /** Open next-cycle member selection this many scheduled rounds before the end. */
+  memberCarryForwardLeadRounds: z.number().int().min(1).max(100000).default(2),
   // Which officer roles this EQUB has. Mandatory: at least one must be selected. Unselected roles
   // are hidden from officer assignment and payout signatures. Defaults to all three so existing
   // cycle snapshots (saved before this field existed) still parse.
@@ -316,6 +320,16 @@ const savingAllocations = z.array(savingAllocation).min(1).max(60)
   .refine(values => new Set(values.map(v => v.obligationId)).size === values.length, {
     message: "Each round can only be allocated once per payment.",
   });
+const futureRoundPayment = z.strictObject({
+  roundNo: z.number().int().positive(),
+  cycleParticipationIds: z.array(z.uuid()).min(1).max(100_000),
+}).refine(value => new Set(value.cycleParticipationIds).size === value.cycleParticipationIds.length, {
+  message: "A position can only be included once per future round.",
+});
+const futureRoundPayments = z.array(futureRoundPayment).max(100_000)
+  .refine(values => new Set(values.map(value => value.roundNo)).size === values.length, {
+    message: "Each future round can only be added once.",
+  });
 
 /** Admin records money already collected; allocations spread it across rounds. */
 export const RecordSavingPaymentSchema = z.strictObject({
@@ -326,8 +340,12 @@ export const RecordSavingPaymentSchema = z.strictObject({
   externalReference: z.string().trim().max(200).optional(),
   evidenceFileId: z.uuid().optional(),
   note: z.string().trim().max(1000).optional(),
-  allocations: savingAllocations,
+  allocations: savingAllocations.optional(),
+  futureRoundPayments: futureRoundPayments.optional(),
 }).superRefine((value, context) => {
+  if (!value.allocations?.length && !value.futureRoundPayments?.length) {
+    context.addIssue({ code: "custom", path: ["allocations"], message: "Add a current or future round payment." });
+  }
   if (paymentMethodNeedsReference(value.paymentMethod) && !value.externalReference) {
     context.addIssue({
       code: "custom", path: ["externalReference"],
@@ -344,8 +362,12 @@ export const SubmitSavingPaymentSchema = z.strictObject({
   externalReference: z.string().trim().max(200).optional(),
   evidenceFileId: z.uuid().optional(),
   memberNote: z.string().trim().max(1000).optional(),
-  allocations: savingAllocations,
+  allocations: savingAllocations.optional(),
+  futureRoundPayments: futureRoundPayments.optional(),
 }).superRefine((value, context) => {
+  if (!value.allocations?.length && !value.futureRoundPayments?.length) {
+    context.addIssue({ code: "custom", path: ["allocations"], message: "Add a current or future round payment." });
+  }
   if (!paymentMethodNeedsReference(value.paymentMethod)) return;
   if (!value.externalReference) {
     context.addIssue({

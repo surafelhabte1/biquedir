@@ -26,6 +26,8 @@ import { useEqubAmountSettings } from "../setup/setup-data";
 import { formatMoney, formatStatus } from "../workspace-shared";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type PenaltyFormValues = {
   penaltyType: string;
@@ -37,8 +39,8 @@ type PenaltyOption = { value: string; label: string; amount: string };
 const penaltySchema = (options: PenaltyOption[]) =>
   z
     .object({
-      penaltyType: z.string().min(1, "Select a penalty type."),
-      reason: z.string().trim().min(1, "Enter a reason.").max(500),
+      penaltyType: z.string().min(1, translateKey(en.equb.collection.selectAPenaltyType)),
+      reason: z.string().trim().min(1, translateKey(en.equb.collection.enterAReason)).max(500),
     })
     .superRefine(({ penaltyType, reason }, context) => {
       const penalty = options.find((option) => option.value === penaltyType);
@@ -46,7 +48,7 @@ const penaltySchema = (options: PenaltyOption[]) =>
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["reason"],
-          message: "The reason and penalty type must be 500 characters or fewer.",
+          message: translateKey(en.equb.collection.theReasonAndPenaltyTypeMustBe500CharactersOrFewer),
         });
       }
     });
@@ -122,9 +124,9 @@ export function CollectionPenaltyForm({
       name: "penaltyType",
       element: PenaltyTypeSelect,
       props: {
-        label: "Penalty type",
-        placeholder: "Select a configured penalty type",
-        headerTitle: "Select penalty type",
+        label: translateKey(en.equb.collection.penaltyType),
+        placeholder: translateKey(en.equb.collection.selectAConfiguredPenaltyType),
+        headerTitle: translateKey(en.equb.collection.selectPenaltyType),
         options: penaltyOptions.map((option) => ({
           value: option.value,
           label: `${option.label} — ${formatMoney(option.amount, member.currency)} ${member.currency}`,
@@ -136,7 +138,7 @@ export function CollectionPenaltyForm({
       name: "reason",
       element: TextArea,
       props: {
-        label: "Reason",
+        label: translateKey(en.common.reason, "common.reason"),
         mode: textInputMode.OUTLINE,
         maxLength: Math.max(1, 498 - (selectedPenalty?.label.length ?? 0)),
         numberOfLines: 3,
@@ -152,8 +154,8 @@ export function CollectionPenaltyForm({
     if (!penalty) {
       Toast.show({
         type: "error",
-        text1: "Could not add penalty",
-        text2: "Select a configured penalty type.",
+        text1: translateKey(en.equb.collection.couldNotAddPenalty),
+        text2: translateKey(en.equb.collection.selectAConfiguredPenaltyType2),
       });
       return;
     }
@@ -161,8 +163,8 @@ export function CollectionPenaltyForm({
     if (!obligationId) {
       Toast.show({
         type: "error",
-        text1: "Could not add penalty",
-        text2: "No round obligation is linked to this member.",
+        text1: translateKey(en.equb.collection.couldNotAddPenalty),
+        text2: translateKey(en.equb.collection.noRoundObligationIsLinkedToThisMember),
       });
       return;
     }
@@ -187,13 +189,13 @@ export function CollectionPenaltyForm({
           queryKey: ["equb-collection-member", tenantId, workspaceId, cycleId],
         }),
       ]);
-      Toast.show({ type: "success", text1: "Penalty added" });
+      Toast.show({ type: "success", text1: translateKey(en.equb.collection.penaltyAdded) });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not add penalty",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.equb.collection.couldNotAddPenalty),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -202,7 +204,7 @@ export function CollectionPenaltyForm({
 
   return (
     <FormWrapper<PenaltyFormValues>
-      headerTitle="Add penalty"
+      headerTitle={translateKey(en.equb.collection.addPenalty)}
       headerShown={false}
       defaultValues={{ penaltyType: "", reason: "" }}
       schema={penaltySchema(penaltyOptions)}
@@ -227,19 +229,21 @@ export function CollectionPenaltyForm({
             }}
           >
             {amountSettingsQuery.isLoading
-              ? "Loading configured penalty types..."
+              ? translateKey(en.equb.collection.loadingConfiguredPenaltyTypes)
               : amountSettingsQuery.isError
                 ? getErrorMessage(
                     amountSettingsQuery.error,
-                    "Could not load configured penalty types.",
+                    translateKey(en.equb.collection.couldNotLoadConfiguredPenaltyTypes),
                   )
                 : penaltyOptions.length
-                  ? "Select a configured penalty type. Its amount will be applied automatically."
+                  ? translateKey(
+                    en.equb.collection.selectAConfiguredPenaltyTypeItsAmountWillBeAppliedAutomatically,
+                  )
                   : "No penalty types have configured amounts. Add a penalty amount in Equb settings first."}
           </Text>
           {amountSettingsQuery.isError ? (
             <Button
-              title="Try again"
+              title={translateKey(en.common.tryAgain)}
               onPress={() => void amountSettingsQuery.refetch()}
               loading={amountSettingsQuery.isFetching}
               mode={buttonMode.OUTLINE}
@@ -266,7 +270,7 @@ export function CollectionPenaltyForm({
                 fontSize: scale(10),
               }}
             >
-              Calculated penalty amount
+              {translateKey(en.equb.collection.calculatedPenaltyAmount)}
             </Text>
             <Text
               disableTranslation
@@ -282,8 +286,8 @@ export function CollectionPenaltyForm({
           </View>
         ) : null
       }
-      buttonTitle="Add penalty"
-      cancelButtonTitle="Back"
+      buttonTitle={translateKey(en.equb.collection.addPenalty)}
+      cancelButtonTitle={translateKey(en.equb.payout.back, "equb.payout.back")}
       onCancel={onCancel}
       submitButtonPosition="footer"
       loading={saving}

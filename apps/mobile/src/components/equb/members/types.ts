@@ -6,6 +6,8 @@ import type {
   EqubParticipantPage,
   EqubParticipation,
 } from "../../../../../../packages/contracts/src/equb";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type {
   EqubActivationReadiness,
@@ -43,21 +45,21 @@ export const roleOptions = ["Member", "Collector", "Secretary", "Chairperson"].m
 // Same values as packages/validation IdentifierTypeSchema.
 export const identifierTypes = ["National ID", "Driver licence", "Passport"];
 export const identifierOptions = [
-  { value: "", label: "None" },
+  { value: "", label: translateKey(en.equb.members.none) },
   ...identifierTypes.map((type) => ({ value: type, label: type })),
 ];
 
 export const memberStatusOptions = [
-  { value: "ACTIVE", label: "Active" },
-  { value: "INACTIVE", label: "Inactive" },
+  { value: "ACTIVE", label: translateKey(en.common.active, "common.active") },
+  { value: "INACTIVE", label: translateKey(en.common.inactive, "common.inactive") },
 ];
 
 export const payoutStatusOptions = [
-  { value: "NOT_SCHEDULED", label: "Not scheduled" },
-  { value: "ORDER_ASSIGNED", label: "Order assigned" },
-  { value: "AUTHORIZED", label: "Authorized" },
-  { value: "PARTIALLY_PAID", label: "Partially paid" },
-  { value: "PAID", label: "Paid" },
+  { value: "NOT_SCHEDULED", label: translateKey(en.equb.members.notScheduled) },
+  { value: "ORDER_ASSIGNED", label: translateKey(en.equb.members.orderAssigned) },
+  { value: "AUTHORIZED", label: translateKey(en.equb.members.authorized) },
+  { value: "PARTIALLY_PAID", label: translateKey(en.edir.contributions.partiallyPaid) },
+  { value: "PAID", label: translateKey(en.edir.contributions.paid3) },
 ];
 
 const finishedStatuses = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
@@ -78,11 +80,11 @@ export function canManageMembers(
 export type SavingChoice = "1" | "2" | "3" | "custom" | "shared";
 
 export const savingOptions: { value: SavingChoice; label: string }[] = [
-  { value: "1", label: "1 full saving" },
-  { value: "2", label: "Double" },
-  { value: "3", label: "Triple" },
-  { value: "custom", label: "Custom" },
-  { value: "shared", label: "Shared with others" },
+  { value: "1", label: translateKey(en.equb.members["1FullSaving"]) },
+  { value: "2", label: translateKey(en.equb.members.double, "equb.members.double") },
+  { value: "3", label: translateKey(en.equb.members.triple, "equb.members.triple") },
+  { value: "custom", label: translateKey(en.equb.members.custom, "equb.members.custom") },
+  { value: "shared", label: translateKey(en.equb.members.sharedWithOthers) },
 ];
 
 export type ShareHolderDraft = { name: string; share: string };

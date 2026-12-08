@@ -10,7 +10,7 @@ import {
   TextStyle,
   View,
   ViewStyle,
-  FlexStyle
+  FlexStyle,
 } from "react-native";
 import {
   HelperText,
@@ -24,6 +24,13 @@ import { DatePickerModal } from "react-native-paper-dates";
 import { scale } from "react-native-size-matters";
 import { Text } from "./text";
 import { CalendarDays, Eye, EyeOff } from "lucide-react-native";
+import {
+  resolveTranslationKey,
+  translateKey,
+  translateText,
+} from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export enum textInputMode {
   FLAT = "flat",
@@ -173,6 +180,15 @@ export const TextInput = (props: TextInputPropsType) => {
     <>
       <MainTextInput
         {...result}
+        label={result.label ? translateText(result.label, t) : undefined}
+        placeholder={
+          result.placeholder ? translateText(result.placeholder, t) : undefined
+        }
+        accessibilityLabel={
+          result.accessibilityLabel
+            ? translateText(result.accessibilityLabel, t)
+            : undefined
+        }
         render={
           props.bottomSheetInput
             ? (inputProps) => <BottomSheetTextInput {...inputProps} />
@@ -183,18 +199,19 @@ export const TextInput = (props: TextInputPropsType) => {
         }}
       />
       {result?.errorMessage && (
-        <ErrorMessage
-          message={result?.errorMessage && result?.errorMessage}
-          show={result?.error}
-        />
+        <ErrorMessage message={result.errorMessage} show={result.error} />
       )}
     </>
   );
 };
 
-export const PhoneNumberInput = (
-  props: TextInputPropsType & { iconSize?: number },
-) => {
+export const PhoneNumberInput = ({
+  includeCountryCode = false,
+  ...props
+}: TextInputPropsType & {
+  iconSize?: number;
+  includeCountryCode?: boolean;
+}) => {
   const [inputValue, setInputValue] = useState(() =>
     localPhoneNumber(props?.value),
   );
@@ -202,7 +219,7 @@ export const PhoneNumberInput = (
 
   const result: TextInputPropsType = TextInputProps({
     ...props,
-    placeholder: t("Enter phone number").toString(),
+    placeholder: resolveTranslationKey(en.common.enterPhoneNumber),
 
     keyboardType: "phone-pad",
     style: {
@@ -216,6 +233,10 @@ export const PhoneNumberInput = (
     <>
       <MainTextInput
         {...result}
+        label={result.label ? translateText(result.label, t) : undefined}
+        placeholder={
+          result.placeholder ? translateText(result.placeholder, t) : undefined
+        }
         left={<MainTextInput.Affix text="🇪🇹 +251" />}
         onChangeText={(text: string) => {
           const rawValue = localPhoneNumber(text);
@@ -223,16 +244,18 @@ export const PhoneNumberInput = (
             /(\d{2})(\d{2})?(\d{2})?(\d{2})?/,
             (_, p1, p2, p3, p4) => [p1, p2, p3, p4].filter(Boolean).join(" "),
           );
-          props?.onChangeText && props?.onChangeText(rawValue);
+          props?.onChangeText &&
+            props.onChangeText(
+              includeCountryCode && rawValue ? `+251${rawValue}` : rawValue,
+            );
           setInputValue(formattedValue);
         }}
-        maxLength={13}
+        maxLength={12}
       />
 
-      <ErrorMessage
-        message={result?.errorMessage && result?.errorMessage}
-        show={result?.error}
-      />
+      {result?.errorMessage && (
+        <ErrorMessage message={result.errorMessage} show={result.error} />
+      )}
     </>
   );
 };
@@ -255,7 +278,8 @@ export const PasswordInput = (
 
   const result: TextInputPropsType = TextInputProps({
     ...props,
-    placeholder: t(props?.placeholder ?? "Password").toString(),
+    placeholder:
+      props?.placeholder ?? resolveTranslationKey(en.common.password),
     right: () => (
       <TouchableOpacity
         onPress={() => {
@@ -287,6 +311,10 @@ export const PasswordInput = (
     <>
       <MainTextInput
         {...result}
+        label={result.label ? translateText(result.label, t) : undefined}
+        placeholder={
+          result.placeholder ? translateText(result.placeholder, t) : undefined
+        }
         onChangeText={(text: string) => {
           // const newValue = text.replace(/\D/g, "");
           setInputValue(text);
@@ -376,8 +404,13 @@ export const TextArea = (props: TextInputPropsType) => {
         }}
       >
         {maxLength
-          ? `${charCount}/${maxLength} characters`
-          : `${charCount} characters`}
+          ? i18n.t(translateKey(en.common.characterCountLimited_other), {
+              count: charCount,
+              maxLength,
+            })
+          : i18n.t(translateKey(en.common.characterCount_other), {
+              count: charCount,
+            })}
       </Text>
     </View>
   );
@@ -488,7 +521,7 @@ export const ErrorMessage = ({
         fontFamily: "PlusJakartaSansMedium",
       }}
     >
-      {message && t(message).toString()}
+      {message && translateText(message, t)}
     </HelperText>
   );
 };

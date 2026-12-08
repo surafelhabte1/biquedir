@@ -119,6 +119,12 @@ function describe(item: Notification, t: Translate, tenantId: string) {
     if (text(p.cycleId)) query.set("cycle", text(p.cycleId));
     return `/workspace/${encodeURIComponent(tenantId)}/equb/${view}${query.size ? `?${query}` : ""}`;
   };
+  const equbMembers = () => {
+    const query = new URLSearchParams();
+    if (item.workspaceId) query.set("equb", item.workspaceId);
+    if (text(p.cycleId)) query.set("cycle", text(p.cycleId));
+    return `/workspace/${encodeURIComponent(tenantId)}/equb/participants${query.size ? `?${query}` : ""}`;
+  };
   const roundList = (value: unknown) => Array.isArray(value) ? value.filter((round) => typeof round === "number" || typeof round === "string").join(", ") : "";
   switch (item.eventType) {
     case "EDIR_PLAN_UPDATED":
@@ -150,6 +156,10 @@ function describe(item: Notification, t: Translate, tenantId: string) {
       return { tone: "red", title: t("Capacity add-on not approved"), body: text(p.reviewNote) ? t("Your capacity request was not approved: {note}", { note: text(p.reviewNote) }) : t("Your capacity request was not approved."), href: equb("savings").replace("/savings", "/subscription") };
     case "EQUB_CYCLE_REQUEST_APPROVED":
       return { tone: "green", title: t("New cycle approved"), body: t("Your request was approved. {cycle} is ready to set up.", { cycle: text(p.cycleName) }), href: equb("savings").replace("/savings", "/configuration") };
+    case "EQUB_NEXT_CYCLE_MEMBER_ADDED":
+      return { tone: "green", title: t("Added to next EQUB registration"), body: t("You have been added to the registration list for the next EQUB after {cycle}.", { cycle: text(p.cycleName) }), href: equbMembers() };
+    case "EQUB_NEXT_CYCLE_MEMBER_REMOVED":
+      return { tone: "blue", title: t("Next EQUB registration updated"), body: t("You have been removed from the registration list for the next EQUB after {cycle}.", { cycle: text(p.cycleName) }), href: equbMembers() };
     case "EQUB_CYCLE_REQUEST_REJECTED":
       return {
         tone: "red",
@@ -574,7 +584,18 @@ export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "pla
             : !items.length ? <p className="notification-empty">{t("You have no notifications yet.")}</p>
             : <ul className="notification-list">
               {items.map((item) => {
-                const view = scope === "platform" ? describePlatform(item, t) : describe(item, t, tenantId!);
+                const described = scope === "platform" ? describePlatform(item, t) : describe(item, t, tenantId!);
+                const translatedPayload = item.payload?._templateText;
+                const templateText = translatedPayload && typeof translatedPayload === "object"
+                  ? translatedPayload as Record<string, unknown>
+                  : null;
+                const customText = templateText && typeof templateText.title === "string" && typeof templateText.body === "string"
+                  ? templateText
+                  : templateText?.[locale];
+                const custom = customText && typeof customText === "object" ? customText as Record<string, unknown> : null;
+                const view = custom && typeof custom.title === "string" && typeof custom.body === "string"
+                  ? { ...described, title: custom.title, body: custom.body }
+                  : described;
                 return <li key={item.notificationId} className={item.readAt ? "is-read" : "is-unread"}>
                   <a href={view.href} onClick={() => { void markRead(item); setOpen(false); }}>
                     <span className={`notification-dot notification-dot--${view.tone}`} aria-hidden="true" />

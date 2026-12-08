@@ -5,38 +5,55 @@ import type {
   AuditEventDetail,
   AuditLogEntry,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 const resourceLabels: Record<string, string> = {
-  EDIR_MEMBERSHIP: "EDIR member",
-  EDIR_CUSTOM_SETTING: "EDIR rule or setting",
-  EDIR_MEETING: "EDIR meeting",
-  EDIR_GOVERNANCE_DECISION: "Meeting decision",
-  EDIR_COMMITTEE: "Committee",
-  EDIR_OFFICE_HOLDER: "Office appointment",
-  EDIR_DEATH_EVENT: "Member event",
-  EDIR_BENEFIT_CASE: "Member support case",
-  EDIR_EVENT_ASSISTANCE: "Member activity assignment",
-  EDIR_CONTRIBUTION_SCHEDULE: "Contribution schedule",
-  FINANCE_PAYMENT: "Payment",
-  EDIR_PAYMENT_REQUEST: "Payment request",
-  EDIR_OBLIGATION: "EDIR obligation",
-  EDIR_OBLIGATION_BATCH: "EDIR obligation assignment",
-  EQUB_CYCLE: "EQUB cycle",
-  EQUB_PARTICIPATION: "EQUB member participation",
-  EQUB_PAYOUT: "EQUB payout",
-  EQUB_EXPENSE: "EQUB expense",
-  EQUB_SAVING: "EQUB saving",
-  EQUB_TEMPLATE: "EQUB template",
-  EDIR_WORKSPACE: "EDIR workspace",
-  BYLAW_DOCUMENT: "Bylaws document",
-  EQUB_WORKSPACE: "EQUB workspace",
+  EDIR_MEMBERSHIP: translateKey(en.audit.recordTypes.edirMember),
+  EDIR_CUSTOM_SETTING: translateKey(en.audit.recordTypes.edirRuleOrSetting),
+  EDIR_MEETING: translateKey(en.audit.recordTypes.edirMeeting),
+  EDIR_GOVERNANCE_DECISION: translateKey(en.audit.recordTypes.meetingDecision),
+  EDIR_COMMITTEE: translateKey(en.common.committee, "common.committee"),
+  EDIR_OFFICE_HOLDER: translateKey(en.audit.recordTypes.officeAppointment),
+  EDIR_DEATH_EVENT: translateKey(en.audit.recordTypes.memberEvent),
+  EDIR_BENEFIT_CASE: translateKey(en.audit.recordTypes.memberSupportCase),
+  EDIR_EVENT_ASSISTANCE: translateKey(
+    en.audit.recordTypes.memberActivityAssignment,
+  ),
+  EDIR_CONTRIBUTION_SCHEDULE: translateKey(
+    en.audit.recordTypes.contributionSchedule,
+  ),
+  FINANCE_PAYMENT: translateKey(en.audit.payment),
+  EDIR_PAYMENT_REQUEST: translateKey(en.audit.recordTypes.paymentRequest),
+  EDIR_OBLIGATION: translateKey(en.audit.recordTypes.edirObligation),
+  EDIR_OBLIGATION_BATCH: translateKey(
+    en.audit.recordTypes.edirObligationAssignment,
+  ),
+  EQUB_CYCLE: translateKey(en.audit.recordTypes.equbCycle),
+  EQUB_PARTICIPATION: translateKey(
+    en.audit.recordTypes.equbMemberParticipation,
+  ),
+  EQUB_PAYOUT: translateKey(en.audit.recordTypes.equbPayout),
+  EQUB_EXPENSE: translateKey(en.audit.recordTypes.equbExpense),
+  EQUB_SAVING: translateKey(en.audit.recordTypes.equbSaving),
+  EQUB_TEMPLATE: translateKey(en.audit.recordTypes.equbTemplate),
+  EDIR_WORKSPACE: translateKey(en.audit.recordTypes.edirWorkspace),
+  BYLAW_DOCUMENT: translateKey(en.audit.recordTypes.bylawsDocument),
+  EQUB_WORKSPACE: translateKey(en.audit.recordTypes.equbWorkspace),
 };
 
 const actionLabels: Record<string, string> = {
-  EDIR_SETTING_CREATED: "EDIR RULES & REGULATIONS CREATED",
-  EDIR_SETTING_UPDATED: "EDIR RULES & REGULATIONS UPDATED",
-  EDIR_SETTING_DELETED: "EDIR RULES & REGULATIONS DELETED",
-  PAYOUT_WINNER_SELECTED: "DRAW — WINNER SELECTED",
+  EDIR_SETTING_CREATED: translateKey(
+    en.audit.actions.edirRulesRegulationsCreated,
+  ),
+  EDIR_SETTING_UPDATED: translateKey(
+    en.audit.actions.edirRulesRegulationsUpdated,
+  ),
+  EDIR_SETTING_DELETED: translateKey(
+    en.audit.actions.edirRulesRegulationsDeleted,
+  ),
+  PAYOUT_WINNER_SELECTED: translateKey(en.audit.actions.drawWinnerSelected),
 };
 
 export function displayAction(action: string) {
@@ -59,10 +76,13 @@ export function readableTarget(event: AuditLogEntry) {
     const value = event.details[key];
     if (typeof value === "string" && value.trim()) return value;
   }
-  return event.resourceType
-    ? (resourceLabels[event.resourceType] ??
-        event.resourceType.replaceAll("_", " ").toLocaleLowerCase())
-    : "Workspace record";
+  if (!event.resourceType) {
+    return i18n.t(translateKey(en.audit.workspaceRecord));
+  }
+  const resourceLabel = resourceLabels[event.resourceType];
+  return resourceLabel
+    ? i18n.t(resourceLabel)
+    : event.resourceType.replaceAll("_", " ").toLocaleLowerCase();
 }
 
 export function formatAuditDateTime(value: string) {
@@ -93,13 +113,17 @@ function readSnapshot(value: unknown): Record<string, unknown> | null {
 }
 
 function displaySnapshotValue(value: unknown) {
-  if (value === null || value === undefined || value === "") return "Not set";
+  if (value === null || value === undefined || value === "") {
+    return i18n.t(translateKey(en.common.notSet));
+  }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
 
 export function displayBeforeValue(value: string) {
-  return /^(not present|not captured|not set)$/i.test(value.trim()) ? "-" : value;
+  return /^(not present|not captured|not set)$/i.test(value.trim())
+    ? "-"
+    : value;
 }
 
 const memberLine = (item: unknown) =>
@@ -117,11 +141,16 @@ function comparisonValue(key: string, value: unknown): string {
           .map((item) => {
             const sub = readSnapshot(item);
             if (!sub) return "";
-            const lines = [`${String(sub.number ?? "").trim()}  ${String(sub.text ?? "").trim()}`.trim()];
+            const lines = [
+              `${String(sub.number ?? "").trim()}  ${String(sub.text ?? "").trim()}`.trim(),
+            ];
             if (Array.isArray(sub.points)) {
               for (const point of sub.points) {
                 const entry = readSnapshot(point);
-                if (entry) lines.push(`   ${String(entry.letter ?? "").trim()}) ${String(entry.text ?? "").trim()}`);
+                if (entry)
+                  lines.push(
+                    `   ${String(entry.letter ?? "").trim()}) ${String(entry.text ?? "").trim()}`,
+                  );
               }
             }
             return lines.filter(Boolean).join("\n");
@@ -131,12 +160,21 @@ function comparisonValue(key: string, value: unknown): string {
       );
     }
   }
-  if (Array.isArray(value)) return value.map(memberLine).join(", ") || "None";
+  if (Array.isArray(value)) {
+    return (
+      value.map(memberLine).join(", ") ||
+      i18n.t(translateKey(en.equb.members.none))
+    );
+  }
   return displaySnapshotValue(value);
 }
 
 const humanize = (key: string) =>
-  key.replaceAll(/([A-Z])/g, " $1").replaceAll("_", " ").replaceAll(/\s+/g, " ").trim();
+  key
+    .replaceAll(/([A-Z])/g, " $1")
+    .replaceAll("_", " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
 
 const normalizeField = (value: string) => humanize(value).toLocaleLowerCase();
 
@@ -146,13 +184,27 @@ function isRequestMetadataField(value: string) {
 }
 
 export const comparisonFieldLabel = (field: string) =>
-  field.toLocaleLowerCase() === "body" ? "Article text" : field;
+  field.toLocaleLowerCase() === "body"
+    ? i18n.t(translateKey(en.bylaws.articleText))
+    : field;
 
 function financialAmountChanges(details: Record<string, unknown>) {
   const sections = {
-    obligations: { title: "Obligations", amountsKey: "obligationAmounts", customKey: "customObligationAmounts" },
-    penalties: { title: "Penalties", amountsKey: "penaltyAmounts", customKey: "customPenaltyAmounts" },
-    support: { title: "Member support", amountsKey: "supportAmounts", customKey: "customSupportAmounts" },
+    obligations: {
+      title: translateKey(en.common.obligations),
+      amountsKey: "obligationAmounts",
+      customKey: "customObligationAmounts",
+    },
+    penalties: {
+      title: translateKey(en.common.penalties),
+      amountsKey: "penaltyAmounts",
+      customKey: "customPenaltyAmounts",
+    },
+    support: {
+      title: translateKey(en.audit.recordTypes.memberSupport),
+      amountsKey: "supportAmounts",
+      customKey: "customSupportAmounts",
+    },
   } as const;
   const section =
     typeof details.section === "string" && details.section in sections
@@ -161,16 +213,28 @@ function financialAmountChanges(details: Record<string, unknown>) {
   if (!section) return null;
   const before = readSnapshot(details.before ?? details.Before);
   const after = readSnapshot(details.after ?? details.After);
-  if (!before || !after) return { title: section.title, rows: [] as AuditComparison[] };
+  if (!before || !after)
+    return { title: section.title, rows: [] as AuditComparison[] };
   const rows: AuditComparison[] = [];
   const beforeAmounts = readSnapshot(before[section.amountsKey]) ?? {};
   const afterAmounts = readSnapshot(after[section.amountsKey]) ?? {};
   const money = (value: unknown) =>
-    value === undefined || value === null || value === "" ? "Not set" : `ETB ${String(value)}`;
-  for (const key of new Set([...Object.keys(beforeAmounts), ...Object.keys(afterAmounts)])) {
-    if (JSON.stringify(beforeAmounts[key]) === JSON.stringify(afterAmounts[key])) continue;
+    value === undefined || value === null || value === ""
+      ? i18n.t(translateKey(en.common.notSet))
+      : `ETB ${String(value)}`;
+  for (const key of new Set([
+    ...Object.keys(beforeAmounts),
+    ...Object.keys(afterAmounts),
+  ])) {
+    if (
+      JSON.stringify(beforeAmounts[key]) === JSON.stringify(afterAmounts[key])
+    )
+      continue;
     rows.push({
-      field: key.replaceAll("_", " ").toLocaleLowerCase().replace(/^\w/, (char) => char.toLocaleUpperCase()),
+      field: key
+        .replaceAll("_", " ")
+        .toLocaleLowerCase()
+        .replace(/^\w/, (char) => char.toLocaleUpperCase()),
       before: money(beforeAmounts[key]),
       after: money(afterAmounts[key]),
     });
@@ -179,27 +243,43 @@ function financialAmountChanges(details: Record<string, unknown>) {
     Array.isArray(snapshot[section.customKey])
       ? (snapshot[section.customKey] as Record<string, unknown>[])
       : [];
-  const beforeById = new Map(list(before).map((item) => [String(item.id), item]));
+  const beforeById = new Map(
+    list(before).map((item) => [String(item.id), item]),
+  );
   const afterById = new Map(list(after).map((item) => [String(item.id), item]));
   for (const id of new Set([...beforeById.keys(), ...afterById.keys()])) {
     const oldItem = beforeById.get(id);
     const newItem = afterById.get(id);
     if (JSON.stringify(oldItem) === JSON.stringify(newItem)) continue;
-    const name = String(newItem?.name ?? oldItem?.name ?? "Custom type");
+    const name = String(
+      newItem?.name ??
+        oldItem?.name ??
+        i18n.t(translateKey(en.audit.customType)),
+    );
     const describe = (item?: Record<string, unknown>) =>
-      item ? `${String(item.name ?? name)}  -  ETB ${String(item.amount ?? "Not set")}` : "Not set";
-    rows.push({ field: name, before: describe(oldItem), after: describe(newItem) });
+      item
+        ? `${String(item.name ?? name)}  -  ETB ${String(item.amount ?? i18n.t(translateKey(en.common.notSet)))}`
+        : i18n.t(translateKey(en.common.notSet));
+    rows.push({
+      field: name,
+      before: describe(oldItem),
+      after: describe(newItem),
+    });
   }
   return { title: section.title, rows };
 }
 
 function displayDetailValue(key: string, value: unknown) {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
+  if (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)
+  ) {
     return formatAuditDateTime(value);
   }
   if (key === "Action") {
     const legacy = String(value).toLocaleUpperCase().replaceAll(" ", "_");
-    if (legacy in actionLabels && legacy.startsWith("EDIR_SETTING_")) return displayAction(legacy);
+    if (legacy in actionLabels && legacy.startsWith("EDIR_SETTING_"))
+      return displayAction(legacy);
     return String(value).replaceAll("_", " ").toLocaleLowerCase();
   }
   return String(value);
@@ -211,10 +291,13 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
   const details = event.details ?? {};
   const before = readSnapshot(details.Before ?? details.before);
   const after = readSnapshot(details.After ?? details.after);
-  const isAmountUpdate = event.action === "EDIR_FINANCIAL_AMOUNT_SETTINGS_UPDATED";
+  const isAmountUpdate =
+    event.action === "EDIR_FINANCIAL_AMOUNT_SETTINGS_UPDATED";
   const amountChanges = isAmountUpdate ? financialAmountChanges(details) : null;
   const hiddenSettingFields =
-    event.action === "EDIR_SETTING_UPDATED" ? ["Description", "Rule or setting details"] : [];
+    event.action === "EDIR_SETTING_UPDATED"
+      ? ["Description", "Rule or setting details"]
+      : [];
 
   const changedFields =
     !isAmountUpdate && before && after
@@ -232,7 +315,13 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
   const detailEntries = Object.entries(details).filter(
     ([key, value]) =>
       !isRequestMetadataField(key) &&
-      !["performedByName", "performedByRole", "workspaceId", ...hiddenDetails, ...hiddenSettingFields].includes(key) &&
+      ![
+        "performedByName",
+        "performedByRole",
+        "workspaceId",
+        ...hiddenDetails,
+        ...hiddenSettingFields,
+      ].includes(key) &&
       !/(^id$|Id$|_id$)/.test(key) &&
       value !== null &&
       value !== "",
@@ -249,7 +338,10 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
         }));
     }
     const action = event.action.toLocaleUpperCase();
-    const isCreate = /(CREATED|RECORDED|OPENED|SCHEDULED|ASSIGNED|SUBMITTED|REPORTED|ADDED)/.test(action);
+    const isCreate =
+      /(CREATED|RECORDED|OPENED|SCHEDULED|ASSIGNED|SUBMITTED|REPORTED|ADDED)/.test(
+        action,
+      );
     const isDelete = /(DELETED|REMOVED|CANCELLED)/.test(action);
     const previousValue = details.previousValue ?? details.priorStatus;
     const nextValue = details.newValue ?? details.status;
@@ -268,7 +360,9 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
         .map(([key, value]) => ({
           field: key,
           before: comparisonValue(key, value),
-          after: isDelete ? "Deleted" : "Not recorded",
+          after: isDelete
+            ? i18n.t(translateKey(en.common.deleted))
+            : i18n.t(translateKey(en.common.notRecorded)),
         }));
     }
     if (after && !before) {
@@ -276,24 +370,40 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
         .filter(([key]) => !isRequestMetadataField(key))
         .map(([key, value]) => ({
           field: key,
-          before: isCreate ? "Not present" : "Not captured",
+          before: isCreate
+            ? i18n.t(translateKey(en.common.notPresent))
+            : i18n.t(translateKey(en.common.notCaptured)),
           after: comparisonValue(key, value),
         }));
     }
     const rows = detailEntries
-      .filter(([key]) => !["Action", "Record type", "performedByName", "performedByRole"].includes(key))
+      .filter(
+        ([key]) =>
+          ![
+            "Action",
+            "Record type",
+            "performedByName",
+            "performedByRole",
+          ].includes(key),
+      )
       .map(([key, value]) => ({
         field: humanize(key),
-        before: isCreate ? "Not present" : isDelete ? comparisonValue(key, value) : "Not captured",
-        after: isDelete ? "Deleted" : comparisonValue(key, value),
+        before: isCreate
+          ? i18n.t(translateKey(en.common.notPresent))
+          : isDelete
+            ? comparisonValue(key, value)
+            : i18n.t(translateKey(en.common.notCaptured)),
+        after: isDelete ? i18n.t(translateKey(en.common.deleted)) : comparisonValue(key, value),
       }));
     return rows.length
       ? rows
       : [
           {
-            field: "Record",
-            before: isCreate ? "Not present" : "Not captured",
-            after: isDelete ? "Deleted" : readableTarget(event),
+            field: i18n.t(translateKey(en.common.record)),
+            before: isCreate
+              ? i18n.t(translateKey(en.common.notPresent))
+              : i18n.t(translateKey(en.common.notCaptured)),
+            after: isDelete ? i18n.t(translateKey(en.common.deleted)) : readableTarget(event),
           },
         ];
   })();
@@ -309,22 +419,39 @@ export function buildAuditEventDetail(event: AuditLogEntry): AuditEventDetail {
       : fallbackComparison;
 
   const comparedFields = new Set(
-    [...changedFields, ...fallbackComparison.map((row) => row.field)].map(normalizeField),
+    [...changedFields, ...fallbackComparison.map((row) => row.field)].map(
+      normalizeField,
+    ),
   );
   const entries: AuditDetailEntry[] = detailEntries
     .filter(([key]) => !comparedFields.has(normalizeField(key)))
     .map(([key, value]) => {
-      const label = key === "invitedMembers" ? "Invited members" : humanize(key);
-      if (Array.isArray(value)) return { key, label, value: value.map(memberLine), kind: "list" };
+      const label =
+        key === "invitedMembers"
+          ? i18n.t(translateKey(en.members.invitedMembers))
+          : humanize(key);
+      if (Array.isArray(value))
+        return { key, label, value: value.map(memberLine), kind: "list" };
       if (value !== null && typeof value === "object") {
-        return { key, label, value: JSON.stringify(value, null, 2), kind: "json" };
+        return {
+          key,
+          label,
+          value: JSON.stringify(value, null, 2),
+          kind: "json",
+        };
       }
-      return { key, label, value: displayDetailValue(key, value), kind: "text" };
+      return {
+        key,
+        label,
+        value: displayDetailValue(key, value),
+        kind: "text",
+      };
     });
 
   return {
     snapshotUnavailable:
-      event.action === "EDIR_MEMBER_INFORMATION_UPDATED" && (!details.Before || !details.After),
+      event.action === "EDIR_MEMBER_INFORMATION_UPDATED" &&
+      (!details.Before || !details.After),
     comparisons,
     amountChanges,
     entries,

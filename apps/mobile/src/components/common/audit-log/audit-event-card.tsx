@@ -4,9 +4,14 @@ import { ChevronRight } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
-import { displayAction, formatAuditDateTime, readableTarget } from "./audit-format";
+import {
+  displayAction,
+  formatAuditDateTime,
+  readableTarget,
+} from "./audit-format";
 import type { AuditLogEntry } from "./types";
-
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 export function AuditEventCard({
   event,
   onPress,
@@ -20,7 +25,7 @@ export function AuditEventCard({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`Show details for ${action}`}
+      accessibilityLabel={`${translateKey(en.audit.showDetailsFor)} ${action}`}
       onPress={onPress}
       style={[
         styles.card,
@@ -47,7 +52,9 @@ export function AuditEventCard({
           numberOfLines={1}
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          {[event.performedByName, event.performedByRole].filter(Boolean).join(" · ")}
+          {[event.performedByName, event.performedByRole]
+            .filter(Boolean)
+            .join(" · ")}
         </Text>
         <Text
           disableTranslation

@@ -10,12 +10,14 @@ import {
   roleOptions,
   type SavingPlan,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
-const localPhone = z.string().trim().regex(/^[79]\d{8}$/, "Enter a valid Ethiopian phone number.");
+const localPhone = z.string().trim().regex(/^[79]\d{8}$/, translateKey(en.equb.members.enterAValidEthiopianPhoneNumber));
 const optionalLocalPhone = z.union([z.literal(""), localPhone]);
 
 export const profileShape = {
-  name: z.string().trim().min(2, "Enter the member's full name.").max(200),
+  name: z.string().trim().min(2, translateKey(en.equb.members.enterTheMembersFullName)).max(200),
   phone: localPhone,
   alternatePhone: optionalLocalPhone,
   identityType: z.string(),
@@ -32,7 +34,7 @@ export function checkIdentity(
     context.addIssue({
       code: "custom",
       path: ["identityValue"],
-      message: "Give both the identifier type and its value, or neither.",
+      message: translateKey(en.equb.members.giveBothTheIdentifierTypeAndItsValueOrNeither),
     });
   }
 }
@@ -82,27 +84,27 @@ export function personFields<T extends ProfileFieldValues>(): FieldConfig<T>[] {
     {
       name: "name" as FieldConfig<T>["name"],
       element: TextInput,
-      props: { label: "Full name", mode: textInputMode.OUTLINE, maxLength: 200, placeholder: "Dawit Bekele Tadesse" },
+      props: { label: translateKey(en.equb.members.fullName), mode: textInputMode.OUTLINE, maxLength: 200, placeholder: translateKey(en.equb.members.dawitBekeleTadesse) },
     },
     {
       name: "phone" as FieldConfig<T>["name"],
       element: PhoneNumberInput,
-      props: { label: "Phone number", mode: textInputMode.OUTLINE },
+      props: { label: translateKey(en.equb.members.phoneNumber), mode: textInputMode.OUTLINE },
     },
     {
       name: "alternatePhone" as FieldConfig<T>["name"],
       element: PhoneNumberInput,
-      props: { label: "Additional phone number (optional)", mode: textInputMode.OUTLINE },
+      props: { label: translateKey(en.equb.members.additionalPhoneNumberOptional), mode: textInputMode.OUTLINE },
     },
     {
       name: "identityType" as FieldConfig<T>["name"],
       element: StaticSelect,
-      props: { label: "Identifier type (optional)", placeholder: "None", options: identifierOptions },
+      props: { label: translateKey(en.equb.members.identifierTypeOptional), placeholder: translateKey(en.equb.members.none), options: identifierOptions },
     },
     {
       name: "identityValue" as FieldConfig<T>["name"],
       element: TextInput,
-      props: { label: "Identifier value (optional)", mode: textInputMode.OUTLINE, maxLength: 200 },
+      props: { label: translateKey(en.equb.members.identifierValueOptional), mode: textInputMode.OUTLINE, maxLength: 200 },
     },
   ];
 }
@@ -111,6 +113,6 @@ export function roleField<T extends ProfileFieldValues>(): FieldConfig<T> {
   return {
     name: "role" as FieldConfig<T>["name"],
     element: StaticSelect,
-    props: { label: "Role (tenant role for this member)", placeholder: "Select a role", options: roleOptions },
+    props: { label: translateKey(en.equb.members.roleTenantRoleForThisMember), placeholder: translateKey(en.edir.eventsupport.selectARole), options: roleOptions },
   };
 }

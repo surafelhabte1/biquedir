@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import {
   FormWrapper,
   type FieldConfig,
@@ -24,6 +25,8 @@ import type { EqubCycle } from "../../../../../../packages/contracts/src/equb";
 import { useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type IncomeFormValues = {
   incomeName: string;
@@ -84,9 +87,7 @@ export function EqubFinancialEntryForm({
   defaultRound?: number;
   onSaved: () => Promise<void>;
   onCancel: () => void;
-  onSave: (
-    input: RecordIncomeInput | RecordExpenseInput,
-  ) => Promise<void>;
+  onSave: (input: RecordIncomeInput | RecordExpenseInput) => Promise<void>;
 }) {
   const { colors } = useTheme();
   const closeBottomSheet = useBottomSheetStore(
@@ -110,8 +111,8 @@ export function EqubFinancialEntryForm({
       name: "category",
       element: StaticSelect,
       props: {
-        label: "Category",
-        placeholder: "Select a category",
+        label: translateKey(en.common.category),
+        placeholder: translateKey(en.edir.financialregister.selectACategory),
         options: isIncome ? incomeCategories : expenseCategories,
       },
     },
@@ -119,7 +120,9 @@ export function EqubFinancialEntryForm({
       name: "amount",
       element: TextInput,
       props: {
-        label: `Amount (${currency})`,
+        label: i18n.t(translateKey(en.equb.amountValue), {
+          value0: currency,
+        }),
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -137,7 +140,7 @@ export function EqubFinancialEntryForm({
             name: "roundNo" as const,
             element: TextInput,
             props: {
-              label: "Round / period",
+              label: translateKey(en.equb.financialregister.roundPeriod),
               mode: textInputMode.OUTLINE,
               keyboardType: "number-pad",
             },
@@ -148,7 +151,7 @@ export function EqubFinancialEntryForm({
       name: "description",
       element: TextArea,
       props: {
-        label: "Description",
+        label: translateKey(en.common.description),
         mode: textInputMode.OUTLINE,
         numberOfLines: 3,
         maxLength: 1000,
@@ -160,7 +163,9 @@ export function EqubFinancialEntryForm({
             name: "evidence" as const,
             element: TextInput,
             props: {
-              label: "Supporting evidence (optional)",
+              label: translateKey(
+                en.equb.financialregister.supportingEvidenceOptional,
+              ),
               mode: textInputMode.OUTLINE,
               maxLength: 1000,
             },
@@ -218,7 +223,9 @@ export function EqubFinancialEntryForm({
   return (
     <View className="flex-1 px-1 pb-4">
       <FormWrapper<FormValues>
-        headerTitle={`Record ${isIncome ? "income" : "expense"}`}
+        headerTitle={i18n.t(translateKey(en.edir.recordValue), {
+          value0: isIncome ? "income" : "expense",
+        })}
         headerShown={false}
         defaultValues={defaultValues}
         schema={isIncome ? RecordIncomeSchema : RecordExpenseSchema}
@@ -232,7 +239,10 @@ export function EqubFinancialEntryForm({
               color: colors.onSurfaceVariant,
             }}
           >
-            This entry will be added to cycle {cycle.name}.
+            {translateKey(
+              en.equb.financialregister.thisEntryWillBeAddedToCycle,
+            )}{" "}
+            {cycle.name}.
           </Text>
         }
         bottomElement={
@@ -243,7 +253,7 @@ export function EqubFinancialEntryForm({
           ) : undefined
         }
         buttonTitle={`Record ${isIncome ? "income" : "expense"}`}
-        cancelButtonTitle="Cancel"
+        cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
         onCancel={onCancel}
         submitButtonPosition="footer"
         loading={saving}

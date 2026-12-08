@@ -89,7 +89,7 @@ export function ReconciliationAndClose({ tenantId, workspaceId, cycleId, canMana
     : workStep === "payout" || workStep === "returns" ? equbPath(tenantId, "payouts", workspaceId, cycleId)
     : workStep === "contributions" ? equbPath(tenantId, "savings", workspaceId, cycleId)
     : undefined;
-  const canPayMembers = canManage && activeCycle && state.reconciled && netIncome > 0 && !state.distributed;
+  const canPayMembers = canManage && activeCycle && state.comparisonChecked && netIncome > 0 && !state.distributed;
   const canFinish = canManage && activeCycle && progress.canFinish;
   const workDescription = workStep === "draw" ? t(progress.steps.draw.remaining === 1 ? "{count} round needs a winner." : "{count} rounds need a winner.", { count: progress.steps.draw.remaining })
     : workStep === "payout" ? t(progress.steps.payout.remaining === 1 ? "{count} winner payment left." : "{count} winner payments left.", { count: progress.steps.payout.remaining })

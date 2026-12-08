@@ -23,6 +23,8 @@ import {
   type EventMembership,
   type SupportCase,
 } from "./events-support-model";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 function SectionHeading({
   title,
@@ -172,13 +174,17 @@ export function EventDetailsHeader({ group }: { group: EventGroup }) {
           className="text-sm"
           style={{ color: colors.onPrimaryContainer }}
         >
-          Member #{group.memberNumber} · {group.eventCount} family event
+          {translateKey(
+            en.edir.memberstsx.member,
+          )}{group.memberNumber} · {group.eventCount} {translateKey(
+            en.edir.eventsupport.familyEvent,
+          )}
           {group.eventCount === 1 ? "" : "s"}
         </Text>
       </View>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel="Close event details"
+        accessibilityLabel={translateKey(en.edir.eventsupport.closeEventDetails)}
         onPress={closeBottomSheet}
         className="h-9 w-9 items-center justify-center rounded-full"
         style={{ backgroundColor: colors.surface }}
@@ -244,7 +250,7 @@ function SupportCaseCard({
                 fontFamily: "PlusJakartaSansSemiBold",
               }}
             >
-              Financial support
+              {translateKey(en.edir.eventsupport.financialSupport)}
             </Text>
             <Text
               disableTranslation
@@ -261,9 +267,9 @@ function SupportCaseCard({
       {supportTotal > 0 ? (
         <View className="flex-row gap-2">
           {[
-            { label: "Total", value: supportTotal },
-            { label: "Paid", value: paid },
-            { label: "Remaining", value: remaining },
+            { label: translateKey(en.common.total), value: supportTotal },
+            { label: translateKey(en.edir.contributions.paid3), value: paid },
+            { label: translateKey(en.edir.eventsupport.remaining2, "edir.eventsupport.remaining2"), value: remaining },
           ].map((amount) => (
             <View
               key={amount.label}
@@ -293,7 +299,7 @@ function SupportCaseCard({
                   fontFamily: "PlusJakartaSansSemiBold",
                 }}
               >
-                {amount.value.toFixed(2)} ETB
+                {amount.value.toFixed(2)} {translateKey(en.common.etb)}
               </Text>
             </View>
           ))}
@@ -338,7 +344,7 @@ function SupportCaseCard({
                 >
                   {fulfillment.date
                     ? new Date(fulfillment.date).toLocaleDateString()
-                    : "Date unavailable"}
+                    : translateKey(en.edir.eventsupport.dateUnavailable)}
                 </Text>
               </View>
               <Text
@@ -403,7 +409,7 @@ export function EventDetails({
   return (
     <View className="gap-5 px-1 pb-5">
       <SectionHeading
-        title="Family events"
+        title={translateKey(en.edir.eventsupport.familyEvents)}
         count={group.events.length}
         icon={<CalendarDays size={17} color={colors.primary} />}
       />
@@ -441,12 +447,12 @@ export function EventDetails({
               <View className="flex-row gap-2">
                 <InfoTile
                   icon={<CalendarDays size={14} color={colors.primary} />}
-                  label="Date of death"
+                  label={translateKey(en.edir.eventsupport.dateOfDeath)}
                   value={event.dateOfDeath ?? "Not provided"}
                 />
                 <InfoTile
                   icon={<Clock3 size={14} color={colors.primary} />}
-                  label="Reported"
+                  label={translateKey(en.edir.eventsupport.reported, "edir.eventsupport.reported")}
                   value={new Date(event.reportedAt).toLocaleDateString()}
                 />
               </View>
@@ -460,12 +466,12 @@ export function EventDetails({
                   className="flex-1 text-sm"
                   style={{ color: colors.onSurfaceVariant }}
                 >
-                  {event.description || "No description provided."}
+                  {event.description || translateKey(en.edir.eventsupport.noDescriptionProvided)}
                 </Text>
               </View>
               {canManageSupport ? (
                 <Button
-                  title="Assign obligation"
+                  title={translateKey(en.edir.eventsupport.assignObligation)}
                   onPress={() => onAssignObligation(event)}
                   className="mb-0"
                   labelStyle={{ fontSize: 14, fontWeight: "600" }}
@@ -474,7 +480,7 @@ export function EventDetails({
               {eventAssistance.length ? (
                 <View className="gap-3">
                   <SectionHeading
-                    title="Assigned activities"
+                    title={translateKey(en.edir.eventsupport.assignedActivities)}
                     count={eventAssistance.length}
                     icon={<UsersRound size={17} color={colors.primary} />}
                   />
@@ -521,7 +527,7 @@ export function EventDetails({
                         >
                           {item.scheduledDate
                             ? new Date(item.scheduledDate).toLocaleString()
-                            : "Schedule unavailable"}
+                            : translateKey(en.edir.eventsupport.scheduleUnavailable)}
                           {item.note ? ` · ${item.note}` : ""}
                         </Text>
                       </View>
@@ -550,7 +556,7 @@ export function EventDetails({
                     color: colors.onSurfaceVariant,
                   }}
                 >
-                  No support case is linked to this report.
+                  {translateKey(en.edir.eventsupport.noSupportCaseIsLinkedToThisReport)}
                 </Text>
               )}
             </View>

@@ -6,17 +6,19 @@ import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 const sections = [
   {
-    title: "Meetings",
-    description: "Browse scheduled meetings and their attendance.",
+    title: translateKey(en.edir.meetings, "edir.meetings"),
+    description: translateKey(en.edir.browseScheduledMeetingsAndTheirAttendance),
     icon: CalendarDays,
     path: "/edir/meetings",
   },
   {
-    title: "Decisions",
-    description: "Review decisions, committees, and office holders.",
+    title: translateKey(en.edir.decisions),
+    description: translateKey(en.edir.reviewDecisionsCommitteesAndOfficeHolders),
     icon: ClipboardCheck,
     path: "/edir/decisions",
   },
@@ -69,7 +71,7 @@ export default function EdirMeetingsDecisionsRoute() {
   return (
     <EdirWorkspaceRoute
       selectedTab="meetings"
-      title="Meetings and decisions"
+      title={translateKey(en.edir.meetingsAndDecisions, "edir.meetingsAndDecisions")}
       showBackIcon
       renderContent={() => <MeetingDecisionLinks />}
     />

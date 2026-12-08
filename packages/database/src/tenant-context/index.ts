@@ -18,7 +18,9 @@ export async function setTenantContext(
   const validatedTenantId = assertTenantId(tenantId);
 
   await tx.$executeRaw`
-    SELECT set_config('app.tenant_id', ${validatedTenantId}, true)
+    SELECT set_config('app.tenant_id', ${validatedTenantId}, true),
+           set_config('app.platform_user_id', '', true),
+           set_config('app.auth_user_id', '', true)
   `;
 }
 

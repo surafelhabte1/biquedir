@@ -27,7 +27,11 @@ import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { z } from "zod";
 import { ArticlesField, SubArticlesField } from "./bylaw-article-fields";
-import { useCurrentBylaw, useInvalidateBylaw, type BylawScope } from "./bylaw-data";
+import {
+  useCurrentBylaw,
+  useInvalidateBylaw,
+  type BylawScope,
+} from "./bylaw-data";
 import {
   articleToDraft,
   bylawBasePath,
@@ -38,6 +42,9 @@ import {
   type DraftArticle,
   type DraftSub,
 } from "./types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export type BylawFormMode = "create" | "add" | "edit";
 
@@ -54,24 +61,33 @@ type ArticleValues = {
 };
 
 const createSchema = z.object({
-  title: z.string().trim().min(1, "Enter a document title."),
+  title: z.string().trim().min(1, translateKey(en.bylaws.enterADocumentTitle)),
   effectiveFrom: z.string(),
   preamble: z.string(),
   articles: z
     .array(z.custom<DraftArticle>())
-    .min(1, "Add at least one article.")
+    .min(1, translateKey(en.bylaws.addAtLeastOneArticle))
     .refine(
       (articles) => articles.every((article) => article.title.trim()),
-      "Every article needs a title.",
+      translateKey(en.bylaws.everyArticleNeedsATitle),
     ),
 });
 
 const articleSchema = z.object({
-  title: z.string().trim().min(1, "Article title is required."),
+  title: z
+    .string()
+    .trim()
+    .min(1, translateKey(en.bylaws.articleTitleIsRequired)),
   subs: z.array(z.custom<DraftSub>()),
 });
 
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+function Shell({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -96,8 +112,10 @@ function CreateBylawForm({
       name: "title",
       element: TextInput,
       props: {
-        label: "Document title",
-        placeholder: isEdir ? "የመረዳጃ እድር መተዳደሪያ ደንብ" : "የእቁብ መተዳደሪያ ደንብ",
+        label: translateKey(en.bylaws.documentTitle),
+        placeholder: isEdir
+          ? translateKey(en.bylaws.bylawsOfEdir)
+          : translateKey(en.bylaws.bylawsOfEqub),
         mode: textInputMode.OUTLINE,
         maxLength: 300,
       },
@@ -105,7 +123,7 @@ function CreateBylawForm({
     {
       name: "effectiveFrom",
       element: DateField,
-      props: { label: "Effective date" },
+      props: { label: translateKey(en.bylaws.effectiveDate) },
     },
     ...(isEdir
       ? [
@@ -113,8 +131,8 @@ function CreateBylawForm({
             name: "preamble" as const,
             element: TextArea,
             props: {
-              label: "መግቢያ / Preamble",
-              placeholder: "እኛ በ... ክፍለ ከተማ ነዋሪ የሆንን...",
+              label: translateKey(en.bylaws.preamble),
+              placeholder: translateKey(en.bylaws.preamblePlaceholder),
               mode: textInputMode.OUTLINE,
               numberOfLines: 3,
             },
@@ -127,22 +145,28 @@ function CreateBylawForm({
   async function publish(values: CreateValues) {
     setSaving(true);
     try {
-      await apiRequest(bylawBasePath(scope.product, scope.tenantId, scope.workspaceId), {
-        method: "POST",
-        data: {
-          title: values.title.trim(),
-          effectiveFrom: values.effectiveFrom || undefined,
-          preamble: values.preamble.trim()
-            ? { plainText: values.preamble.trim() }
-            : undefined,
-          articles: values.articles.map((article) => ({
-            articleNumber: article.number,
-            title: article.title.trim(),
-            body: draftSubsToBody(article.subs),
-          })),
+      await apiRequest(
+        bylawBasePath(scope.product, scope.tenantId, scope.workspaceId),
+        {
+          method: "POST",
+          data: {
+            title: values.title.trim(),
+            effectiveFrom: values.effectiveFrom || undefined,
+            preamble: values.preamble.trim()
+              ? { plainText: values.preamble.trim() }
+              : undefined,
+            articles: values.articles.map((article) => ({
+              articleNumber: article.number,
+              title: article.title.trim(),
+              body: draftSubsToBody(article.subs),
+            })),
+          },
         },
+      );
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.bylaws.bylawsPublished),
       });
-      Toast.show({ type: "success", text1: "Bylaws published." });
       await onDone();
     } catch {
       // apiRequest's interceptor already surfaces the error toast.
@@ -153,7 +177,7 @@ function CreateBylawForm({
 
   return (
     <FormWrapper<CreateValues>
-      headerTitle="Add bylaws"
+      headerTitle={i18n.t(translateKey(en.bylaws.addBylaws))}
       defaultValues={{
         title: "",
         effectiveFrom: todayDate(),
@@ -162,7 +186,7 @@ function CreateBylawForm({
       }}
       schema={createSchema}
       fields={fields}
-      buttonTitle="Publish"
+      buttonTitle={i18n.t(translateKey(en.bylaws.publish))}
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void publish(values)}
@@ -203,7 +227,7 @@ function ArticleForm({
       name: "title",
       element: TextInput,
       props: {
-        label: "Article title",
+        label: i18n.t(translateKey(en.bylaws.articleTitle)),
         mode: textInputMode.OUTLINE,
         maxLength: 300,
       },
@@ -223,7 +247,10 @@ function ArticleForm({
           `${base}/articles/${encodeURIComponent(article.articleId)}`,
           {
             method: "PATCH",
-            data: { title: values.title.trim(), body: draftSubsToBody(values.subs) },
+            data: {
+              title: values.title.trim(),
+              body: draftSubsToBody(values.subs),
+            },
           },
         );
       } else {
@@ -238,8 +265,10 @@ function ArticleForm({
       }
       Toast.show({
         type: "success",
-        text1: isEdit ? "Article updated." : "Article added.",
-        text2: "A new bylaw version was created.",
+        text1: isEdit
+          ? translateKey(en.bylaws.articleUpdated)
+          : translateKey(en.bylaws.articleAdded),
+        text2: translateKey(en.bylaws.aNewBylawVersionWasCreated),
       });
       await onDone();
     } catch {
@@ -259,8 +288,8 @@ function ArticleForm({
       );
       Toast.show({
         type: "success",
-        text1: "Article removed.",
-        text2: "A new bylaw version was created.",
+        text1: translateKey(en.bylaws.articleRemoved),
+        text2: translateKey(en.bylaws.aNewBylawVersionWasCreated),
       });
       await onDone();
     } catch {
@@ -273,10 +302,10 @@ function ArticleForm({
   function confirmRemove() {
     if (!article) return;
     openConfirmationModal({
-      title: "Remove article?",
-      content: `Remove አንቀጽ ${article.articleNumber}: ${article.title}? This creates a new version; the article stays visible in previous versions.`,
-      okButtonText: "Remove",
-      cancelButtonText: "Cancel",
+      title: translateKey(en.bylaws.removeArticleConfirm),
+      content: `${translateKey(en.bylaws.removeArticle)} ${article.articleNumber}: ${article.title}? ${translateKey(en.bylaws.thiscreatesANewVersionTheArticleStaysVisibleInPreviousVersions)}`,
+      okButtonText: translateKey(en.common.remove),
+      cancelButtonText: translateKey(en.common.cancel),
       onOk: () => void remove(),
       onCancel: () => {},
     });
@@ -289,11 +318,15 @@ function ArticleForm({
 
   return (
     <FormWrapper<ArticleValues>
-      headerTitle={`${isEdit ? "Edit" : "Add"} አንቀጽ ${draft.number}`}
+      headerTitle={`${isEdit ? i18n.t(translateKey(en.common.edit)) : i18n.t(translateKey(en.common.add))} ${i18n.t(translateKey(en.bylaws.article))} ${draft.number}`}
       defaultValues={{ title: draft.title, subs: draft.subs }}
       schema={articleSchema}
       fields={fields}
-      buttonTitle={isEdit ? "Save" : "Add article"}
+      buttonTitle={
+        isEdit
+          ? i18n.t(translateKey(en.common.save))
+          : i18n.t(translateKey(en.bylaws.addArticle))
+      }
       loading={saving}
       disabled={saving}
       onSubmit={(values) => void save(values)}
@@ -302,7 +335,7 @@ function ArticleForm({
       bottomElement={
         isEdit && canRemove ? (
           <Button
-            title="Remove article"
+            title={i18n.t(translateKey(en.bylaws.removeArticle))}
             onPress={confirmRemove}
             mode={buttonMode.OUTLINE}
             tranparent
@@ -337,10 +370,12 @@ export function BylawFormScreen({
 
   if (!canManage) {
     return (
-      <Shell title="ByLaw">
+      <Shell title={translateKey(en.common.bylaw)}>
         <WorkspaceMessage
-          title="Not allowed"
-          description="You do not have permission to manage this organization's bylaws."
+          title={translateKey(en.common.notAllowed)}
+          description={translateKey(
+            en.bylaws.youDoNotHavePermissionToManageThisOrganizationsBylaws,
+          )}
         />
       </Shell>
     );
@@ -348,8 +383,8 @@ export function BylawFormScreen({
 
   if (current.isLoading) {
     return (
-      <Shell title="ByLaw">
-        <WorkspaceLoading label="Loading bylaws..." />
+      <Shell title={translateKey(en.common.bylaw)}>
+        <WorkspaceLoading label={translateKey(en.bylaws.loadingBylaws)} />
       </Shell>
     );
   }
@@ -359,10 +394,12 @@ export function BylawFormScreen({
   if (mode === "create") {
     if (document) {
       return (
-        <Shell title="ByLaw">
+        <Shell title={translateKey(en.common.bylaw)}>
           <WorkspaceMessage
-            title="Bylaws already published"
-            description="Add or edit individual articles from the bylaw document instead."
+            title={translateKey(en.bylaws.bylawsAlreadyPublished)}
+            description={translateKey(
+              en.bylaws.addOrEditIndividualArticlesFromTheBylawDocumentInstead,
+            )}
           />
         </Shell>
       );
@@ -378,10 +415,13 @@ export function BylawFormScreen({
 
   if (!document || (mode === "edit" && !article)) {
     return (
-      <Shell title="ByLaw">
+      <Shell title={translateKey(en.common.bylaw)}>
         <WorkspaceMessage
-          title="Article unavailable"
-          description="This bylaw article could not be found. It may have been changed in a newer version."
+          title={translateKey(en.bylaws.articleUnavailable)}
+          description={translateKey(
+            en.bylaws
+              .thisBylawArticleCouldNotBeFoundItMayHaveBeenChangedInANewerVersion,
+          )}
         />
       </Shell>
     );

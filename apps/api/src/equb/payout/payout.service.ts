@@ -392,16 +392,45 @@ export class EqubPayoutService {
 
       const { rules, positions } = await this.rules(tx, tenant, workspaceId, cycleId, true);
       const pot = new Prisma.Decimal(rules.contributionAmount).mul(positions);
+      // Serialize disbursements for this payout so concurrent requests cannot
+      // both spend the same newly collected balance.
+      const locked = await tx.$queryRaw<Array<{ payoutId: string }>>`
+        SELECT payout_id AS "payoutId" FROM equb.payout
+        WHERE payout_id = ${payoutId}::uuid AND tenant_id = ${tenant}::uuid
+          AND equb_cycle_id = ${cycleId}::uuid
+        FOR UPDATE`;
+      if (!locked.length) throw new NotFoundException();
       const record = (await this.rows(tx, tenant, cycleId)).find((row) => row.payoutId === payoutId);
       if (!record) throw new NotFoundException();
-      if (record.status === "FULFILLED") throw new ConflictException("This payout is already finished.");
-
-      // Draw, then signatures, then pay.
-      await assertFullySigned(tx, tenant, payoutId);
 
       const collected = new Prisma.Decimal(record.collectedAmount);
       const alreadyPaid = new Prisma.Decimal(record.paidAmount);
-      const available = Prisma.Decimal.max(new Prisma.Decimal(0), collected.minus(alreadyPaid));
+      const available = Prisma.Decimal.max(
+        new Prisma.Decimal(0),
+        Prisma.Decimal.min(collected.minus(alreadyPaid), pot.minus(alreadyPaid)),
+      );
+      if (record.status === "FULFILLED" && available.lessThanOrEqualTo(0))
+        throw new ConflictException("This payout is already finished and has no new collected amount to pay.");
+
+      // A finished payout may be reopened only when later collections have created
+      // a real unpaid balance. Existing winner, draw, and signatures stay in place.
+      if (record.status === "FULFILLED") {
+        await tx.$executeRaw`
+          UPDATE equb.payout SET status = 'AUTHORIZED', updated_at = NOW()
+          WHERE payout_id = ${payoutId}::uuid AND tenant_id = ${tenant}::uuid AND status = 'FULFILLED'`;
+        await tx.auditAuditEvent.create({
+          data: {
+            tenantId: tenant, actorUserId: actor, effectiveActorUserId: actor, domain: "EQUB",
+            resourceType: "EQUB_PAYOUT", resourceId: payoutId, action: "EQUB_PAYOUT_REOPENED_FOR_LATE_COLLECTION",
+            correlationId: randomUUID(),
+            contextJson: enrichAuditContext({ cycleId, collected: collected.toString(), alreadyPaid: alreadyPaid.toString(), available: available.toString() }),
+          },
+        });
+      }
+
+      // Draw, then signatures, then pay. The original completed signatures authorize
+      // the top-up; no new draw or signature round is created.
+      await assertFullySigned(tx, tenant, payoutId);
       const amount = value.amount !== undefined ? new Prisma.Decimal(value.amount) : available;
 
       if (amount.lessThanOrEqualTo(0))
@@ -456,6 +485,7 @@ export class EqubPayoutService {
           subject: "EQUB payout",
           message: paymentSmsText("sent", amount.toString(), "ETB"),
           recipients: [{ userId: winner.userId, phone: winner.phone, roleContext: "EQUB_WINNER" }],
+          templateVariables: { amount: amount.toFixed(2), currency: "ETB" },
           createdByUserId: actor,
         });
       }

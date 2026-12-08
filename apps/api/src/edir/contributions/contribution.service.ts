@@ -5,7 +5,7 @@ import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import type { EdirContracts } from "@biquedir/contracts";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
-import { paymentSmsText, queueSms } from "../../comms/emit-sms.js";
+import { paymentSmsText, queueSms, renderSmsTemplate } from "../../comms/emit-sms.js";
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
 import { assertEdirFeature, edirSubscriptionPeriod, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
@@ -260,6 +260,7 @@ export class EdirContributionService {
           eventType: "EDIR_PAYMENT_REQUEST_APPROVED", subject: "EDIR payment approved",
           message: paymentSmsText("approved", paymentAmount.toString(), request.currency),
           recipients: [{ userId: approvedMember.userId, phone: approvedMember.phone, roleContext: "EDIR_MEMBER" }],
+          templateVariables: { amount: paymentAmount.toFixed(2), currency: request.currency },
           createdByUserId: actor,
         });
       }
@@ -643,6 +644,8 @@ export class EdirContributionService {
           eventType: "EDIR_CONTRIBUTION_PAYMENT_RECORDED", subject: "EDIR payment recorded",
           message: paymentSmsText("recorded", paymentAmount.toString(), obligation.currency),
           recipients: [{ userId: paidMember.userId, phone: paidMember.phone, roleContext: "EDIR_MEMBER" }],
+          templateCode: "EDIR_PAYMENT_RECORDED",
+          templateVariables: { amount: paymentAmount.toFixed(2), currency: obligation.currency },
           createdByUserId: actor,
         });
       }
@@ -741,11 +744,6 @@ export class EdirContributionService {
     // Collection dates and times follow Ethiopia's UTC+03:00 calendar.
     const today = addisDayStart(now);
     const schedules = await tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today } }, orderBy: { effectiveFrom: "asc" } });
-    const recipients = await tx.edirMembership.findMany({
-      where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { accountStatus: "ACTIVE", phone: { not: null } } } },
-      select: { userId: true, userRef: { select: { phone: true } } },
-    });
-    // In-app reminders reach every active member, including those without a phone number.
     const inAppRecipients = await tx.edirMembership.findMany({
       where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { accountStatus: "ACTIVE" } } },
       select: { userId: true },
@@ -758,34 +756,71 @@ export class EdirContributionService {
       for (let ordinal = 0; ordinal < 2400; ordinal++) {
         const periodStart = addInterval(anchor, ordinal, schedule.interval, schedule.customIntervalDays);
         if (periodStart > today || (endExclusive && periodStart >= endExclusive)) break;
-        if (periodStart < today) continue;
-        const scheduledAt = new Date(`${dateText(periodStart)}T${schedule.collectionTime}:00+03:00`);
+        const reminderDate = utcDayStart(new Date(periodStart.getTime() + 2 * 24 * 60 * 60 * 1000));
+        if (reminderDate > today) continue;
+        if (reminderDate < today) continue;
+        const scheduledAt = new Date(`${dateText(reminderDate)}T${schedule.collectionTime}:00+03:00`);
         if (scheduledAt > now) break;
+        const unpaid = await tx.$queryRaw<Array<{ userId: string; phone: string | null; outstanding: string }>>`
+          SELECT m.user_id AS "userId", u.phone AS phone,
+            GREATEST(ob.amount - COALESCE(paid.amount, 0), 0)::numeric(19,2)::text AS outstanding
+          FROM edir.contribution_obligation ob
+          JOIN edir.membership m ON m.edir_membership_id = ob.edir_membership_id
+            AND m.tenant_id = ob.tenant_id AND m.current_status = 'ACTIVE'
+          JOIN platform.user_account u ON u.user_id = m.user_id
+            AND u.account_status = 'ACTIVE'
+          LEFT JOIN LATERAL (
+            SELECT sum(a.allocated_amount) AS amount
+            FROM finance.payment_allocation a
+            JOIN finance.payment p ON p.payment_id = a.payment_id AND p.tenant_id = a.tenant_id
+            WHERE a.tenant_id = ob.tenant_id AND a.obligation_identity_id = ob.obligation_identity_id
+              AND p.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+          ) paid ON true
+          WHERE ob.tenant_id = ${tenantId}::uuid
+            AND ob.edir_workspace_id = ${workspace}::uuid
+            AND ob.edir_contribution_schedule_id = ${version.scheduleId}::uuid
+            AND ob.due_date = ${periodStart}::date
+            AND ob.status NOT IN ('CANCELLED','VOID','SETTLED','PAID','WAIVED')
+            AND ob.amount > COALESCE(paid.amount, 0)
+            AND NOT EXISTS (
+              SELECT 1 FROM edir.contribution_payment_request request
+              WHERE request.tenant_id = ob.tenant_id AND request.edir_obligation_id = ob.edir_obligation_id
+                AND request.status = 'PENDING'
+            )`;
+        if (!unpaid.length) continue;
         const marker = await tx.edirContributionReminder.createMany({
           data: [{ tenantId, edirWorkspaceId: workspace, scheduleId: version.scheduleId, periodStart }],
           skipDuplicates: true,
         });
         if (marker.count === 0) continue;
-        const intervalDescription = schedule.interval === "CUSTOM" ? `every ${schedule.customIntervalDays} days` : schedule.interval.toLowerCase();
-        const message = `Reminder: your ${intervalDescription} EDIR contribution of ETB ${schedule.amount} is due today (${dateText(periodStart)}).`;
-        const communication = await tx.commsCommunicationEvent.create({ data: {
-          tenantId,
-          sourceDomain: "EDIR",
-          sourceEntityType: "EDIR_CONTRIBUTION_SCHEDULE",
-          sourceEntityId: version.scheduleId,
-          eventType: "EDIR_CONTRIBUTION_DUE_REMINDER",
-          subject: `EDIR contribution due: ${workspaceRow.name}`,
-          contentPayload: { message, workspaceName: workspaceRow.name, interval: schedule.interval, amount: schedule.amount, currency: "ETB", dueDate: dateText(periodStart), collectionTime: schedule.collectionTime, timezone: "Africa/Addis_Ababa", scheduledAt: scheduledAt.toISOString() } as Prisma.InputJsonValue,
-          status: recipients.length ? "QUEUED" : "NO_RECIPIENTS",
-          createdByUserId: actor,
-        } });
-        const snapshots = recipients.length ? await tx.commsRecipientSnapshot.createManyAndReturn({
-          data: recipients.filter((recipient) => recipient.userRef.phone).map((recipient) => ({ tenantId, communicationEventId: communication.communicationEventId, userId: recipient.userId, addressValue: recipient.userRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
-          select: { recipientSnapshotId: true },
-        }) : [];
-        await queueEdirSms(tx, tenantId, workspace, snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId), now);
-        await createInAppNotifications(tx, { tenantId, workspaceId: workspace, communicationEventId: communication.communicationEventId, eventType: "EDIR_CONTRIBUTION_DUE_REMINDER", userIds: inAppRecipients.map(({ userId }) => userId), payload: { workspaceName: workspaceRow.name, interval: schedule.interval, customIntervalDays: schedule.customIntervalDays ?? null, amount: schedule.amount, currency: "ETB", dueDate: dateText(periodStart), collectionTime: schedule.collectionTime }, now });
-        queued++;
+        const byBalance = new Map<string, typeof unpaid>();
+        for (const recipient of unpaid) byBalance.set(recipient.outstanding, [...(byBalance.get(recipient.outstanding) ?? []), recipient]);
+        for (const [outstanding, recipients] of byBalance) {
+          const smsRecipients = recipients.filter((recipient): recipient is { userId: string; phone: string; outstanding: string } => !!recipient.phone);
+          if (!smsRecipients.length) continue;
+          const fallbackMessage = `Reminder: your EDIR contribution due ${dateText(periodStart)} is still unpaid. Amount: ${schedule.currency} ${outstanding}.`;
+          const message = await renderSmsTemplate(tx, "EDIR_CONTRIBUTION_DUE_REMINDER", fallbackMessage, {
+            workspaceName: workspaceRow.name, amount: outstanding, currency: schedule.currency, dueDate: dateText(periodStart),
+          });
+          const communication = await tx.commsCommunicationEvent.create({ data: {
+            tenantId,
+            sourceDomain: "EDIR",
+            sourceEntityType: "EDIR_CONTRIBUTION_SCHEDULE",
+            sourceEntityId: version.scheduleId,
+            eventType: "EDIR_CONTRIBUTION_DUE_REMINDER",
+            subject: `EDIR contribution due: ${workspaceRow.name}`,
+            contentPayload: { message, workspaceName: workspaceRow.name, amount: outstanding, currency: schedule.currency, dueDate: dateText(periodStart), reminderDate: dateText(reminderDate), collectionTime: schedule.collectionTime, timezone: "Africa/Addis_Ababa", scheduledAt: scheduledAt.toISOString() } as Prisma.InputJsonValue,
+          status: "QUEUED",
+            createdByUserId: actor,
+          } });
+          const snapshots = await tx.commsRecipientSnapshot.createManyAndReturn({
+            data: smsRecipients.map(({ userId, phone }) => ({ tenantId, communicationEventId: communication.communicationEventId, userId, addressValue: phone, recipientRoleContext: "EDIR_MEMBER" })),
+            select: { recipientSnapshotId: true },
+          });
+          await queueEdirSms(tx, tenantId, workspace, snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId), now);
+          queued += smsRecipients.length;
+        }
+        await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_CONTRIBUTION_DUE_REMINDER", userIds: inAppRecipients.map(({ userId }) => userId), payload: { workspaceName: workspaceRow.name, amount: schedule.amount, currency: schedule.currency, dueDate: dateText(periodStart), reminderDate: dateText(reminderDate), collectionTime: schedule.collectionTime }, now });
       }
     }
     return queued;

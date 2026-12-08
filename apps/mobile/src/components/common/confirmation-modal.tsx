@@ -3,6 +3,8 @@ import { useTheme } from "react-native-paper";
 
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 import {
   ConfirmationModalPropsType,
@@ -46,7 +48,11 @@ export const Index = () => {
         <Text
           variant="titleMedium"
           className="flex-1"
-          style={{ fontFamily: "PlusJakartaSansBold", fontSize: 17, color: colors.onSurface }}
+          style={{
+            fontFamily: "PlusJakartaSansBold",
+            fontSize: 17,
+            color: colors.onSurface,
+          }}
           disableTranslation={true}
         >
           {confirmationModalProps.title ?? defaultConfirmationModalProps.title}
@@ -77,7 +83,7 @@ export const Index = () => {
           title={
             confirmationModalProps.cancelButtonText ??
             defaultConfirmationModalProps.cancelButtonText ??
-            "Cancel"
+            translateKey(en.common.cancel)
           }
           onPress={handleCancel}
           mode={buttonMode.OUTLINE}
@@ -95,7 +101,7 @@ export const Index = () => {
           title={
             confirmationModalProps.okButtonText ??
             defaultConfirmationModalProps.okButtonText ??
-            "Confirm"
+            translateKey(en.common.confirm)
           }
           onPress={handleConfirm}
           style={{ marginBottom: 0, flex: 1 }}

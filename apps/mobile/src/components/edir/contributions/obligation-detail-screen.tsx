@@ -23,6 +23,8 @@ import {
   paymentMethodLabel,
   paymentStatusFor,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // One member's contribution or Penalty Fee: amounts, pending request and payment history.
 export function ObligationDetailScreen({
@@ -34,13 +36,17 @@ export function ObligationDetailScreen({
 }) {
   const { colors } = useTheme();
   const { obligations, pending } = context.contributions.index;
-  const obligation = obligations.find((item) => item.obligationId === obligationId);
+  const obligation = obligations.find(
+    (item) => item.obligationId === obligationId,
+  );
 
   if (!obligation) {
     return (
       <WorkspaceMessage
-        title="Contribution unavailable"
-        description="This contribution record could not be found."
+        title={translateKey(en.edir.contributions.contributionUnavailable)}
+        description={translateKey(
+          en.edir.contributions.thisContributionRecordCouldNotBeFound,
+        )}
       />
     );
   }
@@ -85,36 +91,58 @@ export function ObligationDetailScreen({
         </View>
         {isContribution ? (
           <InfoRow
-            label="Contribution"
-            value={interval ? `${interval} contribution` : "Regular contribution"}
+            label={translateKey(en.tabs.contribution)}
+            value={
+              interval
+                ? `${interval} contribution`
+                : translateKey(en.edir.contributions.regularContribution)
+            }
           />
         ) : (
           <>
             <InfoRow
-              label="Penalty Fee type"
+              label={translateKey(en.edir.penaltyFeeType)}
               value={obligationTypeName(
                 obligation.type,
                 obligation.reason,
                 context.contributions.index.customObligationAmounts,
               )}
             />
-            <InfoRow label="Reason" value={obligation.reason || "-"} />
+            <InfoRow
+              label={translateKey(
+                en.edir.contributions.reason2,
+                "edir.contributions.reason2",
+              )}
+              value={obligation.reason || "-"}
+            />
           </>
         )}
         {obligation.periodStart && obligation.periodEnd ? (
           <InfoRow
-            label="Period"
+            label={translateKey(en.edir.contributions.period)}
             value={`${formatDate(obligation.periodStart)} – ${formatDate(obligation.periodEnd)}`}
           />
         ) : null}
         <InfoRow
-          label="Due date"
+          label={translateKey(en.edir.contributions.dueDate)}
           value={`${formatDate(obligation.dueDate)}${obligation.collectionTime ? ` · ${obligation.collectionTime}` : ""}`}
         />
-        <InfoRow label="Amount" value={formatEtb(obligation.amount)} />
-        <InfoRow label="Paid so far" value={formatEtb(obligation.allocatedAmount)} />
+        <InfoRow
+          label={translateKey(
+            en.edir.contributions.amountEtb,
+            "edir.contributions.amountEtb",
+          )}
+          value={formatEtb(obligation.amount)}
+        />
+        <InfoRow
+          label={translateKey(en.edir.contributions.paidSoFar)}
+          value={formatEtb(obligation.allocatedAmount)}
+        />
         {outstanding > 0 ? (
-          <InfoRow label="Remaining amount" value={formatEtb(outstanding)} />
+          <InfoRow
+            label={translateKey(en.edir.contributions.remainingAmount)}
+            value={formatEtb(outstanding)}
+          />
         ) : null}
       </View>
 
@@ -130,21 +158,36 @@ export function ObligationDetailScreen({
         >
           <Text
             disableTranslation
-            style={[styles.sectionTitle, { color: colors.onSecondaryContainer }]}
+            style={[
+              styles.sectionTitle,
+              { color: colors.onSecondaryContainer },
+            ]}
           >
-            Pending payment request
+            {translateKey(en.edir.contributions.pendingPaymentRequest)}
           </Text>
-          <InfoRow label="Amount submitted" value={formatEtb(pendingRequest.amount)} />
           <InfoRow
-            label="Payment method"
+            label={translateKey(en.edir.contributions.amountSubmitted)}
+            value={formatEtb(pendingRequest.amount)}
+          />
+          <InfoRow
+            label={translateKey(en.edir.contributions.paymentMethod)}
             value={paymentMethodLabel(pendingRequest.paymentMethod)}
           />
-          <InfoRow label="Date paid" value={formatDate(pendingRequest.paidAt)} />
+          <InfoRow
+            label={translateKey(en.edir.contributions.datePaid)}
+            value={formatDate(pendingRequest.paidAt)}
+          />
           {pendingRequest.externalReference ? (
-            <InfoRow label="Reference" value={pendingRequest.externalReference} />
+            <InfoRow
+              label={translateKey(en.common.reference)}
+              value={pendingRequest.externalReference}
+            />
           ) : null}
           {pendingRequest.memberNote ? (
-            <InfoRow label="Member note" value={pendingRequest.memberNote} />
+            <InfoRow
+              label={translateKey(en.edir.contributions.memberNote)}
+              value={pendingRequest.memberNote}
+            />
           ) : null}
           {pendingRequest.evidenceFileId ? (
             <EvidencePreview
@@ -163,13 +206,13 @@ export function ObligationDetailScreen({
 
       {canRecord && pendingRequest ? (
         <Button
-          title="Review payment"
+          title={translateKey(en.edir.contributions.reviewPayment)}
           onPress={() => openReviewPaymentRequest(pendingRequest.requestId)}
           style={styles.action}
         />
       ) : canRecord && outstanding > 0 ? (
         <Button
-          title="Record payment"
+          title={translateKey(en.edir.contributions.recordPayment)}
           onPress={() => openRecordContributionPayment(obligation.obligationId)}
           style={styles.action}
         />

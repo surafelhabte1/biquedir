@@ -22,6 +22,8 @@ import { holders, type DrawMode, type DrawScope, type EligiblePosition } from ".
 import { useDrawState } from "./use-draw-state";
 import { useWheelSpin } from "./use-wheel-spin";
 import { WinnerDialog } from "./winner-dialog";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function DrawScreen({
   scope,
@@ -124,11 +126,11 @@ export function DrawScreen({
   if (draw.overview.error) {
     return (
       <WorkspaceMessage
-        title="Draw unavailable"
-        description="We could not load the draw. Check your connection and try again."
+        title={translateKey(en.equb.draw.drawUnavailable)}
+        description={translateKey(en.equb.draw.weCouldNotLoadTheDrawCheckYourConnectionAndTryAgain)}
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void draw.overview.refetch()}
             loading={draw.overview.isFetching}
             mode={buttonMode.OUTLINE}
@@ -163,8 +165,8 @@ export function DrawScreen({
       >
         {!draw.upfront && canManage && draw.hasDrawableRound ? (
           <StaticSelect
-            label="Round to draw"
-            placeholder="Select a round"
+            label={translateKey(en.equb.draw.roundToDraw)}
+            placeholder={translateKey(en.equb.draw.selectARound)}
             options={draw.roundOptions}
             value={selectedRound !== null ? String(selectedRound) : undefined}
             onChangeText={changeRound}
@@ -186,7 +188,9 @@ export function DrawScreen({
           />
           {canSpin ? (
             <Text disableTranslation style={[styles.hint, { color: colors.onSurfaceVariant }]}>
-              Tap {eligible.length === 1 ? "SELECT" : "SPIN"} to draw {draw.roundLabel(selectedRound)}.
+              {translateKey(en.equb.draw.tap, "equb.draw.tap")} {eligible.length === 1 ? "SELECT" : "SPIN"} {translateKey(
+                en.equb.draw.toDraw,
+              )} {draw.roundLabel(selectedRound)}.
             </Text>
           ) : null}
         </View>
@@ -211,7 +215,7 @@ export function DrawScreen({
 
         {canManage && !draw.upfront && selectedRound !== null && !draw.isDrawnRound ? (
           <Button
-            title="Sell this round"
+            title={translateKey(en.equb.draw.sellThisRound)}
             onPress={() => router.push(`/equb/sell-round?round=${selectedRound}` as Href)}
             disabled={spinning || Boolean(confirmed)}
             mode={buttonMode.OUTLINE}
@@ -222,7 +226,7 @@ export function DrawScreen({
       </ScrollView>
 
       <WinnerDialog
-        title="Winner"
+        title={translateKey(en.equb.draw.winner2, "equb.draw.winner2")}
         badge="Winner"
         winner={
           confirmed
@@ -237,7 +241,7 @@ export function DrawScreen({
         actions={
           <>
             <Button
-              title="Close"
+              title={translateKey(en.common.close, "common.close")}
               onPress={dismissWinner}
               disabled={saving}
               mode={buttonMode.OUTLINE}

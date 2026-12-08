@@ -10,6 +10,9 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import type { FinancialDirection, FinancialRegisterEntry } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 function label(value: string) {
   return value
@@ -50,7 +53,7 @@ function EntryCard({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`View transaction details for ${entry.title}`}
+      accessibilityLabel={`${translateKey(en.ledger.viewTransactionDetailsFor)} ${entry.title}`}
       onPress={onPress}
       className="rounded-lg border p-5"
       style={{
@@ -97,12 +100,27 @@ function TransactionDetails({
 }) {
   const { colors } = useTheme();
   const fields = [
-    { label: "Type", value: direction === "INCOME" ? "Income" : "Expense" },
-    { label: "Amount", value: amount(entry.amount, entry.currency) },
-    { label: "Category", value: label(entry.category) },
-    { label: "Date", value: dateLabel(entry.date) },
-    ...(entry.status ? [{ label: "Status", value: label(entry.status) }] : []),
-    ...(entry.details ? [{ label: "Details", value: entry.details }] : []),
+    {
+      label: translateKey(en.common.type),
+      value: direction === "INCOME" ? "Income" : "Expense",
+    },
+    {
+      label: translateKey(en.common.amount),
+      value: amount(entry.amount, entry.currency),
+    },
+    { label: translateKey(en.common.category), value: label(entry.category) },
+    { label: translateKey(en.common.date), value: dateLabel(entry.date) },
+    ...(entry.status
+      ? [
+          {
+            label: translateKey(en.common.status),
+            value: label(entry.status),
+          },
+        ]
+      : []),
+    ...(entry.details
+      ? [{ label: translateKey(en.common.details), value: entry.details }]
+      : []),
   ];
 
   return (
@@ -164,7 +182,10 @@ export function FinancialRegisterList({
         })),
     [entries],
   );
-  const title = direction === "INCOME" ? "Income" : "Expenses";
+  const title =
+    direction === "INCOME"
+      ? i18n.t(translateKey(en.common.income))
+      : i18n.t(translateKey(en.common.expenses));
 
   return (
     <View className="flex-1 gap-3">
@@ -180,7 +201,7 @@ export function FinancialRegisterList({
           className="text-sm"
           style={{ color: colors.onSurfaceVariant }}
         >
-          Total {title.toLocaleLowerCase()}
+          {translateKey(en.common.total)} {title.toLocaleLowerCase()}
         </Text>
         <Text
           disableTranslation
@@ -205,22 +226,26 @@ export function FinancialRegisterList({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title={`${title} register`}
+        title={`${title} ${i18n.t(translateKey(en.common.register))}`}
         itemLabel={
-          direction === "INCOME" ? "income entries" : "expense entries"
+          direction === "INCOME"
+            ? i18n.t(translateKey(en.common.income))
+            : i18n.t(translateKey(en.common.expenses))
         }
         searchPlaceholder={`Search ${title.toLocaleLowerCase()}`}
         searchAccessibilityLabel={`Search ${title.toLocaleLowerCase()}`}
         searchPromptTitle={`Search ${title.toLocaleLowerCase()}`}
-        searchPromptDescription="Search by category, description, date, or reference."
-        filterLabel="Category"
-        filterSheetTitle="Filter entries by category"
+        searchPromptDescription={translateKey(
+          en.ledger.searchByCategoryDescriptionDateOrReference,
+        )}
+        filterLabel={translateKey(en.common.category)}
+        filterSheetTitle={translateKey(en.ledger.filterEntriesByCategory)}
         filterOptions={categories}
         allFilterValue="ALL"
-        allFilterLabel="All categories"
-        emptyTitle={`No ${title.toLocaleLowerCase()} recorded`}
-        emptyMessage="New entries will appear here."
-        noResultsMessage={`No ${title.toLocaleLowerCase()} match these filters.`}
+        allFilterLabel={translateKey(en.ledger.allCategories)}
+        emptyTitle={`${translateKey(en.common.no)} ${title.toLocaleLowerCase()} ${translateKey(en.common.recorded)}`}
+        emptyMessage={translateKey(en.ledger.newEntriesWillAppearHere)}
+        noResultsMessage={`${translateKey(en.common.no)} ${title.toLocaleLowerCase()} ${translateKey(en.common.matchTheseFilters)}.`}
         loading={loading}
         error={error}
         onRetry={onRetry}
@@ -276,7 +301,10 @@ export function FinancialDirectionToggle({
     >
       {(["INCOME", "EXPENSE"] as const).map((direction) => {
         const selected = direction === value;
-        const title = direction === "INCOME" ? "Income" : "Expenses";
+        const title =
+          direction === "INCOME"
+            ? translateKey(en.common.income)
+            : translateKey(en.common.expenses);
         return (
           <TouchableOpacity
             key={direction}

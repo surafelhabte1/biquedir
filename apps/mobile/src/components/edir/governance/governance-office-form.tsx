@@ -24,6 +24,9 @@ import {
 import { DateField } from "../date-field";
 import { Text } from "@/src/components/ui/text";
 import { OfficeHolderAssign } from "../../../../../../packages/validation/src/edir";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 type OfficeHolderValues = {
   committeeId: string;
@@ -84,8 +87,8 @@ export function GovernanceOfficeForm({
         name: "officeCode",
         element: TextInput,
         props: {
-          label: "Office title",
-          placeholder: "Chairperson",
+          label: translateKey(en.edir.governance.officeTitle),
+          placeholder: translateKey(en.edir.governance.chairperson, "edir.governance.chairperson"),
           mode: textInputMode.OUTLINE,
           maxLength: 120,
         },
@@ -94,7 +97,7 @@ export function GovernanceOfficeForm({
         name: "membershipId",
         element: StaticSelect,
         props: {
-          label: "Member",
+          label: translateKey(en.equb.member.member),
           placeholder: memberPages.isLoading
             ? "Loading members"
             : "Select member",
@@ -102,17 +105,17 @@ export function GovernanceOfficeForm({
             value: member.membershipId,
             label: `${member.memberNumber} · ${member.person.displayName || [member.person.givenName, member.person.fatherName, member.person.grandfatherName].filter(Boolean).join(" ")}`,
           })),
-          menuSearch: { placeholder: "Search members", filterKey: "title" },
+          menuSearch: { placeholder: translateKey(en.members.searchMembers), filterKey: "title" },
         },
       },
       {
         name: "committeeId",
         element: StaticSelect,
         props: {
-          label: "Committee (optional)",
-          placeholder: "No committee",
+          label: translateKey(en.edir.governance.committeeOptional),
+          placeholder: translateKey(en.edir.governance.noCommittee),
           options: [
-            { value: "", label: "No committee" },
+            { value: "", label: translateKey(en.edir.governance.noCommittee) },
             ...committees.map((committee) => ({
               value: committee.committeeId,
               label: committee.name,
@@ -123,7 +126,7 @@ export function GovernanceOfficeForm({
       {
         name: "effectiveFrom",
         element: DateField,
-        props: { label: "Effective from" },
+        props: { label: translateKey(en.edir.governance.effectiveFrom, "edir.governance.effectiveFrom") },
       },
     ],
     [committees, memberPages.isLoading, members],
@@ -133,7 +136,7 @@ export function GovernanceOfficeForm({
     if (!canReadMembers) {
       Toast.show({
         type: "error",
-        text1: "Member access is required to appoint an office holder.",
+        text1: translateKey(en.edir.governance.memberAccessIsRequiredToAppointAnOfficeHolder),
       });
       return;
     }
@@ -147,13 +150,13 @@ export function GovernanceOfficeForm({
       await queryClient.invalidateQueries({
         queryKey: ["edir-governance", tenantId, workspaceId],
       });
-      Toast.show({ type: "success", text1: "Office holder appointed." });
+      Toast.show({ type: "success", text1: translateKey(en.edir.governance.officeHolderAppointed) });
       router.back();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not appoint office holder",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.edir.governance.couldNotAppointOfficeHolder),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -164,7 +167,7 @@ export function GovernanceOfficeForm({
     return (
       <View style={styles.center}>
         <Text disableTranslation>
-          Member read access is required to select an office holder.
+          {translateKey(en.edir.governance.memberReadAccessIsRequiredToSelectAnOfficeHolder)}
         </Text>
       </View>
     );
@@ -186,7 +189,7 @@ export function GovernanceOfficeForm({
         <Text disableTranslation>
           {error instanceof Error
             ? error.message
-            : "Office holder options could not be loaded."}
+            : translateKey(en.edir.governance.officeHolderOptionsCouldNotBeLoaded)}
         </Text>
         <Button
           mode="outlined"
@@ -195,15 +198,14 @@ export function GovernanceOfficeForm({
             if (governanceQuery.isError) void governanceQuery.refetch();
           }}
         >
-          Try again
-        </Button>
+          {i18n.t(translateKey(en.common.tryAgain))}</Button>
       </View>
     );
   }
 
   return (
     <FormWrapper<OfficeHolderValues>
-      headerTitle="Appoint office holder"
+      headerTitle={translateKey(en.edir.governance.appointOfficeHolder)}
       defaultValues={{
         committeeId: "",
         membershipId: "",
@@ -215,7 +217,7 @@ export function GovernanceOfficeForm({
       topElement={
         members.length === 0 ? (
           <Text disableTranslation>
-            No active members are available to appoint.
+            {translateKey(en.edir.governance.noActiveMembersAreAvailableToAppoint)}
           </Text>
         ) : undefined
       }
@@ -228,13 +230,12 @@ export function GovernanceOfficeForm({
               loading={memberPages.isFetchingNextPage}
               disabled={memberPages.isFetchingNextPage}
             >
-              Load more members
-            </Button>
+              {i18n.t(translateKey(en.edir.governance.loadMoreMembers))}</Button>
           </View>
         ) : undefined
       }
-      buttonTitle="Save appointment"
-      cancelButtonTitle="Cancel"
+      buttonTitle={translateKey(en.edir.governance.saveAppointment)}
+      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
       onCancel={() => router.back()}
       submitButtonPosition="footer"
       loading={saving}

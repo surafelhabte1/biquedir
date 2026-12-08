@@ -1,12 +1,22 @@
+import i18n from "@/i18n";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import Button, { buttonMode } from "@/src/components/ui/button";
-import { useConfirmationModalStore, useModalStore } from "@/src/store/modal.store";
+import {
+  useConfirmationModalStore,
+  useModalStore,
+} from "@/src/store/modal.store";
 import Toast from "@/src/utils/toast";
 import { useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { deactivateParticipant, reactivateParticipant } from "../members-data";
-import { formatAmount, type EqubParticipation, type MembersScope } from "../types";
+import {
+  formatAmount,
+  type EqubParticipation,
+  type MembersScope,
+} from "../types";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 // Deactivating a member stops their saving and returns what they paid in;
 // an inactive member can be activated again while the cycle is still READY.
@@ -25,7 +35,9 @@ export function MemberStatusAction({
 }) {
   const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
-  const openConfirmationModal = useConfirmationModalStore((state) => state.openConfirmationModal);
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
   const openModal = useModalStore((state) => state.openModal);
   const active = member.currentStatus === "ACTIVE";
   if (active ? !canDeactivate : !canReactivate) return null;
@@ -44,11 +56,14 @@ export function MemberStatusAction({
 
   const deactivate = () =>
     run(async () => {
-      const result = await deactivateParticipant(scope, member.cycleParticipationId);
+      const result = await deactivateParticipant(
+        scope,
+        member.cycleParticipationId,
+      );
       const owed = Number(result.returnAmount) || 0;
       Toast.show({
         type: "success",
-        text1: "Member left",
+        text1: translateKey(en.equb.members.memberLeft),
         text2:
           owed > 0
             ? `${formatAmount(owed, result.currency || "ETB")} is due in Payout.`
@@ -59,19 +74,35 @@ export function MemberStatusAction({
   const reactivate = () =>
     run(async () => {
       await reactivateParticipant(scope, member.cycleParticipationId);
-      Toast.show({ type: "success", text1: "Member activated." });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.members.memberActivated),
+      });
     });
 
   function confirmDeactivate() {
     openConfirmationModal({
-      title: "Member leaving?",
-      content: `${member.personName ?? "This member"} (positions ${member.positions ?? member.participationNo}) stops saving and the savings they paid in are returned.`,
-      okButtonText: "Stop and return savings",
-      cancelButtonText: "Keep member active",
+      title: translateKey(en.equb.members.memberLeaving),
+      content: i18n.t(
+        translateKey(
+          en.equb
+            .valuePositionsValueStopsSavingAndTheSavingsTheyPaidInAreReturned,
+        ),
+        {
+          value0: member.personName ?? "This member",
+          value1: member.positions ?? member.participationNo,
+        },
+      ),
+      okButtonText: translateKey(en.equb.members.stopAndReturnSavings),
+      cancelButtonText: translateKey(en.equb.members.keepMemberActive),
       onOk: () => void deactivate(),
       onCancel: () => {},
     });
-    openModal({ content: <ConfirmationModal />, showLoadingSpin: false, widthPercent: 90 });
+    openModal({
+      content: <ConfirmationModal />,
+      showLoadingSpin: false,
+      widthPercent: 90,
+    });
   }
 
   return (

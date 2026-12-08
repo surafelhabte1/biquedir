@@ -31,6 +31,8 @@ const config: NextConfig = {
       { source: "/api/registration-requests", destination: `${apiOrigin.origin}/api/registration-requests` },
       { source: "/api/platform/workspaces/:path*", destination: `${apiOrigin.origin}/api/platform/workspaces/:path*` },
       { source: "/api/platform/subscription-plans/:path*", destination: `${apiOrigin.origin}/api/platform/subscription-plans/:path*` },
+      { source: "/api/platform/notification-templates/:path*", destination: `${apiOrigin.origin}/api/platform/notification-templates/:path*` },
+      { source: "/api/platform/notification-templates", destination: `${apiOrigin.origin}/api/platform/notification-templates` },
       { source: "/api/member-portal/:path*", destination: `${apiOrigin.origin}/api/member-portal/:path*` },
       { source: "/api/notifications/:path*", destination: `${apiOrigin.origin}/api/notifications/:path*` },
       { source: "/api/platform/notifications", destination: `${apiOrigin.origin}/api/platform/notifications` },

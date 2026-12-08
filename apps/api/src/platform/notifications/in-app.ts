@@ -1,4 +1,5 @@
 import type { Prisma } from "@biquedir/database";
+import { hasTemplateValues, readTemplateContent, renderTemplate } from "./notification-template.catalog.js";
 
 /** Event types that create in-app notifications. */
 export type InAppEventType =
@@ -49,7 +50,9 @@ export type InAppEventType =
   | "EQUB_CAPACITY_ADDON_APPROVED"
   | "EQUB_CAPACITY_ADDON_REJECTED"
   | "EQUB_CYCLE_REQUEST_APPROVED"
-  | "EQUB_CYCLE_REQUEST_REJECTED";
+  | "EQUB_CYCLE_REQUEST_REJECTED"
+  | "EQUB_NEXT_CYCLE_MEMBER_ADDED"
+  | "EQUB_NEXT_CYCLE_MEMBER_REMOVED";
 
 /**
  * Records one in-app notification per recipient. It needs no phone number or SMS
@@ -72,6 +75,24 @@ export async function createInAppNotifications(
 ) {
   const userIds = [...new Set(input.userIds.filter((id): id is string => !!id))];
   if (!userIds.length) return 0;
+  let payload = input.payload;
+  const template = await tx.platformNotificationTemplate.findUnique({ where: { templateCode: input.eventType } });
+  if (template?.isActive && Array.isArray(template.channels) && template.channels.includes("IN_APP")) {
+    const content = readTemplateContent(template.translations);
+    const variables = Array.isArray(template.variables) ? template.variables.filter((item): item is string => typeof item === "string") : [];
+    const values: Record<string, unknown> = {
+      ...input.payload,
+      amount: input.payload.amount ?? input.payload.amountEtb,
+      currency: input.payload.currency ?? "ETB",
+      rounds: Array.isArray(input.payload.rounds) ? input.payload.rounds.join(", ") : input.payload.rounds,
+    };
+    if (content.inAppTitle && content.inAppBody && hasTemplateValues(content.inAppTitle, values) && hasTemplateValues(content.inAppBody, values)) {
+      payload = { ...input.payload, _templateText: {
+        title: renderTemplate(content.inAppTitle, values, variables),
+        body: renderTemplate(content.inAppBody, values, variables),
+      } };
+    }
+  }
   const result = await tx.commsInAppNotification.createMany({
     data: userIds.map((userId) => ({
       tenantId: input.tenantId,
@@ -80,7 +101,7 @@ export async function createInAppNotifications(
       sourceDomain: input.sourceDomain ?? "EDIR",
       workspaceId: input.workspaceId,
       eventType: input.eventType,
-      payload: input.payload as Prisma.InputJsonValue,
+      payload: payload as Prisma.InputJsonValue,
       ...(input.now ? { createdAt: input.now } : {}),
     })),
   });

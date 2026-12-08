@@ -31,6 +31,17 @@ function countStatus(counts: StatusCounts, status: string) {
   else counts.other += 1;
 }
 
+function amountToCents(value: string) {
+  const [whole = "0", fraction = ""] = value.split(".");
+  const normalized = fraction.padEnd(3, "0");
+  const cents = BigInt(whole || "0") * 100n + BigInt(normalized.slice(0, 2) || "0");
+  return cents + (Number(normalized[2] ?? "0") >= 5 ? 1n : 0n);
+}
+
+function centsToAmount(cents: bigint) {
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+}
+
 /** Live figures for the Platform Administration overview. */
 @Controller("api/platform/overview")
 export class PlatformOverviewController {
@@ -51,6 +62,7 @@ export class PlatformOverviewController {
     const tenants = { total: tenantRows.length, active: 0, edir: 0, equb: 0 };
     const workspaces = { EDIR: { active: 0, suspended: 0, other: 0 }, EQUB: { active: 0, suspended: 0, other: 0 } };
     const edirSubscriptions = { current: 0, expiringSoon: 0, inGrace: 0, lapsed: 0, noPlan: 0 };
+    const collectedMoney = { subscriptionEtb: 0n, edirEtb: 0n, equbEtb: 0n };
     const recent: PlatformOverviewStats["recentWorkspaces"] = [];
     const pendingRoundPayments: PlatformOverviewStats["pendingRoundPayments"] = [];
 
@@ -61,6 +73,58 @@ export class PlatformOverviewController {
       if (tenant.tenantType !== "EDIR" && tenant.tenantType !== "EQUB") continue;
       const product = tenant.tenantType;
       await withTenantTransaction(tenant.tenantId, async (tx) => {
+        const [subscriptionAssignmentTotal] = await tx.$queryRaw<{ amount: string }[]>`
+          SELECT COALESCE(sum(assignment.price_etb), 0)::text AS amount
+          FROM platform.subscription_assignment assignment
+          WHERE assignment.tenant_id = ${tenant.tenantId}::uuid
+            AND assignment.status = 'ACTIVE'
+        `;
+        collectedMoney.subscriptionEtb += amountToCents(subscriptionAssignmentTotal?.amount ?? "0");
+        if (product === "EDIR") {
+          const [row] = await tx.$queryRaw<{ amount: string }[]>`
+            SELECT COALESCE(sum(receipts.amount), 0)::text AS amount
+            FROM (
+              SELECT DISTINCT payment.payment_id, payment.amount
+              FROM finance.payment payment
+              JOIN finance.payment_allocation allocation
+                ON allocation.tenant_id = payment.tenant_id
+                AND allocation.payment_id = payment.payment_id
+              JOIN finance.obligation_identity oi
+                ON oi.tenant_id = allocation.tenant_id
+                AND oi.obligation_identity_id = allocation.obligation_identity_id
+              WHERE payment.tenant_id = ${tenant.tenantId}::uuid
+                AND oi.domain = 'EDIR'
+                AND payment.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+            ) receipts`;
+          collectedMoney.edirEtb += amountToCents(row?.amount ?? "0");
+        } else {
+          const [row] = await tx.$queryRaw<{ amount: string }[]>`
+            SELECT
+              COALESCE((
+                SELECT sum(payment.amount)
+                FROM finance.payment payment
+                WHERE payment.tenant_id = ${tenant.tenantId}::uuid
+                  AND payment.status NOT IN ('VOID', 'REVERSED', 'CANCELLED', 'FAILED')
+                  AND (
+                    EXISTS (
+                      SELECT 1
+                      FROM finance.payment_allocation allocation
+                      JOIN finance.obligation_identity oi
+                        ON oi.tenant_id = allocation.tenant_id
+                        AND oi.obligation_identity_id = allocation.obligation_identity_id
+                      WHERE allocation.tenant_id = payment.tenant_id
+                        AND allocation.payment_id = payment.payment_id
+                        AND oi.domain = 'EQUB'
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM equb.advance_round_payment advance
+                      WHERE advance.tenant_id = payment.tenant_id
+                        AND advance.payment_id = payment.payment_id
+                    )
+                  )
+              ), 0)::text AS amount`;
+          collectedMoney.equbEtb += amountToCents(row?.amount ?? "0");
+        }
         const subscriptions = await tx.platformSubscription.findMany({
           where: { tenantId: tenant.tenantId, productCode: product, status: "ACTIVE" },
           select: { edirWorkspaceId: true, startedAt: true, billingInterval: true, planRef: { select: { name: true } } },
@@ -165,6 +229,11 @@ export class PlatformOverviewController {
         EQUB: pending.find((row) => row.productCode === "EQUB")?._count._all ?? 0,
       },
       edirSubscriptions,
+      collectedMoney: {
+        subscriptionEtb: centsToAmount(collectedMoney.subscriptionEtb),
+        edirEtb: centsToAmount(collectedMoney.edirEtb),
+        equbEtb: centsToAmount(collectedMoney.equbEtb),
+      },
       monthlyNewWorkspaces: [...growth.values()],
       recentWorkspaces: recent.sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, 6),
       pendingRoundPayments: pendingRoundPayments.sort((left, right) => right.submittedAt.localeCompare(left.submittedAt)).slice(0, 20),

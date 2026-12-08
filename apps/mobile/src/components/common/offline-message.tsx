@@ -3,7 +3,8 @@ import { View } from "react-native";
 import { Text } from "../ui/text";
 import { scale, verticalScale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
-
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 export const OfflineMessage = ({
   message,
   hasInternet,
@@ -14,8 +15,10 @@ export const OfflineMessage = ({
   const { colors } = useTheme();
   const accent = hasInternet ? colors.primary : colors.error;
   const description = hasInternet
-    ? "You're connected again."
-    : "Check your Wi-Fi or mobile data. We'll reconnect automatically.";
+    ? translateKey(en.common.youreConnectedAgain)
+    : translateKey(
+        en.common.checkYourWiFiOrMobileDataWellReconnectAutomatically,
+      );
 
   return (
     <View

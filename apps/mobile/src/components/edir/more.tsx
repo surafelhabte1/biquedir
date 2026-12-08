@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   ClipboardList,
+  Globe,
   Landmark,
   Settings,
   UserGroup,
@@ -16,6 +17,13 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import type { Workspace } from "../../../../../packages/contracts/src/edir";
 import { RegistrationSettingsDetails } from "./dashboard/registration-settings-details";
+import { LanguageSwitcher } from "@/src/components/common/language-switcher";
+import { ProfileSection } from "@/src/components/common/profile-section";
+import { SignOutSection } from "@/src/components/common/sign-out-section";
+import { ThemeSwitcher } from "@/src/components/common/theme-switcher";
+import { useTranslation } from "react-i18next";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type MoreMenuItem = {
   title: string;
@@ -26,32 +34,32 @@ type MoreMenuItem = {
 
 const items = [
   {
-    title: "Members",
-    description: "Browse and manage your organization's members.",
+    title: translateKey(en.more.members.title, "more.members.title"),
+    description: translateKey(en.more.members.description, "more.members.description"),
     icon: UserGroup,
     path: "/edir/members",
   },
   {
-    title: "Amount settings",
-    description: "Set contribution, obligation, support and penalty amounts.",
+    title: translateKey(en.more.amountSettings.title, "more.amountSettings.title"),
+    description: translateKey(en.more.amountSettings.description, "more.amountSettings.description"),
     icon: Settings,
     path: "/edir/amount-settings",
   },
   {
-    title: "ByLaw",
-    description: "View and manage your organization's bylaws.",
+    title: translateKey(en.more.bylaw.title, "more.bylaw.title"),
+    description: translateKey(en.more.bylaw.description, "more.bylaw.description"),
     icon: BookOpen,
     path: "/edir/bylaw",
   },
   {
-    title: "Meetings and decisions",
-    description: "Browse meetings and recorded governance decisions.",
+    title: translateKey(en.more.meetings.title, "more.meetings.title"),
+    description: translateKey(en.more.meetings.description, "more.meetings.description"),
     icon: Landmark,
     path: "/edir/meetings-decisions",
   },
   {
-    title: "Audit log",
-    description: "Review important activity in your organization.",
+    title: translateKey(en.more.auditLog.title, "more.auditLog.title"),
+    description: translateKey(en.more.auditLog.description, "more.auditLog.description"),
     icon: ClipboardList,
     path: "/edir/audit-log",
   },
@@ -59,6 +67,7 @@ const items = [
 
 export function EdirMore({ workspace }: { workspace: Workspace | null }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const menuItems: MoreMenuItem[] = items.map(({ path, ...item }) => ({
     ...item,
@@ -67,29 +76,27 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
 
   if (workspace) {
     menuItems.push({
-      title: "Registration configuration",
-      description: "View the registration settings currently in effect.",
+      title: translateKey(en.more.registration.title),
+      description: translateKey(en.more.registration.description, "more.registration.description"),
       icon: Settings,
       onPress: () =>
         openBottomSheet({
           title: (
             <View className="flex-1 gap-1">
               <Text
-                disableTranslation
                 className="text-sm"
                 style={{
                   color: colors.onSurface,
                   fontFamily: "PlusJakartaSansSemiBold",
                 }}
               >
-                Registration configuration
+                {translateKey(en.more.registration.title)}
               </Text>
               <Text
-                disableTranslation
                 className="text-xs"
                 style={{ color: colors.onSurfaceVariant }}
               >
-                View the registration settings currently in effect.
+                {translateKey(en.more.registration.description)}
               </Text>
             </View>
           ),
@@ -112,12 +119,37 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <ProfileSection />
+      <View
+        style={[
+          styles.item,
+          { backgroundColor: colors.surface, borderColor: colors.outline },
+        ]}
+      >
+        <View
+          style={[styles.icon, { backgroundColor: colors.secondaryContainer }]}
+        >
+          <Globe size={20} color={colors.primary} />
+        </View>
+        <View style={styles.copy}>
+          <Text style={[styles.title, { color: colors.onSurface }]}>
+            {translateKey(en.more.language.title)}
+          </Text>
+          <Text
+            style={[styles.description, { color: colors.onSurfaceVariant }]}
+          >
+            {translateKey(en.more.language.current)}
+          </Text>
+        </View>
+        <LanguageSwitcher />
+      </View>
+      <ThemeSwitcher />
       {menuItems.map(({ title, description, icon: Icon, onPress }) => (
         <TouchableOpacity
           key={title}
           onPress={onPress}
           accessibilityRole="button"
-          accessibilityLabel={title}
+          accessibilityLabel={t(title)}
           style={[
             styles.item,
             { backgroundColor: colors.surface, borderColor: colors.outline },
@@ -132,14 +164,10 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
             <Icon size={20} color={colors.primary} />
           </View>
           <View style={styles.copy}>
-            <Text
-              disableTranslation
-              style={[styles.title, { color: colors.onSurface }]}
-            >
+            <Text style={[styles.title, { color: colors.onSurface }]}>
               {title}
             </Text>
             <Text
-              disableTranslation
               style={[styles.description, { color: colors.onSurfaceVariant }]}
             >
               {description}
@@ -148,12 +176,14 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
           <ArrowRight size={18} color={colors.onSurfaceVariant} />
         </TouchableOpacity>
       ))}
+      <SignOutSection />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
+    flexGrow: 1,
     padding: 16,
     paddingBottom: 24,
     gap: 10,

@@ -485,7 +485,9 @@ export class MemberPortalService {
     if (!parsed.success)
       throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the payment details.");
     const value = parsed.data;
+    const submittedAllocations = value.allocations ?? [];
     return withTenantTransaction(tenantId, async (tx) => {
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenantId}::uuid AND equb_cycle_id=${value.cycleId}::uuid FOR UPDATE`;
       // Reachable either as the position holder or as someone holding a share of it.
       const participations = await tx.equbCycleParticipation.findMany({
         where: {
@@ -516,7 +518,7 @@ export class MemberPortalService {
         throw new ConflictException("This cycle is not accepting savings right now.");
       const participationIds = participations.map((row) => row.cycleParticipationId);
 
-      const obligationIds = value.allocations.map((entry) => entry.obligationId);
+      const obligationIds = submittedAllocations.map((entry) => entry.obligationId);
       // An allocation target is a saving round, its additional expense, or a penalty, so a member
       // can report them on one payment, exactly as an officer records them together.
       const [roundRows, penaltyRows, additionalRows] = await Promise.all([
@@ -583,7 +585,7 @@ export class MemberPortalService {
       const recordedByIdentity = new Map(recorded.map((row) => [row.obligationIdentityId, new Prisma.Decimal(row.total)]));
 
       let total = new Prisma.Decimal(0);
-      const allocations = value.allocations.map((allocation) => {
+      const allocations = submittedAllocations.map((allocation) => {
         const obligation = obligations.find((row) => row.targetId === allocation.obligationId)!;
         const label = obligation.kind === "PENALTY" ? "This penalty"
           : obligation.kind === "ADDITIONAL" ? `The additional expense for round ${obligation.roundNo ?? "?"}`
@@ -603,6 +605,94 @@ export class MemberPortalService {
         return { obligationId: allocation.obligationId, amount: allocation.amount, roundNo: obligation.roundNo };
       });
 
+      const futureRoundPayments = value.futureRoundPayments ?? [];
+      const futureParticipationIds = new Set(participations.map(row => row.cycleParticipationId));
+      const selectedFutureIds = [...new Set(futureRoundPayments.flatMap(future => future.cycleParticipationIds))];
+      const highest = await tx.equbContributionScheduleItem.aggregate({
+        where: { tenantId, equbCycleId: value.cycleId, status: { notIn: ["CANCELLED", "VOID"] } },
+        _max: { dueSessionNo: true },
+      });
+      const firstFutureRound = (highest._max.dueSessionNo ?? 0) + 1;
+      if (futureRoundPayments.some((future, index) => index > 0 && future.roundNo !== futureRoundPayments[index - 1]!.roundNo + 1))
+        throw new ConflictException("Future payments must cover consecutive rounds.");
+      const pendingFutureRounds = pending.flatMap(row => Array.isArray(row.allocationsJson)
+        ? row.allocationsJson as Array<{ futureRoundNo?: unknown; cycleParticipationId?: unknown }>
+        : []).flatMap(row => typeof row.futureRoundNo === "number"
+          && typeof row.cycleParticipationId === "string"
+          && selectedFutureIds.includes(row.cycleParticipationId) ? [row.futureRoundNo] : []);
+      const savedAdvance = selectedFutureIds.length ? await tx.equbAdvanceRoundPayment.findFirst({
+        where: { tenantId, equbCycleId: value.cycleId, status: "PENDING", cycleParticipationId: { in: selectedFutureIds } },
+        orderBy: { roundNo: "desc" },
+        select: { roundNo: true },
+      }) : null;
+      const expectedNextFuture = Math.max(firstFutureRound, (savedAdvance?.roundNo ?? 0) + 1, ...pendingFutureRounds.map(roundNo => roundNo + 1));
+      if (futureRoundPayments.length && futureRoundPayments[0]!.roundNo !== expectedNextFuture)
+        throw new ConflictException("Future payments must start after your last recorded future round.");
+      const activePositionCount = await tx.equbCycleParticipation.count({
+        where: { tenantId, equbCycleId: value.cycleId, currentStatus: "ACTIVE" },
+      });
+      if (futureRoundPayments.some(future => future.roundNo > activePositionCount))
+        throw new BadRequestException("A future payment cannot exceed the number of positions in this cycle.");
+      if (futureRoundPayments.length) {
+        const firstIds = new Set(futureRoundPayments[0]!.cycleParticipationIds);
+        if (futureRoundPayments.some(future => future.cycleParticipationIds.length !== firstIds.size
+          || future.cycleParticipationIds.some(id => !firstIds.has(id))))
+          throw new BadRequestException("Each future round must cover the same member positions.");
+      }
+      const amountPerPosition = futureRoundPayments.length ? await tx.equbCycleRuleSnapshot.findFirst({
+        where: { tenantId, equbCycleId: value.cycleId },
+        orderBy: { versionNo: "desc" },
+        select: { contributionAmount: true, rulePayload: true },
+      }) : null;
+      if (futureRoundPayments.length && !amountPerPosition)
+        throw new ConflictException("The cycle contribution amount is unavailable.");
+      const rules = amountPerPosition
+        ? EqubValidation.RulesSchema.safeParse(amountPerPosition.rulePayload)
+        : null;
+      if (amountPerPosition && !rules?.success)
+        throw new ConflictException("The cycle contribution rules are unavailable.");
+      const additionalAmountPerPosition = new Prisma.Decimal(
+        rules?.success ? rules.data.hospitalityContribution ?? "0" : "0",
+      );
+      const totalAmountPerPosition = amountPerPosition
+        ? amountPerPosition.contributionAmount.plus(additionalAmountPerPosition)
+        : null;
+      for (const future of futureRoundPayments) {
+        if (future.cycleParticipationIds.some(id => !futureParticipationIds.has(id)))
+          throw new ForbiddenException("A future payment includes a position that is not yours.");
+        total = total.plus(totalAmountPerPosition!.mul(future.cycleParticipationIds.length));
+      }
+      if (futureRoundPayments.length) {
+        const pendingFuture = pending.flatMap(row => Array.isArray(row.allocationsJson)
+          ? row.allocationsJson as Array<{ futureRoundNo?: unknown; cycleParticipationId?: unknown }>
+          : []);
+        const currentKeys = new Set(pendingFuture.flatMap(row => typeof row.futureRoundNo === "number" && typeof row.cycleParticipationId === "string"
+          ? [`${row.futureRoundNo}:${row.cycleParticipationId}`] : []));
+        const currentSeats = new Set<string>();
+        const futurePairs = futureRoundPayments.flatMap(future => future.cycleParticipationIds.map(cycleParticipationId => ({
+          cycleParticipationId, roundNo: future.roundNo,
+        })));
+        const savedAdvances = await tx.equbAdvanceRoundPayment.findMany({
+          where: {
+            tenantId, equbCycleId: value.cycleId, status: "PENDING",
+            OR: futurePairs,
+          },
+          select: { cycleParticipationId: true, roundNo: true },
+        });
+        const savedKeys = new Set(savedAdvances.map(row => `${row.roundNo}:${row.cycleParticipationId}`));
+        for (const future of futureRoundPayments) for (const id of future.cycleParticipationIds) {
+          const key = `${future.roundNo}:${id}`;
+          if (currentSeats.has(key) || currentKeys.has(key) || savedKeys.has(key))
+            throw new ConflictException("A future payment is already awaiting review for one of these positions and rounds.");
+          currentSeats.add(key);
+        }
+      }
+      const futureRows = futureRoundPayments.flatMap(future => future.cycleParticipationIds.map(cycleParticipationId => ({
+        futureRoundNo: future.roundNo,
+        cycleParticipationId,
+        amount: totalAmountPerPosition!.toString(),
+      })));
+
       const request = await tx.equbSavingPaymentRequest.create({
         data: {
           tenantId,
@@ -616,7 +706,7 @@ export class MemberPortalService {
           externalReference: value.externalReference ?? null,
           evidenceFileId: value.evidenceFileId ?? null,
           memberNote: value.memberNote ?? null,
-          allocationsJson: allocations as unknown as Prisma.InputJsonValue,
+          allocationsJson: [...allocations, ...futureRows] as unknown as Prisma.InputJsonValue,
           status: "PENDING",
         },
         select: { requestId: true, amount: true, status: true },
@@ -634,7 +724,7 @@ export class MemberPortalService {
       await createInAppNotifications(tx, {
         tenantId, sourceDomain: "EQUB", workspaceId: participation.equbCycleRef.equbWorkspaceId, eventType: "EQUB_PAYMENT_REQUEST_SUBMITTED",
         userIds: await equbOfficerUserIds(tx, tenantId, participation.equbCycleRef.equbWorkspaceId, context.userId),
-        payload: { cycleId: value.cycleId, requestId: request.requestId, memberName: personName(submitter), position: participation.participationNo, amount: request.amount.toString(), rounds: [...new Set(allocations.map((allocation) => allocation.roundNo).filter((roundNo) => roundNo !== null && roundNo !== undefined))] },
+        payload: { cycleId: value.cycleId, requestId: request.requestId, memberName: personName(submitter), position: participation.participationNo, amount: request.amount.toString(), rounds: [...new Set([...allocations.map((allocation) => allocation.roundNo), ...futureRoundPayments.map(future => future.roundNo)].filter((roundNo) => roundNo !== null && roundNo !== undefined))] },
       });
       return { requestId: request.requestId, amount: request.amount.toString(), status: request.status };
     });

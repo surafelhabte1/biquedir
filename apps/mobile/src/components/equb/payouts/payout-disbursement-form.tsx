@@ -19,6 +19,8 @@ import { useTheme } from "react-native-paper";
 import { payoutRecordsQueryKey, payoutRecordsPath, type PayoutScope } from "./payout-data";
 import { formatMoney } from "../workspace-shared";
 import { z } from "zod";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type DisbursementValues = {
   amount: string;
@@ -28,15 +30,15 @@ type DisbursementValues = {
 };
 
 const paymentMethodOptions = [
-  { value: "CASH", label: "Cash" },
-  { value: "MOBILE_TRANSFER", label: "Mobile transfer" },
-  { value: "BRANCH_TRANSFER", label: "Branch transfer" },
+  { value: "CASH", label: translateKey(en.common.cash, "common.cash") },
+  { value: "MOBILE_TRANSFER", label: translateKey(en.edir.contributions.mobileTransfer) },
+  { value: "BRANCH_TRANSFER", label: translateKey(en.edir.contributions.branchTransfer) },
 ];
 
 function disbursementSchema(available: number) {
   return z
     .object({
-      amount: z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/, "Enter a valid amount."),
+      amount: z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/, translateKey(en.edir.contributions.enterAValidAmount)),
       paymentMethod: z.enum(SavingPaymentMethods),
       reference: z.string().trim().max(200),
       evidence: z.string(),
@@ -44,12 +46,12 @@ function disbursementSchema(available: number) {
     .superRefine((values, context) => {
       const amount = Number(values.amount);
       if (amount <= 0) {
-        context.addIssue({ code: "custom", path: ["amount"], message: "Enter an amount greater than zero." });
+        context.addIssue({ code: "custom", path: ["amount"], message: translateKey(en.edir.contributions.enterAnAmountGreaterThanZero) });
       } else if (amount > available) {
-        context.addIssue({ code: "custom", path: ["amount"], message: "The amount exceeds what has been collected and not paid out." });
+        context.addIssue({ code: "custom", path: ["amount"], message: translateKey(en.equb.payouts.theAmountExceedsWhatHasBeenCollectedAndNotPaidOut) });
       }
       if (values.paymentMethod !== "CASH" && !values.reference.trim()) {
-        context.addIssue({ code: "custom", path: ["reference"], message: "Enter the transaction reference for a transfer." });
+        context.addIssue({ code: "custom", path: ["reference"], message: translateKey(en.equb.collection.enterTheTransactionReferenceForATransfer) });
       }
     });
 }
@@ -78,7 +80,7 @@ export function PayoutDisbursementForm({
       name: "amount",
       element: TextInput,
       props: {
-        label: "Payment amount",
+        label: translateKey(en.edir.eventsupport.paymentAmountEtb, "edir.eventsupport.paymentAmountEtb"),
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -87,8 +89,8 @@ export function PayoutDisbursementForm({
       name: "paymentMethod",
       element: StaticSelect,
       props: {
-        label: "Payment method",
-        placeholder: "Choose payment method",
+        label: translateKey(en.edir.contributions.paymentMethod),
+        placeholder: translateKey(en.equb.collection.choosePaymentMethod),
         options: paymentMethodOptions,
       },
     },
@@ -96,7 +98,7 @@ export function PayoutDisbursementForm({
       name: "reference",
       element: TextInput,
       props: {
-        label: "Transaction reference",
+        label: translateKey(en.edir.financialregister.transactionReference),
         mode: textInputMode.OUTLINE,
         maxLength: 200,
       },
@@ -128,13 +130,13 @@ export function PayoutDisbursementForm({
         },
       );
       await queryClient.invalidateQueries({ queryKey: payoutRecordsQueryKey(scope) });
-      Toast.show({ type: "success", text1: "Payment recorded" });
+      Toast.show({ type: "success", text1: translateKey(en.equb.collection.paymentRecorded) });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
-        text1: "Could not record payment",
-        text2: getErrorMessage(error, "Please try again."),
+        text1: translateKey(en.equb.collection.couldNotRecordPayment),
+        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
       });
     } finally {
       setSaving(false);
@@ -143,7 +145,7 @@ export function PayoutDisbursementForm({
 
   return (
     <FormWrapper<DisbursementValues>
-      headerTitle="Record payout"
+      headerTitle={translateKey(en.equb.reconciliationandclosetsx.recordPayout)}
       headerShown={false}
       defaultValues={{
         amount: String(Number(available.toFixed(4))),
@@ -156,12 +158,14 @@ export function PayoutDisbursementForm({
       topElement={
         <View style={{ padding: 12, borderRadius: 10, backgroundColor: colors.surfaceVariant }}>
           <Text disableTranslation style={{ color: colors.onSurfaceVariant, fontSize: scale(12) }}>
-            {formatMoney(String(available), detail.currency)} collected and not yet paid out.
+            {formatMoney(String(available), detail.currency)} {translateKey(
+              en.equb.payouts.collectedAndNotYetPaidOut,
+            )}
           </Text>
         </View>
       }
-      buttonTitle="Record payment"
-      cancelButtonTitle="Back"
+      buttonTitle={translateKey(en.edir.contributions.recordPayment)}
+      cancelButtonTitle={translateKey(en.equb.payout.back, "equb.payout.back")}
       onCancel={onCancel}
       submitButtonPosition="footer"
       loading={saving || uploadingEvidence}

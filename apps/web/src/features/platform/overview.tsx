@@ -38,11 +38,12 @@ export async function PlatformOverview({ cookie }: { cookie: string }) {
   const stats = await readOverviewStats(cookie);
   if (!stats) return <div className="ui-workflow demo-dashboard"><Notice tone="error">{t("The platform overview could not be loaded. Restart the API server and refresh this page.")}</Notice></div>;
 
-  const { tenants, workspaces, pendingRegistrations, edirSubscriptions, monthlyNewWorkspaces, recentWorkspaces, pendingRoundPayments = [] } = stats;
+  const { tenants, workspaces, pendingRegistrations, edirSubscriptions, collectedMoney, monthlyNewWorkspaces, recentWorkspaces, pendingRoundPayments = [] } = stats;
   const newThisPeriod = monthlyNewWorkspaces.reduce((total, item) => total + item.edir + item.equb, 0);
   const edirTotal = workspaces.EDIR.active + workspaces.EDIR.suspended + workspaces.EDIR.other;
   const equbTotal = workspaces.EQUB.active + workspaces.EQUB.suspended + workspaces.EQUB.other;
   const pendingTotal = pendingRegistrations.EDIR + pendingRegistrations.EQUB;
+  const formatEtb = (amount: string) => `ETB ${Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const attention = [
     { count: pendingRegistrations.EDIR, tone: "amber", title: "EDIR registrations", detail: "Registration requests awaiting approval", href: "/platform/edir" },
     { count: pendingRegistrations.EQUB, tone: "amber", title: "EQUB registrations", detail: "Registration requests awaiting approval", href: "/platform/equb" },
@@ -59,6 +60,9 @@ export async function PlatformOverview({ cookie }: { cookie: string }) {
         <DemoMetric label={t("EDIR workspaces")} value={edirTotal.toLocaleString()} note={t("{active} active · {suspended} suspended", { active: workspaces.EDIR.active, suspended: workspaces.EDIR.suspended })} tone="green" icon="◉" />
         <DemoMetric label={t("EQUB workspaces")} value={equbTotal.toLocaleString()} note={t("{active} active · {suspended} suspended", { active: workspaces.EQUB.active, suspended: workspaces.EQUB.suspended })} tone="violet" icon="◌" />
         <DemoMetric label={t("Onboarding queue")} value={pendingTotal.toLocaleString()} note={t("{edir} EDIR · {equb} EQUB awaiting approval", { edir: pendingRegistrations.EDIR, equb: pendingRegistrations.EQUB })} tone="amber" icon="◷" />
+        <DemoMetric label={t("Subscription money collected")} value={formatEtb(collectedMoney.subscriptionEtb)} tone="green" icon="ETB" />
+        <DemoMetric label={t("Money collected in EDIR")} value={formatEtb(collectedMoney.edirEtb)} note={t("Recorded EDIR member payments")} tone="blue" icon="ETB" />
+        <DemoMetric label={t("Money collected in EQUB")} value={formatEtb(collectedMoney.equbEtb)} note={t("Recorded EQUB member payments")} tone="violet" icon="ETB" />
       </div>
 
       <div className="demo-dashboard-grid">

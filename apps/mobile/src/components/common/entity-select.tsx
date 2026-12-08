@@ -2,6 +2,8 @@ import { Select } from "@/src/components/ui/select";
 import { MenuItemtype } from "@/src/components/common/menu";
 import { useApiQuery } from "@/src/hooks/useApi";
 import { ModalSearchConfig } from "@/src/store/modal.store";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export type EntitySelectOption = { id: string; label: string };
 
@@ -58,7 +60,7 @@ export const EntitySelect = ({
       data={menuItems}
       headerTitle={headerTitle ?? label}
       errorMessage={errorMessage}
-      loading={{ value: isLoading, placeholder: "Loading..." }}
+      loading={{ value: isLoading, placeholder: translateKey(en.common.loading) }}
       menuSearch={searchParams}
     />
   );

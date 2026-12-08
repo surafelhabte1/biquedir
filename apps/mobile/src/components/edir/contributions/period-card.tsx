@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { ChevronRight } from "lucide-react-native";
@@ -10,6 +11,8 @@ import {
   intervalName,
   type ContributionPeriod,
 } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 export function PeriodCard({
   period,
@@ -32,7 +35,14 @@ export function PeriodCard({
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`Contribution collected ${formatDate(period.dueDate)}, ${paidCount} of ${total} members paid`}
+      accessibilityLabel={i18n.t(
+        translateKey(en.edir.contributionCollectedValueValueOfValueMembersPaid),
+        {
+          value0: formatDate(period.dueDate),
+          value1: paidCount,
+          value2: total,
+        },
+      )}
       onPress={onPress}
       style={[
         styles.card,
@@ -70,7 +80,7 @@ export function PeriodCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            Collected
+            {translateKey(en.edir.contributions.collected2)}
           </Text>
           <Text
             disableTranslation
@@ -82,7 +92,7 @@ export function PeriodCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            of {formatEtb(expected)}
+            {translateKey(en.edir.contributions.of)} {formatEtb(expected)}
           </Text>
         </View>
         <View style={styles.right}>
@@ -90,7 +100,7 @@ export function PeriodCard({
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            Paid members
+            {translateKey(en.edir.contributions.paidMembers)}
           </Text>
           <Text
             disableTranslation
@@ -101,9 +111,7 @@ export function PeriodCard({
         </View>
       </View>
 
-      <View
-        style={[styles.track, { backgroundColor: colors.surfaceVariant }]}
-      >
+      <View style={[styles.track, { backgroundColor: colors.surfaceVariant }]}>
         <View
           style={[
             styles.fill,

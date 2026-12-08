@@ -1,17 +1,14 @@
-import { signOut } from "@/lib/auth/auth-client";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { useTenantStore } from "@/src/store/tenant.store";
-import { useUserStore } from "@/src/store/auth.store";
-import Toast from "@/src/utils/toast";
-import { getErrorMessage } from "@/src/utils/error-message";
+import { useSignOut } from "@/src/hooks/use-sign-out";
 import type { ProductCode } from "../../../packages/contracts/src/platform/product";
 import { router } from "expo-router";
 import { ChevronRight, LogOut } from "lucide-react-native";
-import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme, type MD3Theme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type DestinationRowProps = {
   label: string;
@@ -43,35 +40,15 @@ function DestinationRow({ label, onPress, colors }: DestinationRowProps) {
 
 export default function Contexts() {
   const { colors } = useTheme();
-  const clearPersistedUserData = useUserStore(
-    (state) => state.clearPersistedUserData,
-  );
-  const clearSelection = useTenantStore((state) => state.clearSelection);
-  const setSkipOnBoarding = useTenantStore((state) => state.setSkipOnBoarding);
-  const [signingOut, setSigningOut] = useState(false);
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await signOut();
-      await clearPersistedUserData();
-      clearSelection();
-      setSkipOnBoarding(false);
-      router.replace("/(onBoarding)");
-    } catch (signOutError) {
-      Toast.show({
-        type: "error",
-        text1: "Couldn't sign out",
-        text2: getErrorMessage(signOutError, "Please try again."),
-      });
-    } finally {
-      setSigningOut(false);
-    }
-  };
+  const { handleSignOut, signingOut } = useSignOut();
 
   const renderSignOut = () => (
     <Button
-      title={signingOut ? "Signing out..." : "Sign out"}
+      title={
+        signingOut
+          ? translateKey(en.app.signingOut)
+          : translateKey(en.app.signOut)
+      }
       mode={buttonMode.TEXT}
       tranparent
       icon={(props: { color: string; size: number }) => <LogOut {...props} />}
@@ -124,19 +101,21 @@ export default function Contexts() {
             disableTranslation
             style={[styles.eyebrow, { color: colors.primary }]}
           >
-            PRODUCTS
+            {translateKey(en.common.products)}
           </Text>
           <Text
             disableTranslation
             style={[styles.title, { color: colors.onSurface }]}
           >
-            Choose a product
+            {translateKey(en.edir.edirworkspacetsx.chooseAProduct)}
           </Text>
           <Text
             disableTranslation
             style={[styles.description, { color: colors.onSurfaceVariant }]}
           >
-            Select EDIR or EQUB to see the organizations available to you.
+            {translateKey(
+              en.app.selectEdirOrEqubToSeeTheOrganizationsAvailableToYou,
+            )}
           </Text>
           <View
             style={[
@@ -170,7 +149,10 @@ export default function Contexts() {
           disableTranslation
           style={[styles.footer, { color: colors.onSurfaceVariant }]}
         >
-          Organization management with BIQUEDIR
+          {translateKey(
+            en.app.organizationManagementWithBiquedir,
+            "app.organizationManagementWithBiquedir",
+          )}
         </Text>
       </View>
     </ScrollView>

@@ -8,6 +8,8 @@ import {
 import { ReactElement, useMemo } from "react";
 import { ViewStyle } from "react-native";
 import { Menu } from "react-native-paper";
+import { useTranslation } from "react-i18next";
+import { translateText } from "@/i18n/translationUtil";
 
 export type MenuItemtype = {
   title: string;
@@ -40,6 +42,7 @@ export const Index = ({
   trigger?: "press" | "longPress";
 }) => {
   const { setModalProps } = useModalStore();
+  const { t } = useTranslation();
 
   const searchEnabled = search ? (search.enabled ?? true) : false;
 
@@ -64,7 +67,7 @@ export const Index = ({
             renderItem: (item: MenuItemtype) => (
               <Menu.Item
                 key={item.title}
-                title={item.title}
+                title={translateText(item.title, t)}
                 leadingIcon={
                   typeof item.leadingIcon === "string"
                     ? item.leadingIcon
@@ -89,7 +92,7 @@ export const Index = ({
           {items.map((item: MenuItemtype) => (
             <Menu.Item
               key={item.title}
-              title={item.title}
+              title={translateText(item.title, t)}
               leadingIcon={
                 typeof item?.leadingIcon === "string"
                   ? item.leadingIcon

@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
@@ -25,8 +26,14 @@ import type {
 } from "../../../../../packages/contracts/src/equb";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
-import { formatMoney, SectionTitle, WorkspaceMessage } from "./workspace-shared";
+import {
+  formatMoney,
+  SectionTitle,
+  WorkspaceMessage,
+} from "./workspace-shared";
 import { workspacePath, type EqubAvailableActions } from "./workspace-data";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 type ThemeColors = ReturnType<typeof useTheme>["colors"];
 
@@ -38,14 +45,23 @@ type ReconciliationData = {
 type WorkStep = "draw" | "payout" | "contributions" | "returns";
 type EqubHomeTab = "collection" | "draw" | "payout";
 
-const workStepActions: Record<
-  WorkStep,
-  { label: string; tab: EqubHomeTab }
-> = {
-  draw: { label: "Open draw", tab: "draw" },
-  payout: { label: "Open payouts", tab: "payout" },
-  contributions: { label: "Open collections", tab: "collection" },
-  returns: { label: "Open payouts", tab: "payout" },
+const workStepActions: Record<WorkStep, { label: string; tab: EqubHomeTab }> = {
+  draw: {
+    label: translateKey(en.equb.reconciliationandclosetsx.openDraw),
+    tab: "draw",
+  },
+  payout: {
+    label: translateKey(en.equb.reconciliationandclosetsx.openPayouts),
+    tab: "payout",
+  },
+  contributions: {
+    label: translateKey(en.equb.reconciliationandclosetsx.openCollections),
+    tab: "collection",
+  },
+  returns: {
+    label: translateKey(en.equb.reconciliationandclosetsx.openPayouts),
+    tab: "payout",
+  },
 };
 
 export function EqubReconciliationAndClose({
@@ -98,10 +114,20 @@ export function EqubReconciliationAndClose({
       if (refreshed.error) throw refreshed.error;
       Toast.show({
         type: "success",
-        text1: action === "reconcile" ? "Money check recorded" : "Income payout recorded",
+        text1:
+          action === "reconcile"
+            ? "Money check recorded"
+            : "Income payout recorded",
       });
     } catch (error) {
-      setActionError(getErrorMessage(error, "We couldn't complete this step."));
+      setActionError(
+        getErrorMessage(
+          error,
+          translateKey(
+            en.equb.reconciliationandclosetsx.weCouldntCompleteThisStep,
+          ),
+        ),
+      );
     } finally {
       setPendingAction("");
     }
@@ -118,13 +144,22 @@ export function EqubReconciliationAndClose({
       });
       Toast.show({
         type: "success",
-        text1: "EQUB finished",
-        text2: "It is now part of your history.",
+        text1: translateKey(en.equb.reconciliationandclosetsx.equbFinished),
+        text2: translateKey(
+          en.equb.reconciliationandclosetsx.itIsNowPartOfYourHistory,
+        ),
       });
       if (router.canGoBack()) router.back();
       else router.replace("/home");
     } catch (error) {
-      setActionError(getErrorMessage(error, "We couldn't finish this EQUB."));
+      setActionError(
+        getErrorMessage(
+          error,
+          translateKey(
+            en.equb.reconciliationandclosetsx.weCouldntFinishThisEqub,
+          ),
+        ),
+      );
       await query.refetch();
     } finally {
       setPendingAction("");
@@ -139,8 +174,8 @@ export function EqubReconciliationAndClose({
       content: hasDiscrepancy
         ? `The money check shows a difference of ${money(discrepancy, state.currency)}. Close this EQUB with the difference recorded?`
         : "All round payouts and member obligations are settled. Finish this EQUB and move it to history?",
-      okButtonText: "Finish EQUB",
-      cancelButtonText: "Cancel",
+      okButtonText: translateKey(en.equb.reconciliationandclosetsx.finishEqub),
+      cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
       onOk: () => void finishCycle(),
       onCancel: () => {},
     });
@@ -154,16 +189,22 @@ export function EqubReconciliationAndClose({
   if (!actions.readCycles) {
     return (
       <WorkspaceMessage
-        title="Access restricted"
-        description="You do not have permission to view cycle reconciliation."
+        title={translateKey(en.equb.historyscreentsx.accessRestricted)}
+        description={translateKey(
+          en.equb.reconciliationandclosetsx
+            .youDoNotHavePermissionToViewCycleReconciliation,
+        )}
       />
     );
   }
   if (!cycle || !cycleId) {
     return (
       <WorkspaceMessage
-        title="No open EQUB cycle"
-        description="There is no current cycle to reconcile or close."
+        title={translateKey(en.equb.reconciliationandclosetsx.noOpenEqubCycle)}
+        description={translateKey(
+          en.equb.reconciliationandclosetsx
+            .thereIsNoCurrentCycleToReconcileOrClose,
+        )}
       />
     );
   }
@@ -172,7 +213,7 @@ export function EqubReconciliationAndClose({
       <View style={styles.centered}>
         <ActivityIndicator color={colors.primary} />
         <Text style={{ color: colors.onSurfaceVariant }}>
-          Loading cycle totals...
+          {translateKey(en.equb.reconciliationandclosetsx.loadingCycleTotals)}
         </Text>
       </View>
     );
@@ -180,14 +221,19 @@ export function EqubReconciliationAndClose({
   if (query.error || !query.data) {
     return (
       <WorkspaceMessage
-        title="Reconciliation unavailable"
+        title={translateKey(
+          en.equb.reconciliationandclosetsx.reconciliationUnavailable,
+        )}
         description={getErrorMessage(
           query.error,
-          "We could not load cycle reconciliation. Check your connection and try again.",
+          translateKey(
+            en.equb.reconciliationandclosetsx
+              .weCouldNotLoadCycleReconciliationCheckYourConnectionAndTryAgain,
+          ),
         )}
         action={
           <Button
-            title="Try again"
+            title={translateKey(en.common.tryAgain)}
             onPress={() => void query.refetch()}
             loading={query.isFetching}
             mode={buttonMode.OUTLINE}
@@ -215,7 +261,9 @@ export function EqubReconciliationAndClose({
   const workAction = workStep ? workStepActions[workStep] : undefined;
   const canOpenWorkAction =
     workAction &&
-    (workAction.tab === "collection" ? actions.readSavings : actions.readCycles);
+    (workAction.tab === "collection"
+      ? actions.readSavings
+      : actions.readCycles);
   const reconciliationStatus = !state.canReconcile
     ? "Waiting"
     : state.reconciled
@@ -226,15 +274,9 @@ export function EqubReconciliationAndClose({
           ? "Ready"
           : "Review";
   const canDistribute =
-    canManage &&
-    state.reconciled &&
-    netIncome > 0 &&
-    !state.distributed;
+    canManage && state.reconciled && netIncome > 0 && !state.distributed;
   const canFinish = canManage && progress.canFinish;
-  const nextStepDescription = closeoutStepDescription(
-    progress,
-    state.currency,
-  );
+  const nextStepDescription = closeoutStepDescription(progress, state.currency);
   const moneyCheckDescription = !state.canReconcile
     ? "Finish round work first."
     : state.reconciled
@@ -269,34 +311,47 @@ export function EqubReconciliationAndClose({
       showsVerticalScrollIndicator={false}
     >
       <SectionTitle
-        eyebrow="EQUB / CLOSEOUT"
+        eyebrow={translateKey(en.equb.equbCLOSEOUT)}
         title={cycle.name ?? "Cycle reconciliation"}
-        description="Review the cycle totals, record the money check, and finish the cycle."
+        description={translateKey(
+          en.equb.reconciliationandclosetsx
+            .reviewTheCycleTotalsRecordTheMoneyCheckAndFinishTheCycle,
+        )}
       />
 
       {actionError ? (
         <View
           style={[
             styles.errorBanner,
-            { backgroundColor: colors.errorContainer, borderColor: colors.error },
+            {
+              backgroundColor: colors.errorContainer,
+              borderColor: colors.error,
+            },
           ]}
         >
-          <Text
-            disableTranslation
-            style={{ color: colors.onErrorContainer }}
-          >
+          <Text disableTranslation style={{ color: colors.onErrorContainer }}>
             {actionError}
           </Text>
         </View>
       ) : null}
 
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outlineVariant }]}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
         <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
-          Finish round work
+          {translateKey(en.equb.reconciliationandclosetsx.finishRoundWork)}
         </Text>
         <StepRow
           index="1"
-          title="Draw and pay every round"
+          title={translateKey(
+            en.equb.reconciliationandclosetsx.drawAndPayEveryRound,
+          )}
           description={nextStepDescription}
           done={!workStep}
           status={workStep ? "Needs action" : "Done"}
@@ -304,28 +359,39 @@ export function EqubReconciliationAndClose({
         />
         {progress.steps.draw.remaining > 0 ? (
           <SummaryRow
-            label="Rounds needing a winner"
+            label={translateKey(
+              en.equb.reconciliationandclosetsx.roundsNeedingAWinner,
+            )}
             value={String(progress.steps.draw.remaining)}
             colors={colors}
           />
         ) : null}
         {progress.steps.payout.remaining > 0 ? (
           <SummaryRow
-            label="Winner payments remaining"
+            label={translateKey(
+              en.equb.reconciliationandclosetsx.winnerPaymentsRemaining,
+            )}
             value={String(progress.steps.payout.remaining)}
             colors={colors}
           />
         ) : null}
         {Number(progress.steps.contributions.outstandingAmount) > 0 ? (
           <SummaryRow
-            label="Still to collect"
-            value={money(progress.steps.contributions.outstandingAmount, state.currency)}
+            label={translateKey(
+              en.equb.reconciliationandclosetsx.stillToCollect,
+            )}
+            value={money(
+              progress.steps.contributions.outstandingAmount,
+              state.currency,
+            )}
             colors={colors}
           />
         ) : null}
         {Number(progress.steps.returns.amount) > 0 ? (
           <SummaryRow
-            label="Savings still to return"
+            label={translateKey(
+              en.equb.reconciliationandclosetsx.savingsStillToReturn,
+            )}
             value={money(progress.steps.returns.amount, state.currency)}
             colors={colors}
           />
@@ -346,44 +412,65 @@ export function EqubReconciliationAndClose({
         ) : null}
       </View>
 
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outlineVariant }]}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
         <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
-          Check the money
+          {translateKey(en.equb.reconciliationandclosetsx.checkTheMoney)}
         </Text>
         <StepRow
           index="2"
-          title="Reconcile collected savings and payouts"
+          title={translateKey(
+            en.equb.reconciliationandclosetsx
+              .reconcileCollectedSavingsAndPayouts,
+          )}
           description={moneyCheckDescription}
           done={state.reconciled}
           status={reconciliationStatus}
           colors={colors}
         />
         <MoneyRow
-          label="Collected from members"
+          label={translateKey(
+            en.equb.reconciliationandclosetsx.collectedFromMembers,
+          )}
           value={money(state.totals.collectedContributions, state.currency)}
           colors={colors}
         />
         <MoneyRow
-          label="Paid out"
+          label={translateKey(en.equb.overviewtsx.paidOut)}
           value={money(
             Number(state.totals.payoutsFulfilled) +
               Number(state.totals.returnedToLeavingMembers),
             state.currency,
           )}
-          detail={`Winners ${money(state.totals.payoutsFulfilled, state.currency)} · Savings returned ${money(state.totals.returnedToLeavingMembers, state.currency)}`}
+          detail={i18n.t(
+            translateKey(en.equb.winnersValueSavingsReturnedValue),
+            {
+              value0: money(state.totals.payoutsFulfilled, state.currency),
+              value1: money(
+                state.totals.returnedToLeavingMembers,
+                state.currency,
+              ),
+            },
+          )}
           colors={colors}
         />
         <MoneyRow
-          label="Difference"
+          label={translateKey(en.equb.difference, "equb.difference")}
           value={money(Math.abs(difference), state.currency)}
           emphasis
           colors={colors}
         />
         {state.latest?.reconciledAt ? (
-          <Text
-            style={[styles.caption, { color: colors.onSurfaceVariant }]}
-          >
-            Last checked {formatDate(state.latest.reconciledAt)}
+          <Text style={[styles.caption, { color: colors.onSurfaceVariant }]}>
+            {translateKey(en.equb.reconciliationandclosetsx.lastChecked)}{" "}
+            {formatDate(state.latest.reconciledAt)}
           </Text>
         ) : null}
         {canManage && state.canReconcile && !state.comparisonChecked ? (
@@ -392,8 +479,10 @@ export function EqubReconciliationAndClose({
               pendingAction === "reconcile"
                 ? "Checking..."
                 : difference === 0
-                  ? "Check totals"
-                  : "Record difference"
+                  ? translateKey(en.equb.reconciliationandclosetsx.checkTotals)
+                  : translateKey(
+                      en.equb.reconciliationandclosetsx.recordDifference,
+                    )
             }
             onPress={() => void runAction("reconcile")}
             loading={pendingAction === "reconcile"}
@@ -408,7 +497,9 @@ export function EqubReconciliationAndClose({
         !state.comparisonChecked &&
         difference !== 0 ? (
           <Button
-            title="Review payouts"
+            title={translateKey(
+              en.equb.reconciliationandclosetsx.reviewPayouts,
+            )}
             onPress={() =>
               router.replace({
                 pathname: "/home",
@@ -422,37 +513,47 @@ export function EqubReconciliationAndClose({
         ) : null}
       </View>
 
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outlineVariant }]}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
         <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
-          Finish EQUB
+          {translateKey(en.equb.reconciliationandclosetsx.finishEqub)}
         </Text>
         <StepRow
           index="3"
-          title="Distribute income and close"
+          title={translateKey(
+            en.equb.reconciliationandclosetsx.distributeIncomeAndClose,
+          )}
           description={finishDescription}
           done={progress.canFinish}
           status={progress.canFinish ? "Ready" : "Waiting"}
           colors={colors}
         />
         <MoneyRow
-          label="Total income"
+          label={translateKey(en.equb.overviewtsx.totalIncome)}
           value={money(state.totals.income, state.currency)}
           colors={colors}
         />
         <MoneyRow
-          label="Expenses"
+          label={translateKey(en.common.expenses, "common.expenses")}
           value={money(state.totals.expenses, state.currency)}
           colors={colors}
         />
         <MoneyRow
-          label="Left to share"
+          label={translateKey(en.equb.reconciliationandclosetsx.leftToShare)}
           value={money(Math.max(netIncome, 0), state.currency)}
           emphasis
           colors={colors}
         />
         {state.distributed ? (
           <Text style={[styles.caption, { color: colors.onSurfaceVariant }]}>
-            Payout recorded.
+            {translateKey(en.equb.reconciliationandclosetsx.payoutRecorded)}
           </Text>
         ) : null}
         {canDistribute ? (
@@ -470,7 +571,7 @@ export function EqubReconciliationAndClose({
         ) : null}
         {canFinish ? (
           <Button
-            title="Finish EQUB"
+            title={translateKey(en.equb.reconciliationandclosetsx.finishEqub)}
             onPress={() => confirmFinish(state)}
             disabled={Boolean(pendingAction)}
             mode={buttonMode.CONTAINED}
@@ -483,7 +584,10 @@ export function EqubReconciliationAndClose({
         <View
           style={[
             styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.outlineVariant,
+            },
           ]}
         >
           <TouchableOpacity
@@ -493,7 +597,8 @@ export function EqubReconciliationAndClose({
             style={styles.memberHeader}
           >
             <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
-              Member details ({state.members.length})
+              {translateKey(en.equb.reconciliationandclosetsx.memberDetails2)}
+              {state.members.length})
             </Text>
             <Text style={{ color: colors.primary }}>
               {membersExpanded ? "Hide" : "Show"}
@@ -512,21 +617,22 @@ export function EqubReconciliationAndClose({
                     disableTranslation
                     style={[styles.memberName, { color: colors.onSurface }]}
                   >
-                    {member.personName ??
-                      `Member #${member.participationNo}`}
+                    {member.personName ?? `Member #${member.participationNo}`}
                   </Text>
                   <SummaryRow
-                    label="Saved"
+                    label={translateKey(en.equb.saved, "equb.saved")}
                     value={money(member.paidAmount, state.currency)}
                     colors={colors}
                   />
                   <SummaryRow
-                    label="Received"
+                    label={translateKey(en.equb.received, "equb.received")}
                     value={money(member.returnedAmount, state.currency)}
                     colors={colors}
                   />
                   <SummaryRow
-                    label="Net income share"
+                    label={translateKey(
+                      en.equb.reconciliationandclosetsx.netIncomeShare,
+                    )}
                     value={money(member.distributionShare, state.currency)}
                     colors={colors}
                   />
@@ -551,19 +657,32 @@ function StepRow({
   title: string;
   description: string;
   done: boolean;
-  status: "Done" | "Needs action" | "Waiting" | "Review" | "Ready" | "Difference recorded";
+  status:
+    | "Done"
+    | "Needs action"
+    | "Waiting"
+    | "Review"
+    | "Ready"
+    | "Difference recorded";
   colors: ThemeColors;
 }) {
   const accent = done
     ? colors.primary
-    : status === "Needs action" || status === "Review" || status === "Difference recorded"
+    : status === "Needs action" ||
+        status === "Review" ||
+        status === "Difference recorded"
       ? colors.error
       : status === "Ready"
         ? colors.primary
         : colors.onSurfaceVariant;
   return (
     <View style={styles.stepRow}>
-      <View style={[styles.stepNumber, { backgroundColor: colors.primaryContainer }]}>
+      <View
+        style={[
+          styles.stepNumber,
+          { backgroundColor: colors.primaryContainer },
+        ]}
+      >
         <Text style={[styles.stepNumberText, { color: colors.primary }]}>
           {done ? "✓" : index}
         </Text>
@@ -572,16 +691,11 @@ function StepRow({
         <Text style={[styles.stepTitle, { color: colors.onSurface }]}>
           {title}
         </Text>
-        <Text
-          disableTranslation
-          style={[styles.body, { color: accent }]}
-        >
+        <Text disableTranslation style={[styles.body, { color: accent }]}>
           {description}
         </Text>
       </View>
-      <Text style={[styles.status, { color: accent }]}>
-        {status}
-      </Text>
+      <Text style={[styles.status, { color: accent }]}>{status}</Text>
     </View>
   );
 }
@@ -600,7 +714,9 @@ function MoneyRow({
   colors: ThemeColors;
 }) {
   return (
-    <View style={[styles.moneyCell, { backgroundColor: colors.surfaceVariant }]}>
+    <View
+      style={[styles.moneyCell, { backgroundColor: colors.surfaceVariant }]}
+    >
       <Text style={[styles.moneyLabel, { color: colors.onSurfaceVariant }]}>
         {label}
       </Text>

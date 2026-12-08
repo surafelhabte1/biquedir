@@ -5,6 +5,8 @@ import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { holders, type EligiblePosition } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
 
 // Positions in the draw. The drawn winner is highlighted for the officer.
 export function EligibleList({
@@ -32,7 +34,7 @@ export function EligibleList({
     <View style={styles.list}>
       {entries.length > 20 ? (
         <TextInput
-          label="Search positions"
+          label={translateKey(en.equb.draw.searchPositions)}
           mode={textInputMode.OUTLINE}
           value={filter}
           onChangeText={setFilter}
@@ -42,7 +44,7 @@ export function EligibleList({
         <ActivityIndicator style={styles.loading} />
       ) : filtered.length === 0 ? (
         <Text disableTranslation style={[styles.empty, { color: colors.onSurfaceVariant }]}>
-          {entries.length === 0 ? emptyMessage : "No match for your search."}
+          {entries.length === 0 ? emptyMessage : translateKey(en.equb.draw.noMatchForYourSearch)}
         </Text>
       ) : (
         filtered.map((p) => {

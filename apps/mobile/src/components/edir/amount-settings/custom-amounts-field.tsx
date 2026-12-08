@@ -5,6 +5,9 @@ import { StyleSheet, View } from "react-native";
 import { Button, IconButton, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { uuid, type CustomAmount } from "./types";
+import en from "@/i18n/locales/en.json";
+import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 // FormWrapper field element: an editable list of custom (name, amount) types.
 // Removing an item is delegated to `onRemove`, so the parent can confirm and
@@ -42,7 +45,7 @@ export function CustomAmountsField({
           disableTranslation
           style={[styles.hint, { color: colors.onSurfaceVariant }]}
         >
-          No custom types yet.
+          {translateKey(en.edir.amountsettings.noCustomTypesYet)}
         </Text>
       ) : null}
       {value.map((item) => (
@@ -52,14 +55,14 @@ export function CustomAmountsField({
         >
           <View style={styles.grow}>
             <TextInput
-              label="Type name"
+              label={translateKey(en.edir.amountsettings.typeName)}
               mode={textInputMode.OUTLINE}
               maxLength={100}
               value={item.name}
               onChangeText={(name: string) => update(item.id, { name })}
             />
             <TextInput
-              label="Amount (ETB)"
+              label={`${i18n.t(translateKey(en.common.amount))} (${i18n.t(translateKey(en.common.etb))})`}
               mode={textInputMode.OUTLINE}
               keyboardType="decimal-pad"
               value={item.amount}
@@ -67,7 +70,7 @@ export function CustomAmountsField({
             />
           </View>
           <IconButton
-            accessibilityLabel={`Remove ${item.name || "custom type"}`}
+            accessibilityLabel={`${i18n.t(translateKey(en.common.remove))} ${item.name || i18n.t(translateKey(en.edir.contributions.customType))}`}
             icon={({ size }) => <Trash2 size={size} color={colors.error} />}
             onPress={() =>
               onRemove(item, () =>
@@ -87,7 +90,7 @@ export function CustomAmountsField({
           onChangeText?.([...value, { id: uuid(), name: "", amount: "" }])
         }
       >
-        Add custom type
+        {i18n.t(translateKey(en.edir.amountsettings.addCustomType))}
       </Button>
       {errorMessage ? (
         <Text disableTranslation style={[styles.hint, { color: colors.error }]}>

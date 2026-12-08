@@ -3,6 +3,8 @@ import { PayoutDetailScreen } from "@/src/components/equb/payouts/payout-detail-
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { WorkspaceMessage } from "@/src/components/equb/workspace-shared";
 import { router, useLocalSearchParams } from "expo-router";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export default function EqubPayoutDetailRoute() {
   const { payoutId } = useLocalSearchParams<{ payoutId?: string | string[] }>();
@@ -11,11 +13,11 @@ export default function EqubPayoutDetailRoute() {
   if (!id) {
     return (
       <WorkspaceMessage
-        title="Payout unavailable"
-        description="This payout link is missing its payout identifier."
+        title={translateKey(en.equb.payouts.payoutUnavailable)}
+        description={translateKey(en.equb.thisPayoutLinkIsMissingItsPayoutIdentifier)}
         action={
           <Button
-            title="Back"
+            title={translateKey(en.equb.payout.back, "equb.payout.back")}
             onPress={() => router.back()}
             mode={buttonMode.OUTLINE}
             tranparent
@@ -26,7 +28,7 @@ export default function EqubPayoutDetailRoute() {
   }
 
   return (
-    <EqubWorkspaceGate title="Payout" subject="payouts" showHeader={false}>
+    <EqubWorkspaceGate title={translateKey(en.equb.payout.payout, "equb.payout.payout")} subject="payouts" showHeader={false}>
       {({ tenantId, workspaceId, actions, cycle }) =>
         cycle && actions.readCycles ? (
           <PayoutDetailScreen
@@ -41,8 +43,8 @@ export default function EqubPayoutDetailRoute() {
           />
         ) : (
           <WorkspaceMessage
-            title="Payout unavailable"
-            description="You do not have permission to view this payout."
+            title={translateKey(en.equb.payouts.payoutUnavailable)}
+            description={translateKey(en.equb.youDoNotHavePermissionToViewThisPayout)}
           />
         )
       }

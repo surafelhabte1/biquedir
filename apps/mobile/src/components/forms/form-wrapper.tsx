@@ -30,6 +30,8 @@ import { router } from "expo-router";
 import { ListFilter } from "lucide-react-native";
 import { Text } from "../ui/text";
 import { scale } from "react-native-size-matters";
+import { translateKey } from "@/i18n/translationUtil";
+import en from "@/i18n/locales/en.json";
 
 export type FieldConfig<T extends FieldValues> = {
   name: FieldPath<T>;
@@ -81,7 +83,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     onSuccess,
     onError,
     fields,
-    buttonTitle = "Save",
+    buttonTitle = translateKey(en.common.save, "common.save"),
     cancelButtonTitle,
     onCancel,
     buttonTitleStyle,
@@ -175,7 +177,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
           onSuccess: () => {
             Toast.show({
               type: "success",
-              text1: "Success",
+              text1: translateKey(en.common.success),
               text2: isEdit ? "Updated successfully." : "Created successfully.",
             });
             onSuccess();
@@ -187,7 +189,10 @@ export const FormWrapper = forwardRef(function FormWrapper<
             onError(error);
             Toast.show({
               type: "error",
-              text1: "Error",
+              text1: translateKey(
+                en.auth.login.error.title,
+                "auth.login.error.title",
+              ),
               text2: getErrorMessage(
                 error,
                 isAxiosError(error) && error.response?.status === 403
@@ -259,7 +264,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
                             opacity: disabled ? 0.5 : 1,
                           }}
                         >
-                          SAVE
+                          {translateKey(en.common.save)}
                         </Text>
                       </TouchableOpacity>
                     ),
