@@ -18,6 +18,7 @@ import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
 import { ProfileSection } from "@/src/components/common/profile-section";
+import { SignOutSection } from "@/src/components/common/sign-out-section";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
@@ -144,13 +145,16 @@ export function More() {
           <ArrowRight size={18} color={colors.onSurfaceVariant} />
         </TouchableOpacity>
       ))}
+      <SignOutSection />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
+    flexGrow: 1,
     padding: 16,
+    paddingBottom: 24,
     gap: 10,
   },
   item: {

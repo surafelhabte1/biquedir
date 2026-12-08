@@ -1,14 +1,9 @@
-import { signOut } from "@/lib/auth/auth-client";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
-import { useTenantStore } from "@/src/store/tenant.store";
-import { useUserStore } from "@/src/store/auth.store";
-import Toast from "@/src/utils/toast";
-import { getErrorMessage } from "@/src/utils/error-message";
+import { useSignOut } from "@/src/hooks/use-sign-out";
 import type { ProductCode } from "../../../packages/contracts/src/platform/product";
 import { router } from "expo-router";
 import { ChevronRight, LogOut } from "lucide-react-native";
-import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme, type MD3Theme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
@@ -45,37 +40,7 @@ function DestinationRow({ label, onPress, colors }: DestinationRowProps) {
 
 export default function Contexts() {
   const { colors } = useTheme();
-  const clearPersistedUserData = useUserStore(
-    (state) => state.clearPersistedUserData,
-  );
-  const clearSelection = useTenantStore((state) => state.clearSelection);
-  const setSkipOnBoarding = useTenantStore((state) => state.setSkipOnBoarding);
-  const [signingOut, setSigningOut] = useState(false);
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await signOut();
-      await clearPersistedUserData();
-      clearSelection();
-      setSkipOnBoarding(false);
-      router.replace("/(onBoarding)");
-    } catch (signOutError) {
-      Toast.show({
-        type: "error",
-        text1: translateKey(en.app.couldntSignOut),
-        text2: getErrorMessage(
-          signOutError,
-          translateKey(
-            en.language.error.description,
-            "language.error.description",
-          ),
-        ),
-      });
-    } finally {
-      setSigningOut(false);
-    }
-  };
+  const { handleSignOut, signingOut } = useSignOut();
 
   const renderSignOut = () => (
     <Button

@@ -405,6 +405,7 @@
     "couldntSignOut": "Couldn't sign out",
     "signingOut": "Signing out...",
     "signOut": "Sign out",
+    "confirmSignOut": "Are you sure you want to sign out?",
     "selectEdirOrEqubToSeeTheOrganizationsAvailableToYou": "Select EDIR or EQUB to see the organizations available to you.",
     "organizationManagementWithBiquedir": "Organization management with BIQUEDIR",
     "platformAdministration": "Platform administration",

@@ -1,7 +1,8 @@
 {
   "common": {
     "password": "የይለፍ ቃል",
-    "enterPhoneNumber": "ስልክ ቁጥር ያስገቡ"
+    "enterPhoneNumber": "ስልክ ቁጥር ያስገቡ",
+    "cancel": "ይቅር"
   },
   "language": {
     "title": "ቋንቋ ይምረጡ",
@@ -176,6 +177,12 @@
       "effectiveFrom": "የሚጀምርበት ቀን",
       "unavailable": "የሚሰሩ የምዝገባ ቅንብሮች አይገኙም።"
     }
+  },
+  "app": {
+    "couldntSignOut": "መውጣት አልተቻለም",
+    "signingOut": "በመውጣት ላይ...",
+    "signOut": "ውጣ",
+    "confirmSignOut": "ከመለያዎ መውጣት ይፈልጋሉ?"
   },
   "tabs": {
     "overview": "አጠቃላይ እይታ",
