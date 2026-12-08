@@ -85,6 +85,14 @@ export const NOTIFICATION_TEMPLATE_DEFAULTS: NotificationTemplateDefault[] = [
     ),
   },
   {
+    templateCode: "EQUB_PAYMENT_REQUEST_APPROVED", name: "EQUB payment request approved", category: "EQUB", channels: ["SMS", "IN_APP"],
+    variables: ["amount", "currency", "rounds"], exampleValues: { amount: "1,000.00", currency: "ETB", rounds: "2" },
+    translations: text(
+      { smsBody: "Payment approved. Amount: {{currency}} {{amount}}. Round(s): {{rounds}}.", inAppTitle: "Payment approved", inAppBody: "Your payment of {{currency}} {{amount}} was approved for round(s) {{rounds}}." },
+      { smsBody: "Payment approved. Amount: {{currency}} {{amount}}. Round(s): {{rounds}}.", inAppTitle: "Payment approved", inAppBody: "Your payment of {{currency}} {{amount}} was approved for round(s) {{rounds}}." },
+    ),
+  },
+  {
     templateCode: "EQUB_SUBSCRIPTION_INSTALLMENT_APPROVED", name: "EQUB subscription installment approved", category: "EQUB", channels: ["SMS", "IN_APP"],
     variables: ["installmentNo", "amount", "currency", "cycleName"], exampleValues: { installmentNo: "2", amount: "250.00", currency: "ETB", cycleName: "December 2026" },
     translations: text(
@@ -322,6 +330,19 @@ export function renderTemplate(source: string, values: Record<string, unknown>, 
     const value = values[key];
     return value === null || value === undefined ? "" : String(value);
   }).replace(/[ \t]{2,}/g, " ").trim();
+}
+
+/** True when a template/body contains only supported {{variable}} syntax and plain text. */
+export function isValidTemplateText(source: string, allowedVariables: string[]) {
+  const placeholders = templateVariables(source);
+  if (placeholders.some((key) => !allowedVariables.includes(key))) return false;
+  const withoutPlaceholders = source.replace(/{{\s*[A-Za-z][A-Za-z0-9_]*\s*}}/g, "");
+  return !/(?:\{\{|\}\}|<<|>>|\\[*_~`]|[*_~`]{2,})/.test(withoutPlaceholders);
+}
+
+/** Reject malformed rich-text/placeholder markup before an SMS reaches the provider. */
+export function hasUnsupportedSmsMarkup(source: string) {
+  return /(?:\{\{|\}\}|<<|>>|\\[*_~`]|[*_~`]{2,})/.test(source);
 }
 
 export function templateVariables(source: string) {

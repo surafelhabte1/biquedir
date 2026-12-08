@@ -3,7 +3,7 @@ import { BadRequestException, Body, Controller, Delete, Get, Header, NotFoundExc
 import { Prisma, prisma, withPlatformUserTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { requirePlatformAdmin } from "../platform-admin.js";
-import { NOTIFICATION_TEMPLATE_DEFAULTS, readTemplateContent, templateVariables, type TemplateText } from "./notification-template.catalog.js";
+import { isValidTemplateText, NOTIFICATION_TEMPLATE_DEFAULTS, readTemplateContent, type TemplateText } from "./notification-template.catalog.js";
 
 type Request = { headers: IncomingHttpHeaders };
 const CHANNEL_FIELDS = ["smsBody", "inAppTitle", "inAppBody"] as const;
@@ -29,8 +29,9 @@ function parseContent(value: unknown, variables: string[]): TemplateText {
     const maxLength = field === "inAppTitle" ? 140 : 1000;
     if (typeof text !== "string" || text.length > maxLength) throw new BadRequestException(`Template text must be plain text of at most ${maxLength} characters.`);
     if (!text.trim()) throw new BadRequestException("Provide all SMS and in-app template text.");
-    const unknown = templateVariables(text).find((key) => !variables.includes(key));
-    if (unknown) throw new BadRequestException(`{{${unknown}}} is not an available variable for this template.`);
+    if (!isValidTemplateText(text, variables)) {
+      throw new BadRequestException("Use plain text and supported {{variable}} placeholders only.");
+    }
     result[field] = text.trim();
   }
   return result;
@@ -70,15 +71,29 @@ export class PlatformNotificationTemplatesController {
         if (!channels.includes("SMS")) channels.push("SMS");
         if (!channels.includes("IN_APP")) channels.push("IN_APP");
         const previousContent = readTemplateContent(existing.translations);
+        const allowedVariables = Array.isArray(existing.variables)
+          ? existing.variables.filter((item): item is string => typeof item === "string")
+          : [];
+        for (const field of CHANNEL_FIELDS) {
+          if (!isValidTemplateText(content[field], allowedVariables)) content[field] = fallback[field];
+        }
         const contentChanged = CHANNEL_FIELDS.some((field) => previousContent[field] !== content[field]);
         const channelsChanged = channels.length !== (Array.isArray(existing.channels) ? existing.channels.length : 0);
-        if (contentChanged || channelsChanged) await tx.platformNotificationTemplate.update({
-          where: { templateId: existing.templateId },
-          data: {
-            ...(channelsChanged ? { channels: channels as Prisma.InputJsonValue } : {}),
-            ...(contentChanged ? { translations: content as Prisma.InputJsonValue } : {}),
-          },
-        });
+        if (contentChanged || channelsChanged) {
+          const updated = await tx.platformNotificationTemplate.update({
+            where: { templateId: existing.templateId },
+            data: {
+              ...(channelsChanged ? { channels: channels as Prisma.InputJsonValue } : {}),
+              ...(contentChanged ? { translations: content as Prisma.InputJsonValue } : {}),
+            },
+          });
+          if (contentChanged) await tx.auditAuditEvent.create({ data: {
+            actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
+            resourceType: "PLATFORM_NOTIFICATION_TEMPLATE", resourceId: updated.templateId,
+            action: "PLATFORM_NOTIFICATION_TEMPLATE_REPAIRED", correlationId: randomUUID(),
+            contextJson: { templateCode: updated.templateCode, name: updated.name, reason: "UNSUPPORTED_TEMPLATE_MARKUP" },
+          } });
+        }
       }
       return tx.platformNotificationTemplate.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { name: "asc" }] });
     });
