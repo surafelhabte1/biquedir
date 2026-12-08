@@ -7,7 +7,7 @@ import { validationMessage } from "../../components/ui/forms";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 import { edirAction } from "./actions";
 import type { Operation } from "../../lib/edir";
-import { formatEthiopian } from "../../i18n/ethiopian.ts";
+import { addisCalendarDate, formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type Member = { membershipId: string; memberNumber: string; name: string; phone?: string | null; role?: string };
 type Attendance = { membershipId: string; memberNumber: string; memberName: string; status: string };
@@ -255,7 +255,7 @@ export function EdirGovernancePage({ tenantId, workspaceId, memberView, actions,
         reason: `Absent from meeting: ${selected.title}`,
         amount: data.amountSettings?.penaltyAmounts.MEETING_ABSENCE ?? "",
         currency: "ETB",
-        dueDate: (selected.heldAt ?? new Date().toISOString()).slice(0, 10),
+        dueDate: selected.heldAt?.slice(0, 10) ?? addisCalendarDate(),
       });
       if (!parsed.success) { setPenaltyError(validationMessage(parsed.error.issues)); return; }
       setBusy(true); setPenaltyError("");

@@ -9,10 +9,7 @@ import { randomUUID } from "node:crypto";
 import twilio from "twilio";
 import { PlatformValidation } from "@biquedir/validation";
 import { Prisma, prisma, setPlatformUserDiscoveryContext } from "@biquedir/database";
-import {
-  registrationRules,
-  utcDayStart,
-} from "../../edir/rules/registration-rules.js";
+import { registrationRules } from "../../edir/rules/registration-rules.js";
 import { ensureOfficerRolePermissions } from "../roles/officer-roles.js";
 
 const OTP_LIFETIME_MS = 10 * 60 * 1000;
@@ -489,7 +486,7 @@ export class CredentialSetupService {
                       tenantId,
                       edirWorkspaceId: entry.workspaceId,
                       versionNo: 1,
-                      effectiveFrom: utcDayStart(new Date()),
+                      effectiveFrom: new Date(),
                       status: "ACTIVE",
                       rulePayload:
                         registrationRules as unknown as Prisma.InputJsonValue,

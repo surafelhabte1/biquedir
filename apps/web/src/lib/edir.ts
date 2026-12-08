@@ -42,6 +42,7 @@ export type Operation =
   | "deleteFinancialCustomAmount"
   | "configureContributionSchedule"
   | "generateNextContribution"
+  | "advanceContributionPayment"
   | "createObligation"
   | "recordContribution"
   | "reviewPaymentRequest"
@@ -118,6 +119,7 @@ export async function requestEdir(
       deleteFinancialCustomAmount: { path: `${prefix}/${encodeURIComponent(workspace)}/financial-amount-settings/custom/${encodeURIComponent(financialCustomAmountInput?.group ?? "")}/${encodeURIComponent(financialCustomAmountInput?.id ?? "")}`, method: "DELETE" },
       configureContributionSchedule: { path: `${prefix}/${encodeURIComponent(workspace)}/contribution-schedule`, method: "POST" },
       generateNextContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/generate-next`, method: "POST" },
+      advanceContributionPayment: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/advance-payments`, method: "POST" },
       createObligation: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations`, method: "POST" },
       recordContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/payments`, method: "POST" },
       reviewPaymentRequest: { path: `${prefix}/${encodeURIComponent(workspace)}/payment-requests/${encodeURIComponent(paymentRequestInput?.requestId ?? "")}`, method: "PATCH" },
@@ -305,7 +307,11 @@ export async function requestEdir(
               : operation === "householdHeadSuccession"
                 ? "Household succession is not available in the running API. Restart the API server and try again."
               : operation === "register"
-                ? "The member details could not be found in this organization. Refresh and try again."
+                ? validationMessage &&
+                  validationMessage !== "Not Found" &&
+                  !/^Cannot (GET|POST|PATCH|DELETE)\b/i.test(validationMessage)
+                  ? validationMessage
+                  : "Member registration is unavailable in the running API. Restart the API server and try again."
                 : "The requested record is unavailable."
             : response.status === 400
               ? operation.startsWith("customSetting") && validationMessage

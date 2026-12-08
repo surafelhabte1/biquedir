@@ -3,7 +3,7 @@ import { T } from "../../i18n/t";
 const TONE: Record<string, string> = {
   ACTIVE: "success", PAID: "success", FINISHED: "success", APPROVED: "success", READY_TO_PAY: "success",
   UNPAID: "warning", AWAITING_SIGNATURES: "warning", PENDING: "warning", SETUP: "warning", MISSED: "warning",
-  PART_PAID: "info", IN_REVIEW: "info", PARTIALLY_PAID: "info",
+  PART_PAID: "info", IN_REVIEW: "info", PARTIALLY_PAID: "info", COVERED: "info",
 };
 
 const LABEL: Record<string, string> = {
@@ -12,6 +12,7 @@ const LABEL: Record<string, string> = {
   AWAITING_SIGNATURES: "Awaiting signatures",
   IN_REVIEW: "In review",
   PARTIALLY_PAID: "Part paid",
+  COVERED: "Covered",
   NOT_SCHEDULED: "Not scheduled",
 };
 

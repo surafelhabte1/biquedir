@@ -130,6 +130,24 @@ function describe(item: Notification, t: Translate, tenantId: string) {
           : t("Your EDIR plan is now {plan}.", { plan: text(p.planName) }),
         href: withQuery(`${base}/subscription`),
       };
+    case "EDIR_SUBSCRIPTION_PLAN_REJECTED":
+      return { tone: "red", title: t("Subscription plan request not approved"), body: text(p.reviewNote) ? t("Your request for {plan} was not approved: {note}", { plan: text(p.planName), note: text(p.reviewNote) }) : t("Your request for {plan} was not approved.", { plan: text(p.planName) }), href: withQuery(`${base}/subscription`) };
+    case "EDIR_CAPACITY_ADDON_APPROVED":
+      return { tone: "green", title: t("Capacity add-on approved"), body: t("Added {members} members and {sms} SMS to your current EDIR plan.", { members: Number(p.memberCapacityAdded ?? 0), sms: Number(p.smsCapacityAdded ?? 0) }), href: withQuery(`${base}/subscription`) };
+    case "EDIR_CAPACITY_ADDON_REJECTED":
+      return { tone: "red", title: t("Capacity add-on not approved"), body: text(p.reviewNote) ? t("Your capacity request was not approved: {note}", { note: text(p.reviewNote) }) : t("Your capacity request was not approved."), href: withQuery(`${base}/subscription`) };
+    case "EQUB_SUBSCRIPTION_PLAN_UPDATED": {
+      const query = new URLSearchParams();
+      if (item.workspaceId) query.set("equb", item.workspaceId);
+      if (text(p.cycleId)) query.set("cycle", text(p.cycleId));
+      return { tone: "green", title: t("Subscription plan approved"), body: t("{cycle} is now on the {plan} plan.", { cycle: text(p.cycleName), plan: text(p.planName) }), href: `/workspace/${encodeURIComponent(tenantId)}/equb/subscription${query.size ? `?${query}` : ""}` };
+    }
+    case "EQUB_SUBSCRIPTION_PLAN_REJECTED":
+      return { tone: "red", title: t("Subscription plan request not approved"), body: text(p.reviewNote) ? t("Your request for {plan} was not approved: {note}", { plan: text(p.planName), note: text(p.reviewNote) }) : t("Your request for {plan} was not approved.", { plan: text(p.planName) }), href: equb("savings").replace("/savings", "/subscription") };
+    case "EQUB_CAPACITY_ADDON_APPROVED":
+      return { tone: "green", title: t("Capacity add-on approved"), body: t("Added {participants} participants and {sms} SMS to this EQUB cycle.", { participants: Number(p.participantCapacityAdded ?? 0), sms: Number(p.smsCapacityAdded ?? 0) }), href: equb("savings").replace("/savings", "/subscription") };
+    case "EQUB_CAPACITY_ADDON_REJECTED":
+      return { tone: "red", title: t("Capacity add-on not approved"), body: text(p.reviewNote) ? t("Your capacity request was not approved: {note}", { note: text(p.reviewNote) }) : t("Your capacity request was not approved."), href: equb("savings").replace("/savings", "/subscription") };
     case "EQUB_CYCLE_REQUEST_APPROVED":
       return { tone: "green", title: t("New cycle approved"), body: t("Your request was approved. {cycle} is ready to set up.", { cycle: text(p.cycleName) }), href: equb("savings").replace("/savings", "/configuration") };
     case "EQUB_CYCLE_REQUEST_REJECTED":
@@ -396,7 +414,9 @@ function describePlatform(item: PlatformNotification, t: Translate) {
     case "PLATFORM_WORKSPACE_SUSPENDED":
       return { tone: "red", title: t("EDIR suspended"), body: t("{name} was suspended because its plan was not renewed.", { name }), href: page };
     case "PLATFORM_SMS_ALLOWANCE_USED_UP":
-      return { tone: "amber", title: t("SMS allowance used up"), body: t("{name} used {allowance} SMS this month. {skipped} messages were not sent.", { name, allowance: Number(p.allowance ?? 0), skipped: Number(p.skipped ?? 0) }), href: page };
+      return { tone: "amber", title: t("SMS allowance used up"), body: p.period === "subscription year"
+        ? t("{name} used {allowance} SMS this subscription year. {skipped} messages were not sent.", { name, allowance: Number(p.allowance ?? 0), skipped: Number(p.skipped ?? 0) })
+        : t("{name} used {allowance} SMS this month. {skipped} messages were not sent.", { name, allowance: Number(p.allowance ?? 0), skipped: Number(p.skipped ?? 0) }), href: page };
     case "PLATFORM_MEMBER_LIMIT_NEAR":
       return { tone: "amber", title: t("Close to member limit"), body: t("{name} has {active} of {maximum} members allowed by its plan.", { name, active: Number(p.activeMembers ?? 0), maximum: Number(p.maximum ?? 0) }), href: page };
     case "PLATFORM_PLAN_ASSIGNED": {
@@ -405,6 +425,10 @@ function describePlatform(item: PlatformNotification, t: Translate) {
         ? t("{name}: {plan}, until {date} (by another administrator).", { name, plan: text(p.planName), date: date(p.expiresAt) })
         : t("{name}: {plan} (by another administrator).", { name, plan: text(p.planName) }), href: page };
     }
+    case "PLATFORM_SUBSCRIPTION_PLAN_REQUESTED":
+      return { tone: "amber", title: t(p.requestType === "CAPACITY_ADDON" ? "Capacity add-on request" : "Subscription plan request"), body: p.requestType === "CAPACITY_ADDON"
+        ? t("{name} requested additional capacity and submitted {amount} for review.", { name: text(p.workspaceName), amount: `ETB ${text(p.amountEtb)}` })
+        : t("{name} requested {plan} and submitted a payment of {amount} for review.", { name: text(p.workspaceName), plan: text(p.planName), amount: `ETB ${text(p.amountEtb)}` }), href: "/platform/overview" };
     case "PLATFORM_WORKSPACE_STATUS_CHANGED": {
       const active = p.status === "ACTIVE";
       return { tone: active ? "green" : "red", title: t(active ? "Organization reactivated" : "Organization suspended"), body: t(active

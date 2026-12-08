@@ -1,4 +1,5 @@
 import { Prisma, type TenantTransaction } from "@biquedir/database";
+import { equbPlanEntitlements, queueEdirSms } from "../platform/subscription-plans/entitlements.js";
 
 export interface SmsRecipient {
   userId: string;
@@ -46,9 +47,22 @@ export async function queueSms(
     recipients: SmsRecipient[];
     createdByUserId?: string | null;
     extraPayload?: Record<string, unknown>;
+    /** Required for EQUB SMS allowance enforcement, scoped to the subscribed cycle. */
+    equbCycleId?: string;
+    /** Required for EDIR SMS allowance enforcement, scoped to the workspace. */
+    edirWorkspaceId?: string;
   },
 ): Promise<number> {
   const recipients = params.recipients.filter((r) => r.phone);
+  if (params.sourceDomain === "EDIR" && !params.edirWorkspaceId) {
+    throw new Error("EDIR SMS must include its workspace ID for subscription allowance enforcement.");
+  }
+  if (params.sourceDomain === "EQUB" && !params.equbCycleId) {
+    throw new Error("EQUB SMS must include its cycle ID for subscription allowance enforcement.");
+  }
+  if (params.sourceDomain === "EQUB" && params.equbCycleId) {
+    await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${params.tenantId}::uuid AND equb_cycle_id=${params.equbCycleId}::uuid FOR UPDATE`;
+  }
   const event = await tx.commsCommunicationEvent.create({
     data: {
       tenantId: params.tenantId,
@@ -57,7 +71,7 @@ export async function queueSms(
       sourceEntityId: params.sourceEntityId,
       eventType: params.eventType,
       subject: params.subject,
-      contentPayload: { message: params.message, ...(params.extraPayload ?? {}) } as Prisma.InputJsonValue,
+      contentPayload: { message: params.message, ...(params.equbCycleId ? { equbCycleId: params.equbCycleId } : {}), ...(params.edirWorkspaceId ? { edirWorkspaceId: params.edirWorkspaceId } : {}), ...(params.extraPayload ?? {}) } as Prisma.InputJsonValue,
       status: recipients.length ? "QUEUED" : "NO_RECIPIENTS",
       createdByUserId: params.createdByUserId ?? null,
     },
@@ -74,13 +88,40 @@ export async function queueSms(
     })),
     select: { recipientSnapshotId: true },
   });
+  if (params.sourceDomain === "EDIR" && params.edirWorkspaceId) {
+    const result = await queueEdirSms(tx, params.tenantId, params.edirWorkspaceId, snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId));
+    return result.queued;
+  }
+  let sendableCount = snapshots.length;
+  let skipCode = "SMS_ALLOWANCE_EXCEEDED";
+  let skipDetail = "The EQUB plan's cycle SMS allowance has been used.";
+  if (params.sourceDomain === "EQUB" && params.equbCycleId) {
+    const plan = await equbPlanEntitlements(tx, params.tenantId, params.equbCycleId);
+    const allowanceValue = plan?.includedSms;
+    // Legacy assignments without an SMS allowance remain unaffected. New EQUB
+    // plans require a per-cycle allowance and snapshot it when assigned.
+    const baseAllowance = typeof allowanceValue === "number" && Number.isFinite(allowanceValue) ? allowanceValue : null;
+    const allowance = baseAllowance === null ? null : baseAllowance + (typeof plan?.additionalSmsCapacity === "number" ? plan.additionalSmsCapacity : 0);
+    if (allowance !== null) {
+        const usedRows = await tx.$queryRaw<Array<{ used: number }>>`
+          SELECT count(DISTINCT recipient.recipient_snapshot_id)::int AS used
+          FROM comms.delivery_attempt attempt
+          JOIN comms.recipient_snapshot recipient ON recipient.tenant_id=attempt.tenant_id AND recipient.recipient_snapshot_id=attempt.recipient_snapshot_id
+          JOIN comms.communication_event communication ON communication.tenant_id=recipient.tenant_id AND communication.communication_event_id=recipient.communication_event_id
+          WHERE attempt.tenant_id=${params.tenantId}::uuid AND attempt.channel='SMS'
+            AND attempt.status NOT IN ('FAILED','CANCELLED','VOID','SKIPPED')
+            AND communication.source_domain='EQUB'
+            AND communication.content_payload->>'equbCycleId'=${params.equbCycleId}`;
+        sendableCount = Math.max(0, Math.min(snapshots.length, allowance - (usedRows[0]?.used ?? 0)));
+    }
+  }
   await tx.commsDeliveryAttempt.createMany({
-    data: snapshots.map(({ recipientSnapshotId }) => ({
-      tenantId: params.tenantId,
-      recipientSnapshotId,
-      channel: "SMS",
-      status: "QUEUED",
+    data: snapshots.map(({ recipientSnapshotId }, index) => index < sendableCount ? ({
+      tenantId: params.tenantId, recipientSnapshotId, channel: "SMS", status: "QUEUED",
+    }) : ({
+      tenantId: params.tenantId, recipientSnapshotId, channel: "SMS", status: "CANCELLED",
+      errorCode: skipCode, errorDetail: skipDetail,
     })),
   });
-  return snapshots.length;
+  return sendableCount;
 }

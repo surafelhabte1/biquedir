@@ -1,6 +1,6 @@
-"use client"; import { useT } from "../../i18n/client"; import { translator, type Translate } from "../../i18n/translate";
+"use client"; import { useEffect, useState } from "react"; import { useT } from "../../i18n/client"; import { translator, type Translate } from "../../i18n/translate";
 
-import { DataTable, SectionCard, StatusBadge, SummaryMetric } from "../../components/ui";
+import { DataTable, SectionCard, StatusBadge } from "../../components/ui";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type Plan = {
@@ -20,6 +20,8 @@ type Plan = {
   maxTenureYears: number | null;
   includedSms: number | null;
   extraSmsPriceEtb: number | null;
+  additionalMemberPriceEtb: number | null;
+  additionalParticipantPriceEtb: number | null;
   features: Record<string, unknown>;
   includedFeatures: Array<{ key: string; label: string }>;
   installments?: Array<{ installmentId: string; installmentNo: number; amountEtb: string; dueAfterRound: number; dueAt: string | null; status: string; paidAt: string | null; paymentReference: string | null }>;
@@ -30,14 +32,31 @@ type Plan = {
     activeParticipants?: number;
     participantLimit?: number | null;
     remainingParticipants?: number | null;
-    smsUsedThisMonth?: number;
+    smsUsedThisPeriod?: number;
     smsIncluded?: number | null;
-    smsRemainingThisMonth?: number | null;
+    smsRemainingThisPeriod?: number | null;
+    smsPeriod?: "MONTHLY" | "YEARLY";
+    smsUsedThisCycle?: number;
+    smsRemainingThisCycle?: number | null;
   };
+};
+
+type SubscriptionRequestStatus = {
+  requestId: string;
+  requestType: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  amountEtb: string;
+  submittedAt: string;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  memberCapacityAdded: number;
+  participantCapacityAdded: number;
+  smsCapacityAdded: number;
 };
 
 export type TenantSubscriptionOverview = {
   tenantId: string;
+  asOf: string;
   product: "EDIR" | "EQUB";
   billingModel: "WORKSPACE" | "PER_CYCLE";
   subscriptions: Array<{
@@ -47,6 +66,7 @@ export type TenantSubscriptionOverview = {
     cycleId: string | null;
     cycleName: string | null;
     cycleStatus: string | null;
+    requestHistory?: SubscriptionRequestStatus[];
     plan: Plan | null;
   }>;
 };
@@ -55,11 +75,11 @@ function formatDate(value: string, locale: "en" | "am" = "en") {
   return formatEthiopian(value, locale);
 }
 
-function periodProgress(startedAt: string, expiresAt: string | null, t: Translate = translator("en")) {
+function periodProgress(startedAt: string, expiresAt: string | null, nowValue: string, t: Translate = translator("en")) {
   const start = new Date(startedAt).getTime();
   const end = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
-  const now = Date.now();
+  const now = new Date(nowValue).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(now) || end <= start) return null;
   const remainingDays = Math.ceil((end - now) / 86_400_000);
   // Keep the serialized CSS width identical during server and client hydration.
   const percent = Math.round(Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100)) * 10_000) / 10_000;
@@ -81,20 +101,40 @@ function frequencyLabel(value: string | null) {
 }
 
 export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionOverview }) { const t = useT();
-  const subscriptions = initial.subscriptions;
-  const assignedCount = subscriptions.filter((item) => item.plan).length;
-  const unassignedCount = subscriptions.length - assignedCount;
-  const hasPlan = assignedCount > 0;
+  const [overview, setOverview] = useState(initial);
+  const workspaceScope = [...new Set(initial.subscriptions.map((item) => item.workspaceId))];
+  useEffect(() => { setOverview(initial); }, [initial]);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      const query = new URLSearchParams({ product: initial.product });
+      if (workspaceScope.length === 1) query.set("workspaceId", workspaceScope[0]!);
+      try {
+        const response = await fetch(`/api/platform/tenants/${encodeURIComponent(initial.tenantId)}/subscription?${query}`, { credentials: "same-origin", cache: "no-store" });
+        if (!response.ok) return;
+        const latest = await response.json() as TenantSubscriptionOverview;
+        if (active) setOverview(latest);
+      } catch {
+        // Retain the server-rendered data if the API is temporarily unavailable.
+      }
+    };
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    const timer = window.setInterval(refreshWhenVisible, 20_000);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [initial.product, initial.tenantId, workspaceScope.join(",")]);
+  const subscriptions = overview.subscriptions;
   return (
-    <div className={`ui-workflow platform-subscription-overview platform-subscription-overview--${initial.product.toLowerCase()}`}>
-      {initial.product === "EQUB" && <div className="platform-subscription-summary" aria-label={t("Cycle subscription summary")}>
-        <SummaryMetric label={t("Cycles with a plan")} value={assignedCount} tone="blue" />
-        <SummaryMetric label={t("Total cycles")} value={subscriptions.length} tone="green" />
-        <SummaryMetric label={t("Cycles without a plan")} value={unassignedCount} tone={unassignedCount ? "amber" : "violet"} />
-      </div>}
-      <SectionCard title={initial.product === "EQUB" ? t("Cycle subscriptions") : t("Current subscription")}>
-        {initial.product === "EQUB" && <p className="platform-subscription-intro">{t("Each EQUB cycle has its own plan and price.")}</p>}
-        {!subscriptions.length || !hasPlan ? (
+    <div className={`ui-workflow platform-subscription-overview platform-subscription-overview--${overview.product.toLowerCase()}`}>
+      <SectionCard title={overview.product === "EQUB" ? t("Cycle subscriptions") : t("Current subscription")}>
+        {overview.product === "EQUB" && <p className="platform-subscription-intro">{t("Each EQUB cycle has its own plan and price.")}</p>}
+        {!subscriptions.length ? (
           <div className="platform-subscription-empty">
             <strong>{t("No active subscription plan")}</strong>
             <p className="ui-muted">{t("Contact your platform administrator to assign a plan to this organization.")}</p>
@@ -102,17 +142,46 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
         ) : (
           <div className="platform-subscription-list">
             {subscriptions.map((item) => {
-              const period = item.plan?.expiresAt ? periodProgress(item.plan.startedAt, item.plan.expiresAt, t) : null;
+              const period = item.plan?.expiresAt ? periodProgress(item.plan.startedAt, item.plan.expiresAt, overview.asOf, t) : null;
+              const planQuery = new URLSearchParams();
+              if (overview.product === "EDIR") planQuery.set("edir", item.workspaceId);
+              else {
+                planQuery.set("equb", item.workspaceId);
+                if (item.cycleId) planQuery.set("cycle", item.cycleId);
+              }
+              const availablePlansHref = `/workspace/${encodeURIComponent(overview.tenantId)}/${overview.product.toLocaleLowerCase()}/subscription/available-plans?${planQuery.toString()}`;
               return <article className={`platform-subscription-card${item.cycleName ? " platform-subscription-card--equb" : ""}`} key={item.cycleId ?? item.workspaceId}>
                 <header>
                   <div>
                     <h3>{item.cycleName ?? item.workspaceName}</h3>
                   </div>
-                  <div className="platform-subscription-status">
-                    {item.workspaceStatus && <StatusBadge status={item.workspaceStatus} />}
-                    {item.cycleStatus && <StatusBadge status={item.cycleStatus} />}
+                  <div className="platform-subscription-card-actions">
+                    <a className="ui-button ui-button--secondary" href={availablePlansHref}>{t("Available plans")}</a>
+                    <div className="platform-subscription-status">
+                      {item.workspaceStatus && <StatusBadge status={item.workspaceStatus} />}
+                      {item.cycleStatus && <StatusBadge status={item.cycleStatus} />}
+                    </div>
                   </div>
                 </header>
+                {!!item.requestHistory?.length && <section className="platform-subscription-request-history" aria-label={t("Subscription request status")}>
+                  <h4>{t("Subscription request status")}</h4>
+                  <ul>
+                    {item.requestHistory.map((request) => <li key={request.requestId}>
+                      <div>
+                        <StatusBadge status={request.status} label={request.status === "PENDING" ? t("Waiting for approval") : undefined} />
+                        <strong>{t(request.requestType === "CAPACITY_ADDON" ? "Capacity increase" : "Plan request")}</strong>
+                        {request.requestType === "CAPACITY_ADDON" && <span>{[
+                          request.memberCapacityAdded > 0 ? t("Members +{count}", { count: request.memberCapacityAdded }) : null,
+                          request.participantCapacityAdded > 0 ? t("Participants +{count}", { count: request.participantCapacityAdded }) : null,
+                          request.smsCapacityAdded > 0 ? t("SMS +{count}", { count: request.smsCapacityAdded }) : null,
+                        ].filter((value): value is string => value !== null).join(" · ")}</span>}
+                        <span>{t("Payment amount")}: {etb(Number(request.amountEtb))}</span>
+                      </div>
+                      <small>{t("Submitted")}: {formatDate(request.submittedAt, t.locale)}{request.reviewedAt ? ` · ${t("Reviewed at")}: ${formatDate(request.reviewedAt, t.locale)}` : ""}</small>
+                      {request.reviewNote && <small>{t("Review note")}: {request.reviewNote}</small>}
+                    </li>)}
+                  </ul>
+                </section>}
                 {item.plan ? <>
                   <div className="platform-subscription-plan-heading">
                     <div>
@@ -127,46 +196,59 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                   {item.plan.description && <p className="platform-subscription-description">{item.plan.description}</p>}
                   <dl className="ui-config-grid platform-subscription-details">
                     <div><dt>{t("Assigned on")}</dt><dd>{formatDate(item.plan.startedAt, t.locale)}</dd></div>
-                    {initial.product === "EDIR" ? <>
+                    {overview.product === "EDIR" ? <>
                       <div><dt>{t("Maximum active members")}</dt><dd>{item.plan.memberLimit == null ? t("Unlimited") : item.plan.memberLimit.toLocaleString()}</dd></div>
                       {item.plan.maxTenureYears != null && <div><dt>{t("Maximum EDIR age")}</dt><dd>{t("Up to {count} years", { count: item.plan.maxTenureYears })}</dd></div>}
-                      {item.plan.includedSms != null && <div><dt>{t("Included SMS / month")}</dt><dd>{item.plan.includedSms.toLocaleString()}</dd></div>}
-                      {item.plan.extraSmsPriceEtb != null && <div><dt>{t("Additional SMS price")}</dt><dd>{etb(item.plan.extraSmsPriceEtb)}</dd></div>}
+                      <div><dt>{t(item.plan.billingInterval === "YEARLY" ? "Included SMS / year" : "Included SMS / month")}</dt><dd>{item.plan.includedSms == null ? t("Unlimited") : item.plan.includedSms.toLocaleString()}</dd></div>
                     </> : <>
                       <div><dt>{t("Maximum participants")}</dt><dd>{item.plan.participantLimit == null ? t("Unlimited") : item.plan.participantLimit.toLocaleString()}</dd></div>
                       <div><dt>{t("Cycle frequency")}</dt><dd>{t(frequencyLabel(item.plan.cycleFrequency))}</dd></div>
                       <div><dt>{t("Maximum cycle pool")}</dt><dd>{item.plan.maxPoolEtb == null ? t("Unlimited") : etb(item.plan.maxPoolEtb)}</dd></div>
+                      <div><dt>{t("Included SMS / cycle")}</dt><dd>{item.plan.includedSms == null ? t("Unlimited") : item.plan.includedSms.toLocaleString()}</dd></div>
                     </>}
                   </dl>
                   <section className="platform-subscription-usage" aria-label={t("Plan usage")}>
                     <h4>{t("Plan usage")}</h4>
-                    {initial.product === "EDIR" ? <>
+                    {overview.product === "EDIR" ? <>
                       <div className="platform-subscription-usage-row">
                         <div><span>{t("Active members")}</span><strong>{item.plan.usage?.activeMembers?.toLocaleString() ?? "0"} / {item.plan.memberLimit == null ? t("Unlimited") : item.plan.memberLimit.toLocaleString()}</strong></div>
                         {item.plan.memberLimit != null && <small>{item.plan.usage?.remainingMembers?.toLocaleString() ?? "0"} remaining</small>}
                         {item.plan.memberLimit != null && <div className="platform-subscription-meter" role="progressbar" aria-label={t("Active member plan usage")} aria-valuemin={0} aria-valuemax={item.plan.memberLimit} aria-valuenow={Math.min(item.plan.memberLimit, item.plan.usage?.activeMembers ?? 0)}><i style={{ width: `${item.plan.memberLimit > 0 ? Math.min(100, (item.plan.usage?.activeMembers ?? 0) / item.plan.memberLimit * 100) : 0}%` }} /></div>}
                       </div>
                       <div className="platform-subscription-usage-row">
-                        <div><span>{t("SMS this month")}</span><strong>{item.plan.includedSms == null ? t("Not included") : `${item.plan.usage?.smsUsedThisMonth?.toLocaleString() ?? "0"} / ${item.plan.includedSms.toLocaleString()}`}</strong></div>
-                        {item.plan.includedSms != null && <small>{item.plan.usage?.smsRemainingThisMonth?.toLocaleString() ?? item.plan.includedSms.toLocaleString()} remaining this month</small>}
-                        {item.plan.includedSms != null && <div className="platform-subscription-meter" role="progressbar" aria-label={t("SMS plan usage this month")} aria-valuemin={0} aria-valuemax={item.plan.includedSms} aria-valuenow={Math.min(item.plan.includedSms, item.plan.usage?.smsUsedThisMonth ?? 0)}><i style={{ width: `${item.plan.includedSms > 0 ? Math.min(100, (item.plan.usage?.smsUsedThisMonth ?? 0) / item.plan.includedSms * 100) : 0}%` }} /></div>}
+                        <div><span>{item.plan.billingInterval === "YEARLY" ? t("SMS this subscription year") : t("SMS this month")}</span><strong>{item.plan.includedSms == null ? t("Unlimited") : `${item.plan.usage?.smsUsedThisPeriod?.toLocaleString() ?? "0"} / ${item.plan.includedSms.toLocaleString()}`}</strong></div>
+                        {item.plan.includedSms != null && <small>{item.plan.usage?.smsRemainingThisPeriod?.toLocaleString() ?? item.plan.includedSms.toLocaleString()} {item.plan.billingInterval === "YEARLY" ? t("remaining this subscription year") : t("remaining this month")}</small>}
+                        {item.plan.includedSms != null && <div className="platform-subscription-meter" role="progressbar" aria-label={item.plan.billingInterval === "YEARLY" ? t("SMS plan usage this subscription year") : t("SMS plan usage this month")} aria-valuemin={0} aria-valuemax={item.plan.includedSms} aria-valuenow={Math.min(item.plan.includedSms, item.plan.usage?.smsUsedThisPeriod ?? 0)}><i style={{ width: `${item.plan.includedSms > 0 ? Math.min(100, (item.plan.usage?.smsUsedThisPeriod ?? 0) / item.plan.includedSms * 100) : 0}%` }} /></div>}
                       </div>
                     </> : <div className="platform-subscription-usage-row">
                       <div><span>{t("Active participants")}</span><strong>{item.plan.usage?.activeParticipants?.toLocaleString() ?? "0"} / {item.plan.participantLimit == null ? t("Unlimited") : item.plan.participantLimit.toLocaleString()}</strong></div>
                       {item.plan.participantLimit != null && <small>{item.plan.usage?.remainingParticipants?.toLocaleString() ?? "0"} remaining</small>}
                       {item.plan.participantLimit != null && <div className="platform-subscription-meter" role="progressbar" aria-label={t("Participant plan usage")} aria-valuemin={0} aria-valuemax={item.plan.participantLimit} aria-valuenow={Math.min(item.plan.participantLimit, item.plan.usage?.activeParticipants ?? 0)}><i style={{ width: `${item.plan.participantLimit > 0 ? Math.min(100, (item.plan.usage?.activeParticipants ?? 0) / item.plan.participantLimit * 100) : 0}%` }} /></div>}
                     </div>}
+                    {overview.product === "EQUB" && item.plan.includedSms != null && <div className="platform-subscription-usage-row">
+                      <div><span>{t("SMS this cycle")}</span><strong>{item.plan.usage?.smsUsedThisCycle?.toLocaleString() ?? "0"} / {item.plan.includedSms.toLocaleString()}</strong></div>
+                      <small>{item.plan.usage?.smsRemainingThisCycle?.toLocaleString() ?? item.plan.includedSms.toLocaleString()} remaining this cycle</small>
+                      <div className="platform-subscription-meter" role="progressbar" aria-label={t("SMS plan usage this cycle")} aria-valuemin={0} aria-valuemax={item.plan.includedSms} aria-valuenow={Math.min(item.plan.includedSms, item.plan.usage?.smsUsedThisCycle ?? 0)}><i style={{ width: `${item.plan.includedSms > 0 ? Math.min(100, (item.plan.usage?.smsUsedThisCycle ?? 0) / item.plan.includedSms * 100) : 0}%` }} /></div>
+                    </div>}
                   </section>
-                  {initial.product === "EQUB" && item.plan.billingMode === "PER_ROUND" && <section className="platform-subscription-usage platform-subscription-round-schedule">
+                  {overview.product === "EQUB" && item.plan.billingMode === "PER_ROUND" && <section className="platform-subscription-usage platform-subscription-round-schedule">
                     <h4>{t("Round payment schedule")}</h4>
                     {item.plan.installments?.length ? (() => {
                       const installments = item.plan.installments!;
                       const paidCount = installments.filter((installment) => installment.status === "PAID").length;
-                      const progress = Math.round((paidCount / installments.length) * 100);
+                      const coveredCount = installments.filter((installment) => installment.status === "COVERED").length;
+                      const resolvedCount = paidCount + coveredCount;
+                      const progress = Math.round((resolvedCount / installments.length) * 100);
+                      const scheduledTotalCents = installments.reduce((sum, installment) => sum + Math.round(Number(installment.amountEtb) * 100), 0);
+                      const planPriceCents = Math.round(Number(item.plan.priceEtb) * 100);
+                      const scheduledTotal = scheduledTotalCents / 100;
+                      const planPrice = planPriceCents / 100;
+                      const roundingDifference = (scheduledTotalCents - planPriceCents) / 100;
                       return <>
                         <div className="platform-subscription-round-progress">
-                          <span>{t("Paid")}: <strong>{paidCount} / {installments.length}</strong></span>
-                          <div role="progressbar" aria-label={t("Round payment progress")} aria-valuemin={0} aria-valuemax={installments.length} aria-valuenow={paidCount}><i style={{ width: `${progress}%` }} /></div>
+                          <span>{t("Payments resolved")}: <strong>{resolvedCount} / {installments.length}</strong></span>
+                          <div role="progressbar" aria-label={t("Round payment progress")} aria-valuemin={0} aria-valuemax={installments.length} aria-valuenow={resolvedCount}><i style={{ width: `${progress}%` }} /></div>
+                          <small>{t("Approved payments: {paid} · Covered by approved balance: {covered}", { paid: paidCount, covered: coveredCount })}</small>
                         </div>
                         <div className="platform-subscription-round-table-wrap">
                           <DataTable caption={t("Round payment schedule")}>
@@ -179,6 +261,10 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                             </tr>)}</tbody>
                           </DataTable>
                         </div>
+                        <p className="ui-muted" style={{ margin: "0.75rem 0 0" }}>
+                          {t("Plan price: {price} · Scheduled total: {total}", { price: etb(planPrice), total: etb(scheduledTotal) })}
+                          {roundingDifference !== 0 && <> · {t("Whole-ETB rounding difference: {difference}", { difference: `${roundingDifference > 0 ? "+" : "−"}${etb(Math.abs(roundingDifference))}` })}</>}
+                        </p>
                       </>;
                     })() : <p className="ui-muted">{t("Installments will be shown when the cycle is activated.")}</p>}
                   </section>}

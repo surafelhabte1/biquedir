@@ -17,6 +17,15 @@ export const EDIR_SUBSCRIPTION_FEATURE_CATALOG = [
 ] as const;
 
 const money = z.string().trim().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/, "Enter a non-negative ETB amount with up to two decimal places.");
+const smsRate = z.string().trim().regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,4})?$/, "Enter a non-negative SMS rate with up to four decimal places.");
+
+export const SubscriptionAddonPricingSchema = z.strictObject({
+  edirAdditionalMemberMonthlyEtb: money.nullable(),
+  edirAdditionalMemberYearlyEtb: money.nullable(),
+  edirAdditionalSmsPriceEtb: smsRate.nullable(),
+  equbAdditionalParticipantEtb: money.nullable(),
+  equbAdditionalSmsPriceEtb: smsRate.nullable(),
+});
 
 export const EdirSubscriptionFeaturesSchema = z.strictObject({
   duesAndFines: z.boolean(),
@@ -55,7 +64,6 @@ export const SubscriptionPlanSchema = z.strictObject({
   cycleFrequency: z.enum(["MONTHLY_BIWEEKLY", "DAILY_WEEKLY", "CUSTOM"]).nullable().optional(),
   maxTenureYears: z.number().int().min(0).max(200).nullable().optional(),
   includedSms: z.number().int().min(0).max(1000000).nullable().optional(),
-  extraSmsPriceEtb: money.nullable().optional(),
   features: EdirSubscriptionFeaturesSchema.nullable().optional(),
 }).superRefine((plan, context) => {
   if (plan.productCode === "EDIR") {
@@ -65,6 +73,7 @@ export const SubscriptionPlanSchema = z.strictObject({
     if (plan.features == null) context.addIssue({ code: "custom", path: ["features"], message: "Configure the EDIR features included in this plan." });
   } else {
     if (plan.billingInterval !== "PER_CYCLE") context.addIssue({ code: "custom", path: ["billingInterval"], message: "EQUB plans are billed per cycle." });
+    if (plan.includedSms == null) context.addIssue({ code: "custom", path: ["includedSms"], message: "Set the SMS allowance for this EQUB cycle." });
     if (plan.memberLimit !== null) context.addIssue({ code: "custom", path: ["memberLimit"], message: "Member capacity applies to EDIR plans only." });
     if (plan.cycleFrequency == null) context.addIssue({ code: "custom", path: ["cycleFrequency"], message: "Set the cycle frequency for this EQUB plan." });
     if (plan.features != null) context.addIssue({ code: "custom", path: ["features"], message: "EDIR feature settings apply to EDIR plans only." });
@@ -78,4 +87,45 @@ export const SubscriptionPlanStatusSchema = z.enum(["ACTIVE", "ARCHIVED"]);
 export const SubscriptionPlanAssignmentSchema = z.strictObject({
   planId: z.uuid(),
   billingMode: z.enum(["PER_CYCLE", "PER_ROUND"]).optional().default("PER_CYCLE"),
+});
+
+export const SubscriptionPlanRequestSchema = z.strictObject({
+  productCode: z.enum(["EDIR", "EQUB"]),
+  requestType: z.enum(["PLAN_CHANGE", "CAPACITY_ADDON"]).default("PLAN_CHANGE"),
+  workspaceId: z.uuid(),
+  cycleId: z.uuid().optional(),
+  planId: z.uuid(),
+  billingMode: z.enum(["PER_CYCLE", "PER_ROUND"]).default("PER_CYCLE"),
+  memberCapacityAdded: z.number().int().min(0).max(100000).default(0),
+  participantCapacityAdded: z.number().int().min(0).max(100000).default(0),
+  smsCapacityAdded: z.number().int().min(0).max(1000000).default(0),
+  paymentMethod: z.enum(["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"]),
+  paymentDate: z.iso.date(),
+  paymentReference: z.string().trim().max(200).optional(),
+  evidenceFileId: z.uuid().optional(),
+  note: z.string().trim().max(500).optional(),
+}).superRefine((request, context) => {
+  if (request.productCode === "EDIR" && request.cycleId) {
+    context.addIssue({ code: "custom", path: ["cycleId"], message: "EDIR plan requests apply to a workspace, not a cycle." });
+  }
+  if (request.productCode === "EQUB" && !request.cycleId) {
+    context.addIssue({ code: "custom", path: ["cycleId"], message: "Choose the EQUB cycle for this plan request." });
+  }
+  if (request.productCode === "EDIR" && request.billingMode !== "PER_CYCLE") {
+    context.addIssue({ code: "custom", path: ["billingMode"], message: "EDIR plans are billed monthly or yearly." });
+  }
+  if (request.requestType === "PLAN_CHANGE" && (request.memberCapacityAdded || request.participantCapacityAdded || request.smsCapacityAdded)) {
+    context.addIssue({ code: "custom", path: ["requestType"], message: "Plan changes cannot include capacity add-ons." });
+  }
+  if (request.requestType === "CAPACITY_ADDON") {
+    if (request.memberCapacityAdded + request.participantCapacityAdded + request.smsCapacityAdded < 1) {
+      context.addIssue({ code: "custom", path: ["memberCapacityAdded"], message: "Choose at least one capacity increase." });
+    }
+    if (request.productCode === "EDIR" && request.participantCapacityAdded > 0) {
+      context.addIssue({ code: "custom", path: ["participantCapacityAdded"], message: "Participant capacity applies to EQUB only." });
+    }
+    if (request.productCode === "EQUB" && request.memberCapacityAdded > 0) {
+      context.addIssue({ code: "custom", path: ["memberCapacityAdded"], message: "Member capacity applies to EDIR only." });
+    }
+  }
 });

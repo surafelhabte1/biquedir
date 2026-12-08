@@ -25,15 +25,21 @@ export async function EdirOverview({
   if (view === "overview") {
     const workspaceQuery = workspaceId ? `?edir=${encodeURIComponent(workspaceId)}` : "";
     let dashboard: EdirContracts.Dashboard | null = null;
+    let smsLimitReached = false;
     let dashboardError = false;
     if (workspaceId) {
       try {
-        const response = await fetch(
-          `${getApiOrigin()}/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/dashboard`,
-          { headers: { cookie }, cache: "no-store" },
-        );
+        const [response, subscriptionResponse] = await Promise.all([
+          fetch(`${getApiOrigin()}/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/dashboard`, { headers: { cookie }, cache: "no-store" }),
+          fetch(`${getApiOrigin()}/api/platform/tenants/${encodeURIComponent(tenantId)}/subscription?product=EDIR&workspaceId=${encodeURIComponent(workspaceId)}`, { headers: { cookie }, cache: "no-store" }).catch(() => null),
+        ]);
         if (!response.ok) throw new Error("Dashboard request failed.");
         dashboard = await response.json() as EdirContracts.Dashboard;
+        if (subscriptionResponse?.ok) {
+          const subscription = await subscriptionResponse.json() as { subscriptions?: Array<{ workspaceId: string; plan?: { includedSms: number | null; usage?: { smsRemainingThisPeriod?: number | null } } | null }> };
+          const plan = subscription.subscriptions?.find((item) => item.workspaceId === workspaceId)?.plan;
+          smsLimitReached = plan?.includedSms != null && plan.usage?.smsRemainingThisPeriod === 0;
+        }
       } catch {
         dashboardError = true;
       }
@@ -49,6 +55,7 @@ export async function EdirOverview({
           benefitsHref={`/workspace/${encodeURIComponent(tenantId)}/edir/benefits${workspaceQuery}`}
           governanceHref={`/workspace/${encodeURIComponent(tenantId)}/edir/governance${workspaceQuery}`}
           subscriptionHref={`${path}/subscription${workspaceQuery}`}
+          smsLimitReached={smsLimitReached}
         /> : <EmptyState title="No EDIR workspace selected">Select an EDIR workspace to view its dashboard.</EmptyState>}
       </div>
     );

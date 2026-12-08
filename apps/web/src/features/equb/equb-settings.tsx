@@ -47,13 +47,12 @@ const feeFields = [
 
 /* ── General Settings ─────────────────────────────────────── */
 
-function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, maxPositionsLocked = false, canEdit = true, onSaved, onActivated }: {
+function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, canEdit = true, onSaved, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
   cycleStatus?: string; cycleId?: string;
   cycleOfficerRoles?: OfficerRole[];
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
-  maxPositionsLocked?: boolean;
   onSaved?: (w: EqubWorkspace) => void;
   onActivated?: () => void;
 }) { const t = useT();
@@ -102,8 +101,8 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
   // An equb cannot run without a saving amount and a frequency, so both are required.
   const amountValid = amount.trim() !== "" && Number(amount) > 0;
   const freqValid = freqCode.trim() !== "" && (freqCode !== "CUSTOM" || (intervalDays.trim() !== "" && Number(intervalDays) >= 1));
-  // Available positions is mandatory: the cycle cannot be sized without it.
-  const positionsValid = maxPositions.trim() !== "" && Number.isFinite(Number(maxPositions)) && Number(maxPositions) >= 1;
+  // A maximum enrollment cap is optional; an entered value must be a positive integer.
+  const positionsValid = maxPositions.trim() === "" || (Number.isInteger(Number(maxPositions)) && Number(maxPositions) >= 1);
   const canSave = amountValid && freqValid && positionsValid;
   const frequencyOptions = allowedFrequencies?.length
     ? FREQUENCIES.filter((frequency) => allowedFrequencies.includes(frequency.code))
@@ -233,8 +232,8 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
               </div>
             </Field>
             {roleLoadError && <Notice tone="error">{roleLoadError}</Notice>}
-            <Field id="eq-memberCapacity" label={t("Available positions")} required error={maxPositions !== "" && !positionsValid ? t("Enter a number of positions greater than 0.") : undefined} hint={maxPositionsLocked ? t("Locked after the first per-round payment is submitted or a saving round is generated.") : poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : undefined}>
-              <Input name="memberCapacity" type="number" required min={1} max={maxPositionLimit} step={1} value={maxPositions} readOnly={maxPositionsLocked} onChange={e => setMaxPositions(e.target.value)} />
+            <Field id="eq-memberCapacity" label={t("Available positions")} optional error={maxPositions !== "" && !positionsValid ? t("Enter a number of positions greater than 0.") : undefined} hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("Optional enrollment limit. This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : t("Optional enrollment limit. Subscription installments follow the active position count and adjust when members join.")}>
+              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
             </Field>
             <Field id="eq-meetingDay" label={t("Meeting day")} optional>
               <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
@@ -408,13 +407,12 @@ function FinancialSettings({ path, initial, canEdit = true, onSaved }: {
 
 /* ── Combined Settings Page ────────────────────────────────── */
 
-export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, maxPositionsLocked = false, canEdit = true, onWorkspaceUpdated, onActivated }: {
+export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleOfficerRoles, allowedFrequencies, planLimits, canEdit = true, onWorkspaceUpdated, onActivated }: {
   path: string; workspace: EqubWorkspace; canEdit?: boolean;
   cycleStatus?: string; cycleId?: string;
   cycleOfficerRoles?: OfficerRole[];
   allowedFrequencies?: string[];
   planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
-  maxPositionsLocked?: boolean;
   onWorkspaceUpdated?: (w: EqubWorkspace) => void;
   onActivated?: () => void;
 }) { const t = useT();
@@ -431,7 +429,7 @@ export function EqubSettingsPage({ path, workspace, cycleStatus, cycleId, cycleO
   }, [path]);
 
   return <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}:${cycleOfficerRoles?.join(",") ?? ""}:${maxPositionsLocked}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} cycleOfficerRoles={cycleOfficerRoles} allowedFrequencies={allowedFrequencies} planLimits={planLimits} maxPositionsLocked={maxPositionsLocked} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
+    <GeneralSettings key={`${cycleStatus ?? "NO_CYCLE"}:${JSON.stringify(workspace.profile)}:${cycleOfficerRoles?.join(",") ?? ""}`} path={path} workspace={workspace} cycleStatus={cycleStatus} cycleId={cycleId} cycleOfficerRoles={cycleOfficerRoles} allowedFrequencies={allowedFrequencies} planLimits={planLimits} canEdit={canEdit} onSaved={onWorkspaceUpdated} onActivated={onActivated} />
     {loadError && <Notice tone="error">{t("Could not load financial amount settings.")}</Notice>}
     {amounts && <FinancialSettings path={path} initial={amounts} canEdit={canEdit} onSaved={setAmounts} />}
   </div>;

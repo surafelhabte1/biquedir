@@ -30,6 +30,18 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 type Input = string | Date | null | undefined;
 
+/** Today's Gregorian calendar date in Addis Ababa, for date-only inputs and limits. */
+export function addisCalendarDate(value: Date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(value);
+  const read = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "00";
+  return `${read("year")}-${read("month")}-${read("day")}`;
+}
+
 function toDate(value: Input) {
   if (value === null || value === undefined || value === "") return null;
   const dateOnly = typeof value === "string" && DATE_ONLY.test(value);

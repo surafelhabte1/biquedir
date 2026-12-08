@@ -1,6 +1,7 @@
 "use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import type {
   EqubCollectionRounds, EqubRoundGroup, EqubRoundMemberRow,
   EqubCollectionCellDetail, EqubSavingPenalty,
@@ -201,26 +202,17 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
   );
   const installment = data?.subscriptionInstallment;
   const isPerRoundBilling = data?.subscriptionBillingMode === "PER_ROUND" || !!installment;
-  const memberCountMismatch = isPerRoundBilling
-    && (data?.maximumPositions == null || data.maximumPositions !== data.positionCount);
-  const memberCountMessage = data?.maximumPositions == null
-    ? t("Set Available positions in Setup before requesting the first payment or opening the first round.")
-    : t("Available positions is set to {maximum}, but {active} active positions are enrolled in this EQUB cycle. Update Setup or enroll the remaining members in this cycle before requesting payment or opening the first round.", {
-        maximum: data.maximumPositions,
-        active: data.positionCount,
-      });
-  const installmentPaid = installment?.status === "PAID";
+  const installmentSettled = installment?.status === "PAID" || installment?.status === "COVERED";
   const canAddRound = !!data
     && data.rounds.length < data.positionCount
     && (data.rounds.length === 0 || (!!latestRound?.drawn && (latestRound.paidPositionCount ?? 0) > 0))
-    && (!isPerRoundBilling || installmentPaid);
+    && (!isPerRoundBilling || installmentSettled);
   const addRoundHint = !data || canAddRound ? undefined
-    : memberCountMismatch && data.rounds.length === 0 ? memberCountMessage
     : data.rounds.length >= data.positionCount ? t("All rounds are open.")
     : latestRound && !latestRound.drawn ? t("Draw this round's winner before opening the next round.")
     : latestRound && latestRound.paidPositionCount === 0 ? t("Record at least one member's saving payment before opening the next round.")
     : undefined;
-  const roundActionLabel = isPerRoundBilling && !installmentPaid
+  const roundActionLabel = isPerRoundBilling && !installmentSettled
     ? !installment ? t("Payment schedule unavailable")
       : installment.status === "SUBMITTED" ? t("Awaiting approval")
       : installment.installmentNo <= (data?.rounds.length ?? 0)
@@ -230,32 +222,13 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
         : installment.status === "REJECTED" ? t("Resubmit payment to unlock next round") : t("Pay and unlock next round")
     : t("Add round");
   const roundActionDisabled = pending
-    || memberCountMismatch && data?.rounds.length === 0
     || (isPerRoundBilling && !installment)
     || (isPerRoundBilling && installment?.status === "SUBMITTED")
-    || (installmentPaid && !canAddRound)
+    || (installmentSettled && !canAddRound)
     || (!isPerRoundBilling && !canAddRound);
 
-  // Membership edits happen on another page or session. Refresh a blocked first-round
-  // gate when this page becomes active again, and offer an explicit refresh in the notice.
-  useEffect(() => {
-    if (!data || !isPerRoundBilling || !memberCountMismatch || data.rounds.length > 0) return;
-    const refreshRoster = () => {
-      if (document.visibilityState === "hidden") return;
-      void equbRequest<EqubCollectionRounds>(`${path}/rounds`)
-        .then(setData)
-        .catch(() => { /* Keep showing the current gate; manual retry remains available. */ });
-    };
-    window.addEventListener("focus", refreshRoster);
-    document.addEventListener("visibilitychange", refreshRoster);
-    return () => {
-      window.removeEventListener("focus", refreshRoster);
-      document.removeEventListener("visibilitychange", refreshRoster);
-    };
-  }, [path, data, isPerRoundBilling, memberCountMismatch]);
-
   function runRoundAction() {
-    if (isPerRoundBilling && !installmentPaid) openInstallmentDialog();
+    if (isPerRoundBilling && !installmentSettled) openInstallmentDialog();
     else void addRound();
   }
 
@@ -265,14 +238,13 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
     {installment?.status === "REJECTED" && installment.reviewNote && <Notice tone="error">{t("Payment rejected")}: {installment.reviewNote}</Notice>}
     {installment?.status === "PAID" && installment.notes?.includes("allocated across") && <Notice tone="success">{t("Your approved payment has been credited across the cycle's {count} round installments. No additional subscription payment is due.", { count: data?.positionCount ?? 0 })}</Notice>}
     {!!data && data.rounds.length > 0 && data.rounds.length < data.positionCount && (latestRound?.paidPositionCount ?? 0) === 0 && <Notice tone="info">{t("Record at least one member's saving payment in round {number} before opening the next round.", { number: latestRound?.roundNo ?? data.rounds.length })}</Notice>}
-    {memberCountMismatch && data?.rounds.length === 0 && <Notice tone="error">{memberCountMessage} <Button type="button" variant="ghost" disabled={pending} onClick={() => void run(() => load())}>{t("Refresh member count")}</Button></Notice>}
     {isPerRoundBilling && !installment && (data?.rounds.length ?? 0) < (data?.positionCount ?? 0) && <Notice tone="error">{data?.subscriptionScheduleReady === false
       ? t("The subscription schedule no longer matches the cycle's round count. The platform administrator must review the plan amounts before another round can open.")
       : t("The next round payment is missing from the subscription schedule. Contact the platform administrator before opening another round.")}</Notice>}
 
     <SectionCard>
       {!data ? !error && <LoadingState label={t("Loading saving records...")} />
-        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{memberCountMismatch ? memberCountMessage : canRecord ? isPerRoundBilling && !installmentPaid ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
+        : !data.roundsGenerated ? <EmptyState title={t("No rounds opened yet")} action={canRecord ? <Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button> : undefined}>{canRecord ? isPerRoundBilling && !installmentSettled ? t("Submit subscription payment {number} for approval before opening the first round.", { number: installment?.installmentNo ?? 1 }) : t("Add the first round to start collecting.") : t("No savings rounds have been opened for this cycle yet.")}</EmptyState>
         : <>
         {canRecord && <DirectoryToolbar
           action={<Button disabled={roundActionDisabled} title={addRoundHint} onClick={runRoundAction}>{roundActionLabel}</Button>}
@@ -452,7 +424,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
             </Select>
           </Field>
           <Field required id="subscription-payment-date" label={t("Payment date")}>
-            <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={installmentSubmitting} />
+            <Input name="paidAt" type="date" required defaultValue={addisCalendarDate()} disabled={installmentSubmitting} />
           </Field>
         </div>
         {isTransfer(installmentMethod) && <>
@@ -937,7 +909,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           </Select>
         </Field>
         <Field required id="round-paid-at" label={t("Payment date")}>
-          <Input name="paidAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} disabled={pending} />
+          <Input name="paidAt" type="date" required defaultValue={addisCalendarDate()} disabled={pending} />
         </Field>
         {isTransfer(method) && <>
           <Field id="round-reference" label={t("Transaction ID")}>

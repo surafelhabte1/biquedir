@@ -167,6 +167,11 @@ export class EdirController {
   contributionGenerateNext(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
     return this.contributions.generateNext(fromNodeHeaders(req.headers), tenant, workspace);
   }
+  @Post(":workspaceId/contributions/advance-payments")
+  @Header("Cache-Control", "no-store")
+  contributionAdvancePayment(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
+    return this.contributions.collectNextContribution(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
   @Post(":workspaceId/obligations")
   @Header("Cache-Control", "no-store")
   obligationCreate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {

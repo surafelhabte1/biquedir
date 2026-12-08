@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { addisCalendarDate } from "../../bootstrap/time.js";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import { createInAppNotifications, equbParticipantUserIds } from "../../platform/notifications/in-app.js";
 import { assertEqubCycleMembership } from "../workspace/cycle-access.js";
@@ -530,21 +531,13 @@ export class EqubSavingsService {
         select: { subscriptionId: true },
       });
       if (subscription) {
-        if (nextRound === 1) {
-          const expectedPositions = rules.memberCapacity;
-          const registeredPositions = await tx.equbCycleParticipation.count({
-            where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
-          });
-          if (expectedPositions == null || registeredPositions !== expectedPositions)
-            throw new ConflictException(`Available positions is set to ${expectedPositions ?? "an unset value"}, but ${registeredPositions} active positions are enrolled in this EQUB cycle. Update Setup or enroll the remaining members in this cycle before opening the first round.`);
-        }
         await tx.$queryRaw`SELECT installment_id FROM platform.subscription_installment WHERE tenant_id=${tenant}::uuid AND subscription_id=${subscription.subscriptionId}::uuid AND installment_no <= ${nextRound} FOR UPDATE`;
         const requiredInstallments = await tx.platformSubscriptionInstallment.findMany({
           where: { tenantId: tenant, subscriptionId: subscription.subscriptionId, installmentNo: { lte: nextRound } },
           orderBy: { installmentNo: "asc" },
           select: { installmentNo: true, status: true },
         });
-        const unpaid = requiredInstallments.find((installment) => installment.status !== "PAID");
+        const unpaid = requiredInstallments.find((installment) => installment.status !== "PAID" && installment.status !== "COVERED");
         if (requiredInstallments.length < nextRound) {
           throw new ConflictException("A required round payment is missing from the subscription schedule. Contact the platform administrator before opening another round.");
         }
@@ -588,21 +581,13 @@ export class EqubSavingsService {
         select: { subscriptionId: true },
       });
       if (!subscription) throw new ConflictException("This cycle does not have an active per-round subscription plan.");
-      if (installmentNo === 1) {
-        const expectedPositions = rules.memberCapacity;
-        const registeredPositions = await tx.equbCycleParticipation.count({
-          where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
-        });
-        if (expectedPositions == null || registeredPositions !== expectedPositions)
-          throw new ConflictException(`Available positions is set to ${expectedPositions ?? "an unset value"}, but ${registeredPositions} active positions are enrolled in this EQUB cycle. Update Setup or enroll the remaining members in this cycle before requesting the first payment.`);
-      }
       await tx.$queryRaw`SELECT installment_id FROM platform.subscription_installment WHERE tenant_id=${tenant}::uuid AND subscription_id=${subscription.subscriptionId}::uuid AND installment_no=${installmentNo} FOR UPDATE`;
       const installment = await tx.platformSubscriptionInstallment.findFirst({
         where: { tenantId: tenant, subscriptionId: subscription.subscriptionId, installmentNo },
         select: { installmentId: true, status: true },
       });
       let scheduledNextIsDue = false;
-      if (installment?.status === "SCHEDULED" && installmentNo > 1) {
+      if (installmentNo > 1) {
         const highest = await tx.equbContributionScheduleItem.aggregate({
           where: { tenantId: tenant, equbCycleId: cycleId, status: { notIn: ["CANCELLED", "VOID"] } },
           _max: { dueSessionNo: true },
@@ -611,9 +596,11 @@ export class EqubSavingsService {
           where: { tenantId: tenant, subscriptionId: subscription.subscriptionId, installmentNo: installmentNo - 1 },
           select: { status: true },
         });
-        scheduledNextIsDue = (highest._max.dueSessionNo ?? 0) >= installmentNo - 1 && previousInstallment?.status === "PAID";
+        scheduledNextIsDue = (highest._max.dueSessionNo ?? 0) >= installmentNo - 1
+          && (previousInstallment?.status === "PAID" || previousInstallment?.status === "COVERED");
       }
-      if (!installment || (!["DUE", "REJECTED"].includes(installment.status) && !scheduledNextIsDue))
+      const canResubmitRejected = installment?.status === "REJECTED" && (installmentNo === 1 || scheduledNextIsDue);
+      if (!installment || (installment.status !== "DUE" && !canResubmitRejected && !scheduledNextIsDue))
         throw new ConflictException("This subscription payment is not due or is already awaiting review.");
       if (evidenceFileId) {
         const evidence = await tx.recordsFileObject.findFirst({
@@ -662,135 +649,21 @@ export class EqubSavingsService {
     return `${date.toLocaleString("en-US", { day: "numeric", month: "short", timeZone: "UTC" })}  -  Round ${roundNo}`;
   }
 
-  /**
-   * Keep the subscription schedule aligned with the configured Max positions.
-   * Before the first payment submission or generated round, edits can refresh the
-   * unpaid schedule. Amounts are rounded to whole ETB, so a plan total may differ
-   * slightly from the sum of equal installments. A previous repair
-   * incorrectly copied payment 1 across future installments; convert those
-   * copied rows back to due/scheduled so each round is paid separately.
-   */
+  /** Keep future installments aligned with active positions while preserving committed rows. */
   private async ensureRoundInstallmentSchedule(
     tx: TenantTransaction,
     tenant: string,
-    actor: string,
     cycleId: string,
     roundCount: number,
-    openedRounds: number,
   ) {
     if (!Number.isInteger(roundCount) || roundCount < 1) return false;
     await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
     const assignment = await tx.platformSubscription.findFirst({
       where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
-      select: { subscriptionId: true, priceEtb: true, startedAt: true },
+      select: { subscriptionId: true, startedAt: true },
     });
     if (!assignment) return false;
     await tx.$queryRaw`SELECT subscription_id FROM platform.subscription_assignment WHERE tenant_id=${tenant}::uuid AND subscription_id=${assignment.subscriptionId}::uuid FOR UPDATE`;
-    const existing = await tx.platformSubscriptionInstallment.findMany({
-      where: { tenantId: tenant, subscriptionId: assignment.subscriptionId },
-      orderBy: { installmentNo: "asc" },
-      select: {
-        installmentId: true, installmentNo: true, amountEtb: true, status: true,
-        paymentMethod: true, paymentDate: true, evidenceFileId: true, submittedAt: true,
-        submittedByUserId: true, reviewedAt: true, reviewedByUserId: true,
-        paidAt: true, paidByUserId: true, paymentReference: true, notes: true, reviewNote: true,
-      },
-    });
-    const totalCents = BigInt(assignment.priceEtb.mul(100).toFixed(0));
-    const roundCountBig = BigInt(roundCount);
-    const divisor = 100n * roundCountBig;
-    if (totalCents <= 0n) return false;
-    const roundedWholeEtb = (totalCents + 50n * roundCountBig) / divisor;
-    if (roundedWholeEtb < 1n) return false;
-    const amount = new Prisma.Decimal(roundedWholeEtb.toString());
-    const copiedPaidRows = existing.filter((row) => row.installmentNo > 1
-      && row.status === "PAID" && row.notes?.includes("was allocated across"));
-    if (copiedPaidRows.length) {
-      const correction = "Payment 1 covers installment 1 only. This installment requires its own payment and platform approval.";
-      for (const row of copiedPaidRows) {
-        const isDue = row.installmentNo <= openedRounds + 1;
-        await tx.platformSubscriptionInstallment.update({
-          where: { installmentId: row.installmentId },
-          data: {
-            status: isDue ? "DUE" : "SCHEDULED",
-            paymentMethod: null,
-            paymentDate: null,
-            evidenceFileId: null,
-            submittedAt: null,
-            submittedByUserId: null,
-            reviewedAt: null,
-            reviewedByUserId: null,
-            reviewNote: null,
-            paidAt: null,
-            paidByUserId: null,
-            paymentReference: null,
-            dueAt: isDue ? new Date() : null,
-            notes: correction,
-          },
-        });
-      }
-      const first = existing.find((row) => row.installmentNo === 1);
-      if (first?.notes?.includes("was allocated across")) {
-        const originalAmount = first.notes.match(/Approved payment 1 of ETB ([\d.]+) was allocated across/)?.[1]
-          ?? first.amountEtb.toFixed(2);
-        await tx.platformSubscriptionInstallment.update({
-          where: { installmentId: first.installmentId },
-          data: { notes: `The original approved payment was ETB ${originalAmount} before the final round count was set. It covers installment 1 only; each later installment requires a separate payment. Reconcile any excess with the platform administrator.` },
-        });
-      }
-      await this.audit(tx, tenant, actor, cycleId, "EQUB_SUBSCRIPTION_INSTALLMENT_CREDIT_REVERSED", {
-        subscriptionId: assignment.subscriptionId,
-        reversedInstallments: copiedPaidRows.map((row) => row.installmentNo),
-        reason: "Future installments must have separate payments and approvals; payment 1 cannot mark them paid.",
-      });
-    }
-    const mismatched = existing.some((row) => !row.amountEtb.equals(amount));
-    if (mismatched) {
-      // If the sole approved installment already equals the whole plan price,
-      // activation likely created the schedule before the final position count
-      // was known. Rebase the due amount, but keep later rounds unpaid.
-      const first = existing.length === 1 ? existing[0] : undefined;
-      const originalPaidCents = first?.status === "PAID"
-        ? BigInt(first.amountEtb.mul(100).toFixed(0))
-        : 0n;
-      if (
-        first?.installmentNo === 1 && first.status === "PAID"
-        && originalPaidCents === totalCents && first.paidAt && first.paidByUserId
-      ) {
-        const originalAmount = first.amountEtb.toFixed(2);
-        const creditNote = `The original approved payment was ETB ${originalAmount} before the final round count was set. It covers installment 1 only; each later installment requires a separate payment. Reconcile any excess with the platform administrator.`;
-        await tx.platformSubscriptionInstallment.update({
-          where: { installmentId: first.installmentId },
-          data: { amountEtb: amount, notes: first.notes ? `${first.notes}\n${creditNote}` : creditNote },
-        });
-        if (roundCount > 1) {
-          await tx.platformSubscriptionInstallment.createMany({
-            data: Array.from({ length: roundCount - 1 }, (_, index) => ({
-              tenantId: tenant,
-              subscriptionId: assignment.subscriptionId,
-              installmentNo: index + 2,
-              amountEtb: amount,
-              dueAfterRound: index + 1,
-              dueAt: index + 2 <= openedRounds + 1 ? new Date() : null,
-              status: index + 2 <= openedRounds + 1 ? "DUE" : "SCHEDULED",
-              notes: "A separate payment and platform approval are required for this round.",
-            })),
-            skipDuplicates: true,
-          });
-        }
-        await this.audit(tx, tenant, actor, cycleId, "EQUB_SUBSCRIPTION_INSTALLMENT_SCHEDULE_RECONCILED", {
-          subscriptionId: assignment.subscriptionId,
-          originalPaymentAmountEtb: originalAmount,
-          planTotalEtb: assignment.priceEtb.toFixed(2),
-          roundCount,
-          amountPerRoundEtb: amount.toFixed(2),
-          coveredInstallments: 1,
-          note: "Only installment 1 remains paid. Future installments require separate payment submissions and approvals.",
-        });
-        return true;
-      }
-      return createEqubRoundInstallments(tx, tenant, cycleId, roundCount, assignment.startedAt);
-    }
     return createEqubRoundInstallments(tx, tenant, cycleId, roundCount, assignment.startedAt);
   }
 
@@ -805,15 +678,10 @@ export class EqubSavingsService {
       // A position added after rounds were opened owes those rounds too; without a
       // saving record it would be missing here and could never be shown as paid.
       await this.syncMissingRounds(tx, tenant, cycleId, rules, cycle.startsOn, true);
-      const openedRoundCount = await tx.equbContributionScheduleItem.findFirst({
-        where: { tenantId: tenant, equbCycleId: cycleId, status: { notIn: ["CANCELLED", "VOID"] } },
-        orderBy: { dueSessionNo: "desc" },
-        select: { dueSessionNo: true },
-      });
       const positionCount = await tx.equbCycleParticipation.count({
         where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
       });
-      const subscriptionScheduleReady = await this.ensureRoundInstallmentSchedule(tx, tenant, actor, cycleId, rules.memberCapacity ?? 0, openedRoundCount?.dueSessionNo ?? 0);
+      const subscriptionScheduleReady = await this.ensureRoundInstallmentSchedule(tx, tenant, cycleId, positionCount);
       const rows = await tx.$queryRaw<Array<{
         roundNo: number | null; dueDate: string | null; userId: string; personName: string | null;
         cycleParticipationId: string; participationNo: number; obligationId: string;
@@ -912,7 +780,7 @@ export class EqubSavingsService {
           AND cp.current_status = 'ACTIVE' AND si.status NOT IN ('CANCELLED','VOID')
         ORDER BY si.due_session_no ASC NULLS LAST, cp.participation_no ASC`;
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = addisCalendarDate();
       const groups = new Map<number, EqubContracts.EqubRoundGroup>();
       const byMember = new Map<string, EqubContracts.EqubRoundMemberRow>();
 
@@ -1055,7 +923,7 @@ export class EqubSavingsService {
             select: { installmentId: true, installmentNo: true, amountEtb: true, status: true, paymentMethod: true, paymentReference: true, evidenceFileId: true, submittedAt: true, reviewNote: true, notes: true },
           })
         : [];
-      const nextSubscriptionInstallment = subscriptionInstallments.find((item) => item.status !== "PAID")
+      const nextSubscriptionInstallment = subscriptionInstallments.find((item) => item.status !== "PAID" && item.status !== "COVERED")
         ?? subscriptionInstallments.find((item) => item.installmentNo === ordered.length + 1)
         ?? null;
       return {
@@ -2098,7 +1966,7 @@ export class EqubSavingsService {
     tx: TenantTransaction,
     tenant: string,
     userId: string,
-    opts: { eventType: string; subject: string; message: string; sourceEntityType: string; sourceEntityId: string; createdByUserId: string },
+      opts: { eventType: string; subject: string; message: string; sourceEntityType: string; sourceEntityId: string; createdByUserId: string; cycleId: string },
   ) {
     const account = await tx.platformUserAccount.findFirst({
       where: { userId, accountStatus: "ACTIVE", phone: { not: null } },
@@ -2108,6 +1976,7 @@ export class EqubSavingsService {
     await queueSms(tx, {
       tenantId: tenant,
       sourceDomain: "EQUB",
+      equbCycleId: opts.cycleId,
       sourceEntityType: opts.sourceEntityType,
       sourceEntityId: opts.sourceEntityId,
       eventType: opts.eventType,
@@ -2162,6 +2031,7 @@ export class EqubSavingsService {
         sourceEntityType: "EQUB_PAYMENT",
         sourceEntityId: result.paymentId,
         createdByUserId: actor,
+          cycleId,
       });
       await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_PAYMENT_RECORDED", userIds: (await equbParticipantUserIds(tx, tenant, cycleId, [value.cycleParticipationId])).filter((userId) => userId !== actor), payload: { cycleId, amount: result.amount, rounds: result.rounds } });
       return result;
@@ -2263,6 +2133,7 @@ export class EqubSavingsService {
         sourceEntityType: "EQUB_PAYMENT",
         sourceEntityId: result.paymentId,
         createdByUserId: actor,
+          cycleId,
       });
       await createInAppNotifications(tx, { tenantId: tenant, sourceDomain: "EQUB", workspaceId, eventType: "EQUB_PAYMENT_REQUEST_APPROVED", userIds: [request.submittedByUserId, ...await equbParticipantUserIds(tx, tenant, cycleId, [request.cycleParticipationId])], payload: { cycleId, requestId, amount: result.amount, rounds: result.rounds } });
       return { requestId, status: "APPROVED" as const, ...result };

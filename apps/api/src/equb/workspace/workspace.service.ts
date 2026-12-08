@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
+import { addisCalendarDate } from "../../bootstrap/time.js";
 import { createInAppNotifications, equbParticipantUserIds, personName } from "../../platform/notifications/in-app.js";
 import { notifyPlatformAdmins } from "../../platform/notifications/platform-notifications.js";
 import { createEqubRoundInstallments } from "../../platform/subscription-plans/subscription-assignment.js";
@@ -45,7 +46,6 @@ import {
   equbPlanParticipantLimit,
   equbPlanPoolBounds,
   equbPerRoundMaximumPositionsLocked,
-  assertEqubPerRoundMaximumPositionsUnchanged,
 } from "../../platform/subscription-plans/entitlements.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
@@ -832,7 +832,7 @@ export class EqubWorkspaceService {
             SELECT COALESCE(sum(amount),0)::text AS expected,
               COALESCE(sum(LEAST(collected, amount)),0)::text AS collected,
               COALESCE(sum(GREATEST(amount - collected, 0)),0)::text AS outstanding,
-              count(*) FILTER (WHERE due_date < CURRENT_DATE AND collected < amount)::int AS missed
+              count(*) FILTER (WHERE due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date AND collected < amount)::int AS missed
             FROM obligations`,
           tx.$queryRaw<Array<{ authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string }>>`
             WITH payout_rows AS (
@@ -1269,6 +1269,7 @@ export class EqubWorkspaceService {
       recordedTotal: totals.recordedTotal,
       discrepancyAmount: totals.discrepancyAmount,
       reconciled: state.steps.reconcile.done,
+      comparisonChecked: latest !== null,
       netIncome: netIncomeStr,
       distributable,
       distributed,
@@ -1404,6 +1405,7 @@ export class EqubWorkspaceService {
         await queueSms(tx, {
           tenantId: tenant,
           sourceDomain: "EQUB",
+          equbCycleId: cycleId,
           sourceEntityType: "EQUB_CYCLE",
           sourceEntityId: cycleId,
           eventType: "EQUB_CYCLE_FINISHED",
@@ -1531,13 +1533,6 @@ export class EqubWorkspaceService {
         const locked = await this.cycle(tx, tenant, workspaceId, cycleId);
         const plan = await equbPlanEntitlements(tx, tenant, cycleId);
         assertEqubCycleFrequency(plan, value.rules.frequencyCode);
-        await assertEqubPerRoundMaximumPositionsUnchanged(
-          tx,
-          tenant,
-          cycleId,
-          locked.snapshot.rules.memberCapacity,
-          value.rules.memberCapacity,
-        );
         const activePositions = await tx.equbCycleParticipation.count({
           where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
         });
@@ -1574,7 +1569,7 @@ export class EqubWorkspaceService {
             where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
             select: { startedAt: true },
           });
-          if (subscription) await createEqubRoundInstallments(tx, tenant, cycleId, value.rules.memberCapacity, subscription.startedAt);
+          if (subscription && activePositions > 0) await createEqubRoundInstallments(tx, tenant, cycleId, activePositions, subscription.startedAt);
         }
         await this.audit(
           tx,
@@ -1884,7 +1879,7 @@ export class EqubWorkspaceService {
         throw new ConflictException("Positions can only be changed while the cycle is active or being set up.");
       const perRoundSubscription = await tx.platformSubscription.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
-        select: { subscriptionId: true },
+        select: { subscriptionId: true, startedAt: true },
       });
       if (perRoundSubscription && await equbPerRoundMaximumPositionsLocked(tx, tenant, cycleId, perRoundSubscription.subscriptionId))
         throw new ConflictException("Member saving positions cannot be changed after the first per-round payment is submitted or a saving round has been generated.");
@@ -1914,6 +1909,8 @@ export class EqubWorkspaceService {
         const adding = value.positionCount - held.length;
         if (capacity !== undefined && active + adding > capacity)
           throw new ConflictException("This cycle has no positions left.");
+        const plan = await equbPlanEntitlements(tx, tenant, cycleId);
+        assertEqubCyclePoolAmount(plan, cycle.snapshot.rules.contributionAmount, active + adding);
 
         const taken = new Set(
           (await tx.equbCycleParticipation.findMany({
@@ -1968,6 +1965,13 @@ export class EqubWorkspaceService {
             },
           });
         }
+      }
+
+      if (perRoundSubscription) {
+        const activePositions = await tx.equbCycleParticipation.count({
+          where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+        });
+        if (activePositions > 0) await createEqubRoundInstallments(tx, tenant, cycleId, activePositions, perRoundSubscription.startedAt);
       }
 
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_POSITIONS_SET", {
@@ -2556,10 +2560,8 @@ export class EqubWorkspaceService {
           );
         const perRoundSubscription = await tx.platformSubscription.findFirst({
           where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
-          select: { subscriptionId: true },
+          select: { subscriptionId: true, startedAt: true },
         });
-        if (perRoundSubscription && await equbPerRoundMaximumPositionsLocked(tx, tenant, cycleId, perRoundSubscription.subscriptionId))
-          throw new ConflictException("Members can no longer be added after the first per-round payment is submitted or a saving round has been generated.");
         // The account may belong to another organization and not yet to this one, so it must be
         // read tenant-agnostically. Clearing the tenant alone is not enough: the
         // user_account_read RLS policy would still hide the row (no auth link, not the caller, no
@@ -2602,6 +2604,7 @@ export class EqubWorkspaceService {
           },
         });
         const plan = await equbPlanEntitlements(tx, tenant, cycleId);
+        assertEqubCyclePoolAmount(plan, cycle.snapshot.rules.contributionAmount, existingPositions + newPositions);
         const participantLimit = equbPlanParticipantLimit(plan);
         if (!heldAlready && participantLimit !== null) {
           const enrolledUsers = await tx.equbCycleParticipation.findMany({
@@ -2736,6 +2739,13 @@ export class EqubWorkspaceService {
           );
           created.push({ ...row, contributionFraction: Number(row.contributionFraction) });
         }
+        if (perRoundSubscription) {
+          const activePositionCount = await tx.equbCycleParticipation.count({
+            where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" },
+          });
+          if (activePositionCount > 0)
+            await createEqubRoundInstallments(tx, tenant, cycleId, activePositionCount, perRoundSubscription.startedAt);
+        }
         return newPositions === 1 ? created[0] : { positions: created };
       },
     );
@@ -2772,31 +2782,13 @@ export class EqubWorkspaceService {
       reasons.push("Only a configured cycle can be activated.");
     if (active.length === 0)
       reasons.push("Enroll at least one valid participation position.");
-    if (perRoundSubscription && cycle.snapshot.rules.memberCapacity == null)
-      reasons.push("Set Max positions in Setup before activating a cycle with per-round subscription billing.");
-    if (perRoundSubscription && cycle.snapshot.rules.memberCapacity != null) {
-      const installmentCount = cycle.snapshot.rules.memberCapacity;
+    if (perRoundSubscription && active.length > 0) {
+      const installmentCount = active.length;
       const totalCents = BigInt(perRoundSubscription.priceEtb.mul(100).toFixed(0));
       const count = BigInt(installmentCount);
       const installmentEtb = totalCents > 0n ? (totalCents + 50n * count) / (100n * count) : 0n;
       if (installmentEtb < 1n)
-        reasons.push(`The per-round plan price is too low to charge at least ETB 1 across ${installmentCount} Max positions.`);
-      const locked = await equbPerRoundMaximumPositionsLocked(tx, tenant, cycleId, perRoundSubscription.subscriptionId);
-      if (locked) {
-        const installments = await tx.platformSubscriptionInstallment.findMany({
-          where: { tenantId: tenant, subscriptionId: perRoundSubscription.subscriptionId },
-          orderBy: { installmentNo: "asc" },
-          select: { installmentNo: true, dueAfterRound: true, amountEtb: true },
-        });
-        const expectedAmount = new Prisma.Decimal(installmentEtb.toString());
-        const scheduleMatches = installments.length === installmentCount && installments.every((row, index) =>
-          row.installmentNo === index + 1
-          && row.dueAfterRound === index
-          && row.amountEtb.equals(expectedAmount),
-        );
-        if (!scheduleMatches)
-          reasons.push("The locked per-round payment schedule does not match Max positions. Contact the platform administrator before activating this cycle.");
-      }
+        reasons.push(`The per-round plan price is too low to charge at least ETB 1 across ${installmentCount} active positions.`);
     }
     if (participantLimit !== null && uniqueParticipantCount > participantLimit)
       reasons.push(`This EQUB plan allows up to ${participantLimit} participants in a cycle.`);
@@ -2898,10 +2890,8 @@ export class EqubWorkspaceService {
           where: { tenantId: tenant, equbCycleId: cycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
           select: { startedAt: true },
         });
-        if (subscription) {
-          if (checked.maximumPositions == null) throw new ConflictException("Set Max positions in Setup before activating a cycle with per-round subscription billing.");
-          await createEqubRoundInstallments(tx, tenant, cycleId, checked.maximumPositions, subscription.startedAt);
-        }
+        if (subscription && checked.positionCount > 0)
+          await createEqubRoundInstallments(tx, tenant, cycleId, checked.positionCount, subscription.startedAt);
         await this.audit(
           tx,
           tenant,
@@ -2987,7 +2977,7 @@ export class EqubWorkspaceService {
           COALESCE(sum(collected), 0)::text AS "collectedAmount",
           COALESCE(sum(CASE WHEN active THEN GREATEST(amount - collected, 0) ELSE 0 END), 0)::text AS "outstandingAmount",
           count(*) FILTER (WHERE active)::int AS "participantsCount",
-          count(*) FILTER (WHERE active AND due_date < CURRENT_DATE AND collected < amount)::int AS "missedCount"
+          count(*) FILTER (WHERE active AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date AND collected < amount)::int AS "missedCount"
         FROM obligations
         GROUP BY due_session_no, due_date
         ORDER BY due_session_no ASC, due_date ASC
@@ -3724,6 +3714,7 @@ export class EqubWorkspaceService {
         await queueSms(tx, {
           tenantId: tenant,
           sourceDomain: "EQUB",
+          equbCycleId: cycleId,
           sourceEntityType: "EQUB_PAYOUT",
           sourceEntityId: cycleId,
           eventType: "EQUB_DRAW_WINNER_SELECTED",
@@ -4447,7 +4438,7 @@ export class EqubWorkspaceService {
         SELECT COALESCE(max(s.due_session_no), 1)::int AS "currentRound"
         FROM equb.contribution_schedule_item s
         WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
-          AND s.due_date <= CURRENT_DATE
+          AND s.due_date <= (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Addis_Ababa')::date
       `;
       const currentRound = currentPeriodResult[0]?.currentRound ?? 1;
 
@@ -4558,7 +4549,7 @@ export class EqubWorkspaceService {
           description: r.description,
           amount: r.amount,
           currency: r.currency || "ETB",
-          date: r.incurredAt ? new Date(r.incurredAt).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+          date: r.incurredAt ? new Date(r.incurredAt).toISOString().split("T")[0] : addisCalendarDate(),
           recordedByUserId: r.recordedByUserId,
           recordedByName: r.recordedByName || "Authorized User",
           approvalStatus: status,
@@ -4958,14 +4949,6 @@ export class EqubWorkspaceService {
         });
         if (activeCycle) {
           await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${activeCycle.equbCycleId}::uuid FOR UPDATE`;
-          const cycle = await this.cycle(tx, tenant, workspaceId, activeCycle.equbCycleId);
-          await assertEqubPerRoundMaximumPositionsUnchanged(
-            tx,
-            tenant,
-            activeCycle.equbCycleId,
-            cycle.snapshot.rules.memberCapacity,
-            parsed.data.memberCapacity ?? undefined,
-          );
         }
       }
       const row = await tx.equbWorkspace.findFirst({ where: { tenantId: tenant, equbWorkspaceId: workspaceId } });
@@ -5011,6 +4994,7 @@ export class EqubWorkspaceService {
         if (freq === "CUSTOM") { const days = typeof p.frequencyIntervalDays === "number" ? p.frequencyIntervalDays : cyc.snapshot.rules.frequencyIntervalDays; if (days) rules.frequencyIntervalDays = days; }
         else delete rules.frequencyIntervalDays;
         if (typeof p.memberCapacity === "number") rules.memberCapacity = p.memberCapacity;
+        else if (p.memberCapacity === null) delete rules.memberCapacity;
         if (typeof p.hospitalityContribution === "string") rules.hospitalityContribution = p.hospitalityContribution;
         if (typeof p.meetingDay === "string") rules.meetingDay = p.meetingDay;
         if (typeof p.meetingTime === "string") rules.meetingTime = p.meetingTime;
@@ -5029,12 +5013,12 @@ export class EqubWorkspaceService {
           if (JSON.stringify(reparsed.data) !== JSON.stringify(cyc.snapshot.rules)) {
             await this.snapshot(tx, tenant, current.equbCycleId, cyc.snapshot.versionNo + 1, reparsed.data);
           }
-          if (cyc.lifecycleStatus === "ACTIVE" && reparsed.data.memberCapacity !== undefined && reparsed.data.memberCapacity !== cyc.snapshot.rules.memberCapacity) {
+          if (cyc.lifecycleStatus === "ACTIVE" && reparsed.data.memberCapacity !== cyc.snapshot.rules.memberCapacity) {
             const subscription = await tx.platformSubscription.findFirst({
               where: { tenantId: tenant, equbCycleId: current.equbCycleId, productCode: "EQUB", status: "ACTIVE", billingMode: "PER_ROUND" },
               select: { startedAt: true },
             });
-            if (subscription) await createEqubRoundInstallments(tx, tenant, current.equbCycleId, reparsed.data.memberCapacity, subscription.startedAt);
+            if (subscription && activePositions > 0) await createEqubRoundInstallments(tx, tenant, current.equbCycleId, activePositions, subscription.startedAt);
           }
         }
       }

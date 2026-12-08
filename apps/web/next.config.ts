@@ -39,6 +39,8 @@ const config: NextConfig = {
       { source: "/api/edir/:path*", destination: `${apiOrigin.origin}/api/edir/:path*` },
       { source: "/api/platform/tenants/:tenantId/settings", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/settings` },
       { source: "/api/platform/tenants/:tenantId/subscription", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/subscription` },
+      { source: "/api/platform/tenants/:tenantId/subscription/available-plans", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/subscription/available-plans` },
+      { source: "/api/platform/tenants/:tenantId/subscription/requests", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/subscription/requests` },
       { source: "/api/platform/tenants/:tenantId/persons/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/persons/:path*` },
       // Evidence uploads and downloads are made straight from the browser.
       { source: "/api/platform/tenants/:tenantId/files/:path*", destination: `${apiOrigin.origin}/api/platform/tenants/:tenantId/files/:path*` },

@@ -23,6 +23,7 @@ import { equbPath, ruleValue, cycleListGroup, type EqubView } from "./presentati
 import { equbRequest } from "./request";
 import { AuditLogTable, type AuditLogEntry } from "../audit/audit-log-table";
 import { BylawPage } from "../bylaws/bylaw-page";
+import { SmsQuotaBanner } from "../workspace/sms-quota-banner";
 
 type Page<T> = { items: T[]; nextCursor?: string; canCreateWorkspace?: boolean };
 export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus = "active", view = "overview", memberUserId, hideCycleId }: { tenantId: string; workspaceId?: string; cycleId?: string; cycleStatus?: "active" | "finished"; view?: EqubView; memberUserId?: string; hideCycleId?: string }) { const t = useT();
@@ -35,6 +36,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   const [cycle, setCycle] = useState<EqubCycle>();
   const [currentWorkspaceCycle, setCurrentWorkspaceCycle] = useState<EqubCycle>();
   const [cycleOverview, setCycleOverview] = useState<EqubCycleOverview>();
+  const [smsLimitReached, setSmsLimitReached] = useState(false);
   const [error, setError] = useState(""), [success, setSuccess] = useState("");
   const [pending, setPending] = useState(false), [loaded, setLoaded] = useState(false), [establishing, setEstablishing] = useState(false);
   const [dialogError, setDialogError] = useState("");
@@ -65,7 +67,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   }
   async function load() {
     const current = ++generation.current;
-    setLoaded(false); setSelected(undefined); setCycle(undefined); setCurrentWorkspaceCycle(undefined); setCycleOverview(undefined); setCyclesFailed(false); setEditingConfig(false);
+    setLoaded(false); setSelected(undefined); setCycle(undefined); setCurrentWorkspaceCycle(undefined); setCycleOverview(undefined); setSmsLimitReached(false); setCyclesFailed(false); setEditingConfig(false);
     const collection = await equbRequest<Page<EqubWorkspace>>(base);
     if (current !== generation.current) return;
     setWorkspaces(collection);
@@ -94,6 +96,15 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     if (needsCurrentCycleCheck && results[2].status === "fulfilled") setCurrentWorkspaceCycle(results[2].value);
     else if (view === "overview" && !cycleId && results[1].status === "fulfilled") setCurrentWorkspaceCycle(results[1].value);
     const selectedCycle = results[1].status === "fulfilled" ? results[1].value : undefined;
+    if (selectedCycle && !memberUserId) {
+      try {
+        const subscription = await equbRequest<{ subscriptions?: Array<{ cycleId: string | null; plan?: { includedSms: number | null; usage?: { smsRemainingThisCycle?: number | null } } | null }> }>(`/api/platform/tenants/${encodeURIComponent(tenantId)}/subscription?product=EQUB&workspaceId=${encodeURIComponent(id)}`);
+        const plan = subscription.subscriptions?.find((item) => item.cycleId === selectedCycle.equbCycleId)?.plan;
+        if (current === generation.current) setSmsLimitReached(plan?.includedSms != null && plan.usage?.smsRemainingThisCycle === 0);
+      } catch {
+        // The dashboard and cycle setup remain usable if subscription details are unavailable.
+      }
+    }
     if (selectedCycle && (view === "overview" || view === "cycles" || view === "payouts") && available.includes("EQUB_CYCLE_READ")) {
       try {
         const overview = await equbRequest<EqubCycleOverview>(`${path}/cycles/${encodeURIComponent(selectedCycle.equbCycleId)}/overview`);
@@ -244,6 +255,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
     {selected && loaded && <>
       {(workspaces.items.length > 1 || workspaces.nextCursor) &&<div className="ui-workspace-control"><Field id="equb-workspace" label={t("EQUB workspace")}><Select value={selected.equbWorkspaceId} disabled={pending} onChange={event => router.push(equbPath(tenantId, view, event.target.value))}>{!workspaces.items.some(w => w.equbWorkspaceId === selected.equbWorkspaceId) && <option value={selected.equbWorkspaceId}>{selected.name}</option>}{workspaces.items.map(w => <option key={w.equbWorkspaceId} value={w.equbWorkspaceId}>{w.name}</option>)}</Select></Field>{workspaces.nextCursor && <Button variant="ghost" disabled={pending} onClick={() => void run(async () => { const page = await equbRequest<Page<EqubWorkspace>>(`${base}?cursor=${encodeURIComponent(workspaces.nextCursor!)}`); setWorkspaces({ ...page, canCreateWorkspace: workspaces.canCreateWorkspace, items: [...workspaces.items, ...page.items] }); })}>{t("More workspaces")}</Button>}</div>}
       {showNextEqubRequest && <CycleRequestPanel key={`request-${selected.equbWorkspaceId}-${cycle!.equbCycleId}`} tenantId={tenantId} workspaceId={selected.equbWorkspaceId} canRequest={can("EQUB_CYCLE_CREATE")} />}
+      {smsLimitReached && <SmsQuotaBanner href={`/workspace/${encodeURIComponent(tenantId)}/equb/subscription?equb=${encodeURIComponent(selected.equbWorkspaceId)}`} />}
       {view === "overview" && (!can("EQUB_CYCLE_READ")
         ? <Notice>{t("You don't have access to EQUB records. Contact your administrator.")}</Notice>
         : cycle && cycleOverview
@@ -334,7 +346,6 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         cycleOfficerRoles={cycle?.snapshot.rules.officerRoles}
         allowedFrequencies={cycle?.allowedFrequencies}
         planLimits={cycle?.planLimits}
-        maxPositionsLocked={cycle?.maxPositionsLocked}
         canEdit={!isFinished && canConfigure}
         onWorkspaceUpdated={setSelected}
         onActivated={() => void load()}

@@ -1,22 +1,24 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, DataTable, DirectoryTable, DirectoryToolbar, EmptyState, LoadingState, Notice, StatusBadge, WorkspaceSetupFields, ConfirmationDialog, Field, Input, Select } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { formatEthiopian } from "../../i18n/ethiopian";
 import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
 import { useT } from "../../i18n/client";
+import { PaymentEvidencePreview } from "../edir/payment-evidence-preview";
 
 type Product = "EDIR" | "EQUB";
-type CycleInstallment = { installmentId: string; subscriptionId: string; installmentNo: number; amountEtb: string; dueAfterRound: number; dueAt: string | null; status: "SCHEDULED" | "DUE" | "SUBMITTED" | "REJECTED" | "PAID"; paidAt: string | null; paymentReference: string | null; notes: string | null; paymentMethod: string | null; paymentDate: string | null; evidenceFileId: string | null; submittedAt: string | null; submittedByUserId: string | null; reviewedAt: string | null; reviewNote: string | null };
+type CycleInstallment = { installmentId: string; subscriptionId: string; installmentNo: number; amountEtb: string; dueAfterRound: number; dueAt: string | null; status: "SCHEDULED" | "DUE" | "SUBMITTED" | "REJECTED" | "PAID" | "COVERED"; paidAt: string | null; paymentReference: string | null; notes: string | null; paymentMethod: string | null; paymentDate: string | null; evidenceFileId: string | null; submittedAt: string | null; submittedByUserId: string | null; reviewedAt: string | null; reviewNote: string | null };
 type Cycle = { equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: string; subscriptionId?: string | null; subscriptionPlanName?: string | null; subscriptionTierName?: string | null; billingInterval?: string | null; billingMode?: "PER_CYCLE" | "PER_ROUND" | null; priceEtb?: string | null; installments?: CycleInstallment[] };
 type CycleRequest = { id: string; tenantId: string; tenantName: string; workspaceId: string; workspaceName: string; status: "PENDING" | "APPROVED" | "REJECTED"; requestedAt: string; reviewedAt?: string; reviewNote?: string; predecessorCycleId?: string; createdCycleId?: string };
 type Tenant = { tenantId: string; name: string; tenantCode: string; canCreate: boolean };
-type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorPhone?: string; registrationRequest?: boolean; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; startedAt?: string; expiresAt?: string | null } };
+type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorPhone?: string; registrationRequest?: boolean; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; basePriceEtb?: string; additionalMemberCapacity?: number; renewalPriceEtb?: string | null; startedAt?: string; expiresAt?: string | null } };
 type RegistrationRequest = { id: string; name: string; description?: string; administratorPhone: string; status: "PENDING"; submittedAt: string };
 type SubscriptionPlan = { planId: string; productCode: Product; tierName: string | null; name: string; billingInterval: "MONTHLY" | "YEARLY" | "PER_CYCLE"; priceEtb: string; status: "ACTIVE" | "ARCHIVED" };
 type Directory = { tenants: Tenant[]; workspaces: Workspace[]; registrationRequests: RegistrationRequest[] };
 type InstallmentReviewFocus = { tenantId: string; workspaceId: string; cycleId: string; installmentId: string };
+type SubscriptionRequestFocus = { requestId: string; tenantId: string; tenantName: string; productCode: Product; requestType: string; workspaceId: string; workspaceName: string; cycleId: string | null; cycleName: string | null; planId: string; planName: string; tierName: string | null; billingInterval: string; billingMode: string; amountEtb: string; paymentMethod: string; paymentDate: string; paymentReference: string | null; evidenceFileId: string | null; evidenceFilename: string | null; evidenceMediaType: string | null; note: string | null; memberCapacityAdded: number; participantCapacityAdded: number; smsCapacityAdded: number; submittedAt: string; submittedByName: string | null; status: "PENDING" | "APPROVED" | "REJECTED"; reviewedAt: string | null; reviewNote: string | null };
 
 function parseDirectory(value: unknown): Directory {
   if (!value || typeof value !== "object") throw new Error("The platform directory response is invalid.");
@@ -49,6 +51,10 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace | null>(null);
   const [installmentReviewFocus, setInstallmentReviewFocus] = useState<InstallmentReviewFocus | null>(null);
+  const [subscriptionRequestFocus, setSubscriptionRequestFocus] = useState<SubscriptionRequestFocus | null>(null);
+  const [subscriptionRequestsByWorkspace, setSubscriptionRequestsByWorkspace] = useState<Record<string, SubscriptionRequestFocus[]>>({});
+  const [subscriptionReviewNote, setSubscriptionReviewNote] = useState("");
+  const openedSubscriptionRequest = useRef<string | null>(null);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [plansLoading, setPlansLoading] = useState(true);
   const [plansError, setPlansError] = useState("");
@@ -62,6 +68,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   const [expandedBillingCycleId, setExpandedBillingCycleId] = useState<string | null>(null);
   const [installmentReviewNotes, setInstallmentReviewNotes] = useState<Record<string, string>>({});
   const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
+  const [renewTarget, setRenewTarget] = useState<Workspace | null>(null);
   const [rejectCycleTarget, setRejectCycleTarget] = useState<CycleRequest | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [confirmationError, setConfirmationError] = useState("");
@@ -82,7 +89,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       setCyclesByTenant((prev) => ({ ...prev, [tenantId]: data.cycles }));
       return data.cycles;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load cycles.");
+      setError(cause instanceof Error ? t(cause.message) : "Unable to load cycles.");
       setCyclesByTenant((prev) => ({ ...prev, [tenantId]: "error" }));
       return undefined;
     }
@@ -98,9 +105,21 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       setCycleRequestsByWorkspace((prev) => ({ ...prev, [workspaceId]: data.requests }));
       return data.requests;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load cycle requests.");
+      setError(cause instanceof Error ? t(cause.message) : "Unable to load cycle requests.");
       setCycleRequestsByWorkspace((prev) => ({ ...prev, [workspaceId]: "error" }));
       return undefined;
+    }
+  }
+
+  async function reloadSubscriptionRequests(workspace: Workspace) {
+    try {
+      const response = await fetch("/api/platform/subscription-plans/requests?status=ALL", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error(await readError(response));
+      const requests = await response.json() as SubscriptionRequestFocus[];
+      const matching = requests.filter((request) => request.productCode === product && request.tenantId === workspace.tenantId && request.workspaceId === workspace.id);
+      setSubscriptionRequestsByWorkspace((previous) => ({ ...previous, [`${workspace.tenantId}:${workspace.id}`]: matching }));
+    } catch (cause) {
+      setError(cause instanceof Error ? t(cause.message) : "Unable to load subscription request history.");
     }
   }
 
@@ -108,6 +127,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     setSelectedWorkspace(workspace);
     setApprovalPlanId(""); setApprovalBillingMode("PER_CYCLE"); setExpandedBillingCycleId(null);
     setWorkspacePlanId(workspace.subscriptionPlan?.planId ?? "");
+    if (!workspace.registrationRequest) void reloadSubscriptionRequests(workspace);
     if (product === "EQUB" && !workspace.registrationRequest) {
       setCyclesByTenant((prev) => ({ ...prev, [workspace.tenantId]: "loading" }));
       void reloadCycles(workspace.tenantId);
@@ -122,10 +142,22 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     // The overview link adds focus parameters to open this exact payment. Remove
     // them on close so the focus effect does not immediately reopen the panel.
     const url = new URL(window.location.href);
-    for (const key of ["focusTenantId", "focusWorkspaceId", "focusCycleId", "focusInstallmentId"])
+    for (const key of ["focusTenantId", "focusWorkspaceId", "focusCycleId", "focusInstallmentId", "focusRequestId"])
       url.searchParams.delete(key);
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    setSubscriptionRequestFocus(null);
+    setSubscriptionReviewNote("");
+    openedSubscriptionRequest.current = null;
   }
+
+  useEffect(() => {
+    const request = subscriptionRequestFocus;
+    if (!request || openedSubscriptionRequest.current === request.requestId) return;
+    const workspace = directory.workspaces.find((item) => item.tenantId === request.tenantId && item.id === request.workspaceId);
+    if (!workspace) return;
+    openedSubscriptionRequest.current = request.requestId;
+    openWorkspace(workspace);
+  }, [directory.workspaces, subscriptionRequestFocus]);
 
   function applyWorkspacePlan(workspace: Workspace, subscriptionPlan: NonNullable<Workspace["subscriptionPlan"]>) {
     setSelectedWorkspace((current) => current?.id === workspace.id && current.tenantId === workspace.tenantId
@@ -156,9 +188,10 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       const result = await response.json() as { subscriptionPlan: NonNullable<Workspace["subscriptionPlan"]> };
       applyWorkspacePlan(workspace, result.subscriptionPlan);
       if (workspace.suspensionReason === "SUBSCRIPTION_LAPSED") markReactivated(workspace);
+      setRenewTarget(null);
       setSuccess(`Plan renewed for ${workspace.name}${result.subscriptionPlan.expiresAt ? ` until ${formatDate(result.subscriptionPlan.expiresAt)}` : ""}.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to renew the EDIR subscription plan.");
+      setError(cause instanceof Error ? t(cause.message) : "Unable to renew the EDIR subscription plan.");
     } finally { setBusy(false); }
   }
   async function assignWorkspacePlan(workspace: Workspace) {
@@ -179,7 +212,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       setSuccess(`Subscription plan assigned to ${workspace.name}.`);
       setWorkspacePlanId(result.subscriptionPlan.planId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to assign the EDIR subscription plan.");
+      setError(cause instanceof Error ? t(cause.message) : "Unable to assign the EDIR subscription plan.");
     } finally { setBusy(false); }
   }
 
@@ -193,7 +226,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       if (!response.ok) throw new Error(await readError(response));
       setSuccess(status === "SUSPENDED" ? `${cycle.name} suspended.` : `${cycle.name} resumed.`);
       await reloadCycles(tenantId);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to change the cycle status."); }
+    } catch (cause) { setError(cause instanceof Error ? t(cause.message) : "Unable to change the cycle status."); }
     finally { setBusy(false); }
   }
 
@@ -207,8 +240,39 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       if (!response.ok) throw new Error(await readError(response));
       setSuccess(`Payment ${installment.installmentNo} ${decision === "APPROVE" ? "approved" : "rejected"} for ${cycle.name}.`);
       if (selectedWorkspace) await reloadCycles(selectedWorkspace.tenantId);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to review this plan payment."); }
+    } catch (cause) { setError(cause instanceof Error ? t(cause.message) : "Unable to review this plan payment."); }
     finally { setBusy(false); }
+  }
+
+  async function reviewSubscriptionRequest(decision: "APPROVE" | "REJECT") {
+    const request = subscriptionRequestFocus;
+    if (!request || busy) return;
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      const reviewResponse = await fetch(`/api/platform/subscription-plans/requests/${encodeURIComponent(request.requestId)}/review`, {
+        method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ decision, reviewNote: subscriptionReviewNote }),
+      });
+      if (!reviewResponse.ok) throw new Error(await readError(reviewResponse));
+      const refreshedResponse = await fetch("/api/platform/subscription-plans/requests?status=ALL", { credentials: "same-origin", cache: "no-store" });
+      if (!refreshedResponse.ok) throw new Error(await readError(refreshedResponse));
+      const requests = await refreshedResponse.json() as SubscriptionRequestFocus[];
+      const reviewedRequest = requests.find((item) => item.requestId === request.requestId);
+      if (!reviewedRequest) throw new Error("The review was saved, but its details could not be reloaded.");
+      setSubscriptionRequestFocus(reviewedRequest);
+      setSubscriptionRequestsByWorkspace((previous) => {
+        const key = `${reviewedRequest.tenantId}:${reviewedRequest.workspaceId}`;
+        const existing = previous[key] ?? [];
+        return { ...previous, [key]: [reviewedRequest, ...existing.filter((item) => item.requestId !== reviewedRequest.requestId)].slice(0, 5) };
+      });
+      setSubscriptionReviewNote("");
+      setSuccess(decision === "APPROVE"
+        ? request.requestType === "CAPACITY_ADDON" ? "Capacity increase approved and applied." : "Subscription plan request approved."
+        : request.requestType === "CAPACITY_ADDON" ? "Capacity increase request rejected." : "Subscription plan request rejected.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? t(cause.message) : "Could not review this subscription request.");
+    } finally { setBusy(false); }
   }
 
   async function changeCycleBillingMode(cycle: Cycle, billingMode: "PER_CYCLE" | "PER_ROUND") {
@@ -221,7 +285,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       if (!response.ok) throw new Error(await readError(response));
       setSuccess(`Billing changed to ${billingMode === "PER_ROUND" ? "per round" : "per cycle"} for ${cycle.name}.`);
       await reloadCycles(selectedWorkspace.tenantId);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to change cycle billing."); }
+    } catch (cause) { setError(cause instanceof Error ? t(cause.message) : "Unable to change cycle billing."); }
     finally { setBusy(false); }
   }
 
@@ -254,7 +318,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       setRejectCycleTarget(null);
       setSuccess(decision === "approve" ? "Cycle request approved. The new EQUB is ready for setup." : "Cycle request rejected.");
       await Promise.all([reloadCycles(request.tenantId), reloadCycleRequests(request.tenantId, request.workspaceId)]);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to review the cycle request."); }
+    } catch (cause) { setError(cause instanceof Error ? t(cause.message) : "Unable to review the cycle request."); }
     finally { setBusy(false); }
   }
 
@@ -266,7 +330,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       if (!response.ok) throw new Error(await readError(response));
       setDirectory(parseDirectory(await response.json()));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load the workspace directory.");
+      setError(cause instanceof Error ? t(cause.message) : "Unable to load the workspace directory.");
     } finally {
       setLoading(false);
     }
@@ -281,12 +345,34 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       const rows = await response.json() as SubscriptionPlan[];
       setPlans(rows.filter((plan) => plan.productCode === product && plan.status === "ACTIVE" && (product === "EQUB" ? plan.billingInterval === "PER_CYCLE" : plan.billingInterval === "MONTHLY" || plan.billingInterval === "YEARLY")));
     } catch (cause) {
-      setPlansError(cause instanceof Error ? cause.message : "Unable to load subscription plans.");
+      setPlansError(cause instanceof Error ? t(cause.message) : "Unable to load subscription plans.");
       setPlans([]);
     } finally { setPlansLoading(false); }
   }
 
   useEffect(() => { void load(); void loadPlans(); }, [product]);
+
+  useEffect(() => {
+    const requestId = new URLSearchParams(window.location.search).get("focusRequestId");
+    if (!requestId) return;
+    let current = true;
+    void fetch("/api/platform/subscription-plans/requests?status=ALL", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(await readError(response));
+        return response.json() as Promise<SubscriptionRequestFocus[]>;
+      })
+      .then((requests) => {
+        if (!current) return;
+        const match = requests.find((request) => request.requestId === requestId && request.productCode === product);
+        if (!match) throw new Error("The subscription request is no longer waiting for review.");
+        setSubscriptionRequestFocus(match);
+        setSubscriptionReviewNote("");
+      })
+      .catch((cause) => {
+        if (current) setError(cause instanceof Error ? t(cause.message) : "Could not load the subscription request.");
+      });
+    return () => { current = false; };
+  }, [product]);
 
   useEffect(() => {
     if (product !== "EQUB") return;
@@ -357,11 +443,11 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       if (!response.ok) throw new Error(await readError(response));
       const created = await response.json() as { administratorPhone?: string; name?: string };
       setDialogOpen(false);
-      setSuccess(`${created.name ?? product} created. The ${contactRole.toLowerCase()} can open Sign in → Set up your password with OTP and use ${created.administratorPhone ?? "their registered phone number"}.`);
+      setSuccess(`${created.name ?? product} created. The ${contactRole.toLowerCase()} can open Sign in â†’ Set up your password with OTP and use ${created.administratorPhone ?? "their registered phone number"}.`);
       setPage(1);
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Unable to create the ${product} workspace.`);
+      setError(cause instanceof Error ? t(cause.message) : `Unable to create the ${product} workspace.`);
     } finally {
       setBusy(false);
     }
@@ -383,7 +469,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       setPage(1);
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Unable to approve the ${product} registration.`);
+      setError(cause instanceof Error ? t(cause.message) : `Unable to approve the ${product} registration.`);
     } finally {
       setBusy(false);
     }
@@ -399,7 +485,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       if (!response.ok) throw new Error(await readError(response));
       closeWorkspacePanel(); setPage(1); await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Unable to reject the ${product} registration.`);
+      setError(cause instanceof Error ? t(cause.message) : `Unable to reject the ${product} registration.`);
     } finally { setBusy(false); }
   }
 
@@ -413,7 +499,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       if (!response.ok) throw new Error(await readError(response));
       closeWorkspacePanel(); await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Unable to change the ${product} status.`);
+      setError(cause instanceof Error ? t(cause.message) : `Unable to change the ${product} status.`);
     } finally { setBusy(false); }
   }
 
@@ -431,7 +517,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
       }));
       closeWorkspacePanel(); setPage(1); await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Unable to delete the ${product}.`);
+      setError(cause instanceof Error ? t(cause.message) : `Unable to delete the ${product}.`);
     } finally { setBusy(false); }
   }
 
@@ -479,6 +565,12 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
   const hasFilters = !!search.trim() || statusFilter !== "ALL" || tenantFilter !== "ALL";
   const selectedCycles = selectedWorkspace ? cyclesByTenant[selectedWorkspace.tenantId] : undefined;
   const selectedCycleRequests = selectedWorkspace ? cycleRequestsByWorkspace[selectedWorkspace.id] : undefined;
+  const workspaceSubscriptionKey = selectedWorkspace ? `${selectedWorkspace.tenantId}:${selectedWorkspace.id}` : "";
+  const selectedSubscriptionRequest = selectedWorkspace
+    ? (subscriptionRequestFocus?.tenantId === selectedWorkspace.tenantId && subscriptionRequestFocus.workspaceId === selectedWorkspace.id
+      ? subscriptionRequestFocus
+      : subscriptionRequestsByWorkspace[workspaceSubscriptionKey]?.[0] ?? null)
+    : null;
   const workspaceCycles = Array.isArray(selectedCycles)
     ? selectedCycles.filter((cycle) => cycle.equbWorkspaceId === selectedWorkspace?.id)
     : [];
@@ -547,10 +639,10 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           <fieldset disabled={busy} className="platform-create-form">
             <WorkspaceSetupFields product={product} idPrefix="platform-workspace" errors={createErrors} disabled={busy} />
             {product === "EQUB" && <Field id="platform-create-billing-mode" label={t("Payment option")} required><Select id="platform-create-billing-mode" value={createBillingMode} onChange={(event) => setCreateBillingMode(event.target.value as "PER_CYCLE" | "PER_ROUND")}><option value="PER_CYCLE">{t("One payment per cycle")}</option><option value="PER_ROUND">{t("Equal payments per round")}</option></Select></Field>}
-            <Field id="platform-create-subscription-plan" label={t("Subscription plan · {billing}", { billing: product === "EDIR" ? t("monthly or yearly") : t("per cycle") })} required>
+            <Field id="platform-create-subscription-plan" label={t("Subscription plan Â· {billing}", { billing: product === "EDIR" ? t("monthly or yearly") : t("per cycle") })} required>
               <Select id="platform-create-subscription-plan" value={createPlanId} onChange={(event) => setCreatePlanId(event.target.value)} disabled={plansLoading || plans.length === 0} required>
                 <option value="">{t("Choose a plan")}</option>
-                {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
+                {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} Â· {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} Â· ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
               </Select>
             </Field>
             {plansError ? <p className="ui-form-error" role="alert">{t("Plans could not be loaded.")} {t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active {product} plans are available. Create or activate a plan before creating this organization.", { product })}</p> : <p className="ui-muted">{product === "EQUB" ? t("The per-cycle plan will be assigned to Cycle 1. Each later cycle can receive its own plan.") : t("The selected monthly or yearly plan will be assigned to this EDIR workspace.")}</p>}
@@ -572,28 +664,54 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           <div><dt>{t("{product} name", { product })}</dt><dd>{selectedWorkspace.name}</dd></div>
           <div><dt>{t("Code")}</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? t("Assigned on approval") : "-")}</dd></div>
           <div><dt>{t("{role} phone", { role: t(contactRole) })}</dt><dd>{selectedWorkspace.administratorPhone ?? t("Not provided")}</dd></div>
-          <div><dt>{t("Status")}</dt><dd><StatusBadge status={selectedWorkspace.status} />{selectedWorkspace.suspensionReason === "SUBSCRIPTION_LAPSED" && <small> {t("Subscription not renewed · renewing reactivates it")}</small>}</dd></div>
+          <div><dt>{t("Status")}</dt><dd><StatusBadge status={selectedWorkspace.status} />{selectedWorkspace.suspensionReason === "SUBSCRIPTION_LAPSED" && <small> {t("Subscription not renewed Â· renewing reactivates it")}</small>}</dd></div>
           <div><dt>{selectedWorkspace.registrationRequest ? t("Submitted") : t("Created")}</dt><dd>{formatDate(selectedWorkspace.createdAt)}</dd></div>
           <div className="platform-workspace-detail-description"><dt>{t("Description")}</dt><dd>{selectedWorkspace.description || t("No description provided.")}</dd></div>
-          {!selectedWorkspace.registrationRequest && product === "EDIR" && <div><dt>{t("Subscription plan")}</dt><dd>{selectedWorkspace.subscriptionPlan ? `${selectedWorkspace.subscriptionPlan.tierName ?? selectedWorkspace.subscriptionPlan.name} · ${t(selectedWorkspace.subscriptionPlan.billingInterval.toLowerCase())} · ETB ${Number(selectedWorkspace.subscriptionPlan.priceEtb).toLocaleString()}` : t("No plan assigned")}</dd></div>}
-          {!selectedWorkspace.registrationRequest && product === "EDIR" && selectedWorkspace.subscriptionPlan?.expiresAt && <div><dt>{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? t("Plan expired") : t("Plan period ends")}</dt><dd>{formatDate(selectedWorkspace.subscriptionPlan.expiresAt)}{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? ` · ${t("read-only until renewed")}` : ""}</dd></div>}
+          {!selectedWorkspace.registrationRequest && product === "EDIR" && <div><dt>{t("Subscription plan")}</dt><dd>{selectedWorkspace.subscriptionPlan ? `${selectedWorkspace.subscriptionPlan.tierName ?? selectedWorkspace.subscriptionPlan.name} Â· ${t(selectedWorkspace.subscriptionPlan.billingInterval.toLowerCase())} Â· ETB ${Number(selectedWorkspace.subscriptionPlan.priceEtb).toLocaleString()}` : t("No plan assigned")}</dd></div>}
+          {!selectedWorkspace.registrationRequest && product === "EDIR" && selectedWorkspace.subscriptionPlan?.expiresAt && <div><dt>{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? t("Plan expired") : t("Plan period ends")}</dt><dd>{formatDate(selectedWorkspace.subscriptionPlan.expiresAt)}{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? ` Â· ${t("read-only until renewed")}` : ""}</dd></div>}
         </dl>
+        {selectedSubscriptionRequest && <section className="platform-registration-plan-assignment platform-subscription-request-details" aria-label={t("Subscription plan request")}>
+          <h3>{t(selectedSubscriptionRequest.requestType === "CAPACITY_ADDON" ? "Capacity add-on request" : "Subscription plan request")}</h3>
+          <dl className="ui-config-grid">
+            <div><dt>{t("Request status")}</dt><dd><StatusBadge status={selectedSubscriptionRequest.status} /></dd></div>
+            <div><dt>{t(selectedSubscriptionRequest.requestType === "CAPACITY_ADDON" ? "Current plan" : "Plan")}</dt><dd>{selectedSubscriptionRequest.tierName ?? selectedSubscriptionRequest.planName}</dd></div>
+            {selectedSubscriptionRequest.cycleName && <div><dt>{t("Cycle")}</dt><dd>{selectedSubscriptionRequest.cycleName}</dd></div>}
+            {selectedSubscriptionRequest.requestType === "CAPACITY_ADDON" && <div><dt>{t("Capacity requested")}</dt><dd>{[
+              selectedSubscriptionRequest.memberCapacityAdded > 0 ? t("Members +{count}", { count: selectedSubscriptionRequest.memberCapacityAdded }) : null,
+              selectedSubscriptionRequest.participantCapacityAdded > 0 ? t("Participants +{count}", { count: selectedSubscriptionRequest.participantCapacityAdded }) : null,
+              selectedSubscriptionRequest.smsCapacityAdded > 0 ? t("SMS +{count}", { count: selectedSubscriptionRequest.smsCapacityAdded }) : null,
+            ].filter((value): value is string => value !== null).join(" Â· ") || "-"}</dd></div>}
+            <div><dt>{t("Payment amount")}</dt><dd>ETB {Number(selectedSubscriptionRequest.amountEtb).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>
+            <div><dt>{t("Payment method")}</dt><dd>{t(selectedSubscriptionRequest.paymentMethod.replaceAll("_", " "))}</dd></div>
+            <div><dt>{t("Payment date")}</dt><dd>{formatDate(selectedSubscriptionRequest.paymentDate)}</dd></div>
+            <div><dt>{t("Submitted by")}</dt><dd>{selectedSubscriptionRequest.submittedByName ?? "-"}</dd></div>
+            {selectedSubscriptionRequest.paymentReference && <div><dt>{t("Transaction ID")}</dt><dd>{selectedSubscriptionRequest.paymentReference}</dd></div>}
+            {selectedSubscriptionRequest.note && <div><dt>{t("Note")}</dt><dd>{selectedSubscriptionRequest.note}</dd></div>}
+            {selectedSubscriptionRequest.reviewedAt && <div><dt>{t("Reviewed at")}</dt><dd>{formatDate(selectedSubscriptionRequest.reviewedAt)}</dd></div>}
+            {selectedSubscriptionRequest.reviewNote && <div><dt>{t("Review note")}</dt><dd>{selectedSubscriptionRequest.reviewNote}</dd></div>}
+          </dl>
+          {selectedSubscriptionRequest.evidenceFileId && <div className="platform-subscription-request-evidence"><strong>{t("Payment evidence")}</strong><PaymentEvidencePreview tenantId={selectedSubscriptionRequest.tenantId} fileId={selectedSubscriptionRequest.evidenceFileId} filename={selectedSubscriptionRequest.evidenceFilename} mediaType={selectedSubscriptionRequest.evidenceMediaType} source={`/api/platform/subscription-plans/requests/${encodeURIComponent(selectedSubscriptionRequest.requestId)}/evidence`} /></div>}
+          {selectedSubscriptionRequest.status === "PENDING" && <>
+            <Field id="platform-workspace-subscription-review-note" label={t("Review note")}><Input value={subscriptionReviewNote} maxLength={500} onChange={(event) => setSubscriptionReviewNote(event.target.value)} disabled={busy} /></Field>
+            <div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={busy} onClick={() => void reviewSubscriptionRequest("REJECT")}>{busy ? t("Saving...") : t("Reject request")}</Button><Button type="button" disabled={busy} onClick={() => void reviewSubscriptionRequest("APPROVE")}>{busy ? t("Saving...") : t(selectedSubscriptionRequest.requestType === "CAPACITY_ADDON" ? "Approve capacity increase" : "Approve and assign plan")}</Button></div>
+          </>}
+        </section>}
         {!selectedWorkspace.registrationRequest && product === "EDIR" && <section className="platform-registration-plan-assignment" aria-label={t("EDIR subscription plan")}>
           <Field id="platform-workspace-subscription-plan" label={t("Assign or change EDIR plan")} required>
             <Select id="platform-workspace-subscription-plan" value={workspacePlanId} onChange={(event) => setWorkspacePlanId(event.target.value)} disabled={busy || plansLoading || plans.length === 0} required>
               <option value="">{t("Choose monthly or yearly plan")}</option>
-              {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
+              {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} Â· {t(plan.billingInterval.toLowerCase())} Â· ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
             </Select>
           </Field>
           {plansError ? <p className="ui-form-error" role="alert">{t("Plans could not be loaded.")} {t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active EDIR plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active monthly or yearly EDIR plans are available.")}</p> : null}
-          <div className="ui-dialog-footer">{selectedWorkspace.subscriptionPlan && <Button type="button" variant="secondary" disabled={busy} onClick={() => void renewWorkspacePlan(selectedWorkspace)}>{busy ? t("Saving...") : t("Renew current plan")}</Button>}<Button type="button" disabled={busy || plansLoading || plans.length === 0 || !workspacePlanId || workspacePlanId === selectedWorkspace.subscriptionPlan?.planId} onClick={() => void assignWorkspacePlan(selectedWorkspace)}>{busy ? t("Saving...") : selectedWorkspace.subscriptionPlan ? t("Change plan") : t("Assign plan")}</Button></div>
+          <div className="ui-dialog-footer">{selectedWorkspace.subscriptionPlan && <Button type="button" variant="secondary" disabled={busy} onClick={() => setRenewTarget(selectedWorkspace)}>{t("Renew current plan")}</Button>}<Button type="button" disabled={busy || plansLoading || plans.length === 0 || !workspacePlanId || workspacePlanId === selectedWorkspace.subscriptionPlan?.planId} onClick={() => void assignWorkspacePlan(selectedWorkspace)}>{busy ? t("Saving...") : selectedWorkspace.subscriptionPlan ? t("Change plan") : t("Assign plan")}</Button></div>
         </section>}
         {selectedWorkspace.registrationRequest && <section className="platform-registration-plan-assignment">
           {product === "EQUB" && <Field id="platform-registration-billing-mode" label={t("Payment option")} required><Select id="platform-registration-billing-mode" value={approvalBillingMode} onChange={(event) => setApprovalBillingMode(event.target.value as "PER_CYCLE" | "PER_ROUND")}><option value="PER_CYCLE">{t("One payment per cycle")}</option><option value="PER_ROUND">{t("Equal payments per round")}</option></Select></Field>}
-          <Field id="platform-registration-plan" label={t("Subscription plan · {billing}", { billing: product === "EDIR" ? t("monthly or yearly") : t("per cycle") })} required>
+          <Field id="platform-registration-plan" label={t("Subscription plan Â· {billing}", { billing: product === "EDIR" ? t("monthly or yearly") : t("per cycle") })} required>
             <Select id="platform-registration-plan" value={approvalPlanId} onChange={(event) => setApprovalPlanId(event.target.value)} disabled={busy || plansLoading || plans.length === 0} required>
               <option value="">{t("Choose a plan")}</option>
-              {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
+              {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} Â· {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} Â· ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
             </Select>
           </Field>
           {plansError ? <p className="ui-form-error" role="alert">{t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active {product} plans are available. Create or activate a plan before approving this request.", { product })}</p> : <p className="ui-muted">{product === "EQUB" ? t("This plan will be assigned to Cycle 1. Assign another per-cycle plan when approving each later cycle.") : t("This plan will be assigned to the EDIR workspace.")}</p>}
@@ -619,7 +737,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                         <td><StatusBadge status={cycle.lifecycleStatus} /></td>
                         <td>{cycle.finishedRounds} of {cycle.collectionRoundsTotal}</td>
                         <td>{cycle.collectionRoundsTotal === 0 ? t("Not started") : cycle.currentCollectionRound ? t("Round {number}", { number: cycle.currentCollectionRound }) : t("Complete")}</td>
-                        <td>{cycle.subscriptionPlanName ? <>{cycle.subscriptionTierName ?? cycle.subscriptionPlanName} · ETB {Number(cycle.priceEtb).toLocaleString()}<br /><span className="ui-muted">{cycle.billingMode === "PER_ROUND" ? t("Per round") : t("Per cycle")}</span>{cycle.billingMode === "PER_ROUND" && <div><Button type="button" variant="ghost" onClick={() => setExpandedBillingCycleId((id) => id === cycle.equbCycleId ? null : cycle.equbCycleId)}>{expandedBillingCycleId === cycle.equbCycleId ? t("Hide payments") : t("Payment schedule")}</Button></div>}</> : t("No plan assigned")}</td>
+                        <td>{cycle.subscriptionPlanName ? <>{cycle.subscriptionTierName ?? cycle.subscriptionPlanName} Â· ETB {Number(cycle.priceEtb).toLocaleString()}<br /><span className="ui-muted">{cycle.billingMode === "PER_ROUND" ? t("Per round") : t("Per cycle")}</span>{cycle.billingMode === "PER_ROUND" && <div><Button type="button" variant="ghost" onClick={() => setExpandedBillingCycleId((id) => id === cycle.equbCycleId ? null : cycle.equbCycleId)}>{expandedBillingCycleId === cycle.equbCycleId ? t("Hide payments") : t("Payment schedule")}</Button></div>}</> : t("No plan assigned")}</td>
                         <td>{request ? <StatusBadge status={request.status} /> : "-"}</td>
                         <td>{request ? formatDate(request.requestedAt) : "-"}</td>
                         <td>{request?.reviewNote ?? "-"}</td>
@@ -638,7 +756,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                         <td><StatusBadge status={request.status} /></td>
                         <td>{formatDate(request.requestedAt)}</td>
                         <td>{request.reviewNote ?? "-"}</td>
-                        <td>{request.status === "PENDING" ? <span className="platform-request-actions"><Select aria-label={t("Subscription plan for {workspace} {cycle}", { workspace: request.workspaceName, cycle: predecessor?.name ?? t("new cycle") })} value={cyclePlanByRequest[request.id] ?? ""} onChange={(event) => setCyclePlanByRequest((current) => ({ ...current, [request.id]: event.target.value }))} disabled={busy || plansLoading || plans.length === 0}><option value="">{t("Choose per-cycle plan")}</option>{plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}</Select><Select aria-label={t("Payment option")} value={cycleBillingByRequest[request.id] ?? "PER_CYCLE"} onChange={(event) => setCycleBillingByRequest((current) => ({ ...current, [request.id]: event.target.value as "PER_CYCLE" | "PER_ROUND" }))} disabled={busy}><option value="PER_CYCLE">{t("Per cycle")}</option><option value="PER_ROUND">{t("Per round")}</option></Select><Button type="button" disabled={busy || !cyclePlanByRequest[request.id]} onClick={() => void reviewCycleRequest(request, "approve", undefined, cyclePlanByRequest[request.id], cycleBillingByRequest[request.id] ?? "PER_CYCLE")}>{t("Approve")}</Button><Button type="button" variant="secondary" disabled={busy} onClick={() => void reviewCycleRequest(request, "reject")}>{t("Reject")}</Button></span> : "-"}</td>
+                        <td>{request.status === "PENDING" ? <span className="platform-request-actions"><Select aria-label={t("Subscription plan for {workspace} {cycle}", { workspace: request.workspaceName, cycle: predecessor?.name ?? t("new cycle") })} value={cyclePlanByRequest[request.id] ?? ""} onChange={(event) => setCyclePlanByRequest((current) => ({ ...current, [request.id]: event.target.value }))} disabled={busy || plansLoading || plans.length === 0}><option value="">{t("Choose per-cycle plan")}</option>{plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} Â· ETB {Number(plan.priceEtb).toLocaleString()}</option>)}</Select><Select aria-label={t("Payment option")} value={cycleBillingByRequest[request.id] ?? "PER_CYCLE"} onChange={(event) => setCycleBillingByRequest((current) => ({ ...current, [request.id]: event.target.value as "PER_CYCLE" | "PER_ROUND" }))} disabled={busy}><option value="PER_CYCLE">{t("Per cycle")}</option><option value="PER_ROUND">{t("Per round")}</option></Select><Button type="button" disabled={busy || !cyclePlanByRequest[request.id]} onClick={() => void reviewCycleRequest(request, "approve", undefined, cyclePlanByRequest[request.id], cycleBillingByRequest[request.id] ?? "PER_CYCLE")}>{t("Approve")}</Button><Button type="button" variant="secondary" disabled={busy} onClick={() => void reviewCycleRequest(request, "reject")}>{t("Reject")}</Button></span> : "-"}</td>
                       </tr>;
                     })}
                   </tbody>
@@ -646,7 +764,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           {expandedBillingCycleId && (() => {
             const cycle = workspaceCycles.find((item) => item.equbCycleId === expandedBillingCycleId);
             if (!cycle || cycle.billingMode !== "PER_ROUND") return null;
-            return <section className="platform-equb-details platform-installment-review"><h4>{t("Round payment schedule")} · {cycle.name}</h4>
+            return <section className="platform-equb-details platform-installment-review"><h4>{t("Round payment schedule")} Â· {cycle.name}</h4>
               {cycle.lifecycleStatus === "READY" && !(cycle.installments?.length) && <p className="ui-muted">{t("The first payment is due from the cycle request. Equal amounts are calculated when the final round count is confirmed.")} <Button type="button" variant="secondary" disabled={busy} onClick={() => void changeCycleBillingMode(cycle, "PER_CYCLE")}>{t("Use per-cycle billing")}</Button></p>}
               {(cycle.installments?.length ?? 0) > 0 ? <div className="platform-details-table-scroll platform-installment-table"><DataTable caption={`${cycle.name} round payment schedule`}>
                 <thead><tr><th>{t("Installment")}</th><th>{t("Amount (ETB)")}</th><th>{t("Due")}</th><th>{t("Status")}</th><th>{t("Payment details")}</th><th>{t("Review action")}</th></tr></thead>
@@ -662,13 +780,23 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                     {item.notes && <small>{item.notes}</small>}
                     {item.evidenceFileId && <a className="platform-installment-evidence" href={`/api/platform/tenants/${encodeURIComponent(selectedWorkspace.tenantId)}/files/subscription-installments/${encodeURIComponent(item.subscriptionId)}/${encodeURIComponent(item.installmentId)}`} target="_blank" rel="noreferrer noopener">{t("View evidence")}</a>}
                     {item.status === "SUBMITTED" && item.submittedAt && <small>{t("Submitted")}: {formatDate(item.submittedAt)}</small>}
-                  </div> : <span className="ui-muted">{t("Not submitted")}</span>}</td>
+                  </div> : item.status === "COVERED" ? <span className="ui-muted">{t("Covered by approved payments")}</span> : <span className="ui-muted">{t("Not submitted")}</span>}</td>
                   <td>{item.status === "SUBMITTED" ? <div className="platform-installment-review-controls">
                     <Input aria-label={t("Review note")} value={installmentReviewNotes[item.installmentId] ?? ""} onChange={(event) => setInstallmentReviewNotes((current) => ({ ...current, [item.installmentId]: event.target.value }))} maxLength={500} placeholder={t("Review note")} />
                     <div><Button type="button" disabled={busy} onClick={() => void reviewCycleInstallment(cycle, item, "APPROVE")}>{t("Approve")}</Button><Button type="button" variant="secondary" disabled={busy} onClick={() => void reviewCycleInstallment(cycle, item, "REJECT")}>{t("Reject")}</Button></div>
                   </div> : item.status === "PAID" ? <span>{item.paidAt ? t("Approved {date}", { date: formatDate(item.paidAt) }) : t("Approved")}</span> : "-"}</td>
                 </tr>)}</tbody>
               </DataTable></div> : <p className="ui-muted">{t("The installment schedule is created when this cycle is activated.")}</p>}
+              {(cycle.installments?.length ?? 0) > 0 && cycle.priceEtb != null && (() => {
+                const scheduledTotalCents = cycle.installments!.reduce((sum, item) => sum + Math.round(Number(item.amountEtb) * 100), 0);
+                const planPriceCents = Math.round(Number(cycle.priceEtb) * 100);
+                const scheduledTotal = scheduledTotalCents / 100;
+                const difference = (scheduledTotalCents - planPriceCents) / 100;
+                return <p className="ui-muted" style={{ margin: "0.75rem 0 0" }}>
+                  {t("Plan price: {price} Â· Scheduled total: {total}", { price: `ETB ${Number(cycle.priceEtb).toFixed(2)}`, total: `ETB ${scheduledTotal.toFixed(2)}` })}
+                  {difference !== 0 && <> Â· {t("Whole-ETB rounding difference: {difference}", { difference: `${difference > 0 ? "+" : "âˆ’"}ETB ${Math.abs(difference).toFixed(2)}` })}</>}
+                </p>;
+              })()}
             </section>;
           })()}
         </section>}
@@ -697,6 +825,21 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => void confirmDeleteSelected()}
       />}
+      {renewTarget && <ConfirmationDialog
+        title={t("Renew EDIR subscription?")}
+        description={t("Renewing keeps the current member add-on for the next subscription period. The renewal amount includes the base plan and the recurring member add-on.")}
+        confirmLabel={t("Confirm renewal")}
+        busy={busy}
+        onCancel={() => setRenewTarget(null)}
+        onConfirm={() => void renewWorkspacePlan(renewTarget)}
+      >
+        <dl className="ui-config-grid">
+          <div><dt>{t("Base plan")}</dt><dd>ETB {Number(renewTarget.subscriptionPlan?.basePriceEtb ?? renewTarget.subscriptionPlan?.priceEtb ?? 0).toLocaleString()}</dd></div>
+          <div><dt>{t("Additional members")}</dt><dd>{renewTarget.subscriptionPlan?.additionalMemberCapacity ?? 0}</dd></div>
+          <div><dt>{t("Renewal total")}</dt><dd><strong>{renewTarget.subscriptionPlan?.renewalPriceEtb == null ? t("Price unavailable") : `ETB ${Number(renewTarget.subscriptionPlan.renewalPriceEtb).toLocaleString()}`}</strong></dd></div>
+        </dl>
+        {renewTarget.subscriptionPlan?.renewalPriceEtb == null && <Notice tone="error">{t("Set the global price for additional EDIR members before renewing this plan.")}</Notice>}
+      </ConfirmationDialog>}
       {rejectCycleTarget && <ConfirmationDialog
         title={t("Reject cycle request?")}
         description={t("Reject the new EQUB request for {workspace}?", { workspace: rejectCycleTarget.workspaceName })}

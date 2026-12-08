@@ -7,6 +7,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { edirAction } from "./actions";
 import { EdirValidation, SharedValidation } from "../../../../../packages/validation/src/index.js";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
+import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 
 type CustomSupport = { id: string; name: string; amount: string };
 type FamilyMemberImport = { name: string; relationshipType: string; effectiveFrom?: string };
@@ -185,7 +186,7 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
       const joinDate = dateText(read("Joining date"), rowNumber, "joining date");
       if (![householdKey, name, phoneText, roleText].some(Boolean) && !joinDate) continue;
       if (!householdKey || !name || !phoneText) throw new Error(`Row ${rowNumber}: Household ID, head name, and phone number are required.`);
-      const registrationDate = joinDate ?? new Date().toISOString().slice(0, 10);
+      const registrationDate = joinDate ?? addisCalendarDate();
       if (dateRange.minimum && registrationDate < dateRange.minimum)
         throw new Error(t("Row {rowNumber}: joining date must be on or after {minimum} under this EDIR plan.", { rowNumber, minimum: dateRange.minimum }));
       if (groups.has(householdKey.toLocaleLowerCase())) throw new Error(`Row ${rowNumber}: Household ID values must be unique in the Households sheet.`);

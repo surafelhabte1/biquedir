@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { addisCalendarDate, addisDayStart } from "../../bootstrap/time.js";
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { EdirValidation } from "@biquedir/validation";
 import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
@@ -159,13 +160,14 @@ export class EdirBenefitService {
     if (typeof data?.membershipId !== "string" || typeof data?.subjectUserId !== "string" || typeof data?.dateOfDeath !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data.dateOfDeath)) throw new BadRequestException("Choose a member, the person affected, and the date of death.");
     if (data.description !== undefined && (typeof data.description !== "string" || data.description.trim().length > 2000)) throw new BadRequestException("Keep the event description within 2,000 characters.");
     const dateOfDeath = new Date(`${data.dateOfDeath}T00:00:00.000Z`);
-    if (Number.isNaN(dateOfDeath.getTime()) || dateOfDeath > new Date()) throw new BadRequestException("Date of death must be today or earlier.");
+    if (Number.isNaN(dateOfDeath.getTime()) || dateOfDeath.toISOString().slice(0, 10) > addisCalendarDate()) throw new BadRequestException("Date of death must be today or earlier.");
     return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_UPDATE", workspace, async (tx, actor, tenantId, now) => {
       await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       const member = await ensureWorkspaceMember(tx, tenantId, workspace, data.membershipId as string);
       const subjectUserId = data.subjectUserId as string;
       const isHead = member.userId === subjectUserId || member.currentHeadUserId === subjectUserId;
-      const relationship = isHead ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: now }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] }, include: { relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
+      const today = addisDayStart(now);
+      const relationship = isHead ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] }, include: { relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       if (!isHead && !relationship) throw new BadRequestException("Select the current household head or an active family member from this EDIR.");
       const reportedEvent = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, subjectMembershipId: member.edirMembershipId, subjectUserId }, select: { deathEventId: true } });
       if (reportedEvent) throw new ConflictException("An event for this person has already been reported in this household.");
