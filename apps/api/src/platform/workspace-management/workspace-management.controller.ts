@@ -744,11 +744,12 @@ export class PlatformWorkspaceManagementController {
       },
     });
     if (!existing) throw new NotFoundException("This payment is not currently due or has already been recorded.");
+    const cycleId = existing.subscriptionRef.equbCycleId;
+    if (!cycleId) throw new ConflictException("This EQUB subscription payment has no cycle scope.");
     return withTenantTransaction(existing.tenantId, async (tx) => {
       // Use the same cycle -> installment lock order as round generation and
       // schedule recalculation to avoid a review/generation deadlock.
-      const cycleId = existing.subscriptionRef.equbCycleId;
-      if (cycleId) await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${existing.tenantId}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${existing.tenantId}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT installment_id FROM platform.subscription_installment WHERE tenant_id=${existing.tenantId}::uuid AND installment_id=${installmentId}::uuid FOR UPDATE`;
       const changed = await tx.platformSubscriptionInstallment.updateMany({
         where: { tenantId: existing.tenantId, subscriptionId, installmentId, status: "SUBMITTED" },
@@ -775,6 +776,7 @@ export class PlatformWorkspaceManagementController {
           await queueSms(tx, {
             tenantId: existing.tenantId,
             sourceDomain: "EQUB",
+            equbCycleId: cycleId,
             sourceEntityType: "EQUB_SUBSCRIPTION_INSTALLMENT",
             sourceEntityId: installmentId,
             eventType: "EQUB_SUBSCRIPTION_INSTALLMENT_APPROVED",
@@ -788,7 +790,7 @@ export class PlatformWorkspaceManagementController {
         }
       }
       const cycle = existing.subscriptionRef.equbCycleRef;
-      if (cycle && cycleId) {
+      if (cycle) {
         const activePositions = await tx.equbCycleParticipation.count({
           where: { tenantId: existing.tenantId, equbCycleId: cycleId, currentStatus: "ACTIVE" },
         });
