@@ -1,5 +1,6 @@
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { equbPlanEntitlements, queueEdirSms } from "../platform/subscription-plans/entitlements.js";
+import { hasTemplateValues, readTemplateContent, renderTemplate } from "../platform/notifications/notification-template.catalog.js";
 
 export interface SmsRecipient {
   userId: string;
@@ -21,6 +22,26 @@ export function paymentSmsText(
     sent: "Payout sent.",
   }[action];
   return `${label} Amount: ${currency.trim()} ${new Prisma.Decimal(amount).toFixed(2)}.`;
+}
+
+/** Render an active platform-managed SMS template, falling back to the event copy. */
+export async function renderSmsTemplate(
+  tx: TenantTransaction,
+  templateCode: string,
+  fallback: string,
+  values: Record<string, unknown>,
+): Promise<string> {
+  const template = await tx.platformNotificationTemplate.findUnique({
+    where: { templateCode },
+    select: { isActive: true, channels: true, variables: true, translations: true },
+  });
+  if (!template?.isActive || !Array.isArray(template.channels) || !template.channels.includes("SMS")) return fallback;
+  const allowedVariables = Array.isArray(template.variables)
+    ? template.variables.filter((item): item is string => typeof item === "string")
+    : [];
+  const smsBody = readTemplateContent(template.translations).smsBody;
+  if (!smsBody || !hasTemplateValues(smsBody, values)) return fallback;
+  return renderTemplate(smsBody, values, allowedVariables) || fallback;
 }
 
 /**
@@ -47,6 +68,8 @@ export async function queueSms(
     recipients: SmsRecipient[];
     createdByUserId?: string | null;
     extraPayload?: Record<string, unknown>;
+    templateCode?: string;
+    templateVariables?: Record<string, unknown>;
     /** Required for EQUB SMS allowance enforcement, scoped to the subscribed cycle. */
     equbCycleId?: string;
     /** Required for EDIR SMS allowance enforcement, scoped to the workspace. */
@@ -54,6 +77,10 @@ export async function queueSms(
   },
 ): Promise<number> {
   const recipients = params.recipients.filter((r) => r.phone);
+  const smsTemplateCode = params.templateCode ?? (params.templateVariables ? params.eventType : undefined);
+  const message = smsTemplateCode
+    ? await renderSmsTemplate(tx, smsTemplateCode, params.message, params.templateVariables ?? {})
+    : params.message;
   if (params.sourceDomain === "EDIR" && !params.edirWorkspaceId) {
     throw new Error("EDIR SMS must include its workspace ID for subscription allowance enforcement.");
   }
@@ -71,7 +98,7 @@ export async function queueSms(
       sourceEntityId: params.sourceEntityId,
       eventType: params.eventType,
       subject: params.subject,
-      contentPayload: { message: params.message, ...(params.equbCycleId ? { equbCycleId: params.equbCycleId } : {}), ...(params.edirWorkspaceId ? { edirWorkspaceId: params.edirWorkspaceId } : {}), ...(params.extraPayload ?? {}) } as Prisma.InputJsonValue,
+      contentPayload: { message, ...(params.equbCycleId ? { equbCycleId: params.equbCycleId } : {}), ...(params.edirWorkspaceId ? { edirWorkspaceId: params.edirWorkspaceId } : {}), ...(params.extraPayload ?? {}) } as Prisma.InputJsonValue,
       status: recipients.length ? "QUEUED" : "NO_RECIPIENTS",
       createdByUserId: params.createdByUserId ?? null,
     },

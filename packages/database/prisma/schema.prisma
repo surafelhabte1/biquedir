@@ -1816,6 +1816,24 @@ model EqubContributionScheduleItem {
   @@schema("equb")
 }
 
+model EqubAdvanceRoundPayment {
+  advanceRoundPaymentId String    @id @default(dbgenerated("gen_random_uuid()")) @map("advance_round_payment_id") @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  equbCycleId           String    @map("equb_cycle_id") @db.Uuid
+  cycleParticipationId  String    @map("cycle_participation_id") @db.Uuid
+  paymentId             String    @map("payment_id") @db.Uuid
+  roundNo               Int       @map("round_no")
+  amount                Decimal   @db.Decimal(19, 4)
+  status                String    @default("PENDING")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  appliedAt             DateTime? @map("applied_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, equbCycleId, cycleParticipationId, roundNo], map: "uq_equb_advance_round_position")
+  @@index([tenantId, equbCycleId, roundNo, status], map: "ix_equb_advance_round_pending")
+  @@map("advance_round_payment")
+  @@schema("equb")
+}
+
 model EqubSelectionResult {
   selectionResultId                                  String                 @id @default(dbgenerated("gen_random_uuid()")) @map("selection_result_id") @db.Uuid
   tenantId                                           String                 @map("tenant_id") @db.Uuid
@@ -2564,6 +2582,26 @@ model AuditTrustEvent {
   @@index([tenantId, occurredAt(sort: Desc)], map: "ix_trust_tenant_time")
   @@map("trust_event")
   @@schema("audit")
+}
+
+model PlatformNotificationTemplate {
+  templateId     String   @id @default(dbgenerated("gen_random_uuid()")) @map("template_id") @db.Uuid
+  templateCode   String   @unique @map("template_code") @db.VarChar(100)
+  name           String   @db.VarChar(140)
+  category       String   @db.VarChar(40)
+  channels       Json     @default("[\"SMS\",\"IN_APP\"]") @db.JsonB
+  variables      Json     @default("[]") @db.JsonB
+  exampleValues  Json     @default("{}") @map("example_values") @db.JsonB
+  translations   Json     @default("{}") @db.JsonB
+  isActive       Boolean  @default(true) @map("is_active")
+  isSystem       Boolean  @default(true) @map("is_system")
+  updatedByUserId String? @map("updated_by_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([category, isActive], map: "ix_platform_notification_template_category")
+  @@map("notification_template")
+  @@schema("platform")
 }
 
 model PlatformSubscriptionPlan {

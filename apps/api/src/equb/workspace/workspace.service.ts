@@ -1621,6 +1621,45 @@ export class EqubWorkspaceService {
       },
     );
   }
+  nextCycleParticipants(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    input: unknown,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_PARTICIPATION_READ",
+      workspaceId,
+      async (tx, tenant, _actor, context) => {
+        const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+        const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
+        const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
+        const rows = await this.participantPositionRows(
+          tx,
+          tenant,
+          cycleId,
+          cycle.snapshot.rules.currency,
+          canReadPerson,
+          undefined,
+          page.search,
+          "ACTIVE",
+          "ALL",
+          page.pageSize,
+          (page.page - 1) * page.pageSize,
+          true,
+        );
+        return {
+          items: rows.map((row) => this.mapParticipantRow(row)),
+          totalItems: rows[0]?.totalCount ?? 0,
+          page: page.page,
+          pageSize: page.pageSize,
+        };
+      },
+    );
+  }
   private mapParticipantRow(row: ParticipantPositionRow): EqubContracts.EqubParticipation {
     const shareHolders = row.shareHoldersJson
       ? (JSON.parse(row.shareHoldersJson) as EqubContracts.EqubShareHolder[])
@@ -1664,6 +1703,7 @@ export class EqubWorkspaceService {
     payoutStatus = "ALL",
     limit = 1,
     offset = 0,
+    onlyContinuing = false,
   ) {
     return tx.$queryRaw<ParticipantPositionRow[]>`
       WITH directory AS (SELECT cp.cycle_participation_id AS "cycleParticipationId",
@@ -1807,7 +1847,8 @@ export class EqubWorkspaceService {
             AND cp2.user_id = member."userId" AND cp2.current_status = 'ACTIVE'
         ))::boolean AS "removable",
         count(*) OVER()::int AS "totalCount" FROM member
-      WHERE (${status} = 'ALL' OR member."currentStatus" = ${status})
+      WHERE (${onlyContinuing}::boolean = false OR (member."currentStatus" = 'ACTIVE' AND member."continueNextCycle" = true))
+        AND (${status} = 'ALL' OR member."currentStatus" = ${status})
         AND (${payoutStatus} = 'ALL' OR member."payoutStatus" = ${payoutStatus})
         AND (${search} = '' OR member."cycleParticipationId"::text ILIKE '%' || ${search} || '%'
           OR member."participationNo"::text ILIKE '%' || ${search} || '%'
