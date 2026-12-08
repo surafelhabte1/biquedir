@@ -53,9 +53,9 @@ export function ProfileSection() {
 
   const switchOrganization = () => {
     if (tenant?.product) {
-      router.replace({
+      router.push({
         pathname: "/workspaces/[product]",
-        params: { product: tenant.product },
+        params: { product: tenant.product, from: "more" },
       });
       return;
     }

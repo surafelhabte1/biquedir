@@ -14,6 +14,7 @@ import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 function parseProduct(
   value: string | string[] | undefined,
@@ -25,14 +26,18 @@ function parseProduct(
 }
 
 export default function ProductWorkspaces() {
-  const { product: rawProduct } = useLocalSearchParams<{ product?: string }>();
+  const { product: rawProduct, from } = useLocalSearchParams<{
+    product?: string;
+    from?: string;
+  }>();
   const product = parseProduct(rawProduct);
+  const returnToMore = Array.isArray(from) ? from[0] === "more" : from === "more";
 
   if (!product) {
     return <InvalidProduct />;
   }
 
-  return <AvailableOrganizations product={product} />;
+  return <AvailableOrganizations product={product} returnToMore={returnToMore} />;
 }
 
 function InvalidProduct() {
@@ -62,7 +67,13 @@ function InvalidProduct() {
   );
 }
 
-function AvailableOrganizations({ product }: { product: ProductCode }) {
+function AvailableOrganizations({
+  product,
+  returnToMore,
+}: {
+  product: ProductCode;
+  returnToMore: boolean;
+}) {
   const { colors } = useTheme();
   const userId = useUserStore((state) => state.userData.id);
   const setTenant = useTenantStore((state) => state.setTenant);
@@ -76,6 +87,15 @@ function AvailableOrganizations({ product }: { product: ProductCode }) {
   const tenants =
     data?.tenants.filter((tenant) => tenant.products.includes(product)) ?? [];
 
+  const handleBack = () => {
+    if (returnToMore && router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace("/contexts");
+  };
+
   const chooseTenant = (tenant: (typeof tenants)[number]) => {
     setTenant({ id: tenant.tenantId, name: tenant.name, product });
     router.replace(product === "EDIR" ? "/edir" : "/home");
@@ -84,8 +104,8 @@ function AvailableOrganizations({ product }: { product: ProductCode }) {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header
-        title={`${product} ${translateKey(en.common.organizations)}`}
-        onBackPress={() => router.replace("/contexts")}
+        title={`${product} ${i18n.t("common.organizations")}`}
+        onBackPress={handleBack}
       />
       <ScrollView
         contentContainerStyle={styles.content}
