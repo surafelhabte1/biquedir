@@ -43,13 +43,6 @@ export const SPIN_MS = 4200;
 export const holders = (position: EligiblePosition) =>
   [position.memberName, ...position.coMemberNames].join(", ");
 
-export const blockedReasons: Record<string, string> = {
-  UNPAID: "not paid",
-  NOT_BILLED: "no saving record",
-  ALREADY_WON: "already won",
-  SHARES_INCOMPLETE: "shares incomplete",
-};
-
 // Same palette as the web wheel.
 export function segmentColor(index: number, total: number) {
   const hue = 188 + (index * 150) / Math.max(total, 1);

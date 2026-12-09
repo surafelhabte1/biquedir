@@ -9,6 +9,7 @@ import { holders, type EligiblePosition } from "../types";
 import { useWheelSpin } from "../use-wheel-spin";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 // Spins the wheel among the registered buyers who have paid this round.
 export function BuyerSpinDialog({
@@ -52,7 +53,7 @@ export function BuyerSpinDialog({
   const hub: HubState = spinning
     ? { kind: "spinning" }
     : winnerIndex === null
-      ? { kind: "spin", label: translateKey(en.equb.spin) }
+      ? { kind: "spin", label: i18n.t(translateKey(en.equb.spin)) }
       : { kind: "round", round };
 
   return (
@@ -65,8 +66,8 @@ export function BuyerSpinDialog({
       >
         <Dialog.Title style={{ color: colors.onSurface, textAlign: "center" }}>
           {buyer
-            ? translateKey(en.equb.draw.buyerDrawn)
-            : `Spin for round ${round}`}
+            ? i18n.t(translateKey(en.equb.draw.buyerDrawn))
+            : i18n.t(translateKey(en.equb.draw.spinForRound), { round })}
         </Dialog.Title>
         <Dialog.Content style={styles.content}>
           <SpinWheel
@@ -89,23 +90,32 @@ export function BuyerSpinDialog({
               disableTranslation
               style={[styles.hint, { color: colors.onSurfaceVariant }]}
             >
-              {"Tap SPIN to pick a buyer at random."}
+              {i18n.t(
+                translateKey(en.equb.draw.tapSpinToPickABuyerAtRandom),
+                { spinLabel: i18n.t(translateKey(en.equb.spin)).toUpperCase() },
+              )}
             </Text>
           )}
         </Dialog.Content>
         <View style={styles.actions}>
           <Button
-            title={buyer ? "Spin again" : "Cancel"}
+            title={
+              buyer
+                ? translateKey(en.equb.draw.spinAgain)
+                : translateKey(en.common.cancel)
+            }
             onPress={buyer ? spin : onClose}
             disabled={spinning}
-            mode={buttonMode.OUTLINE}
+            mode={buttonMode.TEXT}
             tranparent
             textColor={colors.primary}
+            style={{ marginBottom: 0 }}
           />
           {buyer ? (
             <Button
-              title={translateKey(en.equb.draw.useThisBuyer)}
+              title={i18n.t(translateKey(en.equb.draw.useThisBuyer))}
               onPress={() => onPicked(buyer)}
+              style={{ marginBottom: 0 }}
             />
           ) : null}
         </View>
@@ -123,8 +133,7 @@ const styles = StyleSheet.create({
   },
   hint: { fontSize: scale(11) },
   actions: {
-    flexDirection: "row",
-    justifyContent: "center",
+    alignSelf: "stretch",
     gap: 8,
     paddingHorizontal: 16,
     paddingBottom: 16,

@@ -321,6 +321,27 @@ async function main() {
     const active = await http(`${single.path}/activate`, "POST", {}, 201);
     assert.equal(active.lifecycleStatus, "ACTIVE");
     assert.deepEqual(active.snapshot, before.snapshot);
+    const activeSwap = await http(
+      `${single.path}/participants/${enrolled.cycleParticipationId}/position`,
+      "PUT",
+      { participationNo: 2 },
+    );
+    assert.equal(activeSwap.participationNo, 2);
+    await fixture.scope(ta, async () => {
+      await fixture.admin.query(
+        `INSERT INTO equb.payout (
+          tenant_id, equb_cycle_id, period, amount, status,
+          winner_position, winner_member_id, selected_at, selected_by, selection_method
+        ) VALUES ($1, $2, 1, 100, 'SELECTED', 2, $3, NOW(), $3, 'ROTATION')`,
+        [ta, single.c.equbCycleId, pa.userId],
+      );
+    });
+    await http(
+      `${single.path}/participants/${enrolled.cycleParticipationId}/position`,
+      "PUT",
+      { participationNo: 1 },
+      409,
+    );
     await http(`${single.path}/activate`, "POST", {}, 409);
     await http(
       `${single.path}/participants`,
@@ -595,6 +616,7 @@ async function main() {
       await fixture.scope(tenant, async () => {
         for (const table of [
           "audit.audit_event",
+          "equb.payout",
           "equb.participation_history",
           "equb.cycle_participation",
           "equb.cycle_rule_snapshot",

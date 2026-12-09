@@ -320,6 +320,17 @@ export class EqubWorkspaceController {
   ) {
     return this.service.enroll(fromNodeHeaders(r.headers), t, w, c, b);
   }
+  @Post(":workspaceId/cycles/:cycleId/participants/import")
+  @Header("Cache-Control", "no-store")
+  importParticipant(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.enroll(fromNodeHeaders(r.headers), t, w, c, b, true);
+  }
   @Put(":workspaceId/cycles/:cycleId/participants/:participationId/continue")
   @Header("Cache-Control", "no-store")
   setContinueNextCycle(

@@ -1,7 +1,11 @@
-import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
+import {
+  SearchableFilterListScreen,
+  type WorkspaceMemberFilterGroup,
+} from "@/src/components/common/workspace-members";
 import { router, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import { WorkspaceMemberCard } from "../../common/workspace-components";
 import { formatStatus, WorkspaceMessage } from "../workspace-shared";
 import { useParticipants } from "./members-data";
 import {
@@ -13,22 +17,8 @@ import {
   type EqubParticipation,
   type MembersScope,
 } from "./types";
-import { translateKey, translateText } from "@/i18n/translationUtil";
+import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
-import { useTranslation } from "react-i18next";
-
-// One filter control holds both the member and the payout status, so payout
-// options carry a prefix that is split back out for the request.
-const PAYOUT_PREFIX = "PAYOUT:";
-function toQueryFilter(filterValue: string) {
-  if (filterValue.startsWith(PAYOUT_PREFIX)) {
-    return {
-      status: "ALL",
-      payoutStatus: filterValue.slice(PAYOUT_PREFIX.length),
-    };
-  }
-  return { status: filterValue || "ALL", payoutStatus: "ALL" };
-}
 
 export function MembersListScreen({
   scope,
@@ -41,21 +31,20 @@ export function MembersListScreen({
   canRead: boolean;
   canReadPersons: boolean;
 }) {
-  const { t } = useTranslation();
-  const filterOptions = [
-    ...memberStatusOptions,
-    ...payoutStatusOptions.map((option) => ({
-      value: `${PAYOUT_PREFIX}${option.value}`,
-      label: `${translateText(en.common.payout, t)}: ${translateText(option.label, t)}`,
-    })),
-  ];
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [payoutFilter, setPayoutFilter] = useState("ALL");
   const query = useParticipants(
     scope,
-    { page, pageSize, search, ...toQueryFilter(filter) },
+    {
+      page,
+      pageSize,
+      search,
+      status: statusFilter,
+      payoutStatus: payoutFilter,
+    },
     canRead,
   );
 
@@ -71,21 +60,36 @@ export function MembersListScreen({
   }
 
   const restricted = canReadPersons ? "Name unavailable" : "Restricted";
-  const items = (query.data?.items ?? []).map((member: EqubParticipation) => ({
-    id: member.cycleParticipationId,
-    name: member.personName ?? restricted,
-    details: [
-      `Position ${positionsLabel(member)}`,
-      member.phone,
-      `${savingLabel(member, cycle)} / round`,
-      member.role && member.role !== "Member" ? member.role : undefined,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    status: formatStatus(member.currentStatus),
-    onPress: () =>
-      router.push(`/equb/member/${member.cycleParticipationId}` as Href),
-  }));
+  const items = (query.data?.items ?? []).map(
+    (member: EqubParticipation) => ({
+      id: member.cycleParticipationId,
+      name: member.personName ?? restricted,
+      details: [
+        `Position ${positionsLabel(member)}`,
+        member.phone,
+        `${savingLabel(member, cycle)} / round`,
+        member.role && member.role !== "Member" ? member.role : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      status: formatStatus(member.currentStatus),
+      searchText: member.payoutStatus ?? "NOT_SCHEDULED",
+      onPress: () =>
+        router.push(`/equb/member/${member.cycleParticipationId}` as Href),
+    }),
+  );
+  const filterGroups: WorkspaceMemberFilterGroup[] = [
+    {
+      id: "status",
+      label: translateKey(en.edir.member.status, "edir.member.status"),
+      options: memberStatusOptions,
+    },
+    {
+      id: "payoutStatus",
+      label: translateKey(en.equb.members.payoutStatus),
+      options: payoutStatusOptions,
+    },
+  ];
 
   return (
     <View style={{ flex: 1 }}>
@@ -102,20 +106,18 @@ export function MembersListScreen({
         loading={query.isLoading}
         error={
           query.error && !query.data
-            ? "We could not load Equb members."
+            ? translateKey(en.equb.members.weCouldNotLoadEqubMembers)
             : undefined
         }
         onRetry={() => void query.refetch()}
-        onSearch={(nextSearch, nextFilter) => {
+        onSearch={(nextSearch) => {
           setSearch(nextSearch);
-          setFilter(nextFilter);
           setPage(1);
         }}
-        // The server already searched and filtered this page.
         searchTextForItem={() => search}
         matchesFilter={() => true}
         defaultPageSize={10}
-        title={translateKey(en.more.members.title, "more.members.title")}
+        title={translateKey(en.equb.members.currentCycle)}
         itemLabel={translateKey(en.edir.members)}
         pageSizeLabel={translateKey(en.members.membersPerPage)}
         searchPlaceholder={translateKey(
@@ -126,7 +128,16 @@ export function MembersListScreen({
           en.members.clearMemberSearch,
         )}
         filterLabel={translateKey(en.edir.member.status, "edir.member.status")}
-        filterOptions={filterOptions}
+        singleSelectFilterGroups={filterGroups}
+        initialSingleSelectFilters={{
+          status: statusFilter,
+          payoutStatus: payoutFilter,
+        }}
+        onSingleSelectFilterGroupsChange={(filters) => {
+          setStatusFilter(filters.status ?? "ALL");
+          setPayoutFilter(filters.payoutStatus ?? "ALL");
+          setPage(1);
+        }}
         emptyTitle={translateKey(en.members.noMembersYet)}
         emptyMessage={
           cycle.lifecycleStatus === "READY"
@@ -134,6 +145,14 @@ export function MembersListScreen({
             : "No positions have been enrolled in this cycle."
         }
         noResultsMessage={translateKey(en.members.noMembersMatchTheseFilters)}
+        renderItem={(item) => (
+          <WorkspaceMemberCard
+            name={item.name}
+            details={item.details}
+            status={item.status}
+            onPress={item.onPress}
+          />
+        )}
       />
     </View>
   );

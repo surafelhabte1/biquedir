@@ -1,4 +1,10 @@
 export {
+  getEqubRoundMemberStatus,
+  getEqubRoundMemberTotals,
+  type EqubRoundMemberStatus,
+} from "./collection";
+
+export {
   getEqubOverviewSteps,
   subtractMoneyAmounts,
   type EqubOverviewStepKey,
@@ -75,7 +81,12 @@ export interface EqubWorkspace {
   };
   allowedActions?: string[];
 }
-export type EqubPenaltyReason = "LATE_PAYMENT" | "MISSED_ROUND" | "PARTIAL_PAYMENT" | "ABSENCE" | "OTHER";
+export type EqubPenaltyReason =
+  | "LATE_PAYMENT"
+  | "MISSED_ROUND"
+  | "PARTIAL_PAYMENT"
+  | "ABSENCE"
+  | "OTHER";
 export type EqubFeeType = "REGISTRATION" | "ROUND_SALE" | "OTHER";
 export interface EqubFinancialAmountSettings {
   penaltyAmounts: Record<EqubPenaltyReason, string>;
@@ -83,7 +94,12 @@ export interface EqubFinancialAmountSettings {
   customPenaltyAmounts: { id: string; name: string; amount: string }[];
   customFeeAmounts: { id: string; name: string; amount: string }[];
 }
-export interface EqubTemplate { equbTemplateId: string; name: string; versionNo: number; rules: EqubRules }
+export interface EqubTemplate {
+  equbTemplateId: string;
+  name: string;
+  versionNo: number;
+  rules: EqubRules;
+}
 export interface EqubShareHolder {
   shareHolderId: string;
   /** Only present when the share holder also has a person record. */
@@ -201,7 +217,11 @@ export interface EqubCollectionCellDetail {
   participationNo: number;
   positions?: string | null;
   /** Everyone holding a share of this position, the holder first. */
-  holders: Array<{ personName?: string | null; share: number; isHolder: boolean }>;
+  holders: Array<{
+    personName?: string | null;
+    share: number;
+    isHolder: boolean;
+  }>;
   roundNo?: number | null;
   dueDate?: string | null;
   expectedAmount: string;
@@ -366,7 +386,10 @@ export interface EqubSavingRequest {
   evidenceFileId?: string | null;
   memberNote?: string | null;
   allocations: EqubSavingPaymentAllocation[];
-  futureRoundPayments?: Array<{ roundNo: number; cycleParticipationIds: string[] }>;
+  futureRoundPayments?: Array<{
+    roundNo: number;
+    cycleParticipationIds: string[];
+  }>;
   status: string;
   submittedAt: string;
   reviewedAt?: string | null;
@@ -408,9 +431,21 @@ export interface EqubContributionHistoryItem {
   outstandingAmount: string;
   currency: string;
   status: string;
-  payments: { amount: string; paidAt: string; status: string; method: string }[];
+  payments: {
+    amount: string;
+    paidAt: string;
+    status: string;
+    method: string;
+  }[];
 }
-export interface EqubActivationReadiness { positionCount: number; maximumPositions?: number; participantCount?: number; maximumParticipants?: number; ready: boolean; reasons: string[] }
+export interface EqubActivationReadiness {
+  positionCount: number;
+  maximumPositions?: number;
+  participantCount?: number;
+  maximumParticipants?: number;
+  ready: boolean;
+  reasons: string[];
+}
 export interface EqubCycle {
   equbCycleId: string;
   name: string;
@@ -421,7 +456,11 @@ export interface EqubCycle {
   endsOn?: string;
   /** Current cycle plan's allowed saving frequencies; omitted when unrestricted/unassigned. */
   allowedFrequencies?: string[];
-  planLimits?: { participantLimit: number | null; maximumPoolEtb: number | null; activePositions: number };
+  planLimits?: {
+    participantLimit: number | null;
+    maximumPoolEtb: number | null;
+    activePositions: number;
+  };
   /** True when an active per-round subscription has begun or the first saving round exists. */
   maxPositionsLocked?: boolean;
   snapshot: { versionNo: number; rules: EqubRules };
@@ -430,12 +469,38 @@ export interface EqubCycle {
 }
 
 export interface EqubCycleOverview {
-  cycle: Pick<EqubCycle, "equbCycleId" | "name" | "lifecycleStatus" | "startsOn" | "endsOn" | "equbTemplateId" | "snapshot">;
+  cycle: Pick<
+    EqubCycle,
+    | "equbCycleId"
+    | "name"
+    | "lifecycleStatus"
+    | "startsOn"
+    | "endsOn"
+    | "equbTemplateId"
+    | "snapshot"
+  >;
   participants: { people: number; positions: number };
-  contributions: { expectedAmount: string; collectedAmount: string; outstandingAmount: string; missedCount: number; currency: string };
-  payouts: { authorizedCount: number; fulfilledCount: number; authorizedAmount: string; fulfilledAmount: string; currency: string };
+  contributions: {
+    expectedAmount: string;
+    collectedAmount: string;
+    outstandingAmount: string;
+    missedCount: number;
+    currency: string;
+  };
+  payouts: {
+    authorizedCount: number;
+    fulfilledCount: number;
+    authorizedAmount: string;
+    fulfilledAmount: string;
+    currency: string;
+  };
   /** Counts partition the expected rounds: finished, waiting on assigned signatures, or all other unfinished states. */
-  roundProgress: { total: number; awaitingSignature: number; finished: number; remaining: number };
+  roundProgress: {
+    total: number;
+    awaitingSignature: number;
+    finished: number;
+    remaining: number;
+  };
   expenses: { count: number; amount: string; currency: string };
   income: { count: number; amount: string; currency: string };
   reconciliation: { latestStatus?: string; discrepancyAmount?: string };
@@ -463,7 +528,14 @@ export interface EqubCycleCloseout {
     reconcile: { done: boolean; discrepancyAmount: string };
     distribute: { done: boolean; netIncome: string };
   };
-  nextStep: "draw" | "payout" | "contributions" | "returns" | "reconcile" | "distribute" | null;
+  nextStep:
+    | "draw"
+    | "payout"
+    | "contributions"
+    | "returns"
+    | "reconcile"
+    | "distribute"
+    | null;
   canFinish: boolean;
 }
 
@@ -533,13 +605,22 @@ export interface EqubCycleRequest {
 }
 
 // Payout and Spinner Types
-export type PayoutStatus = "NO_WINNER" | "SELECTED" | "AUTHORIZED" | "FULFILLED" | "REJECTED";
+export type PayoutStatus =
+  | "NO_WINNER"
+  | "SELECTED"
+  | "AUTHORIZED"
+  | "FULFILLED"
+  | "REJECTED";
 export type SelectionMethod = "RANDOM_DRAW" | "AGREED_ORDER" | "ROTATION";
 export type PaymentMethod = "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
 
 /** Why a position was held out of a draw; absent when it took part. */
 export type DrawExclusionReason =
-  | "UNPAID" | "ALREADY_WON" | "INACTIVE" | "WANTS_LAST_ROUND" | "PAYOUT_UNFULFILLED"
+  | "UNPAID"
+  | "ALREADY_WON"
+  | "INACTIVE"
+  | "WANTS_LAST_ROUND"
+  | "PAYOUT_UNFULFILLED"
   /** The position has no saving record for the round, so nothing shows it paid. */
   | "NOT_BILLED"
   /** The shares on the position do not add up to one full saving. */
@@ -727,7 +808,12 @@ export interface EqubContributionActivity {
   periods: EqubContributionPeriodItem[];
 }
 
-export type ExpenseApprovalStatus = "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "VOID";
+export type ExpenseApprovalStatus =
+  | "DRAFT"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "REJECTED"
+  | "VOID";
 
 export interface EqubExpenseItem {
   cycleExpenseId: string;

@@ -1,5 +1,8 @@
 import { Select } from "@/src/components/ui/select";
+import { Text } from "@/src/components/ui/text";
 import { MenuItemtype, MenuSearchConfig } from "@/src/components/common/menu";
+import { View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 export type StaticSelectOption = { value: string; label: string };
 
@@ -12,6 +15,8 @@ type StaticSelectProps = {
   onChangeText?: (value: string) => void;
   errorMessage?: string;
   menuSearch?: MenuSearchConfig;
+  disabled?: boolean;
+  hint?: string;
 };
 
 // Controlled single-select over a fixed list of options (e.g. an enum),
@@ -26,7 +31,10 @@ export const StaticSelect = ({
   onChangeText,
   errorMessage,
   menuSearch,
+  disabled,
+  hint,
 }: StaticSelectProps) => {
+  const { colors } = useTheme();
   const selected = options.find((option) => option.value === value);
 
   const menuItems: MenuItemtype[] = options.map((option) => ({
@@ -36,14 +44,22 @@ export const StaticSelect = ({
   }));
 
   return (
-    <Select
-      label={label}
-      value={selected?.label}
-      placeholder={placeholder}
-      data={menuItems}
-      headerTitle={headerTitle ?? label}
-      errorMessage={errorMessage}
-      menuSearch={menuSearch}
-    />
+    <View>
+      <Select
+        label={label}
+        value={selected?.label}
+        placeholder={placeholder}
+        data={menuItems}
+        headerTitle={headerTitle ?? label}
+        errorMessage={errorMessage}
+        menuSearch={menuSearch}
+        disabled={disabled}
+      />
+      {hint ? (
+        <Text style={{ color: colors.onSurfaceVariant, fontSize: 11, marginTop: -8 }}>
+          {hint}
+        </Text>
+      ) : null}
+    </View>
   );
 };
