@@ -67,6 +67,20 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
   const [amount, setAmount] = useState(p.contributionAmount ?? "");
   const [freqCode, setFreqCode] = useState(p.frequencyCode ?? "");
   const [maxPositions, setMaxPositions] = useState(p.memberCapacity == null ? "" : String(p.memberCapacity));
+  const initialRegistrationRounds = Math.max(1, Math.min(
+    Number(p.memberCapacity) || planLimits?.activePositions || 1,
+    planLimits?.participantLimit ?? 100000,
+  ));
+  const initialRegistrationRound = p.memberCarryForwardOpenRoundNo
+    ?? (p.memberCarryForwardLeadRounds != null
+      ? Math.max(1, initialRegistrationRounds - p.memberCarryForwardLeadRounds + 1)
+      : Math.max(1, initialRegistrationRounds - 1));
+  const [memberCarryForwardOpenRoundNo, setMemberCarryForwardOpenRoundNo] = useState(
+    Math.min(initialRegistrationRound, initialRegistrationRounds),
+  );
+  const [registrationRoundCustomized, setRegistrationRoundCustomized] = useState(
+    p.memberCarryForwardOpenRoundNo != null,
+  );
   const [intervalDays, setIntervalDays] = useState(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : "");
   const [officerRoles, setOfficerRoles] = useState<OfficerRole[]>(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code));
   const [lockedRoles, setLockedRoles] = useState<OfficerRole[]>([]);
@@ -117,6 +131,11 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
     ? Math.floor(planLimits.maximumPoolEtb / Number(amount))
     : null;
   const maxPositionLimit = Math.min(100000, planLimits?.participantLimit ?? 100000, poolLimitedPositions ?? 100000);
+  const availableRegistrationRounds = Math.max(1, Math.min(
+    maxPositionLimit,
+    Number(maxPositions) > 0 ? Number(maxPositions) : planLimits?.activePositions || 1,
+  ));
+  const registrationOpenRound = Math.min(memberCarryForwardOpenRoundNo, availableRegistrationRounds);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -129,6 +148,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
       frequencyIntervalDays: freqCode === "CUSTOM" ? Number(intervalDays) : null,
       hospitalityContribution: str("hospitalityContribution") || null,
       memberCapacity: str("memberCapacity") ? Number(str("memberCapacity")) : null,
+      memberCarryForwardOpenRoundNo: registrationOpenRound,
       meetingDay: str("meetingDay") || null,
       meetingTime: str("meetingTime") || null,
       venue: str("venue") || null,
@@ -161,6 +181,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
         <div><dt>{t("Officer roles")}</dt><dd>{(p.officerRoles ?? cycleOfficerRoles ?? []).map(role => OFFICER_ROLES.find(([code]) => code === role)?.[1] ?? role).join(", ") || t("Not set")}</dd></div>
         <div><dt>{t("Additional contribution")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
         <div><dt>{t("Available positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
+        <div><dt>{t("Next EQUB registration opens")}</dt><dd>{t("Round {number}", { number: registrationOpenRound })}</dd></div>
         <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
         <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
         <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
@@ -173,7 +194,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
     <SectionCard title={t("General settings")} actions={!editing
       ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>{t("Edit")}</Button>
       : alreadySetUp
-        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>{t("Cancel")}</Button>
+        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); const rounds = Math.max(1, Math.min(Number(p.memberCapacity) || planLimits?.activePositions || 1, planLimits?.participantLimit ?? 100000)); const selectedRound = p.memberCarryForwardOpenRoundNo ?? (p.memberCarryForwardLeadRounds != null ? Math.max(1, rounds - p.memberCarryForwardLeadRounds + 1) : Math.max(1, rounds - 1)); setMemberCarryForwardOpenRoundNo(Math.min(selectedRound, rounds)); setRegistrationRoundCustomized(p.memberCarryForwardOpenRoundNo != null); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>{t("Cancel")}</Button>
         : undefined}>
       {error && <Notice tone="error">{error}</Notice>}
       {!editing ? (
@@ -185,6 +206,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
           <div><dt>{t("Draw style")}</dt><dd>{p.drawMode === "UPFRONT" ? t("All at once (day one)") : t("Each round")}</dd></div>
           <div><dt>{t("Additional Expense")}</dt><dd>{p.hospitalityContribution ? `ETB ${p.hospitalityContribution}` : t("Not set")}</dd></div>
           <div><dt>{t("Available positions")}</dt><dd>{p.memberCapacity ?? t("Not set")}</dd></div>
+          <div><dt>{t("Next EQUB registration opens")}</dt><dd>{t("Round {number}", { number: registrationOpenRound })}</dd></div>
           <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
           <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
           <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
@@ -233,7 +255,21 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
             </Field>
             {roleLoadError && <Notice tone="error">{roleLoadError}</Notice>}
             <Field id="eq-memberCapacity" label={t("Available positions")} optional error={maxPositions !== "" && !positionsValid ? t("Enter a number of positions greater than 0.") : undefined} hint={poolLimitedPositions !== null ? `Up to ${maxPositionLimit.toLocaleString()} positions based on this plan and the saving amount.` : planLimits?.participantLimit != null ? t("Optional enrollment limit. This plan allows up to {participantLimit} participants.", { participantLimit: planLimits.participantLimit.toLocaleString() }) : t("Optional enrollment limit. Subscription installments follow the active position count and adjust when members join.")}>
-              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => setMaxPositions(e.target.value)} />
+              <Input name="memberCapacity" type="number" min={1} max={maxPositionLimit} step={1} value={maxPositions} onChange={e => {
+                const value = e.target.value;
+                setMaxPositions(value);
+                const positions = Number(value);
+                if (Number.isInteger(positions) && positions >= 1) setMemberCarryForwardOpenRoundNo(current => {
+                  if (registrationRoundCustomized) return Math.min(current, positions);
+                  if (p.memberCarryForwardLeadRounds != null) return Math.max(1, positions - p.memberCarryForwardLeadRounds + 1);
+                  return Math.max(1, positions - 1);
+                });
+              }} />
+            </Field>
+            <Field id="eq-nextEqubRegistrationOpens" label={t("Next EQUB registration opens")} hint={t("Choose the round when members can register for the next EQUB.")}>
+              <Select id="eq-nextEqubRegistrationOpens" name="memberCarryForwardOpenRoundNo" value={registrationOpenRound} onChange={e => { setMemberCarryForwardOpenRoundNo(Number(e.target.value)); setRegistrationRoundCustomized(true); }}>
+                {Array.from({ length: availableRegistrationRounds }, (_, index) => index + 1).map(roundNo => <option key={roundNo} value={roundNo}>{t("Round {number}", { number: roundNo })}</option>)}
+              </Select>
             </Field>
             <Field id="eq-meetingDay" label={t("Meeting day")} optional>
               <Select name="meetingDay" defaultValue={p.meetingDay ?? ""}>
