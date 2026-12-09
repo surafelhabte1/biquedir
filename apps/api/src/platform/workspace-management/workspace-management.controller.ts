@@ -772,7 +772,7 @@ export class PlatformWorkspaceManagementController {
           where: { userId: installment.submittedByUserId, accountStatus: "ACTIVE", phone: { not: null } },
           select: { userId: true, phone: true },
         });
-        if (submitter?.phone) {
+        if (submitter?.phone && cycleId) {
           await queueSms(tx, {
             tenantId: existing.tenantId,
             sourceDomain: "EQUB",
