@@ -436,7 +436,7 @@ export class BylawService {
     return this.current(tx, tenantId, product, workspaceId);
   }
 
-  private audit(
+  private async audit(
     tx: TenantTransaction,
     tenantId: string,
     actor: string,
@@ -446,7 +446,17 @@ export class BylawService {
     action: string,
     details: Record<string, unknown> = {},
   ) {
-    return tx.auditAuditEvent.create({
+    // EQUB bylaws are cycle-scoped, while the EQUB audit page is workspace-scoped.
+    // Store the parent workspace ID in workspaceId so the event appears in that
+    // audit page, and retain the cycle separately for locating the bylaw.
+    const auditWorkspaceId = product === "EQUB"
+      ? (await tx.equbCycle.findFirst({
+          where: { tenantId, equbCycleId: workspaceId },
+          select: { equbWorkspaceId: true },
+        }))?.equbWorkspaceId
+      : workspaceId;
+    if (!auditWorkspaceId) throw new NotFoundException("EQUB cycle not found.");
+    await tx.auditAuditEvent.create({
       data: {
         tenantId,
         actorUserId: actor,
@@ -457,7 +467,8 @@ export class BylawService {
         action,
         correlationId: randomUUID(),
         contextJson: enrichAuditContext({
-          workspaceId,
+          workspaceId: auditWorkspaceId,
+          ...(product === "EQUB" ? { cycleId: workspaceId } : {}),
           ...details,
         } as Prisma.InputJsonObject),
       },
