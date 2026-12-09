@@ -2,6 +2,9 @@
   "common": {
     "password": "የይለፍ ቃል",
     "enterPhoneNumber": "ስልክ ቁጥር ያስገቡ",
+    "clearSelection": "ምርጫን አጽዳ",
+    "position": "የቦታ ቁጥር",
+    "tryAgain": "እንደገና ይሞክሩ",
     "cancel": "ይቅር"
   },
   "language": {
@@ -146,6 +149,14 @@
       "officerRolesMustBeUnique": "የባለሥልጣን ሚናዎች ልዩ መሆን አለባቸው።",
       "enterAValidMeetingTime": "ትክክለኛ የስብሰባ ሰዓት ያስገቡ።",
       "removeUnsupportedControlCharacters": "የማይደገፉ የቁጥጥር ቁምፊዎችን ያስወግዱ።"
+    },
+    "draw": {
+      "couldNotLoadRoundBuyers": "የዚህን ዙር ገዢዎች ማምጣት አልተቻለም።",
+      "noEligiblePositionsForThisRound": "ለዚህ ዙር ብቁ የሆነ ቦታ የለም። ቦታው የዚህን ዙር መዋጮ ሙሉ በሙሉ የከፈለ፣ ድርሻው የተሟላ የሆነና ቀደም ሲል ክፍያ ያልተቀበለ መሆን አለበት።",
+      "viewAllRegisteredBuyers": "ሁሉንም ይመልከቱ",
+      "confirmSalePrompt": "ዙር {{round}}ን ለቦታ ቁጥር #{{positionNumber}} መሸጥ ይፈልጋሉ?",
+      "salePrice": "የሽያጭ ዋጋ",
+      "salePriceCurrency": "የሽያጭ ዋጋ ({{currency}})"
     },
     "members": {
       "cycleCapacityUnavailable": "የዙሩ አቅም አልተገኘም",

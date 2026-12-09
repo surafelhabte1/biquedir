@@ -33,6 +33,7 @@ export default function EqubSellRoundRoute() {
             scope={{ tenantId, workspaceId, cycleId: cycle.equbCycleId }}
             round={roundNo}
             price={cycle.snapshot.rules.roundSalePrice}
+            currency={cycle.snapshot.rules.currency || "ETB"}
           />
         )
       }
