@@ -717,6 +717,12 @@ export class EqubWorkspaceService {
       tx.equbCycleParticipation.count({ where: { tenantId: tenant, equbCycleId: cycleId, currentStatus: "ACTIVE" } }),
       equbPerRoundMaximumPositionsLocked(tx, tenant, cycleId),
     ]);
+    const configuredRounds = rules.memberCapacity ?? activePositions;
+    const normalizedRules: EqubContracts.EqubRules = { ...rules };
+    if (normalizedRules.memberCarryForwardOpenRoundNo === undefined && rules.memberCarryForwardLeadRounds !== undefined) {
+      normalizedRules.memberCarryForwardOpenRoundNo = Math.max(1, configuredRounds - rules.memberCarryForwardLeadRounds + 1);
+    }
+    delete normalizedRules.memberCarryForwardLeadRounds;
     const poolBounds = equbPlanPoolBounds(plan);
     const participantLimit = equbPlanParticipantLimit(plan);
     return {
@@ -730,7 +736,7 @@ export class EqubWorkspaceService {
       allowedFrequencies: equbAllowedCycleFrequencies(plan) ?? undefined,
       ...(plan ? { planLimits: { participantLimit, maximumPoolEtb: poolBounds.maximum, activePositions } } : {}),
       maxPositionsLocked,
-      snapshot: { versionNo: snapshot.versionNo, rules: { ...rules, selectionMethod: rules.selectionMethod ?? snapshot.selectionMethod } },
+      snapshot: { versionNo: snapshot.versionNo, rules: { ...normalizedRules, selectionMethod: rules.selectionMethod ?? snapshot.selectionMethod } },
     };
   }
   cycles(
@@ -1652,9 +1658,15 @@ export class EqubWorkspaceService {
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
-          // True from the second-last round on: the Participants page then shows the
-          // "continue to next cycle" checkboxes.
-          selectionWindowOpen: await this.continueSelectionOpen(tx, tenant, cycleId),
+          // Use the saved per-cycle setting to expose next-EQUB registration at the
+          // configured round (default: second-last). Round progress, not dates, opens it.
+          selectionWindowOpen: await this.continueSelectionOpen(
+            tx,
+            tenant,
+            cycleId,
+            cycle.snapshot.rules.memberCarryForwardOpenRoundNo,
+            cycle.snapshot.rules.memberCapacity,
+          ),
         };
       },
     );
@@ -2129,23 +2141,37 @@ export class EqubWorkspaceService {
       return { cycleParticipationId: updated.cycleParticipationId, participationNo: updated.participationNo, currentStatus: updated.currentStatus };
     });
   }
-  /**
-   * Whether the "continue to next cycle" selection is open — true from the due date of the
-   * second-last round onward (the last round when a cycle has only one or two rounds).
-   */
-  private async continueSelectionOpen(tx: TenantTransaction, tenant: string, cycleId: string): Promise<boolean> {
-    const rounds = await tx.$queryRaw<Array<{ dueSessionNo: number; dueDate: Date | null }>>`
-      SELECT DISTINCT due_session_no AS "dueSessionNo", due_date AS "dueDate"
-      FROM equb.contribution_schedule_item
-      WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
-        AND status NOT IN ('CANCELLED', 'VOID')
-      ORDER BY due_session_no`;
-    if (!rounds.length) return false;
-    const total = Math.max(...rounds.map((r) => r.dueSessionNo));
-    const target = Math.max(1, total - 1);
-    const targetRound = rounds.find((r) => r.dueSessionNo === target);
-    if (!targetRound?.dueDate) return false;
-    return new Date() >= new Date(targetRound.dueDate);
+  /** Whether next-EQUB registration is open from its configured round onward. */
+  private async continueSelectionOpen(
+    tx: TenantTransaction,
+    tenant: string,
+    cycleId: string,
+    configuredOpenRoundNo?: number,
+    configuredRoundCount?: number,
+  ): Promise<boolean> {
+    const [progress] = await tx.$queryRaw<Array<{ currentRound: number | null; activePositions: number }>>`
+      SELECT
+        max(s.due_session_no)::int AS "currentRound",
+        (SELECT count(*)::int FROM equb.cycle_participation cp
+          WHERE cp.tenant_id = ${tenant}::uuid AND cp.equb_cycle_id = ${cycleId}::uuid
+            AND cp.current_status = 'ACTIVE') AS "activePositions"
+      FROM equb.contribution_schedule_item s
+      WHERE s.tenant_id = ${tenant}::uuid AND s.equb_cycle_id = ${cycleId}::uuid
+        AND s.status NOT IN ('CANCELLED', 'VOID')
+    `;
+    const currentRound = progress?.currentRound ?? 0;
+    if (currentRound < 1) return false;
+    // The total comes from setup/positions, not the number of rounds opened so far.
+    // Otherwise a five-position EQUB at Round 2 would incorrectly treat Round 2 as
+    // the end and open a second-last-round setting early.
+    const total = configuredRoundCount ?? progress.activePositions;
+    if (total < 1) return false;
+    // The setting is the exact round number, counted from Round 1. Default to
+    // the second-last round when no setting exists.
+    const target = Number.isInteger(configuredOpenRoundNo) && Number(configuredOpenRoundNo) > 0
+      ? Math.min(Number(configuredOpenRoundNo), total)
+      : Math.max(1, total - 1);
+    return currentRound >= target;
   }
 
   /** Officer ticks/unticks a member to be carried into the next cycle. */
@@ -2156,8 +2182,14 @@ export class EqubWorkspaceService {
       if (typeof flag !== "boolean") throw new BadRequestException("Specify whether the member continues (true/false).");
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       if (cycle.lifecycleStatus !== "ACTIVE") throw new ConflictException("Members can be selected to continue only while the cycle is active.");
-      if (!(await this.continueSelectionOpen(tx, tenant, cycleId)))
-        throw new ConflictException("Member carry-over selection opens on the second-last round.");
+      if (!(await this.continueSelectionOpen(
+        tx,
+        tenant,
+        cycleId,
+        cycle.snapshot.rules.memberCarryForwardOpenRoundNo,
+        cycle.snapshot.rules.memberCapacity,
+      )))
+        throw new ConflictException("Next EQUB registration is not open yet.");
       const participant = await tx.equbCycleParticipation.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" },
         select: { cycleParticipationId: true },
@@ -5048,6 +5080,7 @@ export class EqubWorkspaceService {
       }
       const existing = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
         ? { ...(row.profileJson as Record<string, Prisma.InputJsonValue>) } : {} as Record<string, Prisma.InputJsonValue>;
+      delete existing.memberCarryForwardLeadRounds;
       for (const [key, value] of Object.entries(parsed.data)) {
         if (value === null || value === undefined) delete existing[key];
         else existing[key] = value as Prisma.InputJsonValue;
@@ -5074,6 +5107,9 @@ export class EqubWorkspaceService {
         else delete rules.frequencyIntervalDays;
         if (typeof p.memberCapacity === "number") rules.memberCapacity = p.memberCapacity;
         else if (p.memberCapacity === null) delete rules.memberCapacity;
+        if (typeof p.memberCarryForwardOpenRoundNo === "number") rules.memberCarryForwardOpenRoundNo = p.memberCarryForwardOpenRoundNo;
+        else if (p.memberCarryForwardOpenRoundNo === null) delete rules.memberCarryForwardOpenRoundNo;
+        delete rules.memberCarryForwardLeadRounds;
         if (typeof p.hospitalityContribution === "string") rules.hospitalityContribution = p.hospitalityContribution;
         if (typeof p.meetingDay === "string") rules.meetingDay = p.meetingDay;
         if (typeof p.meetingTime === "string") rules.meetingTime = p.meetingTime;

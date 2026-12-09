@@ -14,7 +14,9 @@ export interface EqubRules {
   /** Maximum participation-position capacity, not distinct Person count. */
   memberCapacity?: number;
   allowMultiplePositions?: boolean;
-  /** How many scheduled rounds before the end to open next-EQUB member selection. Defaults to 2 (second-last round). */
+  /** Exact round number when next-EQUB registration opens, counted from Round 1. */
+  memberCarryForwardOpenRoundNo?: number;
+  /** @deprecated Legacy setting: 1 = last round, 2 = second-last round. */
   memberCarryForwardLeadRounds?: number;
   /** Officer roles this EQUB uses; unselected roles are hidden from assignment and signatures. */
   officerRoles?: ("CHAIRPERSON" | "SECRETARY" | "COLLECTOR")[];
@@ -55,6 +57,8 @@ export interface EqubWorkspace {
     frequencyIntervalDays?: number;
     hospitalityContribution?: string;
     memberCapacity?: number;
+    memberCarryForwardOpenRoundNo?: number;
+    /** @deprecated Legacy setting kept to translate existing saved profiles. */
     memberCarryForwardLeadRounds?: number;
     officerRoles?: ("CHAIRPERSON" | "SECRETARY" | "COLLECTOR")[];
     venue?: string;
