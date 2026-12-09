@@ -15,7 +15,7 @@ import {
   Query,
   Req,
 } from "@nestjs/common";
-import { Prisma, prisma, withPlatformUserTransaction, withTenantTransaction } from "@biquedir/database";
+import { Prisma, prisma, setResolvedTenantContext, withPlatformUserTransaction, withTenantTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { EdirValidation, EqubValidation, PlatformValidation } from "@biquedir/validation";
 import { generateOrganizationCode } from "./workspace-code.js";
@@ -472,6 +472,9 @@ export class PlatformWorkspaceManagementController {
     if (!this.validUuid(tenantId) || !this.validUuid(workspaceId)) throw new BadRequestException("Invalid organization.");
     const deletedName = await this.organizationName(product, tenantId, workspaceId);
     const result = await withTenantTransaction(tenantId, async (tx) => {
+      // This is a platform-admin action operating on tenant-owned rows. Keep both
+      // scopes set so workspace RLS and platform audit attribution are satisfied.
+      await setResolvedTenantContext(tx, tenantId, actorUserId);
       await tx.$queryRaw`SELECT tenant_id FROM platform.tenant WHERE tenant_id=${tenantId}::uuid FOR UPDATE`;
       const tenant = await tx.platformTenant.findFirst({ where: { tenantId, tenantType: product }, select: { lifecycleStatus: true } });
       if (!tenant) throw new NotFoundException("Organization not found.");
