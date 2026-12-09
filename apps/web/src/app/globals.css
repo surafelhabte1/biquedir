@@ -2209,6 +2209,7 @@ a { color: var(--ui-primary); }
   margin-left: auto;
   gap: 16px;
 }
+.edir-contribution-toolbar-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .equb-financial-total {
   display: flex;
   flex-direction: column;
@@ -2789,6 +2790,7 @@ a { color: var(--ui-primary); }
 .edir-obligation-assigned-list { padding: 12px 18px 12px 40px; }
 .edir-obligation-assigned-tools { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(180px, 1fr); gap: 14px; max-width: 760px; margin: 0 12px 12px; }
 .edir-obligation-assigned-tools.has-penalty-action { grid-template-columns: minmax(240px, 2fr) minmax(180px, 1fr) auto; max-width: 980px; align-items: end; }
+.edir-obligation-assigned-tools.has-penalty-action > .ui-button { height: var(--ui-control-height); min-height: var(--ui-control-height); padding: 0 28px; align-self: end; }
 .edir-obligation-assigned-tools.has-contribution-actions { grid-template-columns: minmax(240px, 2fr) minmax(180px, 1fr) auto auto; max-width: 1240px; }
 .edir-obligation-assigned-tools.has-contribution-actions .edir-contribution-penalty-launch,
 .edir-obligation-assigned-tools.has-contribution-actions .edir-contribution-advance-launch { min-height: 40px; padding: 10px 20px; margin-bottom: 0; }
@@ -4084,8 +4086,14 @@ a { color: var(--ui-primary); }
 .available-plan-history p { margin: 0.35rem 0 0; color: var(--ui-muted); }
 .platform-subscription-request-evidence { display: grid; gap: 0.5rem; margin: 1rem 0; }
 .platform-subscription-request-history { margin: 0 0 1rem; padding: 0.85rem 1rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-surface-muted); }
-.platform-subscription-request-history h4 { margin: 0 0 0.55rem; font-size: 0.9rem; }
+.platform-subscription-request-history > summary { display: flex; align-items: center; gap: 0.65rem; cursor: pointer; list-style: none; }
+.platform-subscription-request-history > summary::-webkit-details-marker { display: none; }
+.platform-subscription-request-history > summary::after { content: "+"; margin-left: auto; color: var(--ui-muted); font-size: 1.1rem; }
+.platform-subscription-request-history[open] > summary::after { content: "−"; }
+.platform-subscription-request-history h4 { margin: 0; font-size: 0.9rem; }
+.platform-subscription-request-count { display: inline-grid; min-width: 1.5rem; height: 1.5rem; place-items: center; padding: 0 0.35rem; border-radius: 999px; background: var(--ui-selected); color: var(--ui-primary-hover); font-size: 0.75rem; font-weight: 650; }
 .platform-subscription-request-history ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.platform-subscription-request-history[open] ul { margin-top: 0.65rem; }
 .platform-subscription-request-history li { display: grid; gap: 0.25rem; padding: 0.6rem 0; border-top: 1px solid var(--ui-border); }
 .platform-subscription-request-history li > div { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 .platform-subscription-request-history li > small { color: var(--ui-muted); }

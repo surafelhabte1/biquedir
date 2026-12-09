@@ -51,6 +51,7 @@ export class EdirContributionService {
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const created = await this.materialize(tx, tenantId, workspace, actor, now);
       const currentDate = addisDayStart(now);
+      const subscription = await edirSubscriptionPeriod(tx, tenantId, workspace, now);
       let advancePayments: { membershipId: string; amount: string; paidAt: string; paymentMethod: string; status: string }[] = [];
       const activeSchedule = await tx.edirContributionSchedule.findFirst({
         where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: currentDate }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: currentDate } }] },
@@ -162,6 +163,7 @@ export class EdirContributionService {
         amountSettings: currentEdirFinancialAmountSettings(workspaceRow.profileJson),
         schedule: schedule && upcomingSchedule ? { version: upcomingSchedule.versionNo, ...schedule, effectiveFrom: dateText(upcomingSchedule.effectiveFrom)! } : null,
         nextContributionDate,
+        nextContributionBlockedBySubscription: !!subscription?.expiresAt && !subscription.expired && !!nextContributionDate && dateText(subscription.expiresAt)! < nextContributionDate,
         advancePayments,
         eligibleMembershipIds: nextContributionDate ? members.filter((member) => utcDayStart(member.joinDate) <= new Date(`${nextContributionDate}T00:00:00.000Z`)).map((member) => member.edirMembershipId) : [],
         members: members.map((member) => ({ membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: [member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" ") })),
@@ -576,6 +578,98 @@ export class EdirContributionService {
       });
       await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PENALTY_FEE_ASSIGNED", userIds: memberships.map((membership) => membership.userId), payload: { amount: fixedAmount.toString(), obligationType: parsed.data.type, reason: obligationReason, dueDate: parsed.data.dueDate }, now });
       return { createdCount: rows.length };
+    });
+  }
+
+  addOneOffMembers(headers: Headers, tenant: string, workspace: string, batchId: string, body: unknown) {
+    return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now) => {
+      const parsed = EdirValidation.OneOffObligationMembersAdd.safeParse({
+        ...(body && typeof body === "object" ? body as Record<string, unknown> : {}),
+        batchId,
+      });
+      if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Choose active members to add to this Penalty Fee.");
+      await assertEdirFeature(tx, tenantId, workspace, "penaltyAndRegularFeeTracking");
+      await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+      const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
+      if (workspaceRow.status !== "ACTIVE") throw new ConflictException("Only an active EDIR can assign a Penalty Fee.");
+
+      const batch = await tx.edirContributionObligation.findMany({
+        where: { tenantId, edirWorkspaceId: workspace, edirObligationBatchId: batchId },
+        orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+        select: {
+          edirMembershipId: true, edirRuleVersionId: true, obligationType: true,
+          reason: true, amount: true, currency: true, dueDate: true, createdAt: true,
+        },
+      });
+      const original = batch[0];
+      if (!original) throw new NotFoundException("This Penalty Fee assignment was not found.");
+      if (!["PENALTY", "ACCIDENT", "DONATION", "EVENT", "OTHER"].includes(original.obligationType)) {
+        throw new ConflictException("Members can only be added to a one-time fee assignment.");
+      }
+      if (addisDayStart(original.createdAt).getTime() !== addisDayStart(now).getTime()) {
+        throw new ConflictException("Members can only be added on the day this fee was created.");
+      }
+      if (batch.some((item) => item.obligationType !== original.obligationType
+        || item.edirRuleVersionId !== original.edirRuleVersionId
+        || item.reason !== original.reason
+        || item.currency !== original.currency
+        || !item.amount.equals(original.amount)
+        || item.dueDate.getTime() !== original.dueDate.getTime())) {
+        throw new ConflictException("This Penalty Fee assignment has inconsistent details. Refresh and try again.");
+      }
+      const alreadyAssigned = new Set(batch.map((item) => item.edirMembershipId));
+      if (parsed.data.membershipIds.some((membershipId) => alreadyAssigned.has(membershipId))) {
+        throw new ConflictException("One or more selected members are already included in this Penalty Fee.");
+      }
+      const memberships = await tx.edirMembership.findMany({
+        where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" },
+        select: { edirMembershipId: true, userId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } },
+      });
+      if (memberships.length !== parsed.data.membershipIds.length) throw new NotFoundException("One or more selected members are unavailable or inactive in this EDIR.");
+
+      const rows = memberships.map((membership) => ({ obligationId: randomUUID(), identityId: randomUUID(), membershipId: membership.edirMembershipId }));
+      for (let offset = 0; offset < rows.length; offset += 500) {
+        const chunk = rows.slice(offset, offset + 500);
+        await tx.financeObligationIdentity.createMany({ data: chunk.map((row) => ({
+          obligationIdentityId: row.identityId, tenantId, domain: "EDIR", obligationType: original.obligationType, status: "ACTIVE",
+        })) });
+        await tx.edirContributionObligation.createMany({ data: chunk.map((row) => ({
+          edirObligationId: row.obligationId, edirObligationBatchId: batchId, tenantId, edirWorkspaceId: workspace,
+          edirMembershipId: row.membershipId, edirRuleVersionId: original.edirRuleVersionId,
+          obligationIdentityId: row.identityId, obligationType: original.obligationType, reason: original.reason,
+          dueDate: original.dueDate, amount: original.amount, currency: original.currency, status: "OPEN",
+        })) });
+        if (original.obligationType === "PENALTY") await tx.edirPenalty.createMany({ data: chunk.map((row) => ({
+          tenantId, edirMembershipId: row.membershipId, edirObligationId: row.obligationId,
+          edirRuleVersionId: original.edirRuleVersionId, amount: original.amount,
+          currency: original.currency, reason: original.reason, status: "OPEN",
+        })) });
+      }
+
+      const addedMembers = memberships.map((member) => ({
+        memberNumber: member.memberNumber,
+        memberName: [member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" "),
+      }));
+      await audit(tx, tenantId, actor, "EDIR_OBLIGATION_BATCH", batchId, "EDIR_ONE_TIME_OBLIGATION_MEMBERS_ADDED", {
+        before: { memberCount: batch.length },
+        after: {
+          memberCount: batch.length + addedMembers.length,
+          addedCount: addedMembers.length,
+          addedMembers,
+          obligationType: original.obligationType,
+          reason: original.reason,
+          amount: original.amount.toString(),
+          currency: original.currency,
+          dueDate: dateText(original.dueDate),
+        },
+      });
+      await createInAppNotifications(tx, {
+        tenantId, workspaceId: workspace, eventType: "EDIR_PENALTY_FEE_ASSIGNED",
+        userIds: memberships.map((membership) => membership.userId),
+        payload: { amount: original.amount.toString(), obligationType: original.obligationType, reason: original.reason, dueDate: dateText(original.dueDate) },
+        now,
+      });
+      return { createdCount: rows.length, totalMemberCount: batch.length + rows.length };
     });
   }
 

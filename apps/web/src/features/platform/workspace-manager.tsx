@@ -653,10 +653,10 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           <fieldset disabled={busy} className="platform-create-form">
             <WorkspaceSetupFields product={product} idPrefix="platform-workspace" errors={createErrors} disabled={busy} />
             {product === "EQUB" && <Field id="platform-create-billing-mode" label={t("Payment option")} required><Select id="platform-create-billing-mode" value={createBillingMode} onChange={(event) => setCreateBillingMode(event.target.value as "PER_CYCLE" | "PER_ROUND")}><option value="PER_CYCLE">{t("One payment per cycle")}</option><option value="PER_ROUND">{t("Equal payments per round")}</option></Select></Field>}
-            <Field id="platform-create-subscription-plan" label={t("Subscription plan Â· {billing}", { billing: product === "EDIR" ? t("monthly or yearly") : t("per cycle") })} required>
+            <Field id="platform-create-subscription-plan" label={t("Subscription plan · {billing}", { billing: product === "EDIR" ? t("monthly or yearly") : t("per cycle") })} required>
               <Select id="platform-create-subscription-plan" value={createPlanId} onChange={(event) => setCreatePlanId(event.target.value)} disabled={plansLoading || plans.length === 0} required>
                 <option value="">{t("Choose a plan")}</option>
-                {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} Â· {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} Â· ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
+                {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
               </Select>
             </Field>
             {plansError ? <p className="ui-form-error" role="alert">{t("Plans could not be loaded.")} {t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active {product} plans are available. Create or activate a plan before creating this organization.", { product })}</p> : <p className="ui-muted">{product === "EQUB" ? t("The per-cycle plan will be assigned to Cycle 1. Each later cycle can receive its own plan.") : t("The selected monthly or yearly plan will be assigned to this EDIR workspace.")}</p>}
@@ -678,11 +678,11 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           <div><dt>{t("{product} name", { product })}</dt><dd>{selectedWorkspace.name}</dd></div>
           <div><dt>{t("Code")}</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? t("Assigned on approval") : "-")}</dd></div>
           <div><dt>{t("{role} phone", { role: t(contactRole) })}</dt><dd>{selectedWorkspace.administratorPhone ?? t("Not provided")}</dd></div>
-          <div><dt>{t("Status")}</dt><dd><StatusBadge status={selectedWorkspace.status} />{selectedWorkspace.suspensionReason === "SUBSCRIPTION_LAPSED" && <small> {t("Subscription not renewed Â· renewing reactivates it")}</small>}</dd></div>
+          <div><dt>{t("Status")}</dt><dd><StatusBadge status={selectedWorkspace.status} />{selectedWorkspace.suspensionReason === "SUBSCRIPTION_LAPSED" && <small> {t("Subscription not renewed · renewing reactivates it")}</small>}</dd></div>
           <div><dt>{selectedWorkspace.registrationRequest ? t("Submitted") : t("Created")}</dt><dd>{formatDate(selectedWorkspace.createdAt)}</dd></div>
           <div className="platform-workspace-detail-description"><dt>{t("Description")}</dt><dd>{selectedWorkspace.description || t("No description provided.")}</dd></div>
-          {!selectedWorkspace.registrationRequest && product === "EDIR" && <div><dt>{t("Subscription plan")}</dt><dd>{selectedWorkspace.subscriptionPlan ? `${selectedWorkspace.subscriptionPlan.tierName ?? selectedWorkspace.subscriptionPlan.name} Â· ${t(selectedWorkspace.subscriptionPlan.billingInterval.toLowerCase())} Â· ETB ${Number(selectedWorkspace.subscriptionPlan.priceEtb).toLocaleString()}` : t("No plan assigned")}</dd></div>}
-          {!selectedWorkspace.registrationRequest && product === "EDIR" && selectedWorkspace.subscriptionPlan?.expiresAt && <div><dt>{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? t("Plan expired") : t("Plan period ends")}</dt><dd>{formatDate(selectedWorkspace.subscriptionPlan.expiresAt)}{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? ` Â· ${t("read-only until renewed")}` : ""}</dd></div>}
+          {!selectedWorkspace.registrationRequest && product === "EDIR" && <div><dt>{t("Subscription plan")}</dt><dd>{selectedWorkspace.subscriptionPlan ? `${selectedWorkspace.subscriptionPlan.tierName ?? selectedWorkspace.subscriptionPlan.name} · ${t(selectedWorkspace.subscriptionPlan.billingInterval.toLowerCase())} · ETB ${Number(selectedWorkspace.subscriptionPlan.priceEtb).toLocaleString()}` : t("No plan assigned")}</dd></div>}
+          {!selectedWorkspace.registrationRequest && product === "EDIR" && selectedWorkspace.subscriptionPlan?.expiresAt && <div><dt>{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? t("Plan expired") : t("Plan period ends")}</dt><dd>{formatDate(selectedWorkspace.subscriptionPlan.expiresAt)}{new Date(selectedWorkspace.subscriptionPlan.expiresAt) <= new Date() ? ` · ${t("read-only until renewed")}` : ""}</dd></div>}
         </dl>
         {selectedSubscriptionRequest && <section className="platform-registration-plan-assignment platform-subscription-request-details" aria-label={t("Subscription plan request")}>
           <h3>{t(selectedSubscriptionRequest.requestType === "CAPACITY_ADDON" ? "Capacity add-on request" : "Subscription plan request")}</h3>
@@ -694,7 +694,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
               selectedSubscriptionRequest.memberCapacityAdded > 0 ? t("Members +{count}", { count: selectedSubscriptionRequest.memberCapacityAdded }) : null,
               selectedSubscriptionRequest.participantCapacityAdded > 0 ? t("Participants +{count}", { count: selectedSubscriptionRequest.participantCapacityAdded }) : null,
               selectedSubscriptionRequest.smsCapacityAdded > 0 ? t("SMS +{count}", { count: selectedSubscriptionRequest.smsCapacityAdded }) : null,
-            ].filter((value): value is string => value !== null).join(" Â· ") || "-"}</dd></div>}
+            ].filter((value): value is string => value !== null).join(" · ") || "-"}</dd></div>}
             <div><dt>{t("Payment amount")}</dt><dd>ETB {Number(selectedSubscriptionRequest.amountEtb).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>
             <div><dt>{t("Payment method")}</dt><dd>{t(selectedSubscriptionRequest.paymentMethod.replaceAll("_", " "))}</dd></div>
             <div><dt>{t("Payment date")}</dt><dd>{formatDate(selectedSubscriptionRequest.paymentDate)}</dd></div>
@@ -714,7 +714,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
           <Field id="platform-workspace-subscription-plan" label={t("Assign or change EDIR plan")} required>
             <Select id="platform-workspace-subscription-plan" value={workspacePlanId} onChange={(event) => setWorkspacePlanId(event.target.value)} disabled={busy || plansLoading || plans.length === 0} required>
               <option value="">{t("Choose monthly or yearly plan")}</option>
-              {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} Â· {t(plan.billingInterval.toLowerCase())} Â· ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
+              {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
             </Select>
           </Field>
           {plansError ? <p className="ui-form-error" role="alert">{t("Plans could not be loaded.")} {t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active EDIR plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active monthly or yearly EDIR plans are available.")}</p> : null}
@@ -722,10 +722,10 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         </section>}
         {selectedWorkspace.registrationRequest && <section className="platform-registration-plan-assignment">
           {product === "EQUB" && <Field id="platform-registration-billing-mode" label={t("Payment option")} required><Select id="platform-registration-billing-mode" value={approvalBillingMode} onChange={(event) => setApprovalBillingMode(event.target.value as "PER_CYCLE" | "PER_ROUND")}><option value="PER_CYCLE">{t("One payment per cycle")}</option><option value="PER_ROUND">{t("Equal payments per round")}</option></Select></Field>}
-          <Field id="platform-registration-plan" label={t("Subscription plan Â· {billing}", { billing: product === "EDIR" ? t("monthly or yearly") : t("per cycle") })} required>
+          <Field id="platform-registration-plan" label={t("Subscription plan · {billing}", { billing: product === "EDIR" ? t("monthly or yearly") : t("per cycle") })} required>
             <Select id="platform-registration-plan" value={approvalPlanId} onChange={(event) => setApprovalPlanId(event.target.value)} disabled={busy || plansLoading || plans.length === 0} required>
               <option value="">{t("Choose a plan")}</option>
-              {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} Â· {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} Â· ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
+              {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
             </Select>
           </Field>
           {plansError ? <p className="ui-form-error" role="alert">{t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active {product} plans are available. Create or activate a plan before approving this request.", { product })}</p> : <p className="ui-muted">{product === "EQUB" ? t("This plan will be assigned to Cycle 1. Assign another per-cycle plan when approving each later cycle.") : t("This plan will be assigned to the EDIR workspace.")}</p>}
