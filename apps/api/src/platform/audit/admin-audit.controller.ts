@@ -15,6 +15,12 @@ export class AdminAuditController {
           { domain: "PLATFORM" },
           { contextJson: { path: ["source"], string_contains: "platform-admin" } },
           { contextJson: { path: ["performedByRole"], string_contains: "Platform" } },
+          // Subscription decisions are stored against the tenant's product domain
+          // so they also appear in that organization's audit log. Include those
+          // review actions here as well because they were performed by platform
+          // administrators and otherwise disappear from the platform audit view.
+          { resourceType: "SUBSCRIPTION_PLAN_REQUEST", action: { endsWith: "_APPROVED" } },
+          { resourceType: "SUBSCRIPTION_PLAN_REQUEST", action: { endsWith: "_REJECTED" } },
         ],
       },
       orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],

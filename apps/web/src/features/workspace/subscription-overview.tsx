@@ -163,8 +163,8 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                     </div>
                   </div>
                 </header>
-                {!!item.requestHistory?.length && <section className="platform-subscription-request-history" aria-label={t("Subscription request status")}>
-                  <h4>{t("Subscription request status")}</h4>
+                {!!item.requestHistory?.length && <details className="platform-subscription-request-history">
+                  <summary><h4>{t("Subscription request status")}</h4><span className="platform-subscription-request-count">{item.requestHistory.length.toLocaleString()}</span></summary>
                   <ul>
                     {item.requestHistory.map((request) => <li key={request.requestId}>
                       <div>
@@ -181,7 +181,7 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                       {request.reviewNote && <small>{t("Review note")}: {request.reviewNote}</small>}
                     </li>)}
                   </ul>
-                </section>}
+                </details>}
                 {item.plan ? <>
                   <div className="platform-subscription-plan-heading">
                     <div>

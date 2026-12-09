@@ -192,7 +192,7 @@ export function AvailableSubscriptionPlans({ tenantId, product, workspaceId, cyc
       </>}
     </SectionCard>
     {!!data?.requestHistory.length && <SectionCard title={t("Previous plan requests")}>
-      <div className="available-plan-history">{data.requestHistory.map((request) => <article key={request.requestId}><div><StatusBadge status={request.status} /><strong>{etb(request.amountEtb)}</strong></div><p>{t("Submitted {date}", { date: new Date(request.submittedAt).toLocaleString(t.locale === "am" ? "am-ET" : "en-ET") })}{request.reviewNote ? ` Â· ${request.reviewNote}` : ""}</p></article>)}</div>
+      <div className="available-plan-history">{data.requestHistory.map((request) => <article key={request.requestId}><div><StatusBadge status={request.status} /><strong>{etb(request.amountEtb)}</strong></div><p>{t("Submitted {date}", { date: new Date(request.submittedAt).toLocaleString(t.locale === "am" ? "am-ET" : "en-ET") })}{request.reviewNote ? ` · ${request.reviewNote}` : ""}</p></article>)}</div>
     </SectionCard>}
     {selected && <Dialog title={t("Apply for {plan}", { plan: selected.tierName ?? selected.name })} description={t("Submit payment details for platform review. The plan is assigned after approval.")} busy={busy} onClose={() => { if (!busy) { setSelected(null); setError(""); } }}>
       <form className="ui-form" onSubmit={submit}>

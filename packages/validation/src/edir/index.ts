@@ -79,6 +79,10 @@ export const OneOffObligationCreate = z.strictObject({
   currency: z.literal("ETB").default("ETB"),
   dueDate: z.iso.date(),
 });
+export const OneOffObligationMembersAdd = z.strictObject({
+  batchId: z.uuid(),
+  membershipIds: z.array(z.uuid()).min(1).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
+});
 /** Cash is handed over in person; the two transfers cover every remote channel. */
 export const ContributionPaymentMethods = PaymentMethodValues;
 export const ContributionPaymentCreate = z.strictObject({

@@ -189,18 +189,54 @@ export class EqubWorkspaceService {
         select: { roleRef: { select: { roleCode: true } } },
       });
       if (!roles.some(({ roleRef }) => roleRef.roleCode !== "EQUB_MEMBER")) throw new ForbiddenException();
+      const cycleIds = (await tx.equbCycle.findMany({
+        where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+        select: { equbCycleId: true },
+      })).map(({ equbCycleId }) => equbCycleId);
+      const [subscriptionRequestIds, subscriptionIds] = cycleIds.length ? await Promise.all([
+        tx.platformSubscriptionPlanRequest.findMany({
+          where: { tenantId: tenant, productCode: "EQUB", equbCycleId: { in: cycleIds } },
+          select: { requestId: true },
+        }).then((rows) => rows.map(({ requestId }) => requestId)),
+        tx.platformSubscription.findMany({
+          where: { tenantId: tenant, productCode: "EQUB", equbCycleId: { in: cycleIds } },
+          select: { subscriptionId: true },
+        }).then((rows) => rows.map(({ subscriptionId }) => subscriptionId)),
+      ]) : [[], []];
+      const installmentIds = subscriptionIds.length ? (await tx.platformSubscriptionInstallment.findMany({
+        where: { tenantId: tenant, subscriptionId: { in: subscriptionIds } },
+        select: { installmentId: true },
+      })).map(({ installmentId }) => installmentId) : [];
+      const scopedPlatformEvents = [
+        ...cycleIds.map((cycleId) => ({
+          domain: "PLATFORM" as const,
+          resourceType: "SUBSCRIPTION_ASSIGNMENT",
+          contextJson: { path: ["scopeId"], equals: cycleId },
+        })),
+        ...(subscriptionIds.length ? [{ domain: "PLATFORM" as const, resourceType: "SUBSCRIPTION_ASSIGNMENT", resourceId: { in: subscriptionIds } }] : []),
+        ...(installmentIds.length ? [{ domain: "PLATFORM" as const, resourceType: "SUBSCRIPTION_INSTALLMENT", resourceId: { in: installmentIds } }] : []),
+        ...(subscriptionRequestIds.length ? [{ resourceType: "SUBSCRIPTION_PLAN_REQUEST", resourceId: { in: subscriptionRequestIds } }] : []),
+      ];
       const [events, workspaceRow] = await Promise.all([
         tx.auditAuditEvent.findMany({
-          where: { tenantId: tenant, domain: "EQUB", contextJson: { path: ["workspaceId"], equals: workspaceId } },
+          where: {
+            tenantId: tenant,
+            OR: [
+              { domain: "EQUB", contextJson: { path: ["workspaceId"], equals: workspaceId } },
+              ...scopedPlatformEvents,
+            ],
+          },
           orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
           take: 500,
           select: {
             auditEventId: true,
+            actorUserId: true,
             action: true,
             resourceType: true,
             resourceId: true,
             occurredAt: true,
             contextJson: true,
+            domain: true,
             actorUserRef: { select: { authUser: { select: { email: true, name: true } }, givenName: true, fatherName: true, loginIdentifier: true } },
             tenantRef: { select: { name: true } },
           },
@@ -227,7 +263,9 @@ export class EqubWorkspaceService {
           resourceId: event.resourceId,
           occurredAt: event.occurredAt.toISOString(),
           performedByName: actorName,
-          performedByRole: typeof details.performedByRole === "string" ? details.performedByRole : "EQUB administrator",
+          performedByRole: typeof details.performedByRole === "string"
+            ? details.performedByRole
+            : event.domain === "PLATFORM" ? event.actorUserId ? "Platform Administrator" : "System" : "EQUB administrator",
           performedByEmail: actorEmail,
           scope: typeof details.scope === "string" ? details.scope : defaultScope,
           ipAddress: typeof details.ipAddress === "string" ? details.ipAddress : typeof details.ip === "string" ? details.ip : null,
