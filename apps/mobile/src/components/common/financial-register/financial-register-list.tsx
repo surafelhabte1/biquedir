@@ -235,17 +235,19 @@ export function FinancialRegisterList({
         searchPlaceholder={`Search ${title.toLocaleLowerCase()}`}
         searchAccessibilityLabel={`Search ${title.toLocaleLowerCase()}`}
         searchPromptTitle={`Search ${title.toLocaleLowerCase()}`}
-        searchPromptDescription={translateKey(
-          en.ledger.searchByCategoryDescriptionDateOrReference,
+        searchPromptDescription={i18n.t(
+          translateKey(en.ledger.searchByCategoryDescriptionDateOrReference),
         )}
-        filterLabel={translateKey(en.common.category)}
-        filterSheetTitle={translateKey(en.ledger.filterEntriesByCategory)}
+        filterLabel={i18n.t(translateKey(en.common.category))}
+        filterSheetTitle={i18n.t(
+          translateKey(en.ledger.filterEntriesByCategory),
+        )}
         filterOptions={categories}
         allFilterValue="ALL"
-        allFilterLabel={translateKey(en.ledger.allCategories)}
-        emptyTitle={`${translateKey(en.common.no)} ${title.toLocaleLowerCase()} ${translateKey(en.common.recorded)}`}
-        emptyMessage={translateKey(en.ledger.newEntriesWillAppearHere)}
-        noResultsMessage={`${translateKey(en.common.no)} ${title.toLocaleLowerCase()} ${translateKey(en.common.matchTheseFilters)}.`}
+        allFilterLabel={i18n.t(translateKey(en.ledger.allCategories))}
+        emptyTitle={`${i18n.t(translateKey(en.common.no))} ${title.toLocaleLowerCase()} ${i18n.t(translateKey(en.common.recorded))}`}
+        emptyMessage={i18n.t(translateKey(en.ledger.newEntriesWillAppearHere))}
+        noResultsMessage={`${i18n.t(translateKey(en.common.no))} ${title.toLocaleLowerCase()} ${i18n.t(translateKey(en.common.matchTheseFilters))}.`}
         loading={loading}
         error={error}
         onRetry={onRetry}
