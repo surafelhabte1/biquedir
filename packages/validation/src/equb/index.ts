@@ -15,6 +15,8 @@ export const ProfileSchema = z.strictObject({
   frequencyIntervalDays: count.optional(),
   hospitalityContribution: amount.optional(),
   memberCapacity: count.optional(),
+  memberCarryForwardOpenRoundNo: count.optional(),
+  /** Legacy saved value; converted to an exact round number by the API/UI. */
   memberCarryForwardLeadRounds: z.number().int().min(1).max(100000).optional(),
   officerRoles: z.array(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR"])).min(1).refine((v) => new Set(v).size === v.length).optional(),
   venue: text(300).optional(),
@@ -61,6 +63,8 @@ export const UpdateWorkspaceProfileSchema = z.strictObject({
   frequencyIntervalDays: count.optional().nullable(),
   hospitalityContribution: amount.optional().nullable(),
   memberCapacity: count.optional().nullable(),
+  memberCarryForwardOpenRoundNo: count.optional().nullable(),
+  /** Accepted temporarily for clients that still submit the older field. */
   memberCarryForwardLeadRounds: z.number().int().min(1).max(100000).optional().nullable(),
   officerRoles: z.array(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR"])).min(1).refine((v) => new Set(v).size === v.length).optional().nullable(),
   meetingDay: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]).optional().nullable(),
@@ -77,8 +81,10 @@ export const RulesSchema = z.strictObject({
   frequencyCode: text(80), frequencyIntervalDays: count.optional(),
   expectedTurnCount: count.optional(), durationPeriods: count.optional(), memberCapacity: count.optional(),
   allowMultiplePositions: z.boolean().default(true),
-  /** Open next-cycle member selection this many scheduled rounds before the end. */
-  memberCarryForwardLeadRounds: z.number().int().min(1).max(100000).default(2),
+  /** Exact round number at which next-cycle member selection opens. */
+  memberCarryForwardOpenRoundNo: count.optional(),
+  /** Legacy snapshots store this as an ordinal from the end; normalized by the API. */
+  memberCarryForwardLeadRounds: count.optional(),
   // Which officer roles this EQUB has. Mandatory: at least one must be selected. Unselected roles
   // are hidden from officer assignment and payout signatures. Defaults to all three so existing
   // cycle snapshots (saved before this field existed) still parse.

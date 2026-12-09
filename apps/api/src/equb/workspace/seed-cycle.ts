@@ -14,13 +14,23 @@ export async function seedWorkspaceFirstCycle(tx: Tx, tenantId: string, workspac
   const p = (profileJson && typeof profileJson === "object" ? profileJson : {}) as Record<string, unknown>;
   const freq = typeof p.frequencyCode === "string" ? p.frequencyCode : undefined;
   const intervalDays = typeof p.frequencyIntervalDays === "number" ? p.frequencyIntervalDays : undefined;
+  const legacyRegistrationRound = typeof p.memberCarryForwardLeadRounds === "number"
+    ? p.memberCarryForwardLeadRounds
+    : undefined;
+  const registrationRoundSetting = typeof p.memberCarryForwardOpenRoundNo === "number"
+    ? { memberCarryForwardOpenRoundNo: p.memberCarryForwardOpenRoundNo }
+    : legacyRegistrationRound !== undefined && typeof p.memberCapacity === "number"
+      ? { memberCarryForwardOpenRoundNo: Math.max(1, p.memberCapacity - legacyRegistrationRound + 1) }
+      : legacyRegistrationRound !== undefined
+        ? { memberCarryForwardLeadRounds: legacyRegistrationRound }
+        : {};
   const rules = EqubValidation.RulesSchema.parse({
     contributionAmount: typeof p.contributionAmount === "string" ? p.contributionAmount : "1",
     currency: "ETB",
     frequencyCode: defaultFrequencyCode ?? freq ?? "MONTHLY",
     ...(freq === "CUSTOM" && intervalDays ? { frequencyIntervalDays: intervalDays } : {}),
     ...(typeof p.memberCapacity === "number" ? { memberCapacity: p.memberCapacity } : {}),
-    memberCarryForwardLeadRounds: typeof p.memberCarryForwardLeadRounds === "number" ? p.memberCarryForwardLeadRounds : 2,
+    ...registrationRoundSetting,
     ...(typeof p.hospitalityContribution === "string" ? { hospitalityContribution: p.hospitalityContribution } : {}),
     ...(typeof p.meetingDay === "string" ? { meetingDay: p.meetingDay } : {}),
     ...(typeof p.meetingTime === "string" ? { meetingTime: p.meetingTime } : {}),
