@@ -11,7 +11,7 @@ import { getEqubRoundMemberStatus } from "../../../../../../packages/contracts/s
 import { apiRequest } from "@/src/services/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import { useState } from "react";
+import { Key, useState } from "react";
 import { ChevronRight } from "lucide-react-native";
 import { Modal, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -59,7 +59,9 @@ function PenaltyDetailsSheet({
   const [previewingPaymentId, setPreviewingPaymentId] = useState<string | null>(
     null,
   );
-  const payments = penalty.payments ?? [];
+  const payments =
+    (penalty as EqubSavingPenalty & { payments?: EqubSavingPayment[] })
+      .payments ?? [];
   const penaltyCurrency = penalty.currency || currency;
   async function openAttachment(fileId: string, paymentId: string) {
     setPreviewingPaymentId(paymentId);
@@ -70,67 +72,71 @@ function PenaltyDetailsSheet({
     }
   }
 
-  const paymentDetails = payments.map((payment, index) => {
-    const evidenceFileId = payment.evidenceFileId;
-    const isPreviewing = previewingPaymentId === payment.paymentId;
+  const paymentDetails = payments.map(
+    (payment: EqubSavingPayment, index: number) => {
+      const evidenceFileId = payment.evidenceFileId;
+      const isPreviewing = previewingPaymentId === payment.paymentId;
 
-    return (
-      <View
-        key={payment.paymentId}
-        style={[
-          componentStyles.penaltyPayment,
-          { borderTopColor: colors.outlineVariant },
-        ]}
-      >
-        <Text
-          disableTranslation
-          style={[styles.body, { color: colors.onSurface }]}
+      return (
+        <View
+          key={payment.paymentId}
+          style={[
+            componentStyles.penaltyPayment,
+            { borderTopColor: colors.outlineVariant },
+          ]}
         >
-          {i18n.t(translateKey(en.equb.paymentValue), { value0: index + 1 })}
-        </Text>
-        <InfoRow
-          label={translateKey(en.common.amount, "common.amount")}
-          value={formatMoney(
-            payment.amount,
-            payment.currency || penaltyCurrency,
-          )}
-        />
-        <InfoRow
-          label={translateKey(en.edir.contributions.paymentStatus)}
-          value={formatStatus(payment.status)}
-        />
-        <InfoRow
-          label={translateKey(en.equb.collection.paymentDate)}
-          value={payment.paidAt.slice(0, 10)}
-        />
-        <InfoRow
-          label={translateKey(en.edir.contributions.paymentMethod)}
-          value={paymentMethodLabel(payment.paymentMethod)}
-        />
-        {payment.externalReference ? (
+          <Text
+            disableTranslation
+            style={[styles.body, { color: colors.onSurface }]}
+          >
+            {i18n.t(translateKey(en.equb.paymentValue), { value0: index + 1 })}
+          </Text>
           <InfoRow
-            label={translateKey(en.edir.financialregister.transactionReference)}
-            value={payment.externalReference}
+            label={translateKey(en.common.amount, "common.amount")}
+            value={formatMoney(
+              payment.amount,
+              payment.currency || penaltyCurrency,
+            )}
           />
-        ) : null}
-        {evidenceFileId ? (
-          <Button
-            title={isPreviewing ? "Opening attachment..." : "Open Attachment"}
-            onPress={() =>
-              void openAttachment(evidenceFileId, payment.paymentId)
-            }
-            loading={isPreviewing}
-            disabled={previewingPaymentId !== null}
-            mode={buttonMode.OUTLINE}
-            tranparent
-            textColor={colors.primary}
-            style={{ marginBottom: 0 }}
-            contentStyle={{ height: 42 }}
+          <InfoRow
+            label={translateKey(en.edir.contributions.paymentStatus)}
+            value={formatStatus(payment.status)}
           />
-        ) : null}
-      </View>
-    );
-  });
+          <InfoRow
+            label={translateKey(en.equb.collection.paymentDate)}
+            value={payment.paidAt.slice(0, 10)}
+          />
+          <InfoRow
+            label={translateKey(en.edir.contributions.paymentMethod)}
+            value={paymentMethodLabel(payment.paymentMethod)}
+          />
+          {payment.externalReference ? (
+            <InfoRow
+              label={translateKey(
+                en.edir.financialregister.transactionReference,
+              )}
+              value={payment.externalReference}
+            />
+          ) : null}
+          {evidenceFileId ? (
+            <Button
+              title={isPreviewing ? "Opening attachment..." : "Open Attachment"}
+              onPress={() =>
+                void openAttachment(evidenceFileId, payment.paymentId)
+              }
+              loading={isPreviewing}
+              disabled={previewingPaymentId !== null}
+              mode={buttonMode.OUTLINE}
+              tranparent
+              textColor={colors.primary}
+              style={{ marginBottom: 0 }}
+              contentStyle={{ height: 42 }}
+            />
+          ) : null}
+        </View>
+      );
+    },
+  );
 
   return (
     <View style={{ gap: 14, paddingVertical: 8 }}>
@@ -718,11 +724,13 @@ export function CollectionMemberDetails({
               buttons={[
                 {
                   value: "collection",
-                  label: translateKey(en.equb.collection.collectionPayment),
+                  label: i18n.t(
+                    translateKey(en.equb.collection.collectionPayment),
+                  ),
                 },
                 {
                   value: "penalty",
-                  label: translateKey(en.equb.collection.penalty),
+                  label: i18n.t(translateKey(en.equb.collection.penalty)),
                 },
               ]}
               value={activeTab}

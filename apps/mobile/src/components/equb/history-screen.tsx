@@ -304,8 +304,8 @@ function EqubHistoryScreen({
       >
         <Search size={18} color={colors.onSurfaceVariant} />
         <TextInput
-          accessibilityLabel={translateKey(en.equb.historyscreentsx.findByDate)}
-          placeholder={translateKey(en.equb.historyscreentsx.findByDate)}
+          accessibilityLabel={i18n.t(translateKey(en.equb.historyscreentsx.findByDate))}
+          placeholder={i18n.t(translateKey(en.equb.historyscreentsx.findByDate))}
           placeholderTextColor={colors.onSurfaceVariant}
           value={search}
           onChangeText={setSearch}

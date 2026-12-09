@@ -330,10 +330,25 @@ export class EqubWorkspaceService {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
-      )
-        throw new ConflictException(
-          "The position or configuration version already exists.",
-        );
+      ) {
+        const target = error.meta?.target;
+        const fields = (Array.isArray(target) ? target : [target])
+          .filter((field): field is string => typeof field === "string")
+          .join(" ")
+          .toLowerCase();
+        const message = fields.includes("phone")
+          ? "This phone number is already assigned to another person."
+          : fields.includes("identity")
+            ? "This identity is already assigned to another person."
+            : fields.includes("email")
+              ? "This email address is already assigned to another person."
+              : fields.includes("position") || fields.includes("participationno")
+                ? "This position is already assigned to another member."
+                : fields.includes("version")
+                  ? "This configuration version already exists."
+                  : "A record with the same unique value already exists.";
+        throw new ConflictException(message);
+      }
       throw error;
     }
   }
@@ -2035,13 +2050,26 @@ export class EqubWorkspaceService {
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
       await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
       const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
-      if (cycle.lifecycleStatus !== "READY") throw new ConflictException("Positions can only be changed before the cycle is activated.");
+      if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
+        throw new ConflictException("Positions can only be changed while the cycle is being set up or active.");
       const participant = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
       if (!participant) throw new NotFoundException();
-      const hasFinancialRecords = await tx.equbContributionScheduleItem.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0
-        || await tx.equbPayoutAuthorization.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0
+      // Schedule items are created when rounds open, before a position receives
+      // one. Payout selections are the authoritative marker that a position has
+      // already been awarded a round.
+      const positionHasReceivedRound = await tx.equbPayout.count({
+        where: {
+          tenantId: tenant,
+          equbCycleId: cycleId,
+          winnerPosition: { in: [participant.participationNo, value.participationNo] },
+          status: { not: "NO_WINNER" },
+        },
+      }) > 0;
+      if (positionHasReceivedRound)
+        throw new ConflictException("A position that has already received a round cannot be reassigned.");
+      const hasFinancialRecords = await tx.equbPayoutAuthorization.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0
         || await tx.equbTurnAssignment.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId } }) > 0;
-      if (hasFinancialRecords) throw new ConflictException("A position with financial records cannot be reassigned.");
+      if (hasFinancialRecords) throw new ConflictException("A position with an assigned round cannot be reassigned.");
       // A position already held is exchanged rather than refused, so officers can
       // reorder members without first emptying a slot.
       const occupant = await tx.equbCycleParticipation.findFirst({
@@ -2055,11 +2083,10 @@ export class EqubWorkspaceService {
         ? occupant.cycleParticipationId
         : undefined;
       if (swapWith) {
-        const occupantHasRecords = await tx.equbContributionScheduleItem.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: swapWith } }) > 0
-          || await tx.equbPayoutAuthorization.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: swapWith } }) > 0
+        const occupantHasRecords = await tx.equbPayoutAuthorization.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: swapWith } }) > 0
           || await tx.equbTurnAssignment.count({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: swapWith } }) > 0;
         if (occupantHasRecords)
-          throw new ConflictException(`Position ${value.participationNo} is held by a member with financial records, so the two cannot be swapped.`);
+          throw new ConflictException(`Position ${value.participationNo} has an assigned round and cannot be swapped.`);
         // Park the occupant above every position in use so neither move collides
         // with the uniqueness of a position number inside the cycle.
         const highest = await tx.equbCycleParticipation.aggregate({
@@ -2086,7 +2113,7 @@ export class EqubWorkspaceService {
           },
         });
       }
-      await tx.equbParticipationHistory.create({ data: { tenantId: tenant, cycleParticipationId: participationId, status: updated.currentStatus, positionNo: updated.participationNo, effectiveAt: new Date(), changedByUserId: actor, reason: swapWith ? `Position swapped with position ${vacated}` : "Participation position updated before activation" } });
+      await tx.equbParticipationHistory.create({ data: { tenantId: tenant, cycleParticipationId: participationId, status: updated.currentStatus, positionNo: updated.participationNo, effectiveAt: new Date(), changedByUserId: actor, reason: swapWith ? `Position swapped with position ${vacated}` : "Participation position updated" } });
       await this.audit(tx, tenant, actor, "EQUB_PARTICIPATION", participationId, "EQUB_PARTICIPATION_POSITION_UPDATED", { cycleId, participationNo: updated.participationNo, swappedWith: swapWith ?? null });
       return { cycleParticipationId: updated.cycleParticipationId, participationNo: updated.participationNo, currentStatus: updated.currentStatus };
     });
@@ -2542,23 +2569,35 @@ export class EqubWorkspaceService {
       const fatherName = nameParts[1] || "";
       const grandfatherName = nameParts.slice(2).join(" ") || null;
 
-      await tx.platformUserAccount.update({
-        where: { userId: participant.userId },
-        data: {
-          givenName,
-          fatherName,
-          grandfatherName,
-          phone: value.phone.trim(),
-          alternatePhone: value.alternatePhone ? value.alternatePhone.trim() : null,
-          ...(value.email !== undefined ? { email: value.email ? value.email.trim() : null } : {}),
-          ...(value.identityType !== undefined || value.identityValue !== undefined
-            ? {
-                identityType: value.identityType ? String(value.identityType).trim() : null,
-                identityValue: value.identityValue ? String(value.identityValue).trim() : null,
-              }
-            : {}),
-        },
-      });
+      try {
+        await tx.platformUserAccount.update({
+          where: { userId: participant.userId },
+          data: {
+            givenName,
+            fatherName,
+            grandfatherName,
+            phone: value.phone.trim(),
+            alternatePhone: value.alternatePhone ? value.alternatePhone.trim() : null,
+            ...(value.email !== undefined ? { email: value.email ? value.email.trim() : null } : {}),
+            ...(value.identityType !== undefined || value.identityValue !== undefined
+              ? {
+                  identityType: value.identityType ? String(value.identityType).trim() : null,
+                  identityValue: value.identityValue ? String(value.identityValue).trim() : null,
+                }
+              : {}),
+          },
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          throw new ConflictException(
+            "The phone number, email, or identity is already assigned to another person.",
+          );
+        }
+        throw error;
+      }
 
       if (value.role !== undefined && participant.userId) {
         await setOfficerRole(tx, tenant, actor, participant.userId, value.role);
@@ -2581,6 +2620,7 @@ export class EqubWorkspaceService {
     workspaceId: string,
     cycleId: string,
     input: unknown,
+    allowMissingPhone = false,
   ) {
     return this.operation(
       headers,
@@ -2619,7 +2659,10 @@ export class EqubWorkspaceService {
         });
         await tx.$executeRaw`SELECT set_config('app.platform_user_id', '', true), set_config('app.tenant_id', ${tenant}, true)`;
         if (!person) throw new NotFoundException();
-        if (!person.phone) throw new BadRequestException("Add a valid phone number to this person's record before enrolling them.");
+        if (!person.phone && !allowMissingPhone)
+          throw new BadRequestException(
+            "Add a valid phone number to this person's record before enrolling them.",
+          );
         const existingPositions = await tx.equbCycleParticipation.count({
           where: {
             tenantId: tenant,

@@ -5,13 +5,14 @@ import { isFinishedCycle } from "@/src/components/equb/setup/types";
 import { useLocalSearchParams } from "expo-router";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import i18n from "@/i18n";
 
 export default function EqubSellRoundRoute() {
   const { round } = useLocalSearchParams<{ round?: string }>();
   const roundNo = Number(round);
   return (
     <EqubWorkspaceGate
-      title={`${translateKey(en.equb.collection.sellRound)} ${round ?? ""}`.trim()}
+      title={`${i18n.t(translateKey(en.equb.collection.sellRound))} ${round ?? ""}`.trim()}
       subject="draw"
     >
       {({ tenantId, workspaceId, actions, cycle }) =>

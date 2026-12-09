@@ -63,23 +63,28 @@ export function RegisterMemberForm({
   resolution,
   capacity,
   holders,
+  officerRoles,
   onDone,
 }: {
   scope: MembersScope;
   resolution: MemberResolution;
   capacity: number;
   holders: Map<number, { name: string }>;
+  officerRoles?: string[];
   onDone: () => Promise<void>;
 }) {
   const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
+  const [identityUploading, setIdentityUploading] = useState(false);
   const isNew = resolution.status === "NEW";
   const schema = useMemo(() => registerSchema(isNew), [isNew]);
   const name = resolvedName(resolution);
 
   const fields: FieldConfig<RegisterValues>[] = [
-    ...(isNew ? personFields<RegisterValues>() : []),
-    roleField<RegisterValues>(),
+    ...(isNew
+      ? personFields<RegisterValues>(scope.tenantId, setIdentityUploading)
+      : []),
+    roleField<RegisterValues>({ officerRoles }),
     {
       name: "saving",
       element: SavingPlanField,
@@ -162,7 +167,7 @@ export function RegisterMemberForm({
       fields={fields}
       buttonTitle={isNew ? "Register member" : "Add to this cycle"}
       loading={saving}
-      disabled={saving}
+      disabled={saving || identityUploading}
       onSubmit={(values) => void register(values)}
       onSuccess={() => {}}
       onError={() => {}}

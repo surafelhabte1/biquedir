@@ -47,15 +47,25 @@ export function useParticipants(scope: MembersScope, query: ParticipantQuery, en
 }
 
 // Every position in the cycle, used to show which numbers are taken.
-export function useAllParticipants(scope: MembersScope, enabled = true) {
+export function useAllParticipants(
+  scope: MembersScope,
+  enabled = true,
+  status = "ACTIVE",
+) {
   return useQuery({
-    queryKey: [...membersQueryKey(scope), "all"],
+    queryKey: [...membersQueryKey(scope), "all", status],
     queryFn: async () => {
       // The API serves at most 100 rows a page.
       const items: EqubParticipation[] = [];
-      for (let page = 1; page <= 50; page++) {
+      for (let page = 1; ; page++) {
+        const params = new URLSearchParams({
+          page: String(page),
+          pageSize: "100",
+          status,
+          payoutStatus: "ALL",
+        });
         const result = await apiRequest<EqubParticipantPage>(
-          `${cyclePath(scope)}/participants?page=${page}&pageSize=100&status=ACTIVE`,
+          `${cyclePath(scope)}/participants?${params}`,
         );
         items.push(...result.items);
         if (items.length >= result.totalItems || result.items.length === 0) break;
@@ -121,6 +131,15 @@ export const createPerson = (scope: MembersScope, body: Record<string, unknown>)
 export const enrollParticipant = (scope: MembersScope, body: Record<string, unknown>) =>
   apiRequest<EqubParticipation>(`${cyclePath(scope)}/participants`, { method: "POST", data: body });
 
+export const enrollImportedParticipant = (
+  scope: MembersScope,
+  body: Record<string, unknown>,
+) =>
+  apiRequest<EqubParticipation>(`${cyclePath(scope)}/participants/import`, {
+    method: "POST",
+    data: body,
+  });
+
 const put = (scope: MembersScope, participationId: string, suffix: string, data: unknown) =>
   apiRequest(`${participantPath(scope, participationId)}/${suffix}`, { method: "PUT", data });
 
@@ -146,4 +165,9 @@ export const reactivateParticipant = (scope: MembersScope, participationId: stri
 export const deactivateParticipant = (scope: MembersScope, participationId: string) =>
   apiRequest<{ returnAmount: string; currency: string }>(participantPath(scope, participationId), {
     method: "DELETE",
+  });
+
+export const removeParticipant = (scope: MembersScope, participationId: string) =>
+  apiRequest(`${participantPath(scope, participationId)}/remove`, {
+    method: "POST",
   });
