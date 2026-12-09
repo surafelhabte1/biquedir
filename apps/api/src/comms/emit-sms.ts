@@ -9,6 +9,25 @@ export interface SmsRecipient {
   roleContext?: string;
 }
 
+type QueueSmsCommonParams = {
+  tenantId: string;
+  sourceEntityType: string;
+  sourceEntityId: string;
+  eventType: string;
+  subject: string;
+  message: string;
+  recipients: SmsRecipient[];
+  createdByUserId?: string | null;
+  extraPayload?: Record<string, unknown>;
+  templateCode?: string;
+  templateVariables?: Record<string, unknown>;
+};
+
+type QueueSmsParams = QueueSmsCommonParams & (
+  | { sourceDomain: "EQUB"; equbCycleId: string; edirWorkspaceId?: never }
+  | { sourceDomain: "EDIR"; edirWorkspaceId: string; equbCycleId?: never }
+);
+
 /** Fixed plain-text payment wording shared across payment SMS events. */
 export function paymentSmsText(
   action: "recorded" | "approved" | "sent",
@@ -56,24 +75,7 @@ export async function renderSmsTemplate(
  */
 export async function queueSms(
   tx: TenantTransaction,
-  params: {
-    tenantId: string;
-    sourceDomain: "EQUB" | "EDIR";
-    sourceEntityType: string;
-    sourceEntityId: string;
-    eventType: string;
-    subject: string;
-    message: string;
-    recipients: SmsRecipient[];
-    createdByUserId?: string | null;
-    extraPayload?: Record<string, unknown>;
-    templateCode?: string;
-    templateVariables?: Record<string, unknown>;
-    /** Required for EQUB SMS allowance enforcement, scoped to the subscribed cycle. */
-    equbCycleId?: string;
-    /** Required for EDIR SMS allowance enforcement, scoped to the workspace. */
-    edirWorkspaceId?: string;
-  },
+  params: QueueSmsParams,
 ): Promise<number> {
   const recipients = params.recipients.filter((r) => r.phone);
   const smsTemplateCode = params.templateCode ?? (params.templateVariables ? params.eventType : undefined);
