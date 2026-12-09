@@ -54,14 +54,17 @@ export class RegistrationController {
         },
         select: { registrationRequestId: true },
       });
-      await tx.auditAuditEvent.create({ data: {
+      // This actorless public event is allowed by the INSERT policy, while audit
+      // reads require a platform identity. createMany avoids Prisma's RETURNING
+      // read, which would be rejected by the audit SELECT policy.
+      await tx.auditAuditEvent.createMany({ data: [{
         domain: "PLATFORM",
         resourceType: "REGISTRATION_REQUEST",
         resourceId: registration.registrationRequestId,
         action: "REGISTRATION_REQUEST_SUBMITTED",
         correlationId: randomUUID(),
         contextJson: { source: "public-registration", product: request.product, organizationName: request.name },
-      } });
+      }] });
       return registration;
     });
     await notifyPlatformAdmins({
