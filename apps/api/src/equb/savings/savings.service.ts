@@ -1364,12 +1364,29 @@ export class EqubSavingsService {
   addPenalty(
     headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown,
   ) {
-    const body = input as { obligationId?: unknown; equbObligationId?: unknown } | null;
-    const obligationId = String(body?.obligationId ?? body?.equbObligationId ?? "");
+    const body =
+      input && typeof input === "object" && !Array.isArray(input)
+        ? input as Record<string, unknown>
+        : {};
+    const {
+      obligationId: providedObligationId,
+      equbObligationId: providedEqubObligationId,
+      ...penaltyInput
+    } = body;
+    const obligationId = String(
+      providedObligationId ?? providedEqubObligationId ?? "",
+    );
     if (!SharedValidation.UuidSchema.safeParse(obligationId).success) {
       throw new BadRequestException("A penalty must be linked to a specific round.");
     }
-    return this.addPenaltyForObligation(headers, tenantId, workspaceId, cycleId, obligationId, input);
+    return this.addPenaltyForObligation(
+      headers,
+      tenantId,
+      workspaceId,
+      cycleId,
+      obligationId,
+      penaltyInput,
+    );
   }
 
   addPenaltyForObligation(

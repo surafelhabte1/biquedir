@@ -152,9 +152,7 @@ function EqubWorkspace() {
                 onPress: collectionAddRoundAction.onPress,
                 animated: false,
                 disabled: collectionAddRoundAction.disabled,
-                accessibilityLabel: translateKey(
-                  en.equb.equbworkspacetsx.addRound,
-                ),
+                accessibilityLabel: collectionAddRoundAction.title,
               },
             ]
           : []),

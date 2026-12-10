@@ -79,7 +79,7 @@ function PenaltyDetailsSheet({
 
       return (
         <View
-          key={payment.paymentId}
+          key={`${payment.paymentId}:${payment.source ?? "SAVING"}:${payment.targetRoundNo ?? ""}`}
           style={[
             componentStyles.penaltyPayment,
             { borderTopColor: colors.outlineVariant },
@@ -120,7 +120,11 @@ function PenaltyDetailsSheet({
           ) : null}
           {evidenceFileId ? (
             <Button
-              title={isPreviewing ? "Opening attachment..." : "Open Attachment"}
+              title={
+                isPreviewing
+                  ? i18n.t(translateKey(en.equb.collection.openingAttachment))
+                  : i18n.t(translateKey(en.equb.collection.openAttachment))
+              }
               onPress={() =>
                 void openAttachment(evidenceFileId, payment.paymentId)
               }
@@ -336,6 +340,95 @@ function PenaltyWaiverSheet({
   );
 }
 
+function ReviewRequestSheet({
+  approved,
+  onCancel,
+  onConfirm,
+}: {
+  approved: boolean;
+  onCancel: () => void;
+  onConfirm: (note: string) => Promise<boolean>;
+}) {
+  const { colors } = useTheme();
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function confirm() {
+    const trimmedNote = note.trim();
+    if (!approved && !trimmedNote) {
+      setError(
+        translateKey(en.equb.collection.enterAReasonForRejectingPayment),
+      );
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      if (await onConfirm(trimmedNote)) onCancel();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 12, paddingHorizontal: 10, paddingBottom: 8 }}>
+      <Text
+        disableTranslation
+        style={{ color: colors.onSurfaceVariant, lineHeight: 20 }}
+      >
+        {translateKey(
+          approved
+            ? en.equb.collection.confirmApprovePaymentDescription
+            : en.equb.collection.confirmRejectPaymentDescription,
+        )}
+      </Text>
+      <TextArea
+        label={translateKey(
+          approved
+            ? en.equb.collection.noteForMember
+            : en.equb.collection.reasonForRejection,
+        )}
+        mode={textInputMode.OUTLINE}
+        bottomSheetInput
+        value={note}
+        onChangeText={(value) => {
+          setNote(value);
+          setError("");
+        }}
+        maxLength={500}
+        numberOfLines={3}
+        error={Boolean(error)}
+        errorMessage={error}
+      />
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Button
+          title={translateKey(en.common.cancel, "common.cancel")}
+          onPress={onCancel}
+          mode={buttonMode.OUTLINE}
+          tranparent
+          textColor={colors.onSurface}
+          disabled={saving}
+          style={{ flex: 1, marginBottom: 0 }}
+          contentStyle={{ height: 46 }}
+        />
+        <Button
+          title={translateKey(
+            approved
+              ? en.equb.collection.approveAndRecord
+              : en.equb.collection.rejectPaymentRequest,
+          )}
+          onPress={() => void confirm()}
+          loading={saving}
+          disabled={saving}
+          style={{ flex: 1, marginBottom: 0 }}
+          contentStyle={{ height: 46 }}
+        />
+      </View>
+    </View>
+  );
+}
+
 type CollectionMemberTab = "collection" | "penalty";
 
 export function CollectionMemberDetails({
@@ -344,9 +437,12 @@ export function CollectionMemberDetails({
   cycleId,
   round,
   member,
+  rounds,
+  maxRounds,
   currency,
   paymentMethods,
   canRecord,
+  isMemberSelf = false,
   onBack,
 }: {
   tenantId: string;
@@ -354,9 +450,12 @@ export function CollectionMemberDetails({
   cycleId: string;
   round: EqubRoundGroup;
   member: EqubRoundMemberRow;
+  rounds: EqubRoundGroup[];
+  maxRounds: number;
   currency: string;
   paymentMethods: string[];
   canRecord: boolean;
+  isMemberSelf?: boolean;
   onBack: () => void;
 }) {
   const { colors } = useTheme();
@@ -449,30 +548,47 @@ export function CollectionMemberDetails({
   const totalPaidAmount = paidAmount + additionalPaidAmount + penaltyPaidAmount;
   const totalOutstandingAmount =
     outstandingAmount + additionalOutstandingAmount + penaltyOutstandingAmount;
-  const paidPayments = Array.from(
-    details
-      .flatMap((detail) => detail.payments)
-      .reduce((paymentsById, payment) => {
-        const existing = paymentsById.get(payment.paymentId);
-        if (existing) {
-          paymentsById.set(payment.paymentId, {
-            ...existing,
-            amount: String(Number(existing.amount) + Number(payment.amount)),
-          });
-        } else {
-          paymentsById.set(payment.paymentId, payment);
+  const paymentMap = new Map<
+    string,
+    EqubSavingPayment & { positions: number[] }
+  >();
+  for (const detail of details) {
+    for (const payment of detail.payments) {
+      const key = `${payment.paymentId}:${payment.source ?? "SAVING"}:${payment.targetRoundNo ?? ""}`;
+      const existing = paymentMap.get(key);
+      if (existing) {
+        existing.amount = String(
+          Number(existing.amount) + Number(payment.amount),
+        );
+        if (!existing.positions.includes(detail.participationNo)) {
+          existing.positions.push(detail.participationNo);
         }
-        return paymentsById;
-      }, new Map<string, EqubSavingPayment>())
-      .values(),
-  );
+      } else {
+        paymentMap.set(key, {
+          ...payment,
+          positions: [detail.participationNo],
+        });
+      }
+    }
+  }
+  const paidPayments = Array.from(paymentMap.values()).map((payment) => ({
+    ...payment,
+    positions: payment.positions.sort((a, b) => a - b),
+  }));
 
-  async function reviewRequest(requestId: string, approved: boolean) {
+  async function reviewRequest(
+    requestId: string,
+    approved: boolean,
+    reviewNote: string,
+  ) {
     setReviewingRequest({ requestId, approved });
     try {
       await apiRequest(
         `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycleId)}/savings/requests/${encodeURIComponent(requestId)}`,
-        { method: "PUT", data: { approved } },
+        {
+          method: "PUT",
+          data: { approved, ...(reviewNote ? { reviewNote } : {}) },
+        },
       );
       await Promise.all([
         queryClient.invalidateQueries({
@@ -485,15 +601,16 @@ export function CollectionMemberDetails({
       Toast.show({
         type: "success",
         text1: approved
-          ? "Payment approved and recorded"
-          : "Payment request rejected",
+          ? translateKey(en.equb.collection.paymentApprovedAndRecorded)
+          : translateKey(en.equb.collection.paymentRequestRejected),
       });
+      return true;
     } catch (error) {
       Toast.show({
         type: "error",
         text1: approved
-          ? "Could not approve payment"
-          : "Could not reject payment",
+          ? translateKey(en.equb.collection.couldNotApprovePayment)
+          : translateKey(en.equb.collection.couldNotRejectPayment),
         text2: getErrorMessage(
           error,
           translateKey(
@@ -502,9 +619,38 @@ export function CollectionMemberDetails({
           ),
         ),
       });
+      return false;
     } finally {
       setReviewingRequest(null);
     }
+  }
+
+  function openReview(requestId: string, approved: boolean) {
+    openBottomSheet({
+      title: (
+        <Text disableTranslation>
+          {translateKey(
+            approved
+              ? en.equb.collection.approvePayment
+              : en.equb.collection.rejectPaymentRequest,
+          )}
+        </Text>
+      ),
+      snapPoints: "auto",
+      fitToContents: true,
+      keyboardBehavior: "extend",
+      children: (
+        <ReviewRequestSheet
+          approved={approved}
+          onCancel={closeBottomSheet}
+          onConfirm={(note) => reviewRequest(requestId, approved, note)}
+        />
+      ),
+      containerStyle: {
+        header: { paddingHorizontal: 10 },
+        body: { paddingHorizontal: 10 },
+      },
+    });
   }
 
   function openWaiver(penalty: EqubSavingPenalty) {
@@ -514,7 +660,8 @@ export function CollectionMemberDetails({
           {translateKey(en.equb.collection.waivePenalty)}
         </Text>
       ),
-      snapPoints: ["65%"],
+      snapPoints: "auto",
+      fitToContents: true,
       keyboardBehavior: "extend",
       children: (
         <PenaltyWaiverSheet
@@ -543,7 +690,7 @@ export function CollectionMemberDetails({
       ),
       fitToContents: true,
       showCloseIcon: true,
-      snapPoints: ["60%"],
+      snapPoints: "auto",
       children: (
         <PenaltyDetailsSheet
           penalty={penalty}
@@ -669,7 +816,8 @@ export function CollectionMemberDetails({
             ? entryForm === "payment"
               ? translateKey(en.equb.collection.addPayment)
               : translateKey(en.equb.collection.addPenalty)
-            : member.personName || "Member details"
+            : member.personName ||
+              translateKey(en.equb.reconciliationandclosetsx.memberDetails)
         }
         onBackPress={handleBack}
         animateBackIcon={false}
@@ -702,6 +850,11 @@ export function CollectionMemberDetails({
           member={member}
           details={details}
           methods={paymentMethods}
+          round={round}
+          rounds={rounds}
+          maxRounds={maxRounds}
+          isMemberSelf={isMemberSelf}
+          pendingRequests={pendingRequests}
           onCancel={() => setEntryForm(null)}
           onSaved={() => setEntryForm(null)}
         />
@@ -826,7 +979,8 @@ export function CollectionMemberDetails({
                     )}
                   />
                 ) : null}
-                {memberStatus.status === "PAID" && paidPayments.length > 0 ? (
+                {paidPayments.length > 0 ||
+                (member.futureRoundPayments?.length ?? 0) > 0 ? (
                   <View style={componentStyles.paymentDetails}>
                     <Text
                       disableTranslation
@@ -867,6 +1021,36 @@ export function CollectionMemberDetails({
                             value={paymentMethodLabel(payment.paymentMethod)}
                           />
                         ) : null}
+                        {payment.status ? (
+                          <InfoRow
+                            label={translateKey(
+                              en.edir.contributions.paymentStatus,
+                            )}
+                            value={formatStatus(payment.status)}
+                          />
+                        ) : null}
+                        {payment.source && payment.source !== "SAVING" ? (
+                          <InfoRow
+                            label={translateKey(en.equb.collection.paymentType)}
+                            value={translateKey(
+                              payment.source === "ADDITIONAL_SAVING"
+                                ? en.equb.collection.additionalSaving
+                                : en.equb.collection.futureRoundPayment,
+                            )}
+                          />
+                        ) : null}
+                        {payment.positions.length ? (
+                          <InfoRow
+                            label={translateKey(en.common.position)}
+                            value={payment.positions.join(", ")}
+                          />
+                        ) : null}
+                        {payment.targetRoundNo ? (
+                          <InfoRow
+                            label={translateKey(en.equb.collection.targetRound)}
+                            value={String(payment.targetRoundNo)}
+                          />
+                        ) : null}
                         {payment.externalReference ? (
                           <InfoRow
                             label={translateKey(
@@ -887,7 +1071,40 @@ export function CollectionMemberDetails({
                             value={payment.recordedByName}
                           />
                         ) : null}
+                        {payment.evidenceFileId ? (
+                          <Button
+                            title={translateKey(
+                              en.equb.collection.previewPaymentEvidence,
+                            )}
+                            onPress={() =>
+                              void previewEvidence(
+                                payment.evidenceFileId,
+                                payment.paymentId,
+                              )
+                            }
+                            loading={previewingEvidenceId === payment.paymentId}
+                            disabled={previewingEvidenceId !== null}
+                            mode={buttonMode.OUTLINE}
+                            tranparent
+                            textColor={colors.primary}
+                          />
+                        ) : null}
                       </View>
+                    ))}
+                    {member.futureRoundPayments?.map((payment) => (
+                      <InfoRow
+                        key={`future-${payment.roundNo}`}
+                        label={i18n.t(
+                          translateKey(
+                            en.equb.collection.futureRoundPaymentValue,
+                          ),
+                          { round: payment.roundNo },
+                        )}
+                        value={formatMoney(
+                          payment.amount,
+                          member.currency || currency,
+                        )}
+                      />
                     ))}
                   </View>
                 ) : null}
@@ -1095,9 +1312,7 @@ export function CollectionMemberDetails({
                         title={translateKey(
                           en.equb.collection.approveAndRecord,
                         )}
-                        onPress={() =>
-                          void reviewRequest(request.requestId, true)
-                        }
+                        onPress={() => openReview(request.requestId, true)}
                         disabled={Boolean(reviewingRequest)}
                         loading={
                           reviewingRequest?.requestId === request.requestId &&
@@ -1107,9 +1322,7 @@ export function CollectionMemberDetails({
                       />
                       <Button
                         title={translateKey(en.common.reject, "common.reject")}
-                        onPress={() =>
-                          void reviewRequest(request.requestId, false)
-                        }
+                        onPress={() => openReview(request.requestId, false)}
                         disabled={Boolean(reviewingRequest)}
                         loading={
                           reviewingRequest?.requestId === request.requestId &&
@@ -1130,7 +1343,9 @@ export function CollectionMemberDetails({
                   title={translateKey(en.equb.collection.addPayment2)}
                   onPress={() => setEntryForm("payment")}
                   disabled={
-                    outstandingAmount <= 0 && penaltyOutstandingAmount <= 0
+                    outstandingAmount <= 0 &&
+                    additionalOutstandingAmount <= 0 &&
+                    penaltyOutstandingAmount <= 0
                   }
                   style={componentStyles.actionButton}
                   labelStyle={{
@@ -1138,6 +1353,26 @@ export function CollectionMemberDetails({
                     fontFamily: "PlusJakartaSansMedium",
                     fontSize: scale(13),
                   }}
+                />
+              </View>
+            ) : null}
+            {!canRecord &&
+            isMemberSelf &&
+            activeTab === "collection" &&
+            outstandingAmount +
+              additionalOutstandingAmount +
+              penaltyOutstandingAmount >
+              0 ? (
+              <View style={componentStyles.actions}>
+                <Button
+                  title={
+                    pendingRequests.length
+                      ? translateKey(en.equb.collection.paymentAwaitingReview)
+                      : translateKey(en.equb.collection.reportPayment)
+                  }
+                  onPress={() => setEntryForm("payment")}
+                  disabled={pendingRequests.length > 0}
+                  style={componentStyles.actionButton}
                 />
               </View>
             ) : null}

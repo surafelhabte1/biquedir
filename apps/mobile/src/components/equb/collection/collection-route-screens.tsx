@@ -9,6 +9,7 @@ import type {
   EqubRoundMemberRow,
 } from "../../../../../../packages/contracts/src/equb/index";
 import { useTenantStore } from "@/src/store/tenant.store";
+import { useUserStore } from "@/src/store/auth.store";
 import { CollectionMemberDetails } from "./collection-member-details";
 import { CollectionRoundDetails } from "./collection-round-details";
 import {
@@ -35,6 +36,7 @@ function firstParam(value: string | string[] | undefined) {
 
 function useCollectionRouteData() {
   const params = useLocalSearchParams<RouteParams>();
+  const currentUserId = useUserStore((state) => state.userData.id);
   const tenantId = firstParam(params.tenantId);
   const workspaceId = firstParam(params.workspaceId);
   const cycleId = firstParam(params.cycleId);
@@ -70,6 +72,21 @@ function useCollectionRouteData() {
     enabled: validParams,
     retry: false,
   });
+  const canRecord = workspaceQuery.data
+    ? actionsForCycleContext(
+        workspaceQuery.data.actions,
+        workspaceQuery.data.isHistorical ||
+          isFinishedCycle(cycleQuery.data),
+      ).manageSavingRecords
+    : false;
+  const memberUserId =
+    !canRecord &&
+    currentUserId &&
+    collectionQuery.data?.rounds.some((round) =>
+      round.members.some((member) => member.userId === currentUserId),
+    )
+      ? currentUserId
+      : undefined;
 
   return {
     tenantId,
@@ -77,6 +94,9 @@ function useCollectionRouteData() {
     cycleId,
     roundNo,
     userId,
+    currentUserId,
+    memberUserId,
+    isMemberView: Boolean(memberUserId),
     validParams,
     workspaceQuery,
     cycleQuery,
@@ -216,10 +236,19 @@ export function CollectionRoundRouteScreen() {
       />
     );
   }
+  const round = route.isMemberView
+    ? {
+        ...route.round,
+        members: route.round.members.filter(
+          (member) => member.userId === route.memberUserId,
+        ),
+      }
+    : route.round;
   return (
     <CollectionRoundDetails
-      round={route.round}
+      round={round}
       currency={route.collectionQuery.data!.currency}
+      allowFiltering={!route.isMemberView}
       onBack={() => router.back()}
       onSelectMember={(member: EqubRoundMemberRow) =>
         router.push({
@@ -244,7 +273,9 @@ export function CollectionMemberRouteScreen() {
     return status;
   }
   const member = route.round?.members.find(
-    (item) => item.userId === route.userId,
+    (item) =>
+      item.userId === route.userId &&
+      (!route.isMemberView || item.userId === route.memberUserId),
   );
   if (!route.round || !member) {
     return (
@@ -264,21 +295,32 @@ export function CollectionMemberRouteScreen() {
       />
     );
   }
+  const canRecord = actionsForCycleContext(
+    route.workspaceQuery.data!.actions,
+    route.workspaceQuery.data!.isHistorical ||
+      isFinishedCycle(route.cycleQuery.data),
+  ).manageSavingRecords;
   return (
     <CollectionMemberDetails
       tenantId={route.tenantId!}
       workspaceId={route.workspaceId!}
       cycleId={route.cycleId!}
       round={route.round}
+      rounds={route.collectionQuery.data!.rounds}
+      maxRounds={
+        route.collectionQuery.data!.maximumPositions ??
+        route.collectionQuery.data!.positionCount
+      }
       member={member}
       currency={route.collectionQuery.data!.currency}
       paymentMethods={route.collectionQuery.data!.paymentMethods}
-      canRecord={
-        actionsForCycleContext(
-          route.workspaceQuery.data!.actions,
-          route.workspaceQuery.data!.isHistorical ||
-            isFinishedCycle(route.cycleQuery.data),
-        ).manageSavingRecords
+      canRecord={canRecord}
+      isMemberSelf={
+        Boolean(
+          route.isMemberView &&
+            route.memberUserId &&
+            route.userId === route.memberUserId,
+        )
       }
       onBack={() => router.back()}
     />
