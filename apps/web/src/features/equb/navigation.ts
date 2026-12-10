@@ -35,14 +35,14 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
       // History sits last in the menu, with nothing below it. When reviewing a finished cycle,
       // carry a "finished" marker (so History offers a way back to the live EQUB) and keep that
       // same cycle out of the history cards — the operator is already viewing it.
-      { label: "History", href: equbPath(tenantId, "cycles", workspaceId, undefined, viewingFinishedCycle ? "finished" : undefined, viewingFinishedCycle ? cycleId : undefined), icon: "calendar", group: "Manage" },
+      { label: "Finished EQUB", href: equbPath(tenantId, "cycles", workspaceId, undefined, viewingFinishedCycle ? "finished" : undefined, viewingFinishedCycle ? cycleId : undefined), icon: "calendar", group: "Manage" },
       settings,
     ];
   }
 
   return [
     { label: "Overview", href: equbPath(tenantId, "overview", workspaceId), icon: "dashboard" },
-    { label: "History", href: equbPath(tenantId, "cycles", workspaceId), icon: "calendar", group: "Operations" },
+    { label: "Finished EQUB", href: equbPath(tenantId, "cycles", workspaceId), icon: "calendar", group: "Operations" },
     { label: "Bylaws", href: equbPath(tenantId, "rules", workspaceId), icon: "book", group: "Administration" },
     { label: "Audit log", href: equbPath(tenantId, "audit-log", workspaceId), icon: "book", group: "Administration" },
     subscription,

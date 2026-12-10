@@ -116,6 +116,7 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Waiting for a platform administrator to approve the next EQUB.": "ቀጣዩ ዕቁብ በሲስተሙ አስተዳዳሪ እንዲጸድቅ በመጠባበቅ ላይ።",
 
   // Cycles and history
+  "Finished EQUB": "የተጠናቀቁ ዕቁቦች",
   "Create the first cycle to begin.": "ለመጀመር የመጀመሪያውን ዙር ይፍጠሩ።",
   "Continue setup": "ዝግጅቱን ቀጥል",
   "Collecting now": "አሁን በመሰብሰብ ላይ",

@@ -16,10 +16,10 @@ export function memberNavigation(tenantId: string, product: "EDIR" | "EQUB", wor
       items.push({ label: "Draw", href: equbPath(tenantId, "draw", workspaceId, cycleId), icon: "calendar", group: "Operations" });
       items.push({ label: "Bylaws", href: equbPath(tenantId, "rules", workspaceId, cycleId), icon: "book", group: "Operations" });
     }
-    // History sits last, like the officer menu. The "open the active EQUB" banner on that page
+    // Finished EQUB sits last, like the officer menu. The "open the active EQUB" banner on that page
     // only shows when arriving from a finished cycle, so carry the marker through, and keep the
     // finished cycle in view out of the history cards.
-    items.push({ label: "History", href: equbPath(tenantId, "cycles", workspaceId, undefined, viewingFinishedCycle ? "finished" : undefined, viewingFinishedCycle ? cycleId : undefined), icon: "calendar", group: "Operations" });
+    items.push({ label: "Finished EQUB", href: equbPath(tenantId, "cycles", workspaceId, undefined, viewingFinishedCycle ? "finished" : undefined, viewingFinishedCycle ? cycleId : undefined), icon: "calendar", group: "Operations" });
     return items;
   }
   const items: NavigationItem[] = [{ label: "My overview", href: productPath(tenantId, product), icon: "dashboard" }];

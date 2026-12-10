@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { SignOutButton } from "../auth/sign-out-button";
 import { useT } from "../../i18n/client";
 
-export function ProfileDropdown({ name, phone, role, switchOrganizationHref }: {
+export function ProfileDropdown({ name, phone, role, switchOrganizationHref, switchOrganizationLabel }: {
   name?: string | null;
   phone?: string | null;
   role: string;
   switchOrganizationHref?: string;
+  switchOrganizationLabel?: string;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -58,7 +59,7 @@ export function ProfileDropdown({ name, phone, role, switchOrganizationHref }: {
             <span className="profile-menu-phone">{phone ?? t("Not set")}</span>
             {role && <span className="profile-menu-role">{t(role)}</span>}
           </div>
-          {switchOrganizationHref && <a href={switchOrganizationHref} onClick={() => setOpen(false)}>{t("Switch organization")}</a>}
+          {switchOrganizationHref && <a href={switchOrganizationHref} onClick={() => setOpen(false)}>{t(switchOrganizationLabel ?? "Switch organization")}</a>}
           <div className="profile-menu-signout"><SignOutButton /></div>
         </div>
       )}
