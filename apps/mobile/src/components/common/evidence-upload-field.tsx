@@ -12,6 +12,9 @@ import { translateKey } from "@/i18n/translationUtil";
 
 type EvidenceUploadFieldProps = {
   tenantId: string;
+  label?: string;
+  hint?: string;
+  showExistingValue?: boolean;
   onUploadingChange?: (uploading: boolean) => void;
   value?: string;
   onChangeText?: (value: string) => void;
@@ -32,6 +35,9 @@ function getEvidenceType(name: string) {
 
 export function EvidenceUploadField({
   tenantId,
+  label = translateKey(en.common.evidence),
+  hint = translateKey(en.evidence.screenshotOfTheTransfer),
+  showExistingValue = false,
   onUploadingChange,
   value,
   onChangeText,
@@ -120,9 +126,9 @@ export function EvidenceUploadField({
           fontFamily: "PlusJakartaSansMedium",
         }}
       >
-        {translateKey(en.common.evidence)}
+        {label}
       </Text>
-      {value && filename ? (
+      {value && (filename || showExistingValue) ? (
         <View
           style={{
             flexDirection: "row",
@@ -137,7 +143,10 @@ export function EvidenceUploadField({
         >
           <View style={{ flex: 1, gap: 2 }}>
             <Text disableTranslation numberOfLines={1}>
-              {filename}
+              {filename ??
+                (showExistingValue
+                  ? value
+                  : translateKey(en.evidence.documentAttached))}
             </Text>
             <Text
               disableTranslation
@@ -199,7 +208,7 @@ export function EvidenceUploadField({
         disableTranslation
         style={{ color: colors.onSurfaceVariant, fontSize: scale(10) }}
       >
-        {translateKey(en.evidence.screenshotOfTheTransfer)}
+        {hint}
       </Text>
       {uploadError || error ? (
         <Text

@@ -44,6 +44,7 @@ export type Operation =
   | "generateNextContribution"
   | "advanceContributionPayment"
   | "createObligation"
+  | "addObligationMembers"
   | "recordContribution"
   | "reviewPaymentRequest"
   | "meetings"
@@ -105,6 +106,7 @@ export async function requestEdir(
     const benefitMemberQuery = input as { q?: string; page?: number } | null;
     const financialRegisterInput = input as { direction?: "income" | "expenses" } | null;
     const financialCustomAmountInput = input as { group?: string; id?: string } | null;
+    const obligationBatchInput = input as { batchId?: string; body?: unknown } | null;
     const bylaws = `${prefix}/${encodeURIComponent(workspace)}/bylaws`;
     const settings = `${prefix}/${encodeURIComponent(workspace)}/custom-settings`;
     const meetings = `${prefix}/${encodeURIComponent(workspace)}/meetings`;
@@ -121,6 +123,7 @@ export async function requestEdir(
       generateNextContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/generate-next`, method: "POST" },
       advanceContributionPayment: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/advance-payments`, method: "POST" },
       createObligation: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations`, method: "POST" },
+      addObligationMembers: { path: `${prefix}/${encodeURIComponent(workspace)}/obligation-batches/${encodeURIComponent(obligationBatchInput?.batchId ?? "")}/members`, method: "POST" },
       recordContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/payments`, method: "POST" },
       reviewPaymentRequest: { path: `${prefix}/${encodeURIComponent(workspace)}/payment-requests/${encodeURIComponent(paymentRequestInput?.requestId ?? "")}`, method: "PATCH" },
       meetings: { path: meetings, method: "GET" },
@@ -262,6 +265,8 @@ export async function requestEdir(
                     ? familyInput?.body
                     : operation === "updateMember"
                       ? memberInput?.body
+                      : operation === "addObligationMembers"
+                        ? obligationBatchInput?.body
                       : input,
               ),
             }

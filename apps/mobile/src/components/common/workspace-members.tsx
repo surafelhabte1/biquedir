@@ -6,10 +6,17 @@ import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import type { MenuItemtype } from "@/src/components/common/menu";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
-import { Search, SlidersHorizontal, UsersRound, X } from "lucide-react-native";
+import {
+  ChevronDown,
+  ChevronUp,
+  Search,
+  SlidersHorizontal,
+  UsersRound,
+  X,
+} from "lucide-react-native";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { Checkbox, useTheme } from "react-native-paper";
 import { WorkspaceMemberCard } from "./workspace-components";
 import { scale } from "react-native-size-matters";
@@ -507,6 +514,8 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
     filterOptions?: WorkspaceMemberFilterOption[];
     filterGroups?: WorkspaceMemberFilterGroup[];
     singleSelectFilterGroups?: WorkspaceMemberFilterGroup[];
+    showFilterButton?: boolean;
+    collapsible?: boolean;
     initialFilterValues?: Record<string, string[]>;
     initialSingleSelectFilters?: Record<string, string>;
     allFilterValue?: string;
@@ -564,6 +573,8 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   filterOptions,
   filterGroups,
   singleSelectFilterGroups,
+  showFilterButton = true,
+  collapsible = false,
   initialFilterValues = {},
   initialSingleSelectFilters = {},
   allFilterValue = "ALL",
@@ -589,6 +600,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   const [singleSelectFilters, setSingleSelectFilters] = useState<
     Record<string, string>
   >(initialSingleSelectFilters);
+  const [optionsExpanded, setOptionsExpanded] = useState(true);
 
   const availableFilterOptions = useMemo(() => {
     const defaultOptions = [
@@ -806,103 +818,198 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   };
 
   const showInitialPrompt = searchBeforeFetch && !hasSearchCriteria;
+  const countSummary =
+    !showInitialPrompt && !loading && !error ? (
+      <Text
+        disableTranslation
+        className="text-[11px]"
+        style={{ color: colors.onSurfaceVariant }}
+      >
+        {visibleItems.length} {`${translateText(en.common.show, i18n.t)} ·`}{" "}
+        {listTotalCount} {translateKey(en.common.total)}{" "}
+        {translateText(
+          itemLabel === "members" ? en.common.members : itemLabel,
+          i18n.t,
+        ).toLocaleLowerCase()}
+      </Text>
+    ) : null;
+  const titleSummary = (
+    <View className="flex-1 gap-0.5">
+      <Text
+        disableTranslation
+        className="text-base leading-6"
+        style={[font.semibold, { color: colors.onSurface }]}
+      >
+        {title}
+      </Text>
+      {countSummary}
+    </View>
+  );
+  const searchField = (
+    <TextInput
+      mode={textInputMode.OUTLINE}
+      value={searchInput}
+      onChangeText={setSearchInput}
+      onSubmitEditing={submitSearch}
+      returnKeyType="search"
+      accessibilityLabel={searchAccessibilityLabel}
+      placeholder={searchPlaceholder}
+      right={
+        searchInput
+          ? () => (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={clearSearchAccessibilityLabel}
+                onPress={clearSearch}
+              >
+                <X size={18} color={colors.onSurfaceVariant} />
+              </TouchableOpacity>
+            )
+          : collapsible && showFilterButton
+            ? () => (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`${translateText(en.common.open, i18n.t)} ${translateText(itemLabel === "members" ? en.common.members : itemLabel, i18n.t)} ${translateText(en.common.filtersAndPagination, i18n.t)}`}
+                  onPress={showFilterSheet}
+                  className="relative w-11 h-11 items-center justify-center rounded-xl border"
+                  style={{
+                    borderColor:
+                      activeFilterCount > 0 ? colors.primary : colors.outline,
+                    backgroundColor:
+                      activeFilterCount > 0
+                        ? colors.primaryContainer
+                        : colors.surface,
+                  }}
+                >
+                  <SlidersHorizontal
+                    size={19}
+                    color={
+                      activeFilterCount > 0
+                        ? colors.primary
+                        : colors.onSurfaceVariant
+                    }
+                  />
+                  {activeFilterCount > 0 ? (
+                    <View
+                      className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full px-1 items-center justify-center"
+                      style={{ backgroundColor: colors.primary }}
+                    >
+                      <Text
+                        disableTranslation
+                        className="text-[9px]"
+                        style={[font.semibold, { color: colors.onPrimary }]}
+                      >
+                        {activeFilterCount}
+                      </Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              )
+            : () => <Search size={19} color={colors.onSurfaceVariant} />
+      }
+      style={{ marginTop: 0, marginBottom: 0 }}
+      outlineStyle={{
+        backgroundColor: colors.surface,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: colors.outline,
+      }}
+    />
+  );
+  const filterButton = showFilterButton ? (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`${translateText(en.common.open, i18n.t)} ${translateText(itemLabel === "members" ? en.common.members : itemLabel, i18n.t)} ${translateText(en.common.filtersAndPagination, i18n.t)}`}
+      onPress={showFilterSheet}
+      className="w-11 h-11 items-center justify-center rounded-xl border"
+      style={{
+        borderColor: activeFilterCount > 0 ? colors.primary : colors.outline,
+        backgroundColor:
+          activeFilterCount > 0 ? colors.primaryContainer : colors.surface,
+      }}
+    >
+      <SlidersHorizontal
+        size={20}
+        color={
+          activeFilterCount > 0 ? colors.primary : colors.onSurfaceVariant
+        }
+      />
+      {activeFilterCount > 0 ? (
+        <View
+          className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full px-1 items-center justify-center"
+          style={{ backgroundColor: colors.primary }}
+        >
+          <Text
+            disableTranslation
+            className="text-[9px]"
+            style={[font.semibold, { color: colors.onPrimary }]}
+          >
+            {activeFilterCount}
+          </Text>
+        </View>
+      ) : null}
+    </TouchableOpacity>
+  ) : null;
+  const searchOptions = collapsible ? (
+    <View
+      style={{
+        marginHorizontal: 16,
+        marginTop: 8,
+        marginBottom: 8,
+        borderWidth: 1,
+        borderColor: colors.outlineVariant,
+        borderRadius: 12,
+        backgroundColor: colors.surface,
+        overflow: "hidden",
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: optionsExpanded }}
+        onPress={() => setOptionsExpanded((expanded) => !expanded)}
+        style={{
+          minHeight: 54,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+        }}
+      >
+        <SlidersHorizontal size={18} color={colors.primary} />
+        {titleSummary}
+        {optionsExpanded ? (
+          <ChevronUp size={18} color={colors.onSurfaceVariant} />
+        ) : (
+          <ChevronDown size={18} color={colors.onSurfaceVariant} />
+        )}
+      </Pressable>
+      {optionsExpanded ? (
+        <View
+          style={{
+            borderTopWidth: 1,
+            borderTopColor: colors.outlineVariant,
+            padding: 10,
+            gap: 8,
+          }}
+        >
+          {searchField}
+        </View>
+      ) : null}
+    </View>
+  ) : (
+    <View className="px-4 pt-4 pb-3 gap-3.5">
+      {searchField}
+      <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-1 mx-2">{titleSummary}</View>
+        {filterButton}
+      </View>
+    </View>
+  );
 
   return (
     <View className="flex-1">
-      <View className="px-4 pt-4 pb-3 gap-3.5">
-        <TextInput
-          mode={textInputMode.OUTLINE}
-          value={searchInput}
-          onChangeText={setSearchInput}
-          onSubmitEditing={submitSearch}
-          returnKeyType="search"
-          accessibilityLabel={searchAccessibilityLabel}
-          placeholder={searchPlaceholder}
-          right={
-            searchInput
-              ? () => (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={clearSearchAccessibilityLabel}
-                    onPress={clearSearch}
-                  >
-                    <X size={18} color={colors.onSurfaceVariant} />
-                  </TouchableOpacity>
-                )
-              : () => <Search size={19} color={colors.onSurfaceVariant} />
-          }
-          // inline so it reliably beats the shared input's default margins
-          style={{ marginTop: 0, marginBottom: 0 }}
-          outlineStyle={{
-            backgroundColor: colors.surface,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: colors.outline,
-          }}
-        />
-
-        <View className="flex-row items-center justify-between gap-3">
-          <View className="flex-1 gap-0.5 mx-2">
-            <Text
-              disableTranslation
-              className="text-base leading-6"
-              style={[font.semibold, { color: colors.onSurface }]}
-            >
-              {title}
-            </Text>
-            {!showInitialPrompt && !loading && !error ? (
-              <Text
-                disableTranslation
-                className="text-[11px]"
-                style={{ color: colors.onSurfaceVariant }}
-              >
-                {visibleItems.length}{" "}
-                {`${translateText(en.common.show, i18n.t)} ·`} {listTotalCount}{" "}
-                {translateKey(en.common.total)}{" "}
-                {translateText(
-                  itemLabel === "members" ? en.common.members : itemLabel,
-                  i18n.t,
-                ).toLocaleLowerCase()}
-              </Text>
-            ) : null}
-          </View>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`${translateText(en.common.open, i18n.t)} ${translateText(itemLabel === "members" ? en.common.members : itemLabel, i18n.t)} ${translateText(en.common.filtersAndPagination, i18n.t)}`}
-            onPress={showFilterSheet}
-            className="w-11 h-11 items-center justify-center rounded-xl border"
-            style={{
-              borderColor:
-                activeFilterCount > 0 ? colors.primary : colors.outline,
-              backgroundColor:
-                activeFilterCount > 0
-                  ? colors.primaryContainer
-                  : colors.surface,
-            }}
-          >
-            <SlidersHorizontal
-              size={20}
-              color={
-                activeFilterCount > 0 ? colors.primary : colors.onSurfaceVariant
-              }
-            />
-            {activeFilterCount > 0 ? (
-              <View
-                className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full px-1 items-center justify-center"
-                style={{ backgroundColor: colors.primary }}
-              >
-                <Text
-                  disableTranslation
-                  className="text-[9px]"
-                  style={[font.semibold, { color: colors.onPrimary }]}
-                >
-                  {activeFilterCount}
-                </Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-        </View>
-      </View>
+      {searchOptions}
 
       <View className="flex-1">
         {showInitialPrompt ? (

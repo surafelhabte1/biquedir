@@ -17,6 +17,7 @@ export default function EqubSetupFormRoute() {
           section={section}
           profile={workspace.profile}
           cycle={cycle}
+          cycleOfficerRoles={cycle?.snapshot.rules.officerRoles}
           canEdit={actions.configureCycles && !isFinishedCycle(cycle)}
         />
       )}

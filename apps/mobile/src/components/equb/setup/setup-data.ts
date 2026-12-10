@@ -11,8 +11,25 @@ import {
 const amountSettingsKey = ({ tenantId, workspaceId }: SetupScope) =>
   ["equb-amount-settings", tenantId, workspaceId] as const;
 
+const assignedOfficerRolesKey = ({ tenantId, workspaceId }: SetupScope) =>
+  ["equb-assigned-officer-roles", tenantId, workspaceId] as const;
+
 const basePath = ({ tenantId, workspaceId }: SetupScope) =>
   workspacePath(tenantId, workspaceId);
+
+export function useAssignedOfficerRoles(scope: SetupScope) {
+  return useQuery({
+    queryKey: assignedOfficerRolesKey(scope),
+    queryFn: async () => {
+      const response = await apiRequest<{ roles: string[] }>(
+        `${basePath(scope)}/officer-roles`,
+      );
+      return response.roles;
+    },
+    enabled: Boolean(scope.tenantId && scope.workspaceId),
+    retry: false,
+  });
+}
 
 export function useEqubAmountSettings(scope: SetupScope, enabled = true) {
   return useQuery({

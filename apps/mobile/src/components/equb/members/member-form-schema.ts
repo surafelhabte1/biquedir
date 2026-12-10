@@ -1,5 +1,6 @@
 import { PhoneNumberInput, TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import { StaticSelect } from "@/src/components/common/static-select";
+import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
 import type { FieldConfig } from "@/src/components/forms/form-wrapper";
 import type { FieldValues } from "react-hook-form";
 import { z } from "zod";
@@ -79,7 +80,10 @@ type ProfileFieldValues = FieldValues & {
 };
 
 /** Name, phones and identifier: entered only for a brand-new person. */
-export function personFields<T extends ProfileFieldValues>(): FieldConfig<T>[] {
+export function personFields<T extends ProfileFieldValues>(
+  tenantId: string,
+  onIdentityUploadingChange: (uploading: boolean) => void,
+): FieldConfig<T>[] {
   return [
     {
       name: "name" as FieldConfig<T>["name"],
@@ -103,16 +107,51 @@ export function personFields<T extends ProfileFieldValues>(): FieldConfig<T>[] {
     },
     {
       name: "identityValue" as FieldConfig<T>["name"],
-      element: TextInput,
-      props: { label: translateKey(en.equb.members.identifierValueOptional), mode: textInputMode.OUTLINE, maxLength: 200 },
+      element: EvidenceUploadField,
+      props: {
+        tenantId,
+        label: translateKey(en.equb.members.idPhotoOptional),
+        hint: translateKey(en.equb.members.uploadAnIdPhotoOrDocument),
+        showExistingValue: true,
+        onUploadingChange: onIdentityUploadingChange,
+      },
     },
   ];
 }
 
-export function roleField<T extends ProfileFieldValues>(): FieldConfig<T> {
+export function roleField<T extends ProfileFieldValues>({
+  officerRoles,
+  currentRole,
+  disabled = false,
+}: {
+  officerRoles?: string[];
+  currentRole?: string;
+  disabled?: boolean;
+} = {}): FieldConfig<T> {
+  const allowedRoles = new Set(
+    (officerRoles ?? ["CHAIRPERSON", "SECRETARY", "COLLECTOR"]).map((role) =>
+      role.toUpperCase(),
+    ),
+  );
+  const options = roleOptions.filter(
+    (option) =>
+      option.value === "Member" || allowedRoles.has(option.value.toUpperCase()),
+  );
+  if (currentRole && !options.some((option) => option.value === currentRole)) {
+    options.push({ value: currentRole, label: currentRole });
+  }
+
   return {
     name: "role" as FieldConfig<T>["name"],
     element: StaticSelect,
-    props: { label: translateKey(en.equb.members.roleTenantRoleForThisMember), placeholder: translateKey(en.edir.eventsupport.selectARole), options: roleOptions },
+    props: {
+      label: translateKey(en.equb.members.roleTenantRoleForThisMember),
+      placeholder: translateKey(en.edir.eventsupport.selectARole),
+      options,
+      disabled,
+      hint: disabled
+        ? translateKey(en.equb.members.yourOwnRoleIsReadOnly)
+        : undefined,
+    },
   };
 }

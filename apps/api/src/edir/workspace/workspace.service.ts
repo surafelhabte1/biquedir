@@ -324,11 +324,19 @@ export class EdirWorkspaceService {
         if (!roles.some(({ roleRef }) => roleRef.roleCode !== "EDIR_MEMBER")) {
           throw new ForbiddenException();
         }
+        const subscriptionRequestIds = (await tx.platformSubscriptionPlanRequest.findMany({
+          where: { tenantId, productCode: "EDIR", edirWorkspaceId: workspaceId },
+          select: { requestId: true },
+        })).map(({ requestId }) => requestId);
         const rawEvents = await tx.auditAuditEvent.findMany({
           where: {
             tenantId,
-            domain: "EDIR",
-            contextJson: { path: ["workspaceId"], equals: workspaceId },
+            OR: [
+              { domain: "EDIR", contextJson: { path: ["workspaceId"], equals: workspaceId } },
+              { domain: "PLATFORM", resourceType: "SUBSCRIPTION_ASSIGNMENT", contextJson: { path: ["scopeId"], equals: workspaceId } },
+              { domain: "PLATFORM", resourceType: "EDIR_WORKSPACE", resourceId: workspaceId },
+              ...(subscriptionRequestIds.length ? [{ resourceType: "SUBSCRIPTION_PLAN_REQUEST", resourceId: { in: subscriptionRequestIds } }] : []),
+            ],
             ...(retentionCutoff ? { occurredAt: { gte: retentionCutoff } } : {}),
           },
           orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
@@ -341,6 +349,8 @@ export class EdirWorkspaceService {
             resourceId: true,
             occurredAt: true,
             contextJson: true,
+            domain: true,
+            actorUserRef: { select: { authUser: { select: { name: true } }, givenName: true, fatherName: true } },
           },
         });
         const auditActorIds = [...new Set(rawEvents.map((event) => event.actorUserId).filter((id): id is string => !!id))];
@@ -588,7 +598,7 @@ export class EdirWorkspaceService {
             : undefined;
           const roleLabel = snapshotRole
             ?? roleLabelForCode(historicalRole?.roleRef.roleCode)
-            ?? "Member";
+            ?? (event.domain === "PLATFORM" ? event.actorUserId ? "Platform Administrator" : "System" : "Member");
           return {
             id: event.auditEventId,
             action: event.action,
@@ -596,7 +606,9 @@ export class EdirWorkspaceService {
             resourceId: event.resourceId,
             resourceName: event.resourceId ? names.get(event.resourceId) ?? null : null,
             occurredAt: event.occurredAt.toISOString(),
-            performedByName: typeof details.performedByName === "string" ? details.performedByName : "Administrator",
+            performedByName: typeof details.performedByName === "string"
+              ? details.performedByName
+              : event.actorUserRef?.authUser?.name || [event.actorUserRef?.givenName, event.actorUserRef?.fatherName].filter(Boolean).join(" ") || "Administrator",
             performedByRole: roleLabel,
             details: mergedDetails,
           };

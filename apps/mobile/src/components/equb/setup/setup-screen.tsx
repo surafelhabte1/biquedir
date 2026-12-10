@@ -12,6 +12,7 @@ import { GeneralSettingsCard } from "./general-settings-card";
 import { useEqubAmountSettings, useInvalidateSetup } from "./setup-data";
 import {
   amountSectionOrder,
+  type OfficerRole,
   type EqubProfile,
   type SetupFormSection,
   type SetupScope,
@@ -27,12 +28,14 @@ export function SetupScreen({
   scope,
   profile,
   cycleStatus,
+  cycleOfficerRoles,
   canRead,
   canEdit,
 }: {
   scope: SetupScope;
   profile: EqubProfile;
   cycleStatus?: string;
+  cycleOfficerRoles?: OfficerRole[];
   canRead: boolean;
   canEdit: boolean;
 }) {
@@ -79,6 +82,7 @@ export function SetupScreen({
       ) : null}
       <GeneralSettingsCard
         profile={profile}
+        cycleOfficerRoles={cycleOfficerRoles}
         onEdit={canEdit ? () => openForm("general") : undefined}
       />
       {amounts.isLoading ? (

@@ -53,3 +53,6 @@ tree.txt
 
 # Uploaded files (payment evidence); override the location with FILE_STORAGE_DIR
 storage/
+apps/mobile/android/
+apps/mobile/ios/
+

@@ -177,6 +177,11 @@ export class EdirController {
   obligationCreate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.contributions.createOneOff(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
+  @Post(":workspaceId/obligation-batches/:batchId/members")
+  @Header("Cache-Control", "no-store")
+  obligationBatchAddMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("batchId") batchId: string, @Body() body: unknown) {
+    return this.contributions.addOneOffMembers(fromNodeHeaders(req.headers), tenant, workspace, batchId, body);
+  }
   @Post(":workspaceId/contributions/payments")
   @Header("Cache-Control", "no-store")
   contributionPayment(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
