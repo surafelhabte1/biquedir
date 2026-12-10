@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { NavigationItem } from "./navigation";
+import { navigationLabel, type NavigationItem } from "./navigation";
 import { useT } from "../../i18n/client";
 
 function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
@@ -45,13 +45,16 @@ export function PrimaryNavigation({ context, brandName, items, desktopCollapsed,
   const ungrouped = visible.filter(item => !item.group);
   const groups = [...new Set(visible.filter(item => item.group).map(item => item.group as string))];
 
-  const renderItem = (item: NavigationItem) => (
+  const renderItem = (item: NavigationItem) => {
+    const label = navigationLabel(item, t);
+    return (
     <li key={item.href}>
-      <Link href={item.href} title={t(item.label)} aria-label={t(item.label)} aria-current={isActive(item.href) ? "page" : undefined} onClick={onMobileClose}>
-        <NavigationIcon name={item.icon} /><span className="navigation-label">{t(item.label)}</span>
+      <Link href={item.href} title={label} aria-label={label} aria-current={isActive(item.href) ? "page" : undefined} onClick={onMobileClose}>
+        <NavigationIcon name={item.icon} /><span className="navigation-label">{label}</span>
       </Link>
     </li>
-  );
+    );
+  };
 
   return (
     <>
