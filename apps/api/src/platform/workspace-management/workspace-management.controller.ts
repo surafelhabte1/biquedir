@@ -482,14 +482,20 @@ export class PlatformWorkspaceManagementController {
       if (product === "EDIR") {
         await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspaceId}::uuid FOR UPDATE`;
         currentStatus = (await tx.edirWorkspace.findFirst({ where: { tenantId, edirWorkspaceId: workspaceId }, select: { status: true } }))?.status;
-        if (currentStatus && currentStatus !== "DECOMMISSIONED") await tx.edirWorkspace.update({ where: { edirWorkspaceId: workspaceId }, data: { status: "DECOMMISSIONED", updatedAt: new Date() } });
       } else {
         await tx.$queryRaw`SELECT equb_workspace_id FROM equb.workspace WHERE tenant_id=${tenantId}::uuid AND equb_workspace_id=${workspaceId}::uuid FOR UPDATE`;
         currentStatus = (await tx.equbWorkspace.findFirst({ where: { tenantId, equbWorkspaceId: workspaceId }, select: { status: true } }))?.status;
-        if (currentStatus && currentStatus !== "DECOMMISSIONED") await tx.equbWorkspace.update({ where: { equbWorkspaceId: workspaceId }, data: { status: "DECOMMISSIONED", updatedAt: new Date() } });
       }
       if (!currentStatus) throw new NotFoundException("Organization not found.");
       if (currentStatus === "DECOMMISSIONED") throw new ConflictException("Organization is already deleted.");
+      if (product === "EQUB" && currentStatus === "ACTIVE") {
+        throw new ConflictException("An active EQUB cannot be deleted.");
+      }
+      if (product === "EDIR") {
+        await tx.edirWorkspace.update({ where: { edirWorkspaceId: workspaceId }, data: { status: "DECOMMISSIONED", updatedAt: new Date() } });
+      } else {
+        await tx.equbWorkspace.update({ where: { equbWorkspaceId: workspaceId }, data: { status: "DECOMMISSIONED", updatedAt: new Date() } });
+      }
       const remainingWorkspaces = product === "EDIR"
         ? await tx.edirWorkspace.count({ where: { tenantId, status: { not: "DECOMMISSIONED" } } })
         : await tx.equbWorkspace.count({ where: { tenantId, status: { not: "DECOMMISSIONED" } } });

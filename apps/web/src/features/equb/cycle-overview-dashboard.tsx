@@ -100,7 +100,7 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
       <a className="ui-button ui-button--secondary" href={setupHref}>{t("Setup")}</a>
     </div>
 
-    {nextStepOpen && <Dialog title="Next steps" onClose={() => setNextStepOpen(false)}>
+    {nextStepOpen && <Dialog title={t("Next steps")} onClose={() => setNextStepOpen(false)}>
       <div className="equb-next-steps-dialog">
         {flowSteps.length ? <ol className="equb-next-steps">
           {flowSteps.map((step, index) => <li className={index === 0 ? "is-next" : "is-upcoming"} key={step.label}>

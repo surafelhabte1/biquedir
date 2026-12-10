@@ -135,6 +135,14 @@ export interface EqubParticipation {
   expectedContributions?: string;
   recordedContributions?: string;
   outstandingAmount?: string;
+  /** Whole-cycle standard savings totals, including future rounds and advance payments. */
+  totalPaid?: string;
+  totalRemaining?: string;
+  totalRounds?: number;
+  paidRounds?: number;
+  drawnRounds?: number;
+  winningPayouts?: Array<{ roundNo: number; status: "PAID" | "PARTIALLY_PAID" | "UNPAID" }>;
+  savingPositions?: Array<{ positionNo: number; share: number }>;
   currency?: string;
   payoutStatus?: string;
   shareHolders?: EqubShareHolder[];
@@ -694,7 +702,7 @@ export interface PayoutSignatureSlot {
   role: "WINNER" | "CHAIRPERSON" | "SECRETARY" | "COLLECTOR";
   /** The person who holds this slot, or null when nobody does. */
   label?: string | null;
-  /** False when no one holds the role, which is why the slot cannot be signed. */
+  /** False when no registered cycle member currently holds this configured role. */
   assigned: boolean;
   signed: boolean;
   signedAt?: string | null;
@@ -719,6 +727,7 @@ export interface PayoutRow {
   outstandingAmount: string;
   currency: string;
   signedCount: number;
+  requiredSignatureCount: number;
   decidedAt?: string | null;
   finished: boolean;
 }

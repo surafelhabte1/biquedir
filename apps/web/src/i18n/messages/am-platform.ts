@@ -353,6 +353,8 @@ export const amPlatform: Readonly<Record<string, string>> = {
   "Registration deleted": "ምዝገባው ተሰርዟል",
   "{name}'s pending registration was deleted by another administrator.": "በመጠባበቅ ላይ የነበረው የ{name} ምዝገባ በሌላ አስተዳዳሪ ተሰርዟል።",
   "New EQUB cycle requested": "አዲስ የእቁብ ዙር ተጠይቋል",
+  "EQUB round payment awaiting approval": "የእቁብ ዙር ክፍያ ማረጋገጫ ይጠብቃል",
+  "{name} submitted {amount} for Round {round} of {cycle}. Review the payment in Platform EQUB.": "{name} ለ{cycle} ዙር {round} {amount} አስገብቷል። ክፍያውን በፕላትፎርም እቁብ ይመልከቱ።",
   "{name} requested a new cycle. Approve the request and choose a plan.": "{name} አዲስ ዙር ጠይቋል። ጥያቄውን ያጽድቁና ዕቅድ ይምረጡ።",
   "Cycle request approved": "የዙር ጥያቄው ጸድቋል",
   "Cycle request rejected": "የዙር ጥያቄው ውድቅ ተደርጓል",

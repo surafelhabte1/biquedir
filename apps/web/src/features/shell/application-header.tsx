@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ProfileDropdown } from "./profile-dropdown";
-import type { NavigationItem } from "./navigation";
+import { navigationLabel, type NavigationItem } from "./navigation";
 import { useLocale, useT } from "../../i18n/client";
 import { formatEthiopian } from "../../i18n/ethiopian";
 import { LanguageSwitch } from "../../i18n/language-switch";
 import { NotificationBell } from "./notification-bell";
 
 
-export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo, switchOrganizationHref, showLanguageSwitch = false, notificationScope = "tenant" }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string }; switchOrganizationHref?: string; showLanguageSwitch?: boolean; notificationScope?: "tenant" | "platform" }) {
+export function ApplicationHeader({ title, profileName, profileRole, profilePhone, profileAvailable, navigation, showMenuButton = true, onMenuClick, switchTo, switchOrganizationHref, switchOrganizationLabel, showLanguageSwitch = false, notificationScope = "tenant" }: { title: string; profileName?: string | null; profileRole: string; profilePhone: string | null; profileAvailable: boolean; navigation: NavigationItem[]; showMenuButton?: boolean; onMenuClick: () => void; switchTo?: { label: string; href: string }; switchOrganizationHref?: string; switchOrganizationLabel?: string; showLanguageSwitch?: boolean; notificationScope?: "tenant" | "platform" }) {
   const t = useT();
   const locale = useLocale();
   const pathname = usePathname();
@@ -18,7 +18,7 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
   // Several tabs can share a route and differ only by query (e.g. Overview vs History both
   // open the cycles view, with/without a cycle). Match on path AND query, and let the most
   // specific item win, so the header shows the right tab instead of always the first one.
-  const activeTitle = (() => {
+  const activeItem = (() => {
     const matches = navigation.filter((item) => {
       const [path, qs] = item.href.split("?");
       if (pathname !== path) return false;
@@ -30,7 +30,7 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
     });
     const specificity = (item: NavigationItem) => [...new URLSearchParams(item.href.split("?")[1] ?? "")].length;
     matches.sort((a, b) => specificity(b) - specificity(a));
-    return matches[0]?.label ?? title;
+    return matches[0];
   })();
   const [dateLabel, setDateLabel] = useState("");
 
@@ -48,7 +48,7 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>}
         <div className="header-title-copy">
-          <h1>{t(activeTitle)}</h1>
+          <h1>{activeItem ? navigationLabel(activeItem, t) : t(title)}</h1>
           {dateLabel && <time className="header-date">{dateLabel}</time>}
         </div>
       </div>
@@ -61,6 +61,7 @@ export function ApplicationHeader({ title, profileName, profileRole, profilePhon
           phone={profileAvailable ? profilePhone : null}
           role={profileRole}
           switchOrganizationHref={switchOrganizationHref}
+          switchOrganizationLabel={switchOrganizationLabel}
         />
       </div>
     </header>

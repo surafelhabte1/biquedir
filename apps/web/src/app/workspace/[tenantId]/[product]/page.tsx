@@ -86,7 +86,7 @@ export default async function ProductLanding({
       cycleId={product === "equb" && typeof cycle === "string" ? cycle : undefined}
       equbView={equbView}
     >
-      {isEqubMember ? <MemberOverview cycles={equbSavings?.cycles ?? []} selectedCycleId={typeof cycle === "string" ? cycle : undefined} />
+      {isEqubMember ? <MemberOverview cycles={equbSavings?.cycles ?? []} tenantId={result.value.tenantId} workspaceId={result.value.workspaceId ?? requestedWorkspaceId} selectedCycleId={typeof cycle === "string" ? cycle : undefined} />
         : memberDashboard?.kind === "ok" ? <MemberDashboard dashboard={memberDashboard.value} tenantId={result.value.tenantId} />
         : product === "edir" ? (
         <EdirOverview
