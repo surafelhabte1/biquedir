@@ -24,6 +24,7 @@ type QueueSmsCommonParams = {
 };
 
 type QueueSmsParams = QueueSmsCommonParams & (
+  | { sourceDomain: "PLATFORM"; equbCycleId?: never; edirWorkspaceId?: never }
   | { sourceDomain: "EQUB"; equbCycleId: string; edirWorkspaceId?: never }
   | { sourceDomain: "EDIR"; edirWorkspaceId: string; equbCycleId?: never }
 );
@@ -71,7 +72,8 @@ export async function renderSmsTemplate(
  *   comms.delivery_attempt     (channel "SMS", status "QUEUED")
  *
  * Call it INSIDE the business transaction that performed the action, so the notification is
- * written atomically with the change that triggered it. Returns the number of recipients queued.
+ * written atomically with the change that triggered it. PLATFORM messages bypass tenant SMS
+ * allowances; EDIR and EQUB messages follow their subscription allowance rules.
  */
 export async function queueSms(
   tx: TenantTransaction,
