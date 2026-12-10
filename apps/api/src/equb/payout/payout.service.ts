@@ -120,7 +120,7 @@ export class EqubPayoutService {
           NULLIF(concat_ws(' ', wp.given_name, wp.father_name), '')
         ) AS "winnerName",
         pay.selected_at::text AS "decidedAt",
-        u.login_identifier AS "decidedBy",
+        COALESCE(selector_role."roleCode", 'OFFICER') AS "decidedBy",
         COALESCE(collected.total, 0)::text AS "collectedAmount",
         COALESCE(paid.total, 0)::text AS "paidAmount",
         COALESCE(sig.total, 0)::int AS "signedCount",
@@ -161,7 +161,19 @@ export class EqubPayoutService {
         ON wpos.tenant_id = pay.tenant_id AND wpos.equb_cycle_id = pay.equb_cycle_id
         AND wpos.participation_no = pay.winner_position AND wpos.current_status = 'ACTIVE'
       LEFT JOIN platform.user_account wp ON wp.user_id = wpos.user_id
-      LEFT JOIN platform.user_account u ON u.user_id::text = pay.selected_by
+      LEFT JOIN LATERAL (
+        SELECT r.role_code AS "roleCode"
+        FROM platform.role_assignment ra
+        JOIN platform.role r ON r.role_id = ra.role_id
+        JOIN platform.tenant_access ta
+          ON ta.user_id = ra.user_id AND ta.tenant_id = ra.tenant_id AND ta.access_status = 'ACTIVE'
+        WHERE ra.user_id::text = pay.selected_by AND ra.tenant_id = pay.tenant_id
+          AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+        ORDER BY CASE r.role_code
+          WHEN 'CHAIRPERSON' THEN 1 WHEN 'SECRETARY' THEN 2 WHEN 'COLLECTOR' THEN 3 ELSE 4
+        END
+        LIMIT 1
+      ) selector_role ON true
       LEFT JOIN LATERAL (
         SELECT sum(LEAST(COALESCE(a.allocated, 0), si.amount)) AS total
         FROM equb.contribution_schedule_item si

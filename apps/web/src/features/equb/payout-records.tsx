@@ -19,7 +19,7 @@ const DECISION_LABEL: Record<string, string> = {
 };
 
 const ROLE_LABEL: Record<string, string> = {
-  WINNER: "Winner", CHAIRPERSON: "Chairperson", SECRETARY: "Secretary", COLLECTOR: "Collector",
+  WINNER: "Winner", CHAIRPERSON: "Chairperson", SECRETARY: "Secretary", COLLECTOR: "Collector", OFFICER: "Officer",
 };
 
 export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
@@ -372,13 +372,13 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
         {detail.winnerPosition != null && (
           <div><dt>{t("Position")}</dt><dd>{detail.winnerPosition}</dd></div>
         )}
-        <div><dt>{t("How")}</dt><dd>{t(DECISION_LABEL[detail.decision] ?? detail.decision)}</dd></div>
+        <div><dt>{t("Payout outcome")}</dt><dd>{t(DECISION_LABEL[detail.decision] ?? detail.decision)}</dd></div>
         <div><dt>{t("Pot")}</dt><dd>{money(detail.potAmount)}</dd></div>
         <div><dt>{t("Collected")}</dt><dd>{money(detail.collectedAmount)}</dd></div>
         <div><dt>{t("Paid to winner")}</dt><dd>{money(detail.paidAmount)}</dd></div>
-        <div><dt>{t("Still to pay")}</dt><dd>{money(detail.outstandingAmount)}</dd></div>
-        {detail.decidedAt && <div><dt>{t("Decided")}</dt><dd>{formatDate(detail.decidedAt, t.locale)}</dd></div>}
-        {detail.decidedBy && <div><dt>{t("Decided by")}</dt><dd>{detail.decidedBy}</dd></div>}
+        <div><dt>{t("Remaining payout")}</dt><dd>{money(detail.outstandingAmount)}</dd></div>
+        {detail.decidedAt && <div><dt>{t("Drawn at")}</dt><dd>{formatDate(detail.decidedAt, t.locale)}</dd></div>}
+        {detail.decidedBy && <div><dt>{t("Drawn by")}</dt><dd>{t(ROLE_LABEL[detail.decidedBy] ?? detail.decidedBy)}</dd></div>}
         {/* A turn that moved between members reads as from and to. */}
         {detail.transferredFromName && (
           <div style={{ gridColumn: "1 / -1" }}><dt>{t("Turn moved")}</dt>

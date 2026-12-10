@@ -128,6 +128,14 @@ export interface EqubParticipation {
   expectedContributions?: string;
   recordedContributions?: string;
   outstandingAmount?: string;
+  /** Whole-cycle standard savings totals, including future rounds and advance payments. */
+  totalPaid?: string;
+  totalRemaining?: string;
+  totalRounds?: number;
+  paidRounds?: number;
+  drawnRounds?: number;
+  winningPayouts?: Array<{ roundNo: number; status: "PAID" | "PARTIALLY_PAID" | "UNPAID" }>;
+  savingPositions?: Array<{ positionNo: number; share: number }>;
   currency?: string;
   payoutStatus?: string;
   shareHolders?: EqubShareHolder[];

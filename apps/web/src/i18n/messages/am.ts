@@ -69,7 +69,7 @@ export const am: Readonly<Record<string, string>> = {
   "Collections": "ክፍያ ማሰባሰብ",
   "Draw": "እጣ",
   "Payout": "ክፍያ ማስረከብ",
-  "Reconcile and close": "ማስታረቅ እና መዝጋት",
+  "Reconcile and close": "ሂሳብ ማወራረድና መዝጋት",
   "Setup": "ዝግጅት",
   "History": "ታሪክ",
   "{context} primary navigation": "የ{context} ዋና ማውጫ",
