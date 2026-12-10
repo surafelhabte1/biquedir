@@ -12,7 +12,7 @@ export function memberNavigation(tenantId: string, product: "EDIR" | "EQUB", wor
       { label: "Overview", href: equbPath(tenantId, "overview", workspaceId, cycleId), icon: "dashboard", group: "Operations" },
     ];
     if (cycleId) {
-      items.push({ label: "Collections", href: equbPath(tenantId, "savings", workspaceId, cycleId), icon: "payments", group: "Operations" });
+      items.push({ label: "Collections", amLabel: "ክፍያ ማስረከብ", href: equbPath(tenantId, "savings", workspaceId, cycleId), icon: "payments", group: "Operations" });
       items.push({ label: "Draw", href: equbPath(tenantId, "draw", workspaceId, cycleId), icon: "calendar", group: "Operations" });
       items.push({ label: "Bylaws", href: equbPath(tenantId, "rules", workspaceId, cycleId), icon: "book", group: "Operations" });
     }

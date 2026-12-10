@@ -12,7 +12,9 @@ import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
-import { SIGNATURE_ROLES, assertFullySigned } from "./signatures.service.js";
+import {
+  payoutSignatureConfiguration, payoutSignerSlots, assertFullySigned,
+} from "./signatures.service.js";
 import { paymentSmsText, queueSms } from "../../comms/emit-sms.js";
 import { assertEqubCycleWritable } from "../workspace/cycle-access.js";
 
@@ -20,8 +22,9 @@ const ACTIVE_PAYMENT = Prisma.sql`pay.status NOT IN ('VOID','REVERSED','CANCELLE
 
 type PayoutRecord = {
   payoutId: string; period: number; status: string; selectionMethod: string | null;
-  winnerPosition: number | null; winnerName: string | null; decidedAt: string | null;
+  winnerPosition: number | null; winnerMemberId: string | null; winnerName: string | null; decidedAt: string | null;
   decidedBy: string | null; collectedAmount: string; paidAmount: string; signedCount: number;
+  requiredSignatureCount: number;
   winnerCoNames: string[] | null; soldForIncome: boolean;
   transferredFromName: string | null; transferredToName: string | null;
 };
@@ -111,6 +114,7 @@ export class EqubPayoutService {
         pay.status AS status,
         pay.selection_method AS "selectionMethod",
         pay.winner_position AS "winnerPosition",
+        pay.winner_member_id AS "winnerMemberId",
         COALESCE(
           NULLIF(concat_ws(' ', p.given_name, p.father_name), ''),
           NULLIF(concat_ws(' ', wp.given_name, wp.father_name), '')
@@ -120,6 +124,7 @@ export class EqubPayoutService {
         COALESCE(collected.total, 0)::text AS "collectedAmount",
         COALESCE(paid.total, 0)::text AS "paidAmount",
         COALESCE(sig.total, 0)::int AS "signedCount",
+        0::int AS "requiredSignatureCount",
         co.names AS "winnerCoNames",
         EXISTS (
           SELECT 1 FROM equb.cycle_income ci
@@ -211,6 +216,7 @@ export class EqubPayoutService {
       outstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), pot.minus(paid)).toString(),
       currency,
       signedCount: record.signedCount,
+      requiredSignatureCount: record.requiredSignatureCount,
       decidedAt: record.decidedAt,
       finished: record.status === "FULFILLED",
     };
@@ -220,7 +226,7 @@ export class EqubPayoutService {
   table(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant) => {
       const { rules, positions } = await this.rules(tx, tenant, workspaceId, cycleId);
-      const [records, settlements] = await Promise.all([
+      const [records, settlements, signerConfiguration] = await Promise.all([
         this.rows(tx, tenant, cycleId),
         tx.equbParticipationExitSettlement.findMany({
           where: { tenantId: tenant, equbCycleId: cycleId, status: { not: "CANCELLED" } },
@@ -229,10 +235,24 @@ export class EqubPayoutService {
           },
           orderBy: [{ status: "asc" }, { createdAt: "desc" }],
         }),
+        payoutSignatureConfiguration(tx, tenant, cycleId),
       ]);
+      const signatureRows = records.length ? await tx.equbPayoutSignature.findMany({
+        where: { tenantId: tenant, payoutId: { in: records.map((record) => record.payoutId) } },
+        select: { payoutId: true, role: true, signatoryUserId: true, signedAt: true },
+      }) : [];
+      const signaturesByPayout = new Map<string, typeof signatureRows>();
+      for (const row of signatureRows) signaturesByPayout.set(row.payoutId, [...(signaturesByPayout.get(row.payoutId) ?? []), row]);
       const pot = new Prisma.Decimal(rules.contributionAmount).mul(positions);
       return {
-        rows: records.map((record) => this.toRow(record, pot, rules.currency)),
+        rows: records.map((record) => {
+          const required = payoutSignerSlots(signerConfiguration, record.winnerMemberId, record.winnerName, record.winnerPosition);
+          const saved = signaturesByPayout.get(record.payoutId) ?? [];
+          const signedCount = required.filter((slot) => saved.some((row) =>
+            row.role === slot.role && row.signedAt !== null,
+          )).length;
+          return this.toRow({ ...record, signedCount, requiredSignatureCount: required.length }, pot, rules.currency);
+        }),
         currency: rules.currency,
         savingPerRound: rules.contributionAmount,
         positions,
@@ -324,6 +344,11 @@ export class EqubPayoutService {
         }),
       ]);
       const byRole = new Map(signatureRows.map((row) => [row.role, row]));
+      const signerConfiguration = await payoutSignatureConfiguration(tx, tenant, cycleId);
+      const requiredSigners = payoutSignerSlots(
+        signerConfiguration, record.winnerMemberId, record.winnerName, record.winnerPosition,
+      );
+      const signedRequiredCount = requiredSigners.filter((slot) => byRole.get(slot.role)?.signedAt).length;
 
       // A shared position is one winner made of several holders, so the pot
       // divides between them by the share each one saves.
@@ -349,7 +374,7 @@ export class EqubPayoutService {
         ORDER BY holder.rank, holder.joined`;
 
       return {
-        ...this.toRow(record, pot, rules.currency),
+        ...this.toRow({ ...record, signedCount: signedRequiredCount, requiredSignatureCount: requiredSigners.length }, pot, rules.currency),
         holders: holderRows.map((row) => ({
           name: row.name,
           fraction: row.fraction,
@@ -357,17 +382,17 @@ export class EqubPayoutService {
         })),
         selectionMethod: record.selectionMethod,
         decidedBy: record.decidedBy,
-        signatures: SIGNATURE_ROLES
-          .filter((role) => { const row = byRole.get(role); return row && row.signatoryUserId != null; })
-          .map((role) => {
-            const row = byRole.get(role)!;
+        signatures: requiredSigners.map((slot) => {
+            const row = byRole.get(slot.role);
+            const signed = !!row?.signedAt;
+            const sameSigner = !!row && row.signatoryUserId === slot.userId;
             return {
-              role,
-              label: row.signatoryLabel ?? null,
-              assigned: true,
-              signed: !!row.signedAt,
-              signedAt: row.signedAt?.toISOString() ?? null,
-              codeIssued: true,
+              role: slot.role,
+              label: signed ? row?.signatoryLabel ?? slot.label : slot.label,
+              assigned: slot.assigned || signed,
+              signed,
+              signedAt: row?.signedAt?.toISOString() ?? null,
+              codeIssued: !!row && (sameSigner || signed),
             };
           }),
         disbursements,

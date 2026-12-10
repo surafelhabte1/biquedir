@@ -680,7 +680,7 @@ export interface PayoutSignatureSlot {
   role: "WINNER" | "CHAIRPERSON" | "SECRETARY" | "COLLECTOR";
   /** The person who holds this slot, or null when nobody does. */
   label?: string | null;
-  /** False when no one holds the role, which is why the slot cannot be signed. */
+  /** False when no registered cycle member currently holds this configured role. */
   assigned: boolean;
   signed: boolean;
   signedAt?: string | null;
@@ -705,6 +705,7 @@ export interface PayoutRow {
   outstandingAmount: string;
   currency: string;
   signedCount: number;
+  requiredSignatureCount: number;
   decidedAt?: string | null;
   finished: boolean;
 }

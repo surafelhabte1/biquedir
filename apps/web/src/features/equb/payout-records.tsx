@@ -11,6 +11,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { formatDate } from "../../components/ui/format";
 import { evidenceHint, isTransfer, paymentMethodLabel, paymentMethodOptions } from "../../lib/payment-methods";
 import { equbRequest } from "./request";
+import { equbPath } from "./presentation";
 import { SellTurnDialog } from "./sell-turn-dialog";
 
 const DECISION_LABEL: Record<string, string> = {
@@ -62,7 +63,7 @@ export function PayoutRecords({ tenantId, workspaceId, cycle, canManage }: {
       return newlyPayable > 0 ? "TOP_UP_DUE" : "FINISHED";
     }
     if (Number(row.paidAmount) > 0) return "PART_PAID";
-    if (row.signedCount >= 4) return "READY_TO_PAY";
+    if (row.requiredSignatureCount > 0 && row.signedCount >= row.requiredSignatureCount) return "READY_TO_PAY";
     return "AWAITING_SIGNATURES";
   }
 
@@ -337,7 +338,9 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
     });
   }
 
-  const fullySigned = !!detail && detail.signatures.length > 0 && detail.signatures.every((s: PayoutSignatureSlot) => s.signed);
+  const missingSignerRoles = detail?.signatures.filter((slot: PayoutSignatureSlot) => !slot.assigned) ?? [];
+  const fullySigned = !!detail && detail.signatures.length > 0
+    && detail.signatures.every((slot: PayoutSignatureSlot) => slot.assigned && slot.signed);
   const available = detail
     ? Math.max(0, Math.min(
         Number(detail.collectedAmount) - Number(detail.paidAmount),
@@ -427,16 +430,19 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
       {(detail.decision !== "DRAWN" || action === "keep" || detail.signatures.some((s: PayoutSignatureSlot) => s.signed) || Number(detail.paidAmount) > 0 || detail.finished) && (
       <div style={{ marginTop: "1.5rem" }}>
         <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>{t("Signatures")}</h4>
-        {!detail.finished && !fullySigned && (
-          <p className="ui-help">{t("All listed roles must sign before the pot can be handed over.")}</p>
-        )}
+        {!detail.finished && !fullySigned && (missingSignerRoles.length
+          ? <p className="payout-missing-role-note" role="alert">
+            {t("Assign EQUB members to: {roles}.", { roles: missingSignerRoles.map(slot => t(ROLE_LABEL[slot.role] ?? slot.role)).join(", ") })}{" "}
+            <a className="payout-members-link" href={equbPath(tenantId, "participants", workspaceId, cycleId)} aria-label={t("Open EQUB members")}>{t("Assign members")}</a>
+          </p>
+          : <p className="ui-help">{t("All listed roles must sign before the pot can be handed over.")}</p>)}
         <DataTable caption={t("Payout signatures")}>
           <thead><tr><th scope="col">{t("Role")}</th><th scope="col">{t("Who")}</th><th scope="col">{t("Signed")}</th><th scope="col">{t("Code")}</th></tr></thead>
           <tbody>
             {detail.signatures.map(slot => (
               <tr key={slot.role}>
                 <td>{t(ROLE_LABEL[slot.role] ?? slot.role)}</td>
-                <td>{slot.label ?? (slot.codeIssued ? t("No one holds this role") : "—")}</td>
+                <td>{slot.label ?? (!slot.assigned ? t("Not assigned") : slot.codeIssued ? t("No one holds this role") : "—")}</td>
                 <td>{slot.signed
                   ? <>Yes{slot.signedAt && <div style={{ fontSize: "0.8rem", color: "var(--ui-muted, #6b7280)" }}>{formatDate(slot.signedAt, t.locale)}</div>}</>
                   : t("No")}</td>
@@ -458,7 +464,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
         </DataTable>
         {!detail.finished && !fullySigned && (
           <div className="ui-actions" style={{ marginTop: "0.5rem" }}>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => void requestCodes()}>
+            <Button type="button" className="payout-request-codes" variant="secondary" disabled={pending || missingSignerRoles.length > 0} onClick={() => void requestCodes()}>
               {codes ? t("Reissue codes") : t("Request codes")}
             </Button>
           </div>
