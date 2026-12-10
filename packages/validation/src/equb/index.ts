@@ -93,7 +93,6 @@ export const UpdateWorkspaceProfileSchema = z.strictObject({
   paymentDeadlineHours: z.number().int().min(0).max(720).optional().nullable(),
   guarantorRequired: z.boolean().optional().nullable(),
   consecutiveMissLimit: z.number().int().min(1).max(24).optional().nullable(),
-  bankAccountInfo: text(500).optional().nullable(),
   bankAccounts: bankAccountUpdates.optional(),
   drawMode: z.enum(["PER_ROUND", "UPFRONT"]).optional().nullable(),
 });

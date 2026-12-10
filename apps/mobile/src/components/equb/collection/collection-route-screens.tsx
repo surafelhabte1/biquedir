@@ -366,9 +366,6 @@ export function CollectionMemberRouteScreen() {
       bankAccounts={
         route.workspaceQuery.data.workspace.profile.bankAccounts ?? []
       }
-      legacyBankAccountInfo={
-        route.workspaceQuery.data.workspace.profile.bankAccountInfo
-      }
       canRecord={canRecord}
       isMemberSelf={
         Boolean(

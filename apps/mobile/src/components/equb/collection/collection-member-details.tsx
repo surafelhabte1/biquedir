@@ -639,7 +639,6 @@ export function CollectionMemberDetails({
   currency,
   paymentMethods,
   bankAccounts,
-  legacyBankAccountInfo,
   canRecord,
   isMemberSelf = false,
   onBack,
@@ -654,7 +653,6 @@ export function CollectionMemberDetails({
   currency: string;
   paymentMethods: string[];
   bankAccounts: EqubBankAccount[];
-  legacyBankAccountInfo?: string;
   canRecord: boolean;
   isMemberSelf?: boolean;
   onBack: () => void;
@@ -1021,7 +1019,6 @@ export function CollectionMemberDetails({
           rounds={rounds}
           maxRounds={maxRounds}
           bankAccounts={bankAccounts}
-          legacyBankAccountInfo={legacyBankAccountInfo}
           isMemberSelf={isMemberSelf}
           pendingRequests={pendingRequests}
           onCancel={() => setEntryForm(null)}

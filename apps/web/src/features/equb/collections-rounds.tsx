@@ -47,9 +47,9 @@ function memberStatus(member: EqubRoundMemberRow) {
 type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?: boolean };
 type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
 
-export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId, bankAccounts = [], legacyBankAccountInfo }: {
+export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId, bankAccounts = [] }: {
   path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
-  bankAccounts?: EqubBankAccount[]; legacyBankAccountInfo?: string;
+  bankAccounts?: EqubBankAccount[];
 }) { const t = useT();
   const pathname = usePathname();
   const [data, setData] = useState<EqubCollectionRounds>();
@@ -408,7 +408,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
       rounds={data.rounds} round={target.round} member={target.member}
       maxRounds={data.positionCount}
       methods={data.paymentMethods} currency={data.currency} penaltyAmounts={penaltyAmounts}
-      bankAccounts={bankAccounts} legacyBankAccountInfo={legacyBankAccountInfo}
+      bankAccounts={bankAccounts}
       startPayment={target.startPayment}
       onClose={() => setTarget(undefined)}
       onSaved={message => { setSuccess(message); setTarget(undefined); void run(() => load()); }}
@@ -494,12 +494,12 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
  * One member's money for one round. Records against every position they hold in the
  * round, and can spread a payment into later rounds for someone paying ahead.
  */
-function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, maxRounds, methods, currency, penaltyAmounts, bankAccounts, legacyBankAccountInfo, startPayment, onClose, onSaved }: {
+function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, maxRounds, methods, currency, penaltyAmounts, bankAccounts, startPayment, onClose, onSaved }: {
   path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
   rounds: EqubRoundGroup[]; round: EqubRoundGroup; member: EqubRoundMemberRow;
   maxRounds: number;
   methods: string[]; currency: string; penaltyAmounts?: Record<string, string>; startPayment?: boolean;
-  bankAccounts: EqubBankAccount[]; legacyBankAccountInfo?: string;
+  bankAccounts: EqubBankAccount[];
   onClose: () => void; onSaved: (message: string) => void;
 }) { const t = useT();
   const isMemberSelf = !!memberUserId && member.userId === memberUserId && !canRecord;
@@ -946,7 +946,6 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         {isMemberSelf && <p className="ui-help">{t("Your collector confirms this before it appears on your record.")}</p>}
         {isMemberSelf && !activeBankAccounts.length && <div className="ui-help">
           {t("No active bank accounts are configured.")}
-          {legacyBankAccountInfo && <div>{t("Existing bank account information")}: {legacyBankAccountInfo}</div>}
         </div>}
         {/* The round amount is hidden once the saving is fully paid, so only the penalty is left. */}
         {roundDue > 0 ? <Field

@@ -210,12 +210,6 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
             )) : t("Not set")}
           </dd>
         </div>
-        {p.bankAccountInfo && (
-          <div>
-            <dt>{t("Existing bank account information")}</dt>
-            <dd>{p.bankAccountInfo}</dd>
-          </div>
-        )}
       </>
     );
   }
@@ -368,7 +362,6 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
                   {t("Add bank account")}
                 </Button>
                 {!bankAccountsValid && <span className="ui-help">{t("Enter both a bank name and account number.")}</span>}
-                {p.bankAccountInfo && <p className="ui-help">{t("Existing bank account information")}: {p.bankAccountInfo}</p>}
               </div>
             </Field>
           </div>

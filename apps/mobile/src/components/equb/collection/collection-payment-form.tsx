@@ -262,7 +262,6 @@ export function CollectionPaymentForm({
   rounds,
   maxRounds,
   bankAccounts = [],
-  legacyBankAccountInfo,
   isMemberSelf = false,
   pendingRequests = [],
   onCancel,
@@ -278,7 +277,6 @@ export function CollectionPaymentForm({
   rounds: EqubRoundGroup[];
   maxRounds: number;
   bankAccounts?: EqubBankAccount[];
-  legacyBankAccountInfo?: string;
   isMemberSelf?: boolean;
   pendingRequests?: EqubCollectionCellDetail["pendingRequests"];
   onCancel: () => void;
@@ -681,31 +679,6 @@ export function CollectionPaymentForm({
                   en.equb.collection.noActiveBankAccountsConfigured,
                 )}
               </Text>
-            ) : null}
-            {isMemberSelf &&
-            activeBankAccounts.length === 0 &&
-            legacyBankAccountInfo ? (
-              <View style={{ gap: 4 }}>
-                <Text
-                  disableTranslation
-                  style={{
-                    color: colors.onSurface,
-                    fontSize: scale(12),
-                    fontFamily: "PlusJakartaSansSemiBold",
-                  }}
-                >
-                  {translateKey(en.equb.setup.legacyBankAccountInfo)}
-                </Text>
-                <Text
-                  disableTranslation
-                  style={{
-                    color: colors.onSurfaceVariant,
-                    fontSize: scale(12),
-                  }}
-                >
-                  {legacyBankAccountInfo}
-                </Text>
-              </View>
             ) : null}
             {unpaidPenalties.length ? (
               <>

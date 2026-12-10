@@ -86,7 +86,6 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Copy account number": "የሂሳብ ቁጥር ቅዳ",
   "Account number copied.": "የሂሳብ ቁጥሩ ተቀድቷል።",
   "Could not copy account number.": "የሂሳብ ቁጥሩን መቅዳት አልተቻለም።",
-  "Existing bank account information": "ነባር የባንክ ሂሳብ መረጃ",
   "Enter both a bank name and account number.": "የባንክ ስምና የሂሳብ ቁጥር ሁለቱንም ያስገቡ።",
   "No active bank accounts are configured.": "ንቁ የባንክ ሂሳብ አልተዘጋጀም።",
   "Select an active bank account.": "ንቁ የባንክ ሂሳብ ይምረጡ።",

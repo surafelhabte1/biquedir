@@ -5418,7 +5418,6 @@ export class EqubWorkspaceService {
         }
       }
       const auditData = { ...parsed.data } as Record<string, unknown>;
-      delete auditData.bankAccountInfo;
       if (bankAccounts !== undefined) {
         auditData.bankAccounts = (existing.bankAccounts as Array<{
           id: string;

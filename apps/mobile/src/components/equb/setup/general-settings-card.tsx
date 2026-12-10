@@ -177,12 +177,6 @@ export function GeneralSettingsCard({
           muted
         />
       )}
-      {profile.bankAccountInfo ? (
-        <SettingsRow
-          label={translateKey(en.equb.setup.legacyBankAccountInfo)}
-          value={profile.bankAccountInfo}
-        />
-      ) : null}
     </SettingsCard>
   );
 }
