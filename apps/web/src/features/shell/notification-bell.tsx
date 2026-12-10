@@ -439,6 +439,18 @@ function describePlatform(item: PlatformNotification, t: Translate) {
       return { tone: "amber", title: t(p.requestType === "CAPACITY_ADDON" ? "Capacity add-on request" : "Subscription plan request"), body: p.requestType === "CAPACITY_ADDON"
         ? t("{name} requested additional capacity and submitted {amount} for review.", { name: text(p.workspaceName), amount: `ETB ${text(p.amountEtb)}` })
         : t("{name} requested {plan} and submitted a payment of {amount} for review.", { name: text(p.workspaceName), plan: text(p.planName), amount: `ETB ${text(p.amountEtb)}` }), href: "/platform/overview" };
+    case "PLATFORM_EQUB_INSTALLMENT_SUBMITTED": {
+      const custom = p._templateText && typeof p._templateText === "object" ? p._templateText as Record<string, unknown> : {};
+      const amount = `ETB ${text(p.amount)}`;
+      return {
+        tone: "amber",
+        title: text(custom.title) || t("EQUB round payment awaiting approval"),
+        body: text(custom.body) || t("{name} submitted {amount} for Round {round} of {cycle}. Review the payment in Platform EQUB.", {
+          name, amount, round: Number(p.installmentNo ?? 0), cycle: text(p.cycleName),
+        }),
+        href: "/platform/equb",
+      };
+    }
     case "PLATFORM_WORKSPACE_STATUS_CHANGED": {
       const active = p.status === "ACTIVE";
       return { tone: active ? "green" : "red", title: t(active ? "Organization reactivated" : "Organization suspended"), body: t(active

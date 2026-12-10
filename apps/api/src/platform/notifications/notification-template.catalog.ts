@@ -219,6 +219,15 @@ for (const item of NOTIFICATION_TEMPLATE_DEFAULTS) {
 
 NOTIFICATION_TEMPLATE_DEFAULTS.push(
   {
+    templateCode: "PLATFORM_EQUB_INSTALLMENT_SUBMITTED", name: "EQUB round payment awaiting approval", category: "PLATFORM", channels: ["SMS", "IN_APP"],
+    variables: ["organizationName", "cycleName", "installmentNo", "amount", "currency"],
+    exampleValues: { organizationName: "Abune Gorgorios EQUB", cycleName: "December 2026", installmentNo: "2", amount: "250.00", currency: "ETB" },
+    translations: text(
+      { smsBody: "{{organizationName}} submitted its {{currency}} {{amount}} subscription payment for Round {{installmentNo}} of {{cycleName}}. It is awaiting platform approval.", inAppTitle: "EQUB round payment awaiting approval", inAppBody: "{{organizationName}} submitted {{currency}} {{amount}} for Round {{installmentNo}} of {{cycleName}}. Review the payment in Platform EQUB." },
+      { smsBody: "{{organizationName}} ለ{{cycleName}} ዙር {{installmentNo}} የ{{currency}} {{amount}} የእቁብ ክፍያ አስገብቷል። የፕላትፎርም ማረጋገጫ ይጠብቃል።", inAppTitle: "የእቁብ ዙር ክፍያ ማረጋገጫ ይጠብቃል", inAppBody: "{{organizationName}} ለ{{cycleName}} ዙር {{installmentNo}} {{currency}} {{amount}} አስገብቷል። ክፍያውን በፕላትፎርም እቁብ ይመልከቱ።" },
+    ),
+  },
+  {
     templateCode: "EQUB_NEXT_CYCLE_MEMBER_ADDED", name: "EQUB member added to next EQUB registration", category: "EQUB", channels: ["SMS", "IN_APP"],
     variables: ["memberName", "cycleName"], exampleValues: { memberName: "Abebe Kebede", cycleName: "December 2026" },
     translations: text(
