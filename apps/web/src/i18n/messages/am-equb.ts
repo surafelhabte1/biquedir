@@ -229,7 +229,7 @@ export const amEqub: Readonly<Record<string, string>> = {
   "Member profile updated.": "የአባሉ መረጃ ተስተካክሏል።",
   "Member status": "የአባል ሁኔታ",
   "ID type": "የመታወቂያ ዓይነት",
-  "ID number": "የመታወቂያ ቁጥር",
+  "ID document": "የመታወቂያ ሰነድ",
   "Activate member": "አባሉን አንቃ",
   "Deactivate member": "አባሉን አቦዝን",
   "Remove from EQUB": "ከእቁብ አስወግድ",

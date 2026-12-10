@@ -728,7 +728,9 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         )}
         {(activePosition.identityType || activePosition.identityValue) && <>
           <div><dt>{t("ID type")}</dt><dd>{activePosition.identityType ? t(activePosition.identityType) : t("Not provided")}</dd></div>
-          <div><dt>{t("ID number")}</dt><dd>{activePosition.identityValue ?? t("Not provided")}</dd></div>
+          <div><dt>{t("ID document")}</dt><dd>{activePosition.identityValue
+            ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(activePosition.identityValue)}`} target="_blank" rel="noreferrer noopener">{t("Open")}</a>
+            : t("Not provided")}</dd></div>
         </>}
         <div><dt>{t("Role")}</dt><dd>{t(activePosition.role ?? "Member")}</dd></div>
         <div><dt>{t("Assigned positions")}</dt><dd>{activePosition.positions ?? activePosition.participationNo}</dd></div>
