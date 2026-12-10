@@ -93,10 +93,12 @@ export class SmsDispatchScheduler implements OnModuleInit, OnModuleDestroy {
       });
       if (preference && !preference.enabled) {
         await tx.commsDeliveryAttempt.updateMany({
-          where: { tenantId, channel: "SMS", status: "QUEUED" },
+          where: {
+            tenantId, channel: "SMS", status: "QUEUED",
+            recipientSnapshotRef: { is: { communicationEventRef: { is: { sourceDomain: { not: "PLATFORM" } } } } },
+          },
           data: { status: "SKIPPED" },
         });
-        return [] as { id: string; to: string; message: string }[];
       }
 
       // 2. Reclaim stale SENDING rows (crash recovery).

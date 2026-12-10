@@ -808,7 +808,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void changeRegistrationStatus(selectedWorkspace, "REJECTED")}>{t("Reject")}</Button>
             <Button type="button" disabled={busy} onClick={() => void approveRegistrationRequest(selectedWorkspace)}>{busy ? t("Approving...") : t("Approve {product}", { product })}</Button>
           </> : <>
-            <Button type="button" variant="ghost" disabled={busy || selectedWorkspace.status === "DECOMMISSIONED"} onClick={() => setDeleteTarget(selectedWorkspace)}>{t("Delete")}</Button>
+            {(product !== "EQUB" || selectedWorkspace.status !== "ACTIVE") && <Button type="button" variant="ghost" disabled={busy || selectedWorkspace.status === "DECOMMISSIONED"} onClick={() => setDeleteTarget(selectedWorkspace)}>{t("Delete")}</Button>}
             {selectedWorkspace.status !== "DECOMMISSIONED" && <Button type="button" variant="secondary" disabled={busy || selectedWorkspace.status === "SETUP"} onClick={() => void changeWorkspaceStatus(selectedWorkspace, selectedWorkspace.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED")}>
               {selectedWorkspace.status === "SUSPENDED" ? t("Activate {product}", { product }) : t("Suspend {product}", { product })}
             </Button>}
