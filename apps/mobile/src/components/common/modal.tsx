@@ -14,6 +14,7 @@ export const Index = () => {
   const { colors } = useTheme();
   const modalProps = useModalStore((state) => state.modalProps);
   const closeModal = useModalStore((state) => state.closeModal);
+  const isFullScreen = modalProps.fullScreen === true;
 
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -119,12 +120,28 @@ export const Index = () => {
         }
         allowSwipeDismissal={false}
       >
-        <View className="flex-1 items-center justify-center bg-[rgba(0,0,0,0.5)]">
+        <View
+          className={
+            isFullScreen
+              ? "flex-1"
+              : "flex-1 items-center justify-center bg-[rgba(0,0,0,0.5)]"
+          }
+        >
           <View
-            className="p-5 rounded-2xl !max-h-[50%]"
+            className={
+              isFullScreen ? "flex-1" : "p-5 rounded-2xl !max-h-[50%]"
+            }
             style={{
-              width: `${widthPercent}%`,
-              backgroundColor: colors.surface,
+              ...(isFullScreen
+                ? {
+                    width: "100%",
+                    height: "100%",
+                    backgroundColor: colors.surface,
+                  }
+                : {
+                    width: `${widthPercent}%`,
+                    backgroundColor: colors.surface,
+                  }),
             }}
           >
             {(modalProps.header?.show === true ||
@@ -165,13 +182,17 @@ export const Index = () => {
               </View>
             )}
 
-            <ScrollView
-              className="mt-0"
-              contentContainerStyle={{ paddingBottom: 8 }}
-              keyboardShouldPersistTaps="handled"
-            >
-              {contentNode}
-            </ScrollView>
+            {isFullScreen ? (
+              contentNode
+            ) : (
+              <ScrollView
+                className="mt-0"
+                contentContainerStyle={{ paddingBottom: 8 }}
+                keyboardShouldPersistTaps="handled"
+              >
+                {contentNode}
+              </ScrollView>
+            )}
           </View>
         </View>
       </Modal>

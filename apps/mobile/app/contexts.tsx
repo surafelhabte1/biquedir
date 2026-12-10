@@ -1,10 +1,18 @@
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import { useSignOut } from "@/src/hooks/use-sign-out";
+import i18n from "@/i18n";
+import { apiRequest } from "@/src/services/api";
+import { useTenantStore } from "@/src/store/tenant.store";
+import { useUserStore } from "@/src/store/auth.store";
+import { availableProducts, newestWorkspaceForProduct } from "@/src/utils/workspace-selection";
+import type { WorkspaceResolution } from "../../../packages/contracts/src/platform/workspace-resolution";
 import type { ProductCode } from "../../../packages/contracts/src/platform/product";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, LogOut } from "lucide-react-native";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect } from "react";
 import { useTheme, type MD3Theme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import en from "@/i18n/locales/en.json";
@@ -41,6 +49,71 @@ function DestinationRow({ label, onPress, colors }: DestinationRowProps) {
 export default function Contexts() {
   const { colors } = useTheme();
   const { handleSignOut, signingOut } = useSignOut();
+  const params = useLocalSearchParams<{ from?: string | string[] }>();
+  const from = Array.isArray(params.from) ? params.from[0] : params.from;
+  const userId = useUserStore((state) => state.userData.id);
+  const setTenant = useTenantStore((state) => state.setTenant);
+  const resolutionQuery = useQuery({
+    queryKey: ["workspace-resolution", userId],
+    queryFn: () =>
+      apiRequest<WorkspaceResolution>("/api/platform/workspace-resolution"),
+    enabled: Boolean(userId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const resolution = resolutionQuery.data;
+  const products = resolution ? availableProducts(resolution) : [];
+
+  const enterWorkspace = (product: ProductCode) => {
+    if (from) {
+      router.push({
+        pathname: "/workspaces/[product]",
+        params: { product, from },
+      });
+      return;
+    }
+    const selection = resolution
+      ? newestWorkspaceForProduct(resolution, product)
+      : undefined;
+    if (!selection) {
+      router.push({
+        pathname: "/workspaces/[product]",
+        params: { product },
+      });
+      return;
+    }
+
+    setTenant({
+      id: selection.tenantId,
+      name: selection.workspaceName || selection.tenantName,
+      product: selection.product,
+      workspaceId: selection.workspaceId,
+      audience: selection.audience,
+      role: selection.role,
+    });
+    router.replace(product === "EDIR" ? "/edir" : "/home");
+  };
+
+  useEffect(() => {
+    if (!resolution || from) return;
+    if (resolution.platformAvailable) {
+      router.replace("/platform");
+      return;
+    }
+    const available = availableProducts(resolution);
+    if (available.length !== 1) return;
+    const selection = newestWorkspaceForProduct(resolution, available[0]!);
+    if (!selection) return;
+    setTenant({
+      id: selection.tenantId,
+      name: selection.workspaceName || selection.tenantName,
+      product: selection.product,
+      workspaceId: selection.workspaceId,
+      audience: selection.audience,
+      role: selection.role,
+    });
+    router.replace(selection.product === "EDIR" ? "/edir" : "/home");
+  }, [from, resolution, setTenant]);
 
   const renderSignOut = () => (
     <Button
@@ -70,8 +143,6 @@ export default function Contexts() {
     },
   ];
 
-  const products: ProductCode[] = ["EDIR", "EQUB"];
-
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
@@ -97,6 +168,16 @@ export default function Contexts() {
         </View>
 
         <View style={cardStyle}>
+          {from ? (
+            <Button
+              title={translateKey(en.equb.payout.back, "equb.payout.back")}
+              onPress={() => router.back()}
+              mode={buttonMode.TEXT}
+              tranparent
+              textColor={colors.onSurfaceVariant}
+              style={styles.backButton}
+            />
+          ) : null}
           <Text
             disableTranslation
             style={[styles.eyebrow, { color: colors.primary }]}
@@ -117,31 +198,101 @@ export default function Contexts() {
               en.app.selectEdirOrEqubToSeeTheOrganizationsAvailableToYou,
             )}
           </Text>
-          <View
-            style={[
-              styles.group,
-              {
-                borderTopColor: colors.outline,
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              },
-            ]}
-          >
-            {products.map((product) => (
-              <DestinationRow
-                key={product}
-                label={product}
-                onPress={() =>
-                  router.push({
-                    pathname: "/workspaces/[product]",
-                    params: { product },
-                  })
-                }
-                colors={colors}
+          {resolutionQuery.isLoading ? (
+            <View style={styles.status}>
+              <ActivityIndicator color={colors.primary} />
+              <Text
+                disableTranslation
+                style={[styles.description, { color: colors.onSurfaceVariant }]}
+              >
+                {translateKey(en.app.loadingYourDestinations)}
+              </Text>
+            </View>
+          ) : resolutionQuery.error ? (
+            <View style={styles.status}>
+              <Text
+                disableTranslation
+                style={[styles.description, { color: colors.onSurfaceVariant }]}
+              >
+                {translateKey(en.app.couldNotLoadYourDestinations)}
+              </Text>
+              <Button
+                title={translateKey(en.common.tryAgain)}
+                onPress={() => void resolutionQuery.refetch()}
+                loading={resolutionQuery.isFetching}
+                disabled={resolutionQuery.isFetching}
+                mode={buttonMode.OUTLINE}
+                tranparent
+                textColor={colors.primary}
               />
-            ))}
-          </View>
+            </View>
+          ) : products.length ? (
+            <View
+              style={[
+                styles.group,
+                {
+                  borderTopColor: colors.outline,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                },
+              ]}
+            >
+              {products.map((product) => {
+                const count = resolution
+                  ? resolution.workspaces.length
+                    ? resolution.workspaces.filter(
+                        (workspace) => workspace.product === product,
+                      ).length
+                    : resolution.tenants.filter((tenant) =>
+                        tenant.products.includes(product),
+                      ).length
+                  : 0;
+                return (
+                  <View key={product} style={styles.productRow}>
+                    <DestinationRow
+                      label={product}
+                      onPress={() => enterWorkspace(product)}
+                      colors={colors}
+                    />
+                    <Text
+                      disableTranslation
+                      style={[
+                        styles.productDescription,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {translateKey(
+                        product === "EQUB"
+                          ? en.app.equbProductDescription
+                          : en.app.edirProductDescription,
+                      )}
+                    </Text>
+                    <Text
+                      disableTranslation
+                      style={[
+                        styles.productCount,
+                        { color: colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {i18n.t(translateKey(en.app.workspaceAccessCount), {
+                        count,
+                      })}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : (
+            <View style={styles.status}>
+              <Text
+                disableTranslation
+                style={[styles.description, { color: colors.onSurfaceVariant }]}
+              >
+                {translateKey(en.app.noWorkspaceAccess)}
+              </Text>
+            </View>
+          )}
           {renderSignOut()}
         </View>
 
@@ -224,6 +375,27 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 16,
     marginBottom: 20,
+  },
+  backButton: {
+    alignSelf: "flex-start",
+    marginBottom: 8,
+  },
+  status: {
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 20,
+  },
+  productRow: {
+    gap: 4,
+  },
+  productDescription: {
+    fontSize: scale(11),
+    lineHeight: scale(16),
+    paddingHorizontal: 4,
+  },
+  productCount: {
+    fontSize: scale(10),
+    paddingHorizontal: 4,
   },
   destination: {
     borderWidth: 1,

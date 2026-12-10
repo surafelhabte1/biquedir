@@ -166,6 +166,7 @@ export interface EqubSavingPenalty {
   createdByName?: string | null;
   waivedAt?: string | null;
   waiveReason?: string | null;
+  paymentRequests?: EqubSavingRequest[];
 }
 /** One cell of the collections matrix: a position's obligation for one round. */
 export interface EqubCollectionCell {

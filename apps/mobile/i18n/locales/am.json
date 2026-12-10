@@ -5,7 +5,11 @@
     "clearSelection": "ምርጫን አጽዳ",
     "position": "የቦታ ቁጥር",
     "tryAgain": "እንደገና ይሞክሩ",
-    "cancel": "ይቅር"
+    "cancel": "ይቅር",
+    "copyTransactionReference": "የግብይት ማጣቀሻን ቅዳ",
+    "copiedToClipboard": "ወደ ቅንጥብ ሰሌዳ ተቀድቷል",
+    "couldNotCopyToClipboard": "ወደ ቅንጥብ ሰሌዳ መቅዳት አልተቻለም",
+    "view": "ይመልከቱ"
   },
   "language": {
     "title": "ቋንቋ ይምረጡ",
@@ -149,6 +153,9 @@
       "officerRolesMustBeUnique": "የባለሥልጣን ሚናዎች ልዩ መሆን አለባቸው።",
       "enterAValidMeetingTime": "ትክክለኛ የስብሰባ ሰዓት ያስገቡ።",
       "removeUnsupportedControlCharacters": "የማይደገፉ የቁጥጥር ቁምፊዎችን ያስወግዱ።"
+    },
+    "collection": {
+      "paymentReportStatus": "ሪፖርት"
     },
     "draw": {
       "couldNotLoadRoundBuyers": "የዚህን ዙር ገዢዎች ማምጣት አልተቻለም።",

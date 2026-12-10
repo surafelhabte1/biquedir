@@ -710,8 +710,42 @@ export class EqubSavingsService {
           EXISTS (
             SELECT 1 FROM equb.saving_payment_request r
             CROSS JOIN LATERAL jsonb_array_elements(r.allocations_json) alloc
-            WHERE r.tenant_id = cp.tenant_id AND r.cycle_participation_id = cp.cycle_participation_id
-              AND r.status = 'PENDING' AND alloc->>'obligationId' = si.equb_obligation_id::text
+            WHERE r.tenant_id = si.tenant_id AND r.equb_cycle_id = si.equb_cycle_id
+              AND r.status = 'PENDING'
+              AND (
+                alloc->>'obligationId' = si.equb_obligation_id::text
+                OR EXISTS (
+                  SELECT 1 FROM equb.saving_penalty sp
+                  WHERE sp.tenant_id = si.tenant_id
+                    AND sp.equb_cycle_id = si.equb_cycle_id
+                    AND sp.cycle_participation_id = si.cycle_participation_id
+                    AND (
+                      sp.equb_obligation_id = si.equb_obligation_id
+                      OR (
+                        sp.equb_obligation_id IS NULL
+                        AND 1 = (
+                          SELECT count(*)
+                          FROM equb.contribution_schedule_item only_round
+                          WHERE only_round.tenant_id = si.tenant_id
+                            AND only_round.equb_cycle_id = si.equb_cycle_id
+                            AND only_round.cycle_participation_id = si.cycle_participation_id
+                            AND only_round.status NOT IN ('CANCELLED', 'VOID')
+                        )
+                      )
+                    )
+                    AND sp.saving_penalty_id::text = alloc->>'obligationId'
+                    AND sp.status <> 'WAIVED'
+                )
+                OR EXISTS (
+                  SELECT 1 FROM equb.additional_contribution ac
+                  WHERE ac.tenant_id = si.tenant_id
+                    AND ac.equb_cycle_id = si.equb_cycle_id
+                    AND ac.cycle_participation_id = si.cycle_participation_id
+                    AND ac.equb_obligation_id = si.equb_obligation_id
+                    AND ac.additional_contribution_id::text = alloc->>'obligationId'
+                    AND ac.status <> 'VOID'
+                )
+              )
           ) AS "hasPendingRequest"
         FROM equb.contribution_schedule_item si
         JOIN equb.cycle_participation cp
@@ -992,9 +1026,42 @@ export class EqubSavingsService {
             SELECT 1 FROM equb.saving_payment_request r
             CROSS JOIN LATERAL jsonb_array_elements(r.allocations_json) alloc
             WHERE r.tenant_id = cp.tenant_id
-              AND r.cycle_participation_id = cp.cycle_participation_id
+              AND r.equb_cycle_id = cp.equb_cycle_id
               AND r.status = 'PENDING'
-              AND alloc->>'obligationId' = si.equb_obligation_id::text
+              AND (
+                alloc->>'obligationId' = si.equb_obligation_id::text
+                OR EXISTS (
+                  SELECT 1 FROM equb.saving_penalty sp
+                  WHERE sp.tenant_id = si.tenant_id
+                    AND sp.equb_cycle_id = si.equb_cycle_id
+                    AND sp.cycle_participation_id = si.cycle_participation_id
+                    AND (
+                      sp.equb_obligation_id = si.equb_obligation_id
+                      OR (
+                        sp.equb_obligation_id IS NULL
+                        AND 1 = (
+                          SELECT count(*)
+                          FROM equb.contribution_schedule_item only_round
+                          WHERE only_round.tenant_id = si.tenant_id
+                            AND only_round.equb_cycle_id = si.equb_cycle_id
+                            AND only_round.cycle_participation_id = si.cycle_participation_id
+                            AND only_round.status NOT IN ('CANCELLED', 'VOID')
+                        )
+                      )
+                    )
+                    AND sp.saving_penalty_id::text = alloc->>'obligationId'
+                    AND sp.status <> 'WAIVED'
+                )
+                OR EXISTS (
+                  SELECT 1 FROM equb.additional_contribution ac
+                  WHERE ac.tenant_id = si.tenant_id
+                    AND ac.equb_cycle_id = si.equb_cycle_id
+                    AND ac.cycle_participation_id = si.cycle_participation_id
+                    AND ac.equb_obligation_id = si.equb_obligation_id
+                    AND ac.additional_contribution_id::text = alloc->>'obligationId'
+                    AND ac.status <> 'VOID'
+                )
+              )
           ) AS "hasPendingRequest"
         FROM equb.cycle_participation cp
         JOIN platform.user_account p ON p.user_id = cp.user_id
@@ -1133,7 +1200,6 @@ export class EqubSavingsService {
         ORDER BY ccp.joined_at ASC`;
       // Reported-but-unapproved payments ride along so an officer can review them from
       // the same place they collect, instead of a separate queue.
-      const pendingForPosition = await this.requestRows(tx, tenant, cycleId, round.cycleParticipationId, "PENDING");
       const [paid, penalties, payments, positions, additionalRows] = await Promise.all([
         tx.$queryRaw<Array<{ total: string }>>`
           SELECT COALESCE(sum(a.allocated_amount), 0)::text AS total
@@ -1176,6 +1242,26 @@ export class EqubSavingsService {
         obligationId,
         ...penalties.map((penalty) => penalty.savingPenaltyId),
         ...(additionalRow ? [additionalRow.additionalContributionId] : []),
+      ]);
+      const [pendingForPosition, penaltyPaymentRequests] = await Promise.all([
+        this.requestRows(
+          tx,
+          tenant,
+          cycleId,
+          undefined,
+          "PENDING",
+          [...pendingObligationIds],
+        ),
+        penalties.length
+          ? this.requestRows(
+              tx,
+              tenant,
+              cycleId,
+              undefined,
+              undefined,
+              penalties.map((penalty) => penalty.savingPenaltyId),
+            )
+          : Promise.resolve([]),
       ]);
       const pendingRequests = pendingForPosition.filter((request) =>
         request.allocations.some((allocation) => pendingObligationIds.has(allocation.obligationId)),
@@ -1227,7 +1313,17 @@ export class EqubSavingsService {
           ...additionalPayments.map((payment) => ({ ...payment, source: "ADDITIONAL_SAVING" as const })),
         ],
         pendingRequests,
-        penalties: penalties.map((row) => ({ ...row, amount: row.amount.toString(), paidAmount: row.paidAmount.toString(), outstandingAmount: row.outstandingAmount.toString() })),
+        penalties: penalties.map((row) => ({
+          ...row,
+          amount: row.amount.toString(),
+          paidAmount: row.paidAmount.toString(),
+          outstandingAmount: row.outstandingAmount.toString(),
+          paymentRequests: penaltyPaymentRequests.filter((request) =>
+            request.allocations.some(
+              (allocation) => allocation.obligationId === row.savingPenaltyId,
+            ),
+          ),
+        })),
         paymentMethods: rules.paymentMethods?.length ? rules.paymentMethods : DEFAULT_METHODS,
         suggestedPenalty: this.suggestedPenalty(rules, round.amount.toString()),
         graceDays,
@@ -1688,13 +1784,33 @@ export class EqubSavingsService {
     cycleId: string,
     participationId?: string,
     status?: string,
+    obligationIds?: string[],
   ): Promise<EqubContracts.EqubSavingRequest[]> {
+    const requestStatus = status ?? null;
+    const matchingRequestIds = obligationIds
+      ? await tx.$queryRaw<Array<{ requestId: string }>>`
+          SELECT r.request_id AS "requestId"
+          FROM equb.saving_payment_request r
+          WHERE r.tenant_id = ${tenant}::uuid
+            AND r.equb_cycle_id = ${cycleId}::uuid
+            AND (${requestStatus}::text IS NULL OR r.status::text = ${requestStatus}::text)
+            AND EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements(COALESCE(r.allocations_json, '[]'::jsonb)) alloc
+              WHERE alloc->>'obligationId' = ANY(${obligationIds}::text[])
+            )
+          ORDER BY r.submitted_at DESC, r.request_id
+          LIMIT 200`
+      : undefined;
     const rows = await tx.equbSavingPaymentRequest.findMany({
       where: {
         tenantId: tenant,
         equbCycleId: cycleId,
         ...(participationId ? { cycleParticipationId: participationId } : {}),
         ...(status ? { status } : {}),
+        ...(matchingRequestIds
+          ? { requestId: { in: matchingRequestIds.map((row) => row.requestId) } }
+          : {}),
       },
       orderBy: { submittedAt: "desc" },
       take: 200,
@@ -2102,7 +2218,7 @@ export class EqubSavingsService {
       const parsed = EqubValidation.ReviewSavingRequestSchema.safeParse(input);
       if (!parsed.success) throw new BadRequestException("State whether the request is approved.");
       if (!SharedValidation.UuidSchema.safeParse(requestId).success) throw new BadRequestException();
-      await this.cycleRules(tx, tenant, workspaceId, cycleId);
+      const { rules } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       const request = await tx.equbSavingPaymentRequest.findFirst({
         where: { requestId, tenantId: tenant, equbCycleId: cycleId, status: "PENDING" },
       });
