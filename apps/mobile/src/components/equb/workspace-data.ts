@@ -76,12 +76,21 @@ export const workspacePath = (tenantId: string, workspaceId?: string) =>
 export async function loadEqubWorkspace(
   tenantId: string,
   historicalContext?: HistoricalEqubCycleContext,
+  selectedWorkspaceId?: string,
+  memberView = false,
 ): Promise<EqubWorkspaceDataResult> {
   const base = workspacePath(tenantId);
 
   const collection = await apiRequest<WorkspacePage>(base);
 
-  const firstWorkspace = collection.items[0];
+  const firstWorkspace = selectedWorkspaceId
+    ? collection.items.find(
+        (item) => item.equbWorkspaceId === selectedWorkspaceId,
+      )
+    : collection.items[0];
+  if (selectedWorkspaceId && !firstWorkspace) {
+    throw new Error("The selected EQUB workspace is no longer available.");
+  }
   if (!firstWorkspace) {
     return {
       workspace: null,
@@ -123,7 +132,7 @@ export async function loadEqubWorkspace(
           `${workspacePath(tenantId, workspace.equbWorkspaceId)}/cycles/${encodeURIComponent(historicalCycleId)}`,
         )
       : currentCycle;
-  const overview = cycle
+  const overview = cycle && !memberView
     ? await apiRequest<EqubCycleOverview>(
         `${workspacePath(tenantId, workspace.equbWorkspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}/overview`,
       )

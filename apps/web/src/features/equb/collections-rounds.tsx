@@ -5,6 +5,7 @@ import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import type {
   EqubCollectionRounds, EqubRoundGroup, EqubRoundMemberRow,
   EqubCollectionCellDetail, EqubSavingPenalty,
+  EqubBankAccount,
 } from "../../../../../packages/contracts/src/equb/index";
 import {
   Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState,
@@ -46,8 +47,9 @@ function memberStatus(member: EqubRoundMemberRow) {
 type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?: boolean };
 type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
 
-export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId }: {
+export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId, bankAccounts = [] }: {
   path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
+  bankAccounts?: EqubBankAccount[];
 }) { const t = useT();
   const pathname = usePathname();
   const [data, setData] = useState<EqubCollectionRounds>();
@@ -406,6 +408,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
       rounds={data.rounds} round={target.round} member={target.member}
       maxRounds={data.positionCount}
       methods={data.paymentMethods} currency={data.currency} penaltyAmounts={penaltyAmounts}
+      bankAccounts={bankAccounts}
       startPayment={target.startPayment}
       onClose={() => setTarget(undefined)}
       onSaved={message => { setSuccess(message); setTarget(undefined); void run(() => load()); }}
@@ -491,20 +494,23 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
  * One member's money for one round. Records against every position they hold in the
  * round, and can spread a payment into later rounds for someone paying ahead.
  */
-function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, maxRounds, methods, currency, penaltyAmounts, startPayment, onClose, onSaved }: {
+function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, maxRounds, methods, currency, penaltyAmounts, bankAccounts, startPayment, onClose, onSaved }: {
   path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
   rounds: EqubRoundGroup[]; round: EqubRoundGroup; member: EqubRoundMemberRow;
   maxRounds: number;
   methods: string[]; currency: string; penaltyAmounts?: Record<string, string>; startPayment?: boolean;
+  bankAccounts: EqubBankAccount[];
   onClose: () => void; onSaved: (message: string) => void;
 }) { const t = useT();
   const isMemberSelf = !!memberUserId && member.userId === memberUserId && !canRecord;
+  const activeBankAccounts = bankAccounts.filter(account => account.isActive);
   const [details, setDetails] = useState<EqubCollectionCellDetail[]>();
   const [action, setAction] = useState<"none" | "record" | "penalty">(startPayment ? "record" : "none");
   // The chosen penalty from the setup catalog (its key), or "custom" to type an amount.
   const [penaltySel, setPenaltySel] = useState<string>("");
   const defaultMethod = methods.find(value => paymentMethodOptions.some(option => option.value === value)) ?? "CASH";
   const [method, setMethod] = useState(defaultMethod);
+  const [bankAccountId, setBankAccountId] = useState("");
   const [evidenceFileId, setEvidenceFileId] = useState<string>();
   // One combined amount for the round: it covers the saving first, then the additional saving.
   const [roundAmount, setRoundAmount] = useState(
@@ -515,6 +521,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const [payPenalties, setPayPenalties] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [copyNotice, setCopyNotice] = useState("");
   const [confirmation, setConfirmation] = useState<
     | { kind: "payment"; requestId: string; approved: boolean }
     | { kind: "waive"; penalty: EqubSavingPenalty }
@@ -544,6 +551,16 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     try { await work(); }
     catch (e) { setError(e instanceof Error ? e.message : t("We couldn't complete this action.")); }
     finally { lock.current = false; setPending(false); }
+  }
+
+  async function copyAccountNumber(accountNumber: string) {
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+      setCopyNotice(t("Account number copied."));
+      setError("");
+    } catch {
+      setError(t("Could not copy account number."));
+    }
   }
 
   function money(value?: string) {
@@ -656,6 +673,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
 
   async function recordPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (bankAccountId && !activeBankAccounts.some(account => account.id === bankAccountId)) {
+      setError(t("Select an active bank account."));
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const thisRound = Number(String(data.get("amount") ?? "0"));
     if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length && !futureRoundPayments.length) {
@@ -694,6 +715,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         cycleParticipationId: member.cycleParticipationIds[0],
         paymentMethod: method,
         paidAt: String(data.get("paidAt") ?? ""),
+        ...(method !== "CASH" && bankAccountId ? { bankAccountId } : {}),
         ...(String(data.get("externalReference") ?? "").trim() ? { externalReference: String(data.get("externalReference")).trim() } : {}),
         ...(evidenceFileId ? { evidenceFileId } : {}),
         allocations,
@@ -706,6 +728,10 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   async function reportPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!cycleId) return;
+    if (bankAccountId && !activeBankAccounts.some(account => account.id === bankAccountId)) {
+      setError(t("Select an active bank account."));
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const thisRound = Number(String(data.get("amount") ?? "0"));
     if (thisRound <= 0 && aheadTotal <= 0 && !payPenalties.length && !futureRoundPayments.length) {
@@ -744,6 +770,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         body: JSON.stringify({
           cycleId,
           paymentMethod: method,
+          ...(method !== "CASH" && bankAccountId ? { bankAccountId } : {}),
           paidAt: String(data.get("paidAt") ?? ""),
           ...(String(data.get("externalReference") ?? "").trim() ? { externalReference: String(data.get("externalReference")).trim() } : {}),
           ...(evidenceFileId ? { evidenceFileId } : {}),
@@ -824,6 +851,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     onClose={onClose}
   >
     {error && <Notice tone="error">{error}</Notice>}
+    {copyNotice && <Notice tone="success" onDismiss={() => setCopyNotice("")}>{copyNotice}</Notice>}
     {confirmation && <ConfirmationDialog
       title={confirmation.kind === "waive" ? t("Waive penalty?") : confirmation.approved ? t("Approve payment?") : t("Reject payment request?")}
       description={confirmation.kind === "waive"
@@ -860,6 +888,22 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         <dl className="ui-config-grid">
           <div><dt>{t("Amount")}</dt><dd>{money(request.amount)}</dd></div>
           <div><dt>{t("Method")}</dt><dd>{t(paymentMethodLabel(request.paymentMethod))}</dd></div>
+          <div style={{ gridColumn: "1 / -1" }}>
+            <dt>{t("Bank account")}</dt>
+            <dd>
+              {request.bankAccountName ? (
+                <>
+                  <strong>{request.bankAccountName}</strong>
+                  {request.bankAccountNumber ? ` · ${request.bankAccountNumber}` : ""}
+                  {request.bankAccountNumber && (
+                    <Button type="button" variant="ghost" onClick={() => void copyAccountNumber(request.bankAccountNumber!)}>
+                      {t("Copy account number")}
+                    </Button>
+                  )}
+                </>
+              ) : t("No bank account selected")}
+            </dd>
+          </div>
           <div><dt>{t("Paid on")}</dt><dd>{formatDate(request.paidAt, t.locale)}</dd></div>
           <div><dt>{t("Transaction ID")}</dt><dd>{request.externalReference ?? "—"}</dd></div>
           <div><dt>{t("Evidence")}</dt><dd>{request.evidenceFileId
@@ -900,6 +944,9 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
 
       {action === "record" && <form noValidate onSubmit={isMemberSelf ? reportPayment : recordPayment} style={{ display: "grid", gap: "var(--ui-space-4, 1rem)", marginTop: "1.25rem" }}>
         {isMemberSelf && <p className="ui-help">{t("Your collector confirms this before it appears on your record.")}</p>}
+        {isMemberSelf && !activeBankAccounts.length && <div className="ui-help">
+          {t("No active bank accounts are configured.")}
+        </div>}
         {/* The round amount is hidden once the saving is fully paid, so only the penalty is left. */}
         {roundDue > 0 ? <Field
           id="round-amount"
@@ -925,10 +972,29 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           ))}
         </div>}
         <Field id="round-method" label={t("Payment method")}>
-          <Select name="paymentMethod" value={method} onChange={e => setMethod(e.target.value)} disabled={pending}>
+          <Select name="paymentMethod" value={method} onChange={e => { setMethod(e.target.value); if (e.target.value === "CASH") setBankAccountId(""); }} disabled={pending}>
             {availableMethods.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
         </Field>
+        {method !== "CASH" && activeBankAccounts.length > 0 && (
+          <Field id="round-bank-account" label={t("Bank account")} optional>
+            <div style={{ display: "grid", gap: "0.5rem" }}>
+              <Select value={bankAccountId} onChange={event => setBankAccountId(event.target.value)} disabled={pending}>
+                <option value="">{t("No bank account selected")}</option>
+                {activeBankAccounts.map(account => (
+                  <option key={account.id} value={account.id}>{account.bankName} · {account.accountNumber}</option>
+                ))}
+              </Select>
+              {activeBankAccounts.find(account => account.id === bankAccountId) && (() => {
+                const account = activeBankAccounts.find(item => item.id === bankAccountId)!;
+                return <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem", padding: "0.5rem 0.75rem", background: "var(--ui-surface-muted, #f9fafb)", borderRadius: "0.5rem" }}>
+                  <span><strong>{account.bankName}</strong> · {account.accountNumber}</span>
+                  <Button type="button" variant="ghost" disabled={pending} onClick={() => void copyAccountNumber(account.accountNumber)}>{t("Copy account number")}</Button>
+                </div>;
+              })()}
+            </div>
+          </Field>
+        )}
         <Field required id="round-paid-at" label={t("Payment date")}>
           <Input name="paidAt" type="date" required defaultValue={addisCalendarDate()} disabled={pending} />
         </Field>
@@ -1053,7 +1119,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
         <DataTable caption={t("Payments against this round")}>
           <thead><tr>
             <th scope="col">{t("Payment date")}</th><th scope="col">Position(s)</th><th scope="col">{t("Type")}</th><th scope="col">{t("Amount")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Method")}</th>
-            <th scope="col">{t("Reference")}</th><th scope="col">{t("Evidence")}</th>
+            <th scope="col">{t("Bank account")}</th><th scope="col">{t("Reference")}</th><th scope="col">{t("Evidence")}</th>
           </tr></thead>
           <tbody>
             {currentRoundPayments.map(p => (
@@ -1064,6 +1130,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
                 <td>{money(p.amount)}</td>
                 <td><StatusBadge status={p.status === "RECORDED" ? "PAID" : p.status} /></td>
                 <td>{t(paymentMethodLabel(p.paymentMethod))}</td>
+                <td>{p.bankAccountName ? <>{p.bankAccountName} · {p.bankAccountNumber} <Button type="button" variant="ghost" onClick={() => p.bankAccountNumber && void copyAccountNumber(p.bankAccountNumber)}>{t("Copy account number")}</Button></> : "—"}</td>
                 <td>{p.externalReference ?? "—"}</td>
                 <td>{p.evidenceFileId
                   ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(p.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">{t("Open")}</a>
@@ -1079,7 +1146,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           <thead><tr>
             <th scope="col">{t("Payment date")}</th><th scope="col">{t("Round")}</th><th scope="col">Position(s)</th>
             <th scope="col">{t("Amount")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Method")}</th>
-            <th scope="col">{t("Reference")}</th><th scope="col">{t("Evidence")}</th>
+            <th scope="col">{t("Bank account")}</th><th scope="col">{t("Reference")}</th><th scope="col">{t("Evidence")}</th>
           </tr></thead>
           <tbody>
             {nextRoundPayments.map(p => (
@@ -1090,6 +1157,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
                 <td>{money(p.amount)}</td>
                 <td><StatusBadge status={p.status === "RECORDED" ? "PAID" : p.status} /></td>
                 <td>{t(paymentMethodLabel(p.paymentMethod))}</td>
+                <td>{p.bankAccountName ? <>{p.bankAccountName} · {p.bankAccountNumber} <Button type="button" variant="ghost" onClick={() => p.bankAccountNumber && void copyAccountNumber(p.bankAccountNumber)}>{t("Copy account number")}</Button></> : "—"}</td>
                 <td>{p.externalReference ?? "—"}</td>
                 <td>{p.evidenceFileId
                   ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(p.evidenceFileId)}`} target="_blank" rel="noreferrer noopener">{t("Open")}</a>

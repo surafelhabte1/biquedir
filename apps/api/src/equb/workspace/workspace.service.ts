@@ -5331,10 +5331,39 @@ export class EqubWorkspaceService {
       }
       const existing = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
         ? { ...(row.profileJson as Record<string, Prisma.InputJsonValue>) } : {} as Record<string, Prisma.InputJsonValue>;
+      const { bankAccounts, ...profileChanges } = parsed.data;
       delete existing.memberCarryForwardLeadRounds;
-      for (const [key, value] of Object.entries(parsed.data)) {
+      for (const [key, value] of Object.entries(profileChanges)) {
         if (value === null || value === undefined) delete existing[key];
         else existing[key] = value as Prisma.InputJsonValue;
+      }
+      if (bankAccounts !== undefined) {
+        const storedAccounts = EqubValidation.BankAccountsSchema.safeParse(
+          existing.bankAccounts ?? [],
+        );
+        if (!storedAccounts.success) {
+          throw new ConflictException("Saved bank account settings are invalid.");
+        }
+        const storedById = new Map(
+          storedAccounts.data.map((account) => [account.id, account]),
+        );
+        const submittedIds = new Set(
+          bankAccounts.flatMap((account) => account.id ? [account.id] : []),
+        );
+        if (storedAccounts.data.some((account) => !submittedIds.has(account.id))) {
+          throw new BadRequestException(
+            "Bank accounts cannot be removed. Deactivate an account instead.",
+          );
+        }
+        existing.bankAccounts = bankAccounts.map((account) => {
+          if (account.id && !storedById.has(account.id)) {
+            throw new BadRequestException("Unknown bank account.");
+          }
+          return {
+            ...account,
+            id: account.id ?? randomUUID(),
+          };
+        }) as unknown as Prisma.InputJsonValue;
       }
       const profile = existing as Prisma.InputJsonObject;
       await tx.equbWorkspace.update({
@@ -5388,7 +5417,15 @@ export class EqubWorkspaceService {
           }
         }
       }
-      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_PROFILE_UPDATED", parsed.data as Prisma.InputJsonObject);
+      const auditData = { ...parsed.data } as Record<string, unknown>;
+      if (bankAccounts !== undefined) {
+        auditData.bankAccounts = (existing.bankAccounts as Array<{
+          id: string;
+          bankName: string;
+          isActive: boolean;
+        }>).map(({ id, bankName, isActive }) => ({ id, bankName, isActive }));
+      }
+      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_PROFILE_UPDATED", auditData as Prisma.InputJsonObject);
       return this.workspace(await tx.equbWorkspace.findFirstOrThrow({ where: { equbWorkspaceId: workspaceId } }));
     });
   }

@@ -34,6 +34,7 @@ import type {
 import { getErrorMessage } from "@/src/utils/error-message";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { EqubWorkspaceGate } from "./equb-workspace-gate";
+import { EqubMemberOverview } from "./member-overview";
 import {
   formatMoney,
   formatStatus,
@@ -74,7 +75,14 @@ export function EqubHistoryRoute({ cycleId }: { cycleId?: string }) {
       title={cycleId ? "Cycle details" : "History"}
       subject="history"
     >
-      {({ tenantId, workspaceId, actions, currentCycle, isHistorical }) => (
+      {({
+        tenantId,
+        workspaceId,
+        actions,
+        currentCycle,
+        isHistorical,
+        isMemberView,
+      }) => (
         <EqubHistoryScreen
           tenantId={tenantId}
           workspaceId={workspaceId}
@@ -82,6 +90,7 @@ export function EqubHistoryRoute({ cycleId }: { cycleId?: string }) {
           currentCycle={currentCycle}
           cycleId={cycleId}
           isHistorical={isHistorical}
+          isMemberView={isMemberView}
         />
       )}
     </EqubWorkspaceGate>
@@ -95,6 +104,7 @@ function EqubHistoryScreen({
   currentCycle,
   cycleId,
   isHistorical,
+  isMemberView,
 }: {
   tenantId: string;
   workspaceId: string;
@@ -102,6 +112,7 @@ function EqubHistoryScreen({
   currentCycle: EqubCycle | null;
   cycleId?: string;
   isHistorical: boolean;
+  isMemberView: boolean;
 }) {
   const { colors } = useTheme();
   const [search, setSearch] = useState("");
@@ -135,6 +146,7 @@ function EqubHistoryScreen({
       tenantId,
       workspaceId,
       selectedCycleId,
+      isMemberView,
     ],
     queryFn: async (): Promise<CycleHistoryDetail> => {
       const cyclePath = `${base}/cycles/${encodeURIComponent(selectedCycleId!)}`;
@@ -144,7 +156,8 @@ function EqubHistoryScreen({
       ]);
       return { cycle, overview };
     },
-    enabled: actions.readCycles && Boolean(selectedCycleId),
+    enabled:
+      actions.readCycles && Boolean(selectedCycleId) && !isMemberView,
     retry: false,
   });
 
@@ -160,6 +173,14 @@ function EqubHistoryScreen({
   }
 
   if (selectedCycleId) {
+    if (isMemberView) {
+      return (
+        <EqubMemberOverview
+          tenantId={tenantId}
+          selectedCycleId={selectedCycleId}
+        />
+      );
+    }
     if (detailQuery.isLoading)
       return (
         <LoadingWorkspace

@@ -7,6 +7,7 @@ import Button, { buttonMode } from "@/src/components/ui/button";
 import {
   textInputMode,
   TextArea,
+  TextInput,
 } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,24 +32,51 @@ import { translateKey } from "@/i18n/translationUtil";
 
 type PenaltyFormValues = {
   penaltyType: string;
+  customAmount: string;
   reason: string;
 };
 
 type PenaltyOption = { value: string; label: string; amount: string };
+const CUSTOM_AMOUNT = "CUSTOM_AMOUNT";
 
 const penaltySchema = (options: PenaltyOption[]) =>
   z
     .object({
-      penaltyType: z.string().min(1, translateKey(en.equb.collection.selectAPenaltyType)),
-      reason: z.string().trim().min(1, translateKey(en.equb.collection.enterAReason)).max(500),
+      penaltyType: z
+        .string()
+        .min(1, translateKey(en.equb.collection.selectAPenaltyType)),
+      customAmount: z.string(),
+      reason: z
+        .string()
+        .trim()
+        .min(1, translateKey(en.equb.collection.enterAReason))
+        .max(500),
     })
-    .superRefine(({ penaltyType, reason }, context) => {
+    .superRefine(({ penaltyType, customAmount, reason }, context) => {
       const penalty = options.find((option) => option.value === penaltyType);
-      if (penalty && penalty.label.length + reason.length + 2 > 500) {
+      if (
+        penaltyType !== CUSTOM_AMOUNT &&
+        penalty &&
+        penalty.label.length + reason.length + 2 > 500
+      ) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["reason"],
-          message: translateKey(en.equb.collection.theReasonAndPenaltyTypeMustBe500CharactersOrFewer),
+          message: translateKey(
+            en.equb.collection
+              .theReasonAndPenaltyTypeMustBe500CharactersOrFewer,
+          ),
+        });
+      }
+      if (
+        penaltyType === CUSTOM_AMOUNT &&
+        (!/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/.test(customAmount) ||
+          Number(customAmount) <= 0)
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["customAmount"],
+          message: translateKey(en.equb.collection.enterAValidPenaltyAmount),
         });
       }
     });
@@ -116,6 +144,14 @@ export function CollectionPenaltyForm({
   const { colors } = useTheme();
   const amountSettingsQuery = useEqubAmountSettings({ tenantId, workspaceId });
   const penaltyOptions = getPenaltyOptions(amountSettingsQuery.data);
+  const allPenaltyOptions = [
+    ...penaltyOptions,
+    {
+      value: CUSTOM_AMOUNT,
+      label: translateKey(en.equb.collection.customPenaltyAmount),
+      amount: "",
+    },
+  ];
   const selectedPenalty = penaltyOptions.find(
     (option) => option.value === selectedPenaltyType,
   );
@@ -125,14 +161,30 @@ export function CollectionPenaltyForm({
       element: PenaltyTypeSelect,
       props: {
         label: translateKey(en.equb.collection.penaltyType),
-        placeholder: translateKey(en.equb.collection.selectAConfiguredPenaltyType),
+        placeholder: translateKey(
+          en.equb.collection.selectAConfiguredPenaltyType,
+        ),
         headerTitle: translateKey(en.equb.collection.selectPenaltyType),
-        options: penaltyOptions.map((option) => ({
+        options: allPenaltyOptions.map((option) => ({
           value: option.value,
-          label: `${option.label} — ${formatMoney(option.amount, member.currency)} ${member.currency}`,
+          label:
+            option.value === CUSTOM_AMOUNT
+              ? option.label
+              : `${option.label} — ${formatMoney(option.amount, member.currency)} ${member.currency}`,
         })),
         onSelectionChanged: setSelectedPenaltyType,
       },
+    },
+    {
+      name: "customAmount",
+      element: TextInput,
+      props: {
+        label: translateKey(en.equb.collection.penaltyAmount),
+        mode: textInputMode.OUTLINE,
+        keyboardType: "decimal-pad",
+      },
+      dependsOn: "penaltyType",
+      showIf: (value) => value === CUSTOM_AMOUNT,
     },
     {
       name: "reason",
@@ -151,7 +203,7 @@ export function CollectionPenaltyForm({
     const penalty = penaltyOptions.find(
       (option) => option.value === values.penaltyType,
     );
-    if (!penalty) {
+    if (values.penaltyType !== CUSTOM_AMOUNT && !penalty) {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.collection.couldNotAddPenalty),
@@ -159,25 +211,34 @@ export function CollectionPenaltyForm({
       });
       return;
     }
+    const amount =
+      values.penaltyType === CUSTOM_AMOUNT
+        ? values.customAmount.trim()
+        : penalty!.amount;
+    const reason =
+      values.penaltyType === CUSTOM_AMOUNT
+        ? values.reason.trim()
+        : `${penalty!.label}: ${values.reason.trim()}`;
     const obligationId = member.obligationIds[0];
     if (!obligationId) {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.collection.couldNotAddPenalty),
-        text2: translateKey(en.equb.collection.noRoundObligationIsLinkedToThisMember),
+        text2: translateKey(
+          en.equb.collection.noRoundObligationIsLinkedToThisMember,
+        ),
       });
       return;
     }
     setSaving(true);
     try {
       await apiRequest(
-        `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycleId)}/savings/penalties`,
+        `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycleId)}/savings/obligations/${encodeURIComponent(obligationId)}/penalties`,
         {
           method: "POST",
           data: {
-            obligationId,
-            amount: penalty.amount,
-            reason: `${penalty.label}: ${values.reason.trim()}`,
+            amount,
+            reason,
           },
         },
       );
@@ -189,13 +250,22 @@ export function CollectionPenaltyForm({
           queryKey: ["equb-collection-member", tenantId, workspaceId, cycleId],
         }),
       ]);
-      Toast.show({ type: "success", text1: translateKey(en.equb.collection.penaltyAdded) });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.equb.collection.penaltyAdded),
+      });
       onSaved();
     } catch (error) {
       Toast.show({
         type: "error",
         text1: translateKey(en.equb.collection.couldNotAddPenalty),
-        text2: getErrorMessage(error, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          error,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setSaving(false);
@@ -206,8 +276,8 @@ export function CollectionPenaltyForm({
     <FormWrapper<PenaltyFormValues>
       headerTitle={translateKey(en.equb.collection.addPenalty)}
       headerShown={false}
-      defaultValues={{ penaltyType: "", reason: "" }}
-      schema={penaltySchema(penaltyOptions)}
+      defaultValues={{ penaltyType: "", customAmount: "", reason: "" }}
+      schema={penaltySchema(allPenaltyOptions)}
       fields={fields}
       topElement={
         <View
@@ -233,13 +303,18 @@ export function CollectionPenaltyForm({
               : amountSettingsQuery.isError
                 ? getErrorMessage(
                     amountSettingsQuery.error,
-                    translateKey(en.equb.collection.couldNotLoadConfiguredPenaltyTypes),
+                    translateKey(
+                      en.equb.collection.couldNotLoadConfiguredPenaltyTypes,
+                    ),
                   )
                 : penaltyOptions.length
                   ? translateKey(
-                    en.equb.collection.selectAConfiguredPenaltyTypeItsAmountWillBeAppliedAutomatically,
-                  )
-                  : "No penalty types have configured amounts. Add a penalty amount in Equb settings first."}
+                      en.equb.collection.selectAPresetOrCustomPenaltyAmount,
+                    )
+                  : translateKey(
+                      en.equb.collection
+                        .noConfiguredPenaltyAmountsUseCustomPenalty,
+                    )}
           </Text>
           {amountSettingsQuery.isError ? (
             <Button

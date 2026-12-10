@@ -10,13 +10,13 @@ import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
 import Toast from "@/src/utils/toast";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
-import {
-  Button as PaperButton,
-  Checkbox,
-  useTheme,
-} from "react-native-paper";
+import { Button as PaperButton, Checkbox, useTheme } from "react-native-paper";
+import { Copy, Plus } from "lucide-react-native";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { z } from "zod";
 import * as EqubValidation from "../../../../../../packages/validation/src/equb/index";
+import type { EqubBankAccount } from "../../../../../../packages/contracts/src/equb";
+import { copyEqubBankAccountNumber } from "./bank-account-utils";
 import {
   activateCycle,
   saveProfile,
@@ -55,9 +55,13 @@ type GeneralValues = {
   venue: string;
   paymentDeadlineHours: string;
   guarantorRequired: string;
-  bankAccountInfo: string;
+  bankAccounts: BankAccountDraft[];
   officerRoles: OfficerRole[];
 };
+type BankAccountDraft = Pick<
+  EqubBankAccount,
+  "bankName" | "accountNumber" | "isActive"
+> & { id?: string };
 
 const optionalText = (max: number) =>
   z
@@ -100,10 +104,12 @@ function generalSchema(planLimits?: EqubPlanLimits) {
           translateKey(en.equb.setup.enterAWholeNumberOfAtLeast1),
         ),
       meetingDay: z.union([z.literal(""), z.enum(meetingDays)]),
-      meetingTime: z.string().refine(
-        (value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value),
-        translateKey(en.equb.setup.enterAValidMeetingTime),
-      ),
+      meetingTime: z
+        .string()
+        .refine(
+          (value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value),
+          translateKey(en.equb.setup.enterAValidMeetingTime),
+        ),
       venue: optionalText(300),
       paymentDeadlineHours: z
         .string()
@@ -113,7 +119,14 @@ function generalSchema(planLimits?: EqubPlanLimits) {
           translateKey(en.equb.setup.enter0To720Hours),
         ),
       guarantorRequired: z.enum(["true", "false"]),
-      bankAccountInfo: optionalText(500),
+      bankAccounts: z.array(
+        z.object({
+          id: z.string().optional(),
+          bankName: z.string(),
+          accountNumber: z.string(),
+          isActive: z.boolean(),
+        }),
+      ),
       officerRoles: z
         .array(z.enum(officerRoleCodes))
         .min(1, translateKey(en.equb.setup.selectAtLeastOneOfficerRole))
@@ -189,12 +202,19 @@ function profilePayload(values: GeneralValues, lockedRoles: OfficerRole[]) {
     meetingTime: toText(values.meetingTime),
     venue: toText(values.venue),
     paymentDeadlineHours: toNumber(values.paymentDeadlineHours),
-    bankAccountInfo: toText(values.bankAccountInfo),
+    bankAccounts: values.bankAccounts
+      .filter(
+        (account) => account.bankName.trim() || account.accountNumber.trim(),
+      )
+      .map((account) => ({
+        ...(account.id ? { id: account.id } : {}),
+        bankName: account.bankName.trim(),
+        accountNumber: account.accountNumber.trim(),
+        isActive: account.isActive,
+      })),
     guarantorRequired: values.guarantorRequired === "true",
     drawMode: values.drawMode === "UPFRONT" ? "UPFRONT" : "PER_ROUND",
-    officerRoles: Array.from(
-      new Set([...values.officerRoles, ...lockedRoles]),
-    ),
+    officerRoles: Array.from(new Set([...values.officerRoles, ...lockedRoles])),
   };
 }
 
@@ -267,9 +287,134 @@ function OfficerRolesField({
         );
       })}
       {errorMessage ? (
-        <Text style={{ color: colors.error }}>
-          {errorMessage}
-        </Text>
+        <Text style={{ color: colors.error }}>{errorMessage}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+function BankAccountsField({
+  label,
+  value = [],
+  onChangeText,
+  disabled,
+  errorMessage,
+}: {
+  label: string;
+  value?: BankAccountDraft[];
+  onChangeText?: (value: BankAccountDraft[]) => void;
+  disabled: boolean;
+  errorMessage?: string;
+}) {
+  const { colors } = useTheme();
+  const updateAccount = (index: number, patch: Partial<BankAccountDraft>) => {
+    onChangeText?.(
+      value.map((account, accountIndex) =>
+        accountIndex === index ? { ...account, ...patch } : account,
+      ),
+    );
+  };
+
+  return (
+    <View style={{ marginTop: 12, gap: 8 }}>
+      <Text
+        variant="labelLarge"
+        style={{
+          color: colors.onSurfaceVariant,
+          fontFamily: "PlusJakartaSansMedium",
+        }}
+      >
+        {label}
+      </Text>
+      {value.map((account, index) => (
+        <View
+          key={account.id ?? `new-bank-account-${index}`}
+          style={{
+            borderWidth: 1,
+            borderColor: colors.outlineVariant,
+            borderRadius: 12,
+            padding: 12,
+            gap: 8,
+          }}
+        >
+          <TextInput
+            label={translateKey(en.equb.setup.bankName)}
+            mode={textInputMode.OUTLINE}
+            maxLength={120}
+            value={account.bankName}
+            disabled={disabled}
+            onChangeText={(bankName) => updateAccount(index, { bankName })}
+          />
+          <TextInput
+            label={translateKey(en.equb.setup.accountNumber)}
+            mode={textInputMode.OUTLINE}
+            maxLength={64}
+            value={account.accountNumber}
+            disabled={disabled}
+            onChangeText={(accountNumber) =>
+              updateAccount(index, { accountNumber })
+            }
+          />
+          <View className="flex-row items-center justify-between">
+            {account.accountNumber ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={i18n.t(
+                  translateKey(en.equb.setup.copyAccountNumber),
+                )}
+                onPress={() =>
+                  void copyEqubBankAccountNumber(account.accountNumber)
+                }
+                disabled={disabled}
+                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+              >
+                <Copy size={16} color={colors.primary} />
+                <Text style={{ color: colors.primary, fontSize: 12 }}>
+                  {i18n.t(translateKey(en.equb.setup.copyAccountNumber))}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            <Checkbox.Item
+              label={i18n.t(
+                translateKey(
+                  account.isActive
+                    ? en.equb.setup.activeBankAccount
+                    : en.equb.setup.inactiveBankAccount,
+                ),
+              )}
+              status={account.isActive ? "checked" : "unchecked"}
+              disabled={disabled}
+              onPress={() =>
+                updateAccount(index, { isActive: !account.isActive })
+              }
+              position="leading"
+              color={colors.primary}
+              uncheckedColor={colors.outline}
+              labelStyle={{
+                color: colors.onSurface,
+                fontFamily: "PlusJakartaSans",
+                textAlign: "left",
+              }}
+              style={{ paddingHorizontal: 0 }}
+            />
+          </View>
+        </View>
+      ))}
+      <PaperButton
+        mode="outlined"
+        icon={({ size, color }) => <Plus size={size} color={color} />}
+        disabled={disabled}
+        onPress={() =>
+          onChangeText?.([
+            ...value,
+            { bankName: "", accountNumber: "", isActive: true },
+          ])
+        }
+      >
+        {i18n.t(translateKey(en.equb.setup.addBankAccount))}
+      </PaperButton>
+      {errorMessage ? (
+        <Text style={{ color: colors.error }}>{errorMessage}</Text>
       ) : null}
     </View>
   );
@@ -448,14 +593,9 @@ export function GeneralSettingsForm({
       },
     },
     {
-      name: "bankAccountInfo",
-      element: TextInput,
-      props: {
-        label: translateKey(en.equb.setup.bankAccountOptional),
-        mode: textInputMode.OUTLINE,
-        maxLength: 500,
-        placeholder: translateKey(en.equb.setup.jointAccountNumber),
-      },
+      name: "bankAccounts",
+      element: BankAccountsField,
+      props: { label: translateKey(en.equb.setup.bankAccounts) },
     },
   ];
 
@@ -510,13 +650,12 @@ export function GeneralSettingsForm({
             ? ""
             : String(profile.paymentDeadlineHours),
         guarantorRequired: profile.guarantorRequired ? "true" : "false",
-        bankAccountInfo: profile.bankAccountInfo ?? "",
-        officerRoles:
-          profile.officerRoles?.length
-            ? profile.officerRoles
-            : cycleOfficerRoles?.length
-              ? cycleOfficerRoles
-              : [...officerRoleCodes],
+        bankAccounts: profile.bankAccounts ?? [],
+        officerRoles: profile.officerRoles?.length
+          ? profile.officerRoles
+          : cycleOfficerRoles?.length
+            ? cycleOfficerRoles
+            : [...officerRoleCodes],
       }}
       schema={schema}
       fields={fields}
@@ -565,11 +704,7 @@ export function GeneralSettingsForm({
               </PaperButton>
             </View>
           ) : null}
-          {error ? (
-            <Text style={{ color: colors.error }}>
-              {error}
-            </Text>
-          ) : null}
+          {error ? <Text style={{ color: colors.error }}>{error}</Text> : null}
         </View>
       }
     />
