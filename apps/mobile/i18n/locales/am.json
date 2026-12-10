@@ -152,10 +152,23 @@
       "selectAtLeastOneOfficerRole": "ቢያንስ አንድ የባለሥልጣን ሚና ይምረጡ።",
       "officerRolesMustBeUnique": "የባለሥልጣን ሚናዎች ልዩ መሆን አለባቸው።",
       "enterAValidMeetingTime": "ትክክለኛ የስብሰባ ሰዓት ያስገቡ።",
-      "removeUnsupportedControlCharacters": "የማይደገፉ የቁጥጥር ቁምፊዎችን ያስወግዱ።"
+      "removeUnsupportedControlCharacters": "የማይደገፉ የቁጥጥር ቁምፊዎችን ያስወግዱ።",
+      "bankAccounts": "የባንክ ሂሳቦች",
+      "bankName": "የባንክ ስም",
+      "accountNumber": "የሂሳብ ቁጥር",
+      "activeBankAccount": "ንቁ",
+      "inactiveBankAccount": "ንቁ ያልሆነ",
+      "addBankAccount": "የባንክ ሂሳብ ጨምር",
+      "copyAccountNumber": "የሂሳብ ቁጥር ቅዳ",
+      "legacyBankAccountInfo": "ነባር የባንክ ሂሳብ መረጃ",
+      "viewThisCyclesSetupAndConfiguration": "የዚህን ዙር ቅንብር ይመልከቱ።"
     },
     "collection": {
-      "paymentReportStatus": "ሪፖርት"
+      "paymentReportStatus": "ሪፖርት",
+      "selectBankAccount": "የባንክ ሂሳብ ይምረጡ",
+      "noBankAccountSelected": "ምንም የባንክ ሂሳብ አልተመረጠም",
+      "selectAnActiveBankAccount": "ንቁ የባንክ ሂሳብ ይምረጡ።",
+      "noActiveBankAccountsConfigured": "ንቁ የባንክ ሂሳብ አልተዘጋጀም።"
     },
     "draw": {
       "couldNotLoadRoundBuyers": "የዚህን ዙር ገዢዎች ማምጣት አልተቻለም።",

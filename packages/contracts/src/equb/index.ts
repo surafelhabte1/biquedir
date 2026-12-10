@@ -52,6 +52,12 @@ export interface EqubRules {
   /** What a member pays the equb to take a round without a draw. */
   roundSalePrice?: string;
 }
+export interface EqubBankAccount {
+  id: string;
+  bankName: string;
+  accountNumber: string;
+  isActive: boolean;
+}
 export interface EqubWorkspace {
   equbWorkspaceId: string;
   name: string;
@@ -77,6 +83,7 @@ export interface EqubWorkspace {
     guarantorRequired?: boolean;
     consecutiveMissLimit?: number;
     bankAccountInfo?: string;
+    bankAccounts?: EqubBankAccount[];
     drawMode?: "PER_ROUND" | "UPFRONT";
   };
   allowedActions?: string[];
@@ -334,6 +341,9 @@ export interface EqubSavingPayment {
   paymentMethod: string;
   paidAt: string;
   externalReference?: string | null;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
   status: string;
   payerUserId?: string | null;
   payerName?: string | null;
@@ -383,6 +393,9 @@ export interface EqubSavingRequest {
   paymentMethod: string;
   paidAt: string;
   externalReference?: string | null;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
   evidenceUrl?: string | null;
   evidenceFileId?: string | null;
   memberNote?: string | null;

@@ -516,6 +516,27 @@ export class MemberPortalService {
       );
       if (!["READY", "ACTIVE"].includes(participation.equbCycleRef.lifecycleStatus))
         throw new ConflictException("This cycle is not accepting savings right now.");
+      const workspace = await tx.equbWorkspace.findFirst({
+        where: {
+          tenantId,
+          equbWorkspaceId: participation.equbCycleRef.equbWorkspaceId,
+        },
+        select: { profileJson: true },
+      });
+      if (!workspace) throw new NotFoundException();
+      const profile = EqubValidation.ProfileSchema.safeParse(workspace.profileJson);
+      if (!profile.success) {
+        throw new ConflictException("The EQUB bank account settings are unavailable.");
+      }
+      const activeBankAccounts = profile.data.bankAccounts?.filter(
+        (account) => account.isActive,
+      ) ?? [];
+      const selectedBankAccount = value.bankAccountId
+        ? activeBankAccounts.find((account) => account.id === value.bankAccountId)
+        : undefined;
+      if (value.bankAccountId && !selectedBankAccount) {
+        throw new BadRequestException("Select an active bank account.");
+      }
       const participationIds = participations.map((row) => row.cycleParticipationId);
 
       const obligationIds = submittedAllocations.map((entry) => entry.obligationId);
@@ -704,6 +725,9 @@ export class MemberPortalService {
           paymentMethod: value.paymentMethod,
           paidAt: new Date(`${value.paidAt}T00:00:00.000Z`),
           externalReference: value.externalReference ?? null,
+          bankAccountId: selectedBankAccount?.id ?? null,
+          bankAccountName: selectedBankAccount?.bankName ?? null,
+          bankAccountNumber: selectedBankAccount?.accountNumber ?? null,
           evidenceFileId: value.evidenceFileId ?? null,
           memberNote: value.memberNote ?? null,
           allocationsJson: [...allocations, ...futureRows] as unknown as Prisma.InputJsonValue,

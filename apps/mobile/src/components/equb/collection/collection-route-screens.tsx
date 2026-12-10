@@ -363,6 +363,12 @@ export function CollectionMemberRouteScreen() {
       member={member}
       currency={route.collectionQuery.data!.currency}
       paymentMethods={route.collectionQuery.data!.paymentMethods}
+      bankAccounts={
+        route.workspaceQuery.data.workspace.profile.bankAccounts ?? []
+      }
+      legacyBankAccountInfo={
+        route.workspaceQuery.data.workspace.profile.bankAccountInfo
+      }
       canRecord={canRecord}
       isMemberSelf={
         Boolean(

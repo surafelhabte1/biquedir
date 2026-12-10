@@ -1,5 +1,5 @@
 "use client";
-import type { EqubCycle } from "../../../../../packages/contracts/src/equb/index";
+import type { EqubBankAccount, EqubCycle } from "../../../../../packages/contracts/src/equb/index";
 import { CollectionsRounds } from "./collections-rounds";
 
 /**
@@ -7,8 +7,9 @@ import { CollectionsRounds } from "./collections-rounds";
  * they belong to, and a record's payment history lives in that record, so neither
  * needs a tab of its own.
  */
-export function CycleSavings({ tenantId, workspaceId, cycle, actions, memberUserId }: {
+export function CycleSavings({ tenantId, workspaceId, cycle, actions, memberUserId, bankAccounts, legacyBankAccountInfo }: {
   tenantId: string; workspaceId: string; cycle: EqubCycle; actions: string[]; memberUserId?: string;
+  bankAccounts: EqubBankAccount[]; legacyBankAccountInfo?: string;
 }) {
   const path = `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycles/${encodeURIComponent(cycle.equbCycleId)}/savings`;
   return (
@@ -18,6 +19,8 @@ export function CycleSavings({ tenantId, workspaceId, cycle, actions, memberUser
       workspaceId={workspaceId}
       canRecord={actions.includes("EQUB_SAVING_RECORD")}
       memberUserId={memberUserId}
+      bankAccounts={bankAccounts}
+      legacyBankAccountInfo={legacyBankAccountInfo}
       cycleId={cycle.equbCycleId}
     />
   );

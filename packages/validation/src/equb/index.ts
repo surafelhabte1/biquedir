@@ -5,6 +5,25 @@ const text = (max: number) => z.string().trim().min(1).max(max).refine(value => 
 const workspaceName = z.string().trim().min(2).max(200).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const count = z.number().int().min(1).max(100000);
 const amount = z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/).refine(value => Number(value) > 0);
+const bankAccountSchema = z.strictObject({
+  id: z.uuid(),
+  bankName: text(120),
+  accountNumber: text(64),
+  isActive: z.boolean(),
+});
+const bankAccountInputSchema = z.strictObject({
+  id: z.uuid().optional(),
+  bankName: text(120),
+  accountNumber: text(64),
+  isActive: z.boolean(),
+});
+export const BankAccountsSchema = z.array(bankAccountSchema).max(50)
+  .refine((accounts) => new Set(accounts.map((account) => account.id)).size === accounts.length, "Bank account IDs must be unique.");
+const bankAccountUpdates = z.array(bankAccountInputSchema).max(50)
+  .refine((accounts) => {
+    const ids = accounts.flatMap((account) => account.id ? [account.id] : []);
+    return new Set(ids).size === ids.length;
+  }, "Bank account IDs must be unique.");
 /** Interval, in days, for each named saving frequency. CUSTOM supplies its own interval. */
 export const FrequencyIntervalDays: Record<string, number> = {
   DAILY: 1, WEEKLY: 7, BIWEEKLY: 14, TRIWEEKLY: 21, MONTHLY: 30, BIMONTHLY: 60, QUARTERLY: 90,
@@ -29,6 +48,7 @@ export const ProfileSchema = z.strictObject({
   guarantorRequired: z.boolean().optional(),
   consecutiveMissLimit: z.number().int().min(1).max(24).optional(),
   bankAccountInfo: text(500).optional(),
+  bankAccounts: BankAccountsSchema.optional(),
   drawMode: z.enum(["PER_ROUND", "UPFRONT"]).optional(),
   financialAmountSettings: z.record(z.string(), z.any()).optional(),
 });
@@ -74,6 +94,7 @@ export const UpdateWorkspaceProfileSchema = z.strictObject({
   guarantorRequired: z.boolean().optional().nullable(),
   consecutiveMissLimit: z.number().int().min(1).max(24).optional().nullable(),
   bankAccountInfo: text(500).optional().nullable(),
+  bankAccounts: bankAccountUpdates.optional(),
   drawMode: z.enum(["PER_ROUND", "UPFRONT"]).optional().nullable(),
 });
 export const RulesSchema = z.strictObject({
@@ -343,6 +364,7 @@ export const RecordSavingPaymentSchema = z.strictObject({
   payerUserId: z.uuid().optional(),
   paymentMethod: savingMethod,
   paidAt: z.iso.date(),
+  bankAccountId: z.uuid().optional(),
   externalReference: z.string().trim().max(200).optional(),
   evidenceFileId: z.uuid().optional(),
   note: z.string().trim().max(1000).optional(),
@@ -351,6 +373,13 @@ export const RecordSavingPaymentSchema = z.strictObject({
 }).superRefine((value, context) => {
   if (!value.allocations?.length && !value.futureRoundPayments?.length) {
     context.addIssue({ code: "custom", path: ["allocations"], message: "Add a current or future round payment." });
+  }
+  if (value.paymentMethod === "CASH" && value.bankAccountId) {
+    context.addIssue({
+      code: "custom",
+      path: ["bankAccountId"],
+      message: "A bank account can only be selected for non-cash payments.",
+    });
   }
   if (paymentMethodNeedsReference(value.paymentMethod) && !value.externalReference) {
     context.addIssue({
@@ -365,6 +394,7 @@ export const SubmitSavingPaymentSchema = z.strictObject({
   cycleId: z.uuid(),
   paymentMethod: savingMethod,
   paidAt: z.iso.date(),
+  bankAccountId: z.uuid().optional(),
   externalReference: z.string().trim().max(200).optional(),
   evidenceFileId: z.uuid().optional(),
   memberNote: z.string().trim().max(1000).optional(),
@@ -373,6 +403,13 @@ export const SubmitSavingPaymentSchema = z.strictObject({
 }).superRefine((value, context) => {
   if (!value.allocations?.length && !value.futureRoundPayments?.length) {
     context.addIssue({ code: "custom", path: ["allocations"], message: "Add a current or future round payment." });
+  }
+  if (value.paymentMethod === "CASH" && value.bankAccountId) {
+    context.addIssue({
+      code: "custom",
+      path: ["bankAccountId"],
+      message: "A bank account can only be selected for non-cash payments.",
+    });
   }
   if (!paymentMethodNeedsReference(value.paymentMethod)) return;
   if (!value.externalReference) {

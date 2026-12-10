@@ -2,13 +2,14 @@
 import { useT } from "../../i18n/client";
 import { formatEthiopianClock } from "../../i18n/ethiopian.ts";
 import { useEffect, useState, type FormEvent } from "react";
-import type { EqubFinancialAmountSettings, EqubWorkspace } from "../../../../../packages/contracts/src/equb/index";
+import type { EqubBankAccount, EqubFinancialAmountSettings, EqubWorkspace } from "../../../../../packages/contracts/src/equb/index";
 import { Button, Field, Input, Select, SectionCard, Notice, Toast } from "../../components/ui";
 import { equbRequest } from "./request";
 
 type CustomAmount = { id: string; name: string; amount: string };
 type CustomGroup = "penalty" | "fee";
 type AmountSection = "penalties" | "fees";
+type BankAccountDraft = Omit<EqubBankAccount, "id"> & { id?: string };
 
 const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 const dayLabel = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
@@ -61,6 +62,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const [bankAccounts, setBankAccounts] = useState<BankAccountDraft[]>(p.bankAccounts ?? []);
   // A cycle that is still READY opens straight in edit mode so it can be set up and
   // started; otherwise an already-configured cycle shows the summary.
   const [editing, setEditing] = useState(!alreadySetUp || cycleStatus === "READY");
@@ -112,12 +114,26 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
     setOfficerRoles(current => current.includes(role) ? current.filter(item => item !== role) : [...current, role]);
   }
 
+  async function copyAccountNumber(accountNumber: string) {
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+      setToast(t("Account number copied."));
+    } catch {
+      setError(t("Could not copy account number."));
+    }
+  }
+
   // An equb cannot run without a saving amount and a frequency, so both are required.
   const amountValid = amount.trim() !== "" && Number(amount) > 0;
   const freqValid = freqCode.trim() !== "" && (freqCode !== "CUSTOM" || (intervalDays.trim() !== "" && Number(intervalDays) >= 1));
   // A maximum enrollment cap is optional; an entered value must be a positive integer.
   const positionsValid = maxPositions.trim() === "" || (Number.isInteger(Number(maxPositions)) && Number(maxPositions) >= 1);
-  const canSave = amountValid && freqValid && positionsValid;
+  const bankAccountsValid = bankAccounts.every(account => {
+    const bankName = account.bankName.trim();
+    const accountNumber = account.accountNumber.trim();
+    return (!bankName && !accountNumber) || (Boolean(bankName) && Boolean(accountNumber));
+  });
+  const canSave = amountValid && freqValid && positionsValid && bankAccountsValid;
   const frequencyOptions = allowedFrequencies?.length
     ? FREQUENCIES.filter((frequency) => allowedFrequencies.includes(frequency.code))
     : FREQUENCIES;
@@ -153,7 +169,14 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
       meetingTime: str("meetingTime") || null,
       venue: str("venue") || null,
       paymentDeadlineHours: str("paymentDeadlineHours") ? Number(str("paymentDeadlineHours")) : null,
-      bankAccountInfo: str("bankAccountInfo") || null,
+      bankAccounts: bankAccounts
+        .filter(account => account.bankName.trim() || account.accountNumber.trim())
+        .map(account => ({
+          ...(account.id ? { id: account.id } : {}),
+          bankName: account.bankName.trim(),
+          accountNumber: account.accountNumber.trim(),
+          isActive: account.isActive,
+        })),
       guarantorRequired: data.get("guarantorRequired") === "true",
       drawMode: str("drawMode") === "UPFRONT" ? "UPFRONT" : "PER_ROUND",
       officerRoles: Array.from(new Set([...officerRoles, ...lockedRoles])),
@@ -173,6 +196,30 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
     finally { setBusy(false); }
   }
 
+  function renderBankAccounts() {
+    return (
+      <>
+        <div>
+          <dt>{t("Bank accounts")}</dt>
+          <dd>
+            {bankAccounts.length ? bankAccounts.map((account, index) => (
+              <div key={account.id ?? index} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem", marginTop: "0.35rem" }}>
+                <span><strong>{account.bankName}</strong> · {account.accountNumber} · {t(account.isActive ? "Active" : "Inactive")}</span>
+                <Button type="button" variant="ghost" onClick={() => void copyAccountNumber(account.accountNumber)}>{t("Copy account number")}</Button>
+              </div>
+            )) : t("Not set")}
+          </dd>
+        </div>
+        {p.bankAccountInfo && (
+          <div>
+            <dt>{t("Existing bank account information")}</dt>
+            <dd>{p.bankAccountInfo}</dd>
+          </div>
+        )}
+      </>
+    );
+  }
+
   if (!canEdit) {
     return <SectionCard title={t("General settings")}>
       <dl className="ui-config-grid">
@@ -185,7 +232,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
         <div><dt>{t("Meeting day")}</dt><dd>{p.meetingDay ? t(dayLabel(p.meetingDay)) : t("Not set")}</dd></div>
         <div><dt>{t("Meeting time")}</dt><dd>{p.meetingTime ? formatEthiopianClock(p.meetingTime, t.locale) : t("Not set")}</dd></div>
         <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
-        <div><dt>{t("Bank account")}</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
+        {renderBankAccounts()}
       </dl>
     </SectionCard>;
   }
@@ -194,7 +241,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
     <SectionCard title={t("General settings")} actions={!editing
       ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>{t("Edit")}</Button>
       : alreadySetUp
-        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); const rounds = Math.max(1, Math.min(Number(p.memberCapacity) || planLimits?.activePositions || 1, planLimits?.participantLimit ?? 100000)); const selectedRound = p.memberCarryForwardOpenRoundNo ?? (p.memberCarryForwardLeadRounds != null ? Math.max(1, rounds - p.memberCarryForwardLeadRounds + 1) : Math.max(1, rounds - 1)); setMemberCarryForwardOpenRoundNo(Math.min(selectedRound, rounds)); setRegistrationRoundCustomized(p.memberCarryForwardOpenRoundNo != null); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>{t("Cancel")}</Button>
+        ? <Button type="button" variant="secondary" onClick={() => { setAmount(p.contributionAmount ?? ""); setFreqCode(p.frequencyCode ?? ""); setIntervalDays(p.frequencyIntervalDays ? String(p.frequencyIntervalDays) : ""); setMaxPositions(p.memberCapacity == null ? "" : String(p.memberCapacity)); setBankAccounts(p.bankAccounts ?? []); const rounds = Math.max(1, Math.min(Number(p.memberCapacity) || planLimits?.activePositions || 1, planLimits?.participantLimit ?? 100000)); const selectedRound = p.memberCarryForwardOpenRoundNo ?? (p.memberCarryForwardLeadRounds != null ? Math.max(1, rounds - p.memberCarryForwardLeadRounds + 1) : Math.max(1, rounds - 1)); setMemberCarryForwardOpenRoundNo(Math.min(selectedRound, rounds)); setRegistrationRoundCustomized(p.memberCarryForwardOpenRoundNo != null); setOfficerRoles(p.officerRoles ?? cycleOfficerRoles ?? OFFICER_ROLES.map(([code]) => code)); setError(""); setEditing(false); }}>{t("Cancel")}</Button>
         : undefined}>
       {error && <Notice tone="error">{error}</Notice>}
       {!editing ? (
@@ -212,7 +259,7 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
           <div><dt>{t("Venue")}</dt><dd>{p.venue || "Not set"}</dd></div>
           <div><dt>{t("Payment deadline")}</dt><dd>{p.paymentDeadlineHours != null ? `${p.paymentDeadlineHours} hours before draw` : t("Not set")}</dd></div>
           <div><dt>{t("Guarantor required")}</dt><dd>{p.guarantorRequired != null ? (p.guarantorRequired ? t("Yes") : t("No")) : t("Not set")}</dd></div>
-          <div><dt>{t("Bank account")}</dt><dd>{p.bankAccountInfo || "Not set"}</dd></div>
+          {renderBankAccounts()}
         </dl>
       ) : (
       <form className="ui-form" onSubmit={submit}>
@@ -292,8 +339,37 @@ function GeneralSettings({ path, workspace, cycleStatus, cycleId, cycleOfficerRo
                 <option value="true">{t("Yes")}</option>
               </Select>
             </Field>
-            <Field id="eq-bankAccountInfo" label={t("Bank account")} optional>
-              <Input name="bankAccountInfo" maxLength={500} defaultValue={p.bankAccountInfo ?? ""} placeholder={t("Joint account number")} />
+            <Field id="eq-bankAccounts" label={t("Bank accounts")} optional>
+              <div style={{ display: "grid", gap: "0.75rem" }}>
+                {bankAccounts.map((account, index) => (
+                  <div key={account.id ?? `new-${index}`} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", alignItems: "end", gap: "0.5rem", padding: "0.75rem", border: "1px solid var(--ui-border, #d1d5db)", borderRadius: "0.5rem" }}>
+                    <Field id={`eq-bank-name-${account.id ?? index}`} label={t("Bank name")}>
+                      <Input maxLength={120} value={account.bankName} onChange={event => {
+                        const bankName = event.target.value;
+                        setBankAccounts(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, bankName } : item));
+                      }} />
+                    </Field>
+                    <Field id={`eq-bank-number-${account.id ?? index}`} label={t("Account number")}>
+                      <Input maxLength={64} value={account.accountNumber} onChange={event => {
+                        const accountNumber = event.target.value;
+                        setBankAccounts(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, accountNumber } : item));
+                      }} />
+                    </Field>
+                    <div className="ui-actions" style={{ alignItems: "center", gap: "0.5rem" }}>
+                      <span>{t(account.isActive ? "Active" : "Inactive")}</span>
+                      {account.accountNumber && <Button type="button" variant="ghost" onClick={() => void copyAccountNumber(account.accountNumber)}>{t("Copy account number")}</Button>}
+                      <Button type="button" variant="secondary" onClick={() => setBankAccounts(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, isActive: !item.isActive } : item))}>
+                        {t(account.isActive ? "Deactivate" : "Activate")}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                <Button type="button" variant="secondary" onClick={() => setBankAccounts(current => [...current, { bankName: "", accountNumber: "", isActive: true }])}>
+                  {t("Add bank account")}
+                </Button>
+                {!bankAccountsValid && <span className="ui-help">{t("Enter both a bank name and account number.")}</span>}
+                {p.bankAccountInfo && <p className="ui-help">{t("Existing bank account information")}: {p.bankAccountInfo}</p>}
+              </div>
             </Field>
           </div>
           <div className="ui-dialog-footer">

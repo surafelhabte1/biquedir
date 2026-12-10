@@ -62,6 +62,9 @@ type PaymentRow = {
   paymentMethod: string;
   paidAt: string;
   externalReference: string | null;
+  bankAccountId: string | null;
+  bankAccountName: string | null;
+  bankAccountNumber: string | null;
   status: string;
   payerUserId: string | null;
   payerName: string | null;
@@ -172,6 +175,31 @@ export class EqubSavingsService {
     const parsed = EqubValidation.RulesSchema.safeParse(snapshot.rulePayload);
     if (!parsed.success) throw new ConflictException("Saved cycle configuration is invalid.");
     return { cycle, rules: parsed.data };
+  }
+
+  private async selectedBankAccount(
+    tx: TenantTransaction,
+    tenant: string,
+    workspaceId: string,
+    bankAccountId?: string,
+  ) {
+    if (!bankAccountId) return null;
+    const workspace = await tx.equbWorkspace.findFirst({
+      where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+      select: { profileJson: true },
+    });
+    if (!workspace) throw new NotFoundException();
+    const profile = EqubValidation.ProfileSchema.safeParse(workspace.profileJson);
+    if (!profile.success) {
+      throw new ConflictException("The EQUB bank account settings are unavailable.");
+    }
+    const activeAccounts =
+      profile.data.bankAccounts?.filter((account) => account.isActive) ?? [];
+    const selected = activeAccounts.find((account) => account.id === bankAccountId);
+    if (!selected) {
+      throw new BadRequestException("Select an active bank account.");
+    }
+    return selected;
   }
 
   private intervalDays(rules: { frequencyCode: string; frequencyIntervalDays?: number }) {
@@ -1420,6 +1448,9 @@ export class EqubSavingsService {
         pay.payment_method AS "paymentMethod",
         pay.paid_at::text AS "paidAt",
         pay.external_reference AS "externalReference",
+        pay.bank_account_id AS "bankAccountId",
+        pay.bank_account_name AS "bankAccountName",
+        pay.bank_account_number AS "bankAccountNumber",
         pay.status AS status,
         pay.payer_user_id AS "payerUserId",
         concat_ws(' ', payer.given_name, payer.father_name) AS "payerName",
@@ -1445,6 +1476,9 @@ export class EqubSavingsService {
       paymentMethod: row.paymentMethod,
       paidAt: row.paidAt,
       externalReference: row.externalReference,
+      bankAccountId: row.bankAccountId,
+      bankAccountName: row.bankAccountName,
+      bankAccountNumber: row.bankAccountNumber,
       status: row.status,
       payerUserId: row.payerUserId,
       payerName: row.payerName,
@@ -1747,6 +1781,9 @@ export class EqubSavingsService {
         pay.payment_method AS "paymentMethod",
         pay.paid_at::text AS "paidAt",
         pay.external_reference AS "externalReference",
+        pay.bank_account_id AS "bankAccountId",
+        pay.bank_account_name AS "bankAccountName",
+        pay.bank_account_number AS "bankAccountNumber",
         pay.status AS status,
         pay.payer_user_id AS "payerUserId",
         concat_ws(' ', payer.given_name, payer.father_name) AS "payerName",
@@ -1819,6 +1856,7 @@ export class EqubSavingsService {
         currency: true, paymentMethod: true, paidAt: true, externalReference: true,
         evidenceUrl: true, evidenceFileId: true,
         memberNote: true, allocationsJson: true, status: true, submittedAt: true, reviewedAt: true,
+        bankAccountId: true, bankAccountName: true, bankAccountNumber: true,
         reviewNote: true,
         participationRef: { select: { participationNo: true } },
         submittedByUserRef: { select: { givenName: true, fatherName: true } },
@@ -1837,6 +1875,9 @@ export class EqubSavingsService {
       paymentMethod: row.paymentMethod,
       paidAt: row.paidAt.toISOString(),
       externalReference: row.externalReference,
+      bankAccountId: row.bankAccountId,
+      bankAccountName: row.bankAccountName,
+      bankAccountNumber: row.bankAccountNumber,
       evidenceUrl: row.evidenceUrl,
       evidenceFileId: row.evidenceFileId,
       memberNote: row.memberNote,
@@ -1883,6 +1924,9 @@ export class EqubSavingsService {
       paymentMethod: row.paymentMethod,
       paidAt: row.paidAt,
       externalReference: row.externalReference,
+      bankAccountId: row.bankAccountId,
+      bankAccountName: row.bankAccountName,
+      bankAccountNumber: row.bankAccountNumber,
       status: row.status,
       payerUserId: row.payerUserId,
       payerName: row.payerName,
@@ -1923,6 +1967,11 @@ export class EqubSavingsService {
       payerUserId: string | null;
       paymentMethod: string;
       paidAt: Date;
+      bankAccount?: {
+        id: string;
+        bankName: string;
+        accountNumber: string;
+      } | null;
       externalReference?: string;
       evidenceFileId?: string;
       allocations: Array<{ obligationId: string; amount: string }>;
@@ -2051,6 +2100,16 @@ export class EqubSavingsService {
       externalReference: input.externalReference ?? null,
       recordedByUserId: input.recordedByUserId,
     });
+    if (input.bankAccount) {
+      await tx.financePayment.update({
+        where: { paymentId },
+        data: {
+          bankAccountId: input.bankAccount.id,
+          bankAccountName: input.bankAccount.bankName,
+          bankAccountNumber: input.bankAccount.accountNumber,
+        },
+      });
+    }
     await allocatePayment(tx, tenant, paymentId, planned.map((entry) => ({
       obligationIdentityId: entry.identityId,
       allocatedAmount: entry.amount,
@@ -2129,6 +2188,12 @@ export class EqubSavingsService {
       const { cycle } = await this.cycleRules(tx, tenant, workspaceId, cycleId);
       if (!["READY", "ACTIVE"].includes(cycle.lifecycleStatus))
         throw new ConflictException("Savings can only be recorded for a ready or active cycle.");
+      const bankAccount = await this.selectedBankAccount(
+        tx,
+        tenant,
+        workspaceId,
+        value.bankAccountId,
+      );
       const participation = await tx.equbCycleParticipation.findFirst({
         where: {
           tenantId: tenant, equbCycleId: cycleId,
@@ -2148,6 +2213,13 @@ export class EqubSavingsService {
         payerUserId: value.payerUserId ?? participation.userId,
         paymentMethod: value.paymentMethod,
         paidAt: new Date(`${value.paidAt}T00:00:00.000Z`),
+        bankAccount: bankAccount
+          ? {
+              id: bankAccount.id,
+              bankName: bankAccount.bankName,
+              accountNumber: bankAccount.accountNumber,
+            }
+          : null,
         externalReference: value.externalReference,
         evidenceFileId: value.evidenceFileId,
         allocations: value.allocations,
@@ -2241,6 +2313,16 @@ export class EqubSavingsService {
         payerUserId: request.submittedByUserId,
         paymentMethod: request.paymentMethod,
         paidAt: request.paidAt,
+        bankAccount:
+          request.bankAccountId &&
+          request.bankAccountName &&
+          request.bankAccountNumber
+            ? {
+                id: request.bankAccountId,
+                bankName: request.bankAccountName,
+                accountNumber: request.bankAccountNumber,
+              }
+            : null,
         externalReference: request.externalReference ?? undefined,
         // Evidence the member attached when reporting moves onto the recorded payment.
         evidenceFileId: request.evidenceFileId ?? undefined,

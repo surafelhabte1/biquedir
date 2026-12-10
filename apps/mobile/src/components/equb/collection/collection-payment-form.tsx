@@ -37,10 +37,15 @@ import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { Copy } from "lucide-react-native";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { copyEqubBankAccountNumber } from "../setup/bank-account-utils";
+import type { EqubBankAccount } from "../../../../../../packages/contracts/src/equb";
 
 type PaymentFormValues = {
   amount: string;
   paymentMethod: (typeof SavingPaymentMethods)[number];
+  bankAccountId: string;
   paidAt: string;
   externalReference: string;
   evidenceFileId: string;
@@ -91,7 +96,11 @@ const componentStyles = StyleSheet.create({
   },
 });
 
-function paymentSchema(maxAmount: number, hasOtherAllocations: boolean) {
+function paymentSchema(
+  maxAmount: number,
+  hasOtherAllocations: boolean,
+  activeBankAccounts: EqubBankAccount[],
+) {
   return z
     .object({
       amount: z
@@ -102,6 +111,7 @@ function paymentSchema(maxAmount: number, hasOtherAllocations: boolean) {
           translateKey(en.equb.collection.enterAValidPaymentAmount),
         ),
       paymentMethod: z.enum(SavingPaymentMethods),
+      bankAccountId: z.string(),
       paidAt: z.iso.date(),
       externalReference: z.string().trim().max(200),
       evidenceFileId: z.string(),
@@ -124,6 +134,16 @@ function paymentSchema(maxAmount: number, hasOtherAllocations: boolean) {
           message: translateKey(
             en.equb.collection.thePaymentCannotExceedTheOutstandingAmount,
           ),
+        });
+      }
+      if (
+        values.bankAccountId &&
+        !activeBankAccounts.some((account) => account.id === values.bankAccountId)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["bankAccountId"],
+          message: translateKey(en.equb.collection.selectAnActiveBankAccount),
         });
       }
       if (
@@ -155,6 +175,82 @@ function paymentSchema(maxAmount: number, hasOtherAllocations: boolean) {
     });
 }
 
+function BankAccountSelectField({
+  value,
+  onChangeText,
+  accounts,
+  disabled,
+  errorMessage,
+}: {
+  value?: string;
+  onChangeText?: (value: string) => void;
+  accounts: EqubBankAccount[];
+  disabled?: boolean;
+  errorMessage?: string;
+}) {
+  const { colors } = useTheme();
+  const selected = accounts.find((account) => account.id === value);
+  const label = translateKey(en.equb.collection.selectBankAccount);
+  return (
+    <View style={{ gap: 8 }}>
+      <StaticSelect
+        label={translateKey(en.equb.setup.bankAccountOptional)}
+        placeholder={label}
+        value={value}
+        onChangeText={onChangeText}
+        disabled={disabled}
+        options={[
+          {
+            value: "",
+            label: translateKey(en.equb.collection.noBankAccountSelected),
+          },
+          ...accounts.map((account) => ({
+            value: account.id,
+            label: `${account.bankName} · ${account.accountNumber}`,
+          })),
+        ]}
+      />
+      {selected ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            padding: 10,
+            borderRadius: 10,
+            backgroundColor: colors.surfaceVariant,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text
+              disableTranslation
+              style={{ color: colors.onSurface, fontFamily: "PlusJakartaSansSemiBold" }}
+            >
+              {selected.bankName}
+            </Text>
+            <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
+              {selected.accountNumber}
+            </Text>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={translateKey(
+              en.equb.setup.copyAccountNumber,
+            )}
+            onPress={() => void copyEqubBankAccountNumber(selected.accountNumber)}
+            disabled={disabled}
+          >
+            <Copy size={18} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
+      ) : null}
+      {errorMessage ? (
+        <Text style={{ color: colors.error }}>{errorMessage}</Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function CollectionPaymentForm({
   tenantId,
   workspaceId,
@@ -165,6 +261,8 @@ export function CollectionPaymentForm({
   round,
   rounds,
   maxRounds,
+  bankAccounts = [],
+  legacyBankAccountInfo,
   isMemberSelf = false,
   pendingRequests = [],
   onCancel,
@@ -179,6 +277,8 @@ export function CollectionPaymentForm({
   round: EqubRoundGroup;
   rounds: EqubRoundGroup[];
   maxRounds: number;
+  bankAccounts?: EqubBankAccount[];
+  legacyBankAccountInfo?: string;
   isMemberSelf?: boolean;
   pendingRequests?: EqubCollectionCellDetail["pendingRequests"];
   onCancel: () => void;
@@ -214,6 +314,7 @@ export function CollectionPaymentForm({
   const availableMethods = SavingPaymentMethods.filter((method) =>
     methods.includes(method),
   );
+  const activeBankAccounts = bankAccounts.filter((account) => account.isActive);
   const laterRounds = rounds
     .filter((item) => item.roundNo > round.roundNo)
     .map((item) => ({
@@ -301,6 +402,17 @@ export function CollectionPaymentForm({
         options,
       },
     },
+    ...(activeBankAccounts.length
+      ? [
+          {
+            name: "bankAccountId" as const,
+            element: BankAccountSelectField,
+            props: { accounts: activeBankAccounts },
+            dependsOn: "paymentMethod",
+            showIf: (method) => method !== "CASH",
+          },
+        ]
+      : []),
     {
       name: "paidAt",
       element: DateField,
@@ -432,6 +544,9 @@ export function CollectionPaymentForm({
         ...(values.externalReference
           ? { externalReference: values.externalReference.trim() }
           : {}),
+        ...(values.paymentMethod !== "CASH" && values.bankAccountId
+          ? { bankAccountId: values.bankAccountId }
+          : {}),
         ...(values.evidenceFileId
           ? { evidenceFileId: values.evidenceFileId }
           : {}),
@@ -506,12 +621,17 @@ export function CollectionPaymentForm({
         defaultValues={{
           amount: String(Number(maxAmount.toFixed(4))),
           paymentMethod: availableMethods[0] ?? "CASH",
+          bankAccountId: "",
           paidAt: currentPaymentDate(),
           externalReference: "",
           evidenceFileId: "",
           memberNote: "",
         }}
-        schema={paymentSchema(maxAmount, hasOtherAllocations)}
+        schema={paymentSchema(
+          maxAmount,
+          hasOtherAllocations,
+          activeBankAccounts,
+        )}
         fields={fields}
         topElement={
           <View
@@ -548,6 +668,45 @@ export function CollectionPaymentForm({
                         .enterTheAmountReceivedForOutstandingRoundBalancesSelectAnyPenaltiesSettledWithThisPayment,
                     )}
             </Text>
+            {isMemberSelf && activeBankAccounts.length === 0 ? (
+              <Text
+                disableTranslation
+                style={{
+                  color: colors.onSurfaceVariant,
+                  fontSize: scale(12),
+                  lineHeight: scale(17),
+                }}
+              >
+                {translateKey(
+                  en.equb.collection.noActiveBankAccountsConfigured,
+                )}
+              </Text>
+            ) : null}
+            {isMemberSelf &&
+            activeBankAccounts.length === 0 &&
+            legacyBankAccountInfo ? (
+              <View style={{ gap: 4 }}>
+                <Text
+                  disableTranslation
+                  style={{
+                    color: colors.onSurface,
+                    fontSize: scale(12),
+                    fontFamily: "PlusJakartaSansSemiBold",
+                  }}
+                >
+                  {translateKey(en.equb.setup.legacyBankAccountInfo)}
+                </Text>
+                <Text
+                  disableTranslation
+                  style={{
+                    color: colors.onSurfaceVariant,
+                    fontSize: scale(12),
+                  }}
+                >
+                  {legacyBankAccountInfo}
+                </Text>
+              </View>
+            ) : null}
             {unpaidPenalties.length ? (
               <>
                 <Text

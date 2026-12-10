@@ -26,6 +26,7 @@ import {
   useModalStore,
 } from "@/src/store/modal.store";
 import type {
+  EqubBankAccount,
   EqubCollectionCellDetail,
   EqubRoundGroup,
   EqubRoundMemberRow,
@@ -195,6 +196,18 @@ function PenaltyDetailsSheet({
               value={payment.externalReference}
             />
           ) : null}
+          {payment.bankAccountName ? (
+            <InfoRow
+              label={translateKey(en.equb.setup.bankName)}
+              value={payment.bankAccountName}
+            />
+          ) : null}
+          {payment.bankAccountNumber ? (
+            <CopyableInfoRow
+              label={translateKey(en.equb.setup.accountNumber)}
+              value={payment.bankAccountNumber}
+            />
+          ) : null}
           {evidenceFileId ? (
             <Button
               title={
@@ -251,6 +264,18 @@ function PenaltyDetailsSheet({
           label={translateKey(en.edir.contributions.paymentStatus)}
           value={formatStatus(request.status)}
         />
+        {request.bankAccountName ? (
+          <InfoRow
+            label={translateKey(en.equb.setup.bankName)}
+            value={request.bankAccountName}
+          />
+        ) : null}
+        {request.bankAccountNumber ? (
+          <CopyableInfoRow
+            label={translateKey(en.equb.setup.accountNumber)}
+            value={request.bankAccountNumber}
+          />
+        ) : null}
         <InfoRow
           label={translateKey(en.equb.collection.paymentDate)}
           value={request.paidAt.slice(0, 10)}
@@ -613,6 +638,8 @@ export function CollectionMemberDetails({
   maxRounds,
   currency,
   paymentMethods,
+  bankAccounts,
+  legacyBankAccountInfo,
   canRecord,
   isMemberSelf = false,
   onBack,
@@ -626,6 +653,8 @@ export function CollectionMemberDetails({
   maxRounds: number;
   currency: string;
   paymentMethods: string[];
+  bankAccounts: EqubBankAccount[];
+  legacyBankAccountInfo?: string;
   canRecord: boolean;
   isMemberSelf?: boolean;
   onBack: () => void;
@@ -991,6 +1020,8 @@ export function CollectionMemberDetails({
           round={round}
           rounds={rounds}
           maxRounds={maxRounds}
+          bankAccounts={bankAccounts}
+          legacyBankAccountInfo={legacyBankAccountInfo}
           isMemberSelf={isMemberSelf}
           pendingRequests={pendingRequests}
           onCancel={() => setEntryForm(null)}
@@ -1235,6 +1266,20 @@ export function CollectionMemberDetails({
                                 value={payment.externalReference}
                               />
                             ) : null}
+                            {payment.bankAccountName ? (
+                              <InfoRow
+                                label={translateKey(en.equb.setup.bankName)}
+                                value={payment.bankAccountName}
+                              />
+                            ) : null}
+                            {payment.bankAccountNumber ? (
+                              <CopyableInfoRow
+                                label={translateKey(
+                                  en.equb.setup.accountNumber,
+                                )}
+                                value={payment.bankAccountNumber}
+                              />
+                            ) : null}
                             {payment.payerName ? (
                               <InfoRow
                                 label={translateKey(en.equb.collection.paidBy)}
@@ -1460,6 +1505,27 @@ export function CollectionMemberDetails({
                     label={translateKey(en.edir.contributions.paymentMethod)}
                     value={paymentMethodLabel(request.paymentMethod)}
                   />
+                  {request.bankAccountName ? (
+                    <>
+                      <InfoRow
+                        label={translateKey(en.equb.setup.bankName)}
+                        value={request.bankAccountName}
+                      />
+                      {request.bankAccountNumber ? (
+                        <CopyableInfoRow
+                          label={translateKey(en.equb.setup.accountNumber)}
+                          value={request.bankAccountNumber}
+                        />
+                      ) : null}
+                    </>
+                  ) : (
+                    <InfoRow
+                      label={translateKey(en.equb.setup.bankAccount)}
+                      value={translateKey(
+                        en.equb.collection.noBankAccountSelected,
+                      )}
+                    />
+                  )}
                   <InfoRow
                     label={translateKey(en.equb.collection.paymentDate)}
                     value={request.paidAt.slice(0, 10)}

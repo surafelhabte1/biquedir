@@ -84,6 +84,15 @@ const items: MoreItem[] = [
 
 const memberItems: MoreItem[] = [
   {
+    title: translateKey(en.equb.setup2, "equb.setup2"),
+    description: translateKey(
+      en.equb.setup.viewThisCyclesSetupAndConfiguration,
+    ),
+    icon: Settings,
+    path: "/equb/setup" as Href,
+    requiresCycle: true,
+  },
+  {
     title: translateKey(en.equb.bylaws, "equb.bylaws"),
     description: translateKey(en.equb.reviewThisEqubSBylawsAndVersions),
     icon: BookOpen,
