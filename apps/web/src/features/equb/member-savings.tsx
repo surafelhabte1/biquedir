@@ -10,6 +10,8 @@ export type MemberSavingRound = {
   expectedAmount: string;
   paidAmount: string;
   outstandingAmount: string;
+  additionalOutstandingAmount?: string;
+  penaltyOutstandingAmount?: string;
   currency: string;
   status: string;
 };
@@ -37,7 +39,11 @@ export type MemberSavingCycle = {
   cycleParticipationId: string;
   participationNo: number;
   contributionFraction: number;
+  /** Portion of this position that belongs to the signed-in member. */
+  myShare?: number;
   savingPerRound: string;
+  additionalPerRound?: string;
+  totalRounds?: number;
   currency: string;
   paymentMethods: string[];
   expectedAmount: string;
@@ -49,6 +55,11 @@ export type MemberSavingCycle = {
   additionalChargedAmount?: string;
   additionalPaidAmount?: string;
   additionalOutstandingAmount?: string;
+  /** Confirmed payments for rounds that have not been opened yet. */
+  advancePaidAmount?: string;
+  advanceSavingPaidAmount?: string;
+  advanceAdditionalPaidAmount?: string;
+  advancePaidRounds?: number[];
   rounds: MemberSavingRound[];
   requests: MemberSavingRequest[];
 };

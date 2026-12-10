@@ -341,6 +341,7 @@ export class MemberPortalService {
       if (!participations.length) return { cycles: [] as unknown[] };
 
       const cycles = [];
+      const totalRoundsByCycle = new Map<string, number>();
       for (const participation of participations) {
         const snapshot = await tx.equbCycleRuleSnapshot.findFirst({
           where: { tenantId, equbCycleId: participation.equbCycleId },
@@ -350,6 +351,14 @@ export class MemberPortalService {
         const rules = snapshot ? EqubValidation.RulesSchema.safeParse(snapshot.rulePayload) : undefined;
         const currency = rules?.success ? rules.data.currency : "ETB";
         const savingPerRound = rules?.success ? rules.data.contributionAmount : "0";
+        const additionalPerRound = rules?.success ? rules.data.hospitalityContribution ?? "0" : "0";
+        let totalRounds = totalRoundsByCycle.get(participation.equbCycleId);
+        if (totalRounds === undefined) {
+          totalRounds = await tx.equbCycleParticipation.count({
+            where: { tenantId, equbCycleId: participation.equbCycleId, currentStatus: "ACTIVE" },
+          });
+          totalRoundsByCycle.set(participation.equbCycleId, totalRounds);
+        }
         const methods = rules?.success && rules.data.paymentMethods?.length
           ? rules.data.paymentMethods
           : [...EqubValidation.SavingPaymentMethods];
@@ -357,6 +366,7 @@ export class MemberPortalService {
         const rounds = await tx.$queryRaw<Array<{
           obligationId: string; roundNo: number | null; dueDate: string | null;
           expectedAmount: string; paidAmount: string; outstandingAmount: string;
+          additionalOutstandingAmount: string; penaltyOutstandingAmount: string;
           currency: string; status: string;
         }>>`
           SELECT si.equb_obligation_id AS "obligationId",
@@ -365,6 +375,8 @@ export class MemberPortalService {
             si.amount::text AS "expectedAmount",
             COALESCE(paid.total, 0)::text AS "paidAmount",
             GREATEST(si.amount - COALESCE(paid.total, 0), 0)::text AS "outstandingAmount",
+            GREATEST(COALESCE(additional.charged, 0) - COALESCE(additional.paid, 0), 0)::text AS "additionalOutstandingAmount",
+            GREATEST(COALESCE(penalties.charged, 0) - COALESCE(penalties.paid, 0), 0)::text AS "penaltyOutstandingAmount",
             si.currency AS currency,
             CASE
               WHEN COALESCE(paid.total, 0) >= si.amount THEN 'PAID'
@@ -379,6 +391,34 @@ export class MemberPortalService {
             WHERE a.obligation_identity_id = si.obligation_identity_id AND a.tenant_id = si.tenant_id
               AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
           ) paid ON true
+          LEFT JOIN LATERAL (
+            SELECT COALESCE(sum(ac.amount), 0) AS charged,
+              COALESCE(sum(additional_paid.total), 0) AS paid
+            FROM equb.additional_contribution ac
+            LEFT JOIN LATERAL (
+              SELECT sum(a.allocated_amount) AS total
+              FROM finance.payment_allocation a
+              JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+              WHERE a.obligation_identity_id = ac.obligation_identity_id AND a.tenant_id = ac.tenant_id
+                AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+            ) additional_paid ON true
+            WHERE ac.tenant_id = si.tenant_id AND ac.equb_obligation_id = si.equb_obligation_id
+              AND ac.status <> 'VOID'
+          ) additional ON true
+          LEFT JOIN LATERAL (
+            SELECT COALESCE(sum(sp.amount), 0) AS charged,
+              COALESCE(sum(penalty_paid.total), 0) AS paid
+            FROM equb.saving_penalty sp
+            LEFT JOIN LATERAL (
+              SELECT sum(a.allocated_amount) AS total
+              FROM finance.payment_allocation a
+              JOIN finance.payment pay ON pay.payment_id = a.payment_id AND pay.tenant_id = a.tenant_id
+              WHERE a.obligation_identity_id = sp.obligation_identity_id AND a.tenant_id = sp.tenant_id
+                AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')
+            ) penalty_paid ON true
+            WHERE sp.tenant_id = si.tenant_id AND sp.equb_obligation_id = si.equb_obligation_id
+              AND sp.status <> 'WAIVED'
+          ) penalties ON true
           WHERE si.tenant_id = ${tenantId}::uuid
             AND si.cycle_participation_id = ${participation.cycleParticipationId}::uuid
             AND si.status NOT IN ('CANCELLED','VOID')
@@ -432,6 +472,25 @@ export class MemberPortalService {
         const additionalCharged = new Prisma.Decimal(additionalTotals[0]?.charged ?? 0);
         const additionalPaid = new Prisma.Decimal(additionalTotals[0]?.paid ?? 0);
 
+        // Advance receipts are confirmed payments for unopened rounds. They have no
+        // payment allocations until their target round is generated, so include the
+        // pending advance rows separately in the member's paid total.
+        const advanceTotals = await tx.$queryRaw<Array<{ savingPaid: string; additionalPaid: string; roundNos: number[] }>>`
+          SELECT COALESCE(sum(advance.amount - advance.additional_amount), 0)::text AS "savingPaid",
+            COALESCE(sum(advance.additional_amount), 0)::text AS "additionalPaid",
+            COALESCE(array_agg(DISTINCT advance.round_no), ARRAY[]::int[]) AS "roundNos"
+          FROM equb.advance_round_payment advance
+          JOIN finance.payment pay
+            ON pay.payment_id = advance.payment_id AND pay.tenant_id = advance.tenant_id
+          WHERE advance.tenant_id = ${tenantId}::uuid
+            AND advance.equb_cycle_id = ${participation.equbCycleId}::uuid
+            AND advance.cycle_participation_id = ${participation.cycleParticipationId}::uuid
+            AND advance.status = 'PENDING'
+            AND pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')`;
+        const advanceSavingPaid = new Prisma.Decimal(advanceTotals[0]?.savingPaid ?? 0);
+        const advanceAdditionalPaid = new Prisma.Decimal(advanceTotals[0]?.additionalPaid ?? 0);
+        const advancePaid = advanceSavingPaid.plus(advanceAdditionalPaid);
+
         const expected = rounds.reduce((total, row) => total.plus(row.expectedAmount), new Prisma.Decimal(0));
         const paid = rounds.reduce((total, row) => total.plus(row.paidAmount), new Prisma.Decimal(0));
         cycles.push({
@@ -444,6 +503,8 @@ export class MemberPortalService {
           myShare: participation.myShare,
           isCoMember: participation.isCoMember,
           savingPerRound,
+          additionalPerRound,
+          totalRounds,
           currency,
           paymentMethods: methods,
           expectedAmount: expected.toString(),
@@ -455,6 +516,10 @@ export class MemberPortalService {
           additionalChargedAmount: additionalCharged.toString(),
           additionalPaidAmount: additionalPaid.toString(),
           additionalOutstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), additionalCharged.minus(additionalPaid)).toString(),
+          advancePaidAmount: advancePaid.toString(),
+          advanceSavingPaidAmount: advanceSavingPaid.toString(),
+          advanceAdditionalPaidAmount: advanceAdditionalPaid.toString(),
+          advancePaidRounds: advanceTotals[0]?.roundNos ?? [],
           rounds,
           requests: requests.map((row) => ({
             requestId: row.requestId,
