@@ -11,6 +11,13 @@ function isDrawStreamEvent(value: unknown): value is DrawStreamEvent {
   if (typeof event.cycleId !== "string") return false;
 
   switch (event.kind) {
+    case "countdown":
+      return (
+        Number.isInteger(event.round) &&
+        Number.isInteger(event.countdown) &&
+        Number(event.countdown) >= 1 &&
+        Number(event.countdown) <= 5
+      );
     case "draw-start":
     case "confirmed":
       return (

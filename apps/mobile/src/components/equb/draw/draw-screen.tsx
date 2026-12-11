@@ -71,6 +71,7 @@ export function DrawScreen({
   const [winnerSaved, setWinnerSaved] = useState(false);
   const [spinPhrase, setSpinPhrase] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [streamedCountdown, setStreamedCountdown] = useState<number | null>(null);
   const [streamedWinner, setStreamedWinner] = useState<{
     positionNumber: number;
     name: string;
@@ -79,6 +80,7 @@ export function DrawScreen({
   } | null>(null);
   const [streamedWinnerDismissed, setStreamedWinnerDismissed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const visibleCountdown = countdown ?? streamedCountdown;
   // The entries the wheel was spun over, so a refetch mid-spin cannot shift the winner.
   const spunEntries = useRef<EligiblePosition[]>([]);
   const spinAfterCountdownRef = useRef<() => void>(() => {});
@@ -86,8 +88,15 @@ export function DrawScreen({
 
   const handleLiveEvent = useCallback(
     (event: DrawStreamEvent) => {
+      if (event.kind === "countdown") {
+        if (event.round !== selectedRound) return;
+        setStreamedCountdown(event.countdown);
+        return;
+      }
+
       if (event.kind === "draw-start") {
         if (event.round !== selectedRound) return;
+        setStreamedCountdown(null);
         const entries = eligible;
         const index = entries.findIndex(
           (entry) => entry.positionNumber === event.positionNumber,
@@ -134,6 +143,7 @@ export function DrawScreen({
       }
 
       if (event.kind === "winner-dismissed" && event.round === selectedRound) {
+        setStreamedCountdown(null);
         setStreamedWinner(null);
         setStreamedWinnerDismissed(false);
         setWinnerIndex(null);
@@ -145,6 +155,7 @@ export function DrawScreen({
 
       if (event.kind === "round-changed") {
         draw.setSelectedRound(event.round);
+        setStreamedCountdown(null);
         setStreamedWinner(null);
         setStreamedWinnerDismissed(false);
         setWinnerIndex(null);
@@ -267,6 +278,12 @@ export function DrawScreen({
     return () => clearTimeout(timer);
   }, [countdown]);
 
+  useEffect(() => {
+    if (streamedCountdown === null) return;
+    const timeout = setTimeout(() => setStreamedCountdown(null), 6000);
+    return () => clearTimeout(timeout);
+  }, [streamedCountdown]);
+
   const confirmWinner = async () => {
     if (!winnerCandidate || winnerSaved || saving) return;
     setSaving(true);
@@ -387,10 +404,10 @@ export function DrawScreen({
         refreshControl={
           <RefreshControl
             refreshing={
-              draw.overview.isRefetching && !spinning && countdown === null
+              draw.overview.isRefetching && !spinning && visibleCountdown === null
             }
             onRefresh={() => {
-              if (!spinning && countdown === null) void draw.refresh();
+              if (!spinning && visibleCountdown === null) void draw.refresh();
             }}
           />
         }
@@ -589,7 +606,7 @@ export function DrawScreen({
         onCancel={() => setSpinPhrase(null)}
         onStartSpin={startSpinCountdown}
       />
-      {countdown !== null ? (
+      {visibleCountdown !== null ? (
         <Modal
           visible
           transparent
@@ -601,7 +618,7 @@ export function DrawScreen({
             <View style={styles.countdownFrame}>
               <View style={styles.countdownRing}>
                 <Text disableTranslation style={styles.countdownNumber}>
-                  {countdown}
+                  {visibleCountdown}
                 </Text>
               </View>
               <Text disableTranslation style={styles.countdownPrompt}>

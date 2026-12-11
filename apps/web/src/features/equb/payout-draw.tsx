@@ -28,6 +28,15 @@ interface PayoutDrawProps {
 }
 
 const SPIN_MS = 4200;
+const CONFIRMATION_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function createSpinConfirmationPhrase() {
+  return Array.from({ length: 6 }, () =>
+    CONFIRMATION_CHARACTERS.charAt(
+      Math.floor(Math.random() * CONFIRMATION_CHARACTERS.length),
+    ),
+  ).join("");
+}
 
 function segmentColor(index: number, total: number) {
   const hue = 188 + ((index * 150) / Math.max(total, 1));
@@ -56,11 +65,17 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
   const [rotation, setRotation] = useState(0);
   const [saving, setSaving] = useState(false);
   const [confirmedWinner, setConfirmedWinner] = useState<{ position: EligiblePosition; round: number } | null>(null);
+  const [winnerSaved, setWinnerSaved] = useState(false);
+  const [spinPhrase, setSpinPhrase] = useState<string | null>(null);
+  const [enteredSpinPhrase, setEnteredSpinPhrase] = useState("");
+  const [countdown, setCountdown] = useState<number | null>(null);
   const [listFilter, setListFilter] = useState("");
   const [sseWinner, setSseWinner] = useState<{ positionNumber: number; memberName: string } | null>(null);
+  const [sseWinnerDismissed, setSseWinnerDismissed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const animationRef = useRef<number | undefined>(undefined);
+  const spinAfterCountdownRef = useRef<() => void>(() => {});
   const [wheelSize, setWheelSize] = useState(400);
 
   const buyerEntries = buyerSpin?.entries;
@@ -108,7 +123,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     let active = true;
     setLoading(true);
     (async () => {
-      const payouts = await equbRequest<Array<{ period: number; status: string; positionNumber: number; memberName: string; amount: string }>>(`${base}/payouts/history`);
+      const payouts = await equbRequest<Array<{ period: number; status: string; positionNumber: number | null; memberName: string; amount: string }>>(`${base}/payouts/history`);
       let roundList: { roundNo: number; label: string }[];
       let current: { roundNo: number } | undefined;
       if (upfront) {
@@ -129,7 +144,11 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
       const drawn = new Set<number>();
       const winners = new Map<number, { positionNumber: number; memberName: string; amount?: string }>();
       for (const row of payouts) {
-        if (row.status === "SELECTED" || row.status === "AUTHORIZED" || row.status === "FULFILLED") {
+        if (
+          (row.status === "SELECTED" || row.status === "AUTHORIZED" || row.status === "FULFILLED") &&
+          row.positionNumber !== null &&
+          Number.isInteger(row.positionNumber)
+        ) {
           drawn.add(row.period);
           winners.set(row.period, { positionNumber: row.positionNumber, memberName: row.memberName, amount: row.amount });
         }
@@ -296,9 +315,11 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
   }, []);
 
-  const broadcast = useCallback((event: { kind: string; round?: number; positionNumber?: number; memberName?: string }) => {
-    if (buyerEntries) return;
-    equbRequest(`${base}/payouts/draw-broadcast`, { event }).catch(() => {});
+  const broadcast = useCallback((event: { kind: string; round?: number; positionNumber?: number; memberName?: string; countdown?: number }) => {
+    if (buyerEntries) return Promise.resolve();
+    return equbRequest(`${base}/payouts/draw-broadcast`, { event })
+      .then(() => undefined)
+      .catch(() => undefined);
   }, [base, buyerEntries]);
 
   const animateWheel = useCallback((targetIndex: number, startRotation: number, onDone: () => void) => {
@@ -316,44 +337,42 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     animationRef.current = requestAnimationFrame(animate);
   }, [eligible]);
 
-  const settle = async (index: number) => {
+  const settle = (index: number) => {
     setIsSpinning(false);
     setWinnerIndex(index);
     const winner = eligible[index];
     if (winner && selectedRound && !buyerSpin) {
-      // Capture the winner immediately so the card is stable even when the list refetches.
+      // Keep the result provisional until the officer confirms it.
       setConfirmedWinner({ position: winner, round: selectedRound });
-      setDrawnRounds(prev => new Set([...prev, selectedRound]));
-      setWinnersByRound(prev => new Map(prev).set(selectedRound, { positionNumber: winner.positionNumber, memberName: winner.memberName }));
-      setSaving(true);
-      try {
-        await onConfirmWinner(winner, selectedRound);
-      } catch {
-      } finally { setSaving(false); }
+      setWinnerSaved(false);
     }
   };
 
-  // Closing the winner card stays on the drawn round (which now shows its winner); the
-  // officer moves to another round only by choosing it. The close is mirrored to members.
+  // Closing a confirmed result keeps the round drawn; a provisional result stays retryable.
   const dismissWinner = () => {
-    broadcast({ kind: "winner-dismissed", round: selectedRound ?? undefined });
+    broadcast({ kind: "winner-dismissed", round: confirmedWinner?.round ?? selectedRound ?? undefined });
     setConfirmedWinner(null);
+    setWinnerSaved(false);
     reset();
   };
 
-  // PER_ROUND: the winner is already recorded, so the next step is paying them —
+  // PER_ROUND: after confirmation, the next step is paying the winner —
   // clear the card for members, then take the officer to the cycle's Payouts view.
   const goToPayout = () => {
-    broadcast({ kind: "winner-dismissed", round: selectedRound ?? undefined });
+    broadcast({ kind: "winner-dismissed", round: confirmedWinner?.round ?? selectedRound ?? undefined });
     setConfirmedWinner(null);
+    setWinnerSaved(false);
     router.push(equbPath(tenantId, "payouts", workspaceId, cycleId));
   };
 
-  const spin = () => {
+  const performSpin = () => {
     if (isSpinning || eligible.length === 0 || !canManage) return;
     if (selectedRound !== null && drawnRounds.has(selectedRound)) return;
     setWinnerIndex(null);
     setSseWinner(null);
+    setSseWinnerDismissed(false);
+    setConfirmedWinner(null);
+    setWinnerSaved(false);
 
     const index = Math.floor(Math.random() * eligible.length);
     const winner = eligible[index];
@@ -384,6 +403,83 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     setIsSpinning(true);
     animateWheel(index, rotation, () => settle(index));
   };
+  spinAfterCountdownRef.current = performSpin;
+
+  const requestSpin = () => {
+    if (buyerSpin) {
+      performSpin();
+      return;
+    }
+    if (
+      isSpinning ||
+      saving ||
+      countdown !== null ||
+      spinPhrase !== null ||
+      eligible.length === 0 ||
+      !canManage ||
+      winnerSaved
+    ) return;
+    setEnteredSpinPhrase("");
+    setSpinPhrase(createSpinConfirmationPhrase());
+  };
+
+  const startSpinCountdown = () => {
+    if (
+      spinPhrase === null ||
+      enteredSpinPhrase !== spinPhrase ||
+      isSpinning ||
+      saving ||
+      countdown !== null ||
+      eligible.length === 0
+    ) return;
+    setSpinPhrase(null);
+    setCountdown(5);
+  };
+
+  useEffect(() => {
+    if (countdown === null || selectedRound === null) return;
+    let active = true;
+    let timer: number | undefined;
+    void broadcast({ kind: "countdown", round: selectedRound, countdown }).then(() => {
+      if (!active) return;
+      timer = window.setTimeout(() => {
+        if (countdown === 1) {
+          setCountdown(null);
+          spinAfterCountdownRef.current();
+        } else {
+          setCountdown(countdown - 1);
+        }
+      }, 1000);
+    });
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [broadcast, countdown, selectedRound]);
+
+  const confirmWinner = async () => {
+    if (!confirmedWinner || winnerSaved || saving) return;
+    setSaving(true);
+    try {
+      await onConfirmWinner(confirmedWinner.position, confirmedWinner.round);
+      setWinnerSaved(true);
+      setDrawnRounds(prev => new Set([...prev, confirmedWinner.round]));
+      setWinnersByRound(prev => new Map(prev).set(confirmedWinner.round, {
+        positionNumber: confirmedWinner.position.positionNumber,
+        memberName: confirmedWinner.position.memberName,
+      }));
+      broadcast({
+        kind: "confirmed",
+        round: confirmedWinner.round,
+        positionNumber: confirmedWinner.position.positionNumber,
+        memberName: [confirmedWinner.position.memberName, ...confirmedWinner.position.coMemberNames].filter(Boolean).join(", "),
+      });
+    } catch {
+      // The parent surfaces the request error; keep the provisional result retryable.
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // UPFRONT: when a single position is left it is the last winner by elimination, so there
   // is nothing to draw — confirm it automatically instead of waiting for a SELECT click.
@@ -397,11 +493,8 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
       try {
         const data = JSON.parse(event.data);
         if (data.kind === "draw-start" && data.round === selectedRound && !canManage) {
-          // Record the result so the settled winner card shows after the officer closes it.
-          setDrawnRounds(prev => new Set(prev).add(data.round));
-          setWinnersByRound(prev => new Map(prev).set(data.round, { positionNumber: data.positionNumber, memberName: data.memberName }));
-          // Once the winner is revealed it is already selected, so drop it from the member's
-          // list right away — same as the officer's — instead of waiting for the card to close.
+          setSseWinnerDismissed(false);
+          // Refresh when revealed; the candidate remains eligible until the officer confirms.
           const dropWinnerFromList = () => {
             if (selectedRound !== null) {
               equbRequest<EligiblePosition[]>(`${base}/payouts/eligible-positions?round=${selectedRound}`)
@@ -430,17 +523,27 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
           }
         }
         if (data.kind === "confirmed" && data.round === selectedRound) {
+          setDrawnRounds(prev => new Set(prev).add(data.round));
+          setWinnersByRound(prev => new Map(prev).set(data.round, {
+            positionNumber: data.positionNumber,
+            memberName: data.memberName,
+          }));
           // The live draw-start already set the full label (primary + co-members); never
           // overwrite a name we have with the confirm event's possibly-shorter one.
           setSseWinner(prev => prev && prev.positionNumber === data.positionNumber && prev.memberName
             ? prev
             : { positionNumber: data.positionNumber, memberName: data.memberName });
           setIsSpinning(false);
+          if (selectedRound !== null) {
+            equbRequest<EligiblePosition[]>(`${base}/payouts/eligible-positions?round=${selectedRound}`)
+              .then(setEligiblePositions).catch(() => {});
+          }
         }
         if (data.kind === "winner-dismissed" && !canManage) {
           // The officer closed the winner card; the member's closes too, and we refetch so the
           // winner leaves the member's list exactly like it leaves the officer's.
           setSseWinner(null);
+          setSseWinnerDismissed(false);
           setWinnerIndex(null);
           if (selectedRound !== null) {
             equbRequest<EligiblePosition[]>(`${base}/payouts/eligible-positions?round=${selectedRound}`)
@@ -452,6 +555,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
           setRotation(0);
           setWinnerIndex(null);
           setSseWinner(null);
+          setSseWinnerDismissed(false);
         }
         if (data.kind === "positions-changed") {
           if (selectedRound !== null) {
@@ -472,7 +576,7 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     const y = e.clientY - rect.top - rect.height / 2;
     const dist = Math.sqrt(x * x + y * y);
     const hubPx = Math.max(36, wheelSize * 0.11) * (rect.width / wheelSize);
-    if (dist <= hubPx) spin();
+    if (dist <= hubPx) requestSpin();
   };
 
   const reset = () => { setWinnerIndex(null); setSseWinner(null); };
@@ -483,11 +587,11 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
   const settledWinner = selectedRound !== null ? winnersByRound.get(selectedRound) : undefined;
   // The winner card that pops the moment the wheel stops — officer sees the drawn position
   // (saving folds into the same card, no second dialog), a member sees the streamed one.
-  const liveWinner = buyerSpin ? null : canManage
+  const liveWinner = spinPhrase !== null || countdown !== null ? null : buyerSpin ? null : canManage
     ? (confirmedWinner
         ? { positionNumber: confirmedWinner.position.positionNumber, name: [confirmedWinner.position.memberName, ...confirmedWinner.position.coMemberNames].join(", "), round: confirmedWinner.round }
         : null)
-    : (sseWinner && selectedRound ? { positionNumber: sseWinner.positionNumber, name: sseWinner.memberName, round: selectedRound } : null);
+    : (sseWinner && !sseWinnerDismissed && selectedRound ? { positionNumber: sseWinner.positionNumber, name: sseWinner.memberName, round: selectedRound } : null);
 
   const drawnCount = rounds.filter(r => drawnRounds.has(r.roundNo)).length;
   // Finished means every active position has won — not merely that every round opened so
@@ -552,7 +656,9 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
               setRotation(0);
               setWinnerIndex(null);
               setSseWinner(null);
+              setSseWinnerDismissed(false);
               setConfirmedWinner(null);
+              setWinnerSaved(false);
               if (v && selectedRound !== v) broadcast({ kind: "round-changed", round: v });
             }}
           >
@@ -638,19 +744,86 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
       )}
 
       {liveWinner && (
-        <Dialog title={t("Winner")} onClose={canManage && !saving ? dismissWinner : () => {}}>
+        <Dialog
+          title={canManage && !winnerSaved ? t("Spin result") : t("Winner")}
+          closeIcon
+          busy={canManage && saving}
+          onClose={canManage ? dismissWinner : () => setSseWinnerDismissed(true)}
+        >
           <div className="draw-winner draw-winner--reveal">
-            <span className="draw-winner-badge">{t("Winner")}</span>
+            <span className="draw-winner-badge">
+              {canManage && !winnerSaved ? t("Pending confirmation") : t("Winner")}
+            </span>
             <span className="draw-winner-position">{liveWinner.positionNumber}</span>
             <strong className="draw-winner-name">{liveWinner.name}</strong>
             <span className="draw-winner-round">{roundLabel(liveWinner.round)}</span>
           </div>
-          {canManage && !upfront && (
+          {canManage && confirmedWinner && (
             <div className="ui-dialog-footer">
-              <Button type="button" disabled={saving} onClick={goToPayout}>{saving ? t("Saving…") : t("Go to payout")}</Button>
+              {!winnerSaved ? (
+                <>
+                  <Button type="button" variant="secondary" disabled={saving} onClick={requestSpin}>{t("Spin again")}</Button>
+                  <Button type="button" disabled={saving} onClick={() => void confirmWinner()}>
+                    {saving ? t("Saving…") : t("Confirm winner")}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button type="button" variant="secondary" onClick={dismissWinner}>{t("Close")}</Button>
+                  {!upfront && (
+                    <Button type="button" onClick={goToPayout}>{t("Go to payout")}</Button>
+                  )}
+                </>
+              )}
             </div>
           )}
         </Dialog>
+      )}
+
+      {spinPhrase !== null && (
+        <Dialog title={t("Confirm spin")} onClose={() => setSpinPhrase(null)}>
+          <form
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              startSpinCountdown();
+            }}
+          >
+            <p className="draw-confirm-prompt">
+              {t("Type the confirmation code exactly to start the spin.")}
+            </p>
+            <strong className="draw-confirm-phrase">{spinPhrase}</strong>
+            <label className="draw-confirm-field">
+              <span>{t("Confirmation code")}</span>
+              <input
+                type="text"
+                autoComplete="off"
+                autoCapitalize="characters"
+                maxLength={spinPhrase.length}
+                value={enteredSpinPhrase}
+                onChange={event => setEnteredSpinPhrase(event.target.value)}
+              />
+            </label>
+            <div className="ui-dialog-footer">
+              <Button type="button" variant="secondary" onClick={() => setSpinPhrase(null)}>
+                {t("Cancel")}
+              </Button>
+              <Button type="submit" disabled={enteredSpinPhrase !== spinPhrase}>
+                {t("Start spin")}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
+      {countdown !== null && (
+        <div className="draw-countdown-overlay" role="dialog" aria-modal="true" aria-live="assertive">
+          <div className="draw-countdown-frame">
+            <div className="draw-countdown-ring">
+              <span>{countdown}</span>
+            </div>
+            <p>{t("Camera ready — spin starting")}</p>
+          </div>
+        </div>
       )}
     </div>
   );

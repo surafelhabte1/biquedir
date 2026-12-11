@@ -29,13 +29,15 @@ export type BuyRequest = {
 };
 
 export type DrawEvent = {
-  kind: "draw-start" | "winner-dismissed" | "round-changed";
+  kind: "draw-start" | "winner-dismissed" | "round-changed" | "countdown";
   round?: number;
   positionNumber?: number;
   memberName?: string;
+  countdown?: number;
 };
 
 export type DrawStreamEvent =
+  | { kind: "countdown"; cycleId: string; round: number; countdown: 1 | 2 | 3 | 4 | 5 }
   | {
       kind: "draw-start" | "confirmed";
       cycleId: string;
