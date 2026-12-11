@@ -286,7 +286,7 @@ export function ArticlesField({
         </View>
       ))}
       <AddButton
-        label={translateKey(en.bylaws.addArticle)}
+        label={i18n.t(translateKey(en.bylaws.addArticle))}
         onPress={() =>
           update([...value, emptyDraftArticle(String(value.length + 1))])
         }

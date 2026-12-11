@@ -452,18 +452,23 @@ function describePlatform(item: PlatformNotification, t: Translate) {
       return { tone: "amber", title: t("Capacity add-on request"), body: t("{name} requested additional capacity and submitted {amount} for review.", { name: text(p.workspaceName), amount: `ETB ${text(p.amountEtb)}` }), href: productCode && text(p.requestId) ? `${page}?focusRequestId=${encodeURIComponent(text(p.requestId))}` : "/platform/overview" };
     case "PLATFORM_SUBSCRIPTION_RENEWED":
       return { tone: "green", title: t("EDIR subscription renewed"), body: t("{name}'s {plan} plan was renewed through {date} by another administrator.", { name, plan: text(p.planName), date: date(p.expiresAt) }), href: page };
-    case "PLATFORM_EQUB_ROUND_PAYMENT_SUBMITTED": {
-      const query = new URLSearchParams({
+    case "PLATFORM_EQUB_INSTALLMENT_SUBMITTED": {
+      const custom = p._templateText && typeof p._templateText === "object" ? p._templateText as Record<string, unknown> : {};
+      const amount = `ETB ${text(p.amount)}`;
+      // Open the exact payment when the notification carries it; older ones open the EQUB page.
+      const query = text(p.installmentId) ? new URLSearchParams({
         focusTenantId: text(item.tenantId),
         focusWorkspaceId: text(item.workspaceId),
         focusCycleId: text(p.cycleId),
         focusInstallmentId: text(p.installmentId),
-      });
+      }).toString() : "";
       return {
         tone: "amber",
-        title: t("EQUB round payment awaiting review"),
-        body: t("{cycle} submitted round payment {round} for {amount} for approval.", { cycle: text(p.cycleName), round: Number(p.installmentNo ?? 0), amount: `ETB ${text(p.amountEtb)}` }),
-        href: `/platform/equb?${query.toString()}`,
+        title: text(custom.title) || t("EQUB round payment awaiting approval"),
+        body: text(custom.body) || t("{name} submitted {amount} for Round {round} of {cycle}. Review the payment in Platform EQUB.", {
+          name, amount, round: Number(p.installmentNo ?? 0), cycle: text(p.cycleName),
+        }),
+        href: query ? `/platform/equb?${query}` : "/platform/equb",
       };
     }
     case "PLATFORM_WORKSPACE_STATUS_CHANGED": {

@@ -8,7 +8,9 @@ import type {
   EqubCollectionRounds,
   EqubRoundMemberRow,
 } from "../../../../../../packages/contracts/src/equb/index";
+import type { SelectedTenantContext } from "../../../../../../packages/contracts/src/platform/selected-context";
 import { useTenantStore } from "@/src/store/tenant.store";
+import { useUserStore } from "@/src/store/auth.store";
 import { CollectionMemberDetails } from "./collection-member-details";
 import { CollectionRoundDetails } from "./collection-round-details";
 import {
@@ -33,41 +35,83 @@ function firstParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function memberRowBelongsToUser(
+  member: EqubRoundMemberRow,
+  userId: string | undefined,
+) {
+  return Boolean(userId && member.userId === userId);
+}
+
 function useCollectionRouteData() {
   const params = useLocalSearchParams<RouteParams>();
+  const currentUserId = useUserStore((state) => state.userData.id);
   const tenantId = firstParam(params.tenantId);
   const workspaceId = firstParam(params.workspaceId);
   const cycleId = firstParam(params.cycleId);
   const roundNoText = firstParam(params.roundNo);
   const userId = firstParam(params.userId);
   const historicalCycle = useTenantStore((state) => state.historicalCycle);
+  const tenantContextQuery = useQuery({
+    queryKey: ["tenant-context", currentUserId, tenantId, workspaceId, "EQUB"],
+    queryFn: () =>
+      apiRequest<SelectedTenantContext>(
+        `/api/platform/context/tenant/${encodeURIComponent(tenantId!)}/EQUB?workspaceId=${encodeURIComponent(workspaceId!)}`,
+      ),
+    enabled: Boolean(currentUserId && tenantId && workspaceId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const memberUserId =
+    tenantContextQuery.data?.audience === "MEMBER"
+      ? tenantContextQuery.data.userId
+      : undefined;
+  const isMemberView = memberUserId !== undefined;
   const roundNo = Number(roundNoText);
   const validParams =
     Boolean(tenantId && workspaceId && cycleId) &&
     Number.isSafeInteger(roundNo) &&
     roundNo > 0;
   const workspaceQuery = useQuery({
-    queryKey: ["equb-workspace", tenantId, historicalCycle?.cycleId],
-    queryFn: () => loadEqubWorkspace(tenantId!, historicalCycle),
-    enabled: Boolean(tenantId),
+    queryKey: [
+      "equb-workspace",
+      currentUserId,
+      tenantId,
+      workspaceId,
+      historicalCycle?.cycleId,
+      isMemberView,
+    ],
+    queryFn: () =>
+      loadEqubWorkspace(
+        tenantId!,
+        historicalCycle,
+        workspaceId,
+        isMemberView,
+      ),
+    enabled: Boolean(tenantId && tenantContextQuery.isSuccess),
     retry: false,
   });
   const cycleQuery = useQuery({
-    queryKey: ["equb-cycle", tenantId, workspaceId, cycleId],
+    queryKey: ["equb-cycle", tenantId, workspaceId, cycleId, currentUserId],
     queryFn: () =>
       apiRequest<EqubCycle>(
         `${workspacePath(tenantId!, workspaceId!)}/cycles/${encodeURIComponent(cycleId!)}`,
       ),
-    enabled: validParams,
+    enabled: validParams && tenantContextQuery.isSuccess,
     retry: false,
   });
   const collectionQuery = useQuery({
-    queryKey: ["equb-collection", tenantId, workspaceId, cycleId],
+    queryKey: [
+      "equb-collection",
+      tenantId,
+      workspaceId,
+      cycleId,
+      currentUserId,
+    ],
     queryFn: () =>
       apiRequest<EqubCollectionRounds>(
         `${workspacePath(tenantId!, workspaceId!)}/cycles/${encodeURIComponent(cycleId!)}/savings/rounds`,
       ),
-    enabled: validParams,
+    enabled: validParams && tenantContextQuery.isSuccess,
     retry: false,
   });
 
@@ -77,6 +121,10 @@ function useCollectionRouteData() {
     cycleId,
     roundNo,
     userId,
+    currentUserId,
+    memberUserId,
+    isMemberView,
+    tenantContextQuery,
     validParams,
     workspaceQuery,
     cycleQuery,
@@ -107,6 +155,26 @@ function collectionRouteStatus(
         }
       />
     );
+  }
+  if (route.tenantContextQuery.error) {
+    return (
+      <WorkspaceMessage
+        title={translateKey(en.app.couldNotLoadYourDestinations)}
+        description={translateKey(en.app.couldNotLoadYourDestinations)}
+        action={
+          <Button
+            title={translateKey(en.common.tryAgain)}
+            onPress={() => void route.tenantContextQuery.refetch()}
+            loading={route.tenantContextQuery.isFetching}
+            mode={buttonMode.OUTLINE}
+            tranparent
+          />
+        }
+      />
+    );
+  }
+  if (!route.tenantContextQuery.isSuccess) {
+    return <LoadingWorkspace />;
   }
   if (
     route.workspaceQuery.isLoading ||
@@ -216,10 +284,19 @@ export function CollectionRoundRouteScreen() {
       />
     );
   }
+  const round = route.isMemberView
+    ? {
+        ...route.round,
+        members: route.round.members.filter(
+          (member) => memberRowBelongsToUser(member, route.memberUserId),
+        ),
+      }
+    : route.round;
   return (
     <CollectionRoundDetails
-      round={route.round}
+      round={round}
       currency={route.collectionQuery.data!.currency}
+      allowFiltering={!route.isMemberView}
       onBack={() => router.back()}
       onSelectMember={(member: EqubRoundMemberRow) =>
         router.push({
@@ -244,7 +321,10 @@ export function CollectionMemberRouteScreen() {
     return status;
   }
   const member = route.round?.members.find(
-    (item) => item.userId === route.userId,
+    (item) =>
+      item.userId === route.userId &&
+      (!route.isMemberView ||
+        memberRowBelongsToUser(item, route.memberUserId)),
   );
   if (!route.round || !member) {
     return (
@@ -264,21 +344,35 @@ export function CollectionMemberRouteScreen() {
       />
     );
   }
+  const canRecord = actionsForCycleContext(
+    route.workspaceQuery.data!.actions,
+    route.workspaceQuery.data!.isHistorical ||
+      isFinishedCycle(route.cycleQuery.data),
+  ).manageSavingRecords;
   return (
     <CollectionMemberDetails
       tenantId={route.tenantId!}
       workspaceId={route.workspaceId!}
       cycleId={route.cycleId!}
       round={route.round}
+      rounds={route.collectionQuery.data!.rounds}
+      maxRounds={
+        route.collectionQuery.data!.maximumPositions ??
+        route.collectionQuery.data!.positionCount
+      }
       member={member}
       currency={route.collectionQuery.data!.currency}
       paymentMethods={route.collectionQuery.data!.paymentMethods}
-      canRecord={
-        actionsForCycleContext(
-          route.workspaceQuery.data!.actions,
-          route.workspaceQuery.data!.isHistorical ||
-            isFinishedCycle(route.cycleQuery.data),
-        ).manageSavingRecords
+      bankAccounts={
+        route.workspaceQuery.data.workspace.profile.bankAccounts ?? []
+      }
+      canRecord={canRecord}
+      isMemberSelf={
+        Boolean(
+          route.isMemberView &&
+            route.memberUserId &&
+            route.userId === route.memberUserId,
+        )
       }
       onBack={() => router.back()}
     />

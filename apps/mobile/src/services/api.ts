@@ -1,4 +1,9 @@
-import { create, isCancel, type AxiosRequestConfig } from "axios";
+import {
+  create,
+  isCancel,
+  type AxiosRequestConfig,
+  type AxiosResponse,
+} from "axios";
 import { router } from "expo-router";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
@@ -45,7 +50,7 @@ api.interceptors.response.use(
     console.log("✅ API RESPONSE", {
       status: response.status,
       url: `${response.config.baseURL}${response.config.url}`,
-      data: response.data.data,
+      data: response.data?.data ?? Object.keys(response.data ?? {}),
     });
 
     return response;
@@ -105,10 +110,10 @@ api.interceptors.response.use(
 // than through react-query) can still make authenticated API calls.
 // useUserStore.getState() reads the current token without subscribing,
 // which is exactly what's needed for a one-off imperative call.
-export const apiRequest = async <T>(
+export const apiRequestWithResponse = async <T>(
   url: string,
   options?: AxiosRequestConfig,
-): Promise<T> => {
+): Promise<AxiosResponse<T>> => {
   const userData = useUserStore.getState().userData;
   const normalizedUrl = url.replace(/^\/+/, "");
   if (!normalizedUrl || normalizedUrl.startsWith("?")) {
@@ -123,7 +128,7 @@ export const apiRequest = async <T>(
   const { headers: optionHeaders, ...restOptions } = options ?? {};
   const sessionCookie = await authClient.getCookie();
 
-  const response = await api({
+  const response = await api.request<T>({
     url: `/${normalizedUrl}`,
     headers: {
       ...(isFormData
@@ -141,7 +146,15 @@ export const apiRequest = async <T>(
     ...restOptions,
   });
 
-  return response.data as T;
+  return response;
+};
+
+export const apiRequest = async <T>(
+  url: string,
+  options?: AxiosRequestConfig,
+): Promise<T> => {
+  const response = await apiRequestWithResponse<T>(url, options);
+  return response.data;
 };
 
 export const getData = <T>(url: string, signal?: AbortSignal) => {

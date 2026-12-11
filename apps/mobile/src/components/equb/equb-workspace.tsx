@@ -2,6 +2,13 @@ import { Index as Header } from "@/src/components/common/header";
 import { getWorkspaceHeaderActions } from "@/src/components/common/workspace-header-actions";
 import Button, { buttonMode } from "@/src/components/ui/button";
 import { useTenantStore } from "@/src/store/tenant.store";
+import { useUserStore } from "@/src/store/auth.store";
+import { apiRequest } from "@/src/services/api";
+import {
+  audienceForEqubWorkspace,
+  availableProducts,
+} from "@/src/utils/workspace-selection";
+import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -23,6 +30,7 @@ import {
 import { DrawTab } from "./draw/draw-tab";
 import { RaisedTabButton, RaisedTabPlaceholder } from "./raised-tab-icon";
 import { EqubOverview } from "./overview";
+import { EqubMemberOverview } from "./member-overview";
 import { More } from "./more";
 import { PayoutsScreen } from "./payouts/payouts-screen";
 import { isFinishedCycle } from "./setup/types";
@@ -42,6 +50,7 @@ function EqubWorkspace() {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const tenant = useTenantStore((state) => state.tenant);
+  const userId = useUserStore((state) => state.userData.id);
   const historicalCycle = useTenantStore((state) => state.historicalCycle);
   const params = useLocalSearchParams<{ tab?: string }>();
   const requestedTab = [
@@ -59,14 +68,48 @@ function EqubWorkspace() {
   const tenantId = tenant?.id?.trim();
   const cycleContext =
     historicalCycle?.tenantId === tenantId ? historicalCycle : undefined;
+  const resolutionQuery = useQuery({
+    queryKey: ["workspace-resolution", userId],
+    queryFn: () =>
+      apiRequest<WorkspaceResolution>("/api/platform/workspace-resolution"),
+    enabled: Boolean(userId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const resolvedAudience = resolutionQuery.data
+    ? audienceForEqubWorkspace(
+        resolutionQuery.data,
+        tenantId,
+        tenant?.workspaceId,
+      )
+    : undefined;
+  const isMemberView =
+    resolutionQuery.isSuccess && resolvedAudience === "MEMBER";
+  const canSwitchProduct = Boolean(
+    resolutionQuery.data &&
+      availableProducts(resolutionQuery.data).some(
+        (product) => product !== "EQUB",
+      ),
+  );
+  const audienceResolved = resolutionQuery.isSuccess;
 
   useEffect(() => {
     if (requestedTab) setActiveTab(requestedTab);
   }, [requestedTab]);
+  useEffect(() => {
+    if (isMemberView && activeTab === "payout") setActiveTab("overview");
+  }, [activeTab, isMemberView]);
 
   const { data, error, isLoading, isFetching, isRefetching, refetch } =
     useQuery({
-      queryKey: ["equb-workspace", tenantId, cycleContext?.cycleId],
+      queryKey: [
+        "equb-workspace",
+        userId,
+        tenantId,
+        tenant?.workspaceId,
+        cycleContext?.cycleId,
+        isMemberView,
+      ],
       queryFn: () => {
         if (!tenantId) {
           throw new Error(
@@ -75,19 +118,39 @@ function EqubWorkspace() {
             ),
           );
         }
-        return loadEqubWorkspace(tenantId, cycleContext);
+        return loadEqubWorkspace(
+          tenantId,
+          cycleContext,
+          tenant?.workspaceId,
+          isMemberView,
+        );
       },
-      enabled: Boolean(tenantId),
+      enabled: Boolean(tenantId && audienceResolved),
       retry: false,
     });
   const cycleNeedsSetup =
+    audienceResolved &&
+    !isMemberView &&
     !data?.isHistorical &&
     data?.cycle?.lifecycleStatus.toUpperCase() === "READY";
   const isReadOnlyCycle = Boolean(
     data?.isHistorical || isFinishedCycle(data?.cycle),
   );
   const workspaceActions = data
-    ? actionsForCycleContext(data.actions, isReadOnlyCycle)
+    ? actionsForCycleContext(
+        isMemberView
+          ? {
+              ...data.actions,
+              configureCycles: false,
+              createCycles: false,
+              activateCycles: false,
+              createParticipants: false,
+              manageSavingRecords: false,
+              createPersons: false,
+            }
+          : data.actions,
+        isReadOnlyCycle || isMemberView,
+      )
     : undefined;
   const workspaceData =
     data && workspaceActions ? { ...data, actions: workspaceActions } : data;
@@ -96,7 +159,7 @@ function EqubWorkspace() {
     if (cycleNeedsSetup) router.replace("/equb/setup");
   }, [cycleNeedsSetup]);
 
-  const routes: EqubTab[] = [
+  const adminRoutes: EqubTab[] = [
     {
       key: "overview",
       title: t(translateKey(en.tabs.overview)),
@@ -129,19 +192,55 @@ function EqubWorkspace() {
       unfocusedIcon: () => <Landmark color={colors.primary} />,
     },
   ];
+  const memberRoutes: EqubTab[] = [
+    {
+      key: "overview",
+      title: t(translateKey(en.tabs.overview)),
+      focusedIcon: () => <LayoutGridCircles color={colors.primary} />,
+      unfocusedIcon: () => <LayoutGridCircles color={colors.primary} />,
+    },
+    ...(data?.cycle
+      ? [
+          {
+            key: "collection",
+            title: t(
+              translateKey(en.common.collection, "common.collection"),
+            ),
+            focusedIcon: () => <CalendarDays color={colors.primary} />,
+            unfocusedIcon: () => <CalendarDays color={colors.primary} />,
+          },
+          {
+            key: "draw",
+            title: t(translateKey(en.common.draw, "common.draw")),
+            focusedIcon: () => <RaisedTabPlaceholder />,
+            unfocusedIcon: () => <RaisedTabPlaceholder />,
+          },
+        ]
+      : []),
+    {
+      key: "more",
+      title: t(translateKey(en.tabs.more)),
+      focusedIcon: () => <Landmark color={colors.primary} />,
+      unfocusedIcon: () => <Landmark color={colors.primary} />,
+    },
+  ];
+  const routes = isMemberView ? memberRoutes : adminRoutes;
   const index = Math.max(
     0,
     routes.findIndex((route) => route.key === activeTab),
   );
   const selectedTab = routes[index]?.key ?? "overview";
-  const headerActions = isReadOnlyCycle
+  const headerActions = isReadOnlyCycle && !isMemberView
     ? []
     : [
         ...getWorkspaceHeaderActions({
           selectedTab,
           color: colors.onPrimary,
+          canSwitchProduct,
         }),
-        ...(selectedTab === "collection" && collectionAddRoundAction
+        ...(!isMemberView &&
+        selectedTab === "collection" &&
+        collectionAddRoundAction
           ? [
               {
                 icon: collectionAddRoundAction.loading ? (
@@ -152,9 +251,7 @@ function EqubWorkspace() {
                 onPress: collectionAddRoundAction.onPress,
                 animated: false,
                 disabled: collectionAddRoundAction.disabled,
-                accessibilityLabel: translateKey(
-                  en.equb.equbworkspacetsx.addRound,
-                ),
+                accessibilityLabel: collectionAddRoundAction.title,
               },
             ]
           : []),
@@ -187,6 +284,25 @@ function EqubWorkspace() {
             />
           }
         />
+      ) : !audienceResolved ? (
+        resolutionQuery.error ? (
+          <WorkspaceMessage
+            title={translateKey(en.app.couldNotLoadYourDestinations)}
+            description={translateKey(en.app.couldNotLoadYourDestinations)}
+            action={
+              <Button
+                title={translateKey(en.common.tryAgain)}
+                onPress={() => void resolutionQuery.refetch()}
+                loading={resolutionQuery.isFetching}
+                mode={buttonMode.OUTLINE}
+                tranparent
+                textColor={colors.primary}
+              />
+            }
+          />
+        ) : (
+          <LoadingWorkspace />
+        )
       ) : cycleNeedsSetup ? (
         <LoadingWorkspace />
       ) : !tenantId ? (
@@ -240,7 +356,9 @@ function EqubWorkspace() {
                     workspaceId={data.workspace?.equbWorkspaceId ?? ""}
                     cycle={data.cycle}
                     actions={workspaceActions}
-                    onGoToPayout={() => setActiveTab("payout")}
+                    onGoToPayout={() =>
+                      setActiveTab(isMemberView ? "overview" : "payout")
+                    }
                   />
                 );
               }
@@ -256,7 +374,20 @@ function EqubWorkspace() {
                 );
               }
               if (selectedRoute.key === "more") {
-                return <More />;
+                return (
+                  <More
+                    isMemberView={isMemberView}
+                    hasCycle={Boolean(data.cycle)}
+                  />
+                );
+              }
+              if (selectedRoute.key === "overview" && isMemberView) {
+                return (
+                  <EqubMemberOverview
+                    tenantId={tenantId}
+                    selectedCycleId={cycleContext?.cycleId}
+                  />
+                );
               }
               return (
                 <EqubOverview
@@ -279,12 +410,14 @@ function EqubWorkspace() {
             labeled
             shifting={false}
           />
-          <RaisedTabButton
-            icon={Shuffle}
-            label={t(translateKey(en.common.draw, "common.draw"))}
-            focused={selectedTab === "draw"}
-            onPress={() => setActiveTab("draw")}
-          />
+          {(!isMemberView || data.cycle) && (
+            <RaisedTabButton
+              icon={Shuffle}
+              label={t(translateKey(en.common.draw, "common.draw"))}
+              focused={selectedTab === "draw"}
+              onPress={() => setActiveTab("draw")}
+            />
+          )}
         </View>
       ) : (
         <WorkspaceMessage

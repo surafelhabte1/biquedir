@@ -87,6 +87,7 @@ export type ModalPropsType<T = any> = {
   content?: string | ReactElement;
   show: boolean;
   widthPercent?: number;
+  fullScreen?: boolean;
   /** When false, the Android back button won't close the modal. Defaults to true. */
   dismissable?: boolean;
   header?: {
@@ -104,6 +105,7 @@ export const defaultModalProps: ModalPropsType = {
   content: undefined,
   show: false,
   widthPercent: 90,
+  fullScreen: false,
   header: {
     show: false,
     title: undefined,

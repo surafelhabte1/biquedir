@@ -7,19 +7,32 @@ import {
   drawModeLabel,
   formatEtb,
   frequencyLabel,
+  officerRoleLabel,
+  type OfficerRole,
   type EqubProfile,
 } from "./types";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 import i18n from "@/i18n";
+import { Copy } from "lucide-react-native";
+import { View } from "react-native";
+import { useTheme } from "react-native-paper";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { Text } from "@/src/components/ui/text";
+import { copyEqubBankAccountNumber } from "./bank-account-utils";
 
 export function GeneralSettingsCard({
   profile,
+  cycleOfficerRoles,
   onEdit,
 }: {
   profile: EqubProfile;
+  cycleOfficerRoles?: OfficerRole[];
   onEdit?: () => void;
 }) {
+  const { colors } = useTheme();
+  const activeOfficerRoles =
+    profile.officerRoles ?? cycleOfficerRoles ?? [];
   const rows: { label: string; value?: string }[] = [
     {
       label: translateKey(en.equb.historyscreentsx.savingPerRound),
@@ -29,6 +42,14 @@ export function GeneralSettingsCard({
     {
       label: translateKey(en.equb.historyscreentsx.savingFrequency),
       value: profile.frequencyCode && frequencyLabel(profile.frequencyCode),
+    },
+    {
+      label: translateKey(en.equb.setup.officerRoles),
+      value: activeOfficerRoles.length
+        ? activeOfficerRoles
+            .map((role) => i18n.t(officerRoleLabel(role)))
+            .join(", ")
+        : undefined,
     },
     ...(profile.frequencyCode === "CUSTOM" && profile.frequencyIntervalDays
       ? [
@@ -80,10 +101,6 @@ export function GeneralSettingsCard({
             : "No"
           : undefined,
     },
-    {
-      label: translateKey(en.equb.setup.bankAccount),
-      value: profile.bankAccountInfo,
-    },
   ];
 
   return (
@@ -103,6 +120,63 @@ export function GeneralSettingsCard({
           muted={!row.value}
         />
       ))}
+      {profile.bankAccounts?.length ? (
+        profile.bankAccounts.map((account) => (
+          <View
+            key={account.id}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              paddingTop: 8,
+              borderTopWidth: 0.5,
+              borderTopColor: colors.outlineVariant,
+            }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                disableTranslation
+                style={{
+                  color: colors.onSurface,
+                  fontFamily: "PlusJakartaSansSemiBold",
+                }}
+              >
+                {account.bankName}
+              </Text>
+              <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
+                {account.accountNumber}
+              </Text>
+              <Text
+                disableTranslation
+                style={{ color: colors.onSurfaceVariant, fontSize: 11 }}
+              >
+                {translateKey(
+                  account.isActive
+                    ? en.equb.setup.activeBankAccount
+                    : en.equb.setup.inactiveBankAccount,
+                )}
+              </Text>
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={translateKey(
+                en.equb.setup.copyAccountNumber,
+              )}
+              onPress={() =>
+                void copyEqubBankAccountNumber(account.accountNumber)
+              }
+            >
+              <Copy size={18} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+        ))
+      ) : (
+        <SettingsRow
+          label={translateKey(en.equb.setup.bankAccounts)}
+          value={translateKey(en.common.notSet)}
+          muted
+        />
+      )}
     </SettingsCard>
   );
 }

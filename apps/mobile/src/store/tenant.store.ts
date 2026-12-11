@@ -9,6 +9,9 @@ export type Tenant = {
   id: string;
   name: string;
   product?: ProductCode;
+  workspaceId?: string;
+  audience?: "ADMIN" | "MEMBER";
+  role?: string;
 };
 export type HistoricalEqubCycleContext = {
   tenantId: string;

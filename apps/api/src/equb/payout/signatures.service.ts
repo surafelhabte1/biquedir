@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { Authorization, Permissions, TenantContext } from "@biquedir/auth";
 import { withTenantTransaction, type TenantTransaction } from "@biquedir/database";
-import { SharedValidation } from "@biquedir/validation";
+import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
@@ -16,6 +16,66 @@ import { assertEqubCycleWritable } from "../workspace/cycle-access.js";
 /** The four signature spaces on the paper handover form. */
 export const SIGNATURE_ROLES = ["WINNER", "CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
 export type SignatureRole = (typeof SIGNATURE_ROLES)[number];
+type OfficerSignatureRole = Exclude<SignatureRole, "WINNER">;
+
+export type PayoutSignerSlot = {
+  role: SignatureRole;
+  userId: string | null;
+  label: string | null;
+  assigned: boolean;
+};
+
+export async function payoutSignatureConfiguration(tx: TenantTransaction, tenant: string, cycleId: string) {
+  const snapshot = await tx.equbCycleRuleSnapshot.findFirst({
+    where: { tenantId: tenant, equbCycleId: cycleId },
+    orderBy: { versionNo: "desc" },
+    select: { rulePayload: true },
+  });
+  const parsed = snapshot ? EqubValidation.RulesSchema.safeParse(snapshot.rulePayload) : undefined;
+  const officerRoles: OfficerSignatureRole[] = parsed?.success && parsed.data.officerRoles?.length
+    ? parsed.data.officerRoles
+    : ["CHAIRPERSON", "SECRETARY", "COLLECTOR"];
+  const rows = await tx.$queryRaw<Array<{ roleCode: OfficerSignatureRole; userId: string; name: string | null }>>`
+    SELECT DISTINCT ON (r.role_code) r.role_code AS "roleCode",
+      u.user_id AS "userId",
+      COALESCE(NULLIF(concat_ws(' ', u.given_name, u.father_name, u.grandfather_name), ''), u.login_identifier) AS name
+    FROM platform.role_assignment ra
+    JOIN platform.role r ON r.role_id = ra.role_id
+    JOIN platform.user_account u ON u.user_id = ra.user_id AND u.account_status = 'ACTIVE'
+    JOIN platform.tenant_access ta
+      ON ta.user_id = ra.user_id AND ta.tenant_id = ra.tenant_id AND ta.access_status = 'ACTIVE'
+    JOIN equb.cycle_participation cp
+      ON cp.user_id = ra.user_id AND cp.tenant_id = ra.tenant_id
+      AND cp.equb_cycle_id = ${cycleId}::uuid AND cp.current_status = 'ACTIVE'
+    WHERE ra.tenant_id = ${tenant}::uuid
+      AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
+      AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+    ORDER BY r.role_code, cp.participation_no, ra.created_at`;
+  const holders = new Map<OfficerSignatureRole, { userId: string; name: string | null }>();
+  for (const row of rows) if (officerRoles.includes(row.roleCode) && !holders.has(row.roleCode)) {
+    holders.set(row.roleCode, { userId: row.userId, name: row.name });
+  }
+  return { officerRoles, holders };
+}
+
+export function payoutSignerSlots(
+  configuration: Awaited<ReturnType<typeof payoutSignatureConfiguration>>,
+  winnerUserId: string | null,
+  winnerName: string | null,
+  winnerPosition: number | null,
+): PayoutSignerSlot[] {
+  const slots: PayoutSignerSlot[] = [{
+    role: "WINNER", userId: winnerUserId,
+    label: winnerName ?? (winnerPosition === null ? null : `Position ${winnerPosition}`),
+    assigned: winnerUserId !== null,
+  }];
+  for (const role of configuration.officerRoles) {
+    const holder = configuration.holders.get(role);
+    if (holder?.userId === winnerUserId && winnerUserId) continue;
+    slots.push({ role, userId: holder?.userId ?? null, label: holder?.name ?? null, assigned: !!holder });
+  }
+  return slots;
+}
 
 const CODE_LIFETIME_MS = 30 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -111,57 +171,6 @@ export class EqubPayoutSignatureService {
   }
 
   /**
-   * The people who actually hold each officer role, so a signature space carries a
-   * name rather than the word for the job. A role nobody holds resolves to nothing,
-   * which is reported rather than hidden.
-   */
-  private async officerHolders(tx: TenantTransaction, tenant: string, cycleId: string) {
-    // Only officer roles enabled in this cycle's general settings require a signature. Roles the
-    // EQUB turned off are hidden here, so no signature slot is created for them. Legacy cycles with
-    // no officerRoles saved fall back to all three.
-    const snap = await tx.equbCycleRuleSnapshot.findFirst({
-      where: { tenantId: tenant, equbCycleId: cycleId },
-      orderBy: { versionNo: "desc" },
-      select: { rulePayload: true },
-    });
-    const configured = (snap?.rulePayload as { officerRoles?: unknown } | null)?.officerRoles;
-    const enabled = new Set<string>(
-      Array.isArray(configured) && configured.length
-        ? configured.map((role) => String(role).toUpperCase())
-        : ["CHAIRPERSON", "SECRETARY", "COLLECTOR"],
-    );
-    const rows = await tx.$queryRaw<Array<{
-      roleCode: string; userId: string | null; name: string | null;
-    }>>`
-      SELECT r.role_code AS "roleCode",
-        ta.user_id AS "userId",
-        COALESCE(
-          NULLIF(concat_ws(' ', p.given_name, p.father_name), ''),
-          u.login_identifier
-        ) AS name
-      FROM platform.role_assignment ra
-      JOIN platform.role r ON r.role_id = ra.role_id
-      JOIN platform.user_account u ON u.user_id = ra.user_id
-      LEFT JOIN platform.tenant_access ta
-        ON ta.user_id = ra.user_id AND ta.tenant_id = ra.tenant_id
-        AND ta.access_status = 'ACTIVE'
-      LEFT JOIN platform.user_account p
-        ON p.user_id = ta.user_id
-      WHERE ra.tenant_id = ${tenant}::uuid
-        AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
-        AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
-      ORDER BY r.role_code, ta.user_id NULLS LAST`;
-    const holders = new Map<string, { userId: string | null; name: string | null }>();
-    for (const row of rows) {
-      const role = row.roleCode.toUpperCase();
-      if (!enabled.has(role)) continue; // role turned off for this EQUB
-      // First assignment wins; a role held by several people still needs one signature.
-      if (!holders.has(role)) holders.set(role, { userId: row.userId, name: row.name });
-    }
-    return holders;
-  }
-
-  /**
    * Issues one code per unsigned slot. The codes come back to the caller because no
    * delivery provider is wired yet, matching how credential setup exposes its demo OTP.
    */
@@ -173,14 +182,18 @@ export class EqubPayoutSignatureService {
 
       const existing = await tx.equbPayoutSignature.findMany({
         where: { tenantId: tenant, payoutId },
-        select: { role: true, signedAt: true },
+        select: { role: true, signatoryUserId: true, signedAt: true },
       });
       const signed = new Set(existing.filter((row) => row.signedAt).map((row) => row.role));
-
-      const holders = await this.officerHolders(tx, tenant, cycleId);
-      const unassigned = SIGNATURE_ROLES.filter(
-        (role) => role !== "WINNER" && !signed.has(role) && !holders.has(role),
-      );
+      const configuration = await payoutSignatureConfiguration(tx, tenant, cycleId);
+      const slots = payoutSignerSlots(configuration, payout.winnerMemberId, payout.winnerName, payout.winnerPosition);
+      const missing = slots.filter((slot) => !slot.assigned && !signed.has(slot.role));
+      if (missing.length) {
+        if (missing.some((slot) => slot.role === "WINNER"))
+          throw new ConflictException("Record a registered winner before requesting payout signature codes.");
+        const labels = missing.map((slot) => `${slot.role[0]}${slot.role.slice(1).toLowerCase()}`).join(", ");
+        throw new ConflictException(`Assign registered cycle members to ${labels} before requesting payout signature codes.`);
+      }
 
       // If the winner also holds an officer role, they sign once as WINNER — the
       // officer slot for the same person would be a duplicate. Drop any such
@@ -197,19 +210,10 @@ export class EqubPayoutSignatureService {
 
       const issued: Array<{ role: SignatureRole; code: string; label: string | null }> = [];
       const signers: Array<{ userId: string; role: SignatureRole }> = [];
-      for (const role of SIGNATURE_ROLES) {
-        if (signed.has(role)) continue;
-        // Skip officer roles that have no one assigned — no code, no row.
-        if (role !== "WINNER" && !holders.has(role)) continue;
-        // The winner signs as WINNER; don't create a second slot for the same
-        // person when they also hold this officer role.
-        if (role !== "WINNER" && payout.winnerMemberId && holders.get(role)!.userId === payout.winnerMemberId) continue;
+      for (const slot of slots) {
+        const { role, userId, label } = slot;
+        if (!userId || signed.has(role)) continue;
         const code = String(randomInt(0, 1000000)).padStart(6, "0");
-        const holder = holders.get(role);
-        const label = role === "WINNER"
-          ? payout.winnerName ?? `Position ${payout.winnerPosition ?? "?"}`
-          : holder!.name;
-        const userId = role === "WINNER" ? payout.winnerMemberId : holder!.userId;
         await tx.equbPayoutSignature.upsert({
           where: { payoutId_role: { payoutId, role } },
           create: {
@@ -241,7 +245,7 @@ export class EqubPayoutSignatureService {
       });
       return {
         payoutId, expiresInSeconds: CODE_LIFETIME_MS / 1000, demoCodes: issued,
-        unassignedRoles: unassigned,
+        unassignedRoles: [],
       };
     });
   }
@@ -322,16 +326,34 @@ export class EqubPayoutSignatureService {
 
 /** Guard for the fulfilment path: the pot only moves once all assigned roles have signed. */
 export async function assertFullySigned(tx: TenantTransaction, tenant: string, payoutId: string) {
+  const payouts = await tx.$queryRaw<Array<{
+    cycleId: string; winnerUserId: string | null; winnerPosition: number | null; winnerName: string | null;
+  }>>`
+    SELECT p.equb_cycle_id AS "cycleId", p.winner_member_id AS "winnerUserId",
+      p.winner_position AS "winnerPosition",
+      COALESCE(NULLIF(concat_ws(' ', u.given_name, u.father_name), ''), 'Winner') AS "winnerName"
+    FROM equb.payout p
+    LEFT JOIN platform.user_account u ON u.user_id = p.winner_member_id
+    WHERE p.tenant_id = ${tenant}::uuid AND p.payout_id = ${payoutId}::uuid`;
+  const payout = payouts[0];
+  if (!payout) throw new NotFoundException();
+  const configuration = await payoutSignatureConfiguration(tx, tenant, payout.cycleId);
+  const required = payoutSignerSlots(configuration, payout.winnerUserId, payout.winnerName, payout.winnerPosition);
   const slots = await tx.equbPayoutSignature.findMany({
-    where: { tenantId: tenant, payoutId },
-    select: { signatoryUserId: true, signedAt: true },
+    where: { tenantId: tenant, payoutId, role: { in: required.map((slot) => slot.role) } },
+    select: { role: true, signedAt: true },
   });
-  const assigned = slots.filter((s) => s.signatoryUserId != null);
-  if (assigned.length === 0)
-    throw new ConflictException("No signature slots have been assigned yet.");
-  const signed = assigned.filter((s) => s.signedAt != null).length;
-  if (signed < assigned.length)
+  const signedRoles = new Set(slots.filter((slot) => slot.signedAt).map((slot) => slot.role));
+  const missing = required.filter((slot) => !slot.assigned && !signedRoles.has(slot.role));
+  if (missing.length) {
+    if (missing.some((slot) => slot.role === "WINNER"))
+      throw new ConflictException("Record a registered winner before paying out.");
+    const labels = missing.map((slot) => `${slot.role[0]}${slot.role.slice(1).toLowerCase()}`).join(", ");
+    throw new ConflictException(`Assign registered cycle members to ${labels} before paying out.`);
+  }
+  const signed = required.filter((slot) => signedRoles.has(slot.role)).length;
+  if (signed < required.length)
     throw new ConflictException(
-      `All ${assigned.length} assigned signatures are required before the payout can be made; ${signed} so far.`,
+      `All ${required.length} required signatures are needed before payout; ${signed} signed so far.`,
     );
 }

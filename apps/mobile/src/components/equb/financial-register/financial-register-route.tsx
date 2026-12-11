@@ -30,8 +30,14 @@ export function EqubFinancialRegisterRoute() {
     setRecordAction(() => onPress);
   }, []);
   const { data, error, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ["equb-workspace", tenantId, historicalCycle?.cycleId],
-    queryFn: () => loadEqubWorkspace(tenantId!, historicalCycle),
+    queryKey: [
+      "equb-workspace",
+      tenantId,
+      tenant?.workspaceId,
+      historicalCycle?.cycleId,
+    ],
+    queryFn: () =>
+      loadEqubWorkspace(tenantId!, historicalCycle, tenant?.workspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });

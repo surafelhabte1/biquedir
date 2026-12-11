@@ -650,6 +650,31 @@ footer {
   background: transparent;
   color: var(--ui-muted);
 }
+.payout-missing-role-note {
+  margin: 0 0 0.75rem;
+  color: #9a514a;
+  font-size: 0.875rem;
+}
+.payout-members-link {
+  color: #315f7b;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.payout-request-codes.ui-button--secondary {
+  border-color: #9fc5da;
+  background: #e3f1f8;
+  color: #174b68;
+  font-weight: 700;
+}
+.payout-request-codes.ui-button--secondary:hover:not(:disabled) {
+  border-color: #78adc9;
+  background: #d7eaf4;
+  color: #103d57;
+}
+.payout-request-codes.ui-button--secondary:disabled {
+  opacity: 0.72;
+}
 .ui-button--danger {
   background: var(--ui-error);
   color: var(--ui-on-primary);

@@ -2330,6 +2330,46 @@ input[type="radio"]:checked:disabled {
   box-shadow: var(--ui-ring);
 }
 
+/* "Switch to EDIR/EQUB": a switch icon followed by the product name; the full text is its tooltip and accessible name. */
+.application-shell .header-switch-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 14px 0 11px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ui-primary);
+  box-shadow: 0 1px 2px rgb(16 42 60 / 5%);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.application-shell .header-switch-link:hover {
+  border-color: color-mix(in srgb, var(--ui-primary) 35%, transparent);
+  background: var(--ui-selected);
+}
+
+.application-shell .header-switch-link:focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.application-shell .header-switch-link svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .theme-switch-trigger:focus-visible {
   outline: 3px solid var(--ui-focus);
   outline-offset: 2px;
@@ -2658,6 +2698,14 @@ input[type="radio"]:checked:disabled {
     padding: 7px;
   }
 
+  .application-shell .header-switch-link {
+    height: 36px;
+    min-height: 36px;
+    gap: 4px;
+    padding: 0 10px 0 8px;
+    font-size: 13px;
+  }
+
   .notification-trigger svg,
   .profile-menu-trigger svg {
     width: 19px;
@@ -2680,28 +2728,6 @@ input[type="radio"]:checked:disabled {
 
   .application-header .language-switch-chevron {
     display: none;
-  }
-
-  /* "Switch to EDIR/EQUB" becomes an icon button; the text stays as its accessible name. */
-  .header-switch-link {
-    position: relative;
-    width: 36px;
-    min-height: 36px;
-    justify-content: center;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--ui-border);
-    border-radius: 999px;
-    background: #fff;
-    font-size: 0;
-  }
-
-  .header-switch-link::before {
-    content: "";
-    width: 18px;
-    height: 18px;
-    background: var(--ui-primary);
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h12l-3-3M17 17H5l3 3'/%3E%3C/svg%3E") center / contain no-repeat;
   }
 
   /* Header pop-ups span the screen instead of hanging off its left edge. */

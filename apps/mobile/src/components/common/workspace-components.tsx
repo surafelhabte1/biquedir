@@ -114,7 +114,15 @@ export function Metric({
   );
 }
 
-export function InfoRow({ label, value }: { label: string; value: string }) {
+export function InfoRow({
+  label,
+  value,
+  rightAccessory,
+}: {
+  label: string;
+  value: string;
+  rightAccessory?: ReactNode;
+}) {
   const { colors } = useTheme();
   return (
     <View style={[styles.infoRow, { borderTopColor: colors.outlineVariant }]}>
@@ -124,12 +132,28 @@ export function InfoRow({ label, value }: { label: string; value: string }) {
       >
         {label}
       </Text>
-      <Text
-        disableTranslation
-        style={[styles.infoValue, { color: colors.onSurface }]}
-      >
-        {value}
-      </Text>
+      {rightAccessory ? (
+        <View style={styles.infoValueRow}>
+          <Text
+            disableTranslation
+            style={[
+              styles.infoValue,
+              styles.infoValueWithAccessory,
+              { color: colors.onSurface },
+            ]}
+          >
+            {value}
+          </Text>
+          {rightAccessory}
+        </View>
+      ) : (
+        <Text
+          disableTranslation
+          style={[styles.infoValue, { color: colors.onSurface }]}
+        >
+          {value}
+        </Text>
+      )}
     </View>
   );
 }
@@ -438,6 +462,15 @@ const styles = StyleSheet.create({
     lineHeight: scale(18),
     fontFamily: "PlusJakartaSansSemiBold",
     marginTop: 2,
+  },
+  infoValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  infoValueWithAccessory: {
+    flex: 1,
+    minWidth: 0,
   },
   heading: {
     gap: 4,

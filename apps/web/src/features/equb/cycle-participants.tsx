@@ -1,6 +1,6 @@
 "use client"; import { useT } from "../../i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubContributionHistoryItem, EqubShareHolder, EqubActivationReadiness } from "../../../../../packages/contracts/src/equb/index";
+import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubShareHolder, EqubActivationReadiness } from "../../../../../packages/contracts/src/equb/index";
 import type { PersonIdentity } from "../../../../../packages/contracts/src/platform/person";
 import { PlatformValidation } from "../../../../../packages/validation/src/index.js";
 import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState, Field, Input, Select, DirectoryTable, DirectoryToolbar } from "../../components/ui";
@@ -50,7 +50,8 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const [pageSize, setPageSize] = useState(10);
   const [activePosition, setActivePosition] = useState<EqubParticipation>();
   const [dialogMode, setDialogMode] = useState<"details" | "position" | "deactivate" | "edit">();
-  const [contributionHistory, setContributionHistory] = useState<EqubContributionHistoryItem[]>();
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const detailRequest = useRef(0);
   const [modal, setModal] = useState(false);
   const [pending, setPending] = useState(false), [error, setError] = useState(""), [dialogError, setDialogError] = useState(""), [success, setSuccess] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -175,19 +176,22 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
       close(); setSuccess(t("Member registered and enrolled in this cycle.")); await load();
     }, true);
   }
-  function closePositionDialog() { setDialogMode(undefined); setActivePosition(undefined); setContributionHistory(undefined); setDialogError(""); setErrors({}); setCoPickerOpen(false); setPendingCoShare(""); setPendingCoName(""); setEditHasCoMember(false); setEditCoMembers([]); }
+  function closePositionDialog() { detailRequest.current += 1; setDetailsLoading(false); setDialogMode(undefined); setActivePosition(undefined); setDialogError(""); setErrors({}); setCoPickerOpen(false); setPendingCoShare(""); setPendingCoName(""); setEditHasCoMember(false); setEditCoMembers([]); }
 
   async function openDetails(position: EqubParticipation) {
+    const requestId = ++detailRequest.current;
     setActivePosition(position);
     setDialogMode("details");
-    setContributionHistory(undefined);
+    setDetailsLoading(true);
     try {
-      const values = await equbRequest<EqubContributionHistoryItem[]>(
-        `${path}/participants/${encodeURIComponent(position.cycleParticipationId)}/contributions`
+      const detail = await equbRequest<EqubParticipation>(
+        `${path}/participants/${encodeURIComponent(position.cycleParticipationId)}`
       );
-      setContributionHistory(values);
+      if (detailRequest.current === requestId) setActivePosition(detail);
     } catch {
-      setContributionHistory([]);
+      if (detailRequest.current === requestId) setError(t("Could not load member details."));
+    } finally {
+      if (detailRequest.current === requestId) setDetailsLoading(false);
     }
   }
 
@@ -435,6 +439,21 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
 
   function amount(value?: string, currency = cycle.snapshot.rules.currency) {
     return new Intl.NumberFormat("en-ET", { style: "currency", currency }).format(Number(value ?? 0));
+  }
+
+  function savingSize(row: EqubParticipation) {
+    const shares = row.savingPositions ?? (row.positions
+      ? row.positions.split(",").map(positionNo => ({ positionNo: Number(positionNo.trim()), share: row.contributionFraction ?? 1 }))
+      : []);
+    if (!shares.length) return t("Unavailable");
+    const full = shares.filter(position => Math.abs(position.share - 1) < 0.00001).length;
+    const partial = shares.filter(position => Math.abs(position.share - 1) >= 0.00001);
+    const parts = [
+      full === 1 ? t("Full saving") : full === 2 ? t("Double saving")
+        : full > 2 ? t("{count} full savings", { count: full }) : "",
+      ...partial.map(position => t("{percent}% of one position", { percent: Math.round(position.share * 100) })),
+    ].filter(Boolean);
+    return parts.join(" + ") || t("Unavailable");
   }
 
   return <div aria-busy={pending}>
@@ -708,9 +727,15 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         {activePosition.alternatePhone && (
           <div><dt>{t("Additional phone")}</dt><dd>{activePosition.alternatePhone}</dd></div>
         )}
+        {(activePosition.identityType || activePosition.identityValue) && <>
+          <div><dt>{t("ID type")}</dt><dd>{activePosition.identityType ? t(activePosition.identityType) : t("Not provided")}</dd></div>
+          <div><dt>{t("ID document")}</dt><dd>{activePosition.identityValue
+            ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(activePosition.identityValue)}`} target="_blank" rel="noreferrer noopener">{t("Open")}</a>
+            : t("Not provided")}</dd></div>
+        </>}
         <div><dt>{t("Role")}</dt><dd>{t(activePosition.role ?? "Member")}</dd></div>
         <div><dt>{t("Assigned positions")}</dt><dd>{activePosition.positions ?? activePosition.participationNo}</dd></div>
-        <div><dt>{t("Share of position")}</dt><dd>{formatShare(activePosition.contributionFraction ?? 1)}</dd></div>
+        <div><dt>{t("Saving size")}</dt><dd>{savingSize(activePosition)}</dd></div>
         {activePosition.shareHolders && activePosition.shareHolders.length > 0 && (
           <div style={{ gridColumn: "1 / -1" }}><dt>{t("Share holders")}</dt><dd>
             {activePosition.shareHolders.map(co => (
@@ -720,48 +745,18 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         )}
         <div><dt>{t("Enrollment date")}</dt><dd>{activePosition.joinedAt ? formatDate(activePosition.joinedAt, t.locale) : t("Unavailable")}</dd></div>
         <div><dt>{t("Member status")}</dt><dd><StatusBadge status={activePosition.currentStatus} /></dd></div>
-        <div><dt>{t("Turn / Winning round")}</dt><dd>{activePosition.turnNo ? `Round ${activePosition.turnNo}` : t("Not assigned")}</dd></div>
-        <div><dt>{t("Expected contributions")}</dt><dd>{amount(activePosition.expectedContributions, activePosition.currency)}</dd></div>
-        <div><dt>{t("Recorded contributions")}</dt><dd>{amount(activePosition.recordedContributions, activePosition.currency)}</dd></div>
-        <div><dt>{t("Outstanding")}</dt><dd>{amount(activePosition.outstandingAmount, activePosition.currency)}</dd></div>
-        <div><dt>{t("Payout status")}</dt><dd><StatusBadge status={activePosition.payoutStatus ?? "NOT_SCHEDULED"} /></dd></div>
+        <div><dt>{t("Assigned turn")}</dt><dd>{activePosition.turnNo ? t("Round {number}", { number: activePosition.turnNo }) : t("Not assigned")}</dd></div>
+        <div><dt>{t("Total paid")}</dt><dd>{activePosition.totalPaid !== undefined ? amount(activePosition.totalPaid, activePosition.currency) : detailsLoading ? t("Loading...") : "—"}</dd></div>
+        <div><dt>{t("Total remaining")}</dt><dd>{activePosition.totalRemaining !== undefined ? amount(activePosition.totalRemaining, activePosition.currency) : detailsLoading ? t("Loading...") : "—"}</dd></div>
+        <div><dt>{t("Rounds paid")}</dt><dd>{activePosition.paidRounds !== undefined && activePosition.totalRounds !== undefined ? t("{paid} of {total}", { paid: activePosition.paidRounds, total: activePosition.totalRounds }) : detailsLoading ? t("Loading...") : "—"}</dd></div>
+        <div><dt>{t("Winner / payout")}</dt><dd>
+          {activePosition.winningPayouts?.length ? activePosition.winningPayouts.map(win => (
+            <div key={win.roundNo}>{t("Round {number}", { number: win.roundNo })} · <StatusBadge status={win.status} /></div>
+          )) : detailsLoading ? t("Loading...")
+            : activePosition.totalRounds && (activePosition.drawnRounds ?? 0) >= activePosition.totalRounds
+              ? t("No win recorded") : t("Not drawn yet")}
+        </dd></div>
       </dl>
-
-      <div style={{ marginTop: "1.5rem" }}>
-        <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", fontWeight: 600 }}>Recent contribution history (latest 5)</h4>
-        {!contributionHistory ? (
-          <LoadingState label={t("Loading recent contributions...")} />
-        ) : contributionHistory.length > 0 ? (
-          <DataTable caption={t("Recent contributions")}>
-            <thead>
-              <tr>
-                <th scope="col">{t("Due")}</th>
-                <th scope="col">{t("Expected")}</th>
-                <th scope="col">{t("Recorded")}</th>
-                <th scope="col">{t("Status")}</th>
-                <th scope="col">{t("Payments")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...contributionHistory].slice(-5).reverse().map(item => (
-                <tr key={item.obligationId}>
-                  <td>{item.dueDate ?? (item.dueSessionNo ? `Session ${item.dueSessionNo}` : t("Not scheduled"))}</td>
-                  <td>{amount(item.expectedAmount, item.currency)}</td>
-                  <td>{amount(item.recordedAmount, item.currency)}</td>
-                  <td><StatusBadge status={item.status} /></td>
-                  <td>
-                    {item.payments.length ? item.payments.map((p, i) => (
-                      <div key={`${p.paidAt}-${i}`}>{amount(p.amount, item.currency)}  -  ${p.method}  -  ${p.status}</div>
-                    )) : t("No payments")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
-        ) : (
-          <p style={{ color: "var(--ui-muted, #6b7280)", fontSize: "0.875rem" }}>{t("No contribution history recorded for this position.")}</p>
-        )}
-      </div>
 
       <div className="ui-dialog-footer">
         <Button type="button" variant="primary" onClick={() => { openEdit(activePosition); }}>{t("Edit")}</Button>

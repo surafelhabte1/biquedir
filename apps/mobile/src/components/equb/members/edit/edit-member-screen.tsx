@@ -72,6 +72,7 @@ export function EditMemberScreen({
       member={member.data}
       capacity={capacity}
       holders={holders}
+      officerRoles={cycle.snapshot.rules.officerRoles}
       canEditSaving={canEdit}
       // An inactive member can come back only before the cycle starts.
       canReactivate={cycle.lifecycleStatus === "READY"}

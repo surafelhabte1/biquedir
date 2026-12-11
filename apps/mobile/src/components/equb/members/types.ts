@@ -19,6 +19,26 @@ export type {
 
 export type MembersScope = { tenantId: string; workspaceId: string; cycleId: string };
 
+export function cycleCapacityState(
+  readiness: Partial<EqubActivationReadiness>,
+  cycle: EqubCycle,
+) {
+  const maximumPositions =
+    readiness.maximumPositions ?? cycle.snapshot.rules.memberCapacity;
+  const positionsFull =
+    maximumPositions != null &&
+    (readiness.positionCount ?? 0) >= maximumPositions;
+  const participantLimit =
+    readiness.maximumParticipants != null &&
+    (readiness.participantCount ?? 0) >= readiness.maximumParticipants;
+  return {
+    full: positionsFull || participantLimit,
+    maximumPositions,
+    maximumParticipants: readiness.maximumParticipants,
+    positionsFull,
+  };
+}
+
 /** What the typed phone number already is: the first step of adding a member. */
 export type MemberResolution = {
   status: "IN_TENANT" | "ACCOUNT_ELSEWHERE" | "NEW";

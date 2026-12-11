@@ -24,6 +24,7 @@ export function getWorkspaceHeaderActions({
   onCollection,
   onRecordMemberEvent,
   onRecordFinancialEntry,
+  canSwitchProduct = true,
 }: {
   selectedTab: string;
   color: string;
@@ -32,12 +33,14 @@ export function getWorkspaceHeaderActions({
   onCollection?: () => void;
   onRecordMemberEvent?: () => void;
   onRecordFinancialEntry?: () => void;
+  canSwitchProduct?: boolean;
 }): WorkspaceHeaderAction[] {
-  if (selectedTab === "overview") {
+  if (selectedTab === "overview" && canSwitchProduct) {
     return [
       {
         icon: <ArrowLeftRight size={20} color={color} />,
-        onPress: () => router.replace("/contexts"),
+        onPress: () =>
+          router.push({ pathname: "/contexts", params: { from: "workspace" } }),
         animated: false,
         accessibilityLabel: translateKey(en.workspace.switchProduct),
       },

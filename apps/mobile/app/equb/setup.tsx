@@ -12,6 +12,7 @@ export default function EqubSetupRoute() {
           scope={{ tenantId, workspaceId }}
           profile={workspace.profile}
           cycleStatus={cycle?.lifecycleStatus}
+          cycleOfficerRoles={cycle?.snapshot.rules.officerRoles}
           canRead={actions.readCycles}
           canEdit={actions.configureCycles && !isFinishedCycle(cycle)}
         />

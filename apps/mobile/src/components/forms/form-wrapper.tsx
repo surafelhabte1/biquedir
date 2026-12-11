@@ -56,7 +56,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   onCancel?: () => void;
   buttonTitleStyle?: Record<string, any>;
   topElement?: ReactElement;
-  bottomElement?: ReactElement;
+  bottomElement?: ReactElement | null | undefined;
   columns?: number;
   data?: Partial<T> | undefined;
   isEdit?: boolean;

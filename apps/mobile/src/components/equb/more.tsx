@@ -23,12 +23,15 @@ import { ThemeSwitcher } from "@/src/components/common/theme-switcher";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
-const items: {
+type MoreItem = {
   title: string;
   description: string;
   icon: LucideIcon;
   path: Href;
-}[] = [
+  requiresCycle?: boolean;
+};
+
+const items: MoreItem[] = [
   {
     title: translateKey(en.more.members.title, "more.members.title"),
     description: translateKey(en.equb.moretsx.seeWhoIsTakingPartInThisCycle),
@@ -79,8 +82,42 @@ const items: {
   },
 ];
 
-export function More() {
+const memberItems: MoreItem[] = [
+  {
+    title: translateKey(en.equb.setup2, "equb.setup2"),
+    description: translateKey(
+      en.equb.setup.viewThisCyclesSetupAndConfiguration,
+    ),
+    icon: Settings,
+    path: "/equb/setup" as Href,
+    requiresCycle: true,
+  },
+  {
+    title: translateKey(en.equb.bylaws, "equb.bylaws"),
+    description: translateKey(en.equb.reviewThisEqubSBylawsAndVersions),
+    icon: BookOpen,
+    path: "/equb/bylaw" as Href,
+    requiresCycle: true,
+  },
+  {
+    title: translateKey(en.equb.history, "equb.history"),
+    description: translateKey(en.equb.browseThisEqubSPastCycles),
+    icon: History,
+    path: "/equb/history" as Href,
+  },
+];
+
+export function More({
+  isMemberView = false,
+  hasCycle = false,
+}: {
+  isMemberView?: boolean;
+  hasCycle?: boolean;
+}) {
   const { colors } = useTheme();
+  const visibleItems = isMemberView
+    ? memberItems.filter((item) => !item.requiresCycle || hasCycle)
+    : items;
   return (
     <ScrollView
       contentContainerStyle={styles.content}
@@ -111,7 +148,7 @@ export function More() {
         <LanguageSwitcher />
       </View>
       <ThemeSwitcher />
-      {items.map(({ title, description, icon: Icon, path }) => (
+      {visibleItems.map(({ title, description, icon: Icon, path }) => (
         <TouchableOpacity
           key={title}
           accessibilityRole="button"
@@ -119,7 +156,10 @@ export function More() {
           onPress={() => router.push(path)}
           style={[
             styles.item,
-            { backgroundColor: colors.surface, borderColor: colors.outline },
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.outline,
+            },
           ]}
         >
           <View
@@ -139,7 +179,10 @@ export function More() {
             </Text>
             <Text
               disableTranslation
-              style={[styles.description, { color: colors.onSurfaceVariant }]}
+              style={[
+                styles.description,
+                { color: colors.onSurfaceVariant },
+              ]}
             >
               {description}
             </Text>

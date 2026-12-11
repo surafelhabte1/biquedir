@@ -8,6 +8,7 @@ import { EqubWorkspaceGate, type ResolvedEqubWorkspace } from "./equb-workspace-
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
+// EQUB bylaws are cycle-scoped; the shared API path names this segment workspaceId.
 function EqubBylawWorkspace({
   showHeader,
   children,
@@ -25,11 +26,15 @@ function EqubBylawWorkspace({
 export function EqubBylawRoute() {
   return (
     <EqubBylawWorkspace showHeader>
-      {({ tenantId, workspaceId, actions }) => (
+      {({ tenantId, cycle, actions, isMemberView }) => (
         <BylawScreen
-          scope={{ product: "equb", tenantId, workspaceId }}
-          canRead={actions.readCycles}
-          canManage={actions.configureCycles}
+          scope={{
+            product: "equb",
+            tenantId,
+            workspaceId: cycle?.equbCycleId ?? "",
+          }}
+          canRead={Boolean(cycle) && actions.readCycles}
+          canManage={Boolean(cycle) && !isMemberView && actions.configureCycles}
         />
       )}
     </EqubBylawWorkspace>
@@ -45,12 +50,16 @@ export function EqubBylawFormRoute({
 }) {
   return (
     <EqubBylawWorkspace showHeader={false}>
-      {({ tenantId, workspaceId, actions }) => (
+      {({ tenantId, cycle, actions, isMemberView }) => (
         <BylawFormScreen
-          scope={{ product: "equb", tenantId, workspaceId }}
+          scope={{
+            product: "equb",
+            tenantId,
+            workspaceId: cycle?.equbCycleId ?? "",
+          }}
           mode={mode}
           articleId={articleId}
-          canManage={actions.configureCycles}
+          canManage={Boolean(cycle) && !isMemberView && actions.configureCycles}
         />
       )}
     </EqubBylawWorkspace>
