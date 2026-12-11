@@ -11,7 +11,7 @@ export type DrawRound = { roundNo: number; label: string };
 export type PayoutHistoryRow = {
   period: number;
   status: string;
-  positionNumber: number;
+  positionNumber: number | null;
   memberName: string;
   amount: string;
 };

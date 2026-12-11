@@ -42,7 +42,11 @@ async function loadOverview(scope: DrawScope, upfront: boolean): Promise<DrawOve
   }
   const winners = new Map<number, RoundWinner>();
   for (const row of history) {
-    if (drawnStatuses.includes(row.status)) {
+    if (
+      drawnStatuses.includes(row.status) &&
+      row.positionNumber !== null &&
+      Number.isInteger(row.positionNumber)
+    ) {
       winners.set(row.period, {
         positionNumber: row.positionNumber,
         memberName: row.memberName,
