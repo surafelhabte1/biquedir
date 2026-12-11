@@ -15,6 +15,12 @@ if (!["http:", "https:"].includes(apiOrigin.protocol) || apiOrigin.username || a
 }
 
 const config: NextConfig = {
+  experimental: {
+    // Keep visited pages in the browser's page cache for 30 seconds, so going back to a page
+    // you just left shows it instantly instead of fetching it again. Saving data still
+    // refreshes the page (router.refresh() clears this cache).
+    staleTimes: { dynamic: 30 },
+  },
   // Isolate the local acceptance harness from an already running developer server.
   distDir: process.env.BIQUEDIR_EQUB_BROWSER_CHECK === "1" ? ".next/equb-browser-check" : ".next",
   webpack(webpackConfig) {

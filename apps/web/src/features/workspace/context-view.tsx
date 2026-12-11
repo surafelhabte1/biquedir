@@ -89,7 +89,15 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
         ? edirNavigation(tenantId!, workspaceId)
         : equbNavigation(tenantId!, workspaceId, navCycleId, viewingFinishedCycle);
   const showSidebar = title !== "EQUB" || audience === "MEMBER" || Boolean(workspaceId);
-  const sidebarContext = title === "EQUB" && cycleLabel ? cycleLabel : title;
+  // Members see their own name in the sidebar header, so the line under it names the EDIR /
+  // EQUB they are in instead of the bare product label. Member pages don't always pass the
+  // name in, so it is read from the tenant context (cached for this request).
+  let memberOrganizationName: string | undefined;
+  if (audience === "MEMBER" && tenantId && title !== "Platform Administration") {
+    const ctx = await readTenantContext(cookie, tenantId, title);
+    memberOrganizationName = (ctx.kind === "ok" ? ctx.value.workspaceName ?? ctx.value.tenantName : undefined) ?? tenantName;
+  }
+  const sidebarContext = memberOrganizationName ?? (title === "EQUB" && cycleLabel ? cycleLabel : title);
   const switchTo = resolution?.kind === "ok" ? workspaceSwitchTarget(resolution.value, title === "EDIR" ? "EDIR" : "EQUB") : undefined;
   // "Switch organization" moves between organizations of the SAME product only (switching product
   // is the separate nav-bar control). Show it only when the user actually has more than one

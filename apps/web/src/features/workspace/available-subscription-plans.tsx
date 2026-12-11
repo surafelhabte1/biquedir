@@ -170,7 +170,7 @@ export function AvailableSubscriptionPlans({ tenantId, product, workspaceId, cyc
     <SectionCard title={t("Available plans")} actions={data?.currentSubscription && !data.finishedCycle ? <Button type="button" variant="secondary" disabled={!!data.pendingRequest || !capacityOptionsAvailable} onClick={() => { setCapacityDialogOpen(true); setError(""); }}>{t("Increase capacity")}</Button> : undefined}>
       {loading ? <LoadingState label={t("Loading available plans...")} /> : !data?.plans.length ? <EmptyState title={t("No plans available")}>{t("There are no active plans for this product right now.")}</EmptyState> : <>
         <p className="ui-muted available-plan-capacity">{product === "EDIR" ? t("Active members: {count}", { count: data.currentCount }) : t("Active participants: {count}", { count: data.currentCount })}</p>
-        <div className="available-plan-grid">{data.plans.map((plan) => <article key={plan.planId} className={`available-plan-card${!plan.eligible ? " is-unavailable" : ""}`}>
+        <div className="available-plan-grid">{data.plans.map((plan) => <article key={plan.planId} className={`available-plan-card${!plan.eligible ? " is-unavailable" : ""}${plan.isCurrent ? " is-current" : ""}`}>
           <header><div><span className="available-plan-product">{product}</span><h3>{plan.tierName ?? plan.name}</h3></div><strong>{etb(plan.priceEtb)}<small>{product === "EDIR" ? ` / ${t(plan.billingInterval === "YEARLY" ? "year" : "month")}` : ` / ${t("cycle")}`}</small></strong></header>
           {plan.description && <p>{plan.description}</p>}
           <dl>
@@ -205,7 +205,7 @@ export function AvailableSubscriptionPlans({ tenantId, product, workspaceId, cyc
         </div>
         {isTransfer(paymentMethod) && <div className="ui-form-grid">
           <Field id="subscription-plan-payment-reference" label={t("Transaction ID")}><Input name="paymentReference" maxLength={200} disabled={busy} /></Field>
-          <EvidenceUpload id="subscription-plan-evidence" tenantId={tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} onChange={setEvidenceFileId} />
+          <EvidenceUpload id="subscription-plan-evidence" tenantId={tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} preview onChange={setEvidenceFileId} />
         </div>}
         <Field id="subscription-plan-payment-note" label={t("Note")}><Input name="note" maxLength={500} disabled={busy} /></Field>
         <p className="ui-help">{t("The platform administrator will review the payment and assign this plan if approved.")}</p>
@@ -227,7 +227,7 @@ export function AvailableSubscriptionPlans({ tenantId, product, workspaceId, cyc
         </div>
         {isTransfer(paymentMethod) && <div className="ui-form-grid">
           <Field id="capacity-addon-payment-reference" label={t("Transaction ID")}><Input name="paymentReference" maxLength={200} disabled={busy} /></Field>
-          <EvidenceUpload id="capacity-addon-evidence" tenantId={tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} onChange={setEvidenceFileId} />
+          <EvidenceUpload id="capacity-addon-evidence" tenantId={tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} preview onChange={setEvidenceFileId} />
         </div>}
         <Field id="capacity-addon-note" label={t("Note")}><Input name="note" maxLength={500} disabled={busy} /></Field>
         <p className="ui-help">{t(product === "EDIR" ? "Added member capacity lasts for this plan period. Added SMS lasts for the current EDIR subscription period." : "Added participant capacity and SMS last for the current EQUB cycle.")}</p>

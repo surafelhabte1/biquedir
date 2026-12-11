@@ -50,10 +50,7 @@ export function CycleList({
           <span>{t("An EQUB is currently active.")}</span>
         </div>
         <div className="equb-cycle-request-banner__actions">
-          <a
-            href={cycleHref(activeCycle)}
-            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", color: "var(--ui-primary)", fontWeight: 700, textDecoration: "underline" }}
-          >
+          <a className="equb-cycle-request-banner__link" href={cycleHref(activeCycle)}>
             Open it <span aria-hidden="true">→</span>
           </a>
         </div>
@@ -67,21 +64,35 @@ export function CycleList({
       { label: t("Finished"), href: tabHref("finished"), current: tab === "finished" },
     ]} />}
     {matchingCycles.length ? (
-      <ul className="card-grid">{matchingCycles.map(cycle => (
-        <li key={cycle.equbCycleId}>
-          <a className="entity-card" href={cycleHref(cycle)}>
-            <span className="entity-card-titles" style={{ gap: "0.7rem" }}>
-              <span className="entity-card-name">{cycleListGroup(cycle.lifecycleStatus) === "finished" ? t("Started") : t("Starts")} — {cycle.startsOn ? formatDate(cycle.startsOn, t.locale) : cycle.createdAt ? formatDate(cycle.createdAt, t.locale) : "—"}</span>
-              <span className="entity-card-sub" style={{ fontSize: "1.05rem", fontWeight: 600, color: "var(--ui-text)", gap: "0.75rem" }}><StatusBadge status={cycle.lifecycleStatus} /> {cycle.participantCount ?? 0} member{(cycle.participantCount ?? 0) === 1 ? "" : "s"}</span>
-              <span className="entity-card-sub" style={{ fontSize: "1.05rem", fontWeight: 600, color: "var(--ui-text)" }}>{cycleListGroup(cycle.lifecycleStatus) === "finished" ? t("Ended") : t("Ends")} — {cycle.endsOn ? formatDate(cycle.endsOn, t.locale) : "—"}</span>
+      <ul className="card-grid equb-cycle-grid">{matchingCycles.map(cycle => {
+        const finished = cycleListGroup(cycle.lifecycleStatus) === "finished";
+        const members = cycle.participantCount ?? 0;
+        return <li key={cycle.equbCycleId}>
+          <a className="entity-card equb-cycle-card" href={cycleHref(cycle)}>
+            <span className="equb-cycle-card-head">
+              <span className="equb-cycle-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+              </span>
+              <StatusBadge status={cycle.lifecycleStatus} />
+              <span className="equb-cycle-card-members">{members} member{members === 1 ? "" : "s"}</span>
+            </span>
+            <span className="equb-cycle-card-range">
+              <span className="equb-cycle-card-date">
+                <span className="equb-cycle-card-label">{finished ? t("Started") : t("Starts")}</span>
+                <span className="equb-cycle-card-value">{cycle.startsOn ? formatDate(cycle.startsOn, t.locale) : cycle.createdAt ? formatDate(cycle.createdAt, t.locale) : "—"}</span>
+              </span>
+              <span className="equb-cycle-card-date">
+                <span className="equb-cycle-card-label">{finished ? t("Ended") : t("Ends")}</span>
+                <span className="equb-cycle-card-value">{cycle.endsOn ? formatDate(cycle.endsOn, t.locale) : "—"}</span>
+              </span>
             </span>
             <span className="entity-card-foot">
               <span className="entity-card-open">{cycle.lifecycleStatus === "READY" ? t("Continue setup") : t("Open")}</span>
               <span className="entity-card-arrow" aria-hidden="true">→</span>
             </span>
           </a>
-        </li>
-      ))}</ul>
+        </li>;
+      })}</ul>
     ) : (
         <EmptyState title={visibleCycles.length ? t("No matching dates") : tab === "active" ? t("No active EQUB") : t("No history yet")}>
         {visibleCycles.length ? t("Try another date.") : tab === "active" ? t("Set up an EQUB to begin managing contributions and members.") : t("Finished EQUB records will appear here.")}

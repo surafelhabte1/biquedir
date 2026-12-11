@@ -185,9 +185,6 @@ export const FinancialEntryCreate = z.strictObject({
   if ((entry.direction === "INCOME") !== incomeCategories.includes(entry.category)) {
     context.addIssue({ code: "custom", path: ["category"], message: "Choose a category that matches the transaction direction." });
   }
-  if (entry.paymentMethod !== "CASH" && !entry.evidenceFileId) {
-    context.addIssue({ code: "custom", path: ["evidenceFileId"], message: "Upload a document for non-cash transactions." });
-  }
 });
 export const CustomSetting = z.strictObject({
   sequenceNo: z.string().transform(value => value.normalize("NFC").replace(/\p{Cf}/gu, "").replace(/[\u00AD\u2010-\u2015\u2212-]/g, "-").trim()).refine(value => [...value].length > 0 && [...value].length <= 32 && /^[\p{L}\p{M}\p{N}\u1200-\u137F]+(?:-[\p{L}\p{M}\p{N}\u1200-\u137F]+)*$/u.test(value)).transform(value => value.toUpperCase()),
