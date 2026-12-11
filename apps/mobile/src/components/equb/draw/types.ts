@@ -11,7 +11,7 @@ export type DrawRound = { roundNo: number; label: string };
 export type PayoutHistoryRow = {
   period: number;
   status: string;
-  positionNumber: number;
+  positionNumber: number | null;
   memberName: string;
   amount: string;
 };
@@ -29,11 +29,24 @@ export type BuyRequest = {
 };
 
 export type DrawEvent = {
-  kind: "draw-start" | "winner-dismissed" | "round-changed";
+  kind: "draw-start" | "winner-dismissed" | "round-changed" | "countdown";
   round?: number;
   positionNumber?: number;
   memberName?: string;
+  countdown?: number;
 };
+
+export type DrawStreamEvent =
+  | { kind: "countdown"; cycleId: string; round: number; countdown: 1 | 2 | 3 | 4 | 5 }
+  | {
+      kind: "draw-start" | "confirmed";
+      cycleId: string;
+      round: number;
+      positionNumber: number;
+      memberName: string;
+    }
+  | { kind: "winner-dismissed" | "round-changed"; cycleId: string; round: number }
+  | { kind: "positions-changed"; cycleId: string };
 
 // A round counts as drawn once its payout has a winner.
 export const drawnStatuses = ["SELECTED", "AUTHORIZED", "FULFILLED"];

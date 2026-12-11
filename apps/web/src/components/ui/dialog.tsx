@@ -9,6 +9,7 @@ export function Dialog({
   size = "default",
   className,
   busy,
+  closeIcon = false,
   onClose,
   children,
 }: {
@@ -18,6 +19,7 @@ export function Dialog({
   size?: "default" | "wide";
   className?: string;
   busy?: boolean;
+  closeIcon?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -61,16 +63,24 @@ export function Dialog({
         </div>
         <Button
           variant="ghost"
-          className="ui-dialog-close"
+          className={closeIcon ? "ui-dialog-close-icon" : undefined}
           onClick={onClose}
           disabled={busy}
           aria-label={t("Close dialog")}
           title={t("Close")}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          {closeIcon ? (
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          ) : (
+            "Close"
+          )}
         </Button>
       </div>
-      <div className="ui-dialog-body" data-slot="dialog-content">{children}</div>
+      <div className="ui-dialog-body" data-slot="dialog-content">
+        {children}
+      </div>
     </dialog>
   );
 }

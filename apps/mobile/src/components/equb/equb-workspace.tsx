@@ -212,8 +212,8 @@ function EqubWorkspace() {
           {
             key: "draw",
             title: t(translateKey(en.common.draw, "common.draw")),
-            focusedIcon: () => <RaisedTabPlaceholder />,
-            unfocusedIcon: () => <RaisedTabPlaceholder />,
+            focusedIcon: () => <Shuffle color={colors.primary} />,
+            unfocusedIcon: () => <Shuffle color={colors.primary} />,
           },
         ]
       : []),
@@ -410,7 +410,7 @@ function EqubWorkspace() {
             labeled
             shifting={false}
           />
-          {(!isMemberView || data.cycle) && (
+          {!isMemberView && (
             <RaisedTabButton
               icon={Shuffle}
               label={t(translateKey(en.common.draw, "common.draw"))}

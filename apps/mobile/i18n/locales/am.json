@@ -170,6 +170,15 @@
       "noActiveBankAccountsConfigured": "ንቁ የባንክ ሂሳብ አልተዘጋጀም።"
     },
     "draw": {
+      "spinConfirmationTitle": "ዕጣ ማውጣቱን ያረጋግጡ",
+      "typeConfirmationPhraseToStart": "ዕጣውን ለመጀመር ይህን ሐረግ በትክክል ይተይቡ።",
+      "confirmationPhrase": "የማረጋገጫ ሐረግ",
+      "startSpin": "ዕጣ ጀምር",
+      "spinResult": "የዕጣ ውጤት",
+      "pendingConfirmation": "ማረጋገጫ በመጠባበቅ ላይ",
+      "confirmWinner": "አሸናፊውን ያረጋግጡ",
+      "membersInDraw": "በዚህ ዕጣ ውስጥ ያሉ አባላት",
+      "spinCountdownPrompt": "ዕጣ ሊጀምር ነው",
       "couldNotLoadRoundBuyers": "የዚህን ዙር ገዢዎች ማምጣት አልተቻለም።",
       "noEligiblePositionsForThisRound": "ለዚህ ዙር ብቁ የሆነ ቦታ የለም። ቦታው የዚህን ዙር መዋጮ ሙሉ በሙሉ የከፈለ፣ ድርሻው የተሟላ የሆነና ቀደም ሲል ክፍያ ያልተቀበለ መሆን አለበት።",
       "viewAllRegisteredBuyers": "ሁሉንም ይመልከቱ",

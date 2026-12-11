@@ -1,5 +1,7 @@
 import { Text } from "@/src/components/ui/text";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { ChevronDown, ChevronUp, Users } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, useTheme } from "react-native-paper";
@@ -22,6 +24,7 @@ export function EligibleList({
 }) {
   const { colors } = useTheme();
   const [filter, setFilter] = useState("");
+  const [expanded, setExpanded] = useState(true);
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return entries;
@@ -31,57 +34,136 @@ export function EligibleList({
   }, [entries, filter]);
 
   return (
-    <View style={styles.list}>
-      {entries.length > 20 ? (
-        <TextInput
-          label={translateKey(en.equb.draw.searchPositions)}
-          mode={textInputMode.OUTLINE}
-          value={filter}
-          onChangeText={setFilter}
-        />
-      ) : null}
-      {loading && entries.length === 0 ? (
-        <ActivityIndicator style={styles.loading} />
-      ) : filtered.length === 0 ? (
-        <Text disableTranslation style={[styles.empty, { color: colors.onSurfaceVariant }]}>
-          {entries.length === 0 ? emptyMessage : translateKey(en.equb.draw.noMatchForYourSearch)}
+    <View
+      style={[
+        styles.accordion,
+        {
+          borderColor: colors.outlineVariant,
+          backgroundColor: colors.surface,
+        },
+      ]}
+    >
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={translateKey(en.equb.draw.membersInDraw)}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((current) => !current)}
+        style={styles.header}
+      >
+        <Users size={18} color={colors.primary} />
+        <Text
+          disableTranslation
+          style={[styles.title, { color: colors.onSurface }]}
+        >
+          {translateKey(en.equb.draw.membersInDraw)}
         </Text>
-      ) : (
-        filtered.map((p) => {
-          const winner = p.cycleParticipationId === highlightedId;
-          return (
-            <View
-              key={p.cycleParticipationId}
-              style={[
-                styles.entry,
-                {
-                  borderColor: winner ? colors.primary : colors.outlineVariant,
-                  backgroundColor: winner ? colors.primaryContainer : colors.surface,
-                },
-              ]}
+        {expanded ? (
+          <ChevronUp size={18} color={colors.onSurfaceVariant} />
+        ) : (
+          <ChevronDown size={18} color={colors.onSurfaceVariant} />
+        )}
+      </TouchableOpacity>
+      {expanded ? (
+        <View
+          style={[
+            styles.content,
+            { borderTopColor: colors.outlineVariant },
+          ]}
+        >
+          {entries.length > 20 ? (
+            <TextInput
+              label={translateKey(en.equb.draw.searchPositions)}
+              mode={textInputMode.OUTLINE}
+              value={filter}
+              onChangeText={setFilter}
+            />
+          ) : null}
+          {loading && entries.length === 0 ? (
+            <ActivityIndicator style={styles.loading} />
+          ) : filtered.length === 0 ? (
+            <Text
+              disableTranslation
+              style={[styles.empty, { color: colors.onSurfaceVariant }]}
             >
-              <View style={[styles.position, { backgroundColor: colors.secondaryContainer }]}>
-                <Text disableTranslation style={[styles.positionText, { color: colors.primary }]}>
-                  {p.positionNumber}
-                </Text>
-              </View>
-              <Text
-                disableTranslation
-                numberOfLines={2}
-                style={[styles.name, { color: colors.onSurface }]}
-              >
-                {holders(p)}
-              </Text>
-            </View>
-          );
-        })
-      )}
+              {entries.length === 0
+                ? emptyMessage
+                : translateKey(en.equb.draw.noMatchForYourSearch)}
+            </Text>
+          ) : (
+            filtered.map((p) => {
+              const winner = p.cycleParticipationId === highlightedId;
+              return (
+                <View
+                  key={p.cycleParticipationId}
+                  style={[
+                    styles.entry,
+                    {
+                      borderColor: winner
+                        ? colors.primary
+                        : colors.outlineVariant,
+                      backgroundColor: winner
+                        ? colors.primaryContainer
+                        : colors.surface,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.position,
+                      { backgroundColor: colors.secondaryContainer },
+                    ]}
+                  >
+                    <Text
+                      disableTranslation
+                      style={[
+                        styles.positionText,
+                        { color: colors.primary },
+                      ]}
+                    >
+                      {p.positionNumber}
+                    </Text>
+                  </View>
+                  <Text
+                    disableTranslation
+                    numberOfLines={2}
+                    style={[styles.name, { color: colors.onSurface }]}
+                  >
+                    {holders(p)}
+                  </Text>
+                </View>
+              );
+            })
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 8 },
+  accordion: {
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  header: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  title: {
+    flex: 1,
+    fontSize: scale(13),
+    fontFamily: "PlusJakartaSansMedium",
+  },
+  content: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    padding: 10,
+    gap: 8,
+  },
   loading: { marginVertical: 16 },
   empty: {
     textAlign: "center",
