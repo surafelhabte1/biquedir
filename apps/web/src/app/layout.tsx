@@ -4,6 +4,7 @@ import "./globals.css";
 import { HistoryRefresh } from "../features/auth/history-refresh";
 import { I18nProvider } from "../i18n/client";
 import { getLocale } from "../i18n/server";
+import { MaintenanceBoundary } from "../features/platform/maintenance-boundary";
 
 const appSans = localFont({
   src: "./fonts/plus-jakarta-sans.woff2",
@@ -28,6 +29,7 @@ export default async function RootLayout({
     <html lang={locale} className={appSans.variable}>
       <body>
         <I18nProvider locale={locale}>
+          <MaintenanceBoundary />
           <HistoryRefresh />
           {children}
         </I18nProvider>

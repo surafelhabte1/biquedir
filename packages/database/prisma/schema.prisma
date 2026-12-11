@@ -13,6 +13,21 @@ datasource db {
   schemas  = ["app", "auth", "platform", "edir", "equb", "finance", "comms", "records", "sync", "audit"]
 }
 
+model SystemMaintenance {
+  singletonKey   String    @id @default("GLOBAL") @map("singleton_key") @db.VarChar(20)
+  enabled        Boolean   @default(false)
+  scheduledAt    DateTime? @map("scheduled_at") @db.Timestamptz(6)
+  enabledAt      DateTime? @map("enabled_at") @db.Timestamptz(6)
+  durationMinutes Int?     @map("duration_minutes")
+  reason         String?   @db.VarChar(500)
+  channels       String[]  @default([])
+  enabledByUserId String?  @map("enabled_by_user_id") @db.Uuid
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("system_maintenance")
+  @@schema("app")
+}
+
 model PlatformTenant {
   tenantId                                  String                            @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_id") @db.Uuid
   tenantCode                                String                            @unique @map("tenant_code")

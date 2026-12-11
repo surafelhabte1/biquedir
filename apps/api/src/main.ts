@@ -7,6 +7,7 @@ import { toNodeHandler } from "better-auth/node";
 
 import { AppModule } from "./app.module.js";
 import { readApiEnvironment } from "./bootstrap/environment.js";
+import { enforceMaintenanceMode } from "./platform/maintenance/maintenance-enforcement.middleware.js";
 
 async function bootstrap(): Promise<void> {
   const environment = readApiEnvironment();
@@ -19,6 +20,7 @@ async function bootstrap(): Promise<void> {
   const expressApp = httpAdapter.getInstance();
 
   expressApp.all("/api/auth/*splat", toNodeHandler(auth));
+  expressApp.use(enforceMaintenanceMode);
   // Better Auth handles its own request bodies on the route above. Parse JSON
   // for the Nest controllers registered after it so @Body() receives payloads.
   app.useBodyParser("json");
