@@ -159,6 +159,7 @@ export function MemberEditDialog({
           tenantId={tenantId}
           label={t("ID photo")}
           hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+          preview
           value={values.identityValue || undefined}
           onChange={(fileId) => setValues((current) => ({ ...current, identityValue: fileId ?? "" }))}
           disabled={busy}

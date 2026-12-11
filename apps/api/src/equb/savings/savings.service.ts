@@ -1128,6 +1128,7 @@ export class EqubSavingsService {
           organizationName: organization?.name ?? "EQUB",
           cycleName: cycle.name,
           cycleId,
+          installmentId: installment.installmentId,
           installmentNo,
           amount: installment.amountEtb.toFixed(2),
           currency: "ETB",

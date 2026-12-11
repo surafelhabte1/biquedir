@@ -7,6 +7,7 @@ import { Button, Select } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbPath } from "./presentation";
 import { equbRequest } from "./request";
+import { THEME_CHANGE_EVENT } from "../../theme/theme-options";
 
 interface PayoutDrawProps {
   tenantId: string;
@@ -38,9 +39,13 @@ function createSpinConfirmationPhrase() {
   ).join("");
 }
 
-function segmentColor(index: number, total: number) {
-  const hue = 188 + ((index * 150) / Math.max(total, 1));
-  return `hsl(${hue} 58% ${index % 2 === 0 ? 38 : 48}%)`;
+// Slice colours follow the chosen theme (--ui-wheel-colors in theme.css); every tone keeps
+// white labels readable. These are the teal defaults.
+const WHEEL_COLORS = ["#087EA4", "#05506A", "#1F8A70", "#B8791A", "#2C6FB7", "#0B6E8E"];
+function segmentColor(index: number, total: number, colors: string[]) {
+  // Never let the last slice match the first one where the wheel closes.
+  if (index === total - 1 && index > 0 && index % colors.length === 0) return colors[2 % colors.length]!;
+  return colors[index % colors.length]!;
 }
 
 export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode = "PER_ROUND", onConfirmWinner, onSellForIncome, onSellTurn, buyerSpin, onBuyerPicked, onBuyerSpinCancel, refreshKey = 0 }: PayoutDrawProps) { const t = useT();
@@ -77,6 +82,15 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
   const animationRef = useRef<number | undefined>(undefined);
   const spinAfterCountdownRef = useRef<() => void>(() => {});
   const [wheelSize, setWheelSize] = useState(400);
+  // The wheel paints with the display font and the theme colours; repaint once the font has
+  // loaded and whenever the theme changes.
+  const [paintKey, setPaintKey] = useState(0);
+  useEffect(() => {
+    const repaint = () => setPaintKey(n => n + 1);
+    document.fonts?.ready.then(repaint).catch(() => {});
+    window.addEventListener(THEME_CHANGE_EVENT, repaint);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, repaint);
+  }, []);
 
   const buyerEntries = buyerSpin?.entries;
   const eligible = useMemo(
@@ -207,6 +221,12 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
+    const styles = getComputedStyle(canvas);
+    const font = styles.getPropertyValue("--ui-font-display").trim() || "system-ui, sans-serif";
+    const primary = styles.getPropertyValue("--ui-primary").trim() || "#087EA4";
+    const primaryStrong = styles.getPropertyValue("--ui-primary-strong").trim() || "#05506A";
+    const themed = styles.getPropertyValue("--ui-wheel-colors").split(",").map(c => c.trim()).filter(Boolean);
+    const colors = themed.length ? themed : WHEEL_COLORS;
 
     const cx = size / 2, cy = size / 2;
     const radius = cx - 20;
@@ -235,9 +255,12 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
         ctx.moveTo(0, 0);
         ctx.arc(0, 0, radius, start, start + seg);
         ctx.closePath();
-        ctx.fillStyle = segmentColor(i, eligible.length);
+        ctx.fillStyle = segmentColor(i, eligible.length, colors);
+        // Once a winner is drawn, the other slices step back so the winner stands out.
+        ctx.globalAlpha = winnerIndex !== null && !isWinner ? 0.38 : 1;
         ctx.fill();
-        ctx.strokeStyle = isWinner ? "#ffffff" : "rgba(255,255,255,0.15)";
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = isWinner ? "#ffffff" : "rgba(255,255,255,0.35)";
         ctx.lineWidth = isWinner ? 4 : 1;
         ctx.stroke();
 
@@ -247,20 +270,32 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
           ctx.textAlign = "center";
           ctx.fillStyle = "#ffffff";
           const fontSize = Math.max(10, Math.min(16, size / eligible.length * 0.8));
-          ctx.font = `${isWinner ? "700" : "600"} ${isWinner ? fontSize + 3 : fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+          ctx.font = `${isWinner ? "700" : "600"} ${isWinner ? fontSize + 3 : fontSize}px ${font}`;
           ctx.fillText(String(pos.positionNumber), 0, -radius * 0.62);
           ctx.restore();
         }
       });
     }
 
-    // Hub
+    // Hub: a raised white button with a teal ring and a thin gold inner line.
+    ctx.save();
+    ctx.shadowColor = "rgba(5,80,106,0.35)";
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 3;
     ctx.beginPath();
     ctx.arc(0, 0, hubRadius, 0, 2 * Math.PI);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.strokeStyle = "rgba(8,126,164,0.2)";
-    ctx.lineWidth = 2;
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(0, 0, hubRadius, 0, 2 * Math.PI);
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, hubRadius - 6, 0, 2 * Math.PI);
+    ctx.strokeStyle = "rgba(233,169,59,0.6)";
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.rotate((-rotation * Math.PI) / 180);
@@ -271,43 +306,61 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
     const hubLabel = eligible.length === 1 ? "SELECT" : "SPIN";
 
     if (isSpinning) {
-      ctx.fillStyle = "#087EA4";
-      ctx.font = `700 ${hubRadius * 0.4}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.fillStyle = primary;
+      ctx.font = `700 ${hubRadius * 0.4}px ${font}`;
       ctx.fillText("···", 0, 6);
     } else if (canClickSpin) {
-      ctx.fillStyle = "#087EA4";
-      ctx.font = `700 ${hubRadius * (hubLabel.length > 4 ? 0.3 : 0.4)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.fillStyle = primary;
+      ctx.font = `700 ${hubRadius * (hubLabel.length > 4 ? 0.3 : 0.4)}px ${font}`;
       ctx.fillText(hubLabel, 0, hubRadius * 0.14);
     } else {
       ctx.fillStyle = "#6b7280";
-      ctx.font = `600 ${hubRadius * 0.26}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.font = `600 ${hubRadius * 0.26}px ${font}`;
       ctx.fillText("ROUND", 0, -hubRadius * 0.12);
-      ctx.fillStyle = selectedRound ? "#087EA4" : "#9ca3af";
-      ctx.font = `700 ${hubRadius * 0.5}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.fillStyle = selectedRound ? primary : "#9ca3af";
+      ctx.font = `700 ${hubRadius * 0.5}px ${font}`;
       ctx.fillText(selectedRound ? String(selectedRound) : "—", 0, hubRadius * 0.34);
     }
     ctx.restore();
 
-    // Outer rim
+    // Outer rim: a gold band with small lights that chase while the wheel spins.
+    const rim = ctx.createLinearGradient(0, 0, size, size);
+    rim.addColorStop(0, "#F3C66B");
+    rim.addColorStop(0.5, "#E9A93B");
+    rim.addColorStop(1, "#B8791A");
     ctx.beginPath();
-    ctx.arc(cx, cy, radius + 8, 0, 2 * Math.PI);
-    ctx.strokeStyle = "rgba(8,126,164,0.12)";
-    ctx.lineWidth = 6;
+    ctx.arc(cx, cy, radius + 7, 0, 2 * Math.PI);
+    ctx.strokeStyle = eligible.length === 0 ? "#D3DEE6" : rim;
+    ctx.lineWidth = 10;
     ctx.stroke();
+    const lights = 24;
+    const lit = Math.floor(rotation / 15) % 2;
+    for (let i = 0; i < lights; i++) {
+      const angle = (i / lights) * 2 * Math.PI;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(angle) * (radius + 7), cy + Math.sin(angle) * (radius + 7), 2.2, 0, 2 * Math.PI);
+      ctx.fillStyle = isSpinning && i % 2 !== lit ? "rgba(255,255,255,0.35)" : "#ffffff";
+      ctx.fill();
+    }
 
     // Pointer
-    const pointerSize = size * 0.035;
+    const pointerSize = size * 0.04;
+    ctx.save();
+    ctx.shadowColor = "rgba(5,80,106,0.4)";
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
     ctx.beginPath();
-    ctx.moveTo(cx, 20 + pointerSize);
-    ctx.lineTo(cx - pointerSize, 8);
-    ctx.lineTo(cx + pointerSize, 8);
+    ctx.moveTo(cx, 22 + pointerSize);
+    ctx.lineTo(cx - pointerSize, 4);
+    ctx.lineTo(cx + pointerSize, 4);
     ctx.closePath();
-    ctx.fillStyle = eligible.length === 0 ? "#9ca3af" : "#087EA4";
+    ctx.fillStyle = eligible.length === 0 ? "#9ca3af" : primaryStrong;
     ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 2;
     ctx.stroke();
-  }, [eligible, rotation, winnerIndex, selectedRound, drawnRounds, wheelSize, isSpinning, canManage]);
+  }, [eligible, rotation, winnerIndex, selectedRound, drawnRounds, wheelSize, isSpinning, canManage, paintKey]);
 
   useEffect(() => { draw(); }, [draw]);
 
@@ -684,10 +737,10 @@ export function PayoutDraw({ tenantId, workspaceId, cycleId, canManage, drawMode
         )}
 
         {allDrawn ? (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.45rem", padding: "2.25rem 1rem", textAlign: "center" }}>
-            <span aria-hidden="true" style={{ width: "2.75rem", height: "2.75rem", borderRadius: "50%", background: "var(--ui-success-soft, #dcfce7)", color: "var(--ui-success, #16a34a)", display: "grid", placeItems: "center", fontSize: "1.4rem", fontWeight: 700 }}>✓</span>
-            <strong style={{ fontSize: "1.05rem" }}>{t("Draw finished")}</strong>
-            <span className="ui-muted" style={{ fontSize: "0.9rem" }}>{t("All positions have been drawn.")}</span>
+          <div className="draw-finished">
+            <span className="draw-finished-icon" aria-hidden="true">✓</span>
+            <strong>{t("Draw finished")}</strong>
+            <span className="ui-muted">{t("All positions have been drawn.")}</span>
           </div>
         ) : (
           <div className="draw-panel-list">

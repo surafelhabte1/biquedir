@@ -1,7 +1,7 @@
 "use client"; import { useT } from "../../i18n/client";
 
 import { useEffect, useState } from "react";
-import { Button, Field, Input, Notice, Select } from "../../components/ui";
+import { Button, Field, Input, LoadingState, Notice, Select } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
 
@@ -65,7 +65,7 @@ export function SellTurnDialog({ tenantId, workspaceId, cycleId, round, currency
       {error && <Notice tone="error">{error}</Notice>}
 
       {loading ? (
-        <p className="ui-muted" style={{ fontSize: "0.85rem", margin: "1rem 0" }}>{t("Loading…")}</p>
+        <LoadingState label={t("Loading…")} />
       ) : !available.seller ? (
         <Notice>{t("Confirm the round's winner before selling the turn.")}</Notice>
       ) : available.positions.length === 0 ? (

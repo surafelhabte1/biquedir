@@ -4,7 +4,7 @@ import { formatDate } from "../../components/ui/format";
 import { BarChart, MiniSplit } from "../../components/charts";
 import { CHART_COLORS } from "../../components/charts/colors";
 import { getApiOrigin } from "../../lib/api-origin";
-import { DemoBadge, DemoMetric } from "../dashboard/demo-widgets";
+import { DemoBadge } from "../dashboard/demo-widgets";
 import { getT } from "../../i18n/server";
 import { ethiopianMonthKey, ethiopianMonthName } from "../../i18n/ethiopian";
 import { SubscriptionPlanRequestQueue } from "./subscription-plan-request-queue";
@@ -56,13 +56,13 @@ export async function PlatformOverview({ cookie }: { cookie: string }) {
   return (
     <div className="ui-workflow demo-dashboard">
       <div className="demo-metrics-grid">
-        <DemoMetric label={t("Active tenants")} value={tenants.active.toLocaleString()} note={t("{count} organizations in total", { count: tenants.total })} tone="blue" icon="▣" />
-        <DemoMetric label={t("EDIR workspaces")} value={edirTotal.toLocaleString()} note={t("{active} active · {suspended} suspended", { active: workspaces.EDIR.active, suspended: workspaces.EDIR.suspended })} tone="green" icon="◉" />
-        <DemoMetric label={t("EQUB workspaces")} value={equbTotal.toLocaleString()} note={t("{active} active · {suspended} suspended", { active: workspaces.EQUB.active, suspended: workspaces.EQUB.suspended })} tone="violet" icon="◌" />
-        <DemoMetric label={t("Onboarding queue")} value={pendingTotal.toLocaleString()} note={t("{edir} EDIR · {equb} EQUB awaiting approval", { edir: pendingRegistrations.EDIR, equb: pendingRegistrations.EQUB })} tone="amber" icon="◷" />
-        <DemoMetric label={t("Subscription money collected")} value={formatEtb(collectedMoney.subscriptionEtb)} tone="green" icon="ETB" />
-        <DemoMetric label={t("Money collected in EDIR")} value={formatEtb(collectedMoney.edirEtb)} note={t("Recorded EDIR member payments")} tone="blue" icon="ETB" />
-        <DemoMetric label={t("Money collected in EQUB")} value={formatEtb(collectedMoney.equbEtb)} note={t("Recorded EQUB member payments")} tone="violet" icon="ETB" />
+        <article className="member-dashboard-metric member-dashboard-metric--blue"><span>{t("Active tenants")}</span><strong>{tenants.active.toLocaleString()}</strong><small>{t("{count} organizations in total", { count: tenants.total })}</small></article>
+        <article className="member-dashboard-metric member-dashboard-metric--green"><span>{t("EDIR workspaces")}</span><strong>{edirTotal.toLocaleString()}</strong><small>{t("{active} active · {suspended} suspended", { active: workspaces.EDIR.active, suspended: workspaces.EDIR.suspended })}</small></article>
+        <article className="member-dashboard-metric member-dashboard-metric--violet"><span>{t("EQUB workspaces")}</span><strong>{equbTotal.toLocaleString()}</strong><small>{t("{active} active · {suspended} suspended", { active: workspaces.EQUB.active, suspended: workspaces.EQUB.suspended })}</small></article>
+        <article className="member-dashboard-metric member-dashboard-metric--amber"><span>{t("Onboarding queue")}</span><strong>{pendingTotal.toLocaleString()}</strong><small>{t("{edir} EDIR · {equb} EQUB awaiting approval", { edir: pendingRegistrations.EDIR, equb: pendingRegistrations.EQUB })}</small></article>
+        <article className="member-dashboard-metric member-dashboard-metric--green"><span>{t("Subscription money collected")}</span><strong>{formatEtb(collectedMoney.subscriptionEtb)}</strong></article>
+        <article className="member-dashboard-metric member-dashboard-metric--blue"><span>{t("Money collected in EDIR")}</span><strong>{formatEtb(collectedMoney.edirEtb)}</strong><small>{t("Recorded EDIR member payments")}</small></article>
+        <article className="member-dashboard-metric member-dashboard-metric--violet"><span>{t("Money collected in EQUB")}</span><strong>{formatEtb(collectedMoney.equbEtb)}</strong><small>{t("Recorded EQUB member payments")}</small></article>
       </div>
 
       <div className="demo-dashboard-grid">

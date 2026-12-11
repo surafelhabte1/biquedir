@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, ConfirmationDialog, Input, Notice, Pagination, SectionCard } from "../../components/ui";
+import { Button, ConfirmationDialog, Input, LoadingState, Notice, Pagination, SectionCard } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { useT } from "../../i18n/client";
 
@@ -144,7 +144,7 @@ export function NotificationTemplateManager() {
     setDraft((current) => ({ ...(current ?? savedText ?? emptyText()), [field]: value }));
   }
 
-  if (loading) return <SectionCard><p className="ui-muted">{t("Loading notification templates...")}</p></SectionCard>;
+  if (loading) return <SectionCard><LoadingState variant="table" label={t("Loading notification templates...")} /></SectionCard>;
   if (error && !templates.length) return <Notice tone="error">{error}</Notice>;
   if (!templates.length && !creating) return <SectionCard><p className="ui-muted">{t("No notification templates are available.")}</p></SectionCard>;
 

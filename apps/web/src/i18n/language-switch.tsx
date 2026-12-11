@@ -57,7 +57,7 @@ export function LanguageSwitch({ className = "" }: { className?: string }) {
           <circle cx="12" cy="12" r="9" />
           <path d="M3.5 9h17M3.5 15h17M12 3c2.2 2.4 3.3 5.4 3.3 9s-1.1 6.6-3.3 9c-2.2-2.4-3.3-5.4-3.3-9S9.8 5.4 12 3Z" />
         </svg>
-        <span>{current.code}</span>
+        <span className="language-switch-current">{current.code}</span>
         <svg className="language-switch-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m5 7.5 5 5 5-5" /></svg>
       </button>
       {open && <div className="language-switch-menu" role="group" aria-label={t("Language")}>
@@ -69,7 +69,8 @@ export function LanguageSwitch({ className = "" }: { className?: string }) {
           aria-pressed={locale === option.locale}
           onClick={() => choose(option.locale)}
         >
-          <span>{option.label}</span>
+          <span className="language-switch-code" aria-hidden="true">{option.code}</span>
+          <span className="language-switch-label">{option.label}</span>
           {locale === option.locale && <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m4 10 4 4 8-8" /></svg>}
         </button>)}
       </div>}

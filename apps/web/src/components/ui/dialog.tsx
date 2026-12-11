@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Button } from "./button";
+import { useT } from "../../i18n/client";
 export function Dialog({
   title,
   description,
@@ -22,6 +23,7 @@ export function Dialog({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -64,7 +66,8 @@ export function Dialog({
           className={closeIcon ? "ui-dialog-close-icon" : undefined}
           onClick={onClose}
           disabled={busy}
-          aria-label="Close dialog"
+          aria-label={t("Close dialog")}
+          title={t("Close")}
         >
           {closeIcon ? (
             <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -75,7 +78,9 @@ export function Dialog({
           )}
         </Button>
       </div>
-      <div className="ui-dialog-body" data-slot="dialog-content">{children}</div>
+      <div className="ui-dialog-body" data-slot="dialog-content">
+        {children}
+      </div>
     </dialog>
   );
 }

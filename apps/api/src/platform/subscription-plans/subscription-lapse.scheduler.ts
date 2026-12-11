@@ -36,9 +36,9 @@ export class SubscriptionLapseScheduler implements OnModuleInit, OnModuleDestroy
     try {
       const tenants = await prisma.platformTenant.findMany({
         where: { tenantType: "EDIR", lifecycleStatus: "ACTIVE" },
-        select: { tenantId: true },
+        select: { tenantId: true, tenantCode: true },
       });
-      for (const { tenantId } of tenants) {
+      for (const { tenantId, tenantCode } of tenants) {
         try {
           const workspaces = await withTenantTransaction(tenantId, (tx) =>
             tx.edirWorkspace.findMany({
@@ -51,7 +51,7 @@ export class SubscriptionLapseScheduler implements OnModuleInit, OnModuleDestroy
             const period = await withTenantTransaction(tenantId, (tx) => edirSubscriptionPeriod(tx, tenantId, edirWorkspaceId, now));
             const suspended = await withTenantTransaction(tenantId, (tx) => suspendEdirIfLapsed(tx, tenantId, edirWorkspaceId, now));
             if (suspended) this.logger.log(`Suspended EDIR ${edirWorkspaceId}: subscription grace period ended.`);
-            await this.notifyAdmins(tenantId, edirWorkspaceId, name, period, suspended, now);
+            await this.notifyAdmins(tenantId, tenantCode, edirWorkspaceId, name, period, suspended, now);
           }
         } catch (error) {
           this.logger.error(`Could not check subscription lapses for tenant ${tenantId}.`, error instanceof Error ? error.stack : String(error));
@@ -70,6 +70,7 @@ export class SubscriptionLapseScheduler implements OnModuleInit, OnModuleDestroy
    */
   private async notifyAdmins(
     tenantId: string,
+    tenantCode: string,
     workspaceId: string,
     organizationName: string,
     period: Awaited<ReturnType<typeof edirSubscriptionPeriod>>,
@@ -79,7 +80,7 @@ export class SubscriptionLapseScheduler implements OnModuleInit, OnModuleDestroy
     if (!period?.expiresAt) return;
     const periodKey = `${workspaceId}:${period.expiresAt.toISOString()}`;
     const common = { product: "EDIR" as const, tenantId, workspaceId };
-    const payload = { organizationName, expiresAt: period.expiresAt.toISOString(), graceEndsAt: period.graceEndsAt?.toISOString() ?? null };
+    const payload = { organizationName, organizationCode: tenantCode.slice(-8), expiresAt: period.expiresAt.toISOString(), graceEndsAt: period.graceEndsAt?.toISOString() ?? null };
     if (suspended) {
       await notifyPlatformAdmins({ ...common, eventType: "PLATFORM_WORKSPACE_SUSPENDED", dedupeKey: `edir-suspended:${periodKey}`, payload: { ...payload, reason: "SUBSCRIPTION_LAPSED" } });
     } else if (period.expired) {
