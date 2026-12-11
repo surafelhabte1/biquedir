@@ -27,6 +27,7 @@ import { PayoutExitPaymentForm } from "./payout-exit-payment-form";
 import { useState } from "react";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import i18n from "@/i18n";
 
 type PayoutListItem = {
   id: string;
@@ -40,32 +41,35 @@ type PayoutListItem = {
 const singleSelectFilterGroups = [
   {
     id: "status",
-    label: translateKey(en.common.status, "common.status"),
+    label: i18n.t(translateKey(en.common.status, "common.status")),
     options: [
       {
         value: "AWAITING_SIGNATURES",
-        label: translateKey(en.equb.payouts.awaitingSignatures),
+        label: i18n.t(translateKey(en.equb.payouts.awaitingSignatures)),
       },
       {
         value: "READY_TO_PAY",
-        label: translateKey(en.equb.payouts.readyToPay),
+        label: i18n.t(translateKey(en.equb.payouts.readyToPay)),
       },
-      { value: "PART_PAID", label: translateKey(en.equb.payouts.partPaid) },
+      {
+        value: "PART_PAID",
+        label: i18n.t(translateKey(en.equb.payouts.partPaid)),
+      },
       {
         value: "FINISHED",
-        label: translateKey(en.equb.finished, "equb.finished"),
+        label: i18n.t(translateKey(en.equb.finished, "equb.finished")),
       },
     ],
   },
   {
     id: "method",
-    label: translateKey(en.equb.payouts.method, "equb.payouts.method"),
+    label: i18n.t(translateKey(en.equb.payouts.method, "equb.payouts.method")),
     options: [
-      { value: "DRAWN", label: translateKey(en.equb.payouts.drawn) },
-      { value: "SOLD", label: translateKey(en.equb.payouts.sold) },
+      { value: "DRAWN", label: i18n.t(translateKey(en.equb.payouts.drawn)) },
+      { value: "SOLD", label: i18n.t(translateKey(en.equb.payouts.sold)) },
       {
         value: "TRANSFERRED",
-        label: translateKey(en.equb.payouts.transferred),
+        label: i18n.t(translateKey(en.equb.payouts.transferred)),
       },
     ],
   },
@@ -108,9 +112,9 @@ export function PayoutsScreen({
   if (!canRead) {
     return (
       <WorkspaceMessage
-        title={translateKey(en.equb.payouts.payoutAccessUnavailable)}
-        description={translateKey(
-          en.equb.youDoNotHavePermissionToViewEqubPayoutRecords,
+        title={i18n.t(translateKey(en.equb.payouts.payoutAccessUnavailable))}
+        description={i18n.t(
+          translateKey(en.equb.youDoNotHavePermissionToViewEqubPayoutRecords),
         )}
       />
     );
@@ -118,9 +122,11 @@ export function PayoutsScreen({
   if (!cycle || !scope) {
     return (
       <WorkspaceMessage
-        title={translateKey(en.equb.overviewtsx.noCurrentCycle)}
-        description={translateKey(
-          en.equb.payoutRecordsWillAppearHereWhenAnEqubCycleIsAvailable,
+        title={i18n.t(translateKey(en.equb.overviewtsx.noCurrentCycle))}
+        description={i18n.t(
+          translateKey(
+            en.equb.payoutRecordsWillAppearHereWhenAnEqubCycleIsAvailable,
+          ),
         )}
       />
     );
@@ -153,7 +159,7 @@ export function PayoutsScreen({
     openBottomSheet({
       title: (
         <Text disableTranslation>
-          {translateKey(en.equb.payouts.returnSavings)}
+          {i18n.t(translateKey(en.equb.payouts.returnSavings))}
         </Text>
       ),
       snapPoints: ["75%"],
@@ -175,7 +181,7 @@ export function PayoutsScreen({
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 14, gap: 10 }}>
-        <SectionTitle eyebrow={translateKey(en.equb.equbPAYOUTS)} />
+        <SectionTitle eyebrow={i18n.t(translateKey(en.equb.equbPAYOUTS))} />
         {settlements.length ? (
           <View style={{ gap: 8 }}>
             <Text
@@ -186,7 +192,7 @@ export function PayoutsScreen({
                 fontSize: scale(13),
               }}
             >
-              {translateKey(en.equb.payouts.savingsToReturn)}
+              {i18n.t(translateKey(en.equb.payouts.savingsToReturn))}
             </Text>
             <ScrollView
               horizontal
@@ -222,8 +228,8 @@ export function PayoutsScreen({
                       fontSize: scale(10),
                     }}
                   >
-                    {translateKey(
-                      en.equb.payouts.position,
+                    {i18n.t(
+                      translateKey(en.equb.payouts.position),
                       "equb.payouts.position",
                     )}
                     {settlement.positions.length === 1 ? "" : "s"}{" "}
@@ -232,7 +238,7 @@ export function PayoutsScreen({
                   </Text>
                   {settlement.status === "DUE" && canManage ? (
                     <Button
-                      title={translateKey(en.equb.payouts.recordReturn)}
+                      title={i18n.t(translateKey(en.equb.payouts.recordReturn))}
                       onPress={() => openReturnForm(settlement)}
                       mode={buttonMode.OUTLINE}
                       tranparent
@@ -249,8 +255,8 @@ export function PayoutsScreen({
                       }}
                     >
                       {settlement.status === "PAID"
-                        ? translateKey(en.edir.contributions.paid3)
-                        : translateKey(en.equb.payouts.toReturn)}
+                        ? i18n.t(translateKey(en.edir.contributions.paid3))
+                        : i18n.t(translateKey(en.equb.payouts.toReturn))}
                     </Text>
                   )}
                 </View>
@@ -272,26 +278,28 @@ export function PayoutsScreen({
         loading={query.isLoading}
         error={
           query.error
-            ? "We could not load payout records. Check your connection and try again."
+            ? i18n.t(translateKey(en.equb.payouts.failedToLoadPayouts))
             : undefined
         }
         onRetry={() => void query.refetch()}
         onSearch={() => setPage(1)}
         clientSidePagination
-        title={translateKey(en.equb.payouts.payouts, "equb.payouts.payouts")}
-        itemLabel={translateKey(en.equb.payouts.payouts)}
-        searchPlaceholder={translateKey(
-          en.equb.payouts.searchWinnerRoundOrPosition,
+        title={i18n.t(
+          translateKey(en.equb.payouts.payouts, "equb.payouts.payouts"),
         )}
-        searchAccessibilityLabel={translateKey(
-          en.equb.payouts.searchPayoutRecords,
+        itemLabel={i18n.t(translateKey(en.equb.payouts.payouts))}
+        searchPlaceholder={i18n.t(
+          translateKey(en.equb.payouts.searchWinnerRoundOrPosition),
         )}
-        clearSearchAccessibilityLabel={translateKey(
-          en.equb.payouts.clearPayoutSearch,
+        searchAccessibilityLabel={i18n.t(
+          translateKey(en.equb.payouts.searchPayoutRecords),
         )}
-        filterLabel={translateKey(en.equb.payouts.payoutFilters)}
-        filterSheetTitle={translateKey(
-          en.equb.payouts.chooseStatusAndMethodFilters,
+        clearSearchAccessibilityLabel={i18n.t(
+          translateKey(en.equb.payouts.clearPayoutSearch),
+        )}
+        filterLabel={i18n.t(translateKey(en.equb.payouts.payoutFilters))}
+        filterSheetTitle={i18n.t(
+          translateKey(en.equb.payouts.chooseStatusAndMethodFilters),
         )}
         singleSelectFilterGroups={singleSelectFilterGroups}
         searchTextForItem={(item) => item.searchText}
@@ -313,10 +321,12 @@ export function PayoutsScreen({
             }
           />
         )}
-        emptyTitle={translateKey(en.equb.payouts.noWinnerPayoutsYet)}
-        emptyMessage={translateKey(en.equb.payouts.drawAWinnerToOpenAPayout)}
-        noResultsMessage={translateKey(
-          en.equb.payouts.noPayoutsMatchTheCurrentSearchOrFilter,
+        emptyTitle={i18n.t(translateKey(en.equb.payouts.noWinnerPayoutsYet))}
+        emptyMessage={i18n.t(
+          translateKey(en.equb.payouts.drawAWinnerToOpenAPayout),
+        )}
+        noResultsMessage={i18n.t(
+          translateKey(en.equb.payouts.noPayoutsMatchTheCurrentSearchOrFilter),
         )}
       />
     </View>

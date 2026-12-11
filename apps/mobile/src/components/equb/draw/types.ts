@@ -35,6 +35,17 @@ export type DrawEvent = {
   memberName?: string;
 };
 
+export type DrawStreamEvent =
+  | {
+      kind: "draw-start" | "confirmed";
+      cycleId: string;
+      round: number;
+      positionNumber: number;
+      memberName: string;
+    }
+  | { kind: "winner-dismissed" | "round-changed"; cycleId: string; round: number }
+  | { kind: "positions-changed"; cycleId: string };
+
 // A round counts as drawn once its payout has a winner.
 export const drawnStatuses = ["SELECTED", "AUTHORIZED", "FULFILLED"];
 

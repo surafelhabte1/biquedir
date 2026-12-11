@@ -14,8 +14,7 @@ import {
   type RoundWinner,
 } from "./types";
 
-// Members (who cannot draw) follow the officer's draw by polling, since the
-// web's live stream (EventSource) is not available in React Native.
+// Members poll as a recovery path if the live draw stream disconnects.
 const MEMBER_POLL_MS = 5000;
 
 type DrawOverview = {

@@ -2,10 +2,12 @@ import Button, { buttonMode } from "@/src/components/ui/button";
 import { Text } from "@/src/components/ui/text";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Dialog, Portal, useTheme } from "react-native-paper";
+import { Dialog, IconButton, Portal, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import { X } from "lucide-react-native";
+import i18n from "@/i18n";
 
 export type RevealedWinner = { positionNumber: number; name: string; caption: string };
 
@@ -32,7 +34,21 @@ export function WinnerDialog({
         dismissable={Boolean(onDismiss)}
         style={{ backgroundColor: colors.surface, borderRadius: 18 }}
       >
-        <Dialog.Title style={{ color: colors.onSurface, textAlign: "center" }}>{title}</Dialog.Title>
+        <View style={styles.titleRow}>
+          <Dialog.Title
+            style={[styles.title, { color: colors.onSurface }]}
+          >
+            {title}
+          </Dialog.Title>
+          {onDismiss ? (
+            <IconButton
+              accessibilityLabel={i18n.t(translateKey(en.common.close))}
+              icon={({ size, color }) => <X size={size} color={color} />}
+              onPress={onDismiss}
+              style={styles.closeButton}
+            />
+          ) : null}
+        </View>
         {winner ? (
           <Dialog.Content style={styles.content}>
             {badge ? (
@@ -74,6 +90,22 @@ export function WinnerDialog({
 }
 
 const styles = StyleSheet.create({
+  titleRow: {
+    minHeight: 52,
+    justifyContent: "center",
+    position: "relative",
+  },
+  title: {
+    textAlign: "center",
+    marginBottom: 0,
+    paddingHorizontal: 48,
+  },
+  closeButton: {
+    position: "absolute",
+    right: 8,
+    top: 2,
+    margin: 0,
+  },
   content: { alignItems: "center", gap: 8 },
   badge: {
     fontSize: scale(11),

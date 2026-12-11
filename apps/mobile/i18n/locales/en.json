@@ -1598,6 +1598,7 @@
     "youDoNotHavePermissionToViewThisMember": "You do not have permission to view this member.",
     "membersWillAppearHereWhenAnActiveOrReadyCycleIsAvailable": "Members will appear here when an active or ready cycle is available.",
     "payouts": {
+      "failedToLoadPayouts": "We could not load payout records. Check your connection and try again.",
       "payoutUnavailable": "Payout unavailable",
       "partPaid": "Part paid",
       "readyToPay": "Ready to pay",
@@ -1773,6 +1774,15 @@
     "draw": {
       "drawFinished": "Draw finished",
       "allPositionsHaveBeenDrawn": "All positions have been drawn.",
+      "spinConfirmationTitle": "Confirm spin",
+      "typeConfirmationPhraseToStart": "Type this phrase exactly to start the spin.",
+      "confirmationPhrase": "Confirmation phrase",
+      "startSpin": "Start spin",
+      "spinResult": "Spin result",
+      "pendingConfirmation": "Pending confirmation",
+      "confirmWinner": "Confirm winner",
+      "membersInDraw": "Members in this draw",
+      "spinCountdownPrompt": "Spin starting in",
       "drawUnavailable": "Draw unavailable",
       "weCouldNotLoadTheDrawCheckYourConnectionAndTryAgain": "We could not load the draw. Check your connection and try again.",
       "roundToDraw": "Round to draw",
