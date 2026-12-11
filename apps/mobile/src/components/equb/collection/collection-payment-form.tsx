@@ -746,7 +746,6 @@ export function CollectionPaymentForm({
                       <Text
                         disableTranslation
                         style={[
-                          styles.body,
                           componentStyles.futureRoundLabel,
                           { color: colors.onSurfaceVariant },
                         ]}

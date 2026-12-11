@@ -1186,6 +1186,21 @@ footer {
 .ui-dialog-header .ui-muted {
   font-size: var(--ui-text-sm);
 }
+.ui-dialog-close-icon {
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+  border-radius: 50%;
+}
+.ui-dialog-close-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
 .ui-dialog-body {
   padding: var(--ui-space-5);
 }
@@ -3642,6 +3657,89 @@ a { color: var(--ui-primary); }
 @keyframes draw-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
 /* Winner dialog */
+.draw-confirm-prompt {
+  margin: 0 0 0.75rem;
+  color: var(--ui-muted);
+  text-align: center;
+}
+.draw-confirm-phrase {
+  display: block;
+  padding: 0.75rem;
+  color: var(--ui-primary);
+  font: 700 1.5rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.18em;
+  text-align: center;
+}
+.draw-confirm-field {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+}
+.draw-confirm-field input {
+  width: 100%;
+  min-height: var(--ui-control-height);
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: inherit;
+  letter-spacing: 0.12em;
+}
+.draw-countdown-overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(4, 8, 18, 0.82);
+}
+.draw-countdown-frame {
+  position: relative;
+  display: flex;
+  width: min(15rem, 100%);
+  min-height: 17.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 1.75rem;
+  background: rgba(20, 25, 38, 0.92);
+  color: #fff;
+}
+.draw-countdown-frame::before {
+  position: absolute;
+  top: -0.55rem;
+  width: 3.25rem;
+  height: 0.55rem;
+  border-radius: 0.4rem 0.4rem 0 0;
+  background: rgba(255, 255, 255, 0.65);
+  content: "";
+}
+.draw-countdown-ring {
+  display: grid;
+  width: 9.75rem;
+  height: 9.75rem;
+  place-items: center;
+  border: 3px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+}
+.draw-countdown-ring span {
+  font-size: 5.25rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.draw-countdown-frame p {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
 .draw-winner {
   display: flex;
   flex-direction: column;

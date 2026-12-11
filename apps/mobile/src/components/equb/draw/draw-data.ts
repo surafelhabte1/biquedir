@@ -12,7 +12,7 @@ import type {
 export const drawQueryKey = ({ tenantId, workspaceId, cycleId }: DrawScope) =>
   ["equb-draw", tenantId, workspaceId, cycleId] as const;
 
-const cyclePath = ({ tenantId, workspaceId, cycleId }: DrawScope) =>
+export const cyclePath = ({ tenantId, workspaceId, cycleId }: DrawScope) =>
   `${workspacePath(tenantId, workspaceId)}/cycles/${encodeURIComponent(cycleId)}`;
 
 export const fetchPayoutHistory = (scope: DrawScope) =>
