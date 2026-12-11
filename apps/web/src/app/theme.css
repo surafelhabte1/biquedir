@@ -322,6 +322,36 @@ h2,
   outline-offset: 2px;
 }
 
+/* Collapsed sidebar: each item is a round icon button, and the open page's icon sits in a filled circle. */
+@media (min-width: 1024px) {
+  .application-shell[data-sidebar-collapsed="true"] .primary-navigation {
+    padding-inline: 0;
+  }
+
+  .application-shell[data-sidebar-collapsed="true"] .primary-navigation .sidebar-navigation {
+    width: 100%;
+    margin-inline: 0;
+    padding-inline: 10px;
+    overflow-x: hidden;
+  }
+
+  .application-shell[data-sidebar-collapsed="true"] .primary-navigation .sidebar-navigation a {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin-inline: auto;
+    padding: 0;
+    border-radius: 999px;
+  }
+
+  .application-shell[data-sidebar-collapsed="true"] .primary-navigation .sidebar-navigation a[aria-current="page"],
+  .application-shell[data-sidebar-collapsed="true"] .primary-navigation .sidebar-navigation a[aria-current="page"]:hover,
+  .application-shell[data-sidebar-collapsed="true"] .primary-navigation .sidebar-navigation a[aria-current="page"]:focus-visible {
+    border-color: color-mix(in srgb, var(--ui-gold) 70%, transparent);
+    box-shadow: var(--ui-sidebar-active-shadow), 0 0 0 3px color-mix(in srgb, var(--ui-gold) 22%, transparent);
+  }
+}
+
 /* ---------- Header and page canvas ---------- */
 
 .application-shell {

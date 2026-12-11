@@ -1107,7 +1107,7 @@ footer {
 .admin-audit-filters { display: grid; grid-template-columns: minmax(260px, 520px) minmax(200px, 300px); align-items: end; gap: 12px; margin-bottom: 14px; }
 .admin-audit-search { width: 100%; }
 @media (max-width: 600px) { .admin-audit-filters { grid-template-columns: minmax(0, 1fr); } }
-.edir-member-detail-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.edir-member-detail-toolbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
 .edir-member-detail-toolbar svg { width: 16px; height: 16px; }
 .edir-member-readonly-fields { margin-bottom: 18px; }
 .edir-member-edit-form { display: grid; gap: 16px; }

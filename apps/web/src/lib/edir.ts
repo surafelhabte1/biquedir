@@ -13,6 +13,9 @@ export type Operation =
   | "register"
   | "memberImport"
   | "updateMember"
+  | "deleteMember"
+  | "deactivateMember"
+  | "activateMember"
   | "family"
   | "familyRequests"
   | "familyRequestDecision"
@@ -197,6 +200,18 @@ export async function requestEdir(
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
         method: "PATCH",
       },
+      deleteMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}/permanent`,
+        method: "DELETE",
+      },
+      deactivateMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
+        method: "DELETE",
+      },
+      activateMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}/activate`,
+        method: "POST",
+      },
       family: {
         path: `${family}?limit=20${familyInput?.after ? `&after=${encodeURIComponent(familyInput.after)}` : ""}`,
         method: "GET",
@@ -327,7 +342,7 @@ export async function requestEdir(
                   ? validationMessage
                 : operation === "establish" && validationMessage
                 ? validationMessage
-                : operation === "updateMember" && validationMessage
+                : ["updateMember", "deleteMember", "deactivateMember", "activateMember"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "scheduleMeeting" && validationMessage
                   ? validationMessage
@@ -337,7 +352,7 @@ export async function requestEdir(
                   ? "A draft already exists, this version has changed or is adopted, or the amendment date conflicts. Reload the recorded versions before continuing."
                   : operation === "reportDeathEvent" && validationMessage
                     ? validationMessage
-                : operation === "updateMember" && validationMessage
+                : ["updateMember", "deleteMember", "deactivateMember", "activateMember"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "closeMeeting" && validationMessage
                     ? validationMessage
