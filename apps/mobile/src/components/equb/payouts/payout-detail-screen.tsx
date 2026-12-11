@@ -174,7 +174,7 @@ export function PayoutDetailScreen({
           {translateKey(en.equb.payouts.recordPaymentToWinner)}
         </Text>
       ),
-      snapPoints: ["85%"],
+      snapPoints: "auto",
       children: (
         <PayoutDisbursementForm
           scope={scope}
@@ -197,9 +197,12 @@ export function PayoutDetailScreen({
     if (!detail || !canManage) return;
     openBottomSheet({
       title: (
-        <Text disableTranslation>{translateKey(en.equb.payouts.sellTurn)}</Text>
+        <Text disableTranslation style={{ fontWeight: "bold" }}>
+          {translateKey(en.equb.payouts.sellTurn)}
+        </Text>
       ),
-      snapPoints: ["85%"],
+      snapPoints: "auto",
+      fitToContents: true,
       children: (
         <PayoutSellTurnForm
           scope={scope}

@@ -231,7 +231,21 @@
       "removeMemberFromCycleConfirmation": "ይህ አባል ከአሁኑ የእቁብ ዙር ይወገዳል።",
       "idPhotoOptional": "የመታወቂያ ፎቶ ወይም ሰነድ (አማራጭ)",
       "uploadAnIdPhotoOrDocument": "የአባሉን መታወቂያ የሚያሳይ JPEG፣ PNG ወይም PDF ይጫኑ።",
-      "yourOwnRoleIsReadOnly": "የእርስዎ ሚና ሊቀየር አይችልም።"
+      "yourOwnRoleIsReadOnly": "የእርስዎ ሚና ሊቀየር አይችልም።",
+      "member": "አባል",
+      "transferOwnership": "ባለቤትነትን ያስተላልፉ",
+      "ownershipTransferredSmsNotice": "ባለቤትነት ተላልፏል። አዲሱ ሰብሳቢ በኤስኤምኤስ ማሳወቂያ ይደርሰዋል።",
+      "chooseNewChairperson": "አዲስ ሰብሳቢ እንዲሆን አባል ይምረጡ።",
+      "confirmChairpersonTransfer": "የሰብሳቢነት ሚናን ወደ {{memberName}} ማስተላለፍ ይፈልጋሉ?",
+      "loadingMembers": "አባላትን በማምጣት ላይ...",
+      "couldNotLoadActiveMembers": "ንቁ አባላትን ማምጣት አልተቻለም።",
+      "newChairperson": "አዲስ ሰብሳቢ",
+      "searchAndSelectMember": "አባል ፈልገው ይምረጡ",
+      "selectNewChairperson": "አዲስ ሰብሳቢ ይምረጡ",
+      "searchMembersByNameOrPhone": "በአባል ስም ወይም ስልክ ቁጥር ይፈልጉ",
+      "noMatchingMembers": "የሚዛመድ አባል አልተገኘም",
+      "noOtherActiveMembersForChairperson": "ሰብሳቢ ሊሆኑ የሚችሉ ሌሎች ንቁ አባላት የሉም።",
+      "currentPassword": "የአሁኑ የይለፍ ቃል"
     }
   },
   "more": {

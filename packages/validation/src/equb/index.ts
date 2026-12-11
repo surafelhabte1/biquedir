@@ -283,11 +283,24 @@ export const UpdateParticipantProfileSchema = z.strictObject({
   /** A member has to be reachable, so the main number is not optional. */
   phone: z.string().trim().min(5).max(40),
   alternatePhone: z.string().trim().max(40).or(z.literal("")).nullable().optional(),
-  email: z.string().trim().email().max(120).or(z.literal("")).nullable().optional(),
+  email: z.string().trim().max(254)
+    .refine((value) => !value || z.email().safeParse(value).success, "Enter a valid email address.")
+    .nullable().optional(),
   identityType: IdentifierTypeSchema.or(z.literal("")).nullable().optional(),
   identityValue: z.string().trim().max(200).or(z.literal("")).nullable().optional(),
   role: z.string().trim().max(50).nullable().optional(),
+  roles: z.array(z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR"])).max(3)
+    .refine((roles) => new Set(roles).size === roles.length, "Officer roles must be unique.")
+    .optional(),
 }).superRefine((value, context) => {
+  if (value.role !== undefined && value.roles !== undefined) {
+    context.addIssue({
+      code: "custom",
+      path: ["roles"],
+      message: "Send either the legacy role or the officer roles array, not both.",
+    });
+
+  }
   // An identifier is one fact in two boxes, so neither stands alone.
   const type = value.identityType ? String(value.identityType) : "";
   const id = value.identityValue ? String(value.identityValue) : "";
@@ -298,6 +311,11 @@ export const UpdateParticipantProfileSchema = z.strictObject({
       message: "Give both the identifier type and its value, or neither.",
     });
   }
+});
+
+export const TransferOwnershipSchema = z.strictObject({
+  participationId: z.uuid(),
+  password: z.string().min(1).max(256),
 });
 
 export const UpdateContributionSettingsSchema = z.strictObject({

@@ -128,6 +128,7 @@ export interface EqubParticipation {
   identityType?: string;
   identityValue?: string;
   role?: string;
+  roles?: string[];
   positions?: string;
   email?: string;
   joinedAt?: string;
@@ -152,7 +153,7 @@ export interface EqubParticipation {
   carriedOver?: boolean;
   /** May be removed cleanly: true until the member records their first payment. */
   removable?: boolean;
-  /** False for the signed-in user's own role; other member roles are officer-editable. */
+  /** Whether the signed-in user may edit this member's officer roles. */
   roleEditable?: boolean;
 }
 /** One round's saving obligation for a single position. */
@@ -441,6 +442,7 @@ export interface EqubParticipantPage {
   totalItems: number;
   page: number;
   pageSize: number;
+  currentUserIsChairperson?: boolean;
   /** True after the configured next-EQUB member selection opening round. */
   selectionWindowOpen?: boolean;
 }

@@ -10,9 +10,9 @@ import { z } from "zod";
 import { SavingPlanField } from "../fields/saving-plan-field";
 import {
   checkIdentity,
+  officerRolesField,
   personFields,
-  profileShape,
-  roleField,
+  personProfileShape,
   savingPlanSchema,
 } from "../member-form-schema";
 import {
@@ -33,6 +33,7 @@ import {
   type MembersScope,
   type SavingPlan,
 } from "../types";
+import { isOfficerRole, officerRoleCodes } from "../../setup/types";
 import { MemberStatusAction } from "./member-status-action";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
@@ -41,19 +42,37 @@ type EditValues = {
   name: string;
   phone: string;
   alternatePhone: string;
+  email: string;
   identityType: string;
   identityValue: string;
-  role: string;
+  roles: string[];
   saving: SavingPlan;
 };
 
 const schema = z
-  .object({ ...profileShape, saving: savingPlanSchema("edit") })
+  .object({
+    ...personProfileShape,
+    roles: z.array(z.enum(officerRoleCodes)).max(officerRoleCodes.length)
+      .refine(
+        (roles) => new Set(roles).size === roles.length,
+        translateKey(en.equb.setup.officerRolesMustBeUnique),
+      ),
+    saving: savingPlanSchema("edit"),
+  })
   .superRefine(checkIdentity);
 
 // PhoneNumberInput works in the nine local digits.
 const localDigits = (phone?: string) =>
   (phone ?? "").replace(/\D/g, "").replace(/^251/, "").replace(/^0/, "");
+
+function memberOfficerRoles(member: EqubParticipation) {
+  const roles = member.roles?.length
+    ? member.roles
+    : member.role && member.role !== "Member"
+      ? member.role.split(",").map((role) => role.trim())
+      : [];
+  return roles.map((role) => role.toUpperCase()).filter(isOfficerRole);
+}
 
 export function EditMemberForm({
   scope,
@@ -80,13 +99,14 @@ export function EditMemberForm({
   const [identityUploading, setIdentityUploading] = useState(false);
   const mine = useMemo(() => ownPositions(member), [member]);
   const participationId = member.cycleParticipationId;
+  const memberRoles = memberOfficerRoles(member);
 
   const fields: FieldConfig<EditValues>[] = [
     ...personFields<EditValues>(scope.tenantId, setIdentityUploading),
-    roleField<EditValues>({
+    officerRolesField<EditValues>({
       officerRoles,
-      currentRole: member.role ?? "Member",
       disabled: member.roleEditable === false,
+      hideChairperson: !memberRoles.includes("CHAIRPERSON"),
     }),
     {
       name: "saving",
@@ -110,10 +130,14 @@ export function EditMemberForm({
         alternatePhone: values.alternatePhone
           ? toE164(values.alternatePhone)
           : "",
-        role: values.role,
+        email: values.email.trim(),
+        roles: values.roles,
         identityType: values.identityType,
         identityValue: values.identityValue.trim(),
       };
+      const currentRoles = memberOfficerRoles(member);
+      const rolesChanged =
+        [...profile.roles].sort().join(",") !== [...currentRoles].sort().join(",");
       const profileChanged =
         profile.name !== (member.personName ?? "") ||
         profile.phone !==
@@ -122,7 +146,8 @@ export function EditMemberForm({
           (member.alternatePhone
             ? toE164(localDigits(member.alternatePhone))
             : "") ||
-        profile.role !== (member.role ?? "Member") ||
+        profile.email !== (member.email ?? "") ||
+        rolesChanged ||
         profile.identityType !== (member.identityType ?? "") ||
         profile.identityValue !== (member.identityValue ?? "");
       if (profileChanged) {
@@ -176,9 +201,10 @@ export function EditMemberForm({
         name: member.personName ?? "",
         phone: localDigits(member.phone),
         alternatePhone: localDigits(member.alternatePhone),
+        email: member.email ?? "",
         identityType: member.identityType ?? "",
         identityValue: member.identityValue ?? "",
-        role: member.role ?? "Member",
+        roles: memberRoles,
         saving: savingPlanOf(member),
       }}
       schema={schema}
