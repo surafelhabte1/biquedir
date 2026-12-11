@@ -14,8 +14,8 @@ type CycleInstallment = { installmentId: string; subscriptionId: string; install
 type Cycle = { equbCycleId: string; name: string; lifecycleStatus: string; equbWorkspaceId: string; workspaceName: string; startsOn: string | null; endsOn: string | null; finishedRounds: number; collectionRoundsTotal: number; currentCollectionRound: number | null; createdAt: string; contributionAmount: string | null; maximumPositions: number | null; activePositions: number; participantCount: number; chairpersonName: string | null; chairpersonPhone: string | null; subscriptionId?: string | null; subscriptionPlanName?: string | null; subscriptionTierName?: string | null; billingInterval?: string | null; billingMode?: "PER_CYCLE" | "PER_ROUND" | null; priceEtb?: string | null; installments?: CycleInstallment[] };
 type CycleRequest = { id: string; tenantId: string; tenantName: string; workspaceId: string; workspaceName: string; status: "PENDING" | "APPROVED" | "REJECTED"; requestedAt: string; reviewedAt?: string; reviewNote?: string; predecessorCycleId?: string; createdCycleId?: string };
 type Tenant = { tenantId: string; name: string; tenantCode: string; canCreate: boolean };
-type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; administratorPhone?: string; registrationRequest?: boolean; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; basePriceEtb?: string; additionalMemberCapacity?: number; renewalPriceEtb?: string | null; startedAt?: string; expiresAt?: string | null } };
-type RegistrationRequest = { id: string; name: string; description?: string; administratorPhone: string; status: "PENDING"; submittedAt: string };
+type Workspace = { id: string; tenantId: string; tenantName: string; organizationCode?: string; name: string; status: string; createdAt: string; description?: string; chairpersonPhone?: string; registrationRequest?: boolean; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; basePriceEtb?: string; additionalMemberCapacity?: number; renewalPriceEtb?: string | null; startedAt?: string; expiresAt?: string | null } };
+type RegistrationRequest = { id: string; name: string; description?: string; chairpersonPhone: string; status: "PENDING"; submittedAt: string };
 type SubscriptionPlan = { planId: string; productCode: Product; tierName: string | null; name: string; billingInterval: "MONTHLY" | "YEARLY" | "PER_CYCLE"; priceEtb: string; status: "ACTIVE" | "ARCHIVED" };
 type Directory = { tenants: Tenant[]; workspaces: Workspace[]; registrationRequests: RegistrationRequest[] };
 type InstallmentReviewFocus = { tenantId: string; workspaceId: string; cycleId: string; installmentId: string };
@@ -43,7 +43,7 @@ async function readError(response: Response) {
 export function PlatformWorkspaceManager({ product }: { product: Product }) {
   const t = useT();
   const formatDate = (value: string) => formatEthiopian(value, t.locale);
-  const contactRole = "Secretary";
+  const contactRole = "Chairperson";
   const [directory, setDirectory] = useState<Directory>({ tenants: [], workspaces: [], registrationRequests: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -440,9 +440,9 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         body: JSON.stringify(setup),
       });
       if (!response.ok) throw new Error(await readError(response));
-      const created = await response.json() as { administratorPhone?: string; name?: string };
+      const created = await response.json() as { chairpersonPhone?: string; name?: string };
       setDialogOpen(false);
-      setSuccess(`${created.name ?? product} created. The ${contactRole.toLowerCase()} can open Sign in â†’ Set up your password with OTP and use ${created.administratorPhone ?? "their registered phone number"}.`);
+      setSuccess(`${created.name ?? product} created. The ${contactRole.toLowerCase()} can open Sign in â†’ Set up your password with OTP and use ${created.chairpersonPhone ?? "their registered phone number"}.`);
       setPage(1);
       await load();
     } catch (cause) {
@@ -542,13 +542,13 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
     ...directory.registrationRequests.map((request) => ({
       id: request.id, tenantId: "", tenantName: "", name: request.name, status: request.status,
       createdAt: request.submittedAt, description: request.description,
-      administratorPhone: request.administratorPhone,
+      chairpersonPhone: request.chairpersonPhone,
       registrationRequest: true,
     })),
   ];
   const matchingWorkspaces = tableRows.filter((workspace) => {
     const query = search.trim().toLocaleLowerCase();
-    const matchesSearch = !query || workspace.name.toLocaleLowerCase().includes(query) || workspace.administratorPhone?.includes(query);
+    const matchesSearch = !query || workspace.name.toLocaleLowerCase().includes(query) || workspace.chairpersonPhone?.includes(query);
     return matchesSearch && (statusFilter === "ALL" || workspace.status === statusFilter) && (tenantFilter === "ALL" || workspace.tenantId === tenantFilter);
   }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const pageCount = Math.max(1, Math.ceil(matchingWorkspaces.length / pageSize));
@@ -631,7 +631,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                     }}
                   >
                     <td><strong>{workspace.name}</strong></td>
-                    <td>{workspace.administratorPhone ?? t("Not provided")}</td>
+                    <td>{workspace.chairpersonPhone ?? t("Not provided")}</td>
                     <td>{workspace.organizationCode ?? (workspace.registrationRequest ? t("Awaiting approval") : "-")}</td>
                     <td><StatusBadge status={workspace.status} /></td>
                     <td>{formatDate(workspace.createdAt)}</td>
@@ -659,7 +659,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
                 {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
               </Select>
             </Field>
-            {plansError ? <p className="ui-form-error" role="alert">{t("Plans could not be loaded.")} {t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active {product} plans are available. Create or activate a plan before creating this organization.", { product })}</p> : <p className="ui-muted">{product === "EQUB" ? t("The per-cycle plan will be assigned to Cycle 1. Each later cycle can receive its own plan.") : t("The selected monthly or yearly plan will be assigned to this EDIR workspace.")}</p>}
+            {plansError ? <p className="ui-form-error" role="alert">{t("Plans could not be loaded.")} {t(plansError)}</p> : plansLoading ? <LoadingState label={t("Loading active plans...")} /> : plans.length === 0 ? <p className="ui-muted">{t("No active {product} plans are available. Create or activate a plan before creating this organization.", { product })}</p> : <p className="ui-muted">{product === "EQUB" ? t("The per-cycle plan will be assigned to Cycle 1. Each later cycle can receive its own plan.") : t("The selected monthly or yearly plan will be assigned to this EDIR workspace.")}</p>}
             <div className="ui-dialog-footer"><Button type="submit" disabled={busy || plansLoading || plans.length === 0 || !createPlanId}>{busy ? t("Creating...") : t("Create {product}", { product })}</Button></div>
           </fieldset>
         </form>
@@ -677,7 +677,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
         <dl className="ui-config-grid platform-workspace-details">
           <div><dt>{t("{product} name", { product })}</dt><dd>{selectedWorkspace.name}</dd></div>
           <div><dt>{t("Code")}</dt><dd>{selectedWorkspace.organizationCode ?? (selectedWorkspace.registrationRequest ? t("Assigned on approval") : "-")}</dd></div>
-          <div><dt>{t("{role} phone", { role: t(contactRole) })}</dt><dd>{selectedWorkspace.administratorPhone ?? t("Not provided")}</dd></div>
+          <div><dt>{t("{role} phone", { role: t(contactRole) })}</dt><dd>{selectedWorkspace.chairpersonPhone ?? t("Not provided")}</dd></div>
           <div><dt>{t("Status")}</dt><dd><StatusBadge status={selectedWorkspace.status} />{selectedWorkspace.suspensionReason === "SUBSCRIPTION_LAPSED" && <small> {t("Subscription not renewed · renewing reactivates it")}</small>}</dd></div>
           <div><dt>{selectedWorkspace.registrationRequest ? t("Submitted") : t("Created")}</dt><dd>{formatDate(selectedWorkspace.createdAt)}</dd></div>
           <div className="platform-workspace-detail-description"><dt>{t("Description")}</dt><dd>{selectedWorkspace.description || t("No description provided.")}</dd></div>
@@ -717,7 +717,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
               {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
             </Select>
           </Field>
-          {plansError ? <p className="ui-form-error" role="alert">{t("Plans could not be loaded.")} {t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active EDIR plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active monthly or yearly EDIR plans are available.")}</p> : null}
+          {plansError ? <p className="ui-form-error" role="alert">{t("Plans could not be loaded.")} {t(plansError)}</p> : plansLoading ? <LoadingState label={t("Loading active EDIR plans...")} /> : plans.length === 0 ? <p className="ui-muted">{t("No active monthly or yearly EDIR plans are available.")}</p> : null}
           <div className="ui-dialog-footer">{selectedWorkspace.subscriptionPlan && <Button type="button" variant="secondary" disabled={busy} onClick={() => setRenewTarget(selectedWorkspace)}>{t("Renew current plan")}</Button>}<Button type="button" disabled={busy || plansLoading || plans.length === 0 || !workspacePlanId || workspacePlanId === selectedWorkspace.subscriptionPlan?.planId} onClick={() => void assignWorkspacePlan(selectedWorkspace)}>{busy ? t("Saving...") : selectedWorkspace.subscriptionPlan ? t("Change plan") : t("Assign plan")}</Button></div>
         </section>}
         {selectedWorkspace.registrationRequest && <section className="platform-registration-plan-assignment">
@@ -728,7 +728,7 @@ export function PlatformWorkspaceManager({ product }: { product: Product }) {
               {plans.map((plan) => <option key={plan.planId} value={plan.planId}>{plan.tierName ?? plan.name} · {plan.billingInterval === "PER_CYCLE" ? t("Per cycle") : t(plan.billingInterval.toLowerCase())} · ETB {Number(plan.priceEtb).toLocaleString()}</option>)}
             </Select>
           </Field>
-          {plansError ? <p className="ui-form-error" role="alert">{t(plansError)}</p> : plansLoading ? <p className="ui-muted">{t("Loading active plans...")}</p> : plans.length === 0 ? <p className="ui-muted">{t("No active {product} plans are available. Create or activate a plan before approving this request.", { product })}</p> : <p className="ui-muted">{product === "EQUB" ? t("This plan will be assigned to Cycle 1. Assign another per-cycle plan when approving each later cycle.") : t("This plan will be assigned to the EDIR workspace.")}</p>}
+          {plansError ? <p className="ui-form-error" role="alert">{t(plansError)}</p> : plansLoading ? <LoadingState label={t("Loading active plans...")} /> : plans.length === 0 ? <p className="ui-muted">{t("No active {product} plans are available. Create or activate a plan before approving this request.", { product })}</p> : <p className="ui-muted">{product === "EQUB" ? t("This plan will be assigned to Cycle 1. Assign another per-cycle plan when approving each later cycle.") : t("This plan will be assigned to the EDIR workspace.")}</p>}
         </section>}
         {product === "EQUB" && !selectedWorkspace.registrationRequest && <section className="platform-equb-details" aria-label={t("EQUB management")}>
           <h3>{t("EQUB periods")}</h3>

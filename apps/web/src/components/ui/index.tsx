@@ -14,6 +14,7 @@ export { SearchField } from "./search-field";
 export { DataTable } from "./table";
 export { Tabs } from "./tabs";
 export { LoadingState } from "./loading-state";
+export { Skeleton, TableSkeleton, ContentSkeleton, ShellSkeleton, type ContentSkeletonVariant } from "./skeleton";
 export { cn } from "./utils";
 
 export { DirectoryFilterOptions, DirectorySearchBar, DirectoryTable, DirectoryToolbar } from "./directory";

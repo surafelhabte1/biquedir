@@ -41,8 +41,22 @@ function workspaceContact(product: Product, value: unknown) {
   if (!parsed.success) return {};
   return {
     description: parsed.data.description,
-    administratorPhone: parsed.data.administrator?.phone,
   };
+}
+
+async function activeChairpersonPhone(tx: Prisma.TransactionClient, tenantId: string) {
+  const rows = await tx.$queryRaw<{ phone: string | null }[]>`
+    SELECT account.phone
+    FROM platform.role_assignment assignment
+    JOIN platform.role role_ref ON role_ref.role_id = assignment.role_id AND role_ref.status = 'ACTIVE'
+    JOIN platform.user_account account ON account.user_id = assignment.user_id AND account.account_status = 'ACTIVE'
+    WHERE assignment.tenant_id = ${tenantId}::uuid
+      AND role_ref.role_code = 'CHAIRPERSON'
+      AND assignment.effective_from <= NOW()
+      AND (assignment.effective_to IS NULL OR assignment.effective_to > NOW())
+    ORDER BY assignment.effective_from DESC
+    LIMIT 1`;
+  return rows[0]?.phone ?? undefined;
 }
 
 @Controller("api/platform/workspaces")
@@ -119,6 +133,7 @@ export class PlatformWorkspaceManagementController {
       status: row.status,
       createdAt: row.createdAt.toISOString(),
       ...workspaceContact(product, profile),
+      chairpersonPhone: await activeChairpersonPhone(tx, tenantId),
     };
   }
 
@@ -132,13 +147,13 @@ export class PlatformWorkspaceManagementController {
       orderBy: { name: "asc" },
     });
     const tenants: { tenantId: string; name: string; tenantCode: string; canCreate: boolean; capacity: number | null; workspaceCount: number }[] = [];
-    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; administratorPhone?: string; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; basePriceEtb: string; additionalMemberCapacity: number; renewalPriceEtb: string | null; startedAt: string; expiresAt: string | null } }[] = [];
+    const workspaces: { id: string; tenantId: string; tenantName: string; tenantCode: string; name: string; organizationCode?: string; status: string; createdAt: string; description?: string; chairpersonPhone?: string; suspensionReason?: "SUBSCRIPTION_LAPSED"; subscriptionPlan?: { planId: string; name: string; tierName: string | null; billingInterval: string; priceEtb: string; basePriceEtb: string; additionalMemberCapacity: number; renewalPriceEtb: string | null; startedAt: string; expiresAt: string | null } }[] = [];
 
     for (const tenant of tenantRows) {
       if (tenant.tenantType !== product || tenant.lifecycleStatus === "DECOMMISSIONED") continue;
       const result = await withTenantTransaction(tenant.tenantId, async (tx) => {
         if (product === "EDIR") {
-          const [rows, assignments, memberAddons, addonPricing] = await Promise.all([
+          const [rows, assignments, memberAddons, addonPricing, chairpersonPhone] = await Promise.all([
             tx.edirWorkspace.findMany({
               where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
               select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
@@ -157,6 +172,7 @@ export class PlatformWorkspaceManagementController {
               where: { settingId: 1 },
               select: { edirAdditionalMemberMonthlyEtb: true, edirAdditionalMemberYearlyEtb: true },
             }),
+            activeChairpersonPhone(tx, tenant.tenantId),
           ]);
           const planByWorkspace = new Map(assignments.map((item) => {
             const snapshot = item.planSnapshot && typeof item.planSnapshot === "object" && !Array.isArray(item.planSnapshot)
@@ -175,20 +191,23 @@ export class PlatformWorkspaceManagementController {
             canCreate: tenant.lifecycleStatus === "ACTIVE",
             capacity: tenant.edirWorkspaceCapacity,
             workspaceCount: rows.length,
-            rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, ...(isSubscriptionLapseSuspension(row) ? { suspensionReason: "SUBSCRIPTION_LAPSED" as const } : {}), createdAt: row.createdAt.toISOString(), ...workspaceContact("EDIR", row.profileJson), subscriptionPlan: planByWorkspace.get(row.edirWorkspaceId) })),
+            rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, ...(isSubscriptionLapseSuspension(row) ? { suspensionReason: "SUBSCRIPTION_LAPSED" as const } : {}), createdAt: row.createdAt.toISOString(), ...workspaceContact("EDIR", row.profileJson), chairpersonPhone, subscriptionPlan: planByWorkspace.get(row.edirWorkspaceId) })),
           };
         }
-        const rows = await tx.equbWorkspace.findMany({
-          where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
-          select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
-          orderBy: { createdAt: "desc" },
-        });
+        const [rows, chairpersonPhone] = await Promise.all([
+          tx.equbWorkspace.findMany({
+            where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
+            select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
+            orderBy: { createdAt: "desc" },
+          }),
+          activeChairpersonPhone(tx, tenant.tenantId),
+        ]);
         return {
           entitled: tenant.lifecycleStatus === "ACTIVE",
           canCreate: tenant.lifecycleStatus === "ACTIVE",
           capacity: null,
           workspaceCount: rows.length,
-          rows: rows.map((row) => ({ id: row.equbWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, createdAt: row.createdAt.toISOString(), ...workspaceContact("EQUB", row.profileJson) })),
+          rows: rows.map((row) => ({ id: row.equbWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, createdAt: row.createdAt.toISOString(), ...workspaceContact("EQUB", row.profileJson), chairpersonPhone })),
         };
       });
       if (result.entitled) tenants.push({ tenantId: tenant.tenantId, name: tenant.name, tenantCode: tenant.tenantCode, canCreate: result.canCreate, capacity: result.capacity, workspaceCount: result.workspaceCount });
@@ -212,7 +231,7 @@ export class PlatformWorkspaceManagementController {
         id: request.registrationRequestId,
         name: request.workspaceName,
         description: request.description ?? undefined,
-        administratorPhone: request.administratorPhone,
+        chairpersonPhone: request.administratorPhone,
         status: "PENDING",
         submittedAt: request.submittedAt.toISOString(),
       })),
@@ -390,7 +409,7 @@ export class PlatformWorkspaceManagementController {
         },
       };
     });
-    await notifyPlatformAdmins({ eventType: "PLATFORM_PLAN_ASSIGNED", product: "EDIR", tenantId, workspaceId, exceptUserId: actorUserId, payload: { organizationName: await this.organizationName("EDIR", tenantId, workspaceId), planName: result.subscriptionPlan.name, expiresAt: result.subscriptionPlan.expiresAt, renewed: true } });
+    await notifyPlatformAdmins({ eventType: "PLATFORM_SUBSCRIPTION_RENEWED", product: "EDIR", tenantId, workspaceId, exceptUserId: actorUserId, payload: { organizationName: await this.organizationName("EDIR", tenantId, workspaceId), planName: result.subscriptionPlan.name, expiresAt: result.subscriptionPlan.expiresAt, renewed: true } });
     return result;
   }
 
@@ -599,7 +618,7 @@ export class PlatformWorkspaceManagementController {
 
     const profileDetails = profile as { description?: string; administrator?: { name?: string; phone?: string } };
     const administratorPhone = profileDetails.administrator?.phone;
-    if (!administratorPhone) throw new BadRequestException("Enter the secretary's phone number.");
+    if (!administratorPhone) throw new BadRequestException("Enter the chairperson's phone number.");
     return withPlatformUserTransaction(actorUserId, async (tx) => {
       // Use the same approval provisioning path as a submitted registration.
       // This links the secretary's account, grants tenant access, assigns the

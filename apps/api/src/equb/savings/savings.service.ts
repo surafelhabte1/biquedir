@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { addisCalendarDate } from "../../bootstrap/time.js";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 import { createInAppNotifications, equbParticipantUserIds } from "../../platform/notifications/in-app.js";
+import { notifyPlatformAdmins } from "../../platform/notifications/platform-notifications.js";
 import { assertEqubCycleMembership } from "../workspace/cycle-access.js";
 import {
   BadRequestException,
@@ -584,7 +585,7 @@ export class EqubSavingsService {
       await tx.$queryRaw`SELECT installment_id FROM platform.subscription_installment WHERE tenant_id=${tenant}::uuid AND subscription_id=${subscription.subscriptionId}::uuid AND installment_no=${installmentNo} FOR UPDATE`;
       const installment = await tx.platformSubscriptionInstallment.findFirst({
         where: { tenantId: tenant, subscriptionId: subscription.subscriptionId, installmentNo },
-        select: { installmentId: true, status: true },
+        select: { installmentId: true, amountEtb: true, status: true },
       });
       let scheduledNextIsDue = false;
       if (installmentNo > 1) {
@@ -622,6 +623,20 @@ export class EqubSavingsService {
         cycleName: cycle.name, installmentNo, paymentMethod, paymentReference: reference || null,
         evidenceFileId, paidAt: paidAt.toISOString(), notes: notes || null,
       });
+      await notifyPlatformAdmins({
+        eventType: "PLATFORM_EQUB_ROUND_PAYMENT_SUBMITTED",
+        product: "EQUB",
+        tenantId: tenant,
+        workspaceId,
+        payload: {
+          cycleId,
+          cycleName: cycle.name,
+          installmentId: installment.installmentId,
+          installmentNo,
+          amountEtb: installment.amountEtb.toFixed(2),
+          paymentReference: reference || null,
+        },
+      }, tx);
       return { installmentId: installment.installmentId, status: "SUBMITTED" };
     });
   }

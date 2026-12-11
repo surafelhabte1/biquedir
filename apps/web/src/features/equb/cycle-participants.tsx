@@ -567,6 +567,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               tenantId={tenantId}
               label={t("ID photo")}
               hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+              preview
               value={idPhoto}
               onChange={fileId => setIdPhoto(fileId)}
               disabled={pending}
@@ -802,6 +803,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             tenantId={tenantId}
             label={t("ID photo")}
             hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+            preview
             value={idPhoto}
             onChange={fileId => setIdPhoto(fileId)}
             disabled={pending}

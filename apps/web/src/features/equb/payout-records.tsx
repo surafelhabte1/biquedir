@@ -530,7 +530,7 @@ function PayoutDetailDialog({ base, path, tenantId, workspaceId, cycleId, payout
           <Field id="payout-reference" label={t("Transaction ID")}>
             <Input name="reference" maxLength={200} placeholder="e.g. TXN-123456" disabled={pending} />
           </Field>
-          <EvidenceUpload id="payout-evidence" tenantId={tenantId} hint={evidenceHint(method)} value={evidenceFileId} disabled={pending} onChange={setEvidenceFileId} />
+          <EvidenceUpload id="payout-evidence" tenantId={tenantId} hint={evidenceHint(method)} value={evidenceFileId} disabled={pending} preview onChange={setEvidenceFileId} />
         </>}
         <div className="ui-dialog-footer">
           <Button variant="secondary" type="button" disabled={pending} onClick={() => { setAction("none"); setError(""); }}>{t("Back")}</Button>

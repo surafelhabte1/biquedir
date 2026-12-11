@@ -27,11 +27,14 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
   return <svg className="navigation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 
-export function PrimaryNavigation({ context, brandName, items, desktopCollapsed, mobileOpen, onDesktopToggle, onMobileClose }: { context: string; brandName: string; items: NavigationItem[]; desktopCollapsed: boolean; mobileOpen: boolean; onDesktopToggle: () => void; onMobileClose: () => void }) {
+export function PrimaryNavigation({ context, brandName, items, desktopCollapsed, mobileOpen, onDesktopToggle, onMobileClose, pendingHref = null }: { pendingHref?: string | null; context: string; brandName: string; items: NavigationItem[]; desktopCollapsed: boolean; mobileOpen: boolean; onDesktopToggle: () => void; onMobileClose: () => void }) {
   const t = useT();
-  const pathname = usePathname();
-  const search = useSearchParams();
-  const currentCycle = search.get("cycle");
+  const currentPathname = usePathname();
+  const currentSearch = useSearchParams();
+  // While another page loads, the clicked item is already the highlighted one.
+  const [pendingPath, pendingQuery] = pendingHref ? pendingHref.split("?") : [];
+  const pathname = pendingHref ? pendingPath! : currentPathname;
+  const currentCycle = pendingHref ? new URLSearchParams(pendingQuery ?? "").get("cycle") : currentSearch.get("cycle");
 
   // Match on path plus the cycle query, so "All cycles" and the per-cycle items don't both light up.
   function isActive(href: string) {

@@ -433,7 +433,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
             <Field id="subscription-payment-reference" label={t("Transaction ID")}>
               <Input name="paymentReference" maxLength={200} disabled={installmentSubmitting} />
             </Field>
-            <EvidenceUpload id="subscription-payment-evidence" tenantId={tenantId} hint={evidenceHint(installmentMethod)} value={installmentEvidence} disabled={installmentSubmitting} onChange={setInstallmentEvidence} />
+            <EvidenceUpload id="subscription-payment-evidence" tenantId={tenantId} hint={evidenceHint(installmentMethod)} value={installmentEvidence} disabled={installmentSubmitting} preview onChange={setInstallmentEvidence} />
           </div>
         </>}
         <Field id="subscription-payment-note" label={t("Note")}>
@@ -938,7 +938,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
           </Field>
           <EvidenceUpload
             id="round-evidence" tenantId={tenantId} hint={evidenceHint(method)}
-            value={evidenceFileId} disabled={pending} onChange={setEvidenceFileId}
+            value={evidenceFileId} disabled={pending} preview onChange={setEvidenceFileId}
           />
         </>}
 
