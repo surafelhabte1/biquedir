@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scale } from "react-native-size-matters";
 import {
   formatMoney,
+  InfoRow,
   LoadingWorkspace,
   WorkspaceMessage,
 } from "../workspace-shared";
@@ -38,8 +39,12 @@ import { PayoutSignatures } from "./payout-signatures";
 import { PayoutSummary } from "./payout-summary";
 import { PayoutDisbursementForm } from "./payout-disbursement-form";
 import { PayoutSellTurnForm } from "./payout-sell-turn-form";
+import { EvidencePreview } from "@/src/components/edir/contributions/evidence-preview";
+import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { payoutMethodLabel } from "./payout-card";
 import { useState } from "react";
+import { Copy } from "lucide-react-native";
+import * as Clipboard from "expo-clipboard";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
@@ -55,6 +60,25 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime())
     ? value
     : new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(date);
+}
+
+async function copyPaymentReference(reference: string) {
+  try {
+    await Clipboard.setStringAsync(reference);
+    Toast.show({
+      type: "success",
+      text1: translateKey(en.common.copiedToClipboard),
+    });
+  } catch (error) {
+    Toast.show({
+      type: "error",
+      text1: translateKey(en.common.couldNotCopyToClipboard),
+      text2: getErrorMessage(
+        error,
+        translateKey(en.common.somethingWentWrong),
+      ),
+    });
+  }
 }
 
 export function PayoutDetailScreen({
@@ -324,6 +348,74 @@ export function PayoutDetailScreen({
     paid === 0 &&
     !hasSigned &&
     !keepTurn;
+  const paymentDetails = detail.disbursements.length ? (
+    <View
+      style={[
+        styles.section,
+        { backgroundColor: colors.surface, borderColor: colors.outline },
+      ]}
+    >
+      <Text
+        disableTranslation
+        style={[styles.sectionTitle, { color: colors.onSurface }]}
+      >
+        {i18n.t(translateKey(en.equb.payouts.paymentsToTheWinner))}
+      </Text>
+      {detail.disbursements.map((disbursement) => (
+        <View
+          key={disbursement.fulfillmentId}
+          style={[styles.payment, { borderBottomColor: colors.outlineVariant }]}
+        >
+          <InfoRow
+            label={i18n.t(translateKey(en.common.amount))}
+            value={formatMoney(disbursement.amount, detail.currency)}
+          />
+          <InfoRow
+            label={i18n.t(translateKey(en.edir.contributions.datePaid))}
+            value={formatDate(disbursement.paidAt)}
+          />
+          <InfoRow
+            label={i18n.t(translateKey(en.edir.contributions.paymentMethod))}
+            value={i18n.t(translateKey(payoutMethodLabel(disbursement.paymentMethod)))}
+          />
+          {disbursement.reference ? (
+            <InfoRow
+              label={i18n.t(translateKey(en.common.reference))}
+              value={disbursement.reference}
+              rightAccessory={
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={translateKey(
+                    en.common.copyTransactionReference,
+                  )}
+                  onPress={() =>
+                    void copyPaymentReference(disbursement.reference ?? "")
+                  }
+                  style={styles.copyReferenceButton}
+                >
+                  <Copy size={16} color={colors.primary} />
+                </TouchableOpacity>
+              }
+            />
+          ) : null}
+          {disbursement.recordedBy ? (
+            <InfoRow
+              label={i18n.t(translateKey(en.equb.collection.recordedBy))}
+              value={disbursement.recordedBy}
+            />
+          ) : null}
+          {disbursement.evidence ? (
+            <View style={styles.paymentEvidence}>
+              <EvidencePreview
+                tenantId={scope.tenantId}
+                fileId={disbursement.evidence}
+              />
+            </View>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  ) : null;
 
   return (
     <KeyboardAvoidingView
@@ -412,74 +504,7 @@ export function PayoutDetailScreen({
           </View>
         ) : null}
 
-        {detail.disbursements.length ? (
-          <View
-            style={[
-              styles.section,
-              { backgroundColor: colors.surface, borderColor: colors.outline },
-            ]}
-          >
-            <Text
-              disableTranslation
-              style={[styles.sectionTitle, { color: colors.onSurface }]}
-            >
-              {translateKey(en.equb.payouts.paymentsToTheWinner)}
-            </Text>
-            {detail.disbursements.map((disbursement) => (
-              <View
-                key={disbursement.fulfillmentId}
-                style={[
-                  styles.payment,
-                  { borderTopColor: colors.outlineVariant },
-                ]}
-              >
-                <View style={styles.paymentTop}>
-                  <Text
-                    disableTranslation
-                    style={{
-                      color: colors.onSurface,
-                      fontFamily: "PlusJakartaSansSemiBold",
-                      fontSize: scale(11),
-                    }}
-                  >
-                    {formatMoney(disbursement.amount, detail.currency)}
-                  </Text>
-                  <Text
-                    disableTranslation
-                    style={{
-                      color: colors.onSurfaceVariant,
-                      fontSize: scale(10),
-                    }}
-                  >
-                    {formatDate(disbursement.paidAt)}
-                  </Text>
-                </View>
-                <Text
-                  disableTranslation
-                  style={{
-                    color: colors.onSurfaceVariant,
-                    fontSize: scale(10),
-                  }}
-                >
-                  {payoutMethodLabel(disbursement.paymentMethod)}
-                  {disbursement.reference ? ` · ${disbursement.reference}` : ""}
-                </Text>
-                {disbursement.recordedBy ? (
-                  <Text
-                    disableTranslation
-                    style={{
-                      color: colors.onSurfaceVariant,
-                      fontSize: scale(10),
-                    }}
-                  >
-                    {translateKey(en.equb.collection.recordedBy)}{" "}
-                    {disbursement.recordedBy}
-                  </Text>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        ) : null}
+        {!detail.finished ? paymentDetails : null}
 
         {showSignatureSection && !detail.finished && canManage ? (
           <View style={styles.buttonRow}>
@@ -530,6 +555,7 @@ export function PayoutDetailScreen({
             {translateKey(en.equb.payouts.payoutFinished)}
           </Text>
         ) : null}
+        {detail.finished ? paymentDetails : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -561,13 +587,12 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   payment: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 10,
-    gap: 3,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 10,
+    gap: 2,
   },
-  paymentTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
+  paymentEvidence: { paddingTop: 6 },
+  copyReferenceButton: {
+    padding: 6,
   },
 });
