@@ -298,6 +298,17 @@ export class EqubWorkspaceController {
   ) {
     return this.service.updateParticipantProfile(fromNodeHeaders(r.headers), t, w, c, p, b);
   }
+  @Post(":workspaceId/cycles/:cycleId/ownership/transfer")
+  @Header("Cache-Control", "no-store")
+  transferOwnership(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Body() b: unknown,
+  ) {
+    return this.service.transferOwnership(fromNodeHeaders(r.headers), t, w, c, b);
+  }
   @Delete(":workspaceId/cycles/:cycleId/participants/:participationId")
   @Header("Cache-Control", "no-store")
   deactivateParticipant(
