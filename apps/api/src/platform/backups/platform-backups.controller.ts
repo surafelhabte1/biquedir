@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Controller, Get, Header, Post, Req, Body, Param, Query } from "@nestjs/common";
+import { BadRequestException, ConflictException, Controller, Get, Header, Logger, NotFoundException, Post, Req, Body, Param, Query, ServiceUnavailableException } from "@nestjs/common";
 import { Prisma, withPlatformUserDiscoveryTransaction, withPlatformUserTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -17,25 +17,30 @@ function backupShape(row: BackupHistoryRow) {
   return {
     id: row.backup_id, label: row.backup_label ?? "Backup in progress", type: row.backup_type,
     status: row.status, triggerType: row.trigger_type, sizeBytes: row.backup_size?.toString() ?? null,
-    databaseSizeBytes: row.database_size?.toString() ?? null, startedAt: row.started_at.toISOString(),
+    clusterSizeBytes: row.database_size?.toString() ?? null, startedAt: row.started_at.toISOString(),
     completedAt: row.completed_at?.toISOString() ?? null, durationMs: row.duration_ms,
     createdBy: row.created_by, note: row.note, error: row.error_message,
   };
 }
 
 function restoreShape(row: RestoreRow) {
+  const diffReport = row.diff_report && typeof row.diff_report === "object" && !Array.isArray(row.diff_report)
+    ? Object.fromEntries(Object.entries(row.diff_report as Record<string, unknown>).filter(([key]) => key !== "_tables"))
+    : row.diff_report;
   return {
     restoreId: row.restore_id, targetTimestamp: row.target_timestamp.toISOString(), status: row.status,
     requestedBy: row.requested_by, approvedBy: row.approved_by, reason: row.reason,
     rejectedReason: row.rejected_reason, startedAt: row.started_at.toISOString(),
     approvedAt: row.approved_at?.toISOString() ?? null, completedAt: row.completed_at?.toISOString() ?? null,
-    diffReport: row.diff_report, error: row.error_message,
+    diffReport, error: row.error_message,
   };
 }
 
 @Controller("api/platform/backups")
 export class PlatformBackupsController {
+  private readonly logger = new Logger(PlatformBackupsController.name);
   private readonly pg = new PgBackRestAdapter();
+  private readonly stagingJobs = new Map<string, { controller: AbortController; done: Promise<void> }>();
 
   @Get()
   @Header("Cache-Control", "no-store")
@@ -89,7 +94,7 @@ export class PlatformBackupsController {
       const result = await this.pg.createBackup(type);
       const completedAt = new Date();
       await withPlatformUserTransaction(actor, async (tx) => {
-        await tx.$executeRaw`UPDATE app.platform_backup_history SET status='COMPLETED', backup_type=${result.type}, backup_label=${result.label}, backup_size=${result.sizeBytes === null ? null : BigInt(result.sizeBytes)}, database_size=${result.databaseSizeBytes === null ? null : BigInt(result.databaseSizeBytes)}, completed_at=${completedAt}, duration_ms=${completedAt.getTime() - startedAt.getTime()} WHERE backup_id=${id}::uuid`;
+        await tx.$executeRaw`UPDATE app.platform_backup_history SET status='COMPLETED', backup_type=${result.type}, backup_label=${result.label}, backup_size=${result.sizeBytes === null ? null : BigInt(result.sizeBytes)}, database_size=${result.clusterSizeBytes === null ? null : BigInt(result.clusterSizeBytes)}, completed_at=${completedAt}, duration_ms=${completedAt.getTime() - startedAt.getTime()} WHERE backup_id=${id}::uuid`;
         await this.audit(tx, actor, "PLATFORM_BACKUP_COMPLETED", id, { backupType: result.type, backupLabel: result.label, note });
       });
       return { status: "COMPLETED", backup: result };
@@ -125,6 +130,23 @@ export class PlatformBackupsController {
     return this.pg.recoveryPlan(target);
   }
 
+  @Get("recovery/:restoreId")
+  @Header("Cache-Control", "no-store")
+  async recoveryDetails(@Req() request: Request, @Param("restoreId") restoreId: string) {
+    const actor = await requirePlatformAdmin(request.headers);
+    if (!UUID.test(restoreId)) throw new BadRequestException("A valid recovery ID is required.");
+    const rows = await withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<RestoreRow[]>`SELECT * FROM app.platform_restore_history WHERE restore_id=${restoreId}::uuid`);
+    const row = rows[0];
+    if (!row) throw new NotFoundException("Recovery request was not found.");
+    const details = restoreShape(row);
+    return {
+      ...details,
+      canCancel: ["STAGING", "AWAITING_APPROVAL", "APPROVED"].includes(row.status),
+      canApprove: row.status === "AWAITING_APPROVAL",
+      canApply: row.status === "APPROVED",
+    };
+  }
+
   @Post("recovery/stage")
   async stage(@Req() request: Request, @Body() body: { targetTimestamp?: unknown; reason?: unknown }) {
     const actor = await requirePlatformAdmin(request.headers);
@@ -133,29 +155,67 @@ export class PlatformBackupsController {
     if (reason.length < 3 || reason.length > 500) throw new BadRequestException("Enter a recovery reason between 3 and 500 characters.");
     const plan = await this.pg.recoveryPlan(target);
     if (!plan.reachable) throw new BadRequestException(plan.reason ?? "The selected recovery time is unavailable.");
-    const active = await withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<Array<{ restore_id: string }>>`SELECT restore_id FROM app.platform_restore_history WHERE status IN ('STAGING','AWAITING_APPROVAL','APPROVED','APPLYING') LIMIT 1`);
-    if (active[0]) throw new ConflictException("Resolve the existing staged recovery before creating another.");
-
     await this.acquireOperationLock(actor);
     const restoreId = randomUUID();
     const startedAt = new Date();
+    try {
+      const active = await withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<Array<{ restore_id: string }>>`SELECT restore_id FROM app.platform_restore_history WHERE status IN ('STAGING','AWAITING_APPROVAL','APPROVED','APPLYING') LIMIT 1`);
+      if (active[0]) throw new ConflictException("Resolve the existing staged recovery before creating another.");
+      await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`INSERT INTO app.platform_restore_history (restore_id,target_timestamp,status,requested_by,reason,started_at) VALUES (${restoreId}::uuid,${target},'STAGING',${actor}::uuid,${reason},${startedAt})`);
+      const controller = new AbortController();
+      const done = this.completeStaging(actor, restoreId, target, reason, plan.baseBackup, controller.signal)
+        .finally(async () => {
+          this.stagingJobs.delete(restoreId);
+          await this.releaseOperationLock(actor).catch((error) => this.logger.error("Could not release recovery operation lock", error instanceof Error ? error.stack : String(error)));
+        });
+      this.stagingJobs.set(restoreId, { controller, done });
+      return { restoreId, status: "STAGING", targetTimestamp: target.toISOString(), reason };
+    } catch (error) {
+      await this.releaseOperationLock(actor).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  @Post("recovery/:restoreId/cancel")
+  async cancel(@Req() request: Request, @Param("restoreId") restoreId: string) {
+    const actor = await requirePlatformAdmin(request.headers);
+    if (!UUID.test(restoreId)) throw new BadRequestException("A valid recovery ID is required.");
+    const current = await withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<RestoreRow[]>`SELECT * FROM app.platform_restore_history WHERE restore_id=${restoreId}::uuid`);
+    const row = current[0];
+    if (!row) throw new NotFoundException("Recovery request was not found.");
+    if (!["STAGING", "AWAITING_APPROVAL", "APPROVED"].includes(row.status)) throw new ConflictException("This recovery can no longer be canceled.");
+
+    const job = this.stagingJobs.get(restoreId);
+    if (job) {
+      job.controller.abort();
+      await job.done;
+    }
+    await this.pg.discardRestore(restoreId, row.snapshot_path);
+    await withPlatformUserTransaction(actor, async (tx) => {
+      const deleted = await tx.$queryRaw<RestoreRow[]>`DELETE FROM app.platform_restore_history WHERE restore_id=${restoreId}::uuid AND status IN ('STAGING','AWAITING_APPROVAL','APPROVED') RETURNING *`;
+      if (!deleted[0]) throw new ConflictException("This recovery can no longer be canceled.");
+      await this.audit(tx, actor, "PLATFORM_RESTORE_CANCELED", restoreId, { targetTimestamp: row.target_timestamp.toISOString(), reason: row.reason });
+    });
+    return { restoreId, status: "CANCELED" };
+  }
+
+  private async completeStaging(actor: string, restoreId: string, target: Date, reason: string, baseBackup: string | null, signal: AbortSignal) {
     let snapshotPath: string | null = null;
     try {
-      await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`INSERT INTO app.platform_restore_history (restore_id,target_timestamp,status,requested_by,reason,started_at) VALUES (${restoreId}::uuid,${target},'STAGING',${actor}::uuid,${reason},${startedAt})`);
-      const staged = await this.pg.stageRestore(target, restoreId);
+      const staged = await this.pg.stageRestore(target, restoreId, signal);
       snapshotPath = staged.snapshotPath;
-      const diffReport = { baseBackup: plan.baseBackup, recoveryWindow: await this.pg.recoveryWindow(), targetTimestamp: target.toISOString(), tablesCompared: staged.tables.length, tablesWithRowCountDifferences: staged.changedTables, differences: staged.differences.slice(0, 250), _tables: staged.tables };
+      signal.throwIfAborted();
+      const diffReport = { baseBackup, recoveryWindow: await this.pg.recoveryWindow(), targetTimestamp: target.toISOString(), tablesCompared: staged.tables.length, tablesWithRowCountDifferences: staged.changedTables, differences: staged.differences.slice(0, 250), rowLevel: staged.rowLevel, _tables: staged.tables };
+      signal.throwIfAborted();
       await withPlatformUserTransaction(actor, async (tx) => {
-        await tx.$executeRaw`UPDATE app.platform_restore_history SET status='AWAITING_APPROVAL', snapshot_path=${staged.snapshotPath}, diff_report=${JSON.stringify(diffReport)}::jsonb WHERE restore_id=${restoreId}::uuid`;
-      await this.audit(tx, actor, "PLATFORM_RESTORE_STAGED", restoreId, { targetTimestamp: target.toISOString(), reason, tablesWithRowCountDifferences: staged.changedTables });
+        const updated = await tx.$executeRaw`UPDATE app.platform_restore_history SET status='AWAITING_APPROVAL', snapshot_path=${staged.snapshotPath}, diff_report=${JSON.stringify(diffReport)}::jsonb WHERE restore_id=${restoreId}::uuid AND status='STAGING'`;
+        if (updated !== 1) throw new ConflictException("This recovery was canceled before staging completed.");
+        await this.audit(tx, actor, "PLATFORM_RESTORE_STAGED", restoreId, { targetTimestamp: target.toISOString(), reason, tablesWithRowCountDifferences: staged.changedTables });
       });
-      return { restoreId, status: "AWAITING_APPROVAL", targetTimestamp: target.toISOString(), reason, diffReport };
     } catch (error) {
       if (snapshotPath) await this.pg.deleteSnapshot(snapshotPath);
-      await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`UPDATE app.platform_restore_history SET status='FAILED',completed_at=now(),error_message=${this.errorMessage(error)} WHERE restore_id=${restoreId}::uuid`);
-      throw error;
-    } finally {
-      await this.releaseOperationLock(actor);
+      if (signal.aborted) return;
+      await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`UPDATE app.platform_restore_history SET status='FAILED',completed_at=now(),error_message=${this.errorMessage(error)} WHERE restore_id=${restoreId}::uuid AND status='STAGING'`).catch(() => undefined);
     }
   }
 
@@ -165,8 +225,8 @@ export class PlatformBackupsController {
     if (!UUID.test(restoreId)) throw new BadRequestException("A valid recovery ID is required.");
     const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : null;
     return withPlatformUserTransaction(actor, async (tx) => {
-      const rows = await tx.$queryRaw<RestoreRow[]>`UPDATE app.platform_restore_history SET status='APPROVED', approved_by=${actor}::uuid, approved_at=now(), diff_report=COALESCE(diff_report,'{}'::jsonb) || ${JSON.stringify({ approvalNote: note })}::jsonb WHERE restore_id=${restoreId}::uuid AND status='AWAITING_APPROVAL' AND requested_by<>${actor}::uuid RETURNING *`;
-      if (!rows[0]) throw new ConflictException("Only another platform administrator can approve this staged recovery.");
+      const rows = await tx.$queryRaw<RestoreRow[]>`UPDATE app.platform_restore_history SET status='APPROVED', approved_by=${actor}::uuid, approved_at=now(), diff_report=COALESCE(diff_report,'{}'::jsonb) || ${JSON.stringify({ approvalNote: note })}::jsonb WHERE restore_id=${restoreId}::uuid AND status='AWAITING_APPROVAL' RETURNING *`;
+      if (!rows[0]) throw new ConflictException("This recovery request is no longer awaiting review.");
       await this.audit(tx, actor, "PLATFORM_RESTORE_APPROVED", restoreId, { approvalNote: note });
       return restoreShape(rows[0]);
     });
@@ -194,24 +254,32 @@ export class PlatformBackupsController {
     const rows = await withPlatformUserDiscoveryTransaction(actor, (tx) => tx.$queryRaw<RestoreRow[]>`SELECT * FROM app.platform_restore_history WHERE restore_id=${restoreId}::uuid AND status='APPROVED'`);
     const restore = rows[0];
     if (!restore?.snapshot_path) throw new ConflictException("An approved staged recovery is required.");
-    if (restore.requested_by === actor) throw new ConflictException("The administrator who requested the recovery cannot apply it.");
-
     await this.acquireOperationLock(actor);
+    let snapshotApplied = false;
+    let differenceCount = 0;
     try {
-      await this.enableMaintenance(actor, `Database recovery to ${restore.target_timestamp.toISOString()}`);
       const applying = await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`UPDATE app.platform_restore_history SET status='APPLYING' WHERE restore_id=${restoreId}::uuid AND status='APPROVED'`);
       if (applying !== 1) throw new ConflictException("This recovery request is no longer approved.");
       const diffReport = restore.diff_report && typeof restore.diff_report === "object" ? restore.diff_report as Record<string, unknown> : {};
       const differences = Array.isArray(diffReport.differences) ? diffReport.differences as Array<{ table: string }> : [];
       const tables = Array.isArray(diffReport._tables) ? diffReport._tables as string[] : await this.pg.readAllRestoreTables();
       await this.pg.applySnapshot(restore.snapshot_path, tables);
-      await withPlatformUserTransaction(actor, async (tx) => {
-        await tx.$executeRaw`UPDATE app.platform_restore_history SET status='COMPLETED',completed_at=now() WHERE restore_id=${restoreId}::uuid`;
-      await this.audit(tx, actor, "PLATFORM_RESTORE_APPLIED", restoreId, { targetTimestamp: restore.target_timestamp.toISOString(), tablesWithRowCountDifferences: differences.length, maintenanceModeRemainsEnabled: true });
-      });
+      snapshotApplied = true;
+      differenceCount = differences.length;
+      await this.completeAppliedRecovery(actor, restoreId, restore.target_timestamp, differenceCount);
       await this.pg.deleteSnapshot(restore.snapshot_path);
-      return { restoreId, status: "COMPLETED", maintenanceMode: "ACTIVE" };
+      return { restoreId, status: "COMPLETED" };
     } catch (error) {
+      if (snapshotApplied) {
+        try {
+          await this.completeAppliedRecovery(actor, restoreId, restore.target_timestamp, differenceCount);
+          await this.pg.deleteSnapshot(restore.snapshot_path);
+          return { restoreId, status: "COMPLETED" };
+        } catch (finalizeError) {
+          this.logger.error("Recovery data was applied, but finalization failed", finalizeError instanceof Error ? finalizeError.stack : String(finalizeError));
+          throw new ServiceUnavailableException("Recovery data was applied, but its completion status could not be saved.");
+        }
+      }
       await withPlatformUserTransaction(actor, (tx) => tx.$executeRaw`UPDATE app.platform_restore_history SET status='APPROVED',error_message=${this.errorMessage(error)} WHERE restore_id=${restoreId}::uuid`);
       throw error;
     } finally {
@@ -235,15 +303,26 @@ export class PlatformBackupsController {
     return { ...row, ...backup, id: row.id, status: row.status, triggerType: row.triggerType, note: row.note, error: row.error };
   }
 
-  private async enableMaintenance(actor: string, reason: string) {
+  private async completeAppliedRecovery(actor: string, restoreId: string, targetTimestamp: Date, differenceCount: number) {
     await withPlatformUserTransaction(actor, async (tx) => {
-      await tx.$executeRaw`UPDATE app.system_maintenance SET enabled=true,scheduled_at=NULL,enabled_at=COALESCE(enabled_at,now()),duration_minutes=525600,reason=${reason},channels=ARRAY['IN_APP']::text[],enabled_by_user_id=${actor}::uuid,updated_at=now() WHERE singleton_key='GLOBAL'`;
-      await this.audit(tx, actor, "PLATFORM_MAINTENANCE_STARTED", actor, { source: "database-recovery", reason });
+      await tx.$executeRaw`UPDATE app.platform_restore_history SET status='COMPLETED',completed_at=now(),error_message=NULL WHERE restore_id=${restoreId}::uuid`;
+      await this.audit(tx, actor, "PLATFORM_RESTORE_APPLIED", restoreId, { targetTimestamp: targetTimestamp.toISOString(), tablesWithRowCountDifferences: differenceCount });
     });
   }
 
   private async acquireOperationLock(actor: string) {
-    const claimed = await withPlatformUserTransaction(actor, (tx) => tx.$queryRaw<Array<{ singleton_key: string }>>`UPDATE app.platform_backup_settings SET lock_until=now()+interval '8 hours' WHERE singleton_key='GLOBAL' AND (lock_until IS NULL OR lock_until<=now()) RETURNING singleton_key`);
+    const claimed = await withPlatformUserTransaction(actor, (tx) => tx.$queryRaw<Array<{ singleton_key: string }>>`UPDATE app.platform_backup_settings AS settings
+      SET lock_until=now()+interval '8 hours'
+      WHERE settings.singleton_key='GLOBAL'
+        AND (
+          settings.lock_until IS NULL
+          OR (
+            settings.lock_until <= now()+interval '8 hours'-interval '2 minutes'
+            AND NOT EXISTS (SELECT 1 FROM app.platform_backup_history WHERE status='IN_PROGRESS')
+            AND NOT EXISTS (SELECT 1 FROM app.platform_restore_history WHERE status IN ('STAGING','APPLYING'))
+          )
+        )
+      RETURNING settings.singleton_key`);
     if (!claimed[0]) throw new ConflictException("Another backup or recovery operation is in progress.");
   }
 
@@ -255,7 +334,7 @@ export class PlatformBackupsController {
     const context = getRequestContext();
     await tx.auditAuditEvent.create({ data: {
       tenantId: null, actorUserId, effectiveActorUserId: actorUserId, domain: "PLATFORM",
-      resourceType: action.startsWith("PLATFORM_RESTORE") ? "PLATFORM_RESTORE" : action.startsWith("PLATFORM_MAINTENANCE") ? "PLATFORM_MAINTENANCE" : "PLATFORM_BACKUP",
+      resourceType: action.startsWith("PLATFORM_RESTORE") ? "PLATFORM_RESTORE" : "PLATFORM_BACKUP",
       resourceId: UUID.test(entityId) ? entityId : null,
       action, correlationId: randomUUID(),
       contextJson: { source: "platform-admin", ipAddress: context?.ip ?? null, userAgent: context?.userAgent ?? null, ...details } as Prisma.InputJsonValue,

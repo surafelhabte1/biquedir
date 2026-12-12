@@ -41,7 +41,7 @@ export class PlatformBackupScheduler implements OnModuleInit, OnModuleDestroy {
         const result = await this.pg.createBackup(type);
         const completed = new Date();
         await withPlatformUserTransaction(actor, async (tx) => {
-          await tx.$executeRaw`UPDATE app.platform_backup_history SET status='COMPLETED',backup_type=${result.type},backup_label=${result.label},backup_size=${result.sizeBytes === null ? null : BigInt(result.sizeBytes)},database_size=${result.databaseSizeBytes === null ? null : BigInt(result.databaseSizeBytes)},completed_at=${completed},duration_ms=${completed.getTime() - start.getTime()} WHERE backup_id=${id}::uuid`;
+          await tx.$executeRaw`UPDATE app.platform_backup_history SET status='COMPLETED',backup_type=${result.type},backup_label=${result.label},backup_size=${result.sizeBytes === null ? null : BigInt(result.sizeBytes)},database_size=${result.clusterSizeBytes === null ? null : BigInt(result.clusterSizeBytes)},completed_at=${completed},duration_ms=${completed.getTime() - start.getTime()} WHERE backup_id=${id}::uuid`;
           await this.audit(tx, actor, "PLATFORM_BACKUP_COMPLETED", id, { backupType: result.type, backupLabel: result.label, triggerType: "SCHEDULED" });
         });
         if (settings.auto_purge) {
