@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Field, Input, Notice, Select } from "../../components/ui";
 import { EvidenceUpload } from "../../components/ui/evidence-upload";
 import { edirAction } from "./actions";
+import { apiMessage } from "../../i18n/api-message";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 import { EdirValidation } from "../../../../../packages/validation/src/index.js";
 
@@ -41,6 +42,9 @@ export function MemberEditDialog({
     identityType: membership.person.identityType ?? "",
     identityValue: membership.person.identityValue ?? "",
   });
+  // A household with a successor: the phone here is the successor's number and is
+  // saved through the successor rules (original household numbers keep signing in).
+  const successorPhones = membership.householdPhones ?? null;
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -75,15 +79,28 @@ export function MemberEditDialog({
     setError("");
     setBusy(true);
     try {
+      let successorPhoneChanged = false;
+      if (successorPhones && parsed.data.phone && parsed.data.phone !== (membership.person.phone ?? "")) {
+        const phoneResult = await edirAction(tenantId, "householdSuccessorPhone", membership.workspaceId, {
+          membershipId: membership.membershipId,
+          body: { phone: parsed.data.phone },
+        });
+        if (!phoneResult.ok) {
+          setErrors({ phone: apiMessage(t, phoneResult.message) });
+          return;
+        }
+        successorPhoneChanged = true;
+      }
       const result = await edirAction(tenantId, "updateMember", membership.workspaceId, {
         membershipId: membership.membershipId,
         body: parsed.data,
       });
       if (!result.ok) {
-        setError(result.message);
+        setError(apiMessage(t, result.message));
         return;
       }
-      onUpdated(result.value as EdirContracts.Membership);
+      const updated = result.value as EdirContracts.Membership;
+      onUpdated(successorPhoneChanged ? { ...updated, phoneVerificationRequired: true } : updated);
     } catch {
       setError(t("We couldn't update this member. Please try again."));
     } finally {
@@ -102,7 +119,19 @@ export function MemberEditDialog({
             onChange={(event) => setValues((current) => ({ ...current, name: event.target.value }))}
           />
         </Field>
-        <Field required id="member-edit-phone" label={t("Phone number")} error={errors.phone}>
+        {successorPhones ? <>
+          <Field required id="member-edit-phone" label={t("Successor phone number")} error={errors.phone} hint={t("A new number must be verified by the member with an SMS code before signing in.")}>
+            <Input
+              name="phone" type="tel" placeholder="+251911223344" required maxLength={64}
+              value={values.phone} disabled={busy}
+              onChange={(event) => setValues((current) => ({ ...current, phone: event.target.value }))}
+            />
+          </Field>
+          <Field id="member-edit-alternatePhone" label={t("Original household phone number")}>
+            <Input name="alternatePhone" type="tel" value={successorPhones.originalPhone || values.alternatePhone} disabled readOnly />
+          </Field>
+        </> : <>
+        <Field required id="member-edit-phone" label={t("Phone number")} error={errors.phone} hint={t("A new number must be verified by the member with an SMS code before signing in.")}>
           <Input
             name="phone" type="tel" placeholder="+251911223344" required maxLength={64}
             value={values.phone} disabled={busy}
@@ -117,12 +146,13 @@ export function MemberEditDialog({
             onChange={(event) => setValues((current) => ({ ...current, alternatePhone: event.target.value }))}
           />
         </Field>
-        <Field id="member-edit-role" label={t("Role")} required error={errors.role} hint={t("Role can't be changed here.")}>
+        </>}
+        <Field id="member-edit-role" label={t("Role")} required error={errors.role} hint={!roleEditable ? t("Your own EDIR role is read-only.") : undefined}>
           <Select
             name="role"
             required
             value={values.role}
-            disabled
+            disabled={busy || !roleEditable}
             onChange={(event) => setValues((current) => ({ ...current, role: event.target.value as Values["role"] }))}
           >
             <option value="SECRETARY">{t("Secretary")}</option>

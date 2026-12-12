@@ -3152,3 +3152,52 @@ input[type="radio"]:checked:disabled {
     transform: none;
   }
 }
+
+/* Schedule EDIR meeting: narrower than the generic wide dialog. */
+.ui-dialog.ui-dialog--wide.edir-schedule-meeting-dialog { width: min(760px, calc(100vw - 32px)); }
+
+.audit-log-export {
+  position: relative;
+}
+.audit-log-export > .ui-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.audit-log-export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 240px;
+  padding: 6px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow-hover);
+}
+.audit-log-export-menu button {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--ui-radius) - 4px);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.audit-log-export-menu button:hover,
+.audit-log-export-menu button:focus-visible {
+  background: var(--ui-surface-muted);
+  outline: none;
+}
+.audit-log-export-menu small {
+  color: var(--ui-muted);
+}
+
+.ui-dialog.ui-dialog--wide.edir-member-import-dialog {
+  width: min(760px, calc(100vw - 32px));
+}

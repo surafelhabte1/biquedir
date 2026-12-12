@@ -1,6 +1,8 @@
-"use client"; import { useEffect, useState } from "react"; import { useT } from "../../i18n/client"; import { translator, type Translate } from "../../i18n/translate";
+"use client"; import { useEffect, useState, type FormEvent } from "react"; import { useT } from "../../i18n/client"; import { translator, type Translate } from "../../i18n/translate";
 
-import { DataTable, SectionCard, StatusBadge } from "../../components/ui";
+import { Button, DataTable, EvidenceUpload, Field, Input, Notice, SectionCard, Select, StatusBadge, Toast } from "../../components/ui";
+import { Dialog } from "../../components/ui/dialog";
+import { evidenceHint, isTransfer, paymentMethodOptions } from "../../lib/payment-methods";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type Plan = {
@@ -67,6 +69,8 @@ export type TenantSubscriptionOverview = {
     cycleName: string | null;
     cycleStatus: string | null;
     requestHistory?: SubscriptionRequestStatus[];
+    /** EDIR only: whether the current plan can be renewed now, and at what price. */
+    renewal?: { available: boolean; planId: string | null; amountEtb: string | null; reason: string | null };
     plan: Plan | null;
   }>;
 };
@@ -93,6 +97,12 @@ function etb(value: number) {
   return `ETB ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function todayInEthiopia() {
+  const parts = new Intl.DateTimeFormat("en", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const get = (key: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === key)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 function frequencyLabel(value: string | null) {
   if (value === "MONTHLY_BIWEEKLY") return "Monthly / bi-weekly";
   if (value === "DAILY_WEEKLY") return "Daily / weekly";
@@ -103,21 +113,57 @@ function frequencyLabel(value: string | null) {
 export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionOverview }) { const t = useT();
   const [overview, setOverview] = useState(initial);
   const workspaceScope = [...new Set(initial.subscriptions.map((item) => item.workspaceId))];
+  const [renewTarget, setRenewTarget] = useState<{ workspaceId: string; workspaceName: string; planId: string; planName: string; amountEtb: string } | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [evidenceFileId, setEvidenceFileId] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const loadLatest = async (isActive: () => boolean = () => true) => {
+    const query = new URLSearchParams({ product: initial.product });
+    if (workspaceScope.length === 1) query.set("workspaceId", workspaceScope[0]!);
+    try {
+      const response = await fetch(`/api/platform/tenants/${encodeURIComponent(initial.tenantId)}/subscription?${query}`, { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) return;
+      const latest = await response.json() as TenantSubscriptionOverview;
+      if (isActive()) setOverview(latest);
+    } catch {
+      // Retain the server-rendered data if the API is temporarily unavailable.
+    }
+  };
+  const closeRenew = () => { if (!busy) { setRenewTarget(null); setError(""); } };
+  const submitRenewal = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!renewTarget || busy) return;
+    setBusy(true); setError("");
+    const form = new FormData(event.currentTarget);
+    const paymentReference = String(form.get("paymentReference") ?? "").trim();
+    const note = String(form.get("note") ?? "").trim();
+    try {
+      const response = await fetch(`/api/platform/tenants/${encodeURIComponent(overview.tenantId)}/subscription/requests`, {
+        method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          productCode: "EDIR", requestType: "RENEWAL", workspaceId: renewTarget.workspaceId, planId: renewTarget.planId,
+          billingMode: "PER_CYCLE", memberCapacityAdded: 0, participantCapacityAdded: 0, smsCapacityAdded: 0,
+          paymentMethod,
+          paymentDate: String(form.get("paymentDate") ?? ""),
+          ...(paymentReference ? { paymentReference } : {}),
+          ...(evidenceFileId ? { evidenceFileId } : {}),
+          ...(note ? { note } : {}),
+        }),
+      });
+      const payload = await response.json().catch(() => null) as { message?: string } | null;
+      if (!response.ok) throw new Error(payload?.message || "Could not submit the renewal request.");
+      setRenewTarget(null); setEvidenceFileId(undefined); setPaymentMethod("CASH");
+      setToast(t("Renewal request submitted for platform review."));
+      await loadLatest();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not submit the renewal request."); }
+    finally { setBusy(false); }
+  };
   useEffect(() => { setOverview(initial); }, [initial]);
   useEffect(() => {
     let active = true;
-    const refresh = async () => {
-      const query = new URLSearchParams({ product: initial.product });
-      if (workspaceScope.length === 1) query.set("workspaceId", workspaceScope[0]!);
-      try {
-        const response = await fetch(`/api/platform/tenants/${encodeURIComponent(initial.tenantId)}/subscription?${query}`, { credentials: "same-origin", cache: "no-store" });
-        if (!response.ok) return;
-        const latest = await response.json() as TenantSubscriptionOverview;
-        if (active) setOverview(latest);
-      } catch {
-        // Retain the server-rendered data if the API is temporarily unavailable.
-      }
-    };
+    const refresh = () => loadLatest(() => active);
     const refreshWhenVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     const timer = window.setInterval(refreshWhenVisible, 20_000);
     window.addEventListener("focus", refreshWhenVisible);
@@ -156,6 +202,16 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                     <h3>{item.cycleName ?? item.workspaceName}</h3>
                   </div>
                   <div className="platform-subscription-card-actions">
+                    {overview.product === "EDIR" && item.plan && item.renewal && (() => {
+                      const renewal = item.renewal;
+                      const pending = item.requestHistory?.some((request) => request.status === "PENDING") ?? false;
+                      const hint = pending ? t("A subscription request is already awaiting review.") : renewal.available ? undefined : renewal.reason ? t(renewal.reason) : undefined;
+                      return <Button type="button" disabled={!renewal.available || pending} title={hint} onClick={() => {
+                        if (!renewal.planId || !renewal.amountEtb || !item.plan) return;
+                        setRenewTarget({ workspaceId: item.workspaceId, workspaceName: item.workspaceName, planId: renewal.planId, planName: item.plan.tierName ?? item.plan.planName, amountEtb: renewal.amountEtb });
+                        setPaymentMethod("CASH"); setEvidenceFileId(undefined); setError("");
+                      }}>{t("Renew plan")}</Button>;
+                    })()}
                     <a className="ui-button ui-button--secondary" href={availablePlansHref}>{t("Available plans")}</a>
                     <div className="platform-subscription-status">
                       {item.workspaceStatus && <StatusBadge status={item.workspaceStatus} />}
@@ -169,7 +225,7 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                     {item.requestHistory.map((request) => <li key={request.requestId}>
                       <div>
                         <StatusBadge status={request.status} label={request.status === "PENDING" ? t("Waiting for approval") : undefined} />
-                        <strong>{t(request.requestType === "CAPACITY_ADDON" ? "Capacity increase" : "Plan request")}</strong>
+                        <strong>{t(request.requestType === "CAPACITY_ADDON" ? "Capacity increase" : request.requestType === "RENEWAL" ? "Plan renewal" : "Plan request")}</strong>
                         {request.requestType === "CAPACITY_ADDON" && <span>{[
                           request.memberCapacityAdded > 0 ? t("Members +{count}", { count: request.memberCapacityAdded }) : null,
                           request.participantCapacityAdded > 0 ? t("Participants +{count}", { count: request.participantCapacityAdded }) : null,
@@ -290,6 +346,24 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
           </div>
         )}
       </SectionCard>
+      {renewTarget && <Dialog title={t("Renew {plan}", { plan: renewTarget.planName })} description={t("Submit payment details for platform review. The plan is renewed for one more period after approval.")} busy={busy} onClose={closeRenew}>
+        <form className="ui-form" onSubmit={submitRenewal}>
+          {error && <Notice tone="error">{t(error)}</Notice>}
+          <div className="available-plan-payment-amount"><span>{t("Payment amount")}</span><strong>{etb(Number(renewTarget.amountEtb))}</strong></div>
+          <div className="ui-form-grid">
+            <Field id="subscription-renewal-payment-method" label={t("Payment method")} required><Select value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setEvidenceFileId(undefined); }} disabled={busy}>{paymentMethodOptions.map((option) => <option key={option.value} value={option.value}>{t(option.label)}</option>)}</Select></Field>
+            <Field id="subscription-renewal-payment-date" label={t("Payment date")} required><Input name="paymentDate" type="date" defaultValue={todayInEthiopia()} required disabled={busy} /></Field>
+          </div>
+          {isTransfer(paymentMethod) && <div className="ui-form-grid">
+            <Field id="subscription-renewal-payment-reference" label={t("Transaction ID")}><Input name="paymentReference" maxLength={200} disabled={busy} /></Field>
+            <EvidenceUpload id="subscription-renewal-evidence" tenantId={overview.tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} preview onChange={setEvidenceFileId} />
+          </div>}
+          <Field id="subscription-renewal-note" label={t("Note")}><Input name="note" maxLength={500} disabled={busy} /></Field>
+          <p className="ui-help">{t("If the plan has not expired yet, the new period starts when the current one ends, so no paid days are lost.")}</p>
+          <div className="ui-dialog-footer"><Button type="button" variant="secondary" disabled={busy} onClick={closeRenew}>{t("Cancel")}</Button><Button type="submit" disabled={busy}>{busy ? t("Submitting...") : t("Submit renewal request")}</Button></div>
+        </form>
+      </Dialog>}
+      {toast && <Toast message={toast} onDismiss={() => setToast("")} />}
     </div>
   );
 }

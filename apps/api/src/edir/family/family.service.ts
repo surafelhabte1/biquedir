@@ -15,6 +15,7 @@ import {
 } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
+import { requirePhoneVerification, throwPhoneInUse } from "../../platform/accounts/sign-in-phone.js";
 
 const fields = {
   edirRelationshipId: true,
@@ -72,6 +73,51 @@ async function member(
   if (!row) throw new NotFoundException();
   return { ws, row };
 }
+const phoneAlias = (value: string | null | undefined) =>
+  typeof value === "string" && /^(?:\+251[79]\d{8}|0[79]\d{8})$/.test(value) ? value.replace(/\D/g, "").replace(/^0/, "251") : null;
+
+/**
+ * Sign-in numbers when a household's phone changes. The household's original
+ * numbers keep signing in (as aliases of the new number); a successor number that
+ * has been replaced stops signing in.
+ */
+/** The household's original phone: the number it had before its first successor. */
+async function originalHouseholdPhone(tx: TenantTransaction, tenantId: string, workspace: string, membership: string) {
+  const first = await tx.edirHouseholdHeadSuccession.findFirst({
+    where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership, previousPhone: { not: null } },
+    orderBy: [{ recordedAt: "asc" }, { successionId: "asc" }],
+    select: { previousPhone: true },
+  });
+  return first?.previousPhone ?? null;
+}
+
+async function rotateHouseholdSignInNumbers(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspace: string,
+  membership: string,
+  authUserId: string,
+  account: { loginIdentifier: string | null; phone: string | null; alternatePhone: string | null },
+  newUsername: string,
+) {
+  const history = await tx.edirHouseholdHeadSuccession.findMany({
+    where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
+    select: { successorPhone: true },
+  });
+  const replaced = new Set(history.map((item) => phoneAlias(item.successorPhone)).filter((alias): alias is string => !!alias));
+  replaced.delete(newUsername);
+  const previous = new Set([account.loginIdentifier, account.phone, account.alternatePhone].map(phoneAlias).filter((alias): alias is string => !!alias));
+  for (const aliasUsername of previous) {
+    if (aliasUsername === newUsername || replaced.has(aliasUsername)) continue;
+    const existing = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${aliasUsername} FOR UPDATE`;
+    if (existing[0] && existing[0].authUserId !== authUserId) throw new ConflictException("A previous household phone number belongs to another sign-in account.");
+    await tx.$executeRaw`INSERT INTO auth.login_identifier_alias (alias_username, auth_user_id) VALUES (${aliasUsername}, ${authUserId}::uuid) ON CONFLICT (alias_username) DO NOTHING`;
+  }
+  for (const aliasUsername of replaced) {
+    await tx.$executeRaw`DELETE FROM auth.login_identifier_alias WHERE alias_username=${aliasUsername} AND auth_user_id=${authUserId}::uuid`;
+  }
+}
+
 function inputDate(value: string, now: Date) {
   const result = new Date(`${value}T00:00:00.000Z`);
   if (result > now)
@@ -323,28 +369,20 @@ export class EdirFamilyService {
           where: { loginIdentifier: phone, userId: { not: household.userId } },
           select: { userId: true },
         });
-        if (occupiedLogin) throw new ConflictException("That phone number is already used to sign in to another account.");
+        if (occupiedLogin) await throwPhoneInUse(tx, { userId: occupiedLogin.userId });
         const occupiedUsername = await tx.authUser.findFirst({ where: { username: newUsername, ...(currentAccount.authUserId ? { id: { not: currentAccount.authUserId } } : {}) }, select: { id: true } });
-        if (occupiedUsername) throw new ConflictException("That phone number is already used to sign in to another account.");
+        if (occupiedUsername) await throwPhoneInUse(tx, { authUserId: occupiedUsername.id });
         const occupiedAlias = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${newUsername}`;
         if (occupiedAlias[0] && occupiedAlias[0].authUserId !== currentAccount.authUserId)
-          throw new ConflictException("That phone number is already used to sign in to another account.");
+          await throwPhoneInUse(tx, { authUserId: occupiedAlias[0].authUserId });
         if (relationship.relatedUserRef.authUserId && relationship.relatedUserRef.authUserId !== currentAccount.authUserId)
           throw new ConflictException("The selected family member already has a separate sign-in account. Choose a phone number that is not assigned to another sign-in account.");
       }
 
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_HOUSEHOLD_SUCCESSION:${tenantId}:${membership}`}, 0))::text`;
       if (phone && newUsername && currentAccount.authUserId) {
-        const aliases = new Set([currentAccount.loginIdentifier, currentAccount.phone, currentAccount.alternatePhone]
-          .filter((value): value is string => typeof value === "string" && /^(?:\+251[79]\d{8}|0[79]\d{8})$/.test(value))
-          .map((value) => value.replace(/\D/g, "").replace(/^0/, "251")));
-        for (const aliasUsername of aliases) {
-          if (aliasUsername === newUsername) continue;
-          const existingAlias = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${aliasUsername} FOR UPDATE`;
-          if (existingAlias[0] && existingAlias[0].authUserId !== currentAccount.authUserId)
-            throw new ConflictException("One of this household's previous phone numbers belongs to another sign-in account.");
-          await tx.$executeRaw`INSERT INTO auth.login_identifier_alias (alias_username, auth_user_id) VALUES (${aliasUsername}, ${currentAccount.authUserId}::uuid) ON CONFLICT (alias_username) DO NOTHING`;
-        }
+        await rotateHouseholdSignInNumbers(tx, tenantId, workspace, membership, currentAccount.authUserId, currentAccount, newUsername);
+        await requirePhoneVerification(tx, currentAccount.authUserId);
         await tx.authUser.update({ where: { id: currentAccount.authUserId }, data: { username: newUsername, displayUsername: phone } });
       }
 
@@ -353,8 +391,8 @@ export class EdirFamilyService {
           where: { userId: { not: household.userId }, OR: [{ phone }, { alternatePhone: phone }] },
           select: { userId: true, phone: true, alternatePhone: true, authUserId: true },
         });
-        if (phoneOwners.some((owner) => owner.userId !== successorUserId))
-          throw new ConflictException("That phone number is already recorded for another person in the EDIR.");
+        const otherPhoneOwner = phoneOwners.find((owner) => owner.userId !== successorUserId);
+        if (otherPhoneOwner) await throwPhoneInUse(tx, { userId: otherPhoneOwner.userId });
         const existingPhoneOwner = phoneOwners.find((owner) => owner.userId === successorUserId);
         if (existingPhoneOwner && existingPhoneOwner.authUserId && existingPhoneOwner.authUserId !== currentAccount.authUserId)
           throw new ConflictException("The selected family member already has a separate sign-in account. Choose a phone number that is not assigned to another sign-in account.");
@@ -363,7 +401,7 @@ export class EdirFamilyService {
         }
         await tx.platformUserAccount.update({
           where: { userId: household.userId },
-          data: { loginIdentifier: phone, phone, alternatePhone: currentAccount.phone ?? currentAccount.alternatePhone },
+          data: { loginIdentifier: phone, phone, alternatePhone: (await originalHouseholdPhone(tx, tenantId, workspace, membership)) ?? currentAccount.phone ?? currentAccount.alternatePhone },
         });
       }
       const previousHeadName = [previousHead.givenName, previousHead.fatherName, previousHead.grandfatherName].filter(Boolean).join(" ");
@@ -446,27 +484,21 @@ export class EdirFamilyService {
         where: { userId: { not: household.userId }, OR: [{ phone }, { alternatePhone: phone }, { loginIdentifier: phone }] },
         select: { userId: true, phone: true, alternatePhone: true, authUserId: true },
       });
-      if (owners.some((owner) => owner.userId !== currentHeadUserId)) throw new ConflictException("That phone number is already used by another account.");
+      const otherOwner = owners.find((owner) => owner.userId !== currentHeadUserId);
+      if (otherOwner) await throwPhoneInUse(tx, { userId: otherOwner.userId });
       const successorOwner = owners.find((owner) => owner.userId === currentHeadUserId);
       if (successorOwner?.authUserId && successorOwner.authUserId !== account.authUserId) throw new ConflictException("The successor has a separate sign-in account. Use a phone number not linked to another account.");
       const occupiedLogin = await tx.platformUserAccount.findFirst({ where: { loginIdentifier: phone, userId: { not: household.userId } }, select: { userId: true } });
-      if (occupiedLogin && occupiedLogin.userId !== currentHeadUserId) throw new ConflictException("That phone number is already used to sign in to another account.");
+      if (occupiedLogin && occupiedLogin.userId !== currentHeadUserId) await throwPhoneInUse(tx, { userId: occupiedLogin.userId });
       const occupiedUsername = await tx.authUser.findFirst({ where: { username: newUsername, ...(account.authUserId ? { id: { not: account.authUserId } } : {}) }, select: { id: true } });
-      if (occupiedUsername) throw new ConflictException("That phone number is already used to sign in to another account.");
+      if (occupiedUsername) await throwPhoneInUse(tx, { authUserId: occupiedUsername.id });
       const occupiedAlias = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${newUsername}`;
-      if (occupiedAlias[0] && occupiedAlias[0].authUserId !== account.authUserId) throw new ConflictException("That phone number is already used to sign in to another account.");
+      if (occupiedAlias[0] && occupiedAlias[0].authUserId !== account.authUserId) await throwPhoneInUse(tx, { authUserId: occupiedAlias[0].authUserId });
 
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_HOUSEHOLD_SUCCESSION:${tenantId}:${membership}`}, 0))::text`;
       if (account.authUserId) {
-        const previousPhones = new Set([account.loginIdentifier, account.phone, account.alternatePhone]
-          .filter((value): value is string => typeof value === "string" && /^(?:\+251[79]\d{8}|0[79]\d{8})$/.test(value))
-          .map((value) => value.replace(/\D/g, "").replace(/^0/, "251")));
-        for (const aliasUsername of previousPhones) {
-          if (aliasUsername === newUsername) continue;
-          const existing = await tx.$queryRaw<{ authUserId: string }[]>`SELECT auth_user_id AS "authUserId" FROM auth.login_identifier_alias WHERE alias_username=${aliasUsername} FOR UPDATE`;
-          if (existing[0] && existing[0].authUserId !== account.authUserId) throw new ConflictException("A previous household phone number belongs to another sign-in account.");
-          await tx.$executeRaw`INSERT INTO auth.login_identifier_alias (alias_username, auth_user_id) VALUES (${aliasUsername}, ${account.authUserId}::uuid) ON CONFLICT (alias_username) DO NOTHING`;
-        }
+        await rotateHouseholdSignInNumbers(tx, tenantId, workspace, membership, account.authUserId, account, newUsername);
+        if (phone !== account.loginIdentifier) await requirePhoneVerification(tx, account.authUserId);
         await tx.authUser.update({ where: { id: account.authUserId }, data: { username: newUsername, displayUsername: phone } });
       }
       if (successorOwner && (successorOwner.phone === phone || successorOwner.alternatePhone === phone)) {
@@ -480,7 +512,7 @@ export class EdirFamilyService {
       }
       await tx.platformUserAccount.update({
         where: { userId: household.userId },
-        data: { loginIdentifier: phone, phone, alternatePhone: account.phone ?? account.alternatePhone },
+        data: { loginIdentifier: phone, phone, alternatePhone: (await originalHouseholdPhone(tx, tenantId, workspace, membership)) ?? account.phone ?? account.alternatePhone },
       });
       await tx.edirHouseholdHeadSuccession.update({ where: { successionId: history.successionId }, data: { successorPhone: phone } });
       await audit(tx, tenantId, actor, "EDIR_HOUSEHOLD_HEAD_SUCCESSION", history.successionId, "EDIR_HOUSEHOLD_SUCCESSOR_PHONE_UPDATED", {

@@ -6,10 +6,10 @@ import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/sha
 import { requestCredentialOtp, verifyCredentialOtp } from "./credential-setup-actions";
 import { useT } from "../../i18n/client";
 
-export function OtpSetupForm() {
+export function OtpSetupForm({ initialPhone = "" }: { initialPhone?: string } = {}) {
   const t = useT();
   const router = useRouter();
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone);
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);

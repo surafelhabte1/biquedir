@@ -55,7 +55,7 @@ export default async function WorkspaceAuditLogPage(props: EqubRouteProps) {
           currentWorkspaceId={context.value.workspaceId}
           tenantId={tenantId}
         />
-        <AuditLogTable events={events} error={!response?.ok} />
+        <AuditLogTable events={events} error={!response?.ok} exportFileName={`edir-${context.value.workspaceName ?? context.value.tenantName}-audit-log`} exportTitle={`${context.value.workspaceName ?? context.value.tenantName} · EDIR audit log`} />
       </div>
     </ContextLanding>
   );

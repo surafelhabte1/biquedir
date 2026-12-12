@@ -82,6 +82,14 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
   ];
 
   return <div className="demo-dashboard edir-live-dashboard">
+    {inGracePeriod && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder edir-subscription-expiry-reminder--overdue" role="alert">
+      <div><strong>{t("Pay for your next subscription")}</strong><span>{t("Your EDIR plan expired on {expired}. The EDIR is read-only and will be suspended in {days} ({suspended}). After that, officers and members cannot sign in until the plan is renewed.", { expired: addisDate(subscriptionExpiry.expiresAt), days: days(graceDays), suspended: addisDate(subscriptionExpiry.graceEndsAt) })}</span></div>
+      <a href={subscriptionHref}>{t("View subscription")}</a>
+    </aside>}
+    {showExpiryReminder && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder edir-subscription-expiry-reminder--overdue" role="status">
+      <div><strong>{t("EDIR plan expires in {days}", { days: days(reminderDays) })}</strong><span>{t("Plan period ends {date}.", { date: addisDate(subscriptionExpiry.expiresAt) })}</span></div>
+      <a href={subscriptionHref}>{t("View subscription")}</a>
+    </aside>}
     <section className="member-dashboard-metrics edir-dashboard-metrics" aria-label={t("EDIR summary")}>
       {metrics.map((metric) => <article className={`member-dashboard-metric member-dashboard-metric--${metric.tone}`} key={metric.label}>
         <span>{t(metric.label)}</span>
@@ -90,14 +98,6 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
       </article>)}
     </section>
 
-    {inGracePeriod && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder edir-subscription-expiry-reminder--overdue" role="alert">
-      <div><strong>{t("Pay for your next subscription")}</strong><span>{t("Your EDIR plan expired on {expired}. The EDIR is read-only and will be suspended in {days} ({suspended}). After that, officers and members cannot sign in until the plan is renewed.", { expired: addisDate(subscriptionExpiry.expiresAt), days: days(graceDays), suspended: addisDate(subscriptionExpiry.graceEndsAt) })}</span></div>
-      <a href={subscriptionHref}>{t("View subscription")}</a>
-    </aside>}
-    {showExpiryReminder && subscriptionExpiry && <aside className="edir-subscription-expiry-reminder" role="status">
-      <div><strong>{t("EDIR plan expires in {days}", { days: days(reminderDays) })}</strong><span>{t("Plan period ends {date}.", { date: addisDate(subscriptionExpiry.expiresAt) })}</span></div>
-      <a href={subscriptionHref}>{t("View subscription")}</a>
-    </aside>}
     {smsLimitReached && <SmsQuotaBanner href={subscriptionHref} />}
 
     <section className="edir-dashboard-attention-section" aria-label={t("Needs attention")}>

@@ -36,6 +36,10 @@ export type MembershipRole =
   | "MEMBER";
 export interface Membership {
   membershipId: string;
+  /** Present for a household whose head was replaced by a successor. */
+  householdPhones?: { successorPhone: string | null; originalPhone: string | null } | null;
+  /** Set after an edit changed the sign-in phone: the member must verify it by OTP. */
+  phoneVerificationRequired?: boolean;
   workspaceId: string;
   userId: string;
   memberNumber: string;

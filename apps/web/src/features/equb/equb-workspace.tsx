@@ -398,7 +398,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
         <BylawPage tenantId={tenantId} product="equb" workspaceId={cycle.equbCycleId} readOnly={!canConfigure} />
       )}
       {view === "audit-log" && (
-        <AuditLogTable events={auditEvents} error={auditError} />
+        <AuditLogTable events={auditEvents} error={auditError} exportFileName={`equb-${selected?.name ?? "workspace"}-audit-log`} exportTitle={`${selected?.name ?? "EQUB"} · EQUB audit log`} />
       )}
     </>}
     {establishing && <Dialog title={t("Establish EQUB")} busy={pending} onClose={() => setEstablishing(false)}>{dialogError && <Notice tone="error">{dialogError}</Notice>}<form noValidate data-equb-establish onSubmit={establish}><fieldset disabled={pending}><WorkspaceSetupFields product="EQUB" idPrefix="workspace" errors={errors} disabled={pending} /><div className="ui-dialog-footer"><Button disabled={pending}>{pending ? t("Establishing...") : t("Establish EQUB")}</Button></div></fieldset></form></Dialog>}

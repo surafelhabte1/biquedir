@@ -297,6 +297,8 @@ export async function requestEdir(
       ? validationMessage
       : operation.startsWith("customSetting") && validationMessage
       ? validationMessage
+      : (operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") && validationMessage
+      ? validationMessage
       : operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone"
       ? "This relationship may overlap an existing period, have already ended, or be unavailable for this member. Refresh and check the family register."
       : operation === "establish"
@@ -337,6 +339,8 @@ export async function requestEdir(
               ? operation.startsWith("customSetting") && validationMessage
                 ? validationMessage
                 : operation === "memberImport" && validationMessage
+                  ? validationMessage
+                : (operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") && validationMessage
                   ? validationMessage
                 : ["configureContributionSchedule", "generateNextContribution", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
                   ? validationMessage

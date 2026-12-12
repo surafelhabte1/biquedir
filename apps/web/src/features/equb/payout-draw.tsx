@@ -1,6 +1,6 @@
 "use client"; import { useT } from "../../i18n/client";
 
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { EligiblePosition, EqubCollectionRounds } from "../../../../../packages/contracts/src/equb/index";
 import { Button, Select } from "../../components/ui";

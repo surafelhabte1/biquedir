@@ -2,6 +2,7 @@
 import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { StoredFilePreview } from "../../components/ui/stored-file-preview";
 import {
   Button,
   PageHeader,
@@ -89,7 +90,7 @@ export function EdirWorkflow({
     && members.capacity.activeCount >= members.capacity.maximum;
   const registrationDateRange = members?.capacity ?? null;
   const memberLimitMessage = memberLimitReached
-    ? t("This EDIR plan has reached its limit of {maximum} active members.", { maximum: members?.capacity?.maximum ?? "" })
+    ? t("This EDIR plan has reached its limit of {maximum} members.", { maximum: members?.capacity?.maximum ?? "" })
     : undefined;
   const addMemberDisabledMessage = memberLimitMessage;
   function refresh() {
@@ -620,7 +621,9 @@ export function EdirWorkflow({
                     onUpdated={(membership) => {
                       setDetail(membership);
                       setEditingMemberDetails(false);
-                      setNotification({ tone: "success", text: t("Member details updated.") });
+                      setNotification({ tone: "success", text: membership.phoneVerificationRequired
+                        ? t("Member details updated. The member must verify the new phone number with an SMS code and set a new password before signing in.")
+                        : t("Member details updated.") });
                       refresh();
                     }}
                   />
@@ -648,11 +651,17 @@ export function EdirWorkflow({
                     </dd>
                   </div>
                   {actions.updateMembers && <>
-                    <div><dt>{t("Phone")}</dt><dd>{detail.person.phone || "Not provided"}</dd></div>
-                    <div><dt>{t("Additional phone number")}</dt><dd>{detail.person.alternatePhone || "Not provided"}</dd></div>
+                    {detail.householdPhones ? <>
+                      <div><dt>{t("Successor phone number")}</dt><dd>{detail.householdPhones.successorPhone || t("Not provided")}</dd></div>
+                      <div><dt>{t("Original household phone number")}</dt><dd>{detail.householdPhones.originalPhone || detail.person.alternatePhone || t("Not provided")}</dd></div>
+                    </> : <>
+                      <div><dt>{t("Phone")}</dt><dd>{detail.person.phone || t("Not provided")}</dd></div>
+                      <div><dt>{t("Additional phone number")}</dt><dd>{detail.person.alternatePhone || t("Not provided")}</dd></div>
+                    </>}
                     <div><dt>{t("Email")}</dt><dd>{detail.person.email || "Not provided"}</dd></div>
                     {actions.readFamily && <div><dt>{t("Total family members")}</dt><dd>{familyCount ?? t("Loading...")}</dd></div>}
-                    <div><dt>{t("Identifier")}</dt><dd>{detail.person.identityType && detail.person.identityValue ? `${detail.person.identityType}: ${detail.person.identityValue}` : t("Not provided")}</dd></div>
+                    <div><dt>{t("Identifier type")}</dt><dd>{detail.person.identityType || t("Not provided")}</dd></div>
+                    <div className="edir-member-id-photo"><dt>{t("ID photo")}</dt><dd>{detail.person.identityValue ? <StoredFilePreview tenantId={tenantId} fileId={detail.person.identityValue} label={t("ID photo")} /> : t("Not provided")}</dd></div>
                   </>}
                 </dl>}
                 {workspace && (
@@ -688,7 +697,7 @@ export function EdirWorkflow({
           </> : memberAction === "deactivate" ? <>
             <p>{t("The member becomes inactive from today. Their family members, payments and history are kept.")}</p>
             <p className="ui-muted">{t("You can activate the member again later.")}</p>
-          </> : <p>{t("The member becomes active again from today and counts toward the plan's member limit.")}</p>}
+          </> : <p>{t("The member becomes active again from today.")}</p>}
           {memberActionError && <Notice tone="error">{memberActionError}</Notice>}
         </ConfirmationDialog>
       )}

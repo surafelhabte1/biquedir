@@ -54,7 +54,7 @@ export const NOTIFICATION_TEMPLATE_DEFAULTS: NotificationTemplateDefault[] = [
   },
   {
     templateCode: "EDIR_TIRUMBA_REPORTED", name: "EDIR Tirumba notice", category: "EDIR", channels: ["SMS"],
-    variables: ["affectedPersonName", "dateOfDeath"], exampleValues: { affectedPersonName: "Abebe Kebede", dateOfDeath: "December 5, 2026" },
+    variables: ["affectedPersonName", "householdName", "memberNumber", "dateOfDeath"], exampleValues: { affectedPersonName: "Abebe Kebede", householdName: "Kebede Alemu", memberNumber: "12", dateOfDeath: "December 5, 2026" },
     translations: text(
       { smsBody: "Tirumba notice: {{affectedPersonName}} passed away on {{dateOfDeath}}.", inAppTitle: "", inAppBody: "" },
       { smsBody: "የቲሩምባ ማሳወቂያ፦ {{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል።", inAppTitle: "", inAppBody: "" },
@@ -167,8 +167,8 @@ const COMPLETE_TEMPLATE_COPY: Record<string, Record<TemplateLocale, TemplateText
     am: { smsBody: "ክፍያው ተመዝግቧል። መጠን፦ {{currency}} {{amount}}።", inAppTitle: "ክፍያ ተመዝግቧል", inAppBody: "የ{{currency}} {{amount}} ክፍያዎ ተመዝግቧል።" },
   },
   EDIR_TIRUMBA_REPORTED: {
-    en: { smsBody: "Tirumba notice: {{affectedPersonName}} passed away on {{dateOfDeath}}.", inAppTitle: "Tirumba notice", inAppBody: "{{affectedPersonName}} passed away on {{dateOfDeath}}. Please review the notice." },
-    am: { smsBody: "የትሩምባ ማሳወቂያ፦ {{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል።", inAppTitle: "የትሩምባ ማሳወቂያ", inAppBody: "{{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል። እባክዎ ማሳወቂያውን ይመልከቱ።" },
+    en: { smsBody: "Tirumba notice: {{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}.", inAppTitle: "Tirumba notice", inAppBody: "{{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}. Please review the notice." },
+    am: { smsBody: "የሀዘን ማሳወቂያ፦ የአባል ቁጥር {{memberNumber}} የ{{householdName}} ቤተሰብ አባል የሆኑት {{affectedPersonName}} በ{{dateOfDeath}} ከዚህ ዓለም በሞት ተለይተዋል። በሀዘኑ እንድትካፈሉ እናሳውቃለን።", inAppTitle: "የሀዘን ማሳወቂያ (ጥሩምባ)", inAppBody: "የአባል ቁጥር {{memberNumber}} የ{{householdName}} ቤተሰብ አባል የሆኑት {{affectedPersonName}} በ{{dateOfDeath}} ከዚህ ዓለም በሞት ተለይተዋል። የዕድሩ አባላት በሀዘኑ እንድትካፈሉና ቤተሰቡን እንድታጽናኑ በአክብሮት እናሳውቃለን።" },
   },
   EDIR_MEETING_SCHEDULED: {
     en: { smsBody: "EDIR meeting: {{title}} is scheduled for {{scheduledDate}}.", inAppTitle: "Meeting scheduled", inAppBody: "{{title}} is scheduled for {{scheduledDate}}." },
@@ -332,6 +332,53 @@ for (const event of ADDITIONAL_EVENT_TEMPLATES) {
 // Every supported event has editable copy for both channels. Delivery itself
 // still follows each event's existing SMS/in-app dispatch and quota rules.
 for (const item of NOTIFICATION_TEMPLATE_DEFAULTS) item.channels = ["SMS", "IN_APP"];
+
+/**
+ * Built-in copy that was later improved. A stored template still holding the old
+ * built-in text (never customised by an admin) is read as the new text, and gains
+ * the variables that text needs. Admin-written text is left untouched.
+ */
+const LEGACY_TEMPLATE_UPGRADES: Record<string, { variables: string[]; fields: Partial<Record<keyof TemplateText, { from: string[]; to: string }>> }> = {
+  EDIR_TIRUMBA_REPORTED: {
+    variables: ["householdName", "memberNumber"],
+    fields: {
+      smsBody: { from: ["Tirumba notice: {{affectedPersonName}} passed away on {{dateOfDeath}}.", "የትሩምባ ማሳወቂያ፦ {{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል።", "የቲሩምባ ማሳወቂያ፦ {{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል።"], to: "Tirumba notice: {{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}." },
+      inAppBody: { from: ["{{affectedPersonName}} passed away on {{dateOfDeath}}. Please review the notice.", "{{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል። እባክዎ ማሳወቂያውን ይመልከቱ።"], to: "{{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}. Please review the notice." },
+    },
+  },
+};
+
+export function upgradeLegacyTemplate(templateCode: string, content: TemplateText, variables: string[]) {
+  const upgrade = LEGACY_TEMPLATE_UPGRADES[templateCode];
+  if (!upgrade) return { content, variables, changed: false };
+  const next = { ...content };
+  let changed = false;
+  for (const [field, rule] of Object.entries(upgrade.fields) as [keyof TemplateText, { from: string[]; to: string }][]) {
+    if (rule.from.includes(next[field].trim())) { next[field] = rule.to; changed = true; }
+  }
+  const missing = upgrade.variables.filter((item) => !variables.includes(item));
+  return { content: next, variables: missing.length ? [...variables, ...missing] : variables, changed: changed || missing.length > 0 };
+}
+
+/**
+ * In-app text for a notification. Templates are stored in one language; while a
+ * template still holds its built-in wording, both the English and the Amharic
+ * built-in copy are rendered so each reader sees their own language. Text an
+ * admin has written is rendered as written.
+ */
+export function renderInAppTemplateText(templateCode: string, content: TemplateText, variables: string[], values: Record<string, unknown>) {
+  if (!content.inAppTitle || !content.inAppBody) return null;
+  if (!isValidTemplateText(content.inAppTitle, variables) || !isValidTemplateText(content.inAppBody, variables)) return null;
+  if (!hasTemplateValues(content.inAppTitle, values) || !hasTemplateValues(content.inAppBody, values)) return null;
+  const render = (copy: TemplateText) => ({ title: renderTemplate(copy.inAppTitle, values, variables), body: renderTemplate(copy.inAppBody, values, variables) });
+  const builtIn = NOTIFICATION_TEMPLATE_DEFAULTS.find((item) => item.templateCode === templateCode)?.translations;
+  const isBuiltIn = builtIn && content.inAppTitle === builtIn.en.inAppTitle.trim() && content.inAppBody === builtIn.en.inAppBody.trim();
+  if (isBuiltIn) {
+    const amharic = builtIn.am.inAppTitle && builtIn.am.inAppBody && hasTemplateValues(builtIn.am.inAppBody, values) ? builtIn.am : builtIn.en;
+    return { en: render(builtIn.en), am: render(amharic) };
+  }
+  return render(content);
+}
 
 export function renderTemplate(source: string, values: Record<string, unknown>, allowedVariables: string[]) {
   return source.replace(/{{\s*([A-Za-z][A-Za-z0-9_]*)\s*}}/g, (_match, key: string) => {

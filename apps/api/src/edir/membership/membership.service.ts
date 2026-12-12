@@ -23,6 +23,7 @@ import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "
 import { personForFamilyName } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
+import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -52,6 +53,10 @@ const editableFields = {
       identityValue: true,
     },
   },
+  householdHeadSuccessionHistory: {
+    orderBy: { recordedAt: "asc" },
+    select: { previousPhone: true, successorPhone: true },
+  },
 } as const;
 function dto(
   row:
@@ -68,6 +73,12 @@ function dto(
     headLifeStatus: row.headLifeStatus as EdirContracts.Membership["headLifeStatus"],
     joinDate: row.joinDate.toISOString().slice(0, 10),
     person: row.userRef,
+    ...("householdHeadSuccessionHistory" in row && row.householdHeadSuccessionHistory.length
+      ? { householdPhones: {
+          successorPhone: row.householdHeadSuccessionHistory.at(-1)?.successorPhone ?? null,
+          originalPhone: row.householdHeadSuccessionHistory[0]?.previousPhone ?? null,
+        } }
+      : {}),
   };
 }
 export class EdirMembershipService {
@@ -399,6 +410,10 @@ export class EdirMembershipService {
           throw new ForbiddenException("Your own EDIR membership status cannot be changed.");
         }
         await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
+        // A new main phone becomes the sign-in number and must be verified by OTP.
+        const phoneChange = typeof parsed.data.phone === "string" && parsed.data.phone.trim()
+          ? await changeSignInPhone(tx, tenantId, existing.userId, parsed.data.phone.trim())
+          : { verificationRequired: false };
 
         const data: Prisma.PlatformUserAccountUpdateInput = {};
         // One written name on the way in, three parts on the account.
@@ -534,7 +549,7 @@ export class EdirMembershipService {
             },
           },
         );
-        return dto(updated);
+        return { ...dto(updated), ...(phoneChange.verificationRequired ? { phoneVerificationRequired: true } : {}) };
       },
     );
   }
@@ -825,8 +840,7 @@ export class EdirMembershipService {
         if (existing.currentStatus !== "INACTIVE")
           throw new ConflictException("This membership is already active.");
 
-        await assertEdirMemberCapacity(tx, tenantId, workspace, 1);
-
+        // An inactive member still holds their place in the plan, so activating uses no more capacity.
         await tx.edirMembershipHistory.updateMany({
           where: {
             tenantId,

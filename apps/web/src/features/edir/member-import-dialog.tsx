@@ -272,7 +272,7 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
     } finally { setBusy(false); }
   }
 
-  return <Dialog title={t("Import household members")} description={workspace.name} size="wide" busy={busy} onClose={onClose}>
+  return <Dialog title={t("Import household members")} description={workspace.name} size="wide" className="edir-member-import-dialog" busy={busy} onClose={onClose}>
     {error && <Notice tone="error">{error}</Notice>}
     <div className="edir-member-import-actions">
       <Button type="button" variant="secondary" disabled={busy || updatingRelationships} onClick={() => void downloadCurrentTemplate()}>{updatingRelationships ? t("Updating template...") : t("Download XLSX template")}</Button>

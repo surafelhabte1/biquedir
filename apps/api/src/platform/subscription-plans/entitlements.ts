@@ -150,7 +150,7 @@ export async function assertEdirMemberCapacity(
   const capacity = await edirMemberCapacity(db, tenantId, workspaceId, asOf);
   if (capacity.maximum === null) return capacity;
   if (capacity.activeCount + additionalActiveMembers > capacity.maximum) {
-    throw new ConflictException(`This EDIR plan allows up to ${capacity.maximum} active members. Increase the plan limit before adding more members.`);
+    throw new ConflictException(`This EDIR plan allows up to ${capacity.maximum} members. Increase the plan limit before adding more members.`);
   }
   const projected = capacity.activeCount + additionalActiveMembers;
   if (additionalActiveMembers > 0 && projected >= Math.ceil(capacity.maximum * MEMBER_LIMIT_WARNING_SHARE)) {
@@ -165,7 +165,7 @@ export async function assertEdirMemberCapacity(
   return capacity;
 }
 
-/** Prevents assigning a plan that is already below the EDIR's current active-member usage. */
+/** Prevents assigning a plan that is already below the EDIR's current member usage (active and inactive). */
 export async function assertEdirPlanCapacityFitsCurrentUsage(
   db: Db,
   tenantId: string,
@@ -173,19 +173,29 @@ export async function assertEdirPlanCapacityFitsCurrentUsage(
   planMemberLimit: number | null,
 ) {
   if (planMemberLimit === null) return;
-  const activeCount = await db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } });
-  if (activeCount > planMemberLimit) {
-    throw new ConflictException(`This EDIR already has ${activeCount} active members. The selected plan allows ${planMemberLimit}; choose a plan that covers current usage.`);
+  const memberCount = await countedEdirMembers(db, tenantId, workspaceId);
+  if (memberCount > planMemberLimit) {
+    throw new ConflictException(`This EDIR already has ${memberCount} members. The selected plan allows ${planMemberLimit}; choose a plan that covers current usage.`);
   }
 }
 
 /** Platform admins are told once an EDIR reaches this share of its plan member limit. */
 const MEMBER_LIMIT_WARNING_SHARE = 0.9;
 
+/**
+ * Members that use a place in the plan. Inactive members keep their place: deactivating
+ * someone does not free capacity, and activating them again does not use more. Only a
+ * deleted member frees their place.
+ */
+function countedEdirMembers(db: Db, tenantId: string, workspaceId: string) {
+  return db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId } });
+}
+
 export async function edirMemberCapacity(db: Db, tenantId: string, workspaceId: string, asOf = new Date()) {
   const [plan, activeCount] = await Promise.all([
     activePlan(db, { tenantId, edirWorkspaceId: workspaceId }),
-    db.edirMembership.count({ where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE" } }),
+    // Named activeCount for the existing contract; it counts every member that holds a place.
+    countedEdirMembers(db, tenantId, workspaceId),
   ]);
   const asOfDate = addisCalendarDate(asOf);
   const maxYears = numeric(plan?.maxTenureYears);
