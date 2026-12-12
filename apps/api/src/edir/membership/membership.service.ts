@@ -19,7 +19,7 @@ import {
   effectiveRules,
   assertRegistrationRules,
 } from "../rules/registration-rules.js";
-import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "../../platform/roles/officer-roles.js";
+import { ensureEdirMemberWorkspaceAccess, setEdirOfficerRole, splitFullName } from "../../platform/roles/officer-roles.js";
 import { personForFamilyName } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
@@ -159,7 +159,7 @@ export class EdirMembershipService {
           select: { edirMembershipId: true, memberNumber: true },
         });
         await tx.edirMembershipHistory.create({ data: { tenantId, edirMembershipId: membership.edirMembershipId, status: "ACTIVE", effectiveFrom: addisInstantDayStart(joinDate), changedByUserId: actor } });
-        await setOfficerRole(tx, tenantId, actor, headUserId, household.role, { allowPeerChanges: true });
+        await setEdirOfficerRole(tx, tenantId, actor, headUserId, household.role, { allowPeerChanges: true });
         if (household.role === "MEMBER") await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, headUserId);
         await audit(tx, tenantId, actor, "EDIR_MEMBERSHIP", membership.edirMembershipId, "EDIR_MEMBERSHIP_REGISTERED", {
           source: "XLSX_HOUSEHOLD_IMPORT", householdKey: household.householdKey, memberName: household.name, memberNumber: membership.memberNumber, role: household.role,
@@ -499,7 +499,7 @@ export class EdirMembershipService {
           }
         }
         if (parsed.data.role !== undefined) {
-          await setOfficerRole(tx, tenantId, actor, existing.userId, parsed.data.role, { allowPeerChanges: true });
+          await setEdirOfficerRole(tx, tenantId, actor, existing.userId, parsed.data.role, { allowPeerChanges: true });
           if (parsed.data.role === "MEMBER") {
             await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, existing.userId);
           }
@@ -983,7 +983,7 @@ export class EdirMembershipService {
         // An office belongs to the organization, so it is set here the same way
         // the EQUB side sets it rather than being an EQUB-only capability.
         if (parsed.data.role !== undefined) {
-          await setOfficerRole(tx, tenantId, actor, personUserId, parsed.data.role, { allowPeerChanges: true });
+          await setEdirOfficerRole(tx, tenantId, actor, personUserId, parsed.data.role, { allowPeerChanges: true });
         }
         if ((parsed.data.role ?? "MEMBER") === "MEMBER") {
           await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, personUserId);

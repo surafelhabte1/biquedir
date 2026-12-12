@@ -619,14 +619,6 @@ export type PlatformBylawVersionUncheckedUpdateManyWithoutDocumentNestedInput = 
   deleteMany?: Prisma.PlatformBylawVersionScalarWhereInput | Prisma.PlatformBylawVersionScalarWhereInput[]
 }
 
-export type IntFieldUpdateOperationsInput = {
-  set?: number
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
 export type PlatformBylawVersionCreateNestedOneWithoutArticlesInput = {
   create?: Prisma.XOR<Prisma.PlatformBylawVersionCreateWithoutArticlesInput, Prisma.PlatformBylawVersionUncheckedCreateWithoutArticlesInput>
   connectOrCreate?: Prisma.PlatformBylawVersionCreateOrConnectWithoutArticlesInput

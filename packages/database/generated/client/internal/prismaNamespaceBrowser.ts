@@ -51,6 +51,10 @@ export const AnyNull = runtime.AnyNull
 
 
 export const ModelName = {
+  SystemMaintenance: 'SystemMaintenance',
+  PlatformBackupHistory: 'PlatformBackupHistory',
+  PlatformRestoreHistory: 'PlatformRestoreHistory',
+  PlatformBackupSettings: 'PlatformBackupSettings',
   PlatformTenant: 'PlatformTenant',
   PlatformRegistrationRequest: 'PlatformRegistrationRequest',
   PlatformTenantSettings: 'PlatformTenantSettings',
@@ -185,6 +189,76 @@ export const TransactionIsolationLevel = runtime.makeStrictEnum({
 } as const)
 
 export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof typeof TransactionIsolationLevel]
+
+
+export const SystemMaintenanceScalarFieldEnum = {
+  singletonKey: 'singletonKey',
+  enabled: 'enabled',
+  scheduledAt: 'scheduledAt',
+  enabledAt: 'enabledAt',
+  durationMinutes: 'durationMinutes',
+  reason: 'reason',
+  channels: 'channels',
+  enabledByUserId: 'enabledByUserId',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SystemMaintenanceScalarFieldEnum = (typeof SystemMaintenanceScalarFieldEnum)[keyof typeof SystemMaintenanceScalarFieldEnum]
+
+
+export const PlatformBackupHistoryScalarFieldEnum = {
+  backupId: 'backupId',
+  backupType: 'backupType',
+  triggerType: 'triggerType',
+  status: 'status',
+  stanza: 'stanza',
+  backupLabel: 'backupLabel',
+  backupSize: 'backupSize',
+  databaseSize: 'databaseSize',
+  startedAt: 'startedAt',
+  completedAt: 'completedAt',
+  durationMs: 'durationMs',
+  createdBy: 'createdBy',
+  note: 'note',
+  errorMessage: 'errorMessage'
+} as const
+
+export type PlatformBackupHistoryScalarFieldEnum = (typeof PlatformBackupHistoryScalarFieldEnum)[keyof typeof PlatformBackupHistoryScalarFieldEnum]
+
+
+export const PlatformRestoreHistoryScalarFieldEnum = {
+  restoreId: 'restoreId',
+  targetTimestamp: 'targetTimestamp',
+  status: 'status',
+  snapshotPath: 'snapshotPath',
+  requestedBy: 'requestedBy',
+  approvedBy: 'approvedBy',
+  reason: 'reason',
+  rejectedReason: 'rejectedReason',
+  startedAt: 'startedAt',
+  approvedAt: 'approvedAt',
+  completedAt: 'completedAt',
+  diffReport: 'diffReport',
+  errorMessage: 'errorMessage'
+} as const
+
+export type PlatformRestoreHistoryScalarFieldEnum = (typeof PlatformRestoreHistoryScalarFieldEnum)[keyof typeof PlatformRestoreHistoryScalarFieldEnum]
+
+
+export const PlatformBackupSettingsScalarFieldEnum = {
+  singletonKey: 'singletonKey',
+  enabled: 'enabled',
+  scheduleHourUtc: 'scheduleHourUtc',
+  fullDayOfWeek: 'fullDayOfWeek',
+  retentionDays: 'retentionDays',
+  autoPurge: 'autoPurge',
+  lastScheduledAt: 'lastScheduledAt',
+  lockUntil: 'lockUntil',
+  updatedBy: 'updatedBy',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PlatformBackupSettingsScalarFieldEnum = (typeof PlatformBackupSettingsScalarFieldEnum)[keyof typeof PlatformBackupSettingsScalarFieldEnum]
 
 
 export const PlatformTenantScalarFieldEnum = {
@@ -2185,19 +2259,19 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
-export const JsonNullValueInput = {
-  JsonNull: JsonNull
-} as const
-
-export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
-
-
 export const NullableJsonNullValueInput = {
   DbNull: DbNull,
   JsonNull: JsonNull
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {

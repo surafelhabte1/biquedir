@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useTheme } from "react-native-paper";
 import { z } from "zod";
 import { SavingPlanField } from "../fields/saving-plan-field";
-import { checkIdentity, personFields, profileShape, roleField, savingPlanSchema } from "../member-form-schema";
+import { checkIdentity, emailField, personFields, profileShape, roleField, savingPlanSchema } from "../member-form-schema";
 import { createPerson, enrollParticipant, updateProfile } from "../members-data";
 import {
   emptySavingPlan,
@@ -24,6 +24,7 @@ type RegisterValues = {
   name: string;
   phone: string;
   alternatePhone: string;
+  email: string;
   identityType: string;
   identityValue: string;
   role: string;
@@ -33,11 +34,12 @@ type RegisterValues = {
 function registerSchema(isNew: boolean) {
   const saving = savingPlanSchema("add");
   if (!isNew) {
-    // An existing account keeps its details; only the role and saving are asked.
+    // Existing accounts keep their details, except for an optional email update.
     return z.object({
       name: z.string(),
       phone: z.string(),
       alternatePhone: z.string(),
+      email: profileShape.email,
       identityType: z.string(),
       identityValue: z.string(),
       role: profileShape.role,
@@ -83,7 +85,7 @@ export function RegisterMemberForm({
   const fields: FieldConfig<RegisterValues>[] = [
     ...(isNew
       ? personFields<RegisterValues>(scope.tenantId, setIdentityUploading)
-      : []),
+      : [emailField<RegisterValues>()]),
     roleField<RegisterValues>({ officerRoles }),
     {
       name: "saving",
@@ -106,6 +108,7 @@ export function RegisterMemberForm({
             ),
             phone,
             ...(alternatePhone ? { alternatePhone } : {}),
+            ...(values.email.trim() ? { email: values.email.trim() } : {}),
             ...(values.identityType && values.identityValue.trim()
               ? { identityType: values.identityType, identityValue: values.identityValue.trim() }
               : {}),
@@ -126,13 +129,15 @@ export function RegisterMemberForm({
             }
           : {}),
       });
-      if (values.role && values.role !== "Member") {
-        // Keep an existing account's name and phone; only the tenant role changes.
+      const emailChanged = values.email.trim() !== (resolution.user?.email ?? "");
+      if ((!isNew && emailChanged) || (values.role && values.role !== "Member")) {
+        // Keep an existing account's name and phone unless those fields are edited here.
         await updateProfile(scope, enrolled.cycleParticipationId, {
           name: isNew ? values.name.trim() : name,
           phone,
           ...(alternatePhone ? { alternatePhone } : {}),
-          role: values.role,
+          ...(emailChanged ? { email: values.email.trim() } : {}),
+          ...(values.role && values.role !== "Member" ? { role: values.role } : {}),
         });
       }
       Toast.show({ type: "success", text1: translateKey(en.equb.members.memberAddedToThisCycle) });
@@ -158,6 +163,7 @@ export function RegisterMemberForm({
         name: "",
         phone: resolution.phone,
         alternatePhone: "",
+        email: resolution.user?.email ?? "",
         identityType: "",
         identityValue: "",
         role: "Member",
