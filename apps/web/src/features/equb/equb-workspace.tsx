@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation";
 import type { EqubWorkspace, EqubCycle, EqubCycleOverview, CurrentPayout, EligiblePosition } from "../../../../../packages/contracts/src/equb/index";
 import { Button, PageHeader, SectionCard, Field, Select, Notice, EmptyState, LoadingState, WorkspaceSetupFields } from "../../components/ui";
+import { ContentSkeleton } from "../../components/ui/skeleton";
 import { Dialog } from "../../components/ui/dialog";
 import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
 import { formatDate, money } from "../../components/ui/format";
@@ -250,7 +251,7 @@ export function EqubWorkspaceView({ tenantId, workspaceId, cycleId, cycleStatus 
   return <div className="ui-workflow equb-workspace" aria-busy={pending}>
     {error && <Notice tone="error">{error} <Button variant="ghost" disabled={pending} onClick={() => void run(load)}>{t("Try again")}</Button></Notice>}
     {success && <Notice tone="success" onDismiss={() => setSuccess("")}>{success}</Notice>}
-    {!loaded && !error && <LoadingState label={t("Loading EQUB workspace...")} />}
+    {!loaded && !error && <ContentSkeleton variant="dashboard" />}
     {loaded && !selected && !error && <EmptyState title={t("No EQUB has been established")}>{workspaces.canCreateWorkspace ? t("Establish an EQUB workspace to get started.") : t("An authorized operator must establish a workspace for this organization.")}</EmptyState>}
     {selected && loaded && <>
       {(workspaces.items.length > 1 || workspaces.nextCursor) &&<div className="ui-workspace-control"><Field id="equb-workspace" label={t("EQUB workspace")}><Select value={selected.equbWorkspaceId} disabled={pending} onChange={event => router.push(equbPath(tenantId, view, event.target.value))}>{!workspaces.items.some(w => w.equbWorkspaceId === selected.equbWorkspaceId) && <option value={selected.equbWorkspaceId}>{selected.name}</option>}{workspaces.items.map(w => <option key={w.equbWorkspaceId} value={w.equbWorkspaceId}>{w.name}</option>)}</Select></Field>{workspaces.nextCursor && <Button variant="ghost" disabled={pending} onClick={() => void run(async () => { const page = await equbRequest<Page<EqubWorkspace>>(`${base}?cursor=${encodeURIComponent(workspaces.nextCursor!)}`); setWorkspaces({ ...page, canCreateWorkspace: workspaces.canCreateWorkspace, items: [...workspaces.items, ...page.items] }); })}>{t("More workspaces")}</Button>}</div>}

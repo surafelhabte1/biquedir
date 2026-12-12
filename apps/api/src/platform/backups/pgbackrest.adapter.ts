@@ -7,7 +7,6 @@ const CONTROL_TABLES = [
   "app.platform_backup_history",
   "app.platform_restore_history",
   "app.platform_backup_settings",
-  "app.system_maintenance",
   "auth.session",
   "auth.verification",
   "audit.audit_event",
@@ -31,7 +30,7 @@ export type PgBackup = {
   label: string;
   type: "FULL" | "DIFFERENTIAL" | "INCREMENTAL";
   sizeBytes: number | null;
-  databaseSizeBytes: number | null;
+  clusterSizeBytes: number | null;
   startedAt: string | null;
   completedAt: string | null;
 };
@@ -82,8 +81,8 @@ export class PgBackRestAdapter {
         return {
           label: String(backup.label ?? ""),
           type: type === "DIFF" ? "DIFFERENTIAL" : type === "INCR" ? "INCREMENTAL" : "FULL",
-          sizeBytes: this.number(repo?.delta ?? repo?.size),
-          databaseSizeBytes: this.number(backup.info?.size),
+          sizeBytes: this.number(repo?.size ?? repo?.delta),
+          clusterSizeBytes: this.number(backup.info?.size),
           startedAt: this.iso(timestamp?.start),
           completedAt: this.iso(timestamp?.stop),
         } satisfies PgBackup;
@@ -134,8 +133,8 @@ export class PgBackRestAdapter {
       return {
         label: String(backup.label ?? ""),
         type: rawType === "DIFF" ? "DIFFERENTIAL" : rawType === "INCR" ? "INCREMENTAL" : "FULL",
-        sizeBytes: this.number(repo?.delta ?? repo?.size),
-        databaseSizeBytes: this.number(backup.info?.size),
+        sizeBytes: this.number(repo?.size ?? repo?.delta),
+        clusterSizeBytes: this.number(backup.info?.size),
         startedAt: this.iso(backup.timestamp?.start),
         completedAt: this.iso(backup.timestamp?.stop),
       };
@@ -171,6 +170,7 @@ export class PgBackRestAdapter {
 
   async recoveryPlan(target: Date): Promise<RecoveryPlan> {
     if (!Number.isFinite(target.getTime()) || target.getTime() > Date.now()) throw new ConflictException("Choose a valid recovery time in the past.");
+    await this.ensureWalArchivedThrough(target);
     const [backups, window] = await Promise.all([this.listBackups(), this.recoveryWindow()]);
     const base = backups.filter((backup) => backup.type === "FULL" && backup.completedAt && Date.parse(backup.completedAt) <= target.getTime()).at(-1);
     const earliest = window.earliest ? Date.parse(window.earliest) : NaN;
@@ -187,36 +187,47 @@ export class PgBackRestAdapter {
     };
   }
 
-  async stageRestore(target: Date, restoreId: string) {
+  async stageRestore(target: Date, restoreId: string, signal?: AbortSignal) {
     const stagePath = `${this.stagingRoot}/${restoreId}`;
-    await this.inContainer("rm", ["-rf", stagePath], 60_000);
-    await this.inContainer("mkdir", ["-p", stagePath], 30_000);
+    const socketDir = `/tmp/biquedir-restore-${restoreId}`;
+    const logPath = `/tmp/biquedir-restore-${restoreId}.log`;
     try {
+      signal?.throwIfAborted();
+      await this.inContainer("rm", ["-rf", stagePath, socketDir], 60_000, true, signal);
+      await this.inContainer("mkdir", ["-p", stagePath, socketDir], 30_000, true, signal);
       await this.runPgBackRest([
-        "--type=time", "--target", this.pgBackRestTarget(target), "--target-action=promote",
+        "--process-max=4", "--type=time", "--target", this.pgBackRestTarget(target), "--target-action=promote",
         `--pg1-path=${stagePath}`, "restore",
-      ], this.timeout);
-      const logPath = `/tmp/biquedir-restore-${restoreId}.log`;
-      const serverOptions = `-p ${this.stagingPort} -c archive_mode=off -c archive_command=/bin/true -c unix_socket_directories=/tmp -c shared_buffers=64MB -c listen_addresses=''`;
-      await this.inContainer("pg_ctl", ["-D", stagePath, "-l", logPath, "-w", "-t", "180", "-o", serverOptions, "start"], 210_000);
-      await this.waitUntilPromoted();
-      const tables = await this.readTables(this.stagingPort);
-      const currentTables = await this.readTables();
+      ], this.timeout, signal);
+      const serverOptions = `-p ${this.stagingPort} -c archive_mode=off -c archive_command=/bin/true -c unix_socket_directories=${socketDir} -c shared_buffers=64MB -c listen_addresses=''`;
+      try {
+        await this.inContainer("pg_ctl", ["-D", stagePath, "-l", logPath, "-w", "-t", "180", "-o", serverOptions, "start"], 210_000, true, signal);
+      } catch (error) {
+        const log = await this.inContainer("tail", ["-n", "60", logPath], 15_000, false).catch(() => "");
+        throw new ServiceUnavailableException(log.trim() || this.errorText(error));
+      }
+      signal?.throwIfAborted();
+      await this.waitUntilPromoted(stagePath, socketDir, logPath, signal);
+      const tables = await this.readTables(this.stagingPort, socketDir, signal);
+      const currentTables = await this.readTables(undefined, "/tmp", signal);
       const compareTables = [...new Set([...tables, ...currentTables])];
       const [counts, currentCounts] = await Promise.all([
-        this.tableCounts(this.stagingPort, compareTables.filter((table) => tables.includes(table))),
-        this.tableCounts(undefined, compareTables.filter((table) => currentTables.includes(table))),
+        this.tableCounts(this.stagingPort, compareTables.filter((table) => tables.includes(table)), socketDir, signal),
+        this.tableCounts(undefined, compareTables.filter((table) => currentTables.includes(table)), "/tmp", signal),
       ]);
-      const snapshotPath = `${this.stagingRoot}/snapshot-${restoreId}.sql`;
-      const excludes = [...CONTROL_TABLES.map((table) => `--exclude-table='${table}'`), "--exclude-schema=audit"].join(" ");
-      await this.inContainer("sh", ["-lc", `pg_dump -h /tmp -p ${this.stagingPort} -U '${this.dbUser}' -d '${this.database}' --data-only --no-owner --no-privileges ${excludes} -f '${snapshotPath}'`], this.timeout);
+      signal?.throwIfAborted();
       const currentByTable = new Map(currentCounts.map((item) => [item.table, item.rows]));
       const restoredByTable = new Map(counts.map((item) => [item.table, item.rows]));
-      const differences = compareTables.map((table) => ({ table, currentRows: currentByTable.get(table) ?? 0, restoredRows: restoredByTable.get(table) ?? 0, difference: (restoredByTable.get(table) ?? 0) - (currentByTable.get(table) ?? 0) })).filter((item) => item.difference !== 0);
+      const differences = compareTables.map((table) => ({ table, currentRows: currentByTable.get(table) ?? 0, restoredRows: restoredByTable.get(table) ?? 0, difference: (restoredByTable.get(table) ?? 0) - (currentByTable.get(table) ?? 0) })).filter((item) => item.difference !== 0).sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
+      const snapshotPath = `${this.stagingRoot}/snapshot-${restoreId}.sql`;
+      const excludes = [...CONTROL_TABLES.map((table) => `--exclude-table='${table}'`), "--exclude-schema=audit"].join(" ");
+      await this.inContainer("sh", ["-lc", `pg_dump -h '${socketDir}' -p ${this.stagingPort} -U '${this.dbUser}' -d '${this.database}' --data-only --no-owner --no-privileges ${excludes} -f '${snapshotPath}'`], this.timeout, true, signal);
       return { stagePath, snapshotPath, tables: compareTables, counts, differences, changedTables: differences.length };
     } finally {
-      await this.inContainer("pg_ctl", ["-D", stagePath, "-m", "fast", "-w", "stop"], 60_000).catch(() => undefined);
-      await this.inContainer("rm", ["-rf", stagePath], 60_000).catch(() => undefined);
+      const serverRunning = await this.inContainer("pg_ctl", ["-D", stagePath, "status"], 15_000, false).then(() => true).catch(() => false);
+      if (serverRunning) await this.inContainer("pg_ctl", ["-D", stagePath, "-m", "fast", "-w", "stop"], 60_000).catch(() => undefined);
+      await this.inContainer("rm", ["-rf", stagePath, socketDir, logPath], 60_000).catch(() => undefined);
+      if (signal?.aborted) await this.inContainer("rm", ["-f", `${this.stagingRoot}/snapshot-${restoreId}.sql`], 30_000).catch(() => undefined);
     }
   }
 
@@ -244,7 +255,47 @@ export class PgBackRestAdapter {
   }
 
   async claimScheduledBackup(): Promise<{ updated_by: string; retention_days: number; auto_purge: boolean; full_day_of_week: number } | null> {
-    const output = await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-t", "-A", "-F", "\t", "-c", "SELECT updated_by,retention_days,auto_purge,full_day_of_week FROM app.claim_platform_backup_schedule()"], 30_000);
+    const claim = `WITH clock AS (
+      SELECT now() AS current_at,
+             (now() AT TIME ZONE 'UTC')::date AS utc_date,
+             extract(hour FROM now() AT TIME ZONE 'UTC')::integer AS utc_hour,
+             date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS utc_day_start
+    ), last_failure AS (
+      SELECT max(history.started_at) AS failed_at
+      FROM app.platform_backup_history AS history CROSS JOIN clock
+      WHERE history.trigger_type = 'SCHEDULED'
+        AND history.status = 'FAILED'
+        AND history.started_at >= clock.utc_day_start
+    ), claimed AS (
+      UPDATE app.platform_backup_settings AS settings
+         SET last_scheduled_at = CASE
+               WHEN settings.last_scheduled_at IS NULL
+                 OR (settings.last_scheduled_at AT TIME ZONE 'UTC')::date < clock.utc_date
+               THEN clock.current_at
+               ELSE settings.last_scheduled_at
+             END,
+             lock_until = clock.current_at + interval '8 hours'
+        FROM clock CROSS JOIN last_failure
+       WHERE settings.singleton_key = 'GLOBAL'
+         AND settings.enabled = true
+         AND settings.updated_by IS NOT NULL
+         AND settings.schedule_hour_utc <= clock.utc_hour
+         AND (
+           settings.last_scheduled_at IS NULL
+           OR (settings.last_scheduled_at AT TIME ZONE 'UTC')::date < clock.utc_date
+           OR last_failure.failed_at <= clock.current_at - interval '15 minutes'
+         )
+         AND (settings.lock_until IS NULL OR settings.lock_until <= clock.current_at)
+         AND NOT EXISTS (
+           SELECT 1 FROM app.platform_backup_history AS active
+            WHERE active.trigger_type = 'SCHEDULED'
+              AND active.status = 'IN_PROGRESS'
+              AND active.started_at > clock.current_at - interval '8 hours'
+         )
+       RETURNING settings.updated_by, settings.retention_days, settings.auto_purge, settings.full_day_of_week
+    )
+    SELECT updated_by, retention_days, auto_purge, full_day_of_week FROM claimed`;
+    const output = await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-t", "-A", "-F", "\t", "-c", claim], 30_000);
     const line = output.trim().split(/\r?\n/).at(-1);
     if (!line) return null;
     const [updatedBy, retentionDays, autoPurge, fullDayOfWeek] = line.split("\t");
@@ -258,33 +309,77 @@ export class PgBackRestAdapter {
     await this.inContainer("rm", ["-f", snapshotPath], 30_000).catch(() => undefined);
   }
 
-  private async waitUntilPromoted() {
-    const deadline = Date.now() + 180_000;
-    while (Date.now() < deadline) {
-      const state = await this.inContainer("psql", ["-h", "/tmp", "-p", String(this.stagingPort), "-U", this.dbUser, "-d", this.database, "-tAc", "SELECT pg_is_in_recovery()"], 15_000).catch(() => "t");
-      if (state.trim() === "f") return;
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-    }
-    throw new ServiceUnavailableException("Staged PostgreSQL did not reach the selected recovery time.");
+  async discardRestore(restoreId: string, snapshotPath?: string | null) {
+    if (!/^[0-9a-f-]{36}$/i.test(restoreId)) throw new Error("Recovery ID is invalid.");
+    const stagePath = `${this.stagingRoot}/${restoreId}`;
+    const socketDir = `/tmp/biquedir-restore-${restoreId}`;
+    const logPath = `/tmp/biquedir-restore-${restoreId}.log`;
+    const serverRunning = await this.inContainer("pg_ctl", ["-D", stagePath, "status"], 15_000, false).then(() => true).catch(() => false);
+    if (serverRunning) await this.inContainer("pg_ctl", ["-D", stagePath, "-m", "fast", "-w", "stop"], 60_000).catch(() => undefined);
+    await this.inContainer("rm", ["-rf", stagePath, socketDir, logPath], 60_000);
+    await this.deleteSnapshot(snapshotPath ?? `${this.stagingRoot}/snapshot-${restoreId}.sql`);
   }
 
-  private async readTables(port?: number) {
+  private async ensureWalArchivedThrough(target: Date) {
+    const state = await this.readArchiverState();
+    if (state.archivedAt && Date.parse(state.archivedAt) >= target.getTime()) return;
+    const switchedSegment = (await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-tAc", "SELECT pg_switch_wal()"], 15_000, false)).trim();
+    if (!/^[0-9A-F]{24}$/i.test(switchedSegment)) throw new ServiceUnavailableException("Could not flush the current PostgreSQL WAL segment for recovery preview.");
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline) {
+      const current = await this.readArchiverState();
+      if (current.lastArchivedWal && current.lastArchivedWal.localeCompare(switchedSegment) >= 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    throw new ServiceUnavailableException("The WAL needed for this recovery time has not reached the backup repository yet. Try again shortly.");
+  }
+
+  private async readArchiverState() {
+    const output = await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-t", "-A", "-F", "\t", "-c", "SELECT COALESCE(last_archived_wal, ''), COALESCE(last_archived_time::text, '') FROM pg_stat_archiver"], 10_000, false);
+    const [lastArchivedWal = "", archivedAt = ""] = output.trim().split("\t");
+    const parsed = archivedAt ? new Date(archivedAt.includes("+") || archivedAt.endsWith("Z") ? archivedAt : `${archivedAt}Z`) : null;
+    return { lastArchivedWal, archivedAt: parsed && Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null };
+  }
+
+  private async waitUntilPromoted(stagePath: string, socketDir: string, logPath: string, signal?: AbortSignal) {
+    const deadline = Date.now() + 180_000;
+    while (Date.now() < deadline) {
+      signal?.throwIfAborted();
+      const state = await this.inContainer("psql", ["-h", socketDir, "-p", String(this.stagingPort), "-U", this.dbUser, "-d", this.database, "-tAc", "SELECT pg_is_in_recovery()"], 3_000, false, signal).catch(() => "t");
+      if (state.trim() === "f") return;
+      const running = await this.inContainer("pg_ctl", ["-D", stagePath, "status"], 3_000, false, signal).then(() => true).catch(() => false);
+      if (!running) {
+        const log = await this.inContainer("tail", ["-n", "80", logPath], 10_000, false).catch(() => "");
+        throw new ServiceUnavailableException(log.trim() || "The staged PostgreSQL server stopped before recovery completed.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    const log = await this.inContainer("tail", ["-n", "80", logPath], 10_000, false).catch(() => "");
+    throw new ServiceUnavailableException(log.trim() || "Staged PostgreSQL did not reach the selected recovery time.");
+  }
+
+  private async readTables(port?: number, socketDir = "/tmp", signal?: AbortSignal) {
     const sql = `SELECT table_schema || '.' || table_name FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema NOT IN ('pg_catalog','information_schema','audit') AND NOT (table_schema || '.' || table_name = ANY(ARRAY[${CONTROL_TABLES.map((table) => `'${table}'`).join(",")}])) ORDER BY table_schema, table_name`;
-    const args = [...(port ? ["-h", "/tmp", "-p", String(port)] : []), "-U", this.dbUser, "-d", this.database, "-t", "-A", "-c", sql];
-    const out = await this.inContainer("psql", args, 120_000);
+    const args = [...(port ? ["-h", socketDir, "-p", String(port)] : []), "-U", this.dbUser, "-d", this.database, "-t", "-A", "-c", sql];
+    const out = await this.inContainer("psql", args, 120_000, true, signal);
     return out.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/i.test(line));
   }
 
-  private async tableCounts(port: number | undefined, tables: string[]) {
-    const counts: TableCount[] = [];
-    for (const table of tables) {
+  private async tableCounts(port: number | undefined, tables: string[], socketDir = "/tmp", signal?: AbortSignal) {
+    if (!tables.length) return [];
+    if (tables.some((table) => !/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/i.test(table))) throw new Error("Recovery comparison table name is invalid.");
+    const statements = tables.map((table) => {
       const [schema, name] = table.split(".");
-      const sql = `SELECT count(*) FROM "${schema}"."${name}"`;
-      const hostArgs = port === undefined ? [] : ["-h", "/tmp", "-p", String(port)];
-      const output = await this.inContainer("psql", [...hostArgs, "-U", this.dbUser, "-d", this.database, "-tAc", sql], 120_000);
-      counts.push({ table, rows: Number(output.trim()) || 0 });
-    }
-    return counts;
+      return `SELECT '${table}' AS table_name, count(*)::bigint AS row_count FROM "${schema}"."${name}"`;
+    });
+    const sql = statements.join(" UNION ALL ");
+    const hostArgs = port === undefined ? [] : ["-h", socketDir, "-p", String(port)];
+    const output = await this.inContainer("psql", [...hostArgs, "-U", this.dbUser, "-d", this.database, "-t", "-A", "-F", "\t", "-c", sql], 120_000, true, signal);
+    return output.split(/\r?\n/).flatMap((line): TableCount[] => {
+      const [table, count] = line.trim().split("\t");
+      if (!table || !count || !/^[0-9]+$/.test(count)) return [];
+      return [{ table, rows: Number(count) }];
+    });
   }
 
   private async info(): Promise<RawStanza[]> {
@@ -299,29 +394,25 @@ export class PgBackRestAdapter {
   }
 
   private async latestArchivedWalTime() {
-    const value = await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-tAc", "SELECT COALESCE(last_archived_time::text, '') FROM pg_stat_archiver"], 20_000).catch(() => "");
-    const text = value.trim();
-    if (!text) return null;
-    const date = new Date(text.includes("+") || text.endsWith("Z") ? text : `${text}Z`);
-    return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+    return (await this.readArchiverState().catch(() => ({ lastArchivedWal: "", archivedAt: null }))).archivedAt;
   }
 
-  private async runPgBackRest(args: string[], timeout = this.timeout) {
-    return this.inContainer("pgbackrest", [`--stanza=${this.stanza}`, ...args], timeout);
+  private async runPgBackRest(args: string[], timeout = this.timeout, signal?: AbortSignal) {
+    return this.inContainer("pgbackrest", [`--stanza=${this.stanza}`, ...args], timeout, true, signal);
   }
 
-  private async inContainer(program: string, args: string[], timeout = this.timeout) {
+  private async inContainer(program: string, args: string[], timeout = this.timeout, logFailure = true, signal?: AbortSignal) {
     try {
       const executable = process.platform === "win32" ? "wsl.exe" : "docker";
       const dockerArgs = ["exec", "-u", "postgres", this.container, program, ...args];
       const executableArgs = process.platform === "win32" ? ["--exec", "docker", ...dockerArgs] : dockerArgs;
       const result = await execFileAsync(executable, executableArgs, {
-        timeout, windowsHide: true, maxBuffer: 32 * 1024 * 1024,
+        timeout, windowsHide: true, maxBuffer: 32 * 1024 * 1024, signal,
       });
       return result.stdout;
     } catch (error) {
       const detail = this.errorText(error);
-      this.logger.error(`Docker command failed (${program}): ${detail}`);
+      if (logFailure) this.logger.error(`Docker command failed (${program}): ${detail}`);
       throw new ServiceUnavailableException(`Database backup operation failed: ${detail.slice(0, 1200)}`);
     }
   }
@@ -330,11 +421,15 @@ export class PgBackRestAdapter {
     const prefix = `${this.stagingRoot}/apply-`;
     if (!path.startsWith(prefix) || !/^[a-z0-9./_-]+$/i.test(path)) throw new Error("Restore script path is invalid.");
     await new Promise<void>((resolve, reject) => {
-      const child = spawn("docker", ["exec", "-i", this.container, "sh", "-c", `cat > '${path}'`], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+      const dockerArgs = ["exec", "-i", this.container, "sh", "-c", `cat > '${path}'`];
+      const executable = process.platform === "win32" ? "wsl.exe" : "docker";
+      const args = process.platform === "win32" ? ["--exec", "docker", ...dockerArgs] : dockerArgs;
+      const child = spawn(executable, args, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
       let stderr = "";
       child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
-      child.on("error", reject);
-      child.on("close", (code) => code === 0 ? resolve() : reject(new Error(stderr || `Docker file transfer exited with ${code}.`)));
+      child.on("error", (error) => reject(new ServiceUnavailableException(`Could not transfer the recovery script to the database container: ${error.message}`)));
+      child.on("close", (code) => code === 0 ? resolve() : reject(new ServiceUnavailableException(stderr.trim() || `Database container file transfer exited with code ${code}.`)));
+      child.stdin.on("error", (error) => reject(new ServiceUnavailableException(`Could not send the recovery script to the database container: ${error.message}`)));
       child.stdin.end(value);
     });
   }

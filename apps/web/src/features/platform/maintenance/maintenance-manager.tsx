@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Field, Input, Notice, SectionCard, Select, StatusBadge } from "../../../components/ui";
 import { ConfirmationDialog } from "../../../components/ui/confirmation-dialog";
+import { ContentSkeleton } from "../../../components/ui/skeleton";
 import { useT } from "../../../i18n/client";
 
 type State = { enabled: boolean; scheduledAt: string | null; enabledAt: string | null; durationMinutes: number | null; endsAt: string | null; reason: string | null; channels: string[]; updatedAt: string };
@@ -96,18 +97,18 @@ export function MaintenanceManager() {
     setChannels((current) => current.includes(channel) ? current.filter((item) => item !== channel) : [...current, channel]);
   }
 
+  if (loading && !state) return <ContentSkeleton variant="form" />;
+
   return <div className="maintenance-manager">
     <header className="maintenance-manager__header">
       <div><h2>{t("System maintenance")}</h2><p>{t("Temporarily restrict platform access while maintenance is in progress.")}</p></div>
       <div className="maintenance-manager__header-actions">
-        <StatusBadge status={state?.enabled ? "ACTIVE" : state?.scheduledAt || loading ? "PENDING" : "READY"} label={t(loading && !state ? "Loading maintenance settings..." : state?.enabled ? "Maintenance active" : state?.scheduledAt ? "Scheduled" : "Operational")} />
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>{loading ? t("Refreshing...") : t("Refresh")}</Button>
+        <StatusBadge status={state?.enabled ? "ACTIVE" : state?.scheduledAt ? "PENDING" : "READY"} label={t(state?.enabled ? "Maintenance active" : state?.scheduledAt ? "Scheduled" : "Operational")} />
       </div>
     </header>
 
     {error && <Notice tone="error">{error}</Notice>}
     {notice && <Notice tone="success">{notice}</Notice>}
-    {loading && !state && <p className="ui-muted">{t("Loading maintenance settings...")}</p>}
     {state?.enabled && <SectionCard className="maintenance-manager__active">
       <div className="maintenance-manager__state-heading"><div><strong>{t("Maintenance is active")}</strong><span>{state.reason}</span></div><StatusBadge status="ACTIVE" label={t("Active")} /></div>
       <dl className="maintenance-manager__details">
