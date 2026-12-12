@@ -439,10 +439,13 @@ function describePlatform(item: PlatformNotification, t: Translate) {
     }
     case "PLATFORM_SUBSCRIPTION_PLAN_REQUESTED": {
       const isCapacity = p.requestType === "CAPACITY_ADDON";
+      const isRenewal = p.requestType === "RENEWAL";
       return {
         tone: "amber",
-        title: t(isCapacity ? "Capacity add-on request" : "Subscription plan request"),
-        body: isCapacity
+        title: t(isCapacity ? "Capacity add-on request" : isRenewal ? "Plan renewal request" : "Subscription plan request"),
+        body: isRenewal
+          ? t("{name} asked to renew {plan} and submitted a payment of {amount} for review.", { name: text(p.workspaceName), plan: text(p.planName), amount: `ETB ${text(p.amountEtb)}` })
+          : isCapacity
           ? t("{name} requested additional capacity and submitted {amount} for review.", { name: text(p.workspaceName), amount: `ETB ${text(p.amountEtb)}` })
           : t("{name} requested {plan} and submitted a payment of {amount} for review.", { name: text(p.workspaceName), plan: text(p.planName), amount: `ETB ${text(p.amountEtb)}` }),
         href: productCode && text(p.requestId) ? `${page}?focusRequestId=${encodeURIComponent(text(p.requestId))}` : "/platform/overview",

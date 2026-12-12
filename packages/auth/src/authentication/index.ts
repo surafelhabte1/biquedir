@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { username } from "better-auth/plugins";
 import { prisma } from "@biquedir/database";
@@ -96,6 +96,16 @@ export const auth = betterAuth({
       `;
       const canonicalUsername = aliases[0]?.username;
       if (canonicalUsername) body.username = canonicalUsername.startsWith("251") ? `+${canonicalUsername}` : canonicalUsername;
+      // A household waiting for its successor to verify the new phone cannot sign in
+      // with a password until the number is confirmed by SMS code.
+      const pending = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT v.id
+          FROM auth."user" u
+          JOIN auth.verification v ON v.identifier = 'successor-verification:' || u.id::text AND v.value = 'REQUIRED'
+         WHERE u.username = ${canonicalUsername ?? aliasUsername}
+         LIMIT 1
+      `;
+      if (pending.length) throw new APIError("FORBIDDEN", { code: "SUCCESSOR_VERIFICATION_REQUIRED", message: "Verify this phone number with an SMS code before signing in." });
     }),
   },
 

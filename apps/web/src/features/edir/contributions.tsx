@@ -199,12 +199,18 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     return paid > 0 ? "PARTIAL" : "UNPAID";
   };
   const paymentStatusLabel = (status: string) => status === "PENDING" ? t("Pending") : status === "PAID" ? t("Paid") : status === "PARTIAL" ? t("Partially paid") : t("Unpaid");
+  // A contribution gets one late-payment Penalty Fee per member.
+  const hasLatePenalty = (item: Obligation) => data.obligations.some((other) => other.type === "PENALTY"
+    && other.membershipId === item.membershipId
+    && other.dueDate === item.dueDate
+    && /^Late payment penalty for contribution due /.test(other.reason ?? ""));
   const isContributionPenaltyDue = (item: Obligation) => !memberView
     && canRecordContributions
     && item.type === "REGULAR_CONTRIBUTION"
     && ["UNPAID", "PARTIAL"].includes(paymentStatusFor(item))
     && Number.isFinite(contributionDeadline(item))
-    && currentTime >= contributionDeadline(item);
+    && currentTime >= contributionDeadline(item)
+    && !hasLatePenalty(item);
   const selectedPendingRequest = selectedObligation ? pendingRequestFor(selectedObligation) : null;
   const addingToBatch = addingToBatchId
     ? data.obligations.find((item) => item.batchId === addingToBatchId && item.type !== "REGULAR_CONTRIBUTION")
@@ -243,7 +249,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     return (view === "contributions" && !memberView ? true : matchesSearch) && matchesBalance && matchesCollectedDate && matchesType;
   }), [pageObligations, search, statusFilter, collectedDateFilter, obligationTypeFilter, view, memberView, pendingRequestsByObligation, data.amountSettings]);
   const obligationCategories = useMemo(() => {
-    const categories = new Map<string, { id: string; type: string; reason: string | null; createdAt: string; dueDate: string; amount: string; members: Obligation[] }>();
+    const categories = new Map<string, { id: string; batchId: string | null; type: string; reason: string | null; createdAt: string; dueDate: string; amount: string; members: Obligation[] }>();
     for (const item of filtered) {
       // Older one-time obligations predate batch IDs. Rows created together share
       // these fields and the database transaction timestamp, so retain them as a
@@ -253,8 +259,15 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       const legacyBatch = legacyCreatedAt
         ? JSON.stringify([item.type, item.reason, item.dueDate, item.amount, legacyCreatedAt.toISOString()])
         : item.obligationId;
-      const id = item.batchId ?? `legacy:${legacyBatch}`;
-      const category = categories.get(id) ?? { id, type: item.type, reason: item.reason, createdAt: item.createdAt ?? item.dueDate, dueDate: item.dueDate, amount: item.amount, members: [] };
+      // The same Penalty Fee (reason, due date and amount) shows as one row even when it
+      // was assigned in several steps.
+      const id = item.type === "PENALTY"
+        ? `penalty:${JSON.stringify([item.reason, item.dueDate, item.amount])}`
+        : item.batchId ?? `legacy:${legacyBatch}`;
+      const category = categories.get(id) ?? { id, batchId: null, type: item.type, reason: item.reason, createdAt: item.createdAt ?? item.dueDate, dueDate: item.dueDate, amount: item.amount, members: [] };
+      if (item.createdAt && Date.parse(item.createdAt) < Date.parse(category.createdAt)) category.createdAt = item.createdAt;
+      // Members are added to the group's first assignment.
+      if (item.batchId && (!category.batchId || (item.createdAt && Date.parse(item.createdAt) <= Date.parse(category.createdAt)))) category.batchId = item.batchId;
       category.members.push(item);
       categories.set(id, category);
     }
@@ -301,7 +314,6 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
     && !data.obligations.some((item) => item.type === "REGULAR_CONTRIBUTION" && item.periodStart === data.nextContributionDate && item.membershipId === member.membershipId))
     .sort((left, right) => left.memberNumber.localeCompare(right.memberNumber, undefined, { numeric: true }));
   const advancePaymentByMembership = new Map((data.advancePayments ?? []).map((payment) => [payment.membershipId, payment]));
-  const latestContributionPeriod = data.obligations.filter((item) => item.type === "REGULAR_CONTRIBUTION").sort((a, b) => b.dueDate.localeCompare(a.dueDate))[0]?.periodStart;
   const filteredAdvanceMembers = advanceEligibleMembers.filter((member) => `${member.memberName} ${member.memberNumber}`.toLocaleLowerCase().includes(advanceSearch.trim().toLocaleLowerCase()));
   const filteredSelectableAdvanceMembers = filteredAdvanceMembers.filter((member) => !advancePaymentByMembership.has(member.membershipId));
   const advancePages = Math.max(1, Math.ceil(filteredAdvanceMembers.length / advancePageSize));
@@ -323,11 +335,14 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
   const reviewPaidAmount = Number(reviewPaymentObligation?.allocatedAmount ?? 0);
   const reviewAmountExceedsBalance = !reviewPaymentObligation || reviewRequestedAmount > reviewOutstandingAmount || reviewOutstandingAmount <= 0;
   const reviewBalanceAfterApproval = Math.max(0, reviewOutstandingAmount - reviewRequestedAmount);
-  const existingBatchMemberships = useMemo(() => new Set(
-    addingToBatchId
-      ? data.obligations.filter((item) => item.batchId === addingToBatchId).map((item) => item.membershipId)
-      : [],
-  ), [addingToBatchId, data.obligations]);
+  const existingBatchMemberships = useMemo(() => {
+    if (!addingToBatchId) return new Set<string>();
+    const batch = data.obligations.filter((item) => item.batchId === addingToBatchId);
+    const first = batch[0];
+    // A Penalty Fee group can span several assignments; hide everyone who already has it.
+    return new Set(data.obligations.filter((item) => item.batchId === addingToBatchId
+      || (first?.type === "PENALTY" && item.type === "PENALTY" && item.reason === first.reason && item.dueDate === first.dueDate)).map((item) => item.membershipId));
+  }, [addingToBatchId, data.obligations]);
   const matchingMembers = useMemo(() => {
     const query = memberSearch.trim().toLocaleLowerCase();
     return data.members.filter((member) => {
@@ -703,7 +718,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
                 <div className={`edir-obligation-assigned-tools ${!memberView && canRecordContributions ? "has-penalty-action" : ""}`}>
                   <Field id={`edir-category-member-search-${category.id}`} label={t("Search assigned members")}><Input id={`edir-category-member-search-${category.id}`} type="search" value={categoryMemberSearch} onChange={(event) => { setCategoryMemberSearch(event.target.value); setCategoryMemberPage(1); }} placeholder={t("Search by name or member number")} /></Field>
                   <Field id={`edir-category-member-status-${category.id}`} label={t("Payment status")}><Select id={`edir-category-member-status-${category.id}`} value={categoryMemberStatus} onChange={(event) => { setCategoryMemberStatus(event.target.value); setCategoryMemberPage(1); }}><option value="ALL">{t("All statuses")}</option><option value="PENDING">{t("Pending")}</option><option value="UNPAID">{t("Unpaid")}</option><option value="PARTIAL">{t("Partially paid")}</option><option value="PAID">{t("Paid")}</option></Select></Field>
-                  {!memberView && canRecordContributions && !category.id.startsWith("legacy:") && <Button type="button" variant="secondary" disabled={!canAddMembersToday(category.id)} title={!canAddMembersToday(category.id) ? t("Members can only be added on the day this fee was created.") : undefined} onClick={() => { setAddingToBatchId(category.id); setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setError(""); setSelectedObligation(null); setDialog("obligation"); }}>{t("Add members")}</Button>}
+                  {!memberView && canRecordContributions && category.batchId && <Button type="button" variant="secondary" disabled={!canAddMembersToday(category.batchId)} title={!canAddMembersToday(category.batchId) ? t("Members can only be added on the day this fee was created.") : undefined} onClick={() => { setAddingToBatchId(category.batchId); setSelectedMemberships([]); setMemberSearch(""); setMemberPage(1); setError(""); setSelectedObligation(null); setDialog("obligation"); }}>{t("Add members")}</Button>}
                 </div>
                 <DataTable caption={t("Penalty Fee assignments by member")}>
                   <thead><tr><th>{t("Member")}</th><th>{t("Amount (ETB)")}</th><th>{t("Paid date")}</th><th>{t("Payment status")}</th><th>{t("Action")}</th></tr></thead>
@@ -743,11 +758,10 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
                 <td>{category.members.filter((item) => paymentStatusFor(item) === "PAID").length.toLocaleString()}/{category.members.length.toLocaleString()}</td>
               </tr>
               {expanded && <tr className="edir-obligation-expanded-row"><td colSpan={3}><div className="edir-obligation-assigned-list">
-                <div className={`edir-obligation-assigned-tools ${!memberView && canRecordContributions ? "has-penalty-action has-contribution-actions" : ""}`}>
+                <div className={`edir-obligation-assigned-tools ${!memberView && canRecordContributions ? "has-penalty-action" : ""}`}>
                   <Field id={`edir-contribution-member-search-${category.id}`} label={t("Search assigned members")}><Input id={`edir-contribution-member-search-${category.id}`} type="search" value={categoryMemberSearch} onChange={(event) => { setCategoryMemberSearch(event.target.value); setCategoryMemberPage(1); }} placeholder={t("Search by name or member number")} /></Field>
                   <Field id={`edir-contribution-member-status-${category.id}`} label={t("Payment status")}><Select id={`edir-contribution-member-status-${category.id}`} value={categoryMemberStatus} onChange={(event) => { setCategoryMemberStatus(event.target.value); setCategoryMemberPage(1); }}><option value="ALL">{t("All statuses")}</option><option value="PENDING">{t("Pending")}</option><option value="UNPAID">{t("Unpaid")}</option><option value="PARTIAL">{t("Partially paid")}</option><option value="PAID">{t("Paid")}</option></Select></Field>
                   {!memberView && canRecordContributions && <Button className="edir-contribution-penalty-launch" type="button" variant="secondary" disabled={!category.members.some(isContributionPenaltyDue)} onClick={() => { setContributionPenaltyCategoryId(category.id); setSelectedContributionPenaltyMemberships([]); setContributionPenaltySearch(""); setContributionPenaltyPage(1); setContributionPenaltyError(""); setDialog("contribution-penalty"); }}>{t("Penalize")}</Button>}
-                  {!data.nextContributionBlockedBySubscription && !memberView && canRecordContributions && latestContributionPeriod && category.members.some((item) => item.periodStart === latestContributionPeriod) && <Button className="edir-contribution-advance-launch" type="button" variant="secondary" disabled={!data.schedule || !data.nextContributionDate} onClick={openAdvanceContributionDialog}>{t("Collect next payment")}</Button>}
                 </div>
                 <DataTable caption={`${interval ?? t("Scheduled")} contribution payments by member`}>
                   <thead><tr><th>{t("Member")}</th><th>{t("Amount (ETB)")}</th><th>{t("Paid date")}</th><th>{t("Payment status")}</th><th>{t("Action")}</th></tr></thead>

@@ -10,6 +10,7 @@ import { EvidenceUpload } from "../../components/ui/evidence-upload";
 import { formatDate } from "../../components/ui/format";
 import { formErrors } from "../../components/ui/forms";
 import { equbRequest } from "./request";
+import { apiMessage } from "../../i18n/api-message";
 
 /** One account per human is keyed on the phone number, so adding a member starts
     by asking what that number already is. */
@@ -74,7 +75,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   async function run(work: () => Promise<void>, inDialog = false) {
     if (lock.current) return;
     lock.current = true; setPending(true); inDialog ? setDialogError("") : setError("");
-    try { await work(); } catch (e) { const message = e instanceof Error ? e.message : t("We couldn't complete this action."); inDialog ? setDialogError(message) : setError(message); }
+    try { await work(); } catch (e) { const message = e instanceof Error ? apiMessage(t, e.message) : t("We couldn't complete this action."); inDialog ? setDialogError(message) : setError(message); }
     finally { lock.current = false; setPending(false); }
   }
 
@@ -205,7 +206,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     const alternatePhone = String(data.get("alternatePhone") ?? "").trim();
     const role = String(data.get("role") ?? "").trim();
     await run(async () => {
-      await equbRequest(
+      const profileResult = await equbRequest<{ phoneVerificationRequired?: boolean }>(
         `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/profile`,
         {
           name, phone, alternatePhone, role,
@@ -253,7 +254,9 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
           "PUT"
         );
       }
-      closePositionDialog(); setSuccess(t("Member profile updated.")); await load();
+      closePositionDialog(); setSuccess(profileResult?.phoneVerificationRequired
+        ? t("Member profile updated. The member must verify the new phone number with an SMS code and set a new password before signing in.")
+        : t("Member profile updated.")); await load();
     }, true);
   }
 

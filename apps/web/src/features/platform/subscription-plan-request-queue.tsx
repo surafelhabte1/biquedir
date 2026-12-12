@@ -63,7 +63,7 @@ export function SubscriptionPlanRequestQueue() {
             <span className="demo-attention-count demo-attention-count--amber">{row.productCode}</span>
             <span>
               <strong>{row.workspaceName}{row.cycleName ? ` · ${row.cycleName}` : ""}</strong>
-              <small>{row.tenantName} · {isCapacity ? t("Capacity increase") : t("Plan request")} · {requestDescription} · ETB {Number(row.amountEtb).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>
+              <small>{row.tenantName} · {isCapacity ? t("Capacity increase") : row.requestType === "RENEWAL" ? t("Plan renewal") : t("Plan request")} · {requestDescription} · ETB {Number(row.amountEtb).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>
             </span>
             <span className="demo-row-arrow" aria-hidden="true">›</span>
           </a>

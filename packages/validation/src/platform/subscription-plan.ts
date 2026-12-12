@@ -91,7 +91,7 @@ export const SubscriptionPlanAssignmentSchema = z.strictObject({
 
 export const SubscriptionPlanRequestSchema = z.strictObject({
   productCode: z.enum(["EDIR", "EQUB"]),
-  requestType: z.enum(["PLAN_CHANGE", "CAPACITY_ADDON"]).default("PLAN_CHANGE"),
+  requestType: z.enum(["PLAN_CHANGE", "CAPACITY_ADDON", "RENEWAL"]).default("PLAN_CHANGE"),
   workspaceId: z.uuid(),
   cycleId: z.uuid().optional(),
   planId: z.uuid(),
@@ -116,6 +116,10 @@ export const SubscriptionPlanRequestSchema = z.strictObject({
   }
   if (request.requestType === "PLAN_CHANGE" && (request.memberCapacityAdded || request.participantCapacityAdded || request.smsCapacityAdded)) {
     context.addIssue({ code: "custom", path: ["requestType"], message: "Plan changes cannot include capacity add-ons." });
+  }
+  if (request.requestType === "RENEWAL") {
+    if (request.productCode !== "EDIR") context.addIssue({ code: "custom", path: ["requestType"], message: "Plan renewal applies only to EDIR. EQUB plans cover one cycle." });
+    if (request.memberCapacityAdded || request.participantCapacityAdded || request.smsCapacityAdded) context.addIssue({ code: "custom", path: ["requestType"], message: "A renewal cannot include capacity add-ons." });
   }
   if (request.requestType === "CAPACITY_ADDON") {
     if (request.memberCapacityAdded + request.participantCapacityAdded + request.smsCapacityAdded < 1) {

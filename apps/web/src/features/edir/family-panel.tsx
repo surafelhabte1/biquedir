@@ -1,4 +1,5 @@
 "use client"; import { useT } from "../../i18n/client";
+import { apiMessage } from "../../i18n/api-message";
 import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -208,8 +209,8 @@ export function FamilyPanel({
         { membershipId: membership.membershipId, ...(operation === "familyRequestDecision" ? { requestId: relationshipId } : { relationshipId }), body },
       );
       if (!result.ok) {
-        if (operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") setSuccessorError(result.message);
-        else setError(result.message);
+        if (operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") setSuccessorError(apiMessage(t, result.message));
+        else setError(apiMessage(t, result.message));
         return;
       }
       if (operation === "familyDetail") {
@@ -224,13 +225,15 @@ export function FamilyPanel({
         setRevision((value) => value + 1);
       } else if (operation === "householdHeadSuccession") {
         setHeadLifeStatus("ALIVE");
-        setSuccess(t("Household successor assigned. The existing membership and its history remain in place."));
+        setSuccess(successorPhone.trim()
+          ? t("Household successor assigned. Before signing in, the successor must verify the new phone number with an SMS code and set a new password.")
+          : t("Household successor assigned. The existing membership and its history remain in place."));
         setSuccessorRelationship(null);
         setSuccessorPhone("");
         setSuccessorError("");
         setRevision((value) => value + 1);
       } else if (operation === "householdSuccessorPhone") {
-        setSuccess(t("Successor phone number updated."));
+        setSuccess(t("Successor phone number updated. Before signing in, the successor must verify it with an SMS code and set a new password."));
         setPhoneUpdateTarget(null);
         setSuccessorPhone("");
         setSuccessorError("");

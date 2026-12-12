@@ -304,19 +304,16 @@ export async function createEqubRoundInstallments(
 }
 
 /**
- * Renews an EDIR's current plan for one more billing period. Renewing before the
- * period ends adds the new period after it, so no paid days are lost; renewing
- * after it has expired starts the new period today. The plan's current catalog
- * details and price apply, so an archived plan cannot be renewed.
+ * What renewing an EDIR's current plan would cost now: the plan's catalog price
+ * plus member capacity already paid for and carried into the new period.
+ * Throws a ConflictException when the plan cannot be renewed.
  */
-export async function renewEdirSubscription(
+export async function edirRenewalQuote(
   tx: Prisma.TransactionClient,
-  actorUserId: string,
   tenantId: string,
   edirWorkspaceId: string,
   now = new Date(),
 ) {
-  await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${edirWorkspaceId}::uuid FOR UPDATE`;
   const period = await edirSubscriptionPeriod(tx, tenantId, edirWorkspaceId, now);
   if (!period) throw new ConflictException("This EDIR has no subscription plan to renew. Assign a plan first.");
   const snapshot = period.assignment.planSnapshot;
@@ -335,6 +332,24 @@ export async function renewEdirSubscription(
   if (additionalMemberCapacity > 0 && (!memberUnitPrice || memberUnitPrice.lessThanOrEqualTo(0)))
     throw new ConflictException("Set the global price for additional EDIR members before renewing this plan.");
   const renewalPrice = plan.priceEtb.add((memberUnitPrice ?? new Prisma.Decimal(0)).mul(additionalMemberCapacity)).toDecimalPlaces(2);
+  return { period, planId: period.assignment.planId, additionalMemberCapacity, basePrice: plan.priceEtb, renewalPrice };
+}
+
+/**
+ * Renews an EDIR's current plan for one more billing period. Renewing before the
+ * period ends adds the new period after it, so no paid days are lost; renewing
+ * after it has expired starts the new period today. The plan's current catalog
+ * details and price apply, so an archived plan cannot be renewed.
+ */
+export async function renewEdirSubscription(
+  tx: Prisma.TransactionClient,
+  actorUserId: string,
+  tenantId: string,
+  edirWorkspaceId: string,
+  now = new Date(),
+) {
+  await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${edirWorkspaceId}::uuid FOR UPDATE`;
+  const { period, additionalMemberCapacity, basePrice, renewalPrice } = await edirRenewalQuote(tx, tenantId, edirWorkspaceId, now);
   const periodStart = period.expiresAt && period.expiresAt > now ? period.expiresAt : now;
   return assignSubscriptionPlan(
     tx,
@@ -343,5 +358,5 @@ export async function renewEdirSubscription(
     period.assignment.planId,
     now,
     { periodStart, auditAction: "EDIR_SUBSCRIPTION_RENEWED", additionalMemberCapacity, priceEtb: renewalPrice },
-  ).then((result) => ({ ...result, additionalMemberCapacity, basePriceEtb: plan.priceEtb.toFixed(2), renewalPriceEtb: renewalPrice.toFixed(2) }));
+  ).then((result) => ({ ...result, additionalMemberCapacity, basePriceEtb: basePrice.toFixed(2), renewalPriceEtb: renewalPrice.toFixed(2) }));
 }

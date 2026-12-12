@@ -337,7 +337,12 @@ export class CredentialSetupService {
       where: { id: verification.id },
       data: { value: `VERIFIED:${token}` },
     });
-    if (existing)
+    // A household whose successor phone was just set: the successor verifies the
+    // number and then sets a new password for the household account.
+    const successorPending = existing
+      ? await prisma.authVerification.findFirst({ where: { identifier: `successor-verification:${existing.id}`, value: "REQUIRED" }, select: { id: true } })
+      : null;
+    if (existing && !successorPending)
       throw new ConflictException({
         code: "ACCOUNT_ALREADY_EXISTS",
         message: "An account already exists for this phone number.",
@@ -382,6 +387,18 @@ export class CredentialSetupService {
           await tx.authSession.deleteMany({
             where: { userId: existingAuthUser.id },
           });
+          const pending = await tx.authVerification.deleteMany({
+            where: { identifier: `successor-verification:${existingAuthUser.id}` },
+          });
+          if (pending.count) {
+            const account = await tx.platformUserAccount.findFirst({ where: { authUserId: existingAuthUser.id }, select: { userId: true } });
+            await tx.auditAuditEvent.create({ data: {
+              actorUserId: account?.userId ?? null, effectiveActorUserId: account?.userId ?? null, domain: "EDIR",
+              resourceType: "PLATFORM_USER_ACCOUNT", resourceId: account?.userId ?? existingAuthUser.id,
+              action: "EDIR_HOUSEHOLD_SUCCESSOR_PHONE_VERIFIED", correlationId: randomUUID(),
+              contextJson: { "Verified phone": e164, source: "credential-setup" },
+            } });
+          }
           await tx.authVerification.delete({ where: { id: verification.id } });
           return;
         }

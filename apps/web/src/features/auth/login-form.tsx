@@ -40,6 +40,10 @@ export function LoginForm() {
         : await authClient.signIn.username({ username: loginIdentifier, password });
       if (result.error) {
         let message = t("Unable to sign in. Check your email or phone number and password, then try again.");
+        if (result.error.code === "SUCCESSOR_VERIFICATION_REQUIRED") {
+          router.push(`/setup-password?reason=successor&phone=${encodeURIComponent(loginIdentifier)}`);
+          return;
+        }
         if (!loginIdentifier.includes("@")) {
           try {
             const statusResponse = await fetch("/api/registration-requests/login-status", {

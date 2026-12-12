@@ -7,7 +7,7 @@ import { EDIR_SUBSCRIPTION_FEATURE_CATALOG } from "@biquedir/validation/platform
 import { EDIR_TENANT_SETTING_KEYS, EQUB_TENANT_SETTING_KEYS, TENANT_PROFILE_SETTING_KEYS, type TenantSettingKey, type TenantSettings } from "@biquedir/contracts/platform";
 import { AuthenticationRequiredError, resolveAuthorizedRequest, resolveAuthenticatedTenantRequest } from "../identity-access/authenticated-request.js";
 import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
-import { assignSubscriptionPlan, createEqubRoundInstallments } from "../subscription-plans/subscription-assignment.js";
+import { assignSubscriptionPlan, createEqubRoundInstallments, edirRenewalQuote } from "../subscription-plans/subscription-assignment.js";
 import { assertEdirPlanCapacityFitsCurrentUsage, assertEdirSubscriptionCurrent, assertEqubCycleFrequency, assertEqubCyclePoolAmount, assertEqubPlanCapacityFitsCurrentUsage, assertEqubPlanPositionLimit, edirSmsPeriodKey, edirSmsPeriodStart, edirSmsUsedThisPeriod } from "../subscription-plans/entitlements.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
 
@@ -311,7 +311,7 @@ export class TenantSettingsService {
           const currentAssignment = workspace.subscriptionAssignments[0];
           const smsPeriodStart = edirSmsPeriodStart(now, currentAssignment?.billingInterval, currentAssignment?.startedAt);
           const [activeMembers, smsRows, requestHistory] = await Promise.all([
-            tx.edirMembership.count({ where: { tenantId: authorizedTenantId, edirWorkspaceId: workspace.edirWorkspaceId, currentStatus: "ACTIVE" } }),
+            tx.edirMembership.count({ where: { tenantId: authorizedTenantId, edirWorkspaceId: workspace.edirWorkspaceId } }),
             tx.$queryRaw<{ used: number }[]>`
               SELECT count(DISTINCT recipient.recipient_snapshot_id)::int AS used
               FROM comms.delivery_attempt attempt
@@ -353,8 +353,18 @@ export class TenantSettingsService {
           ]);
           const plan = workspace.subscriptionAssignments[0] ? presentPlan(workspace.subscriptionAssignments[0], null, await subscriptionCapacityAddons(tx, authorizedTenantId, workspace.subscriptionAssignments[0].subscriptionId, "EDIR", now)) : null;
           const smsUsedThisPeriod = smsRows[0]?.used ?? 0;
+          const renewal = currentAssignment
+            ? await edirRenewalQuote(tx, authorizedTenantId, workspace.edirWorkspaceId, now).then(
+                (quote) => ({ available: true, planId: quote.planId, amountEtb: quote.renewalPrice.toFixed(2), reason: null as string | null }),
+                (error: unknown) => {
+                  if (error instanceof ConflictException) return { available: false, planId: null, amountEtb: null, reason: error.message };
+                  throw error;
+                },
+              )
+            : { available: false, planId: null, amountEtb: null, reason: "This EDIR has no subscription plan to renew. Assign a plan first." };
           return {
             workspaceId: workspace.edirWorkspaceId,
+            renewal,
             workspaceName: workspace.name,
             workspaceStatus: workspace.status,
             cycleId: null,
@@ -485,7 +495,7 @@ export class TenantSettingsService {
       if (product === "EDIR") {
         const workspace = await tx.edirWorkspace.findFirst({ where: { tenantId: authorizedTenantId, edirWorkspaceId: selectedWorkspaceId, status: { not: "DECOMMISSIONED" } }, select: { edirWorkspaceId: true } });
         if (!workspace || cycleId) throw new BadRequestException("Choose a valid EDIR workspace.");
-        currentCount = await tx.edirMembership.count({ where: { tenantId: authorizedTenantId, edirWorkspaceId: selectedWorkspaceId, currentStatus: "ACTIVE" } });
+        currentCount = await tx.edirMembership.count({ where: { tenantId: authorizedTenantId, edirWorkspaceId: selectedWorkspaceId } });
       } else {
         if (!cycleId) throw new BadRequestException("Choose an EQUB cycle.");
         const cycle = await tx.equbCycle.findFirst({ where: { tenantId: authorizedTenantId, equbCycleId: cycleId, equbWorkspaceId: workspaceId }, select: { equbCycleId: true, lifecycleStatus: true } });
@@ -547,7 +557,7 @@ export class TenantSettingsService {
         }
         if (product === "EDIR" && plan.memberLimit !== null && currentCount > plan.memberLimit) {
           eligible = false;
-          reason = `This EDIR has ${currentCount} active members; this plan allows up to ${plan.memberLimit}.`;
+          reason = `Your EDIR has ${currentCount} active members; this plan allows up to ${plan.memberLimit}.`;
         }
         if (product === "EQUB") {
           if (plan.participantLimit !== null && currentCount > plan.participantLimit) {
@@ -609,7 +619,7 @@ export class TenantSettingsService {
         const workspace = await tx.edirWorkspace.findFirst({ where: { tenantId: authorizedTenantId, edirWorkspaceId: input.workspaceId, status: { not: "DECOMMISSIONED" } }, select: { name: true } });
         if (!workspace || input.cycleId) throw new BadRequestException("Choose a valid EDIR workspace.");
         workspaceName = workspace.name;
-        activeParticipants = await tx.edirMembership.count({ where: { tenantId: authorizedTenantId, edirWorkspaceId: input.workspaceId, currentStatus: "ACTIVE" } });
+        activeParticipants = await tx.edirMembership.count({ where: { tenantId: authorizedTenantId, edirWorkspaceId: input.workspaceId } });
       } else {
         if (!input.cycleId) throw new BadRequestException("Choose an EQUB cycle.");
         await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${authorizedTenantId}::uuid AND equb_cycle_id=${input.cycleId}::uuid FOR UPDATE`;
@@ -629,7 +639,17 @@ export class TenantSettingsService {
       let paymentAmount: Prisma.Decimal;
       let capacityPeriodKey: string | null = null;
       const capacityAddon = input.requestType === "CAPACITY_ADDON";
-      if (capacityAddon) {
+      const renewal = input.requestType === "RENEWAL";
+      if (renewal) {
+        // Renewal keeps the current plan. It is allowed after expiry (grace or
+        // suspended), so the current-period check is deliberately skipped.
+        if (product !== "EDIR" || !activeSubscription || activeSubscription.planId !== input.planId) throw new ConflictException("Only the currently assigned EDIR plan can be renewed.");
+        const quote = await edirRenewalQuote(tx, authorizedTenantId, input.workspaceId, now);
+        plan = await tx.platformSubscriptionPlan.findUnique({ where: { planId: quote.planId } });
+        if (!plan) throw new ConflictException("The assigned plan could not be found.");
+        paymentAmount = quote.renewalPrice;
+        billingMode = "PER_CYCLE";
+      } else if (capacityAddon) {
         if (!activeSubscription || activeSubscription.planId !== input.planId) throw new ConflictException("Capacity can only be added to the currently assigned plan.");
         if (product === "EDIR") await assertEdirSubscriptionCurrent(tx, authorizedTenantId, input.workspaceId, now);
         if (product === "EQUB" && ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(cycleStatus ?? "")) throw new ConflictException("This EQUB cycle is finished. Add capacity when a new cycle is active.");
@@ -668,7 +688,7 @@ export class TenantSettingsService {
         paymentAmount = product === "EQUB" && input.billingMode === "PER_ROUND" ? firstRoundPayment(plan.priceEtb, activeParticipants) : plan.priceEtb;
         if (product === "EQUB" && input.billingMode === "PER_ROUND" && activeParticipants < 1) throw new ConflictException("Add at least one active participant before requesting a per-round plan.");
       }
-      const requestedPlanSnapshot: Prisma.InputJsonObject = capacityAddon
+      const requestedPlanSnapshot: Prisma.InputJsonObject = capacityAddon || renewal
         ? (activeSubscription!.planSnapshot as Prisma.InputJsonObject)
         : {
             planId: plan.planId,
@@ -705,7 +725,7 @@ export class TenantSettingsService {
       await tx.auditAuditEvent.create({ data: {
         tenantId: authorizedTenantId, actorUserId: actorId, effectiveActorUserId: actorId, domain: product,
         resourceType: "SUBSCRIPTION_PLAN_REQUEST", resourceId: request.requestId,
-        action: `${product}_${capacityAddon ? "SUBSCRIPTION_CAPACITY_ADDON" : "SUBSCRIPTION_PLAN"}_REQUEST_SUBMITTED`, correlationId: randomUUID(),
+        action: `${product}_${capacityAddon ? "SUBSCRIPTION_CAPACITY_ADDON" : renewal ? "SUBSCRIPTION_RENEWAL" : "SUBSCRIPTION_PLAN"}_REQUEST_SUBMITTED`, correlationId: randomUUID(),
         contextJson: { before: null, after: { requestType: request.requestType, workspaceName, planId: plan.planId, planName: plan.tierName ?? plan.name, billingMode: request.billingMode, amountEtb: paymentAmount.toFixed(2), paymentMethod: request.paymentMethod, paymentReference: request.paymentReference, paymentDate: paymentDate.toISOString(), memberCapacityAdded: request.memberCapacityAdded, participantCapacityAdded: request.participantCapacityAdded, smsCapacityAdded: request.smsCapacityAdded } },
       } });
       return { requestId: request.requestId, product, requestType: request.requestType, workspaceId: input.workspaceId, amountEtb: paymentAmount.toFixed(2), billingMode: request.billingMode, planName: plan.tierName ?? plan.name, workspaceName, memberCapacityAdded: request.memberCapacityAdded, participantCapacityAdded: request.participantCapacityAdded, smsCapacityAdded: request.smsCapacityAdded };
@@ -762,7 +782,7 @@ export class TenantSettingsService {
           update: { settings: { ...currentValues, [key]: normalizedValue } as Prisma.InputJsonValue, updatedAt: now },
           select: { updatedAt: true },
         });
-        await tx.auditAuditEvent.create({ data: { tenantId: authorizedTenantId, actorUserId: actorId, effectiveActorUserId: actorId, domain: "PLATFORM", resourceType: "TENANT_SETTING", resourceId: authorizedTenantId, action: "TENANT_SETTING_UPDATED", correlationId: randomUUID(), contextJson: { product, settingKey: key, previousValue, newValue: normalizedValue } } });
+        await tx.auditAuditEvent.create({ data: { tenantId: authorizedTenantId, actorUserId: actorId, effectiveActorUserId: actorId, domain: product, resourceType: "TENANT_SETTING", resourceId: authorizedTenantId, action: "TENANT_SETTING_UPDATED", correlationId: randomUUID(), contextJson: { product, settingKey: key, previousValue, newValue: normalizedValue } } });
         return { tenantId: authorizedTenantId, key, value: normalizedValue, updatedBy: actorId, updatedAt: updated.updatedAt.toISOString(), changed: true };
       }
       const current = await tx.platformTenant.findFirstOrThrow({ where: { tenantId: authorizedTenantId }, select: { name: true, description: true, updatedAt: true } });
@@ -781,7 +801,7 @@ export class TenantSettingsService {
         ? { name: normalizedValue, updatedAt: now }
         : { description: normalizedValue || null, updatedAt: now };
       const updated = await tx.platformTenant.update({ where: { tenantId: authorizedTenantId }, data: updateData, select: { name: true, description: true, updatedAt: true } });
-      await tx.auditAuditEvent.create({ data: { tenantId: authorizedTenantId, actorUserId: actorId, effectiveActorUserId: actorId, domain: "PLATFORM", resourceType: "TENANT_SETTING", resourceId: authorizedTenantId, action: "TENANT_SETTING_UPDATED", correlationId: randomUUID(), contextJson: { settingKey: key, previousValue, newValue: normalizedValue } } });
+      await tx.auditAuditEvent.create({ data: { tenantId: authorizedTenantId, actorUserId: actorId, effectiveActorUserId: actorId, domain: product, resourceType: "TENANT_SETTING", resourceId: authorizedTenantId, action: "TENANT_SETTING_UPDATED", correlationId: randomUUID(), contextJson: { product, settingKey: key, previousValue, newValue: normalizedValue } } });
       return { tenantId: authorizedTenantId, key, value: profileValue(updated, key), updatedBy: actorId, updatedAt: updated.updatedAt.toISOString(), changed: true };
     });
   }

@@ -13,6 +13,9 @@ export type Operation =
   | "register"
   | "memberImport"
   | "updateMember"
+  | "deleteMember"
+  | "deactivateMember"
+  | "activateMember"
   | "family"
   | "familyRequests"
   | "familyRequestDecision"
@@ -197,6 +200,18 @@ export async function requestEdir(
         path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
         method: "PATCH",
       },
+      deleteMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}/permanent`,
+        method: "DELETE",
+      },
+      deactivateMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}`,
+        method: "DELETE",
+      },
+      activateMember: {
+        path: `${prefix}/${encodeURIComponent(workspace)}/memberships/${encodeURIComponent(String((input as { membershipId?: string } | null)?.membershipId ?? ""))}/activate`,
+        method: "POST",
+      },
       family: {
         path: `${family}?limit=20${familyInput?.after ? `&after=${encodeURIComponent(familyInput.after)}` : ""}`,
         method: "GET",
@@ -282,6 +297,8 @@ export async function requestEdir(
       ? validationMessage
       : operation.startsWith("customSetting") && validationMessage
       ? validationMessage
+      : (operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") && validationMessage
+      ? validationMessage
       : operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone"
       ? "This relationship may overlap an existing period, have already ended, or be unavailable for this member. Refresh and check the family register."
       : operation === "establish"
@@ -323,11 +340,13 @@ export async function requestEdir(
                 ? validationMessage
                 : operation === "memberImport" && validationMessage
                   ? validationMessage
+                : (operation.startsWith("family") || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone") && validationMessage
+                  ? validationMessage
                 : ["configureContributionSchedule", "generateNextContribution", "createObligation", "recordContribution", "reviewPaymentRequest", "financialEntry"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "establish" && validationMessage
                 ? validationMessage
-                : operation === "updateMember" && validationMessage
+                : ["updateMember", "deleteMember", "deactivateMember", "activateMember"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "scheduleMeeting" && validationMessage
                   ? validationMessage
@@ -337,7 +356,7 @@ export async function requestEdir(
                   ? "A draft already exists, this version has changed or is adopted, or the amendment date conflicts. Reload the recorded versions before continuing."
                   : operation === "reportDeathEvent" && validationMessage
                     ? validationMessage
-                : operation === "updateMember" && validationMessage
+                : ["updateMember", "deleteMember", "deactivateMember", "activateMember"].includes(operation) && validationMessage
                   ? validationMessage
                 : operation === "closeMeeting" && validationMessage
                     ? validationMessage

@@ -21,6 +21,7 @@ import {
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
 import { OFFICER_ROLES, setOfficerRole, ensureEqubMemberWorkspaceAccess } from "../../platform/roles/officer-roles.js";
 import { queueSms, type SmsRecipient } from "../../comms/emit-sms.js";
+import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
   currentEqubFinancialAmountSettings,
@@ -2842,6 +2843,10 @@ export class EqubWorkspaceService {
       });
       if (!participant) throw new NotFoundException();
 
+      // A new main phone becomes the sign-in number and must be verified by OTP.
+      const phoneChange = participant.userId
+        ? await changeSignInPhone(tx, tenant, participant.userId, value.phone.trim())
+        : { verificationRequired: false };
       const nameParts = value.name.trim().split(/\s+/);
       const givenName = nameParts[0] || "";
       const fatherName = nameParts[1] || "";
@@ -2887,9 +2892,10 @@ export class EqubWorkspaceService {
         alternatePhone: value.alternatePhone ?? null,
         email: value.email,
         role: value.role,
+        ...(phoneChange.verificationRequired ? { "Phone verification": "Required before the member signs in again" } : {}),
       });
 
-      return { success: true };
+      return { success: true, phoneVerificationRequired: phoneChange.verificationRequired };
     });
   }
   enroll(

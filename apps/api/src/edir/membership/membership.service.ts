@@ -23,6 +23,7 @@ import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "
 import { personForFamilyName } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
+import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -52,6 +53,10 @@ const editableFields = {
       identityValue: true,
     },
   },
+  householdHeadSuccessionHistory: {
+    orderBy: { recordedAt: "asc" },
+    select: { previousPhone: true, successorPhone: true },
+  },
 } as const;
 function dto(
   row:
@@ -68,6 +73,12 @@ function dto(
     headLifeStatus: row.headLifeStatus as EdirContracts.Membership["headLifeStatus"],
     joinDate: row.joinDate.toISOString().slice(0, 10),
     person: row.userRef,
+    ...("householdHeadSuccessionHistory" in row && row.householdHeadSuccessionHistory.length
+      ? { householdPhones: {
+          successorPhone: row.householdHeadSuccessionHistory.at(-1)?.successorPhone ?? null,
+          originalPhone: row.householdHeadSuccessionHistory[0]?.previousPhone ?? null,
+        } }
+      : {}),
   };
 }
 export class EdirMembershipService {
@@ -399,6 +410,10 @@ export class EdirMembershipService {
           throw new ForbiddenException("Your own EDIR membership status cannot be changed.");
         }
         await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
+        // A new main phone becomes the sign-in number and must be verified by OTP.
+        const phoneChange = typeof parsed.data.phone === "string" && parsed.data.phone.trim()
+          ? await changeSignInPhone(tx, tenantId, existing.userId, parsed.data.phone.trim())
+          : { verificationRequired: false };
 
         const data: Prisma.PlatformUserAccountUpdateInput = {};
         // One written name on the way in, three parts on the account.
@@ -534,7 +549,7 @@ export class EdirMembershipService {
             },
           },
         );
-        return dto(updated);
+        return { ...dto(updated), ...(phoneChange.verificationRequired ? { phoneVerificationRequired: true } : {}) };
       },
     );
   }
@@ -675,6 +690,125 @@ export class EdirMembershipService {
     );
   }
 
+  /**
+   * Permanently remove a member who was registered but never really used: no family
+   * members and nothing paid or recorded for them. Their unpaid contribution charges
+   * and penalty fees go with them. Anything with history must be deactivated instead.
+   */
+  remove(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, actor, tenantId, now) => {
+        if (!SharedValidation.UuidSchema.safeParse(membership).success)
+          throw new BadRequestException();
+        await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+        const ws = await ownedWorkspace(tx, tenantId, workspace);
+        if (ws.status !== "ACTIVE")
+          throw new ConflictException("Workspace is not operational.");
+        await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
+        const existing = await tx.edirMembership.findFirst({
+          where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
+          select: fields,
+        });
+        if (!existing) throw new NotFoundException();
+        if (existing.memberRole !== "MEMBER")
+          throw new ConflictException("Change this member's role to Member before deleting them.");
+
+        const owned = { tenantId, edirMembershipId: membership };
+        const [familyMembers, familyRequests] = await Promise.all([
+          tx.edirRelationship.count({ where: owned }),
+          tx.edirFamilyRelationshipRequest.count({ where: { ...owned, status: { in: ["PENDING", "APPROVED"] } } }),
+        ]);
+        if (familyMembers || familyRequests)
+          throw new ConflictException("Only members without family members can be deleted. Deactivate this member instead.");
+
+        const obligations = await tx.edirContributionObligation.findMany({
+          where: owned,
+          select: { edirObligationId: true, obligationIdentityId: true },
+        });
+        const identityIds = obligations.map((row) => row.obligationIdentityId);
+        const [allocations, paymentRequests, advances] = await Promise.all([
+          identityIds.length ? tx.financePaymentAllocation.count({ where: { obligationIdentityId: { in: identityIds } } }) : 0,
+          tx.edirContributionPaymentRequest.count({ where: owned }),
+          tx.edirContributionAdvancePayment.count({ where: { tenantId, membershipId: membership } }),
+        ]);
+        if (allocations || paymentRequests || advances)
+          throw new ConflictException("Payments are recorded for this member, so they can't be deleted. Deactivate this member instead.");
+
+        const otherRecords = await Promise.all([
+          tx.edirExemption.count({ where: owned }),
+          tx.edirAttendance.count({ where: owned }),
+          tx.edirBenefitCase.count({ where: owned }),
+          tx.edirEventAssistanceAssignment.count({ where: { tenantId, OR: [{ edirMembershipId: membership }, { coordinatorMembershipId: membership }] } }),
+          tx.edirDeathEvent.count({ where: { tenantId, subjectMembershipId: membership } }),
+          tx.edirHouseholdHeadSuccession.count({ where: owned }),
+          tx.edirHistoricalRegisterEntry.count({ where: owned }),
+          tx.edirOfficeHolderAssignment.count({ where: owned }),
+        ]);
+        if (otherRecords.some(Boolean))
+          throw new ConflictException("This member has meeting, support or other recorded history, so they can't be deleted. Deactivate this member instead.");
+
+        // Nothing was paid, so the unpaid charges and penalty fees can go with the member.
+        const penalties = await tx.edirPenalty.deleteMany({ where: owned });
+        const charges = await tx.edirContributionObligation.deleteMany({ where: owned });
+        if (identityIds.length)
+          await tx.financeObligationIdentity.deleteMany({ where: { tenantId, obligationIdentityId: { in: identityIds } } });
+        await tx.edirFamilyRelationshipRequest.deleteMany({ where: owned });
+        await tx.edirMembershipHistory.deleteMany({ where: owned });
+        await tx.edirMembership.delete({ where: { edirMembershipId: membership } });
+
+        // The person keeps their account, but no longer reaches this EDIR as a member.
+        const memberRole = await tx.platformRole.findFirst({
+          where: { tenantId, roleCode: "EDIR_MEMBER" },
+          select: { roleId: true },
+        });
+        if (memberRole) {
+          await tx.platformRoleAssignment.updateMany({
+            where: {
+              tenantId,
+              userId: existing.userId,
+              roleId: memberRole.roleId,
+              resourceType: "EDIR_WORKSPACE",
+              resourceId: workspace,
+              OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+            },
+            data: { effectiveTo: now },
+          });
+        }
+
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_MEMBERSHIP",
+          membership,
+          "EDIR_MEMBERSHIP_DELETED",
+          {
+            before: {
+              memberName: [existing.userRef.givenName, existing.userRef.fatherName, existing.userRef.grandfatherName].filter(Boolean).join(" "),
+              memberNumber: existing.memberNumber,
+              role: existing.memberRole,
+              status: existing.currentStatus,
+              joiningDate: existing.joinDate.toISOString().slice(0, 10),
+            },
+            after: null,
+            removedUnpaidCharges: charges.count,
+            removedPenaltyFees: penalties.count,
+          },
+        );
+        return { membershipId: membership, deleted: true };
+      },
+    );
+  }
+
   activate(
     headers: Headers,
     tenant: string,
@@ -706,8 +840,7 @@ export class EdirMembershipService {
         if (existing.currentStatus !== "INACTIVE")
           throw new ConflictException("This membership is already active.");
 
-        await assertEdirMemberCapacity(tx, tenantId, workspace, 1);
-
+        // An inactive member still holds their place in the plan, so activating uses no more capacity.
         await tx.edirMembershipHistory.updateMany({
           where: {
             tenantId,

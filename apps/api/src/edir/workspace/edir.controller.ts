@@ -466,6 +466,21 @@ export class EdirController {
       membership,
     );
   }
+  @Delete(":workspaceId/memberships/:membershipId/permanent")
+  @Header("Cache-Control", "no-store")
+  deleteMember(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+  ) {
+    return this.members.remove(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+    );
+  }
   @Post(":workspaceId/memberships/:membershipId/activate")
   @Header("Cache-Control", "no-store")
   activateMember(
