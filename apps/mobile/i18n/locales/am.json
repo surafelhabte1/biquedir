@@ -56,9 +56,35 @@
       "setUpPassword": "በOTP የይለፍ ቃልዎን ያዘጋጁ",
       "signingIn": "በመግባት ላይ...",
       "signIn": "ግባ",
+      "register": "አዲስ የBIQUEDIR ተጠቃሚ ነዎት? ይመዝገቡ",
       "error": {
         "title": "ስህተት",
         "tryAgain": "እባክዎ እንደገና ይሞክሩ።"
+      }
+    },
+    "registration": {
+      "eyebrow": "ጀምር",
+      "title": "በBIQUEDIR ይመዝገቡ",
+      "description": "ለእድር ወይም ለእቁብ ድርጅትዎ መዳረሻ ይጠይቁ።",
+      "requestDescription": "የ{{product}} መለያ ይጠይቁ። የBIQUEDIR ቡድን ጥያቄዎን ገምግሞ መዳረሻ ከመክፈቱ በፊት ያነጋግርዎታል።",
+      "organizationName": "የ{{product}} ስም",
+      "organizationDescription": "መግለጫ (አማራጭ)",
+      "chairpersonPhone": "የሰብሳቢ ስልክ ቁጥር",
+      "chairperson": "ሰብሳቢ",
+      "phoneHint": "09 ወይም 07 ተከትሎ 8 አሃዞች፣ ወይም +2519 ወይም +2517 ተከትሎ 8 አሃዞች ያስገቡ።",
+      "submit": "የ{{product}} ጥያቄ አስገባ",
+      "submitting": "በማስገባት ላይ...",
+      "confirmationMessage": "የ{{product}} ምዝገባ ጥያቄውን ለ\"{{name}}\" ማስገባት ይፈልጋሉ? የBIQUEDIR ቡድን መዳረሻ ከመክፈቱ በፊት ይገምግመዋል።",
+      "confirmSubmit": "ጥያቄውን አስገባ",
+      "success": "የ{{product}} ምዝገባ ጥያቄዎ ለግምገማ ተልኳል። ከተፈቀደ፣ {{role}} ይህን ስልክ ቁጥር በOTP አረጋግጦ የይለፍ ቃል ማዘጋጀት ይችላል።",
+      "alreadyRegistered": "አስቀድመው ተመዝግበዋል?",
+      "signIn": "ይግቡ",
+      "error": "ጥያቄውን ማስገባት አልተቻለም። እንደገና ይሞክሩ።",
+      "validation": {
+        "nameRequired": "የድርጅት ስም ያስገቡ።",
+        "nameMin": "ቢያንስ 2 ቁምፊዎችን ያስገቡ።",
+        "text": "የማይደገፉ ቁምፊዎችን ያስወግዱ።",
+        "phone": "ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ።"
       }
     },
     "forgotPassword": {

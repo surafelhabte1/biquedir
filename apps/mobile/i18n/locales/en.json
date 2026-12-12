@@ -270,9 +270,35 @@
       "setUpPassword": "Set up your password with OTP",
       "signingIn": "Signing in...",
       "signIn": "Sign in",
+      "register": "New to BIQUEDIR? Register",
       "error": {
         "title": "Error",
         "tryAgain": "Please try again."
+      }
+    },
+    "registration": {
+      "eyebrow": "GET STARTED",
+      "title": "Register with BIQUEDIR",
+      "description": "Request access for your EDIR or EQUB organization.",
+      "requestDescription": "Request a {{product}} account. The BIQUEDIR team will review your request and contact you before access is enabled.",
+      "organizationName": "{{product}} name",
+      "organizationDescription": "Description (optional)",
+      "chairpersonPhone": "Chairperson phone number",
+      "chairperson": "Chairperson",
+      "phoneHint": "Use 09 or 07 followed by 8 digits, or +2519 or +2517 followed by 8 digits.",
+      "submit": "Submit {{product}} request",
+      "submitting": "Submitting...",
+      "confirmationMessage": "Submit the {{product}} registration request for \"{{name}}\"? The BIQUEDIR team will review it before access is enabled.",
+      "confirmSubmit": "Submit request",
+      "success": "Your {{product}} registration request was submitted for review. If approved, the {{role}} can verify this phone number with the OTP and set a password.",
+      "alreadyRegistered": "Already registered?",
+      "signIn": "Sign in",
+      "error": "We couldn't submit the request. Please try again.",
+      "validation": {
+        "nameRequired": "Enter an organization name.",
+        "nameMin": "Enter at least 2 characters.",
+        "text": "Remove unsupported characters.",
+        "phone": "Enter a valid Ethiopian phone number."
       }
     },
     "forgotPassword": {
