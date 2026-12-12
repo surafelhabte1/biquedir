@@ -67,6 +67,8 @@ export interface TextInputPropsType extends FlexStyle {
   onSubmitEditing?: () => void;
   returnKeyType?: ReturnKeyTypeOptions;
   accessibilityLabel?: string;
+  autoCapitalize?: "none" | "sentences" | "words" | "characters";
+  clearButtonMode?: "never" | "while-editing" | "unless-editing" | "always";
 }
 
 function TextInputProps(props: TextInputPropsType) {
@@ -98,6 +100,8 @@ function TextInputProps(props: TextInputPropsType) {
     onSubmitEditing,
     returnKeyType,
     accessibilityLabel,
+    autoCapitalize,
+    clearButtonMode,
   } = props;
 
   const hasValue =
@@ -163,6 +167,8 @@ function TextInputProps(props: TextInputPropsType) {
     onSubmitEditing,
     returnKeyType,
     accessibilityLabel,
+    autoCapitalize,
+    clearButtonMode: clearButtonMode || "never",
   };
 }
 

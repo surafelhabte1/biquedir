@@ -11,12 +11,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import {
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  ViewStyle,
-} from "react-native";
+import { StyleSheet, useWindowDimensions, View, ViewStyle } from "react-native";
 import { useTheme } from "react-native-paper";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { X } from "lucide-react-native";
@@ -77,7 +72,9 @@ const SheetBody = ({
             </TouchableOpacity>
           )
         }
-        containerStyle={StyleSheet.flatten([containerStyle?.header]) ?? undefined}
+        containerStyle={
+          StyleSheet.flatten([containerStyle?.header]) ?? undefined
+        }
       />
 
       <View style={styles.contentWrap}>
@@ -114,13 +111,10 @@ export const Index = () => {
   const { height: windowHeight } = useWindowDimensions();
   const autoSize = props.fitToContents === true || props.snapPoints === "auto";
 
-  const snapPoints = useMemo(
-    () => {
-      if (props.snapPoints === "auto") return ["100%"];
-      return props.snapPoints ?? (props.fitToContents ? ["100%"] : ["40%"]);
-    },
-    [props.fitToContents, props.snapPoints],
-  );
+  const snapPoints = useMemo(() => {
+    if (props.snapPoints === "auto") return ["100%"];
+    return props.snapPoints ?? (props.fitToContents ? ["100%"] : ["40%"]);
+  }, [props.fitToContents, props.snapPoints]);
 
   const handleClose = useCallback(() => {
     props.onClose?.();

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import type { EligiblePosition } from "../../../../../packages/contracts/src/equb/index";
-import { Button, Field, Input, Notice, Select } from "../../components/ui";
+import { Button, Field, Input, LoadingState, Notice, Select } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { equbRequest } from "./request";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
@@ -142,7 +142,7 @@ export function SellForIncomeDialog({ tenantId, workspaceId, cycleId, round, pri
       <div className="sell-buyers-section">
         <strong className="sell-section-label">{t("Registered buyers")}</strong>
         {loading ? (
-          <p className="ui-muted" style={{ fontSize: "0.85rem" }}>{t("Loading…")}</p>
+          <LoadingState label={t("Loading…")} />
         ) : registered.length === 0 ? (
           <p className="ui-muted" style={{ fontSize: "0.85rem" }}>{t("None yet")}</p>
         ) : (

@@ -418,7 +418,9 @@ function describePlatform(item: PlatformNotification, t: Translate) {
         : "{name}'s new cycle request was rejected by another administrator.", { name }), href: "/platform/equb" };
     }
     case "PLATFORM_SUBSCRIPTION_EXPIRING":
-      return { tone: "amber", title: t("EDIR plan ending soon"), body: t("{name}'s plan ends in {days} days ({date}).", { name, days: Number(p.daysRemaining ?? 0), date: date(p.expiresAt) }), href: page };
+      return { tone: "amber", title: t("EDIR plan ending soon"), body: text(p.organizationCode) || text(item.tenantId)
+        ? t("{name} · ref …{code}: plan ends in {days} days ({date}).", { name, code: text(p.organizationCode) || text(item.tenantId).slice(-8), days: Number(p.daysRemaining ?? 0), date: date(p.expiresAt) })
+        : t("{name}'s plan ends in {days} days ({date}).", { name, days: Number(p.daysRemaining ?? 0), date: date(p.expiresAt) }), href: page };
     case "PLATFORM_SUBSCRIPTION_EXPIRED":
       return { tone: "red", title: t("EDIR plan expired"), body: t("{name}'s plan expired on {date}. It is read-only and will be suspended on {graceDate} unless renewed.", { name, date: date(p.expiresAt), graceDate: date(p.graceEndsAt) }), href: page };
     case "PLATFORM_WORKSPACE_SUSPENDED":
@@ -435,20 +437,38 @@ function describePlatform(item: PlatformNotification, t: Translate) {
         ? t("{name}: {plan}, until {date} (by another administrator).", { name, plan: text(p.planName), date: date(p.expiresAt) })
         : t("{name}: {plan} (by another administrator).", { name, plan: text(p.planName) }), href: page };
     }
-    case "PLATFORM_SUBSCRIPTION_PLAN_REQUESTED":
-      return { tone: "amber", title: t(p.requestType === "CAPACITY_ADDON" ? "Capacity add-on request" : "Subscription plan request"), body: p.requestType === "CAPACITY_ADDON"
-        ? t("{name} requested additional capacity and submitted {amount} for review.", { name: text(p.workspaceName), amount: `ETB ${text(p.amountEtb)}` })
-        : t("{name} requested {plan} and submitted a payment of {amount} for review.", { name: text(p.workspaceName), plan: text(p.planName), amount: `ETB ${text(p.amountEtb)}` }), href: "/platform/overview" };
+    case "PLATFORM_SUBSCRIPTION_PLAN_REQUESTED": {
+      const isCapacity = p.requestType === "CAPACITY_ADDON";
+      return {
+        tone: "amber",
+        title: t(isCapacity ? "Capacity add-on request" : "Subscription plan request"),
+        body: isCapacity
+          ? t("{name} requested additional capacity and submitted {amount} for review.", { name: text(p.workspaceName), amount: `ETB ${text(p.amountEtb)}` })
+          : t("{name} requested {plan} and submitted a payment of {amount} for review.", { name: text(p.workspaceName), plan: text(p.planName), amount: `ETB ${text(p.amountEtb)}` }),
+        href: productCode && text(p.requestId) ? `${page}?focusRequestId=${encodeURIComponent(text(p.requestId))}` : "/platform/overview",
+      };
+    }
+    case "PLATFORM_CAPACITY_ADDON_REQUESTED":
+      return { tone: "amber", title: t("Capacity add-on request"), body: t("{name} requested additional capacity and submitted {amount} for review.", { name: text(p.workspaceName), amount: `ETB ${text(p.amountEtb)}` }), href: productCode && text(p.requestId) ? `${page}?focusRequestId=${encodeURIComponent(text(p.requestId))}` : "/platform/overview" };
+    case "PLATFORM_SUBSCRIPTION_RENEWED":
+      return { tone: "green", title: t("EDIR subscription renewed"), body: t("{name}'s {plan} plan was renewed through {date} by another administrator.", { name, plan: text(p.planName), date: date(p.expiresAt) }), href: page };
     case "PLATFORM_EQUB_INSTALLMENT_SUBMITTED": {
       const custom = p._templateText && typeof p._templateText === "object" ? p._templateText as Record<string, unknown> : {};
       const amount = `ETB ${text(p.amount)}`;
+      // Open the exact payment when the notification carries it; older ones open the EQUB page.
+      const query = text(p.installmentId) ? new URLSearchParams({
+        focusTenantId: text(item.tenantId),
+        focusWorkspaceId: text(item.workspaceId),
+        focusCycleId: text(p.cycleId),
+        focusInstallmentId: text(p.installmentId),
+      }).toString() : "";
       return {
         tone: "amber",
         title: text(custom.title) || t("EQUB round payment awaiting approval"),
         body: text(custom.body) || t("{name} submitted {amount} for Round {round} of {cycle}. Review the payment in Platform EQUB.", {
           name, amount, round: Number(p.installmentNo ?? 0), cycle: text(p.cycleName),
         }),
-        href: "/platform/equb",
+        href: query ? `/platform/equb?${query}` : "/platform/equb",
       };
     }
     case "PLATFORM_WORKSPACE_STATUS_CHANGED": {

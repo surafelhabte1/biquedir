@@ -19,7 +19,8 @@ import {
   type TenantTransaction,
 } from "@biquedir/database";
 import { EqubValidation, SharedValidation } from "@biquedir/validation";
-import { OFFICER_ROLES, setOfficerRole, ensureEqubMemberWorkspaceAccess } from "../../platform/roles/officer-roles.js";
+import { verifyPassword } from "better-auth/crypto";
+import { assertNotCurrentChairperson, OFFICER_ROLES, setOfficerRole, setOfficerRoles, ensureEqubMemberWorkspaceAccess, isCurrentChairperson } from "../../platform/roles/officer-roles.js";
 import { queueSms, type SmsRecipient } from "../../comms/emit-sms.js";
 import type { EqubContracts } from "@biquedir/contracts";
 import {
@@ -67,6 +68,7 @@ type ParticipantPositionRow = {
   identityValue: string | null;
   email: string | null;
   role: string | null;
+  roles: string[] | null;
   positions: string | null;
   turnNo: number | null;
   expectedContributions: string;
@@ -1656,15 +1658,35 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_PARTICIPATION_READ",
       workspaceId,
-      async (tx, tenant, _actor, context) => {
+      async (tx, tenant, actor, context) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
+        const actorRoles = await tx.$queryRaw<Array<{ roleCode: string }>>`
+          SELECT r.role_code AS "roleCode"
+          FROM platform.role_assignment ra
+          JOIN platform.tenant_access ta
+            ON ta.tenant_access_id = ra.tenant_access_id
+            AND ta.tenant_id = ra.tenant_id
+          JOIN platform.role r ON r.role_id = ra.role_id
+          WHERE ra.tenant_id = ${tenant}::uuid AND ra.user_id = ${actor}::uuid
+            AND ta.access_status = 'ACTIVE' AND ta.effective_to IS NULL
+            AND r.status = 'ACTIVE'
+            AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
+        `;
+        const actorRoleCodes = new Set(actorRoles.map(({ roleCode }) => roleCode.toUpperCase()));
+        const canEditOtherRoles = OFFICER_ROLES.some((role) => actorRoleCodes.has(role));
+        const mapParticipant = (row: ParticipantPositionRow) => ({
+          ...this.mapParticipantRow(row),
+          roleEditable: row.userId === actor
+            ? actorRoleCodes.has("CHAIRPERSON")
+            : canEditOtherRoles,
+        });
         if (participationId) {
           if (!SharedValidation.UuidSchema.safeParse(participationId).success)
             throw new BadRequestException();
           const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, participationId);
           if (!rows[0]) throw new NotFoundException();
-          const mapped = this.mapParticipantRow(rows[0]);
+          const mapped = mapParticipant(rows[0]);
           const totals = await this.participantCycleTotals(
             tx, tenant, cycleId, rows[0].userId, cycle.snapshot.rules,
           );
@@ -1673,10 +1695,11 @@ export class EqubWorkspaceService {
         const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
         const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined, page.search, page.status, page.payoutStatus, page.pageSize, (page.page - 1) * page.pageSize);
         return {
-          items: rows.map(r => this.mapParticipantRow(r)),
+          items: rows.map(mapParticipant),
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
+          currentUserIsChairperson: actorRoleCodes.has("CHAIRPERSON"),
           // Use the saved per-cycle setting to expose next-EQUB registration at the
           // configured round (default: second-last). Round progress, not dates, opens it.
           selectionWindowOpen: await this.continueSelectionOpen(
@@ -1747,6 +1770,7 @@ export class EqubWorkspaceService {
       identityValue: row.identityValue ?? undefined,
       email: row.email ?? undefined,
       role: row.role ?? undefined,
+      roles: row.roles ?? [],
       positions: row.positions ?? undefined,
       turnNo: row.turnNo ?? null,
       expectedContributions: row.expectedContributions,
@@ -1994,6 +2018,7 @@ export class EqubWorkspaceService {
         CASE WHEN ${canReadPerson}::boolean THEN p.email END AS email,
         COALESCE(pos.positions, cp.participation_no::text) AS positions,
         COALESCE(r.role_name, 'Member') AS role,
+        COALESCE(r.roles, ARRAY[]::text[]) AS roles,
         turn.turn_no AS "turnNo",
         COALESCE(contributions.expected, 0)::text AS "expectedContributions",
         COALESCE(contributions.recorded, 0)::text AS "recordedContributions",
@@ -2036,17 +2061,16 @@ export class EqubWorkspaceService {
         WHERE ccp.primary_participation_id = cp.cycle_participation_id AND ccp.current_status = 'ACTIVE'
       ) cops ON true
       LEFT JOIN LATERAL (
-        -- Only an officer title shows here; a plain member falls back to "Member".
-        SELECT r.name AS role_name
+        SELECT string_agg(r.name, ', ' ORDER BY CASE WHEN r.role_code = 'CHAIRPERSON' THEN 1 WHEN r.role_code = 'SECRETARY' THEN 2 ELSE 3 END) AS role_name,
+          array_agg(r.role_code::text ORDER BY CASE WHEN r.role_code = 'CHAIRPERSON' THEN 1 WHEN r.role_code = 'SECRETARY' THEN 2 ELSE 3 END) AS roles
         FROM platform.tenant_access ta
         JOIN platform.role_assignment ra ON ra.tenant_access_id = ta.tenant_access_id AND ra.tenant_id = ta.tenant_id
         JOIN platform.role r ON r.role_id = ra.role_id
         WHERE ta.tenant_id = cp.tenant_id AND ta.user_id = cp.user_id
           AND ta.access_status = 'ACTIVE'
+          AND ta.effective_to IS NULL
           AND r.role_code IN ('CHAIRPERSON', 'SECRETARY', 'COLLECTOR')
           AND ra.effective_from <= NOW() AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
-        ORDER BY CASE WHEN r.role_code = 'CHAIRPERSON' THEN 1 WHEN r.role_code = 'SECRETARY' THEN 2 ELSE 3 END
-        LIMIT 1
       ) r ON true
       LEFT JOIN LATERAL (
         SELECT COALESCE(sum(obligation.amount), 0) AS expected,
@@ -2457,6 +2481,7 @@ export class EqubWorkspaceService {
         select: { userId: true },
       });
       if (!participant) throw new NotFoundException();
+      await assertNotCurrentChairperson(tx, tenant, participant.userId);
       const held = await tx.equbCycleParticipation.findMany({
         where: { tenantId: tenant, equbCycleId: cycleId, userId: participant.userId, currentStatus: "ACTIVE" },
         select: { cycleParticipationId: true, participationNo: true },
@@ -2489,6 +2514,7 @@ export class EqubWorkspaceService {
       await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle WHERE tenant_id=${tenant}::uuid AND equb_cycle_id=${cycleId}::uuid FOR UPDATE`;
       const participant = await tx.equbCycleParticipation.findFirst({ where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId, currentStatus: "ACTIVE" } });
       if (!participant?.userId) throw new NotFoundException();
+      await assertNotCurrentChairperson(tx, tenant, participant.userId);
       const held = await tx.equbCycleParticipation.findMany({
         where: { tenantId: tenant, equbCycleId: cycleId, userId: participant.userId, currentStatus: "ACTIVE" },
         select: { cycleParticipationId: true, participationNo: true },
@@ -2836,7 +2862,7 @@ export class EqubWorkspaceService {
 
       const value = this.parse(EqubValidation.UpdateParticipantProfileSchema, input);
       if (!SharedValidation.UuidSchema.safeParse(participationId).success) throw new BadRequestException();
-      await this.cycle(tx, tenant, workspaceId, cycleId);
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
       const participant = await tx.equbCycleParticipation.findFirst({
         where: { tenantId: tenant, equbCycleId: cycleId, cycleParticipationId: participationId },
       });
@@ -2877,7 +2903,12 @@ export class EqubWorkspaceService {
         throw error;
       }
 
-      if (value.role !== undefined && participant.userId) {
+      if (value.roles !== undefined && participant.userId) {
+        const configuredRoles = cycle.snapshot.rules.officerRoles;
+        await setOfficerRoles(tx, tenant, actor, participant.userId, value.roles, {
+          allowedRoles: configuredRoles?.length ? configuredRoles : OFFICER_ROLES,
+        });
+      } else if (value.role !== undefined && participant.userId) {
         await setOfficerRole(tx, tenant, actor, participant.userId, value.role);
       }
 
@@ -2887,8 +2918,115 @@ export class EqubWorkspaceService {
         alternatePhone: value.alternatePhone ?? null,
         email: value.email,
         role: value.role,
+        roles: value.roles,
       });
 
+      return { success: true };
+    });
+  }
+  transferOwnership(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, input: unknown) {
+    return this.operation(headers, tenantId, "EQUB_PARTICIPATION_CREATE", workspaceId, async (tx, tenant, actor) => {
+      const value = this.parse(EqubValidation.TransferOwnershipSchema, input);
+      await tx.$queryRaw`SELECT equb_cycle_id FROM equb.cycle
+        WHERE tenant_id = ${tenant}::uuid AND equb_cycle_id = ${cycleId}::uuid
+        FOR UPDATE`;
+      const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
+      if (!(await isCurrentChairperson(tx, tenant, actor))) {
+        throw new ForbiddenException("Only the current Chairperson can transfer ownership.");
+      }
+
+      const target = await tx.equbCycleParticipation.findFirst({
+        where: {
+          tenantId: tenant,
+          equbCycleId: cycleId,
+          cycleParticipationId: value.participationId,
+          currentStatus: "ACTIVE",
+        },
+        select: { userId: true },
+      });
+      if (!target?.userId) throw new NotFoundException("Choose an active member of this cycle.");
+      if (target.userId === actor) throw new BadRequestException("Choose another member to become Chairperson.");
+
+      const actorAccount = await tx.platformUserAccount.findUnique({
+        where: { userId: actor },
+        select: { authUserId: true },
+      });
+      if (!actorAccount?.authUserId) throw new ForbiddenException("Your account cannot verify a password.");
+      const credential = await tx.authAccount.findFirst({
+        where: { userId: actorAccount.authUserId, providerId: "credential" },
+        select: { password: true },
+      });
+      if (!credential?.password || !(await verifyPassword({ hash: credential.password, password: value.password }))) {
+        throw new ForbiddenException("The current password is incorrect.");
+      }
+
+      const targetContact = await tx.$queryRaw<Array<{ phone: string | null }>>`
+        SELECT platform.normalize_phone(phone) AS phone
+        FROM platform.user_account
+        WHERE user_id = ${target.userId}::uuid`;
+      const targetPhone = targetContact[0]?.phone;
+      if (!targetPhone) {
+        throw new ConflictException("This member needs a valid phone number to receive Chairperson notifications.");
+      }
+
+      const officerAssignments = await tx.$queryRaw<Array<{ userId: string; roleCode: string }>>`
+        SELECT ra.user_id AS "userId", r.role_code AS "roleCode"
+        FROM platform.role_assignment ra
+        JOIN platform.role r ON r.role_id = ra.role_id AND r.tenant_id = ra.tenant_id
+        JOIN platform.tenant_access ta ON ta.tenant_access_id = ra.tenant_access_id
+          AND ta.tenant_id = ra.tenant_id
+        WHERE ra.tenant_id = ${tenant}::uuid
+          AND ra.user_id = ANY(${[actor, target.userId]}::uuid[])
+          AND r.role_code = ANY(${[...OFFICER_ROLES]}::text[])
+          AND r.status = 'ACTIVE'
+          AND ta.access_status = 'ACTIVE'
+          AND ta.effective_to IS NULL
+          AND ra.effective_from <= NOW()
+          AND (ra.effective_to IS NULL OR ra.effective_to > NOW())`;
+      const currentRoles = (userId: string) =>
+        officerAssignments
+          .filter((assignment) => assignment.userId === userId)
+          .map((assignment) => assignment.roleCode.toUpperCase());
+      const workspace = await tx.equbWorkspace.findFirst({
+        where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+        select: { name: true },
+      });
+      if (!workspace) throw new NotFoundException();
+
+      await setOfficerRoles(
+        tx,
+        tenant,
+        actor,
+        actor,
+        currentRoles(actor).filter((role) => role !== "CHAIRPERSON"),
+        { allowOwnershipTransfer: true },
+      );
+      await setOfficerRoles(
+        tx,
+        tenant,
+        actor,
+        target.userId,
+        [...new Set([...currentRoles(target.userId), "CHAIRPERSON"])],
+        { allowPeerChanges: true, allowOwnershipTransfer: true },
+      );
+
+      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_OWNERSHIP_TRANSFERRED", {
+        cycleId,
+        previousChairpersonUserId: actor,
+        newChairpersonUserId: target.userId,
+      });
+      await queueSms(tx, {
+        tenantId: tenant,
+        sourceDomain: "PLATFORM",
+        sourceEntityType: "EQUB_WORKSPACE",
+        sourceEntityId: workspaceId,
+        eventType: "EQUB_OWNERSHIP_TRANSFERRED",
+        subject: "You are now the EQUB Chairperson",
+        message: `You are now the Chairperson of ${workspace.name} (${cycle.name}). You can manage the organization's officer roles and ownership.`,
+        recipients: [{ userId: target.userId, phone: targetPhone, roleContext: "EQUB_OFFICER" }],
+        createdByUserId: actor,
+        extraPayload: { workspaceId, cycleId },
+      });
       return { success: true };
     });
   }
@@ -5331,10 +5469,39 @@ export class EqubWorkspaceService {
       }
       const existing = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
         ? { ...(row.profileJson as Record<string, Prisma.InputJsonValue>) } : {} as Record<string, Prisma.InputJsonValue>;
+      const { bankAccounts, ...profileChanges } = parsed.data;
       delete existing.memberCarryForwardLeadRounds;
-      for (const [key, value] of Object.entries(parsed.data)) {
+      for (const [key, value] of Object.entries(profileChanges)) {
         if (value === null || value === undefined) delete existing[key];
         else existing[key] = value as Prisma.InputJsonValue;
+      }
+      if (bankAccounts !== undefined) {
+        const storedAccounts = EqubValidation.BankAccountsSchema.safeParse(
+          existing.bankAccounts ?? [],
+        );
+        if (!storedAccounts.success) {
+          throw new ConflictException("Saved bank account settings are invalid.");
+        }
+        const storedById = new Map(
+          storedAccounts.data.map((account) => [account.id, account]),
+        );
+        const submittedIds = new Set(
+          bankAccounts.flatMap((account) => account.id ? [account.id] : []),
+        );
+        if (storedAccounts.data.some((account) => !submittedIds.has(account.id))) {
+          throw new BadRequestException(
+            "Bank accounts cannot be removed. Deactivate an account instead.",
+          );
+        }
+        existing.bankAccounts = bankAccounts.map((account) => {
+          if (account.id && !storedById.has(account.id)) {
+            throw new BadRequestException("Unknown bank account.");
+          }
+          return {
+            ...account,
+            id: account.id ?? randomUUID(),
+          };
+        }) as unknown as Prisma.InputJsonValue;
       }
       const profile = existing as Prisma.InputJsonObject;
       await tx.equbWorkspace.update({
@@ -5388,7 +5555,15 @@ export class EqubWorkspaceService {
           }
         }
       }
-      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_PROFILE_UPDATED", parsed.data as Prisma.InputJsonObject);
+      const auditData = { ...parsed.data } as Record<string, unknown>;
+      if (bankAccounts !== undefined) {
+        auditData.bankAccounts = (existing.bankAccounts as Array<{
+          id: string;
+          bankName: string;
+          isActive: boolean;
+        }>).map(({ id, bankName, isActive }) => ({ id, bankName, isActive }));
+      }
+      await this.audit(tx, tenant, actor, "EQUB_WORKSPACE", workspaceId, "EQUB_WORKSPACE_PROFILE_UPDATED", auditData as Prisma.InputJsonObject);
       return this.workspace(await tx.equbWorkspace.findFirstOrThrow({ where: { equbWorkspaceId: workspaceId } }));
     });
   }

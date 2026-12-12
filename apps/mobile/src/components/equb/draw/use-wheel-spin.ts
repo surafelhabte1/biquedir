@@ -42,7 +42,8 @@ export function useWheelSpin() {
         duration: SPIN_MS,
         easing: Easing.out(Easing.poly(5)),
         useNativeDriver: true,
-      }).start(() => {
+      }).start(({ finished }) => {
+        if (!finished) return;
         current.current = final;
         onDone();
       });

@@ -13,6 +13,7 @@ import type {
   EqubRoundMemberRow,
 } from "../../../../../../packages/contracts/src/equb";
 import { StyleSheet, View } from "react-native";
+import { useState } from "react";
 import { useTheme } from "react-native-paper";
 import { StatusIndicator } from "../../common/status";
 import {
@@ -24,30 +25,53 @@ import {
 import { scale } from "react-native-size-matters";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { CollectionFilters } from "./collection-filters";
 
 export function CollectionRoundDetails({
   round,
   currency,
+  allowFiltering = true,
   onBack,
   onSelectMember,
 }: {
   round: EqubRoundGroup;
   currency: string;
+  allowFiltering?: boolean;
   onBack: () => void;
   onSelectMember: (member: EqubRoundMemberRow) => void;
 }) {
   const { colors } = useTheme();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const collectingNow = round.isCurrent && Number(round.outstandingAmount) > 0;
   const paidPercent =
     round.memberCount > 0
       ? Math.min(100, (round.settledCount / round.memberCount) * 100)
       : 0;
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const members = round.members.filter((member) => {
+    if (
+      statusFilter !== "ALL" &&
+      getEqubRoundMemberStatus(member).status !== statusFilter
+    ) {
+      return false;
+    }
+    if (!normalizedSearch) return true;
+    const searchableText = [
+      member.personName,
+      ...member.positions.map(String),
+      ...member.coMemberNames,
+    ]
+      .join(" ")
+      .toLocaleLowerCase();
+    return searchableText.includes(normalizedSearch);
+  });
 
   return (
     <View style={componentStyles.screen}>
       <Header title={round.label} onBackPress={onBack} />
       <FlatList<EqubRoundMemberRow>
-        data={round.members}
+        data={members}
         keyExtractor={(member) => member.userId}
         renderItem={({ item: member }) => {
           const totals = getEqubRoundMemberTotals(member);
@@ -92,7 +116,12 @@ export function CollectionRoundDetails({
                       value1: member.positions.join(", "),
                     })}
                     {member.coMemberNames.length
-                      ? ` · Shared with ${member.coMemberNames.join(", ")}`
+                      ? ` · ${i18n.t(
+                          translateKey(en.equb.collection.sharedWith),
+                          {
+                            value0: member.coMemberNames.join(", "),
+                          },
+                        )}`
                       : ""}
                     {member.hasPendingRequest
                       ? ` ${translateKey(
@@ -149,86 +178,20 @@ export function CollectionRoundDetails({
         }}
         header={
           <View style={componentStyles.listHeader}>
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.outline,
-                },
-              ]}
-            >
-              <View style={componentStyles.summaryHeading}>
-                <View style={styles.memberDetails}>
-                  <Text
-                    disableTranslation
-                    style={[styles.cardTitle, { color: colors.onSurface }]}
-                  >
-                    {translateKey(en.equb.collection.roundSummary)}
-                  </Text>
-                  <Text
-                    disableTranslation
-                    style={[styles.body, { color: colors.onSurfaceVariant }]}
-                  >
-                    {i18n.t(translateKey(en.equb.valueOfValueMembersPaid), {
-                      value0: round.settledCount.toLocaleString(),
-                      value1: round.memberCount.toLocaleString(),
-                    })}
-                  </Text>
-                </View>
-                {collectingNow ? (
-                  <View
-                    style={[
-                      componentStyles.currentBadge,
-                      { backgroundColor: colors.primaryContainer },
-                    ]}
-                  >
-                    <Text
-                      disableTranslation
-                      style={[
-                        componentStyles.currentBadgeText,
-                        { color: colors.onPrimaryContainer },
-                      ]}
-                    >
-                      {translateKey(en.equb.collection.collectingNow)}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <View
-                style={[
-                  componentStyles.progressTrack,
-                  { backgroundColor: colors.surfaceVariant },
-                ]}
-              >
-                <View
-                  style={[
-                    componentStyles.progressFill,
-                    {
-                      width: `${paidPercent}%`,
-                      backgroundColor: colors.primary,
-                    },
-                  ]}
-                />
-              </View>
-              <InfoRow
-                label={translateKey(
-                  en.equb.collection.outstanding,
-                  "equb.collection.outstanding",
-                )}
-                value={formatMoney(round.outstandingAmount, currency)}
+            {allowFiltering ? (
+              <CollectionFilters
+                search={search}
+                statusFilter={statusFilter}
+                onSearchChange={setSearch}
+                onStatusFilterChange={setStatusFilter}
               />
-            </View>
-            <Text
-              disableTranslation
-              style={[styles.cardTitle, { color: colors.onSurface }]}
-            >
-              {translateKey(en.more.members.title, "more.members.title")}
-            </Text>
+            ) : null}
           </View>
         }
         emptyDataTitle={translateKey(
-          en.equb.collection.noMembersAreAssignedToThisRound,
+          round.members.length > 0
+            ? en.equb.collection.noMembersMatchTheseFilters
+            : en.equb.collection.noMembersAreAssignedToThisRound,
         )}
         alternateRowStyle={false}
         contentContainerStyle={[

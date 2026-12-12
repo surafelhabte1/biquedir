@@ -11,18 +11,27 @@ import {
   roleOptions,
   type SavingPlan,
 } from "./types";
+import { OfficerRolesField } from "./fields/officer-roles-field";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
 const localPhone = z.string().trim().regex(/^[79]\d{8}$/, translateKey(en.equb.members.enterAValidEthiopianPhoneNumber));
 const optionalLocalPhone = z.union([z.literal(""), localPhone]);
 
-export const profileShape = {
+export const personProfileShape = {
   name: z.string().trim().min(2, translateKey(en.equb.members.enterTheMembersFullName)).max(200),
   phone: localPhone,
   alternatePhone: optionalLocalPhone,
+  email: z.string().trim().max(254).refine(
+    (value) => !value || z.string().email().safeParse(value).success,
+    translateKey(en.common.invalidEmailAddress),
+  ),
   identityType: z.string(),
   identityValue: z.string().trim().max(200),
+};
+
+export const profileShape = {
+  ...personProfileShape,
   role: z.string().min(1),
 };
 
@@ -74,12 +83,12 @@ type ProfileFieldValues = FieldValues & {
   name: string;
   phone: string;
   alternatePhone: string;
+  email: string;
   identityType: string;
   identityValue: string;
-  role: string;
 };
 
-/** Name, phones and identifier: entered only for a brand-new person. */
+/** Personal details used when registering a new person and editing their profile. */
 export function personFields<T extends ProfileFieldValues>(
   tenantId: string,
   onIdentityUploadingChange: (uploading: boolean) => void,
@@ -100,6 +109,7 @@ export function personFields<T extends ProfileFieldValues>(
       element: PhoneNumberInput,
       props: { label: translateKey(en.equb.members.additionalPhoneNumberOptional), mode: textInputMode.OUTLINE },
     },
+    emailField<T>(),
     {
       name: "identityType" as FieldConfig<T>["name"],
       element: StaticSelect,
@@ -117,6 +127,20 @@ export function personFields<T extends ProfileFieldValues>(
       },
     },
   ];
+}
+
+export function emailField<T extends FieldValues & { email: string }>(): FieldConfig<T> {
+  return {
+    name: "email" as FieldConfig<T>["name"],
+    element: TextInput,
+    props: {
+      label: translateKey(en.members.emailOptional),
+      mode: textInputMode.OUTLINE,
+      keyboardType: "email-address",
+      autoCapitalize: "none",
+      maxLength: 254,
+    },
+  };
 }
 
 export function roleField<T extends ProfileFieldValues>({
@@ -153,5 +177,21 @@ export function roleField<T extends ProfileFieldValues>({
         ? translateKey(en.equb.members.yourOwnRoleIsReadOnly)
         : undefined,
     },
+  };
+}
+
+export function officerRolesField<T extends FieldValues & { roles: string[] }>({
+  officerRoles,
+  disabled = false,
+  hideChairperson = false,
+}: {
+  officerRoles?: string[];
+  disabled?: boolean;
+  hideChairperson?: boolean;
+} = {}): FieldConfig<T> {
+  return {
+    name: "roles" as FieldConfig<T>["name"],
+    element: OfficerRolesField,
+    props: { officerRoles, disabled, hideChairperson },
   };
 }

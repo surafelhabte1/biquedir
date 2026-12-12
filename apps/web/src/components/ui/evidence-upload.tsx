@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/client";
 import { Button } from "./button";
 import { Field } from "./field";
@@ -12,7 +12,7 @@ const ALLOWED = ["image/jpeg", "image/png", "application/pdf"];
  * Uploads one supporting file and reports back the stored file id, so the form
  * submits an identifier rather than a pasted link.
  */
-export function EvidenceUpload({ id, tenantId, label = "Evidence", hint, value, onChange, disabled, required }: {
+export function EvidenceUpload({ id, tenantId, label = "Evidence", hint, value, onChange, disabled, required, preview = false }: {
   id: string;
   tenantId: string;
   label?: string;
@@ -21,18 +21,48 @@ export function EvidenceUpload({ id, tenantId, label = "Evidence", hint, value, 
   onChange: (fileId: string | undefined, filename?: string) => void;
   disabled?: boolean;
   required?: boolean;
+  /** Show a compact image or PDF preview after a file is selected. */
+  preview?: boolean;
 }) {
   const t = useT();
   const [uploading, setUploading] = useState(false);
   const [filename, setFilename] = useState<string>();
+  const [previewUrl, setPreviewUrl] = useState<string>();
+  const [previewMediaType, setPreviewMediaType] = useState<string>();
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
+  useEffect(() => {
+    if (!preview || !value || filename || previewUrl || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) return;
+    setPreviewFailed(false);
+    const controller = new AbortController();
+    void fetch(`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(value)}`, {
+      credentials: "same-origin", signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) { setPreviewFailed(true); return; }
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      setPreviewMediaType(response.headers.get("content-type") ?? blob.type);
+      setPreviewUrl(URL.createObjectURL(blob));
+    }).catch(() => { if (!controller.signal.aborted) setPreviewFailed(true); });
+    return () => controller.abort();
+  }, [filename, preview, previewUrl, tenantId, value]);
 
   async function pick(file: File | undefined) {
     if (!file) return;
     setError("");
     if (!ALLOWED.includes(file.type)) { setError(t("Attach a JPEG or PNG image, or a PDF.")); return; }
     if (file.size > MAX_BYTES) { setError(t("The file must be 5 MB or smaller.")); return; }
+    onChange(undefined);
+    setFilename(file.name);
+    setPreviewFailed(false);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    const localPreview = preview ? URL.createObjectURL(file) : undefined;
+    setPreviewUrl(localPreview);
+    setPreviewMediaType(file.type);
     setUploading(true);
     try {
       const body = new FormData();
@@ -49,10 +79,15 @@ export function EvidenceUpload({ id, tenantId, label = "Evidence", hint, value, 
         } catch { /* keep the fallback */ }
         throw new Error(message);
       }
-      const data = await response.json() as { fileId: string; filename: string };
+      const data = await response.json() as { fileId: string; filename: string; mediaType?: string };
       setFilename(data.filename);
+      setPreviewMediaType(data.mediaType ?? file.type);
+      setPreviewFailed(false);
       onChange(data.fileId, data.filename);
     } catch (e) {
+      setFilename(undefined);
+      setPreviewUrl(undefined);
+      setPreviewMediaType(undefined);
       setError(e instanceof Error ? e.message : t("We couldn't upload that file."));
       onChange(undefined);
     } finally { setUploading(false); }
@@ -60,20 +95,29 @@ export function EvidenceUpload({ id, tenantId, label = "Evidence", hint, value, 
 
   function clear() {
     setFilename(undefined);
+    setPreviewUrl(undefined);
+    setPreviewMediaType(undefined);
+    setPreviewFailed(false);
     setError("");
     onChange(undefined);
     if (input.current) input.current.value = "";
   }
 
   return (
-    <Field id={id} label={label} hint={hint} error={error} className="ui-evidence-field">
+    <Field id={id} label={label} hint={hint} error={error} required={required} className="ui-evidence-field">
       <div className="ui-evidence-upload">
-        {value && filename ? (
-          <div className="ui-evidence-upload-file">
-            <span className="ui-evidence-upload-icon" aria-hidden="true">
+        {filename || (preview && value) ? (
+          <div className={`ui-evidence-upload-file${preview ? " ui-evidence-upload-file--preview" : ""}`}>
+            {preview && previewUrl && previewMediaType?.startsWith("image/") ? (
+              <img className="ui-evidence-upload-thumbnail" src={previewUrl} alt={filename ?? t("Document preview")} />
+            ) : preview && previewUrl && previewMediaType?.startsWith("application/pdf") ? (
+              <iframe className="ui-evidence-upload-pdf" src={`${previewUrl}#toolbar=0&navpanes=0&scrollbar=0`} title={filename ?? t("PDF preview")} tabIndex={-1} />
+            ) : preview && value && !previewUrl && !previewFailed ? (
+              <span className="ui-evidence-upload-preview-loading" aria-hidden="true">{t("Loading preview...")}</span>
+            ) : <span className="ui-evidence-upload-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none"><path d="M7 3.75h6l4.25 4.5v12H7a2 2 0 0 1-2-2v-12a2.5 2.5 0 0 1 2-2.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/><path d="M13 4v5h4M8.5 14h7M8.5 17h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
-            </span>
-            <span className="ui-evidence-upload-filename"><strong title={filename}>{filename}</strong><small>{uploading ? t("Uploading…") : t("Document attached")}</small></span>
+            </span>}
+            <span className="ui-evidence-upload-filename"><strong title={filename ?? t("Document attached")}>{filename ?? t("Document attached")}</strong><small>{uploading ? t("Uploading…") : t("Document attached")}</small></span>
             <Button type="button" variant="ghost" disabled={disabled || uploading} onClick={clear}>{t("Remove")}</Button>
           </div>
         ) : (
@@ -83,6 +127,7 @@ export function EvidenceUpload({ id, tenantId, label = "Evidence", hint, value, 
               id={id}
               type="file"
               accept={ACCEPT}
+              required={required && !value}
               disabled={disabled || uploading}
               onChange={event => void pick(event.target.files?.[0])}
             />

@@ -30,6 +30,28 @@ type MemberResolution = {
   };
 };
 
+const officerRoleCodes = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
+const officerRoleLabels: Record<(typeof officerRoleCodes)[number], string> = {
+  CHAIRPERSON: "Chairperson",
+  SECRETARY: "Secretary",
+  COLLECTOR: "Collector",
+};
+
+function isOfficerRole(role: string): role is keyof typeof officerRoleLabels {
+  return officerRoleCodes.some(code => code === role);
+}
+
+function officerRolesOf(member: EqubParticipation) {
+  const roles = member.roles?.length
+    ? member.roles
+    : member.role && member.role !== "Member"
+      ? member.role.split(",").map(role => role.trim())
+      : [];
+  return roles
+    .map(role => role.toUpperCase())
+    .filter(isOfficerRole);
+}
+
 export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refresh }: {
   tenantId: string; workspaceId: string; cycle: EqubCycle; actions: string[]; refresh: () => Promise<void>;
 }) { const t = useT();
@@ -49,6 +71,10 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [activePosition, setActivePosition] = useState<EqubParticipation>();
+  const [ownershipTransferOpen, setOwnershipTransferOpen] = useState(false);
+  const [transferCandidates, setTransferCandidates] = useState<EqubParticipation[]>([]);
+  const [transferParticipationId, setTransferParticipationId] = useState("");
+  const [transferPassword, setTransferPassword] = useState("");
   const [dialogMode, setDialogMode] = useState<"details" | "position" | "deactivate" | "edit">();
   const [detailsLoading, setDetailsLoading] = useState(false);
   const detailRequest = useRef(0);
@@ -89,6 +115,57 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     setRoster(page);
     setReadiness(ready);
     setNextRoster(next);
+  }
+
+  function closeOwnershipTransfer() {
+    setOwnershipTransferOpen(false);
+    setTransferCandidates([]);
+    setTransferParticipationId("");
+    setTransferPassword("");
+    setDialogError("");
+  }
+
+  async function openOwnershipTransfer() {
+    setDialogError("");
+    setOwnershipTransferOpen(true);
+    await run(async () => {
+      const members: EqubParticipation[] = [];
+      let totalItems = Number.POSITIVE_INFINITY;
+      for (let page = 1; members.length < totalItems; page += 1) {
+        const query = new URLSearchParams({
+          page: String(page),
+          pageSize: "100",
+          search: "",
+          status: "ACTIVE",
+          payoutStatus: "ALL",
+        });
+        const result = await equbRequest<EqubParticipantPage>(`${path}/participants?${query}`);
+        totalItems = result.totalItems;
+        members.push(...result.items);
+        if (!result.items.length) break;
+      }
+      const uniqueCandidates = new Map<string, EqubParticipation>();
+      for (const member of members) {
+        if (!officerRolesOf(member).includes("CHAIRPERSON") && !uniqueCandidates.has(member.userId)) {
+          uniqueCandidates.set(member.userId, member);
+        }
+      }
+      setTransferCandidates([...uniqueCandidates.values()]);
+    }, true);
+  }
+
+  async function transferOwnership(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!transferParticipationId || !transferPassword) return;
+    await run(async () => {
+      await equbRequest(`${path}/ownership/transfer`, {
+        participationId: transferParticipationId,
+        password: transferPassword,
+      }, "POST");
+      closeOwnershipTransfer();
+      setSuccess(t("Ownership transferred. The new Chairperson will be notified by SMS."));
+      await load();
+    }, true);
   }
 
   useEffect(() => {
@@ -141,6 +218,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     const [givenName, fatherName, grandfatherName] = [parts[0], parts[1], parts.slice(2).join(" ") || undefined];
     const phone = String(data.get("phone") ?? "").trim();
     const alternatePhone = String(data.get("alternatePhone") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
     const identityType = String(data.get("identityType") ?? "").trim();
     const identityValue = String(data.get("identityValue") ?? "").trim();
     if (Boolean(identityType) !== Boolean(identityValue)) {
@@ -156,6 +234,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         : await equbRequest<PersonIdentity>(persons, {
             givenName, ...(fatherName ? { fatherName } : {}), ...(grandfatherName ? { grandfatherName } : {}),
             ...(phone ? { phone } : {}), ...(alternatePhone ? { alternatePhone } : {}),
+            ...(email ? { email } : {}),
             ...(identityType && identityValue ? { identityType, identityValue } : {}),
           });
       const enrolled = await equbRequest<EqubParticipation>(`${path}/participants`, {
@@ -167,11 +246,18 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         contributionFraction: hasCoMember ? Number(holderShare) : 1,
         ...(shareHolders.length ? { shareHolders: shareHolders.map(c => ({ name: c.personName, contributionFraction: c.fraction })) } : {}),
       });
-      if (role && role !== "Member") {
-        // For an existing account, keep their current name/phone (don't blank them); only the tenant role changes.
+      const emailChanged = Boolean(resolved?.user) && email !== (resolved?.user?.email ?? "");
+      if ((role && role !== "Member") || emailChanged) {
+        // For an existing account, keep their current name/phone (don't blank them).
         const applyName = fullName || resolvedName;
         const applyPhone = phone || resolved?.phone || "";
-        await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, { name: applyName, phone: applyPhone, ...(alternatePhone ? { alternatePhone } : {}), role }, "PUT");
+        await equbRequest(`${path}/participants/${encodeURIComponent(enrolled.cycleParticipationId)}/profile`, {
+          name: applyName,
+          phone: applyPhone,
+          ...(alternatePhone ? { alternatePhone } : {}),
+          ...(emailChanged ? { email } : {}),
+          ...(role && role !== "Member" ? { role } : {}),
+        }, "PUT");
       }
       close(); setSuccess(t("Member registered and enrolled in this cycle.")); await load();
     }, true);
@@ -203,12 +289,14 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     const name = String(data.get("name") ?? "").trim();
     const phone = String(data.get("phone") ?? "").trim();
     const alternatePhone = String(data.get("alternatePhone") ?? "").trim();
-    const role = String(data.get("role") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
+    const roles = data.getAll("roles").map(role => String(role).trim().toUpperCase());
     await run(async () => {
       await equbRequest(
         `${path}/participants/${encodeURIComponent(activePosition.cycleParticipationId)}/profile`,
         {
-          name, phone, alternatePhone, role,
+          name, phone, alternatePhone, email,
+          ...(activePosition.roleEditable === false ? {} : { roles }),
           identityType: String(data.get("identityType") ?? "").trim(),
           identityValue: String(data.get("identityValue") ?? "").trim(),
         },
@@ -307,7 +395,10 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
     }, true);
   }
 
-  const enabledOfficerRoles = (cycle.snapshot?.rules?.officerRoles ?? ["CHAIRPERSON", "SECRETARY", "COLLECTOR"]).map(r => String(r).toUpperCase());
+  const enabledOfficerRoles = (cycle.snapshot?.rules?.officerRoles ?? officerRoleCodes).map(r => String(r).toUpperCase());
+  const editableOfficerRoles = activePosition
+    ? officerRoleCodes.filter(role => enabledOfficerRoles.includes(role) || officerRolesOf(activePosition).includes(role))
+    : officerRoleCodes.filter(role => enabledOfficerRoles.includes(role));
   const hasEnrollPermission = actions.includes("EQUB_PARTICIPATION_CREATE") && (actions.includes("PERSON_READ") || actions.includes("PERSON_CREATE"));
   const isCycleFinished = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"].includes(cycle.lifecycleStatus);
   const canAddMember = hasEnrollPermission && !isCycleFinished;
@@ -501,7 +592,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
                 <td>{row.personName ?? (actions.includes("PERSON_READ") ? t("Name unavailable") : t("Restricted"))}</td>
                 <td>{positionsLabel(row)}</td>
                 <td>{row.phone ?? (actions.includes("PERSON_READ") ? t("Not provided") : t("Restricted"))}</td>
-                <td>{t(row.role ?? "Member")}</td>
+                <td>{officerRolesOf(row).map(role => t(officerRoleLabels[role])).join(", ") || t("Member")}</td>
                 <td>{savingLabel(row)}</td>
                 <td><StatusBadge status={row.currentStatus} /></td>
                 {roster.selectionWindowOpen && canEdit && (
@@ -522,6 +613,13 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             ))}
           </tbody>
         </DirectoryTable> : <EmptyState title={roster.totalItems ? t("No positions on this page") : (search || statusFilter !== "ALL" || payoutFilter !== "ALL" ? t("No matching members") : t("No members yet"))} action={(search || statusFilter !== "ALL" || payoutFilter !== "ALL") && <Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter("ALL"); setPayoutFilter("ALL"); setPageNumber(1); }}>{t("Clear filters")}</Button>}>{roster.totalItems ? t("Choose another page.") : cycle.lifecycleStatus === "READY" ? t("Register a member and assign one or more positions in this cycle.") : t("No positions have been enrolled in this cycle.")}</EmptyState>}
+        {roster.currentUserIsChairperson && (
+          <div className="ui-actions" style={{ justifyContent: "flex-end", marginTop: "1rem" }}>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => void openOwnershipTransfer()}>
+              {t("Transfer ownership")}
+            </Button>
+          </div>
+        )}
         </>}
         {memberTab === "next" && (!nextRoster ? <LoadingState label={t("Loading next EQUB registrations...")} /> : nextRoster.items.length ? <DirectoryTable caption={t("Members selected for next EQUB registration")} pagination={{ currentPage: nextPageNumber, totalPages: Math.max(1, Math.ceil(nextRoster.totalItems / nextRoster.pageSize)), totalItems: nextRoster.totalItems, pageSize: nextRoster.pageSize, onPageChange: setNextPageNumber, onPageSizeChange: size => { setNextPageSize(size); setNextPageNumber(1); } }}>
           <thead><tr><th scope="col">{t("Full name")}</th><th scope="col">{t("Phone")}</th></tr></thead>
@@ -586,6 +684,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
               tenantId={tenantId}
               label={t("ID photo")}
               hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+              preview
               value={idPhoto}
               onChange={fileId => setIdPhoto(fileId)}
               disabled={pending}
@@ -593,6 +692,9 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             <input type="hidden" name="identityValue" value={idPhoto ?? ""} />
           </div>
         </> : <input type="hidden" name="phone" value={resolved.phone} />}
+        <Field id="register-email" label={t("Email address")} optional error={errors["register-email"]}>
+          <Input name="email" type="email" maxLength={254} defaultValue={resolved.user?.email ?? ""} disabled={pending} />
+        </Field>
         <Field id="register-role" label={t("Role")} hint={t("Tenant role assigned to this member")}><Select name="role" defaultValue="Member" disabled={pending}><option value="Member">{t("Member")}</option>{enabledOfficerRoles.includes("COLLECTOR") && <option value="Collector">{t("Collector")}</option>}{enabledOfficerRoles.includes("SECRETARY") && <option value="Secretary">{t("Secretary")}</option>}{enabledOfficerRoles.includes("CHAIRPERSON") && <option value="Chairperson">{t("Chairperson")}</option>}</Select></Field>
         <Field required id="register-saving" label={t("Saving amount")} hint={t("One full saving takes one position.")}>
           <Select name="saving" value={savingChoiceOf(positionCount, hasCoMember)} onChange={e => chooseSaving(e.target.value)} disabled={pending}>
@@ -732,7 +834,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             ? <a href={`/api/platform/tenants/${encodeURIComponent(tenantId)}/files/${encodeURIComponent(activePosition.identityValue)}`} target="_blank" rel="noreferrer noopener">{t("Open")}</a>
             : t("Not provided")}</dd></div>
         </>}
-        <div><dt>{t("Role")}</dt><dd>{t(activePosition.role ?? "Member")}</dd></div>
+        <div><dt>{t("Role")}</dt><dd>{officerRolesOf(activePosition).map(role => t(officerRoleLabels[role])).join(", ") || t("Member")}</dd></div>
         <div><dt>{t("Assigned positions")}</dt><dd>{activePosition.positions ?? activePosition.participationNo}</dd></div>
         <div><dt>{t("Saving size")}</dt><dd>{savingSize(activePosition)}</dd></div>
         {activePosition.shareHolders && activePosition.shareHolders.length > 0 && (
@@ -773,16 +875,25 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         <Field id="edit-participant-alternate-phone" label={t("Additional phone number")} optional error={errors["alternatePhone"]}>
           <Input name="alternatePhone" type="tel" maxLength={64} defaultValue={activePosition.alternatePhone ?? ""} disabled={pending} />
         </Field>
-        <Field id="edit-participant-role" label={t("Role")} hint={activePosition.roleEditable === false ? t("Your own role is read-only.") : undefined}>
-          <Select name="role" defaultValue={activePosition.role ?? "Member"} disabled={pending || activePosition.roleEditable === false}>
-            <option value="Member">{t("Member")}</option>
-            {enabledOfficerRoles.includes("COLLECTOR") && <option value="Collector">{t("Collector")}</option>}
-            {enabledOfficerRoles.includes("SECRETARY") && <option value="Secretary">{t("Secretary")}</option>}
-            {enabledOfficerRoles.includes("CHAIRPERSON") && <option value="Chairperson">{t("Chairperson")}</option>}
-          </Select>
+        <Field id="edit-participant-email" label={t("Email address")} optional error={errors["email"]}>
+          <Input name="email" type="email" maxLength={254} defaultValue={activePosition.email ?? ""} disabled={pending} />
         </Field>
-        {/* Disabled self-role controls are not submitted; preserve the current role. */}
-        {activePosition.roleEditable === false && <input type="hidden" name="role" value={activePosition.role ?? "Member"} />}
+        <Field id="edit-participant-roles" label={t("Officer roles")} hint={activePosition.roleEditable === false ? t("Your own role is read-only.") : undefined}>
+          <div style={{ display: "grid", gap: "0.35rem" }}>
+            {editableOfficerRoles.map(role => (
+              <label key={role} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                <input
+                  type="checkbox"
+                  name="roles"
+                  value={role}
+                  defaultChecked={officerRolesOf(activePosition).includes(role)}
+                  disabled={pending || activePosition.roleEditable === false}
+                />
+                <span>{t(officerRoleLabels[role])}</span>
+              </label>
+            ))}
+          </div>
+        </Field>
         <div className="ui-form-grid">
           <Field id="edit-identityType" label={t("Identifier type")} optional>
             <Select name="identityType" defaultValue={activePosition.identityType ?? ""} disabled={pending}>
@@ -797,6 +908,7 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
             tenantId={tenantId}
             label={t("ID photo")}
             hint={t("Upload a photo of the ID (JPEG, PNG or PDF).")}
+            preview
             value={idPhoto}
             onChange={fileId => setIdPhoto(fileId)}
             disabled={pending}
@@ -983,6 +1095,54 @@ export function CycleParticipants({ tenantId, workspaceId, cycle, actions, refre
         <Button type="button" variant="secondary" disabled={pending} onClick={closePositionDialog}>{t("Keep member active")}</Button>
         <Button type="button" variant="danger" disabled={pending} onClick={() => void deactivate()}>{pending ? t("Saving...") : t("Stop and return savings")}</Button>
       </div>
+    </Dialog>}
+    {ownershipTransferOpen && <Dialog title={t("Transfer ownership")} busy={pending} onClose={closeOwnershipTransfer}>
+      {dialogError && <Notice tone="error">{dialogError}</Notice>}
+      <Notice tone="info">{t("Verify your current password. The new Chairperson will be notified by SMS.")}</Notice>
+      {pending && !transferCandidates.length ? (
+        <LoadingState label={t("Loading active members...")} />
+      ) : transferCandidates.length ? (
+        <form noValidate onSubmit={transferOwnership}>
+          <Field required id="transfer-chairperson" label={t("New Chairperson")}>
+            <Select
+              required
+              value={transferParticipationId}
+              onChange={event => setTransferParticipationId(event.target.value)}
+              disabled={pending}
+            >
+              <option value="">{t("Select a member")}</option>
+              {transferCandidates.map(member => (
+                <option key={member.cycleParticipationId} value={member.cycleParticipationId}>
+                  {member.personName ?? t("Member")} {member.phone ? `· ${member.phone}` : ""}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field required id="transfer-password" label={t("Current password")}>
+            <Input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={transferPassword}
+              onChange={event => setTransferPassword(event.target.value)}
+              disabled={pending}
+            />
+          </Field>
+          <div className="ui-dialog-footer">
+            <Button type="button" variant="secondary" disabled={pending} onClick={closeOwnershipTransfer}>{t("Cancel")}</Button>
+            <Button disabled={pending || !transferParticipationId || !transferPassword}>
+              {pending ? t("Transferring...") : t("Transfer ownership")}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {!pending && !dialogError && <Notice tone="info">{t("No other active members are available to become Chairperson.")}</Notice>}
+          <div className="ui-dialog-footer">
+            <Button type="button" variant="secondary" disabled={pending} onClick={closeOwnershipTransfer}>{t("Close")}</Button>
+          </div>
+        </>
+      )}
     </Dialog>}
   </div>;
 }

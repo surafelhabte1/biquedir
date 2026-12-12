@@ -96,6 +96,9 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
       </SectionCard>
 
     </div>
+    <div className="ui-actions equb-setup-link">
+      <a className="ui-button ui-button--secondary" href={setupHref}>{t("Setup")}</a>
+    </div>
 
     {nextStepOpen && <Dialog title={t("Next steps")} onClose={() => setNextStepOpen(false)}>
       <div className="equb-next-steps-dialog">
@@ -125,6 +128,7 @@ export function CycleOverviewDashboard({ overview, savingsHref, payoutsHref, dra
       .equb-overview-metrics :global(.equb-overview-metric--hero) > strong { color: #0f5c3d; }
       .equb-overview-metrics :global(.equb-overview-metric--hero) > small { color: #3f8565; }
       .equb-overview-panels { margin-top: 1rem; }
+      .equb-setup-link { justify-content: flex-end; margin-top: 0.75rem; }
       .equb-round-legend-value { display: inline-flex; align-items: baseline; gap: 0.4rem; }
       .equb-round-legend-value em { color: var(--ui-muted); font-size: 0.78rem; font-style: normal; font-weight: 500; }
       .equb-round-progress { display: flex; align-items: center; justify-content: center; gap: 2rem; min-height: 190px; }

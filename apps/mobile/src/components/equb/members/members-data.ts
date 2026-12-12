@@ -146,6 +146,16 @@ const put = (scope: MembersScope, participationId: string, suffix: string, data:
 export const updateProfile = (scope: MembersScope, participationId: string, body: Record<string, unknown>) =>
   put(scope, participationId, "profile", body);
 
+export const transferOwnership = (
+  scope: MembersScope,
+  participationId: string,
+  password: string,
+) =>
+  apiRequest<{ success: true }>(`${cyclePath(scope)}/ownership/transfer`, {
+    method: "POST",
+    data: { participationId, password },
+  });
+
 /** Choosing a position another member holds swaps the two. */
 export const updatePosition = (scope: MembersScope, participationId: string, participationNo: number) =>
   put(scope, participationId, "position", { participationNo });

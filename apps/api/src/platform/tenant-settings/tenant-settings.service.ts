@@ -710,7 +710,23 @@ export class TenantSettingsService {
       } });
       return { requestId: request.requestId, product, requestType: request.requestType, workspaceId: input.workspaceId, amountEtb: paymentAmount.toFixed(2), billingMode: request.billingMode, planName: plan.tierName ?? plan.name, workspaceName, memberCapacityAdded: request.memberCapacityAdded, participantCapacityAdded: request.participantCapacityAdded, smsCapacityAdded: request.smsCapacityAdded };
     }, input.productCode, input.workspaceId);
-    await notifyPlatformAdmins({ eventType: "PLATFORM_SUBSCRIPTION_PLAN_REQUESTED", product: result.product, tenantId, workspaceId: result.workspaceId, exceptUserId: null, payload: { requestId: result.requestId, requestType: result.requestType, workspaceName: result.workspaceName, planName: result.planName, amountEtb: result.amountEtb, billingMode: result.billingMode, memberCapacityAdded: result.memberCapacityAdded, participantCapacityAdded: result.participantCapacityAdded, smsCapacityAdded: result.smsCapacityAdded } });
+    await notifyPlatformAdmins({
+      eventType: result.requestType === "CAPACITY_ADDON" ? "PLATFORM_CAPACITY_ADDON_REQUESTED" : "PLATFORM_SUBSCRIPTION_PLAN_REQUESTED",
+      product: result.product,
+      tenantId,
+      workspaceId: result.workspaceId,
+      payload: {
+        requestId: result.requestId,
+        requestType: result.requestType,
+        workspaceName: result.workspaceName,
+        planName: result.planName,
+        amountEtb: result.amountEtb,
+        billingMode: result.billingMode,
+        memberCapacityAdded: result.memberCapacityAdded,
+        participantCapacityAdded: result.participantCapacityAdded,
+        smsCapacityAdded: result.smsCapacityAdded,
+      },
+    });
     return { ...result, status: "PENDING" };
   }
 

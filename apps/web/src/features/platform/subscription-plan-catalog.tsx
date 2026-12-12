@@ -376,7 +376,7 @@ export function SubscriptionPlanCatalog() {
       {selectedPlan.productCode === "EDIR" && <section className="platform-plan-detail-features"><h3>{t("Included features")}</h3>{featureSummary(selectedPlan.features, selectedPlan.tierName, featureOptions).length ? <ul>{featureSummary(selectedPlan.features, selectedPlan.tierName, featureOptions).map((feature) => <li key={feature}>{t(feature)}</li>)}</ul> : <p>{t("No included features selected.")}</p>}</section>}
       <section className="platform-plan-subscribers" aria-labelledby="platform-plan-subscribers-heading">
         <header><h3 id="platform-plan-subscribers-heading">{t("Subscribed organizations")}</h3>{!subscribersLoading && !subscribersError && <span>{subscribers.length}</span>}</header>
-        {subscribersLoading ? <p className="ui-muted">{t("Loading subscriptions...")}</p>
+        {subscribersLoading ? <LoadingState label={t("Loading subscriptions...")} />
           : subscribersError ? <p className="ui-form-error" role="alert">{subscribersError}</p>
             : subscribers.length === 0 ? <p className="ui-muted">{t("No organizations are currently subscribed to this plan.")}</p>
               : <>

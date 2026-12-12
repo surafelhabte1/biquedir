@@ -820,7 +820,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
             <Field id="edir-contribution-advance-date" label={t("Received at")} required><Input id="edir-contribution-advance-date" name="paidAt" type="datetime-local" required defaultValue={ethiopiaDateTimeInputValue()} /></Field>
             {isTransfer(advancePaymentMethod) && <>
               <Field id="edir-contribution-advance-reference" label={t("Transaction ID")}><Input id="edir-contribution-advance-reference" name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" /></Field>
-              <EvidenceUpload id="edir-contribution-advance-evidence" tenantId={tenantId} hint={evidenceHint(advancePaymentMethod)} value={advanceEvidenceFileId} disabled={busy} onChange={setAdvanceEvidenceFileId} />
+              <EvidenceUpload id="edir-contribution-advance-evidence" tenantId={tenantId} hint={evidenceHint(advancePaymentMethod)} value={advanceEvidenceFileId} disabled={busy} preview onChange={setAdvanceEvidenceFileId} />
             </>}
             <div className="edir-finance-dialog-actions edir-advance-payment-actions"><Button type="button" variant="secondary" disabled={busy} onClick={() => { setAdvanceStep("members"); setAdvanceError(""); }}>{t("Back")}</Button><Button type="submit" disabled={busy || selectedAdvanceMembers.length === 0}>{busy ? t("Saving...") : t("Record payment for {count} members", { count: selectedAdvanceMembers.length.toLocaleString() })}</Button></div>
         </form>}
@@ -838,7 +838,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       {/* Cash is handed over in person, so it carries neither a transaction id nor proof. */}
       {isTransfer(requestPaymentMethod) && <>
         <Field id="edir-member-payment-reference" label={t("Transaction ID")}><Input id="edir-member-payment-reference" name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" /></Field>
-        <EvidenceUpload id="edir-member-payment-evidence" tenantId={tenantId} hint={evidenceHint(requestPaymentMethod)} value={requestEvidenceFileId} disabled={busy} onChange={setRequestEvidenceFileId} />
+        <EvidenceUpload id="edir-member-payment-evidence" tenantId={tenantId} hint={evidenceHint(requestPaymentMethod)} value={requestEvidenceFileId} disabled={busy} preview onChange={setRequestEvidenceFileId} />
       </>}
       <Field id="edir-member-payment-note" label={t("Note")} optional><Input id="edir-member-payment-note" name="memberNote" maxLength={1000} placeholder={t("Add details for the administrator")} /></Field>
       <div className="edir-finance-dialog-actions"><Button type="submit" disabled={busy || !requestObligation || requestRemaining <= 0 || !!amountFieldError}>{busy ? t("Submitting...") : t("Send payment request")}</Button></div>
@@ -874,7 +874,7 @@ export function EdirContributions({ tenantId, workspaceId, memberView, canRecord
       <Field id="edir-payment-date" label={t("Received at")} required><Input id="edir-payment-date" name="paidAt" type="datetime-local" required defaultValue={ethiopiaDateTimeInputValue()} /></Field>
       {isTransfer(paymentMethod) && <>
         <Field id="edir-payment-reference" label={t("Transaction ID")}><Input id="edir-payment-reference" name="externalReference" maxLength={200} placeholder="e.g. TXN-123456" /></Field>
-        <EvidenceUpload id="edir-payment-evidence" tenantId={tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} onChange={setEvidenceFileId} />
+        <EvidenceUpload id="edir-payment-evidence" tenantId={tenantId} hint={evidenceHint(paymentMethod)} value={evidenceFileId} disabled={busy} preview onChange={setEvidenceFileId} />
       </>}
       <div className="edir-finance-dialog-actions"><Button type="submit" disabled={busy || !paymentObligation || paymentRemaining <= 0 || !!amountFieldError}>{busy ? t("Saving...") : t("Record payment")}</Button></div>
     </form></Dialog>}
