@@ -18,8 +18,8 @@ export function isOfficerRole(value: string | null | undefined): value is Office
 }
 
 /**
- * Any current officer may update another member's office. Only the chairperson
- * may update their own office.
+ * Any current officer may update another member's office. Nobody may change
+ * their own office; that change must be made by another officer.
  */
 async function assertMayChangeOffice(
   tx: TenantTransaction,
@@ -38,71 +38,27 @@ async function assertMayChangeOffice(
     throw new ForbiddenException("Only the chairperson, secretary or collector can change who holds an office.");
 }
 
-export async function isCurrentChairperson(
-  tx: TenantTransaction,
-  tenant: string,
-  userId: string,
-) {
-  const held = await tx.$queryRaw<Array<{ roleCode: string }>>`
-    SELECT r.role_code AS "roleCode"
-      FROM platform.role_assignment ra
-      JOIN platform.tenant_access ta
-        ON ta.tenant_access_id = ra.tenant_access_id
-        AND ta.tenant_id = ra.tenant_id
-      JOIN platform.role r ON r.role_id = ra.role_id
-     WHERE ra.tenant_id = ${tenant}::uuid
-       AND ra.user_id = ${userId}::uuid
-       AND r.role_code = 'CHAIRPERSON'
-       AND r.status = 'ACTIVE'
-       AND ta.access_status = 'ACTIVE'
-       AND ta.effective_to IS NULL
-       AND ra.effective_from <= NOW()
-       AND (ra.effective_to IS NULL OR ra.effective_to > NOW())
-     LIMIT 1`;
-  return held.length > 0;
-}
-
-export async function assertNotCurrentChairperson(
-  tx: TenantTransaction,
-  tenant: string,
-  userId: string,
-) {
-  const role = await tx.platformRole.findFirst({
-    where: { tenantId: tenant, roleCode: "CHAIRPERSON", status: "ACTIVE" },
-    select: { roleId: true },
-  });
-  if (!role) return;
-  await tx.$queryRaw`SELECT role_id FROM platform.role
-    WHERE tenant_id = ${tenant}::uuid AND role_id = ${role.roleId}::uuid
-    FOR UPDATE`;
-  if (await isCurrentChairperson(tx, tenant, userId)) {
-    throw new ConflictException("Transfer ownership before removing or deactivating the current Chairperson.");
-  }
-}
-
 /**
- * Synchronizes a member's officer assignments. A member may hold several offices,
- * while each office still has one holder. Only officer assignments are touched, so
- * a membership role such as EQUB_MEMBER survives office changes.
+ * Puts a member in an office, or takes them out of one. An office hangs off the
+ * member's access to this organization and role_assignment.user_id cannot be
+ * null, so a member with no access genuinely cannot hold one: that is reported
+ * rather than passed over. Only officer assignments are touched, so a membership
+ * role such as EQUB_MEMBER survives being made secretary.
  */
-type SetOfficerRoleOptions = {
-  allowedRoles?: readonly string[];
-  allowPeerChanges?: boolean;
-  allowDuplicateHolders?: boolean;
-  allowOwnershipTransfer?: boolean;
-};
-
-export async function setOfficerRoles(
+export async function setOfficerRole(
   tx: TenantTransaction,
   tenant: string,
   actor: string,
   userId: string,
-  roles: readonly string[],
-  options: SetOfficerRoleOptions = {},
+  role: string | null,
+  options: { allowedRoles?: readonly string[]; allowPeerChanges?: boolean; allowDuplicateHolders?: boolean } = {},
 ) {
-  const wanted = [...new Set(roles.map((role) => role.trim().toUpperCase()))];
-  if (wanted.some((role) => !isOfficerRole(role)))
-    throw new ConflictException("Choose only officer roles configured for this organization.");
+  const wanted = (role ?? "").trim().toUpperCase();
+  const wantsOffice = isOfficerRole(wanted);
+  if (wanted && wanted !== "MEMBER" && !wantsOffice)
+    throw new ConflictException("Choose Member or an officer role configured for this organization.");
+  if (wantsOffice && options.allowedRoles && !options.allowedRoles.some((allowed) => allowed.toUpperCase() === wanted))
+    throw new ConflictException(`The ${wanted.toLowerCase()} role is not enabled in this cycle's setup.`);
   const now = new Date();
 
   const access = await tx.platformTenantAccess.findFirst({
@@ -110,7 +66,7 @@ export async function setOfficerRoles(
     select: { tenantAccessId: true, userId: true },
   });
   if (!access) {
-    if (wanted.length === 0) return;
+    if (!wantsOffice) return;
     throw new ConflictException(
       "This member has no account in this organization yet, so they cannot hold a role. Give them access first.",
     );
@@ -120,17 +76,15 @@ export async function setOfficerRoles(
     where: { tenantId: tenant, roleCode: { in: [...OFFICER_ROLES] }, status: "ACTIVE" },
     select: { roleId: true, roleCode: true },
   });
-  const targets = wanted.map((role) => {
-    const target = officerRoles.find((row) => row.roleCode.toUpperCase() === role);
-    if (!target)
-      throw new ConflictException(`This organization has no ${role.toLowerCase()} role configured.`);
-    return target;
-  });
-  const roleIds = officerRoles.map((role) => role.roleId).sort();
-  if (roleIds.length) {
-    await tx.$queryRaw`SELECT role_id FROM platform.role
-      WHERE tenant_id = ${tenant}::uuid AND role_id = ANY(${roleIds}::uuid[])
-      ORDER BY role_id FOR UPDATE`;
+  const target = wantsOffice
+    ? officerRoles.find((row) => row.roleCode.toUpperCase() === wanted)
+    : undefined;
+  if (wantsOffice && !target)
+    throw new ConflictException(`This organization has no ${wanted.toLowerCase()} role configured.`);
+
+  // Serialize assignment changes for this office across the tenant.
+  if (target) {
+    await tx.$queryRaw`SELECT role_id FROM platform.role WHERE tenant_id = ${tenant}::uuid AND role_id = ${target.roleId}::uuid FOR UPDATE`;
   }
 
   const held = await tx.platformRoleAssignment.findMany({
@@ -143,67 +97,41 @@ export async function setOfficerRoles(
     },
     select: { roleAssignmentId: true, roleId: true },
   });
-  const heldRoleIds = new Set(held.map((row) => row.roleId));
-  const wantedRoleIds = new Set(targets.map((row) => row.roleId));
-  const chairpersonRole = officerRoles.find((role) => role.roleCode.toUpperCase() === "CHAIRPERSON");
-  if (
-    chairpersonRole &&
-    heldRoleIds.has(chairpersonRole.roleId) &&
-    !wantedRoleIds.has(chairpersonRole.roleId) &&
-    !options.allowOwnershipTransfer
-  ) {
-    throw new ConflictException("Transfer ownership before changing the current Chairperson assignment.");
-  }
-  if (options.allowedRoles) {
-    const allowed = new Set(options.allowedRoles.map((role) => role.toUpperCase()));
-    const disabled = targets.find(
-      (role) => !heldRoleIds.has(role.roleId) && !allowed.has(role.roleCode.toUpperCase()),
-    );
-    if (disabled)
-      throw new ConflictException(`The ${disabled.roleCode.toLowerCase()} role is not enabled in this cycle's setup.`);
-  }
-  const changed =
-    held.some((row) => !wantedRoleIds.has(row.roleId)) ||
-    targets.some((row) => !heldRoleIds.has(row.roleId));
-  if (!changed) return;
+  if ((target && held.some((row) => row.roleId === target.roleId)) || (!target && held.length === 0)) return;
 
-  if (actor === userId) {
-    if (!(await isCurrentChairperson(tx, tenant, actor)))
-      throw new ForbiddenException("An officer cannot change their own office; another officer must do it.");
-  } else if (!options.allowPeerChanges) {
-    await assertMayChangeOffice(tx, tenant, actor);
+  if (target && !options.allowDuplicateHolders) {
+    const existingHolder = await tx.$queryRaw<{ userId: string }[]>`
+      SELECT ra.user_id AS "userId"
+      FROM platform.role_assignment ra
+      JOIN platform.tenant_access ta
+        ON ta.tenant_access_id = ra.tenant_access_id
+        AND ta.tenant_id = ra.tenant_id
+      WHERE ra.tenant_id = ${tenant}::uuid
+        AND ra.role_id = ${target.roleId}::uuid
+        AND ra.user_id <> ${userId}::uuid
+        AND ta.access_status = 'ACTIVE'
+        AND ta.effective_to IS NULL
+        AND ra.effective_from <= ${now}
+        AND (ra.effective_to IS NULL OR ra.effective_to > ${now})
+      LIMIT 1
+    `;
+    if (existingHolder.length)
+      throw new ConflictException(`The ${wanted.toLowerCase()} role is already assigned to another member.`);
   }
 
-  if (!options.allowDuplicateHolders) {
-    for (const target of targets) {
-      if (heldRoleIds.has(target.roleId)) continue;
-      const existingHolder = await tx.$queryRaw<{ userId: string }[]>`
-        SELECT ra.user_id AS "userId"
-        FROM platform.role_assignment ra
-        JOIN platform.tenant_access ta
-          ON ta.tenant_access_id = ra.tenant_access_id
-          AND ta.tenant_id = ra.tenant_id
-        WHERE ra.tenant_id = ${tenant}::uuid
-          AND ra.role_id = ${target.roleId}::uuid
-          AND ra.user_id <> ${userId}::uuid
-          AND ta.access_status = 'ACTIVE'
-          AND ta.effective_to IS NULL
-          AND ra.effective_from <= ${now}
-          AND (ra.effective_to IS NULL OR ra.effective_to > ${now})
-        LIMIT 1
-      `;
-      if (existingHolder.length)
-        throw new ConflictException(`The ${target.roleCode.toLowerCase()} role is already assigned to another member.`);
-    }
-  }
+  // Nothing is changing unless an office is being given or taken away.
+  if (actor === userId)
+    throw new ForbiddenException("An officer cannot change their own office; another officer must do it.");
+  if (!options.allowPeerChanges) await assertMayChangeOffice(tx, tenant, actor);
 
-  for (const row of held.filter((assignment) => !wantedRoleIds.has(assignment.roleId))) {
+  // One office at a time, so an earlier one is ended rather than left running.
+  for (const row of held) {
     await tx.platformRoleAssignment.update({
       where: { roleAssignmentId: row.roleAssignmentId },
       data: { effectiveTo: now },
     });
   }
-  for (const target of targets.filter((role) => !heldRoleIds.has(role.roleId))) {
+  if (target) {
     await tx.platformRoleAssignment.create({
       data: {
         tenantId: tenant,
@@ -214,26 +142,6 @@ export async function setOfficerRoles(
       },
     });
   }
-}
-
-/** Backwards-compatible single-role update used by older member forms. */
-export async function setOfficerRole(
-  tx: TenantTransaction,
-  tenant: string,
-  actor: string,
-  userId: string,
-  role: string | null,
-  options: SetOfficerRoleOptions = {},
-) {
-  const wanted = (role ?? "").trim().toUpperCase();
-  return setOfficerRoles(
-    tx,
-    tenant,
-    actor,
-    userId,
-    wanted && wanted !== "MEMBER" ? [wanted] : [],
-    options,
-  );
 }
 
 export async function ensureEdirRoleCatalog(tx: TenantTransaction, tenantId: string) {
