@@ -45,9 +45,6 @@ export type EqubSavingPaymentRequestMinAggregateOutputType = {
   paymentMethod: string | null
   paidAt: Date | null
   externalReference: string | null
-  bankAccountId: string | null
-  bankAccountName: string | null
-  bankAccountNumber: string | null
   evidenceUrl: string | null
   evidenceFileId: string | null
   memberNote: string | null
@@ -70,9 +67,6 @@ export type EqubSavingPaymentRequestMaxAggregateOutputType = {
   paymentMethod: string | null
   paidAt: Date | null
   externalReference: string | null
-  bankAccountId: string | null
-  bankAccountName: string | null
-  bankAccountNumber: string | null
   evidenceUrl: string | null
   evidenceFileId: string | null
   memberNote: string | null
@@ -95,9 +89,6 @@ export type EqubSavingPaymentRequestCountAggregateOutputType = {
   paymentMethod: number
   paidAt: number
   externalReference: number
-  bankAccountId: number
-  bankAccountName: number
-  bankAccountNumber: number
   evidenceUrl: number
   evidenceFileId: number
   memberNote: number
@@ -131,9 +122,6 @@ export type EqubSavingPaymentRequestMinAggregateInputType = {
   paymentMethod?: true
   paidAt?: true
   externalReference?: true
-  bankAccountId?: true
-  bankAccountName?: true
-  bankAccountNumber?: true
   evidenceUrl?: true
   evidenceFileId?: true
   memberNote?: true
@@ -156,9 +144,6 @@ export type EqubSavingPaymentRequestMaxAggregateInputType = {
   paymentMethod?: true
   paidAt?: true
   externalReference?: true
-  bankAccountId?: true
-  bankAccountName?: true
-  bankAccountNumber?: true
   evidenceUrl?: true
   evidenceFileId?: true
   memberNote?: true
@@ -181,9 +166,6 @@ export type EqubSavingPaymentRequestCountAggregateInputType = {
   paymentMethod?: true
   paidAt?: true
   externalReference?: true
-  bankAccountId?: true
-  bankAccountName?: true
-  bankAccountNumber?: true
   evidenceUrl?: true
   evidenceFileId?: true
   memberNote?: true
@@ -294,9 +276,6 @@ export type EqubSavingPaymentRequestGroupByOutputType = {
   paymentMethod: string
   paidAt: Date
   externalReference: string | null
-  bankAccountId: string | null
-  bankAccountName: string | null
-  bankAccountNumber: string | null
   evidenceUrl: string | null
   evidenceFileId: string | null
   memberNote: string | null
@@ -343,9 +322,6 @@ export type EqubSavingPaymentRequestWhereInput = {
   paymentMethod?: Prisma.StringFilter<"EqubSavingPaymentRequest"> | string
   paidAt?: Prisma.DateTimeFilter<"EqubSavingPaymentRequest"> | Date | string
   externalReference?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountId?: Prisma.UuidNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountName?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountNumber?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
   evidenceUrl?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
   evidenceFileId?: Prisma.UuidNullableFilter<"EqubSavingPaymentRequest"> | string | null
   memberNote?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
@@ -376,9 +352,6 @@ export type EqubSavingPaymentRequestOrderByWithRelationInput = {
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
   externalReference?: Prisma.SortOrderInput | Prisma.SortOrder
-  bankAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
-  bankAccountName?: Prisma.SortOrderInput | Prisma.SortOrder
-  bankAccountNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   evidenceUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   evidenceFileId?: Prisma.SortOrderInput | Prisma.SortOrder
   memberNote?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -412,9 +385,6 @@ export type EqubSavingPaymentRequestWhereUniqueInput = Prisma.AtLeast<{
   paymentMethod?: Prisma.StringFilter<"EqubSavingPaymentRequest"> | string
   paidAt?: Prisma.DateTimeFilter<"EqubSavingPaymentRequest"> | Date | string
   externalReference?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountId?: Prisma.UuidNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountName?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountNumber?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
   evidenceUrl?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
   evidenceFileId?: Prisma.UuidNullableFilter<"EqubSavingPaymentRequest"> | string | null
   memberNote?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
@@ -445,9 +415,6 @@ export type EqubSavingPaymentRequestOrderByWithAggregationInput = {
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
   externalReference?: Prisma.SortOrderInput | Prisma.SortOrder
-  bankAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
-  bankAccountName?: Prisma.SortOrderInput | Prisma.SortOrder
-  bankAccountNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   evidenceUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   evidenceFileId?: Prisma.SortOrderInput | Prisma.SortOrder
   memberNote?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -479,9 +446,6 @@ export type EqubSavingPaymentRequestScalarWhereWithAggregatesInput = {
   paymentMethod?: Prisma.StringWithAggregatesFilter<"EqubSavingPaymentRequest"> | string
   paidAt?: Prisma.DateTimeWithAggregatesFilter<"EqubSavingPaymentRequest"> | Date | string
   externalReference?: Prisma.StringNullableWithAggregatesFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountId?: Prisma.UuidNullableWithAggregatesFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountName?: Prisma.StringNullableWithAggregatesFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountNumber?: Prisma.StringNullableWithAggregatesFilter<"EqubSavingPaymentRequest"> | string | null
   evidenceUrl?: Prisma.StringNullableWithAggregatesFilter<"EqubSavingPaymentRequest"> | string | null
   evidenceFileId?: Prisma.UuidNullableWithAggregatesFilter<"EqubSavingPaymentRequest"> | string | null
   memberNote?: Prisma.StringNullableWithAggregatesFilter<"EqubSavingPaymentRequest"> | string | null
@@ -501,9 +465,6 @@ export type EqubSavingPaymentRequestCreateInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -531,9 +492,6 @@ export type EqubSavingPaymentRequestUncheckedCreateInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -553,9 +511,6 @@ export type EqubSavingPaymentRequestUpdateInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -583,9 +538,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -609,9 +561,6 @@ export type EqubSavingPaymentRequestCreateManyInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -631,9 +580,6 @@ export type EqubSavingPaymentRequestUpdateManyMutationInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -654,9 +600,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateManyInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -690,9 +633,6 @@ export type EqubSavingPaymentRequestCountOrderByAggregateInput = {
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
   externalReference?: Prisma.SortOrder
-  bankAccountId?: Prisma.SortOrder
-  bankAccountName?: Prisma.SortOrder
-  bankAccountNumber?: Prisma.SortOrder
   evidenceUrl?: Prisma.SortOrder
   evidenceFileId?: Prisma.SortOrder
   memberNote?: Prisma.SortOrder
@@ -720,9 +660,6 @@ export type EqubSavingPaymentRequestMaxOrderByAggregateInput = {
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
   externalReference?: Prisma.SortOrder
-  bankAccountId?: Prisma.SortOrder
-  bankAccountName?: Prisma.SortOrder
-  bankAccountNumber?: Prisma.SortOrder
   evidenceUrl?: Prisma.SortOrder
   evidenceFileId?: Prisma.SortOrder
   memberNote?: Prisma.SortOrder
@@ -745,9 +682,6 @@ export type EqubSavingPaymentRequestMinOrderByAggregateInput = {
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
   externalReference?: Prisma.SortOrder
-  bankAccountId?: Prisma.SortOrder
-  bankAccountName?: Prisma.SortOrder
-  bankAccountNumber?: Prisma.SortOrder
   evidenceUrl?: Prisma.SortOrder
   evidenceFileId?: Prisma.SortOrder
   memberNote?: Prisma.SortOrder
@@ -1064,9 +998,6 @@ export type EqubSavingPaymentRequestCreateWithoutTenantRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1092,9 +1023,6 @@ export type EqubSavingPaymentRequestUncheckedCreateWithoutTenantRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1147,9 +1075,6 @@ export type EqubSavingPaymentRequestScalarWhereInput = {
   paymentMethod?: Prisma.StringFilter<"EqubSavingPaymentRequest"> | string
   paidAt?: Prisma.DateTimeFilter<"EqubSavingPaymentRequest"> | Date | string
   externalReference?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountId?: Prisma.UuidNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountName?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
-  bankAccountNumber?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
   evidenceUrl?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
   evidenceFileId?: Prisma.UuidNullableFilter<"EqubSavingPaymentRequest"> | string | null
   memberNote?: Prisma.StringNullableFilter<"EqubSavingPaymentRequest"> | string | null
@@ -1169,9 +1094,6 @@ export type EqubSavingPaymentRequestCreateWithoutSubmittedByUserRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1197,9 +1119,6 @@ export type EqubSavingPaymentRequestUncheckedCreateWithoutSubmittedByUserRefInpu
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1229,9 +1148,6 @@ export type EqubSavingPaymentRequestCreateWithoutReviewedByUserRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1258,9 +1174,6 @@ export type EqubSavingPaymentRequestUncheckedCreateWithoutReviewedByUserRefInput
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1321,9 +1234,6 @@ export type EqubSavingPaymentRequestCreateWithoutEqubCycleRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1349,9 +1259,6 @@ export type EqubSavingPaymentRequestUncheckedCreateWithoutEqubCycleRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1397,9 +1304,6 @@ export type EqubSavingPaymentRequestCreateWithoutParticipationRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1425,9 +1329,6 @@ export type EqubSavingPaymentRequestUncheckedCreateWithoutParticipationRefInput 
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1473,9 +1374,6 @@ export type EqubSavingPaymentRequestCreateWithoutApprovedPaymentRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1502,9 +1400,6 @@ export type EqubSavingPaymentRequestUncheckedCreateWithoutApprovedPaymentRefInpu
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1549,9 +1444,6 @@ export type EqubSavingPaymentRequestCreateWithoutEvidenceFileRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1578,9 +1470,6 @@ export type EqubSavingPaymentRequestUncheckedCreateWithoutEvidenceFileRefInput =
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1628,9 +1517,6 @@ export type EqubSavingPaymentRequestCreateManyTenantRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1650,9 +1536,6 @@ export type EqubSavingPaymentRequestUpdateWithoutTenantRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1678,9 +1561,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateWithoutTenantRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1703,9 +1583,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateManyWithoutTenantRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1728,9 +1605,6 @@ export type EqubSavingPaymentRequestCreateManySubmittedByUserRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1754,9 +1628,6 @@ export type EqubSavingPaymentRequestCreateManyReviewedByUserRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1775,9 +1646,6 @@ export type EqubSavingPaymentRequestUpdateWithoutSubmittedByUserRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1803,9 +1671,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateWithoutSubmittedByUserRefInpu
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1828,9 +1693,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateManyWithoutSubmittedByUserRef
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1850,9 +1712,6 @@ export type EqubSavingPaymentRequestUpdateWithoutReviewedByUserRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1879,9 +1738,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateWithoutReviewedByUserRefInput
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1904,9 +1760,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateManyWithoutReviewedByUserRefI
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1928,9 +1781,6 @@ export type EqubSavingPaymentRequestCreateManyEqubCycleRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -1950,9 +1800,6 @@ export type EqubSavingPaymentRequestUpdateWithoutEqubCycleRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -1978,9 +1825,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateWithoutEqubCycleRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2003,9 +1847,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateManyWithoutEqubCycleRefInput 
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2028,9 +1869,6 @@ export type EqubSavingPaymentRequestCreateManyParticipationRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -2050,9 +1888,6 @@ export type EqubSavingPaymentRequestUpdateWithoutParticipationRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -2078,9 +1913,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateWithoutParticipationRefInput 
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2103,9 +1935,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateManyWithoutParticipationRefIn
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2129,9 +1958,6 @@ export type EqubSavingPaymentRequestCreateManyApprovedPaymentRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   evidenceFileId?: string | null
   memberNote?: string | null
@@ -2150,9 +1976,6 @@ export type EqubSavingPaymentRequestUpdateWithoutApprovedPaymentRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -2179,9 +2002,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateWithoutApprovedPaymentRefInpu
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2204,9 +2024,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateManyWithoutApprovedPaymentRef
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceFileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2229,9 +2046,6 @@ export type EqubSavingPaymentRequestCreateManyEvidenceFileRefInput = {
   paymentMethod: string
   paidAt: Date | string
   externalReference?: string | null
-  bankAccountId?: string | null
-  bankAccountName?: string | null
-  bankAccountNumber?: string | null
   evidenceUrl?: string | null
   memberNote?: string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -2250,9 +2064,6 @@ export type EqubSavingPaymentRequestUpdateWithoutEvidenceFileRefInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -2279,9 +2090,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateWithoutEvidenceFileRefInput =
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -2304,9 +2112,6 @@ export type EqubSavingPaymentRequestUncheckedUpdateManyWithoutEvidenceFileRefInp
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   evidenceUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   memberNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   allocationsJson?: Prisma.JsonNullValueInput | runtime.InputJsonValue
@@ -2331,9 +2136,6 @@ export type EqubSavingPaymentRequestSelect<ExtArgs extends runtime.Types.Extensi
   paymentMethod?: boolean
   paidAt?: boolean
   externalReference?: boolean
-  bankAccountId?: boolean
-  bankAccountName?: boolean
-  bankAccountNumber?: boolean
   evidenceUrl?: boolean
   evidenceFileId?: boolean
   memberNote?: boolean
@@ -2364,9 +2166,6 @@ export type EqubSavingPaymentRequestSelectCreateManyAndReturn<ExtArgs extends ru
   paymentMethod?: boolean
   paidAt?: boolean
   externalReference?: boolean
-  bankAccountId?: boolean
-  bankAccountName?: boolean
-  bankAccountNumber?: boolean
   evidenceUrl?: boolean
   evidenceFileId?: boolean
   memberNote?: boolean
@@ -2397,9 +2196,6 @@ export type EqubSavingPaymentRequestSelectUpdateManyAndReturn<ExtArgs extends ru
   paymentMethod?: boolean
   paidAt?: boolean
   externalReference?: boolean
-  bankAccountId?: boolean
-  bankAccountName?: boolean
-  bankAccountNumber?: boolean
   evidenceUrl?: boolean
   evidenceFileId?: boolean
   memberNote?: boolean
@@ -2430,9 +2226,6 @@ export type EqubSavingPaymentRequestSelectScalar = {
   paymentMethod?: boolean
   paidAt?: boolean
   externalReference?: boolean
-  bankAccountId?: boolean
-  bankAccountName?: boolean
-  bankAccountNumber?: boolean
   evidenceUrl?: boolean
   evidenceFileId?: boolean
   memberNote?: boolean
@@ -2445,7 +2238,7 @@ export type EqubSavingPaymentRequestSelectScalar = {
   approvedPaymentId?: boolean
 }
 
-export type EqubSavingPaymentRequestOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"requestId" | "tenantId" | "equbCycleId" | "cycleParticipationId" | "submittedByUserId" | "amount" | "currency" | "paymentMethod" | "paidAt" | "externalReference" | "bankAccountId" | "bankAccountName" | "bankAccountNumber" | "evidenceUrl" | "evidenceFileId" | "memberNote" | "allocationsJson" | "status" | "submittedAt" | "reviewedAt" | "reviewedByUserId" | "reviewNote" | "approvedPaymentId", ExtArgs["result"]["equbSavingPaymentRequest"]>
+export type EqubSavingPaymentRequestOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"requestId" | "tenantId" | "equbCycleId" | "cycleParticipationId" | "submittedByUserId" | "amount" | "currency" | "paymentMethod" | "paidAt" | "externalReference" | "evidenceUrl" | "evidenceFileId" | "memberNote" | "allocationsJson" | "status" | "submittedAt" | "reviewedAt" | "reviewedByUserId" | "reviewNote" | "approvedPaymentId", ExtArgs["result"]["equbSavingPaymentRequest"]>
 export type EqubSavingPaymentRequestInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   equbCycleRef?: boolean | Prisma.EqubCycleDefaultArgs<ExtArgs>
@@ -2496,9 +2289,6 @@ export type $EqubSavingPaymentRequestPayload<ExtArgs extends runtime.Types.Exten
     paymentMethod: string
     paidAt: Date
     externalReference: string | null
-    bankAccountId: string | null
-    bankAccountName: string | null
-    bankAccountNumber: string | null
     evidenceUrl: string | null
     evidenceFileId: string | null
     memberNote: string | null
@@ -2949,9 +2739,6 @@ export interface EqubSavingPaymentRequestFieldRefs {
   readonly paymentMethod: Prisma.FieldRef<"EqubSavingPaymentRequest", 'String'>
   readonly paidAt: Prisma.FieldRef<"EqubSavingPaymentRequest", 'DateTime'>
   readonly externalReference: Prisma.FieldRef<"EqubSavingPaymentRequest", 'String'>
-  readonly bankAccountId: Prisma.FieldRef<"EqubSavingPaymentRequest", 'String'>
-  readonly bankAccountName: Prisma.FieldRef<"EqubSavingPaymentRequest", 'String'>
-  readonly bankAccountNumber: Prisma.FieldRef<"EqubSavingPaymentRequest", 'String'>
   readonly evidenceUrl: Prisma.FieldRef<"EqubSavingPaymentRequest", 'String'>
   readonly evidenceFileId: Prisma.FieldRef<"EqubSavingPaymentRequest", 'String'>
   readonly memberNote: Prisma.FieldRef<"EqubSavingPaymentRequest", 'String'>
