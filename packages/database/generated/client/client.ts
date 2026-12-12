@@ -504,6 +504,11 @@ export type CommsAcknowledgement = Prisma.CommsAcknowledgementModel
  */
 export type PlatformAdminNotification = Prisma.PlatformAdminNotificationModel
 /**
+ * Model PlatformMobilePushToken
+ * 
+ */
+export type PlatformMobilePushToken = Prisma.PlatformMobilePushTokenModel
+/**
  * Model CommsInAppNotification
  * 
  */

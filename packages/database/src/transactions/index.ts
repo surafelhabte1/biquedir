@@ -51,6 +51,21 @@ export async function withPlatformUserTransaction<T>(
   });
 }
 
+/** Global push-token access for the trusted notification dispatcher only. */
+export async function withPushDispatchTransaction<T>(
+  work: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`
+      SELECT set_config('app.tenant_id', '', true),
+             set_config('app.platform_user_id', '', true),
+             set_config('app.auth_user_id', '', true),
+             set_config('app.push_dispatch', 'true', true)
+    `;
+    return work(tx);
+  });
+}
+
 export async function withTenantTransaction<T>(
   tenantId: string,
   work: (tx: TenantTransaction) => Promise<T>,

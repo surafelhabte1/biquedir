@@ -34,6 +34,9 @@ export type PlatformAdminNotificationMinAggregateOutputType = {
   dedupeKey: string | null
   createdAt: Date | null
   readAt: Date | null
+  pushStatus: string | null
+  pushAttemptedAt: Date | null
+  pushError: string | null
 }
 
 export type PlatformAdminNotificationMaxAggregateOutputType = {
@@ -46,6 +49,9 @@ export type PlatformAdminNotificationMaxAggregateOutputType = {
   dedupeKey: string | null
   createdAt: Date | null
   readAt: Date | null
+  pushStatus: string | null
+  pushAttemptedAt: Date | null
+  pushError: string | null
 }
 
 export type PlatformAdminNotificationCountAggregateOutputType = {
@@ -59,6 +65,9 @@ export type PlatformAdminNotificationCountAggregateOutputType = {
   dedupeKey: number
   createdAt: number
   readAt: number
+  pushStatus: number
+  pushAttemptedAt: number
+  pushError: number
   _all: number
 }
 
@@ -73,6 +82,9 @@ export type PlatformAdminNotificationMinAggregateInputType = {
   dedupeKey?: true
   createdAt?: true
   readAt?: true
+  pushStatus?: true
+  pushAttemptedAt?: true
+  pushError?: true
 }
 
 export type PlatformAdminNotificationMaxAggregateInputType = {
@@ -85,6 +97,9 @@ export type PlatformAdminNotificationMaxAggregateInputType = {
   dedupeKey?: true
   createdAt?: true
   readAt?: true
+  pushStatus?: true
+  pushAttemptedAt?: true
+  pushError?: true
 }
 
 export type PlatformAdminNotificationCountAggregateInputType = {
@@ -98,6 +113,9 @@ export type PlatformAdminNotificationCountAggregateInputType = {
   dedupeKey?: true
   createdAt?: true
   readAt?: true
+  pushStatus?: true
+  pushAttemptedAt?: true
+  pushError?: true
   _all?: true
 }
 
@@ -184,6 +202,9 @@ export type PlatformAdminNotificationGroupByOutputType = {
   dedupeKey: string | null
   createdAt: Date
   readAt: Date | null
+  pushStatus: string
+  pushAttemptedAt: Date | null
+  pushError: string | null
   _count: PlatformAdminNotificationCountAggregateOutputType | null
   _min: PlatformAdminNotificationMinAggregateOutputType | null
   _max: PlatformAdminNotificationMaxAggregateOutputType | null
@@ -218,6 +239,9 @@ export type PlatformAdminNotificationWhereInput = {
   dedupeKey?: Prisma.StringNullableFilter<"PlatformAdminNotification"> | string | null
   createdAt?: Prisma.DateTimeFilter<"PlatformAdminNotification"> | Date | string
   readAt?: Prisma.DateTimeNullableFilter<"PlatformAdminNotification"> | Date | string | null
+  pushStatus?: Prisma.StringFilter<"PlatformAdminNotification"> | string
+  pushAttemptedAt?: Prisma.DateTimeNullableFilter<"PlatformAdminNotification"> | Date | string | null
+  pushError?: Prisma.StringNullableFilter<"PlatformAdminNotification"> | string | null
   userRef?: Prisma.XOR<Prisma.PlatformUserAccountScalarRelationFilter, Prisma.PlatformUserAccountWhereInput>
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantNullableScalarRelationFilter, Prisma.PlatformTenantWhereInput> | null
 }
@@ -233,6 +257,9 @@ export type PlatformAdminNotificationOrderByWithRelationInput = {
   dedupeKey?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pushError?: Prisma.SortOrderInput | Prisma.SortOrder
   userRef?: Prisma.PlatformUserAccountOrderByWithRelationInput
   tenantRef?: Prisma.PlatformTenantOrderByWithRelationInput
 }
@@ -251,6 +278,9 @@ export type PlatformAdminNotificationWhereUniqueInput = Prisma.AtLeast<{
   dedupeKey?: Prisma.StringNullableFilter<"PlatformAdminNotification"> | string | null
   createdAt?: Prisma.DateTimeFilter<"PlatformAdminNotification"> | Date | string
   readAt?: Prisma.DateTimeNullableFilter<"PlatformAdminNotification"> | Date | string | null
+  pushStatus?: Prisma.StringFilter<"PlatformAdminNotification"> | string
+  pushAttemptedAt?: Prisma.DateTimeNullableFilter<"PlatformAdminNotification"> | Date | string | null
+  pushError?: Prisma.StringNullableFilter<"PlatformAdminNotification"> | string | null
   userRef?: Prisma.XOR<Prisma.PlatformUserAccountScalarRelationFilter, Prisma.PlatformUserAccountWhereInput>
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantNullableScalarRelationFilter, Prisma.PlatformTenantWhereInput> | null
 }, "notificationId">
@@ -266,6 +296,9 @@ export type PlatformAdminNotificationOrderByWithAggregationInput = {
   dedupeKey?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pushError?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.PlatformAdminNotificationCountOrderByAggregateInput
   _max?: Prisma.PlatformAdminNotificationMaxOrderByAggregateInput
   _min?: Prisma.PlatformAdminNotificationMinOrderByAggregateInput
@@ -285,6 +318,9 @@ export type PlatformAdminNotificationScalarWhereWithAggregatesInput = {
   dedupeKey?: Prisma.StringNullableWithAggregatesFilter<"PlatformAdminNotification"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PlatformAdminNotification"> | Date | string
   readAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformAdminNotification"> | Date | string | null
+  pushStatus?: Prisma.StringWithAggregatesFilter<"PlatformAdminNotification"> | string
+  pushAttemptedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformAdminNotification"> | Date | string | null
+  pushError?: Prisma.StringNullableWithAggregatesFilter<"PlatformAdminNotification"> | string | null
 }
 
 export type PlatformAdminNotificationCreateInput = {
@@ -296,6 +332,9 @@ export type PlatformAdminNotificationCreateInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
   userRef: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformAdminNotificationByUserIdInput
   tenantRef?: Prisma.PlatformTenantCreateNestedOneWithoutPlatformAdminNotificationByTenantIdInput
 }
@@ -311,6 +350,9 @@ export type PlatformAdminNotificationUncheckedCreateInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type PlatformAdminNotificationUpdateInput = {
@@ -322,6 +364,9 @@ export type PlatformAdminNotificationUpdateInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userRef?: Prisma.PlatformUserAccountUpdateOneRequiredWithoutPlatformAdminNotificationByUserIdNestedInput
   tenantRef?: Prisma.PlatformTenantUpdateOneWithoutPlatformAdminNotificationByTenantIdNestedInput
 }
@@ -337,6 +382,9 @@ export type PlatformAdminNotificationUncheckedUpdateInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformAdminNotificationCreateManyInput = {
@@ -350,6 +398,9 @@ export type PlatformAdminNotificationCreateManyInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type PlatformAdminNotificationUpdateManyMutationInput = {
@@ -361,6 +412,9 @@ export type PlatformAdminNotificationUpdateManyMutationInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformAdminNotificationUncheckedUpdateManyInput = {
@@ -374,6 +428,9 @@ export type PlatformAdminNotificationUncheckedUpdateManyInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformAdminNotificationListRelationFilter = {
@@ -397,6 +454,9 @@ export type PlatformAdminNotificationCountOrderByAggregateInput = {
   dedupeKey?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrder
+  pushError?: Prisma.SortOrder
 }
 
 export type PlatformAdminNotificationMaxOrderByAggregateInput = {
@@ -409,6 +469,9 @@ export type PlatformAdminNotificationMaxOrderByAggregateInput = {
   dedupeKey?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrder
+  pushError?: Prisma.SortOrder
 }
 
 export type PlatformAdminNotificationMinOrderByAggregateInput = {
@@ -421,6 +484,9 @@ export type PlatformAdminNotificationMinOrderByAggregateInput = {
   dedupeKey?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrder
+  pushError?: Prisma.SortOrder
 }
 
 export type PlatformAdminNotificationCreateNestedManyWithoutTenantRefInput = {
@@ -516,6 +582,9 @@ export type PlatformAdminNotificationCreateWithoutTenantRefInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
   userRef: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformAdminNotificationByUserIdInput
 }
 
@@ -529,6 +598,9 @@ export type PlatformAdminNotificationUncheckedCreateWithoutTenantRefInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type PlatformAdminNotificationCreateOrConnectWithoutTenantRefInput = {
@@ -571,6 +643,9 @@ export type PlatformAdminNotificationScalarWhereInput = {
   dedupeKey?: Prisma.StringNullableFilter<"PlatformAdminNotification"> | string | null
   createdAt?: Prisma.DateTimeFilter<"PlatformAdminNotification"> | Date | string
   readAt?: Prisma.DateTimeNullableFilter<"PlatformAdminNotification"> | Date | string | null
+  pushStatus?: Prisma.StringFilter<"PlatformAdminNotification"> | string
+  pushAttemptedAt?: Prisma.DateTimeNullableFilter<"PlatformAdminNotification"> | Date | string | null
+  pushError?: Prisma.StringNullableFilter<"PlatformAdminNotification"> | string | null
 }
 
 export type PlatformAdminNotificationCreateWithoutUserRefInput = {
@@ -582,6 +657,9 @@ export type PlatformAdminNotificationCreateWithoutUserRefInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
   tenantRef?: Prisma.PlatformTenantCreateNestedOneWithoutPlatformAdminNotificationByTenantIdInput
 }
 
@@ -595,6 +673,9 @@ export type PlatformAdminNotificationUncheckedCreateWithoutUserRefInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type PlatformAdminNotificationCreateOrConnectWithoutUserRefInput = {
@@ -633,6 +714,9 @@ export type PlatformAdminNotificationCreateManyTenantRefInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type PlatformAdminNotificationUpdateWithoutTenantRefInput = {
@@ -644,6 +728,9 @@ export type PlatformAdminNotificationUpdateWithoutTenantRefInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userRef?: Prisma.PlatformUserAccountUpdateOneRequiredWithoutPlatformAdminNotificationByUserIdNestedInput
 }
 
@@ -657,6 +744,9 @@ export type PlatformAdminNotificationUncheckedUpdateWithoutTenantRefInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformAdminNotificationUncheckedUpdateManyWithoutTenantRefInput = {
@@ -669,6 +759,9 @@ export type PlatformAdminNotificationUncheckedUpdateManyWithoutTenantRefInput = 
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformAdminNotificationCreateManyUserRefInput = {
@@ -681,6 +774,9 @@ export type PlatformAdminNotificationCreateManyUserRefInput = {
   dedupeKey?: string | null
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type PlatformAdminNotificationUpdateWithoutUserRefInput = {
@@ -692,6 +788,9 @@ export type PlatformAdminNotificationUpdateWithoutUserRefInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneWithoutPlatformAdminNotificationByTenantIdNestedInput
 }
 
@@ -705,6 +804,9 @@ export type PlatformAdminNotificationUncheckedUpdateWithoutUserRefInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformAdminNotificationUncheckedUpdateManyWithoutUserRefInput = {
@@ -717,6 +819,9 @@ export type PlatformAdminNotificationUncheckedUpdateManyWithoutUserRefInput = {
   dedupeKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -732,6 +837,9 @@ export type PlatformAdminNotificationSelect<ExtArgs extends runtime.Types.Extens
   dedupeKey?: boolean
   createdAt?: boolean
   readAt?: boolean
+  pushStatus?: boolean
+  pushAttemptedAt?: boolean
+  pushError?: boolean
   userRef?: boolean | Prisma.PlatformUserAccountDefaultArgs<ExtArgs>
   tenantRef?: boolean | Prisma.PlatformAdminNotification$tenantRefArgs<ExtArgs>
 }, ExtArgs["result"]["platformAdminNotification"]>
@@ -747,6 +855,9 @@ export type PlatformAdminNotificationSelectCreateManyAndReturn<ExtArgs extends r
   dedupeKey?: boolean
   createdAt?: boolean
   readAt?: boolean
+  pushStatus?: boolean
+  pushAttemptedAt?: boolean
+  pushError?: boolean
   userRef?: boolean | Prisma.PlatformUserAccountDefaultArgs<ExtArgs>
   tenantRef?: boolean | Prisma.PlatformAdminNotification$tenantRefArgs<ExtArgs>
 }, ExtArgs["result"]["platformAdminNotification"]>
@@ -762,6 +873,9 @@ export type PlatformAdminNotificationSelectUpdateManyAndReturn<ExtArgs extends r
   dedupeKey?: boolean
   createdAt?: boolean
   readAt?: boolean
+  pushStatus?: boolean
+  pushAttemptedAt?: boolean
+  pushError?: boolean
   userRef?: boolean | Prisma.PlatformUserAccountDefaultArgs<ExtArgs>
   tenantRef?: boolean | Prisma.PlatformAdminNotification$tenantRefArgs<ExtArgs>
 }, ExtArgs["result"]["platformAdminNotification"]>
@@ -777,9 +891,12 @@ export type PlatformAdminNotificationSelectScalar = {
   dedupeKey?: boolean
   createdAt?: boolean
   readAt?: boolean
+  pushStatus?: boolean
+  pushAttemptedAt?: boolean
+  pushError?: boolean
 }
 
-export type PlatformAdminNotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"notificationId" | "userId" | "eventType" | "product" | "tenantId" | "workspaceId" | "payload" | "dedupeKey" | "createdAt" | "readAt", ExtArgs["result"]["platformAdminNotification"]>
+export type PlatformAdminNotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"notificationId" | "userId" | "eventType" | "product" | "tenantId" | "workspaceId" | "payload" | "dedupeKey" | "createdAt" | "readAt" | "pushStatus" | "pushAttemptedAt" | "pushError", ExtArgs["result"]["platformAdminNotification"]>
 export type PlatformAdminNotificationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   userRef?: boolean | Prisma.PlatformUserAccountDefaultArgs<ExtArgs>
   tenantRef?: boolean | Prisma.PlatformAdminNotification$tenantRefArgs<ExtArgs>
@@ -810,6 +927,9 @@ export type $PlatformAdminNotificationPayload<ExtArgs extends runtime.Types.Exte
     dedupeKey: string | null
     createdAt: Date
     readAt: Date | null
+    pushStatus: string
+    pushAttemptedAt: Date | null
+    pushError: string | null
   }, ExtArgs["result"]["platformAdminNotification"]>
   composites: {}
 }
@@ -1245,6 +1365,9 @@ export interface PlatformAdminNotificationFieldRefs {
   readonly dedupeKey: Prisma.FieldRef<"PlatformAdminNotification", 'String'>
   readonly createdAt: Prisma.FieldRef<"PlatformAdminNotification", 'DateTime'>
   readonly readAt: Prisma.FieldRef<"PlatformAdminNotification", 'DateTime'>
+  readonly pushStatus: Prisma.FieldRef<"PlatformAdminNotification", 'String'>
+  readonly pushAttemptedAt: Prisma.FieldRef<"PlatformAdminNotification", 'DateTime'>
+  readonly pushError: Prisma.FieldRef<"PlatformAdminNotification", 'String'>
 }
     
 

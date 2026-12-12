@@ -4,10 +4,7 @@ import Button, { buttonMode } from "@/src/components/ui/button";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
 import { apiRequest } from "@/src/services/api";
-import {
-  audienceForEqubWorkspace,
-  availableProducts,
-} from "@/src/utils/workspace-selection";
+import { audienceForEqubWorkspace } from "@/src/utils/workspace-selection";
 import type { WorkspaceResolution } from "../../../../../packages/contracts/src/platform/workspace-resolution";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -85,12 +82,6 @@ function EqubWorkspace() {
     : undefined;
   const isMemberView =
     resolutionQuery.isSuccess && resolvedAudience === "MEMBER";
-  const canSwitchProduct = Boolean(
-    resolutionQuery.data &&
-      availableProducts(resolutionQuery.data).some(
-        (product) => product !== "EQUB",
-      ),
-  );
   const audienceResolved = resolutionQuery.isSuccess;
 
   useEffect(() => {
@@ -230,32 +221,31 @@ function EqubWorkspace() {
     routes.findIndex((route) => route.key === activeTab),
   );
   const selectedTab = routes[index]?.key ?? "overview";
-  const headerActions = isReadOnlyCycle && !isMemberView
-    ? []
-    : [
-        ...getWorkspaceHeaderActions({
-          selectedTab,
-          color: colors.onPrimary,
-          canSwitchProduct,
-        }),
-        ...(!isMemberView &&
-        selectedTab === "collection" &&
-        collectionAddRoundAction
-          ? [
-              {
-                icon: collectionAddRoundAction.loading ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                  <PlusCircle size={25} color={colors.onPrimary} />
-                ),
-                onPress: collectionAddRoundAction.onPress,
-                animated: false,
-                disabled: collectionAddRoundAction.disabled,
-                accessibilityLabel: collectionAddRoundAction.title,
-              },
-            ]
-          : []),
-      ];
+  const headerActions = [
+    ...getWorkspaceHeaderActions({
+      selectedTab,
+      color: colors.onPrimary,
+      tenantId,
+    }),
+    ...(!isReadOnlyCycle &&
+    !isMemberView &&
+    selectedTab === "collection" &&
+    collectionAddRoundAction
+      ? [
+          {
+            icon: collectionAddRoundAction.loading ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <PlusCircle size={25} color={colors.onPrimary} />
+            ),
+            onPress: collectionAddRoundAction.onPress,
+            animated: false,
+            disabled: collectionAddRoundAction.disabled,
+            accessibilityLabel: collectionAddRoundAction.title,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>

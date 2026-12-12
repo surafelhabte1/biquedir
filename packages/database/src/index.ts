@@ -4,6 +4,10 @@
   disconnectDatabase,
   type DatabaseClient,
 } from "./client/index.ts";
+export {
+  listenForPushDispatchSignals,
+  type PushDispatchSignal,
+} from "./client/push-dispatch-listener.ts";
 
 export {
   assertTenantId,
@@ -17,6 +21,7 @@ export {
   withAuthUserTransaction,
   withPlatformUserDiscoveryTransaction,
   withPlatformUserTransaction,
+  withPushDispatchTransaction,
   type TenantTransaction,
 } from "./transactions/index.ts";
 
