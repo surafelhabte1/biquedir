@@ -8,6 +8,10 @@
  *
  * 🟢 You can import this file directly.
  */
+export type * from './models/SystemMaintenance.ts'
+export type * from './models/PlatformBackupHistory.ts'
+export type * from './models/PlatformRestoreHistory.ts'
+export type * from './models/PlatformBackupSettings.ts'
 export type * from './models/PlatformTenant.ts'
 export type * from './models/PlatformRegistrationRequest.ts'
 export type * from './models/PlatformTenantSettings.ts'

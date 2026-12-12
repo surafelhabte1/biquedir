@@ -724,10 +724,6 @@ export type EqubCycleParticipationUncheckedUpdateManyWithoutEqubCycleRefNestedIn
   deleteMany?: Prisma.EqubCycleParticipationScalarWhereInput | Prisma.EqubCycleParticipationScalarWhereInput[]
 }
 
-export type BoolFieldUpdateOperationsInput = {
-  set?: boolean
-}
-
 export type EqubCycleParticipationCreateNestedOneWithoutEqubturntransferBySellerParticipationIdInput = {
   create?: Prisma.XOR<Prisma.EqubCycleParticipationCreateWithoutEqubturntransferBySellerParticipationIdInput, Prisma.EqubCycleParticipationUncheckedCreateWithoutEqubturntransferBySellerParticipationIdInput>
   connectOrCreate?: Prisma.EqubCycleParticipationCreateOrConnectWithoutEqubturntransferBySellerParticipationIdInput

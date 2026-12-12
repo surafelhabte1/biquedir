@@ -33,6 +33,7 @@ import { SubscriptionLapseScheduler } from "./platform/subscription-plans/subscr
 import { AdminAuditController } from "./platform/audit/admin-audit.controller.js";
 import { BylawController } from "./platform/bylaws/bylaw.controller.js";
 import { PlatformBackupsController } from "./platform/backups/platform-backups.controller.js";
+import { PlatformBackupScheduler } from "./platform/backups/platform-backup.scheduler.js";
 import { RequestContextMiddleware } from "./bootstrap/request-context.js";
 import { MaintenanceController, PublicMaintenanceController } from "./platform/maintenance/maintenance.controller.js";
 import { MaintenanceScheduler } from "./platform/maintenance/maintenance-scheduler.service.js";
@@ -66,7 +67,7 @@ import { MaintenanceScheduler } from "./platform/maintenance/maintenance-schedul
     MaintenanceController,
     PublicMaintenanceController,
   ],
-  providers: [EdirContributionScheduler, EqubContributionReminderScheduler, SmsDispatchScheduler, SubscriptionLapseScheduler, MaintenanceScheduler],
+  providers: [EdirContributionScheduler, EqubContributionReminderScheduler, SmsDispatchScheduler, SubscriptionLapseScheduler, MaintenanceScheduler, PlatformBackupScheduler],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

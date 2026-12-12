@@ -6,23 +6,35 @@
 }
 
 .platform-backups { display: grid; gap: 18px; }
-.platform-backups__header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 22px; background: var(--surface, #fff); border: 1px solid var(--border, #dbe3eb); border-radius: 12px; }
+.platform-backups__header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .platform-backups__header h2 { margin: 0; font-size: 1.25rem; }
-.platform-backups__header p { margin: 5px 0 0; color: var(--muted-foreground, #64748b); }
 .platform-backups__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.platform-backups__protection-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border, #e2e8f0); }
-.platform-backups__protection-heading > div { display: grid; gap: 4px; }
-.platform-backups__protection-heading small { color: var(--muted-foreground, #64748b); }
-.platform-backups__metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding-top: 16px; }
+.platform-backups__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding-top: 16px; }
 .platform-backups__metrics > div { display: grid; gap: 8px; min-width: 0; padding: 14px; background: var(--muted, #f8fafc); border: 1px solid var(--border, #e2e8f0); border-radius: 9px; }
 .platform-backups__metrics span { color: var(--muted-foreground, #64748b); font-size: .875rem; }
 .platform-backups__metrics strong { overflow-wrap: anywhere; font-size: 1.1rem; }
 .platform-backups__toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .platform-backups__toolbar input { max-width: 440px; }
 .platform-backups__name { font-family: var(--font-mono, monospace); font-size: .9rem; }
-.platform-backups__wal { overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: .88rem !important; }
 .platform-backups__settings-summary { display: grid; grid-template-columns: minmax(130px, .7fr) 1.3fr; gap: 11px 16px; margin-top: 16px; padding: 16px; border-radius: 9px; background: var(--muted, #f8fafc); }
+.platform-backups__settings-tabs { display: flex; gap: 6px; margin: -4px 0 8px; border-bottom: 1px solid var(--border, #dbe3eb); }
+.platform-backups__settings-tabs button { padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted-foreground, #64748b); font: inherit; font-weight: 600; cursor: pointer; }
+.platform-backups__settings-tabs button[aria-selected="true"] { border-bottom-color: var(--ui-primary); color: var(--ui-primary); }
 .platform-backups__settings-summary span { color: var(--muted-foreground, #475569); }
+.platform-backups__restore-list { display: grid; gap: 14px; margin-top: 16px; }
+.platform-backups__restore { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--ui-border); border-radius: 10px; background: var(--ui-surface); }
+.platform-backups__pending { border-color: #fcd34d; }
+.platform-backups__pending > h3 { margin: 0; color: #92400e; font-size: 1rem; }
+.platform-backups__restore-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.platform-backups__restore-heading > div { display: grid; gap: 5px; min-width: 0; }
+.platform-backups__restore-heading small, .platform-backups__error { color: var(--ui-muted); overflow-wrap: anywhere; }
+.platform-backups__restore details summary { cursor: pointer; color: var(--ui-primary-hover); font-weight: 650; }
+.platform-backups__restore details .ui-table-wrap, .platform-backups__restore details table { margin-top: 12px; }
+.platform-backups__restore-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.platform-backups__toggle { display: flex; align-items: center; gap: 9px; margin: 8px 0 16px; font-weight: 600; }
+.platform-backups__toggle input { width: 17px; height: 17px; accent-color: var(--ui-primary); }
+.platform-backups__error { display: block; max-width: 520px; margin-top: 5px; font-size: .82rem; }
+@media (max-width: 640px) { .platform-backups__restore-heading { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 760px) {
   .platform-backups__header { align-items: flex-start; flex-direction: column; }
   .platform-backups__actions { justify-content: flex-start; }

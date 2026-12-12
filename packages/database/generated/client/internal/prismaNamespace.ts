@@ -397,6 +397,10 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 
 export const ModelName = {
+  SystemMaintenance: 'SystemMaintenance',
+  PlatformBackupHistory: 'PlatformBackupHistory',
+  PlatformRestoreHistory: 'PlatformRestoreHistory',
+  PlatformBackupSettings: 'PlatformBackupSettings',
   PlatformTenant: 'PlatformTenant',
   PlatformRegistrationRequest: 'PlatformRegistrationRequest',
   PlatformTenantSettings: 'PlatformTenantSettings',
@@ -530,10 +534,306 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "platformTenant" | "platformRegistrationRequest" | "platformTenantSettings" | "platformUserAccount" | "platformTenantAccess" | "platformRole" | "platformPermission" | "platformRolePermission" | "platformRoleAssignment" | "platformDevice" | "platformSupportCase" | "platformSupportAccessGrant" | "financeObligationIdentity" | "financeCollectionReference" | "platformBylawDocument" | "platformBylawVersion" | "platformBylawArticle" | "edirWorkspace" | "edirFinancialEntry" | "edirCustomSetting" | "edirCustomSettingVersion" | "edirBylawVersion" | "edirBylawHistory" | "edirRuleVersion" | "edirMembership" | "edirHouseholdHeadSuccession" | "edirMembershipHistory" | "edirRelationship" | "edirRelationshipHistory" | "edirFamilyRelationshipRequest" | "edirContributionObligation" | "edirContributionPaymentRequest" | "edirContributionSchedule" | "edirContributionAdvancePayment" | "edirContributionReminder" | "edirPenalty" | "edirExemption" | "edirMeeting" | "edirAttendance" | "edirGovernanceDecision" | "edirCommittee" | "edirOfficeHolderAssignment" | "edirDeathEvent" | "edirEventAssistanceAssignment" | "edirTirumbaEvent" | "edirBenefitRule" | "edirBenefitCase" | "edirBenefitApproval" | "edirBenefitFulfillment" | "edirHistoricalRegisterEntry" | "equbWorkspace" | "equbCycleRequest" | "equbTemplate" | "equbCycle" | "equbCycleRuleSnapshot" | "equbCycleParticipation" | "equbParticipationExitSettlement" | "equbPayout" | "equbPayoutApproval" | "equbPayoutDisbursement" | "equbRoundBuyRequest" | "equbTurnTransfer" | "equbPayoutSignature" | "equbDrawParticipant" | "equbSavingPenalty" | "equbAdditionalContribution" | "equbSavingPaymentRequest" | "equbPositionShareHolder" | "equbParticipationHistory" | "equbContributionScheduleItem" | "equbAdvanceRoundPayment" | "equbSelectionResult" | "equbTurnAssignment" | "equbPayoutAuthorization" | "equbPayoutFulfillment" | "equbCycleReconciliation" | "equbCycleExpense" | "equbCycleIncome" | "financePayment" | "financePaymentAllocation" | "financePaymentEvidence" | "financeReceipt" | "financeCollectionReconciliation" | "financeFinancialAdjustment" | "recordsFileObject" | "recordsFileAssociation" | "commsCommunicationEvent" | "commsRecipientSnapshot" | "commsDeliveryAttempt" | "commsAcknowledgement" | "platformAdminNotification" | "commsInAppNotification" | "commsNotificationPreference" | "recordsImportBatch" | "recordsSourceRecord" | "recordsImportedFact" | "recordsVerificationRecord" | "recordsImportCorrection" | "recordsDuplicateCandidate" | "syncDeviceDataScope" | "syncSyncOperation" | "syncIdempotencyRecord" | "syncSyncConflict" | "syncConflictResolution" | "syncSyncCursor" | "auditAuditEvent" | "auditTrustEvent" | "platformNotificationTemplate" | "platformSubscriptionPlan" | "platformSubscriptionPricingSettings" | "platformSubscriptionPlanRequest" | "platformSubscription" | "platformSubscriptionInstallment" | "auditAuditAccessRecord" | "authUser" | "authSession" | "authAccount" | "authVerification"
+    modelProps: "systemMaintenance" | "platformBackupHistory" | "platformRestoreHistory" | "platformBackupSettings" | "platformTenant" | "platformRegistrationRequest" | "platformTenantSettings" | "platformUserAccount" | "platformTenantAccess" | "platformRole" | "platformPermission" | "platformRolePermission" | "platformRoleAssignment" | "platformDevice" | "platformSupportCase" | "platformSupportAccessGrant" | "financeObligationIdentity" | "financeCollectionReference" | "platformBylawDocument" | "platformBylawVersion" | "platformBylawArticle" | "edirWorkspace" | "edirFinancialEntry" | "edirCustomSetting" | "edirCustomSettingVersion" | "edirBylawVersion" | "edirBylawHistory" | "edirRuleVersion" | "edirMembership" | "edirHouseholdHeadSuccession" | "edirMembershipHistory" | "edirRelationship" | "edirRelationshipHistory" | "edirFamilyRelationshipRequest" | "edirContributionObligation" | "edirContributionPaymentRequest" | "edirContributionSchedule" | "edirContributionAdvancePayment" | "edirContributionReminder" | "edirPenalty" | "edirExemption" | "edirMeeting" | "edirAttendance" | "edirGovernanceDecision" | "edirCommittee" | "edirOfficeHolderAssignment" | "edirDeathEvent" | "edirEventAssistanceAssignment" | "edirTirumbaEvent" | "edirBenefitRule" | "edirBenefitCase" | "edirBenefitApproval" | "edirBenefitFulfillment" | "edirHistoricalRegisterEntry" | "equbWorkspace" | "equbCycleRequest" | "equbTemplate" | "equbCycle" | "equbCycleRuleSnapshot" | "equbCycleParticipation" | "equbParticipationExitSettlement" | "equbPayout" | "equbPayoutApproval" | "equbPayoutDisbursement" | "equbRoundBuyRequest" | "equbTurnTransfer" | "equbPayoutSignature" | "equbDrawParticipant" | "equbSavingPenalty" | "equbAdditionalContribution" | "equbSavingPaymentRequest" | "equbPositionShareHolder" | "equbParticipationHistory" | "equbContributionScheduleItem" | "equbAdvanceRoundPayment" | "equbSelectionResult" | "equbTurnAssignment" | "equbPayoutAuthorization" | "equbPayoutFulfillment" | "equbCycleReconciliation" | "equbCycleExpense" | "equbCycleIncome" | "financePayment" | "financePaymentAllocation" | "financePaymentEvidence" | "financeReceipt" | "financeCollectionReconciliation" | "financeFinancialAdjustment" | "recordsFileObject" | "recordsFileAssociation" | "commsCommunicationEvent" | "commsRecipientSnapshot" | "commsDeliveryAttempt" | "commsAcknowledgement" | "platformAdminNotification" | "commsInAppNotification" | "commsNotificationPreference" | "recordsImportBatch" | "recordsSourceRecord" | "recordsImportedFact" | "recordsVerificationRecord" | "recordsImportCorrection" | "recordsDuplicateCandidate" | "syncDeviceDataScope" | "syncSyncOperation" | "syncIdempotencyRecord" | "syncSyncConflict" | "syncConflictResolution" | "syncSyncCursor" | "auditAuditEvent" | "auditTrustEvent" | "platformNotificationTemplate" | "platformSubscriptionPlan" | "platformSubscriptionPricingSettings" | "platformSubscriptionPlanRequest" | "platformSubscription" | "platformSubscriptionInstallment" | "auditAuditAccessRecord" | "authUser" | "authSession" | "authAccount" | "authVerification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
+    SystemMaintenance: {
+      payload: Prisma.$SystemMaintenancePayload<ExtArgs>
+      fields: Prisma.SystemMaintenanceFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SystemMaintenanceFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SystemMaintenanceFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>
+        }
+        findFirst: {
+          args: Prisma.SystemMaintenanceFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SystemMaintenanceFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>
+        }
+        findMany: {
+          args: Prisma.SystemMaintenanceFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>[]
+        }
+        create: {
+          args: Prisma.SystemMaintenanceCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>
+        }
+        createMany: {
+          args: Prisma.SystemMaintenanceCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SystemMaintenanceCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>[]
+        }
+        delete: {
+          args: Prisma.SystemMaintenanceDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>
+        }
+        update: {
+          args: Prisma.SystemMaintenanceUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>
+        }
+        deleteMany: {
+          args: Prisma.SystemMaintenanceDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SystemMaintenanceUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SystemMaintenanceUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>[]
+        }
+        upsert: {
+          args: Prisma.SystemMaintenanceUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SystemMaintenancePayload>
+        }
+        aggregate: {
+          args: Prisma.SystemMaintenanceAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSystemMaintenance>
+        }
+        groupBy: {
+          args: Prisma.SystemMaintenanceGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SystemMaintenanceGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SystemMaintenanceCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SystemMaintenanceCountAggregateOutputType> | number
+        }
+      }
+    }
+    PlatformBackupHistory: {
+      payload: Prisma.$PlatformBackupHistoryPayload<ExtArgs>
+      fields: Prisma.PlatformBackupHistoryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PlatformBackupHistoryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PlatformBackupHistoryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>
+        }
+        findFirst: {
+          args: Prisma.PlatformBackupHistoryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PlatformBackupHistoryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>
+        }
+        findMany: {
+          args: Prisma.PlatformBackupHistoryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>[]
+        }
+        create: {
+          args: Prisma.PlatformBackupHistoryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>
+        }
+        createMany: {
+          args: Prisma.PlatformBackupHistoryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PlatformBackupHistoryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>[]
+        }
+        delete: {
+          args: Prisma.PlatformBackupHistoryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>
+        }
+        update: {
+          args: Prisma.PlatformBackupHistoryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>
+        }
+        deleteMany: {
+          args: Prisma.PlatformBackupHistoryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PlatformBackupHistoryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PlatformBackupHistoryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>[]
+        }
+        upsert: {
+          args: Prisma.PlatformBackupHistoryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupHistoryPayload>
+        }
+        aggregate: {
+          args: Prisma.PlatformBackupHistoryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePlatformBackupHistory>
+        }
+        groupBy: {
+          args: Prisma.PlatformBackupHistoryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformBackupHistoryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PlatformBackupHistoryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformBackupHistoryCountAggregateOutputType> | number
+        }
+      }
+    }
+    PlatformRestoreHistory: {
+      payload: Prisma.$PlatformRestoreHistoryPayload<ExtArgs>
+      fields: Prisma.PlatformRestoreHistoryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PlatformRestoreHistoryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PlatformRestoreHistoryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>
+        }
+        findFirst: {
+          args: Prisma.PlatformRestoreHistoryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PlatformRestoreHistoryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>
+        }
+        findMany: {
+          args: Prisma.PlatformRestoreHistoryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>[]
+        }
+        create: {
+          args: Prisma.PlatformRestoreHistoryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>
+        }
+        createMany: {
+          args: Prisma.PlatformRestoreHistoryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PlatformRestoreHistoryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>[]
+        }
+        delete: {
+          args: Prisma.PlatformRestoreHistoryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>
+        }
+        update: {
+          args: Prisma.PlatformRestoreHistoryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>
+        }
+        deleteMany: {
+          args: Prisma.PlatformRestoreHistoryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PlatformRestoreHistoryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PlatformRestoreHistoryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>[]
+        }
+        upsert: {
+          args: Prisma.PlatformRestoreHistoryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformRestoreHistoryPayload>
+        }
+        aggregate: {
+          args: Prisma.PlatformRestoreHistoryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePlatformRestoreHistory>
+        }
+        groupBy: {
+          args: Prisma.PlatformRestoreHistoryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformRestoreHistoryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PlatformRestoreHistoryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformRestoreHistoryCountAggregateOutputType> | number
+        }
+      }
+    }
+    PlatformBackupSettings: {
+      payload: Prisma.$PlatformBackupSettingsPayload<ExtArgs>
+      fields: Prisma.PlatformBackupSettingsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PlatformBackupSettingsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PlatformBackupSettingsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>
+        }
+        findFirst: {
+          args: Prisma.PlatformBackupSettingsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PlatformBackupSettingsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>
+        }
+        findMany: {
+          args: Prisma.PlatformBackupSettingsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>[]
+        }
+        create: {
+          args: Prisma.PlatformBackupSettingsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>
+        }
+        createMany: {
+          args: Prisma.PlatformBackupSettingsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PlatformBackupSettingsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>[]
+        }
+        delete: {
+          args: Prisma.PlatformBackupSettingsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>
+        }
+        update: {
+          args: Prisma.PlatformBackupSettingsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>
+        }
+        deleteMany: {
+          args: Prisma.PlatformBackupSettingsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PlatformBackupSettingsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PlatformBackupSettingsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>[]
+        }
+        upsert: {
+          args: Prisma.PlatformBackupSettingsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformBackupSettingsPayload>
+        }
+        aggregate: {
+          args: Prisma.PlatformBackupSettingsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePlatformBackupSettings>
+        }
+        groupBy: {
+          args: Prisma.PlatformBackupSettingsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformBackupSettingsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PlatformBackupSettingsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformBackupSettingsCountAggregateOutputType> | number
+        }
+      }
+    }
     PlatformTenant: {
       payload: Prisma.$PlatformTenantPayload<ExtArgs>
       fields: Prisma.PlatformTenantFieldRefs
@@ -9305,6 +9605,76 @@ export const TransactionIsolationLevel = runtime.makeStrictEnum({
 export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof typeof TransactionIsolationLevel]
 
 
+export const SystemMaintenanceScalarFieldEnum = {
+  singletonKey: 'singletonKey',
+  enabled: 'enabled',
+  scheduledAt: 'scheduledAt',
+  enabledAt: 'enabledAt',
+  durationMinutes: 'durationMinutes',
+  reason: 'reason',
+  channels: 'channels',
+  enabledByUserId: 'enabledByUserId',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SystemMaintenanceScalarFieldEnum = (typeof SystemMaintenanceScalarFieldEnum)[keyof typeof SystemMaintenanceScalarFieldEnum]
+
+
+export const PlatformBackupHistoryScalarFieldEnum = {
+  backupId: 'backupId',
+  backupType: 'backupType',
+  triggerType: 'triggerType',
+  status: 'status',
+  stanza: 'stanza',
+  backupLabel: 'backupLabel',
+  backupSize: 'backupSize',
+  databaseSize: 'databaseSize',
+  startedAt: 'startedAt',
+  completedAt: 'completedAt',
+  durationMs: 'durationMs',
+  createdBy: 'createdBy',
+  note: 'note',
+  errorMessage: 'errorMessage'
+} as const
+
+export type PlatformBackupHistoryScalarFieldEnum = (typeof PlatformBackupHistoryScalarFieldEnum)[keyof typeof PlatformBackupHistoryScalarFieldEnum]
+
+
+export const PlatformRestoreHistoryScalarFieldEnum = {
+  restoreId: 'restoreId',
+  targetTimestamp: 'targetTimestamp',
+  status: 'status',
+  snapshotPath: 'snapshotPath',
+  requestedBy: 'requestedBy',
+  approvedBy: 'approvedBy',
+  reason: 'reason',
+  rejectedReason: 'rejectedReason',
+  startedAt: 'startedAt',
+  approvedAt: 'approvedAt',
+  completedAt: 'completedAt',
+  diffReport: 'diffReport',
+  errorMessage: 'errorMessage'
+} as const
+
+export type PlatformRestoreHistoryScalarFieldEnum = (typeof PlatformRestoreHistoryScalarFieldEnum)[keyof typeof PlatformRestoreHistoryScalarFieldEnum]
+
+
+export const PlatformBackupSettingsScalarFieldEnum = {
+  singletonKey: 'singletonKey',
+  enabled: 'enabled',
+  scheduleHourUtc: 'scheduleHourUtc',
+  fullDayOfWeek: 'fullDayOfWeek',
+  retentionDays: 'retentionDays',
+  autoPurge: 'autoPurge',
+  lastScheduledAt: 'lastScheduledAt',
+  lockUntil: 'lockUntil',
+  updatedBy: 'updatedBy',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PlatformBackupSettingsScalarFieldEnum = (typeof PlatformBackupSettingsScalarFieldEnum)[keyof typeof PlatformBackupSettingsScalarFieldEnum]
+
+
 export const PlatformTenantScalarFieldEnum = {
   tenantId: 'tenantId',
   tenantCode: 'tenantCode',
@@ -11297,19 +11667,19 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
-export const JsonNullValueInput = {
-  JsonNull: JsonNull
-} as const
-
-export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
-
-
 export const NullableJsonNullValueInput = {
   DbNull: DbNull,
   JsonNull: JsonNull
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {
@@ -11358,16 +11728,9 @@ export type ListStringFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMod
 
 
 /**
- * Reference to a field of type 'Int'
+ * Reference to a field of type 'Boolean'
  */
-export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int'>
-    
-
-
-/**
- * Reference to a field of type 'Int[]'
- */
-export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 
@@ -11386,16 +11749,16 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
 
 
 /**
- * Reference to a field of type 'Json'
+ * Reference to a field of type 'Int'
  */
-export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int'>
     
 
 
 /**
- * Reference to a field of type 'QueryMode'
+ * Reference to a field of type 'Int[]'
  */
-export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
+export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
     
 
 
@@ -11414,6 +11777,20 @@ export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMod
 
 
 /**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
+    
+
+
+/**
  * Reference to a field of type 'Decimal'
  */
 export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal'>
@@ -11424,13 +11801,6 @@ export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
  * Reference to a field of type 'Decimal[]'
  */
 export type ListDecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal[]'>
-    
-
-
-/**
- * Reference to a field of type 'Boolean'
- */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 
@@ -11598,6 +11968,10 @@ export interface PrismaClientOptionsWithAdapter extends PrismaClientBaseOptions 
  */
 export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaClientOptionsWithAdapter
 export type GlobalOmitConfig = {
+  systemMaintenance?: Prisma.SystemMaintenanceOmit
+  platformBackupHistory?: Prisma.PlatformBackupHistoryOmit
+  platformRestoreHistory?: Prisma.PlatformRestoreHistoryOmit
+  platformBackupSettings?: Prisma.PlatformBackupSettingsOmit
   platformTenant?: Prisma.PlatformTenantOmit
   platformRegistrationRequest?: Prisma.PlatformRegistrationRequestOmit
   platformTenantSettings?: Prisma.PlatformTenantSettingsOmit
