@@ -13,6 +13,9 @@ import type { EqubView } from "../equb/presentation";
 import { SectionCard } from "../../components/ui";
 import { memberNavigation } from "./member-navigation";
 import { getT } from "../../i18n/server";
+import { readPublicMaintenanceState } from "../../lib/maintenance";
+import { getApiOrigin } from "../../lib/api-origin";
+import { MaintenanceScreen } from "../platform/maintenance/maintenance-screen";
 
 export async function AccessDenied({ message }: { message?: string } = {}) {
   const t = await getT();
@@ -20,7 +23,16 @@ export async function AccessDenied({ message }: { message?: string } = {}) {
 }
 
 export async function ServiceUnavailable({ message }: { message?: string } = {}) {
-  const t = await getT();
+  const [t, maintenance] = await Promise.all([getT(), readPublicMaintenanceState()]);
+  if (maintenance?.enabled) {
+    const cookie = (await headers()).get("cookie") ?? "";
+    try {
+      const operator = await fetch(`${getApiOrigin()}/api/platform/maintenance/admin-status`, { headers: { cookie }, cache: "no-store", signal: AbortSignal.timeout(2_500) });
+      if (!operator.ok) return <MaintenanceScreen state={maintenance} />;
+    } catch {
+      return <MaintenanceScreen state={maintenance} />;
+    }
+  }
   return (
     <PublicFrame>
       <section className="card">
