@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button, DataTable, EmptyState, Field, Input, Notice, Pagination, SectionCard, Select, StatusBadge } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
+import { ContentSkeleton } from "../../components/ui/skeleton";
 import { useT } from "../../i18n/client";
 
 type BackupType = "FULL" | "DIFFERENTIAL" | "INCREMENTAL";
-type BackupRow = { id: string; label: string; type: BackupType; sizeBytes: string | number | null; status: string; triggerType: string; startedAt: string | null; completedAt: string | null; error?: string | null };
-type RestoreRow = { restoreId: string; targetTimestamp: string; status: string; requestedBy: string; approvedBy: string | null; reason: string; rejectedReason: string | null; startedAt: string; diffReport?: { tablesWithRowCountDifferences?: number; differences?: Array<{ table: string; currentRows: number; restoredRows: number; difference: number }> } | null; error?: string | null };
+type BackupRow = { id: string; label: string; type: BackupType; sizeBytes: string | number | null; clusterSizeBytes?: string | number | null; status: string; triggerType: string; startedAt: string | null; completedAt: string | null; durationMs?: number | null; note?: string | null; error?: string | null };
+type RestoreRow = { restoreId: string; targetTimestamp: string; status: string; requestedBy: string; approvedBy: string | null; reason: string; rejectedReason: string | null; startedAt: string; diffReport?: { tablesCompared?: number; tablesWithRowCountDifferences?: number; differences?: Array<{ table: string; currentRows: number; restoredRows: number; difference: number }> } | null; error?: string | null };
 type BackupSettings = { enabled: boolean; scheduleHourUtc: number; fullDayOfWeek: number; retentionDays: number; autoPurge: boolean };
 type BackupData = { configured: boolean; stanzaInitialized: boolean; stanza: string | null; pgBackRestVersion: string | null; backups: BackupRow[]; recoveryWindow: { earliest: string | null; latest: string | null; backupCount: number; latestWal: { name: string | null; time: string | null } } | null; settings: BackupSettings | null; restores: RestoreRow[] };
 
@@ -37,6 +39,7 @@ async function responseMessage(response: Response, fallback: string) {
 
 export function BackupManager() {
   const t = useT();
+  const router = useRouter();
   const [data, setData] = useState<BackupData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -46,17 +49,16 @@ export function BackupManager() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [createOpen, setCreateOpen] = useState(false);
+  const [selectedBackup, setSelectedBackup] = useState<BackupRow | null>(null);
+  const [recoveryBackup, setRecoveryBackup] = useState<BackupRow | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"backup" | "removal">("backup");
   const [restoreOpen, setRestoreOpen] = useState(false);
-  const [confirmApply, setConfirmApply] = useState<RestoreRow | null>(null);
-  const [rejecting, setRejecting] = useState<RestoreRow | null>(null);
   const [backupType, setBackupType] = useState<BackupType>("FULL");
   const [restoreTarget, setRestoreTarget] = useState("");
   const [restoreReason, setRestoreReason] = useState("");
   const [preview, setPreview] = useState<{ reachable: boolean; reason: string | null; baseBackup: string | null; baseTime: string | null; targetTime: string } | null>(null);
   const [settings, setSettings] = useState<BackupSettings>({ enabled: false, scheduleHourUtc: 2, fullDayOfWeek: 0, retentionDays: 30, autoPurge: true });
-  const [rejectReason, setRejectReason] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -78,7 +80,7 @@ export function BackupManager() {
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize));
   const visible = matching.slice((page - 1) * pageSize, page * pageSize);
   const completed = (data?.backups ?? []).filter((row) => row.status === "COMPLETED").sort((a, b) => (b.completedAt ?? b.startedAt ?? "").localeCompare(a.completedAt ?? a.startedAt ?? ""));
-  const pendingRestores = (data?.restores ?? []).filter((row) => ["IN_PROGRESS", "AWAITING_APPROVAL", "APPROVED", "APPLYING"].includes(row.status));
+  const pendingRestores = (data?.restores ?? []).filter((row) => ["STAGING", "IN_PROGRESS", "AWAITING_APPROVAL", "APPROVED", "APPLYING"].includes(row.status));
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
 
   const request = async (path: string, method: string, body?: unknown) => {
@@ -106,22 +108,68 @@ export function BackupManager() {
     finally { setBusy(false); }
   }
   async function stageRecovery() {
-    await withBusy(async () => { await request("/recovery/stage", "POST", { targetTimestamp: new Date(restoreTarget).toISOString(), reason: restoreReason }); setRestoreOpen(false); setPreview(null); setNotice(t("Recovery staged for review.")); });
+    setBusy(true); setError("");
+    const targetTimestamp = new Date(restoreTarget).toISOString();
+    const reason = restoreReason.trim();
+    const requestedAt = Date.now();
+    try {
+      const result = await request("/recovery/stage", "POST", { targetTimestamp, reason }) as { restoreId?: string } | null;
+      if (!result?.restoreId) throw new Error(t("The recovery request did not return a review ID."));
+      setRestoreOpen(false); setRecoveryBackup(null); setPreview(null); setError(""); setNotice(t("Recovery staged for review."));
+      router.push(`/platform/backups/recovery/${encodeURIComponent(result.restoreId)}`);
+    } catch (cause) {
+      // A connection can fail after the API has committed the staged recovery. Check
+      // the durable record before telling the operator that staging failed.
+      try {
+        const response = await fetch("/api/platform/backups", { credentials: "same-origin", cache: "no-store" });
+        if (response.ok) {
+          const latest = await response.json() as BackupData;
+          const staged = (latest.restores ?? []).find((row) =>
+            row.targetTimestamp === targetTimestamp && row.reason === reason &&
+            new Date(row.startedAt).getTime() >= requestedAt - 10_000 &&
+            ["STAGING", "IN_PROGRESS", "AWAITING_APPROVAL", "APPROVED", "APPLYING"].includes(row.status));
+          if (staged) {
+            setData({ ...latest, backups: Array.isArray(latest.backups) ? latest.backups : [], restores: Array.isArray(latest.restores) ? latest.restores : [] });
+            setRestoreOpen(false); setRecoveryBackup(null); setPreview(null); setError("");
+            router.push(`/platform/backups/recovery/${encodeURIComponent(staged.restoreId)}`);
+            return;
+          }
+        }
+      } catch { /* Keep the original failure when the status check is unavailable. */ }
+      setError(cause instanceof Error ? cause.message : t("The backup operation failed."));
+    }
+    finally { setBusy(false); }
+  }
+  function openRecovery(backup?: BackupRow) {
+    setRecoveryBackup(backup ?? null);
+    const value = backup?.completedAt ?? "";
+    const date = value ? new Date(value) : null;
+    setRestoreTarget(date && Number.isFinite(date.getTime())
+      ? new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+      : "");
+    setRestoreReason(""); setPreview(null); setError(""); setRestoreOpen(true);
   }
   async function saveSettings() {
     await withBusy(async () => { await request("/settings", "POST", settings); setSettingsOpen(false); setNotice(t("Backup settings saved.")); });
   }
-  async function reviewAction(row: RestoreRow, action: "approve" | "reject" | "promote", body?: unknown) {
-    await withBusy(async () => { await request(`/recovery/${row.restoreId}/${action}`, "POST", body ?? {}); setRejecting(null); setConfirmApply(null); setNotice(t("Recovery request updated.")); });
-  }
+  if (loading && !data) return <ContentSkeleton variant="table" />;
 
   return <div className="ui-workflow platform-backups">
+    {pendingRestores.length > 0 && <SectionCard className="platform-backups__pending">
+      <h3>{t("Pending restores")}</h3>
+      <div className="platform-backups__restore-list">{pendingRestores.map((row) => <article className="platform-backups__restore" key={row.restoreId}>
+        <div className="platform-backups__restore-heading"><div><strong>{formatDate(row.targetTimestamp, t.locale)}</strong><small>{row.reason}</small></div><StatusBadge status={row.status} label={readableStatus(row.status, t)} /></div>
+        {row.error && <Notice tone="error">{row.error}</Notice>}{row.rejectedReason && <p className="platform-backups__error">{t("Reason")}: {row.rejectedReason}</p>}
+        {row.diffReport?.differences && <p className="ui-muted">{t("{count} tables have row-count differences", { count: row.diffReport.tablesWithRowCountDifferences ?? row.diffReport.differences.length })}</p>}
+        <div className="platform-backups__restore-actions"><Button variant="secondary" onClick={() => router.push(`/platform/backups/recovery/${encodeURIComponent(row.restoreId)}`)}>{t("Review recovery")}</Button></div>
+      </article>)}</div>
+    </SectionCard>}
     <SectionCard className="platform-backups__protection">
       <div className="platform-backups__header">
-        <h2>{t("Database backups")}</h2>
+        <h2>{t("PostgreSQL cluster backups")}</h2>
         <div className="platform-backups__actions">
           <Button variant="secondary" onClick={() => { setSettingsTab("backup"); setSettingsOpen(true); }}>{t("Settings")}</Button>
-          <Button variant="secondary" onClick={() => { setRestoreTarget(""); setRestoreReason(""); setPreview(null); setRestoreOpen(true); }}>{t("Recover data")}</Button>
+          <Button variant="secondary" onClick={() => openRecovery()}>{t("Recover data")}</Button>
           <Button onClick={() => setCreateOpen(true)}>{t("Create backup")}</Button>
         </div>
       </div>
@@ -133,19 +181,27 @@ export function BackupManager() {
       </div>
     </SectionCard>
     {error && <Notice tone="error">{error}</Notice>}{notice && <Notice tone="success">{notice}</Notice>}
-    {pendingRestores.length > 0 && <SectionCard className="platform-backups__pending">
-      <h3>{t("Pending restores")}</h3>
-      <div className="platform-backups__restore-list">{pendingRestores.map((row) => <article className="platform-backups__restore" key={row.restoreId}>
-        <div className="platform-backups__restore-heading"><div><strong>{formatDate(row.targetTimestamp, t.locale)}</strong><small>{row.reason}</small></div><StatusBadge status={row.status} label={readableStatus(row.status, t)} /></div>
-        {row.error && <Notice tone="error">{row.error}</Notice>}{row.rejectedReason && <p className="platform-backups__error">{t("Reason")}: {row.rejectedReason}</p>}
-        {row.diffReport?.differences && <details><summary>{t("{count} tables have row-count differences", { count: row.diffReport.tablesWithRowCountDifferences ?? row.diffReport.differences.length })}</summary><DataTable caption={t("Recovery comparison")}><thead><tr><th>{t("Table")}</th><th>{t("Current rows")}</th><th>{t("Recovered rows")}</th><th>{t("Difference")}</th></tr></thead><tbody>{row.diffReport.differences.map((item) => <tr key={item.table}><td>{item.table}</td><td>{item.currentRows}</td><td>{item.restoredRows}</td><td>{item.difference > 0 ? `+${item.difference}` : item.difference}</td></tr>)}</tbody></DataTable></details>}
-        <div className="platform-backups__restore-actions">{row.status === "AWAITING_APPROVAL" && <><Button variant="secondary" disabled={busy} onClick={() => void withBusy(() => reviewAction(row, "approve"))}>{t("Approve")}</Button><Button variant="secondary" disabled={busy} onClick={() => { setRejecting(row); setRejectReason(""); }}>{t("Reject")}</Button></>}{row.status === "APPROVED" && <Button disabled={busy} onClick={() => setConfirmApply(row)}>{t("Apply recovery")}</Button>}</div>
-      </article>)}</div>
-    </SectionCard>}
     <SectionCard className="platform-backups__list">
       <div className="platform-backups__toolbar"><Input aria-label={t("Search backups")} placeholder={t("Search backups")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} /></div>
       {loading ? <p className="ui-muted">{t("Loading backups...")}</p> : matching.length === 0 ? <EmptyState title={t("No backups found")}>{t("Completed and failed backup runs will appear here.")}</EmptyState> : <>
-        <DataTable caption={t("Platform backup history")}><thead><tr><th>{t("Backup")}</th><th>{t("Type")}</th><th>{t("Size")}</th><th>{t("Run")}</th><th>{t("Status")}</th><th>{t("Date")}</th></tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td className="platform-backups__name">{row.label}</td><td>{typeLabel(row.type)}</td><td>{formatSize(row.sizeBytes)}</td><td>{t(row.triggerType === "SCHEDULED" ? "Scheduled" : "Manual")}</td><td><StatusBadge status={row.status} label={readableStatus(row.status, t)} />{row.error && <small className="platform-backups__error">{row.error}</small>}</td><td>{formatDate(row.startedAt, t.locale)}</td></tr>)}</tbody></DataTable>
+        <DataTable caption={t("Platform backup history")}>
+          <thead><tr><th>{t("Backup")}</th><th>{t("Type")}</th><th>{t("Size")}</th><th>{t("Run")}</th><th>{t("Status")}</th><th>{t("Date")}</th></tr></thead>
+          <tbody>{visible.map((row) => <tr
+            key={row.id}
+            className="platform-backups__row"
+            tabIndex={0}
+            aria-label={`${t("Open backup details")}: ${row.label}`}
+            onClick={() => setSelectedBackup(row)}
+            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedBackup(row); } }}
+          >
+            <td className="platform-backups__name"><button type="button" className="platform-backups__backup-link" onClick={(event) => { event.stopPropagation(); setSelectedBackup(row); }}>{row.label}</button></td>
+            <td>{typeLabel(row.type)}</td>
+            <td>{formatSize(row.sizeBytes)}</td>
+            <td>{t(row.triggerType === "SCHEDULED" ? "Automatic" : "Manual")}</td>
+            <td><StatusBadge status={row.status} label={readableStatus(row.status, t)} />{row.error && <small className="platform-backups__error">{row.error}</small>}</td>
+            <td>{formatDate(row.startedAt, t.locale)}</td>
+          </tr>)}</tbody>
+        </DataTable>
         <Pagination currentPage={page} totalPages={totalPages} totalItems={matching.length} pageSize={pageSize} pageSizeOptions={PAGE_SIZES} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
       </>}
     </SectionCard>
@@ -153,6 +209,21 @@ export function BackupManager() {
     {createOpen && <Dialog title={t("Create platform backup")} description={t("Back up the BIQUEDIR PostgreSQL database.")} busy={busy} onClose={() => !busy && setCreateOpen(false)}>
       <Field id="backup-type" label={t("Backup type")}><Select value={backupType} onChange={(event) => setBackupType(event.target.value as BackupType)} disabled={busy}><option value="FULL">{t("Full backup")}</option><option value="DIFFERENTIAL">{t("Differential backup")}</option><option value="INCREMENTAL">{t("Incremental backup")}</option></Select></Field>
       <div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setCreateOpen(false)}>{t("Cancel")}</Button><Button disabled={busy} onClick={() => void runBackup()}>{busy ? t("Starting...") : t("Start backup")}</Button></div>
+    </Dialog>}
+
+    {selectedBackup && <Dialog title={t("Backup details")} description={selectedBackup.label} busy={busy} onClose={() => !busy && setSelectedBackup(null)}>
+      <dl className="platform-backups__details">
+        <div><dt>{t("Status")}</dt><dd><StatusBadge status={selectedBackup.status} label={readableStatus(selectedBackup.status, t)} /></dd></div>
+        <div><dt>{t("Type")}</dt><dd>{typeLabel(selectedBackup.type)}</dd></div>
+        <div><dt>{t("Backup size")}</dt><dd>{formatSize(selectedBackup.sizeBytes)}</dd></div>
+        <div><dt>{t("Cluster size")}</dt><dd>{formatSize(selectedBackup.clusterSizeBytes ?? null)}</dd></div>
+        <div><dt>{t("Started")}</dt><dd>{formatDate(selectedBackup.startedAt, t.locale)}</dd></div>
+        <div><dt>{t("Completed")}</dt><dd>{formatDate(selectedBackup.completedAt, t.locale)}</dd></div>
+        <div><dt>{t("Run")}</dt><dd>{t(selectedBackup.triggerType === "SCHEDULED" ? "Automatic" : "Manual")}</dd></div>
+        {selectedBackup.note && <div><dt>{t("Note")}</dt><dd>{selectedBackup.note}</dd></div>}
+        {selectedBackup.error && <div><dt>{t("Error")}</dt><dd className="platform-backups__error">{selectedBackup.error}</dd></div>}
+      </dl>
+      <div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setSelectedBackup(null)}>{t("Close")}</Button><Button disabled={busy || selectedBackup.status !== "COMPLETED" || !selectedBackup.completedAt} onClick={() => { const backup = selectedBackup; setSelectedBackup(null); openRecovery(backup); }}>{t("Recover this backup")}</Button></div>
     </Dialog>}
 
     {settingsOpen && <Dialog title={t("Backup settings")} description={t("Set the automatic backup schedule and retention period.")} busy={busy} onClose={() => !busy && setSettingsOpen(false)}>
@@ -171,14 +242,14 @@ export function BackupManager() {
       <div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setSettingsOpen(false)}>{t("Cancel")}</Button><Button disabled={busy} onClick={() => void saveSettings()}>{t("Save settings")}</Button></div>
     </Dialog>}
 
-    {restoreOpen && <Dialog title={t("Recover platform data")} description={t("Select a time, review the recovery point, then submit it for a second administrator to approve.")} busy={busy} onClose={() => !busy && setRestoreOpen(false)}>
+    {restoreOpen && <Dialog title={t("Recover platform data")} description={recoveryBackup ? t("Review this backup before staging recovery.") : t("Choose a recovery time and enter a reason.")} busy={busy} onClose={() => { if (!busy) { setRestoreOpen(false); setRecoveryBackup(null); } }}>
+      {recoveryBackup && <p className="platform-backups__selected-backup">{recoveryBackup.label} · {formatDate(recoveryBackup.completedAt, t.locale)}</p>}
+      {error && <Notice tone="error">{error}</Notice>}
       <Field id="recovery-target" label={t("Recover to this time")}><Input type="datetime-local" value={restoreTarget} onChange={(event) => { setRestoreTarget(event.target.value); setPreview(null); }} /></Field>
       <div className="ui-dialog-footer"><Button variant="secondary" disabled={busy || !restoreTarget} onClick={() => void previewRecovery()}>{t("Check recovery time")}</Button></div>
       {preview && <Notice tone={preview.reachable ? "success" : "error"}>{preview.reachable ? t("Recovery is available from backup {backup}.", { backup: preview.baseBackup ?? "" }) : t(preview.reason ?? "This time cannot be recovered.")}</Notice>}
-      {preview?.reachable && <><Field id="recovery-reason" label={t("Reason for recovery")}><Input value={restoreReason} onChange={(event) => setRestoreReason(event.target.value)} maxLength={500} /></Field><div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setRestoreOpen(false)}>{t("Cancel")}</Button><Button disabled={busy || restoreReason.trim().length < 3} onClick={() => void stageRecovery()}>{t("Stage for review")}</Button></div></>}
+      {preview?.reachable && <><Field id="recovery-reason" label={t("Reason for recovery")}><Input value={restoreReason} onChange={(event) => setRestoreReason(event.target.value)} maxLength={500} /></Field><div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setRestoreOpen(false)}>{t("Cancel")}</Button><Button disabled={busy || restoreReason.trim().length < 3} onClick={() => void stageRecovery()}>{busy ? t("Staging...") : t("Stage for review")}</Button></div></>}
     </Dialog>}
 
-    {rejecting && <Dialog title={t("Reject recovery request")} busy={busy} onClose={() => !busy && setRejecting(null)}><Field id="reject-reason" label={t("Reason")}><Input value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} maxLength={500} /></Field><div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setRejecting(null)}>{t("Cancel")}</Button><Button disabled={busy || rejectReason.trim().length < 3} onClick={() => void reviewAction(rejecting, "reject", { reason: rejectReason })}>{t("Reject")}</Button></div></Dialog>}
-    {confirmApply && <Dialog title={t("Apply recovery")} description={t("This replaces current application data with the reviewed recovery point. Maintenance remains active afterward.")} busy={busy} onClose={() => !busy && setConfirmApply(null)}><div className="ui-dialog-footer"><Button variant="secondary" disabled={busy} onClick={() => setConfirmApply(null)}>{t("Cancel")}</Button><Button disabled={busy} onClick={() => void reviewAction(confirmApply, "promote")}>{t("Apply recovery")}</Button></div></Dialog>}
   </div>;
 }

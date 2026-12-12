@@ -112,7 +112,6 @@ export const amEqub: Readonly<Record<string, string>> = {
   "EQUB service unavailable.": "የዕቁብ አገልግሎት አሁን አይገኝም።",
   "Unable to load the EQUB overview.": "የዕቁብ አጠቃላይ መረጃን መጫን አልተቻለም።",
   "Loading EQUB overview...": "የዕቁብ አጠቃላይ መረጃን በመጫን ላይ...",
-  "Loading EQUB workspace...": "የዕቁብ የሥራ ቦታን በመጫን ላይ...",
   "Loading cycle overview...": "የዙሩን አጠቃላይ መረጃ በመጫን ላይ...",
   "You don't have access to this EQUB.": "ይህን ዕቁብ ለመመልከት ፈቃድ የለዎትም።",
   "You don't have access to EQUB records. Contact your administrator.": "የዕቁብ መዝገቦችን ለማየት ፈቃድ የለዎትም። እባክዎ አስተዳዳሪዎን ያነጋግሩ።",
