@@ -18,9 +18,6 @@ const POSTGRES_USER = "postgres";
 const RESTORE_STAGING_ROOT = "/var/lib/postgresql/biquedir-staging";
 const RESTORE_STAGING_PORT = 55432;
 const COMMAND_TIMEOUT_MS = 3_600_000;
-const ROW_DIFF_TABLE_LIMIT = 30;
-const ROW_DIFF_MAX_ROWS = 20_000;
-const ROW_DIFF_DISPLAY_LIMIT = 100;
 
 function databaseNameFromRuntimeUrl() {
   const connectionString = process.env.DATABASE_URL;
@@ -41,7 +38,6 @@ export type PgBackup = {
 export type RecoveryWindow = { earliest: string | null; latest: string | null; backupCount: number; latestWal: { name: string | null; time: string | null } };
 export type RecoveryPlan = { reachable: boolean; reason: string | null; baseBackup: string | null; baseTime: string | null; targetTime: string };
 export type TableCount = { table: string; rows: number };
-type RowDifference = { table: string; primaryKey: string[]; addedCount: number; removedCount: number; added: string[]; removed: string[]; truncated: boolean; unavailable?: boolean };
 type RawBackup = { label?: string; type?: string; info?: { size?: number; repository?: { size?: number; delta?: number } }; timestamp?: { start?: number; stop?: number } };
 type RawStanza = { name?: string; backup?: RawBackup[]; archive?: Array<{ max?: string; timestamp?: number }> };
 
@@ -200,7 +196,7 @@ export class PgBackRestAdapter {
       await this.inContainer("rm", ["-rf", stagePath, socketDir], 60_000, true, signal);
       await this.inContainer("mkdir", ["-p", stagePath, socketDir], 30_000, true, signal);
       await this.runPgBackRest([
-        "--type=time", "--target", this.pgBackRestTarget(target), "--target-action=promote",
+        "--process-max=4", "--type=time", "--target", this.pgBackRestTarget(target), "--target-action=promote",
         `--pg1-path=${stagePath}`, "restore",
       ], this.timeout, signal);
       const serverOptions = `-p ${this.stagingPort} -c archive_mode=off -c archive_command=/bin/true -c unix_socket_directories=${socketDir} -c shared_buffers=64MB -c listen_addresses=''`;
@@ -220,14 +216,13 @@ export class PgBackRestAdapter {
         this.tableCounts(undefined, compareTables.filter((table) => currentTables.includes(table)), "/tmp", signal),
       ]);
       signal?.throwIfAborted();
-      const snapshotPath = `${this.stagingRoot}/snapshot-${restoreId}.sql`;
-      const excludes = [...CONTROL_TABLES.map((table) => `--exclude-table='${table}'`), "--exclude-schema=audit"].join(" ");
-      await this.inContainer("sh", ["-lc", `pg_dump -h '${socketDir}' -p ${this.stagingPort} -U '${this.dbUser}' -d '${this.database}' --data-only --no-owner --no-privileges ${excludes} -f '${snapshotPath}'`], this.timeout, true, signal);
       const currentByTable = new Map(currentCounts.map((item) => [item.table, item.rows]));
       const restoredByTable = new Map(counts.map((item) => [item.table, item.rows]));
       const differences = compareTables.map((table) => ({ table, currentRows: currentByTable.get(table) ?? 0, restoredRows: restoredByTable.get(table) ?? 0, difference: (restoredByTable.get(table) ?? 0) - (currentByTable.get(table) ?? 0) })).filter((item) => item.difference !== 0).sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
-      const rowLevel = await this.rowLevelDiff(differences, socketDir, signal);
-      return { stagePath, snapshotPath, tables: compareTables, counts, differences, rowLevel, changedTables: differences.length };
+      const snapshotPath = `${this.stagingRoot}/snapshot-${restoreId}.sql`;
+      const excludes = [...CONTROL_TABLES.map((table) => `--exclude-table='${table}'`), "--exclude-schema=audit"].join(" ");
+      await this.inContainer("sh", ["-lc", `pg_dump -h '${socketDir}' -p ${this.stagingPort} -U '${this.dbUser}' -d '${this.database}' --data-only --no-owner --no-privileges ${excludes} -f '${snapshotPath}'`], this.timeout, true, signal);
+      return { stagePath, snapshotPath, tables: compareTables, counts, differences, changedTables: differences.length };
     } finally {
       const serverRunning = await this.inContainer("pg_ctl", ["-D", stagePath, "status"], 15_000, false).then(() => true).catch(() => false);
       if (serverRunning) await this.inContainer("pg_ctl", ["-D", stagePath, "-m", "fast", "-w", "stop"], 60_000).catch(() => undefined);
@@ -370,78 +365,21 @@ export class PgBackRestAdapter {
     return out.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/i.test(line));
   }
 
-  private async rowLevelDiff(changed: Array<{ table: string; currentRows: number; restoredRows: number }>, socketDir: string, signal?: AbortSignal): Promise<RowDifference[]> {
-    if (!changed.length) return [];
-    const primaryKeys = await this.readPrimaryKeys();
-    const result: RowDifference[] = [];
-    for (const item of changed.slice(0, ROW_DIFF_TABLE_LIMIT)) {
-      const columns = primaryKeys.get(item.table);
-      if (!columns?.length) {
-        result.push({ table: item.table, primaryKey: [], addedCount: 0, removedCount: 0, added: [], removed: [], truncated: false, unavailable: true });
-        continue;
-      }
-      if (item.currentRows + item.restoredRows > ROW_DIFF_MAX_ROWS) {
-        result.push({ table: item.table, primaryKey: columns, addedCount: 0, removedCount: 0, added: [], removed: [], truncated: true });
-        continue;
-      }
-      try {
-        const [current, restored] = await Promise.all([
-          this.readPrimaryKeyValues(item.table, columns, undefined, "/tmp", signal),
-          this.readPrimaryKeyValues(item.table, columns, this.stagingPort, socketDir, signal),
-        ]);
-        const currentSet = new Set(current);
-        const restoredSet = new Set(restored);
-        const added = restored.filter((key) => !currentSet.has(key));
-        const removed = current.filter((key) => !restoredSet.has(key));
-        result.push({
-          table: item.table,
-          primaryKey: columns,
-          addedCount: added.length,
-          removedCount: removed.length,
-          added: added.slice(0, ROW_DIFF_DISPLAY_LIMIT),
-          removed: removed.slice(0, ROW_DIFF_DISPLAY_LIMIT),
-          truncated: added.length > ROW_DIFF_DISPLAY_LIMIT || removed.length > ROW_DIFF_DISPLAY_LIMIT,
-        });
-      } catch {
-        result.push({ table: item.table, primaryKey: columns, addedCount: 0, removedCount: 0, added: [], removed: [], truncated: false, unavailable: true });
-      }
-    }
-    return result;
-  }
-
-  private async readPrimaryKeys() {
-    const sql = "SELECT tc.table_schema || '.' || tc.table_name, string_agg(kcu.column_name, ',' ORDER BY kcu.ordinal_position) FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON kcu.constraint_name=tc.constraint_name AND kcu.table_schema=tc.table_schema AND kcu.table_name=tc.table_name WHERE tc.constraint_type='PRIMARY KEY' AND tc.table_schema NOT IN ('pg_catalog','information_schema','audit') GROUP BY tc.table_schema,tc.table_name ORDER BY tc.table_schema,tc.table_name";
-    const output = await this.inContainer("psql", ["-U", this.dbUser, "-d", this.database, "-t", "-A", "-F", "\t", "-c", sql], 60_000);
-    const result = new Map<string, string[]>();
-    for (const line of output.split(/\r?\n/)) {
-      const [table, columns] = line.trim().split("\t");
-      if (!table || !columns || !/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/i.test(table)) continue;
-      const safeColumns = columns.split(",").filter((column) => /^[a-z_][a-z0-9_]*$/i.test(column));
-      if (safeColumns.length) result.set(table, safeColumns);
-    }
-    return result;
-  }
-
-  private async readPrimaryKeyValues(table: string, columns: string[], port?: number, socketDir = "/tmp", signal?: AbortSignal) {
-    if (!/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/i.test(table) || columns.some((column) => !/^[a-z_][a-z0-9_]*$/i.test(column))) throw new Error("Recovery comparison identifier is invalid.");
-    const [schema, name] = table.split(".");
-    const key = columns.map((column) => `"${column}"::text`).join(",");
-    const sql = `SELECT jsonb_build_array(${key})::text FROM "${schema}"."${name}"`;
-    const hostArgs = port === undefined ? [] : ["-h", socketDir, "-p", String(port)];
-    const output = await this.inContainer("psql", [...hostArgs, "-U", this.dbUser, "-d", this.database, "-t", "-A", "-c", sql], 120_000, true, signal);
-    return output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  }
-
   private async tableCounts(port: number | undefined, tables: string[], socketDir = "/tmp", signal?: AbortSignal) {
-    const counts: TableCount[] = [];
-    for (const table of tables) {
+    if (!tables.length) return [];
+    if (tables.some((table) => !/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/i.test(table))) throw new Error("Recovery comparison table name is invalid.");
+    const statements = tables.map((table) => {
       const [schema, name] = table.split(".");
-      const sql = `SELECT count(*) FROM "${schema}"."${name}"`;
-      const hostArgs = port === undefined ? [] : ["-h", socketDir, "-p", String(port)];
-      const output = await this.inContainer("psql", [...hostArgs, "-U", this.dbUser, "-d", this.database, "-tAc", sql], 120_000, true, signal);
-      counts.push({ table, rows: Number(output.trim()) || 0 });
-    }
-    return counts;
+      return `SELECT '${table}' AS table_name, count(*)::bigint AS row_count FROM "${schema}"."${name}"`;
+    });
+    const sql = statements.join(" UNION ALL ");
+    const hostArgs = port === undefined ? [] : ["-h", socketDir, "-p", String(port)];
+    const output = await this.inContainer("psql", [...hostArgs, "-U", this.dbUser, "-d", this.database, "-t", "-A", "-F", "\t", "-c", sql], 120_000, true, signal);
+    return output.split(/\r?\n/).flatMap((line): TableCount[] => {
+      const [table, count] = line.trim().split("\t");
+      if (!table || !count || !/^[0-9]+$/.test(count)) return [];
+      return [{ table, rows: Number(count) }];
+    });
   }
 
   private async info(): Promise<RawStanza[]> {

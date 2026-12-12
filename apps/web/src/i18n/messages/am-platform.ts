@@ -541,7 +541,6 @@ export const amPlatform: Readonly<Record<string, string>> = {
   "No row-count differences": "በረድፍ ብዛት ልዩነት የለም",
   "The staged recovery point has the same row counts as the current database for the compared tables.": "በተነጻጸሩት ሰንጠረዦች የተዘጋጀው የመልሶ ማግኛ ነጥብ ከአሁኑ ዳታቤዝ ጋር እኩል የረድፍ ብዛት አለው።",
   "Recovery data comparison": "የመልሶ ማግኛ ውሂብ ንጽጽር",
-  "Exact row changes": "የረድፍ ለውጦች ዝርዝር",
   "Added rows will be restored; removed rows will no longer exist after recovery.": "የተጨመሩ ረድፎች ይመለሳሉ፤ የተወገዱት ከመልሶ ማግኛው በኋላ አይኖሩም።",
   "Key": "ቁልፍ",
   "Primary key unavailable": "ዋና ቁልፍ አልተገኘም",

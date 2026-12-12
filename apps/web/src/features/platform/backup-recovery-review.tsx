@@ -7,7 +7,6 @@ import { Dialog } from "../../components/ui/dialog";
 import { useT } from "../../i18n/client";
 
 type TableDifference = { table: string; currentRows: number; restoredRows: number; difference: number };
-type RowLevelDifference = { table: string; primaryKey: string[]; addedCount: number; removedCount: number; added: string[]; removed: string[]; truncated: boolean; unavailable?: boolean };
 type Recovery = {
   restoreId: string;
   targetTimestamp: string;
@@ -28,7 +27,6 @@ type Recovery = {
     tablesCompared?: number;
     tablesWithRowCountDifferences?: number;
     differences?: TableDifference[];
-    rowLevel?: RowLevelDifference[];
   } | null;
 };
 
@@ -160,18 +158,6 @@ export function BackupRecoveryReview({ restoreId }: { restoreId: string }) {
           {recovery.canApprove && <Button disabled={busy} onClick={() => void act("approve")}>{t("Approve and proceed")}</Button>}
         </div>}
       </SectionCard>
-
-      {!isStaging && (recovery.diffReport?.rowLevel?.length ?? 0) > 0 && <SectionCard className="platform-backup-review__row-diff">
-        <h3>{t("Exact row changes")}</h3>
-        <div className="platform-backup-review__row-diff-list">{recovery.diffReport!.rowLevel!.map((item) => <details key={item.table} open={recovery.status === "AWAITING_APPROVAL"}>
-          <summary><span>{item.table}</span><small>{item.primaryKey.length ? `${t("Key")}: ${item.primaryKey.join(", ")}` : t("Primary key unavailable")}</small><StatusBadge status={item.unavailable ? "PENDING" : item.truncated ? "READY" : "COMPLETED"} label={item.unavailable ? t("Details unavailable") : item.truncated && !item.addedCount && !item.removedCount ? t("Count only") : t("{added} added · {removed} removed", { added: item.addedCount, removed: item.removedCount })} /></summary>
-          {item.unavailable ? <span className="ui-muted">{t("Details unavailable")}</span> : item.truncated && !item.addedCount && !item.removedCount ? <span className="ui-muted">{t("Count only")}</span> : <div className="platform-backup-review__keys">
-            <div><strong>{t("Rows restored")} ({item.addedCount})</strong>{item.added.length ? <ul>{item.added.map((key) => <li key={key}><code>{key}</code></li>)}</ul> : <p className="ui-muted">{t("None")}</p>}</div>
-            <div><strong>{t("Rows removed")} ({item.removedCount})</strong>{item.removed.length ? <ul>{item.removed.map((key) => <li key={key}><code>{key}</code></li>)}</ul> : <p className="ui-muted">{t("None")}</p>}</div>
-            {item.truncated && <p className="ui-muted">{t("Only the first {count} keys per change are shown.", { count: 100 })}</p>}
-          </div>}
-        </details>)}</div>
-      </SectionCard>}
 
       {recovery.status === "APPROVED" && <SectionCard className="platform-backup-review__actions">
         {!confirmApply ? <div>

@@ -25,7 +25,7 @@ function backupShape(row: BackupHistoryRow) {
 
 function restoreShape(row: RestoreRow) {
   const diffReport = row.diff_report && typeof row.diff_report === "object" && !Array.isArray(row.diff_report)
-    ? Object.fromEntries(Object.entries(row.diff_report as Record<string, unknown>).filter(([key]) => key !== "_tables"))
+    ? Object.fromEntries(Object.entries(row.diff_report as Record<string, unknown>).filter(([key]) => key !== "_tables" && key !== "rowLevel"))
     : row.diff_report;
   return {
     restoreId: row.restore_id, targetTimestamp: row.target_timestamp.toISOString(), status: row.status,
@@ -205,7 +205,7 @@ export class PlatformBackupsController {
       const staged = await this.pg.stageRestore(target, restoreId, signal);
       snapshotPath = staged.snapshotPath;
       signal.throwIfAborted();
-      const diffReport = { baseBackup, recoveryWindow: await this.pg.recoveryWindow(), targetTimestamp: target.toISOString(), tablesCompared: staged.tables.length, tablesWithRowCountDifferences: staged.changedTables, differences: staged.differences.slice(0, 250), rowLevel: staged.rowLevel, _tables: staged.tables };
+      const diffReport = { baseBackup, recoveryWindow: await this.pg.recoveryWindow(), targetTimestamp: target.toISOString(), tablesCompared: staged.tables.length, tablesWithRowCountDifferences: staged.changedTables, differences: staged.differences.slice(0, 250), _tables: staged.tables };
       signal.throwIfAborted();
       await withPlatformUserTransaction(actor, async (tx) => {
         const updated = await tx.$executeRaw`UPDATE app.platform_restore_history SET status='AWAITING_APPROVAL', snapshot_path=${staged.snapshotPath}, diff_report=${JSON.stringify(diffReport)}::jsonb WHERE restore_id=${restoreId}::uuid AND status='STAGING'`;
