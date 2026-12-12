@@ -1171,26 +1171,6 @@ export type PlatformTenantNullableScalarRelationFilter = {
   isNot?: Prisma.PlatformTenantWhereInput | null
 }
 
-export type StringFieldUpdateOperationsInput = {
-  set?: string
-}
-
-export type NullableIntFieldUpdateOperationsInput = {
-  set?: number | null
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
-}
-
-export type DateTimeFieldUpdateOperationsInput = {
-  set?: Date | string
-}
-
 export type PlatformTenantCreateNestedOneWithoutPlatformtenantsettingsByTenantIdInput = {
   create?: Prisma.XOR<Prisma.PlatformTenantCreateWithoutPlatformtenantsettingsByTenantIdInput, Prisma.PlatformTenantUncheckedCreateWithoutPlatformtenantsettingsByTenantIdInput>
   connectOrCreate?: Prisma.PlatformTenantCreateOrConnectWithoutPlatformtenantsettingsByTenantIdInput

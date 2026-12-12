@@ -1,6 +1,6 @@
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { equbPlanEntitlements, queueEdirSms } from "../platform/subscription-plans/entitlements.js";
-import { hasTemplateValues, isValidTemplateText, readTemplateContent, renderTemplate } from "../platform/notifications/notification-template.catalog.js";
+import { hasTemplateValues, isValidTemplateText, readTemplateContent, renderTemplate, upgradeLegacyTemplate } from "../platform/notifications/notification-template.catalog.js";
 export interface SmsRecipient {
   userId: string;
   /** Normalized E.164 phone. Callers pass only recipients that have one. */
@@ -55,10 +55,12 @@ export async function renderSmsTemplate(
     select: { isActive: true, channels: true, variables: true, translations: true },
   });
   if (!template?.isActive || !Array.isArray(template.channels) || !template.channels.includes("SMS")) return fallback;
-  const allowedVariables = Array.isArray(template.variables)
-    ? template.variables.filter((item): item is string => typeof item === "string")
-    : [];
-  const smsBody = readTemplateContent(template.translations).smsBody;
+  const { content, variables: allowedVariables } = upgradeLegacyTemplate(
+    templateCode,
+    readTemplateContent(template.translations),
+    Array.isArray(template.variables) ? template.variables.filter((item): item is string => typeof item === "string") : [],
+  );
+  const smsBody = content.smsBody;
   if (!smsBody || !isValidTemplateText(smsBody, allowedVariables) || !hasTemplateValues(smsBody, values)) return fallback;
   return renderTemplate(smsBody, values, allowedVariables) || fallback;
 }

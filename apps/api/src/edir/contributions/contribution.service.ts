@@ -545,7 +545,21 @@ export class EdirContributionService {
       const rules = await effectiveRules(tx, tenantId, workspace, now);
       if (!rules) throw new ConflictException("No effective EDIR rules are configured.");
       const dueDate = new Date(`${parsed.data.dueDate}T00:00:00.000Z`);
-      const obligationBatchId = randomUUID();
+      let obligationBatchId: string = randomUUID();
+      if (parsed.data.type === "PENALTY") {
+        // The same Penalty Fee (same reason and due date) is assigned once per member, and
+        // later assignments join the existing group so the register shows one row.
+        const samePenalty = await tx.edirContributionObligation.findMany({
+          where: { tenantId, edirWorkspaceId: workspace, obligationType: "PENALTY", reason: obligationReason, dueDate, status: { notIn: ["CANCELLED", "VOID"] } },
+          orderBy: { createdAt: "asc" },
+          select: { edirMembershipId: true, edirObligationBatchId: true, edirRuleVersionId: true, amount: true },
+        });
+        const penalized = new Set(samePenalty.map((row) => row.edirMembershipId));
+        if (memberships.some((membership) => penalized.has(membership.edirMembershipId)))
+          throw new ConflictException("One or more selected members already have this Penalty Fee.");
+        const group = samePenalty.find((row) => row.edirObligationBatchId && row.edirRuleVersionId === rules.edirRuleVersionId && row.amount.equals(fixedAmount));
+        if (group?.edirObligationBatchId) obligationBatchId = group.edirObligationBatchId;
+      }
       const rows = memberships.map((membership) => ({ obligationId: randomUUID(), identityId: randomUUID(), membershipId: membership.edirMembershipId }));
       for (let offset = 0; offset < rows.length; offset += 500) {
         const batch = rows.slice(offset, offset + 500);
@@ -620,6 +634,12 @@ export class EdirContributionService {
       const alreadyAssigned = new Set(batch.map((item) => item.edirMembershipId));
       if (parsed.data.membershipIds.some((membershipId) => alreadyAssigned.has(membershipId))) {
         throw new ConflictException("One or more selected members are already included in this Penalty Fee.");
+      }
+      if (original.obligationType === "PENALTY") {
+        const elsewhere = await tx.edirContributionObligation.count({
+          where: { tenantId, edirWorkspaceId: workspace, obligationType: "PENALTY", reason: original.reason, dueDate: original.dueDate, status: { notIn: ["CANCELLED", "VOID"] }, edirMembershipId: { in: parsed.data.membershipIds } },
+        });
+        if (elsewhere) throw new ConflictException("One or more selected members already have this Penalty Fee.");
       }
       const memberships = await tx.edirMembership.findMany({
         where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" },

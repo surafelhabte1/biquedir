@@ -38,7 +38,7 @@ async function markSupportedFamilyMemberDeceased(
   tenantId: string,
   workspaceId: string,
   actor: string,
-  benefitCase: { benefitType: string; eligibleRelationshipId: string | null; edirMembershipId: string },
+  benefitCase: { benefitType: string; eligibleRelationshipId: string | null; edirMembershipId: string; deathEventId: string | null },
 ) {
   if (benefitCase.benefitType !== "DEATH_SUPPORT") return;
   if (!benefitCase.eligibleRelationshipId) {
@@ -46,9 +46,15 @@ async function markSupportedFamilyMemberDeceased(
     await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspaceId}::uuid AND edir_membership_id=${membershipId}::uuid FOR UPDATE`;
     const membership = await tx.edirMembership.findFirst({
       where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: membershipId },
-      select: { headLifeStatus: true },
+      select: { headLifeStatus: true, userId: true, currentHeadUserId: true },
     });
     if (!membership || membership.headLifeStatus === "DECEASED") return;
+    // headLifeStatus describes the current head. A death recorded for a head who
+    // has since been replaced by a successor must not mark the successor deceased.
+    const event = benefitCase.deathEventId
+      ? await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: benefitCase.deathEventId }, select: { subjectUserId: true } })
+      : null;
+    if (event?.subjectUserId && event.subjectUserId !== (membership.currentHeadUserId ?? membership.userId)) return;
     await tx.edirMembership.update({
       where: { edirMembershipId: membershipId },
       data: { headLifeStatus: "DECEASED" },
@@ -117,7 +123,7 @@ export class EdirBenefitService {
         for (const relationship of member.edirrelationshipByEdirMembershipId) {
           if (relationship.relatedUserId !== currentHead.userId && relationship.relatedUserId !== member.userId) people.push({ userId: relationship.relatedUserId, name: personName(relationship.relatedUserRef), relationship: relationship.relationshipType, reported: reported.has(`${member.edirMembershipId}:${relationship.relatedUserId}`) });
         }
-        return { membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(currentHead), workspaceName: "EDIR", people };
+        return { membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(member.userRef), currentHeadName: currentHead.userId !== member.userId ? personName(currentHead) : null, workspaceName: "EDIR", people };
       }) };
     });
   }
@@ -141,9 +147,9 @@ export class EdirBenefitService {
           for (const relationship of member.edirrelationshipByEdirMembershipId) {
             if (relationship.relatedUserId !== currentHead.userId && relationship.relatedUserId !== member.userId) people.push({ userId: relationship.relatedUserId, name: personName(relationship.relatedUserRef), relationship: relationship.relationshipType, reported: reported.has(relationship.relatedUserId) });
           }
-          return { membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(currentHead), workspaceName: "EDIR", people };
+          return { membershipId: member.edirMembershipId, memberNumber: member.memberNumber, memberName: personName(member.userRef), currentHeadName: currentHead.userId !== member.userId ? personName(currentHead) : null, workspaceName: "EDIR", people };
         }),
-        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, subjectUserId: event.subjectUserId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.householdNameSnapshot ?? (event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "-"), subjectName: event.subjectNameSnapshot ?? (event.subjectUserRef ? personName(event.subjectUserRef) : event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "-"), dateOfDeath: day(event.dateOfDeath), description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
+        events: events.map((event) => ({ eventId: event.deathEventId, membershipId: event.subjectMembershipId, subjectUserId: event.subjectUserId, memberNumber: event.subjectMembershipRef?.memberNumber ?? "-", memberName: event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : event.householdNameSnapshot ?? "-", householdNameWhenRecorded: event.householdNameSnapshot ?? (event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : null), subjectName: event.subjectNameSnapshot ?? (event.subjectUserRef ? personName(event.subjectUserRef) : event.subjectMembershipRef ? personName(event.subjectMembershipRef.userRef) : "-"), dateOfDeath: day(event.dateOfDeath), description: event.description, reportedAt: event.reportedAt.toISOString(), status: event.status })),
         cases: cases.map((item) => {
           const approval = item.edirbenefitapprovalByBenefitCaseId[0];
           const paidAmount = item.edirbenefitfulfillmentByBenefitCaseId.filter((fulfillment) => fulfillment.status === "COMPLETED").reduce((total, fulfillment) => total.plus(fulfillment.fulfilledAmount ?? 0), new Prisma.Decimal(0));
@@ -174,12 +180,15 @@ export class EdirBenefitService {
       if (reportedEvent) throw new ConflictException("An event for this person has already been reported in this household.");
       const version = await activeRuleVersion(tx, tenantId, workspace, now);
       const subjectName = isHead ? personName(member.currentHeadUserRef ?? member.userRef) : personName(relationship!.relatedUserRef);
+      // "Household name when recorded": the head at the time of recording (the successor, if any).
       const householdName = personName(member.currentHeadUserRef ?? member.userRef);
       const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: workspace, subjectMembershipId: member.edirMembershipId, subjectUserId, subjectNameSnapshot: subjectName, householdNameSnapshot: householdName, dateOfDeath, description: typeof data.description === "string" ? data.description.trim() || null : null, reportedByUserId: actor, status: "REPORTED" } });
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: workspace, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });
+      // Recording the death marks the person deceased straight away (head or family member).
+      await markSupportedFamilyMemberDeceased(tx, tenantId, workspace, actor, benefitCase);
       const recipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { accountStatus: "ACTIVE", phone: { not: null } } } }, select: { userId: true, userRef: { select: { phone: true } } } });
       const fallbackMessage = `Tirumba notice: ${subjectName} was affected on ${data.dateOfDeath}.`;
-      const message = await renderSmsTemplate(tx, "EDIR_TIRUMBA_REPORTED", fallbackMessage, { affectedPersonName: subjectName, dateOfDeath: data.dateOfDeath });
+      const message = await renderSmsTemplate(tx, "EDIR_TIRUMBA_REPORTED", fallbackMessage, { affectedPersonName: subjectName, householdName, memberNumber: member.memberNumber, dateOfDeath: data.dateOfDeath });
       const communication = await tx.commsCommunicationEvent.create({ data: {
         tenantId, sourceDomain: "EDIR", sourceEntityType: "EDIR_DEATH_EVENT", sourceEntityId: event.deathEventId,
         eventType: "EDIR_TIRUMBA_REPORTED", subject: `Tirumba: ${subjectName}`,
@@ -193,7 +202,7 @@ export class EdirBenefitService {
       const sms = await queueEdirSms(tx, tenantId, workspace, snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId), now);
       // In-app: every active member except the affected person, phone or not.
       const inAppRecipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { accountStatus: "ACTIVE" } } }, select: { userId: true } });
-      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, communicationEventId: communication.communicationEventId, eventType: "EDIR_TIRUMBA_REPORTED", userIds: inAppRecipients.map(({ userId }) => userId), payload: { eventId: event.deathEventId, affectedPersonName: subjectName, householdName, dateOfDeath: data.dateOfDeath }, now });
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, communicationEventId: communication.communicationEventId, eventType: "EDIR_TIRUMBA_REPORTED", userIds: inAppRecipients.map(({ userId }) => userId), payload: { eventId: event.deathEventId, affectedPersonName: subjectName, householdName, memberNumber: member.memberNumber, dateOfDeath: data.dateOfDeath }, now });
       await tx.edirTirumbaEvent.create({ data: {
         tenantId, deathEventId: event.deathEventId,
         recipientRuleSnapshot: { recipientType: "ACTIVE_EDIR_MEMBERS", channel: "SMS", excludedPersonId: subjectUserId, queuedRecipients: sms.queued, skippedRecipients: sms.skipped } as Prisma.InputJsonValue,
@@ -202,7 +211,7 @@ export class EdirBenefitService {
       } });
       await audit(tx, tenantId, actor, "EDIR_DEATH_EVENT", event.deathEventId, "EDIR_DEATH_EVENT_REPORTED");
       await audit(tx, tenantId, actor, "EDIR_BENEFIT_CASE", benefitCase.benefitCaseId, "EDIR_BENEFIT_CASE_OPENED");
-      return { eventId: event.deathEventId, caseId: benefitCase.benefitCaseId, status: benefitCase.status, recipientsQueued: sms.queued, recipientsSkipped: sms.skipped, memberName: householdName, subjectName };
+      return { eventId: event.deathEventId, caseId: benefitCase.benefitCaseId, status: benefitCase.status, recipientsQueued: sms.queued, recipientsSkipped: sms.skipped, memberName: personName(member.userRef), householdNameWhenRecorded: householdName, subjectName };
     });
   }
 

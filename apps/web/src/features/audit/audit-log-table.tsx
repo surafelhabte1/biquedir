@@ -1,7 +1,7 @@
 "use client"; import { useT } from "../../i18n/client";
 
-import { Fragment, useMemo, useState } from "react";
-import { DataTable, DirectoryToolbar, EmptyState, Pagination } from "../../components/ui";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Button, DataTable, DirectoryToolbar, EmptyState, Pagination } from "../../components/ui";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 export type AuditLogEntry = {
@@ -187,7 +187,194 @@ function displayDetailValue(key: string, value: unknown, locale: "en" | "am" = "
   return key === "Action" ? String(value).replaceAll("_", " ").toLocaleLowerCase() : String(value);
 }
 
-export function AuditLogTable({ events, error = false }: { events: AuditLogEntry[]; error?: boolean }) { const t = useT();
+type Translate = ((text: string, values?: Record<string, string | number>) => string) & { locale: "en" | "am" };
+
+function listValue(value: unknown) {
+  if (Array.isArray(value)) return comparisonValue("", value);
+  if (value !== null && typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+/** One flat, readable row per audit event, for Excel/CSV export. */
+function exportRow(event: AuditLogEntry, t: Translate) {
+  const details = event.details;
+  const before = readSnapshot(details.Before ?? details.before);
+  const after = readSnapshot(details.After ?? details.after);
+  const action = event.action.toLocaleUpperCase();
+  const isCreate = /(CREATED|RECORDED|OPENED|SCHEDULED|ASSIGNED|SUBMITTED|REPORTED|ADDED)/.test(action);
+  const isDelete = /(DELETED|REMOVED|CANCELLED)/.test(action);
+  const label = (field: string) => field.toLocaleLowerCase() === "body" ? t("Article text") : t(auditFieldLabel(field));
+  const value = (text: string) => translateAuditValue(text, t);
+  let changes: AuditComparison[] = [];
+  const amountChanges = event.action === "EDIR_FINANCIAL_AMOUNT_SETTINGS_UPDATED" ? financialAmountChanges(details) : null;
+  if (amountChanges) changes = amountChanges.rows;
+  else if (before && after) {
+    changes = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((key) => !isRequestMetadataField(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      .map((key) => ({ field: label(key), before: displayBeforeValue(value(comparisonValue(key, before[key]))), after: value(comparisonValue(key, after[key])) }));
+  } else if (after) {
+    changes = Object.entries(after).filter(([key]) => !isRequestMetadataField(key))
+      .map(([key, item]) => ({ field: label(key), before: "-", after: value(comparisonValue(key, item)) }));
+  } else if (before) {
+    changes = Object.entries(before).filter(([key]) => !isRequestMetadataField(key))
+      .map(([key, item]) => ({ field: label(key), before: value(comparisonValue(key, item)), after: isDelete ? t("Deleted") : t("Not recorded") }));
+  } else if (details.previousValue !== undefined || details.newValue !== undefined) {
+    changes = [{ field: String(details.settingKey ?? details.field ?? t("Changed value")), before: comparisonValue("before", details.previousValue), after: comparisonValue("after", details.newValue) }];
+  }
+  const hidden = new Set(["Before", "After", "before", "after", "section", "performedByName", "performedByRole", "workspaceId", "Action", "Record type"]);
+  const otherDetails = Object.entries(details)
+    .filter(([key, item]) => !hidden.has(key) && !isRequestMetadataField(key) && !/(^id$|Id$|_id$)/.test(key) && item !== null && item !== "")
+    .map(([key, item]) => `${label(key)}: ${typeof item === "string" ? displayDetailValue(key, item, t.locale, t) : listValue(item)}`);
+  return {
+    performedAt: formatEthiopian(event.occurredAt, t.locale, "dateTime"),
+    performedAtGregorian: new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.occurredAt)).replace(",", ""),
+    action: t(displayAction(event.action)),
+    record: t(readableTarget(event)),
+    performedBy: event.performedByName,
+    role: t(event.performedByRole),
+    changes: changes.map((row) => `${row.field}: ${row.before} → ${row.after}`).join("\n") || (isCreate ? t("Created") : ""),
+    details: otherDetails.join("\n"),
+  };
+}
+
+function exportFileStem(name: string) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa" }).format(new Date());
+  const safe = name.normalize("NFKC").replaceAll(/[\\/:*?"<>|]+/g, " ").replaceAll(/\s+/g, "-").replaceAll(/^-+|-+$/g, "") || "audit-log";
+  return `${safe}-${today}`;
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const escapeHtml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+/**
+ * PDF export: a print-ready report in a hidden frame, opened in the browser's
+ * print dialog (Save as PDF). The browser's own fonts render Amharic correctly.
+ */
+function printAuditEvents(events: AuditLogEntry[], title: string, fileStem: string, t: Translate) {
+  const rows = events.map((event) => exportRow(event, t));
+  const cell = (text: string) => escapeHtml(text).replaceAll("\n", "<br>");
+  const generated = formatEthiopian(new Date().toISOString(), t.locale, "dateTime");
+  const html = `<!DOCTYPE html><html lang="${t.locale}"><head><meta charset="utf-8"><title>${escapeHtml(fileStem)}</title><style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Segoe UI", "Nyala", "Noto Sans Ethiopic", "Abyssinica SIL", Arial, sans-serif; color: #10202e; font-size: 9pt; margin: 0; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0f4c5c; padding-bottom: 6px; margin-bottom: 10px; }
+    h1 { font-size: 15pt; margin: 0; color: #0f4c5c; }
+    header p { margin: 0; color: #4a5a68; text-align: right; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    thead { display: table-header-group; }
+    th { background: #e8eef4; text-align: left; font-weight: 600; }
+    th, td { border: 1px solid #c9d3dc; padding: 4px 5px; vertical-align: top; overflow-wrap: anywhere; }
+    tr { break-inside: avoid; }
+    tbody tr:nth-child(even) td { background: #f7f9fb; }
+    .when { width: 13%; } .action { width: 15%; } .record { width: 12%; } .who { width: 11%; } .role { width: 8%; } .changes { width: 22%; } .details { width: 19%; }
+  </style></head><body>
+    <header><h1>${escapeHtml(title)}</h1><p>${escapeHtml(t("{count} events", { count: rows.length }))}<br>${escapeHtml(t("Generated"))}: ${escapeHtml(generated)}</p></header>
+    <table><thead><tr>
+      <th class="when">${cell(t("Performed at"))}</th><th class="action">${cell(t("Action"))}</th><th class="record">${cell(t("Record"))}</th>
+      <th class="who">${cell(t("Performed by"))}</th><th class="role">${cell(t("Role"))}</th><th class="changes">${cell(t("Changes (before → after)"))}</th><th class="details">${cell(t("Details"))}</th>
+    </tr></thead><tbody>${rows.map((row) => `<tr><td>${cell(row.performedAt)}<br><small>${cell(row.performedAtGregorian)}</small></td><td>${cell(row.action)}</td><td>${cell(row.record)}</td><td>${cell(row.performedBy)}</td><td>${cell(row.role)}</td><td>${cell(row.changes)}</td><td>${cell(row.details)}</td></tr>`).join("")}</tbody></table>
+  </body></html>`;
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(frame);
+  const remove = () => window.setTimeout(() => frame.remove(), 1000);
+  return new Promise<void>((resolve) => {
+    frame.addEventListener("load", () => {
+      const view = frame.contentWindow;
+      if (!view) { remove(); resolve(); return; }
+      view.addEventListener("afterprint", remove);
+      // The parent's title names the saved PDF in some browsers.
+      const previousTitle = document.title;
+      document.title = fileStem;
+      view.focus();
+      view.print();
+      document.title = previousTitle;
+      resolve();
+    }, { once: true });
+    frame.srcdoc = html;
+  });
+}
+
+async function exportAuditEvents(events: AuditLogEntry[], format: "xlsx" | "pdf", fileName: string, title: string, t: Translate) {
+  const columns = [
+    { key: "performedAt", header: t("Performed at"), width: 26 },
+    { key: "performedAtGregorian", header: t("Performed at (Gregorian)"), width: 20 },
+    { key: "action", header: t("Action"), width: 38 },
+    { key: "record", header: t("Record"), width: 30 },
+    { key: "performedBy", header: t("Performed by"), width: 26 },
+    { key: "role", header: t("Role"), width: 20 },
+    { key: "changes", header: t("Changes (before → after)"), width: 60 },
+    { key: "details", header: t("Details"), width: 60 },
+  ] as const;
+  const rows = events.map((event) => exportRow(event, t));
+  const stem = exportFileStem(fileName);
+  if (format === "pdf") return printAuditEvents(events, title, stem, t);
+  const ExcelJS = (await import("exceljs")).default;
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet(t("Audit log"), { views: [{ state: "frozen", ySplit: 1 }] });
+  sheet.columns = columns.map((column) => ({ key: column.key, header: column.header, width: column.width }));
+  sheet.getRow(1).font = { bold: true };
+  sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF4" } };
+  for (const row of rows) sheet.addRow(row);
+  sheet.eachRow((row, index) => { if (index > 1) row.alignment = { vertical: "top", wrapText: true }; });
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+  const output = await workbook.xlsx.writeBuffer();
+  downloadBlob(new Blob([output as unknown as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${stem}.xlsx`);
+}
+
+/** One "Export" button that opens a small menu: Excel or PDF. */
+function ExportMenu({ count, busy, onExport, t }: { count: number; busy: "xlsx" | "pdf" | null; onExport: (format: "xlsx" | "pdf") => void; t: Translate }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
+    root.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
+  }, [open]);
+  const moveFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const items = [...(root.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [])];
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  };
+  const options = [
+    { format: "xlsx" as const, label: t("Excel (.xlsx)"), hint: t("Spreadsheet you can sort and filter") },
+    { format: "pdf" as const, label: t("PDF"), hint: t("Printable report — choose Save as PDF") },
+  ];
+  return <div className="audit-log-export" ref={root}>
+    <Button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} disabled={!!busy || count === 0}
+      title={t("Exports the {count} events that match the current search and filter.", { count })} onClick={() => setOpen((value) => !value)}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
+      {busy ? t("Exporting...") : t("Export")}
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+    </Button>
+    {open && <div className="audit-log-export-menu" role="menu" aria-label={t("Export audit log")} onKeyDown={moveFocus}>
+      {options.map((option) => <button key={option.format} type="button" role="menuitem" onClick={() => { setOpen(false); onExport(option.format); }}>
+        <strong>{option.label}</strong><small>{option.hint}</small>
+      </button>)}
+    </div>}
+  </div>;
+}
+
+export function AuditLogTable({ events, error = false, exportFileName = "audit-log", exportTitle = "Audit log" }: { events: AuditLogEntry[]; error?: boolean; exportFileName?: string; exportTitle?: string }) { const t = useT();
+  const [exporting, setExporting] = useState<"xlsx" | "pdf" | null>(null);
+  const [exportError, setExportError] = useState("");
   const [query, setQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("ALL");
   const [page, setPage] = useState(1);
@@ -225,7 +412,14 @@ export function AuditLogTable({ events, error = false }: { events: AuditLogEntry
           allLabel: t("All actions"),
         }]}
         onClearFilters={() => { setActionFilter("ALL"); setPage(1); setExpandedId(null); }}
+        action={<ExportMenu count={filtered.length} busy={exporting} t={t as Translate} onExport={(format) => {
+          setExporting(format); setExportError("");
+          exportAuditEvents(filtered, format, exportFileName, exportTitle, t as Translate)
+            .catch(() => setExportError(t("Could not export the audit log. Try again.")))
+            .finally(() => setExporting(null));
+        }} />}
       /></div>
+      {exportError && <p className="ui-field-error" role="alert">{exportError}</p>}
       {filtered.length === 0 ? <EmptyState title={t("No matching events")}>{t("Try changing the search or action filter.")}</EmptyState> : <>
         <DataTable caption={t("Administrator audit events")}>
           <thead><tr><th>{t("Action")}</th><th>{t("Performed by")}</th><th>{t("Role")}</th><th>{t("Performed at")}</th></tr></thead>

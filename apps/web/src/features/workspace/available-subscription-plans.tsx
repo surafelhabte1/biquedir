@@ -169,9 +169,9 @@ export function AvailableSubscriptionPlans({ tenantId, product, workspaceId, cyc
     {data?.currentSubscription && !data.finishedCycle && !capacityOptionsAvailable && <Notice tone="info">{t("No priced capacity add-ons are configured for this plan. Contact the platform administrator to set add-on prices.")}</Notice>}
     <SectionCard title={t("Available plans")} actions={data?.currentSubscription && !data.finishedCycle ? <Button type="button" variant="secondary" disabled={!!data.pendingRequest || !capacityOptionsAvailable} onClick={() => { setCapacityDialogOpen(true); setError(""); }}>{t("Increase capacity")}</Button> : undefined}>
       {loading ? <LoadingState label={t("Loading available plans...")} /> : !data?.plans.length ? <EmptyState title={t("No plans available")}>{t("There are no active plans for this product right now.")}</EmptyState> : <>
-        <p className="ui-muted available-plan-capacity">{product === "EDIR" ? t("Active members: {count}", { count: data.currentCount }) : t("Active participants: {count}", { count: data.currentCount })}</p>
+        {product === "EQUB" && <p className="ui-muted available-plan-capacity">{t("Active participants: {count}", { count: data.currentCount })}</p>}
         <div className="available-plan-grid">{data.plans.map((plan) => <article key={plan.planId} className={`available-plan-card${!plan.eligible ? " is-unavailable" : ""}${plan.isCurrent ? " is-current" : ""}`}>
-          <header><div><span className="available-plan-product">{product}</span><h3>{plan.tierName ?? plan.name}</h3></div><strong>{etb(plan.priceEtb)}<small>{product === "EDIR" ? ` / ${t(plan.billingInterval === "YEARLY" ? "year" : "month")}` : ` / ${t("cycle")}`}</small></strong></header>
+          <header><div><h3>{plan.tierName ?? plan.name}</h3></div><strong>{etb(plan.priceEtb)}<small>{product === "EDIR" ? ` / ${t(plan.billingInterval === "YEARLY" ? "year" : "month")}` : ` / ${t("cycle")}`}</small></strong></header>
           {plan.description && <p>{plan.description}</p>}
           <dl>
             {product === "EDIR" ? <>

@@ -335,6 +335,9 @@ export class EdirWorkspaceService {
               { domain: "EDIR", contextJson: { path: ["workspaceId"], equals: workspaceId } },
               { domain: "PLATFORM", resourceType: "SUBSCRIPTION_ASSIGNMENT", contextJson: { path: ["scopeId"], equals: workspaceId } },
               { domain: "PLATFORM", resourceType: "EDIR_WORKSPACE", resourceId: workspaceId },
+              // Organization settings belong to the whole organization, not one workspace.
+              { domain: "EDIR", resourceType: "TENANT_SETTING" },
+              { domain: "PLATFORM", resourceType: "TENANT_SETTING", contextJson: { path: ["product"], equals: "EDIR" } },
               ...(subscriptionRequestIds.length ? [{ resourceType: "SUBSCRIPTION_PLAN_REQUEST", resourceId: { in: subscriptionRequestIds } }] : []),
             ],
             ...(retentionCutoff ? { occurredAt: { gte: retentionCutoff } } : {}),
@@ -480,28 +483,41 @@ export class EdirWorkspaceService {
         const paymentIds = resourceIdsByType.get("FINANCE_PAYMENT") ?? [];
         const familyRelationshipIds = resourceIdsByType.get("EDIR_FAMILY_RELATIONSHIP") ?? [];
         const familyRequestIds = resourceIdsByType.get("EDIR_FAMILY_RELATIONSHIP_REQUEST") ?? [];
-        const [members, settings, meetings, decisions, committees, deathEvents, officeHolders, benefitCases, schedules, paymentRequests, payments, familyRelationships, familyRequests] = await Promise.all([
-          membershipIds.length ? tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: { in: membershipIds } }, select: { edirMembershipId: true, memberNumber: true, currentStatus: true, memberRole: true, joinDate: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
+        const successionIds = resourceIdsByType.get("EDIR_HOUSEHOLD_HEAD_SUCCESSION") ?? [];
+        const [members, settings, meetings, decisions, committees, deathEvents, officeHolders, benefitCases, schedules, paymentRequests, payments, familyRelationships, familyRequests, successions] = await Promise.all([
+          membershipIds.length ? tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMembershipId: { in: membershipIds } }, select: { edirMembershipId: true, memberNumber: true, currentStatus: true, memberRole: true, joinDate: true, userId: true, currentHeadUserId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
           settingIds.length ? tx.edirCustomSetting.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, settingId: { in: settingIds } }, select: { settingId: true, name: true, sequenceNo: true, description: true, value: true, revision: true } }) : [],
           meetingIds.length ? tx.edirMeeting.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirMeetingId: { in: meetingIds } }, select: { edirMeetingId: true, title: true, meetingType: true, scheduledAt: true, location: true, agenda: true, status: true, edirattendanceByEdirMeetingId: { select: { attendanceStatus: true, edirMembershipRef: { select: { memberNumber: true, memberRole: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } } } }) : [],
           decisionIds.length ? tx.edirGovernanceDecision.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, governanceDecisionId: { in: decisionIds } }, select: { governanceDecisionId: true, decisionType: true, effectiveDate: true, edirMeetingRef: { select: { title: true } } } }) : [],
           committeeIds.length ? tx.edirCommittee.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, committeeId: { in: committeeIds } }, select: { committeeId: true, name: true, status: true, effectiveFrom: true, effectiveTo: true } }) : [],
-          deathEventIds.length ? tx.edirDeathEvent.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, deathEventId: { in: deathEventIds } }, select: { deathEventId: true, dateOfDeath: true, description: true, status: true, subjectMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, eventAssistanceAssignments: { select: { activityType: true, scheduledDate: true, note: true, status: true, assignmentRole: true, membershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } } } }) : [],
-          officeHolderIds.length ? tx.edirOfficeHolderAssignment.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, officeHolderAssignmentId: { in: officeHolderIds } }, select: { officeHolderAssignmentId: true, officeCode: true, effectiveFrom: true, effectiveTo: true, committeeRef: { select: { name: true } }, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
-          benefitCaseIds.length ? tx.edirBenefitCase.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, benefitCaseId: { in: benefitCaseIds } }, select: { benefitCaseId: true, benefitType: true, eligibilityStatus: true, status: true, openedAt: true, closedAt: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }) : [],
+          deathEventIds.length ? tx.edirDeathEvent.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, deathEventId: { in: deathEventIds } }, select: { deathEventId: true, dateOfDeath: true, description: true, status: true, subjectMembershipRef: { select: { memberNumber: true, userId: true, currentHeadUserId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, eventAssistanceAssignments: { select: { activityType: true, scheduledDate: true, note: true, status: true, assignmentRole: true, membershipRef: { select: { memberNumber: true, userId: true, currentHeadUserId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } } } }) : [],
+          officeHolderIds.length ? tx.edirOfficeHolderAssignment.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, officeHolderAssignmentId: { in: officeHolderIds } }, select: { officeHolderAssignmentId: true, officeCode: true, effectiveFrom: true, effectiveTo: true, committeeRef: { select: { name: true } }, edirMembershipRef: { select: { memberNumber: true, userId: true, currentHeadUserId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
+          benefitCaseIds.length ? tx.edirBenefitCase.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, benefitCaseId: { in: benefitCaseIds } }, select: { benefitCaseId: true, benefitType: true, eligibilityStatus: true, status: true, openedAt: true, closedAt: true, edirMembershipRef: { select: { memberNumber: true, userId: true, currentHeadUserId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }) : [],
           scheduleIds.length ? tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, scheduleId: { in: scheduleIds } }, select: { scheduleId: true, amount: true, interval: true, customIntervalDays: true, firstDueDate: true, collectionTime: true, effectiveFrom: true, effectiveTo: true, status: true } }) : [],
-          paymentRequestIds.length ? tx.edirContributionPaymentRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, requestId: { in: paymentRequestIds } }, select: { requestId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, memberNote: true, status: true, submittedAt: true, reviewNote: true, membership: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, obligation: { select: { obligationType: true, reason: true, dueDate: true, amount: true, currency: true } } } }) : [],
+          paymentRequestIds.length ? tx.edirContributionPaymentRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, requestId: { in: paymentRequestIds } }, select: { requestId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, memberNote: true, status: true, submittedAt: true, reviewNote: true, membership: { select: { memberNumber: true, userId: true, currentHeadUserId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, obligation: { select: { obligationType: true, reason: true, dueDate: true, amount: true, currency: true } } } }) : [],
           paymentIds.length ? tx.financePayment.findMany({ where: { tenantId, paymentId: { in: paymentIds } }, select: { paymentId: true, amount: true, currency: true, paymentMethod: true, paidAt: true, externalReference: true, status: true, payerUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
-          familyRelationshipIds.length ? tx.edirRelationship.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirRelationshipId: { in: familyRelationshipIds } }, select: { edirRelationshipId: true, relationshipType: true, effectiveFrom: true, effectiveTo: true, status: true, edirMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
+          familyRelationshipIds.length ? tx.edirRelationship.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, edirRelationshipId: { in: familyRelationshipIds } }, select: { edirRelationshipId: true, relationshipType: true, effectiveFrom: true, effectiveTo: true, status: true, edirMembershipRef: { select: { memberNumber: true, userId: true, currentHeadUserId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }, relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } }) : [],
           familyRequestIds.length ? tx.edirFamilyRelationshipRequest.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, requestId: { in: familyRequestIds } }, select: { requestId: true, relatedPersonName: true, relationshipType: true, effectiveFrom: true, status: true, submittedAt: true, reviewedAt: true, reviewNote: true } }) : [],
+          successionIds.length ? tx.edirHouseholdHeadSuccession.findMany({ where: { tenantId, edirWorkspaceId: workspaceId, successionId: { in: successionIds } }, select: { successionId: true, previousHeadName: true, successorName: true, effectiveAt: true, membershipRef: { select: { memberNumber: true } } } }) : [],
         ]);
         const nameOf = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null } | null) => [person?.givenName, person?.fatherName, person?.grandfatherName].filter(Boolean).join(" ");
         const dateOnly = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null;
+        type HouseholdPerson = { givenName: string; fatherName: string | null; grandfatherName: string | null } | null;
+        // A household whose head was replaced by a successor shows both people:
+        // the former (registered) head and the current head.
+        const household = (ref: { userId: string; currentHeadUserId: string | null; userRef: HouseholdPerson; currentHeadUserRef: HouseholdPerson }) => {
+          const former = nameOf(ref.userRef);
+          const current = ref.currentHeadUserId && ref.currentHeadUserId !== ref.userId ? nameOf(ref.currentHeadUserRef) : "";
+          return current
+            ? { label: `${former} (former) / ${current} (current)`, details: { "Former household head": former, "Current household head": current } as Record<string, unknown> }
+            : { label: former, details: {} as Record<string, unknown> };
+        };
         const meetingInvitees = new Map<string, { memberNumber: string; memberName: string; role: string }[]>();
         for (const member of members) {
-          const memberName = nameOf(member.userRef);
+          const head = household(member);
+          const memberName = head.label;
           names.set(member.edirMembershipId, `#${member.memberNumber} ${memberName}`.trim());
-          recordDetails.set(member.edirMembershipId, { "Member name": memberName, "Index": member.memberNumber, "Role": member.memberRole, "Status": member.currentStatus, "Joining date": dateOnly(member.joinDate) });
+          recordDetails.set(member.edirMembershipId, { "Member name": memberName, ...head.details, "Index": member.memberNumber, "Role": member.memberRole, "Status": member.currentStatus, "Joining date": dateOnly(member.joinDate) });
         }
         for (const setting of settings) {
           names.set(setting.settingId, `${setting.sequenceNo}  -  ${setting.name}`);
@@ -538,18 +554,20 @@ export class EdirWorkspaceService {
           recordDetails.set(assignment.officeHolderAssignmentId, { "Office": assignment.officeCode, "Appointed member": personName, "Member index": assignment.edirMembershipRef?.memberNumber ?? null, "Committee": assignment.committeeRef?.name ?? null, "Effective from": dateOnly(assignment.effectiveFrom), "Effective to": dateOnly(assignment.effectiveTo) });
         }
         for (const benefitCase of benefitCases) {
-          const memberName = nameOf(benefitCase.edirMembershipRef.userRef);
+          const head = household(benefitCase.edirMembershipRef);
+          const memberName = head.label;
           names.set(benefitCase.benefitCaseId, `Support case for ${memberName}`);
-          recordDetails.set(benefitCase.benefitCaseId, { "Member": memberName, "Member index": benefitCase.edirMembershipRef.memberNumber, "Benefit type": benefitCase.benefitType, "Eligibility": benefitCase.eligibilityStatus, "Status": benefitCase.status, "Opened at": benefitCase.openedAt.toISOString(), "Closed at": benefitCase.closedAt?.toISOString() ?? null });
+          recordDetails.set(benefitCase.benefitCaseId, { "Member": memberName, ...head.details, "Member index": benefitCase.edirMembershipRef.memberNumber, "Benefit type": benefitCase.benefitType, "Eligibility": benefitCase.eligibilityStatus, "Status": benefitCase.status, "Opened at": benefitCase.openedAt.toISOString(), "Closed at": benefitCase.closedAt?.toISOString() ?? null });
         }
         for (const schedule of schedules) {
           names.set(schedule.scheduleId, `Contribution schedule  -  ${schedule.interval === "CUSTOM" ? `every ${schedule.customIntervalDays} days` : schedule.interval.toLocaleLowerCase()}`);
           recordDetails.set(schedule.scheduleId, { "Contribution amount": `${schedule.amount.toString()} ETB`, "Collection interval": schedule.interval === "CUSTOM" ? `Every ${schedule.customIntervalDays} days` : schedule.interval.toLocaleLowerCase(), "First collection date": dateOnly(schedule.firstDueDate), "Collection time": schedule.collectionTime, "Effective from": dateOnly(schedule.effectiveFrom), "Effective to": dateOnly(schedule.effectiveTo), "Status": schedule.status });
         }
         for (const request of paymentRequests) {
-          const memberName = nameOf(request.membership.userRef);
+          const head = household(request.membership);
+          const memberName = head.label;
           names.set(request.requestId, `Payment request  -  #${request.membership.memberNumber} ${memberName}`);
-          recordDetails.set(request.requestId, { "Member": memberName, "Member index": request.membership.memberNumber, "Obligation": request.obligation.reason || request.obligation.obligationType, "Amount": `${request.amount.toString()} ${request.currency}`, "Total obligation": `${request.obligation.amount.toString()} ${request.obligation.currency}`, "Payment method": request.paymentMethod, "Member-reported paid at": request.paidAt.toISOString(), "External reference": request.externalReference, "Member note": request.memberNote, "Status": request.status, "Submitted at": request.submittedAt.toISOString(), "Review note": request.reviewNote });
+          recordDetails.set(request.requestId, { "Member": memberName, ...head.details, "Member index": request.membership.memberNumber, "Obligation": request.obligation.reason || request.obligation.obligationType, "Amount": `${request.amount.toString()} ${request.currency}`, "Total obligation": `${request.obligation.amount.toString()} ${request.obligation.currency}`, "Payment method": request.paymentMethod, "Member-reported paid at": request.paidAt.toISOString(), "External reference": request.externalReference, "Member note": request.memberNote, "Status": request.status, "Submitted at": request.submittedAt.toISOString(), "Review note": request.reviewNote });
         }
         for (const payment of payments) {
           const payerName = nameOf(payment.payerUserRef);
@@ -557,10 +575,15 @@ export class EdirWorkspaceService {
           recordDetails.set(payment.paymentId, { "Member": payerName, "Amount": `${payment.amount.toString()} ${payment.currency}`, "Payment method": payment.paymentMethod, "Paid at": payment.paidAt.toISOString(), "External reference": payment.externalReference, "Status": payment.status });
         }
         for (const relationship of familyRelationships) {
-          const memberName = nameOf(relationship.edirMembershipRef.userRef);
+          const head = household(relationship.edirMembershipRef);
+          const memberName = head.label;
           const relatedName = nameOf(relationship.relatedUserRef);
           names.set(relationship.edirRelationshipId, `${relatedName}  -  ${relationship.relationshipType.toLocaleLowerCase()}`);
-          recordDetails.set(relationship.edirRelationshipId, { "Head of household": memberName, "Member index": relationship.edirMembershipRef.memberNumber, "Related person": relatedName, "Relationship": relationship.relationshipType, "Effective from": dateOnly(relationship.effectiveFrom), "Effective to": dateOnly(relationship.effectiveTo), "Status": relationship.status });
+          recordDetails.set(relationship.edirRelationshipId, { "Head of household": memberName, ...head.details, "Member index": relationship.edirMembershipRef.memberNumber, "Related person": relatedName, "Relationship": relationship.relationshipType, "Effective from": dateOnly(relationship.effectiveFrom), "Effective to": dateOnly(relationship.effectiveTo), "Status": relationship.status });
+        }
+        for (const succession of successions) {
+          names.set(succession.successionId, `#${succession.membershipRef.memberNumber} ${succession.previousHeadName} (former) / ${succession.successorName} (current)`);
+          recordDetails.set(succession.successionId, { "Former household head": succession.previousHeadName, "Current household head": succession.successorName, "Member index": succession.membershipRef.memberNumber, "Effective from": dateOnly(succession.effectiveAt) });
         }
         for (const request of familyRequests) {
           names.set(request.requestId, `Family request  -  ${request.relatedPersonName}`);

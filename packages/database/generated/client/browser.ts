@@ -18,6 +18,26 @@ export { Prisma }
 export * as $Enums from './enums.ts'
 export * from './enums.ts';
 /**
+ * Model SystemMaintenance
+ * 
+ */
+export type SystemMaintenance = Prisma.SystemMaintenanceModel
+/**
+ * Model PlatformBackupHistory
+ * 
+ */
+export type PlatformBackupHistory = Prisma.PlatformBackupHistoryModel
+/**
+ * Model PlatformRestoreHistory
+ * 
+ */
+export type PlatformRestoreHistory = Prisma.PlatformRestoreHistoryModel
+/**
+ * Model PlatformBackupSettings
+ * 
+ */
+export type PlatformBackupSettings = Prisma.PlatformBackupSettingsModel
+/**
  * Model PlatformTenant
  * 
  */

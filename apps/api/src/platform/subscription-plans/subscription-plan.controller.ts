@@ -6,7 +6,7 @@ import { PlatformValidation } from "@biquedir/validation";
 import { EDIR_SUBSCRIPTION_FEATURE_CATALOG } from "@biquedir/validation/platform";
 import type { IncomingHttpHeaders, ServerResponse } from "node:http";
 import { requirePlatformAdmin } from "../platform-admin.js";
-import { assignSubscriptionPlan, createEqubRoundInstallments } from "./subscription-assignment.js";
+import { assignSubscriptionPlan, createEqubRoundInstallments, renewEdirSubscription } from "./subscription-assignment.js";
 import { assertEdirSubscriptionCurrent, edirSmsPeriodKey } from "./entitlements.js";
 import { subscriptionPeriodEnd } from "./subscription-period.js";
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds } from "../notifications/in-app.js";
@@ -184,7 +184,17 @@ export class PlatformSubscriptionPlanController {
       const requestedName = typeof requestedSnapshot.name === "string" ? requestedSnapshot.name : current.planId;
       let planName = typeof requestedSnapshot.tierName === "string" ? requestedSnapshot.tierName : requestedName;
       let expiresAt: string | null = null;
-      if (decision === "APPROVE" && current.requestType === "CAPACITY_ADDON") {
+      const renewal = current.requestType === "RENEWAL";
+      if (decision === "APPROVE" && renewal) {
+        if (current.productCode !== "EDIR") throw new ConflictException("Plan renewal applies only to EDIR.");
+        workspaceId = current.edirWorkspaceId!;
+        const activeSubscription = await tx.platformSubscription.findFirst({ where: { tenantId: current.tenantId, edirWorkspaceId: workspaceId, productCode: "EDIR", status: "ACTIVE" }, orderBy: { startedAt: "desc" }, select: { planId: true } });
+        if (!activeSubscription || activeSubscription.planId !== current.planId) throw new ConflictException("The subscription changed while this renewal request was waiting. Reject it and ask the EDIR to submit a new request.");
+        const renewed = await renewEdirSubscription(tx, actorUserId, current.tenantId, workspaceId, reviewedAt);
+        assignedSubscriptionId = renewed.assignment.subscriptionId;
+        planName = renewed.plan.tierName ?? renewed.plan.name;
+        expiresAt = subscriptionPeriodEnd(renewed.assignment.startedAt, renewed.assignment.billingInterval)?.toISOString() ?? null;
+      } else if (decision === "APPROVE" && current.requestType === "CAPACITY_ADDON") {
         if (current.productCode === "EDIR") {
           workspaceId = current.edirWorkspaceId!;
           await assertEdirSubscriptionCurrent(tx, current.tenantId, workspaceId, reviewedAt);
@@ -260,7 +270,7 @@ export class PlatformSubscriptionPlanController {
       await tx.auditAuditEvent.create({ data: {
         tenantId: current.tenantId, actorUserId, effectiveActorUserId: actorUserId, domain: current.productCode,
         resourceType: "SUBSCRIPTION_PLAN_REQUEST", resourceId: requestId,
-        action: `${current.productCode}_${current.requestType === "CAPACITY_ADDON" ? "SUBSCRIPTION_CAPACITY_ADDON" : "SUBSCRIPTION_PLAN"}_REQUEST_${decision === "APPROVE" ? "APPROVED" : "REJECTED"}`,
+        action: `${current.productCode}_${current.requestType === "CAPACITY_ADDON" ? "SUBSCRIPTION_CAPACITY_ADDON" : renewal ? "SUBSCRIPTION_RENEWAL" : "SUBSCRIPTION_PLAN"}_REQUEST_${decision === "APPROVE" ? "APPROVED" : "REJECTED"}`,
         correlationId: randomUUID(),
         contextJson: { before: { status: "PENDING" }, after: { requestType: current.requestType, status: decision === "APPROVE" ? "APPROVED" : "REJECTED", planName, amountEtb: current.amountEtb.toFixed(2), billingMode: current.billingMode, paymentMethod: current.paymentMethod, paymentDate: current.paymentDate.toISOString(), paymentReference: current.paymentReference, memberCapacityAdded: current.memberCapacityAdded, participantCapacityAdded: current.participantCapacityAdded, smsCapacityAdded: current.smsCapacityAdded, reviewNote: reviewNote || null, assignedSubscriptionId } },
       } });
@@ -274,7 +284,7 @@ export class PlatformSubscriptionPlanController {
             ? current.productCode === "EDIR" ? "EDIR_CAPACITY_ADDON_APPROVED" : "EQUB_CAPACITY_ADDON_APPROVED"
             : current.productCode === "EDIR" ? "EDIR_PLAN_UPDATED" : "EQUB_SUBSCRIPTION_PLAN_UPDATED",
           userIds: recipients,
-          payload: { planName, expiresAt, renewed: false, cycleId: current.equbCycleId, cycleName: current.productCode === "EQUB" ? workspaceName.split(" · ").slice(1).join(" · ") : undefined, memberCapacityAdded: current.memberCapacityAdded, participantCapacityAdded: current.participantCapacityAdded, smsCapacityAdded: current.smsCapacityAdded },
+          payload: { planName, expiresAt, renewed: renewal, cycleId: current.equbCycleId, cycleName: current.productCode === "EQUB" ? workspaceName.split(" · ").slice(1).join(" · ") : undefined, memberCapacityAdded: current.memberCapacityAdded, participantCapacityAdded: current.participantCapacityAdded, smsCapacityAdded: current.smsCapacityAdded },
         });
       } else {
         await createInAppNotifications(tx, {

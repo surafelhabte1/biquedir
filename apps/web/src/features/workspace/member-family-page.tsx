@@ -39,6 +39,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
       name: membership.currentHeadName || data.personName || data.memberName,
       relationshipType: "HEAD_OF_HOUSEHOLD",
       effectiveFrom: membership.currentHeadEffectiveFrom || membership.registeredAt,
+      phone: membership.householdPhone ?? null,
       status: membership.headLifeStatus,
       workspaceName: membership.workspaceName,
       memberNumber: membership.memberNumber,
@@ -50,6 +51,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
       relationshipType: "FORMER_HEAD_OF_HOUSEHOLD",
       effectiveFrom: membership.registeredAt,
       effectiveTo: formerHead.effectiveTo,
+      phone: formerHead.phone ?? null,
       status: "DECEASED",
       lifeStatus: "DECEASED" as const,
       workspaceName: membership.workspaceName,
@@ -68,6 +70,7 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
       name: request.relatedPersonName,
       relationshipType: request.relationshipType,
       effectiveFrom: request.effectiveFrom,
+      phone: null as string | null,
       status: request.status,
       workspaceName: membership.workspaceName,
       memberNumber: membership.memberNumber,
@@ -164,11 +167,12 @@ export function MemberFamilyPage({ tenantId, initialData }: { tenantId: string; 
           />
         </div>
       {visibleFamilyRows.length ? <DataTable caption={t("Family members and pending requests")}>
-        <thead><tr><th>EDIR</th><th>{t("Family member")}</th><th>{t("Relationship")}</th><th>{t("Effective from")}</th><th>{t("Status")}</th></tr></thead>
+        <thead><tr><th>EDIR</th><th>{t("Family member")}</th><th>{t("Relationship")}</th><th>{t("Phone number")}</th><th>{t("Effective from")}</th><th>{t("Status")}</th></tr></thead>
         <tbody>{visibleFamilyRows.map((row) => <tr key={row.relationshipId}>
           <td>{row.workspaceName}<small className="member-family-index">Index {row.memberNumber}</small></td>
           <td>{row.name}</td>
           <td>{relationshipLabel(row.relationshipType, row.customSupportTypes)}</td>
+          <td>{row.phone || "-"}</td>
           <td>{formatDate(row.effectiveFrom, t.locale)}</td>
           <td><StatusBadge status={row.status} /></td>
         </tr>)}</tbody>

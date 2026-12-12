@@ -15,6 +15,7 @@ import { assertEdirFeature, assertEdirSubscriptionCurrent } from "../subscriptio
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds, personName } from "../notifications/in-app.js";
 import { assertEqubCycleWritable } from "../../equb/workspace/cycle-access.js";
 import { addisCalendarDate, addisDayStart } from "../../bootstrap/time.js";
+import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 
 const edirContributions = new EdirContributionService();
 
@@ -581,27 +582,6 @@ export class MemberPortalService {
       );
       if (!["READY", "ACTIVE"].includes(participation.equbCycleRef.lifecycleStatus))
         throw new ConflictException("This cycle is not accepting savings right now.");
-      const workspace = await tx.equbWorkspace.findFirst({
-        where: {
-          tenantId,
-          equbWorkspaceId: participation.equbCycleRef.equbWorkspaceId,
-        },
-        select: { profileJson: true },
-      });
-      if (!workspace) throw new NotFoundException();
-      const profile = EqubValidation.ProfileSchema.safeParse(workspace.profileJson);
-      if (!profile.success) {
-        throw new ConflictException("The EQUB bank account settings are unavailable.");
-      }
-      const activeBankAccounts = profile.data.bankAccounts?.filter(
-        (account) => account.isActive,
-      ) ?? [];
-      const selectedBankAccount = value.bankAccountId
-        ? activeBankAccounts.find((account) => account.id === value.bankAccountId)
-        : undefined;
-      if (value.bankAccountId && !selectedBankAccount) {
-        throw new BadRequestException("Select an active bank account.");
-      }
       const participationIds = participations.map((row) => row.cycleParticipationId);
 
       const obligationIds = submittedAllocations.map((entry) => entry.obligationId);
@@ -790,9 +770,6 @@ export class MemberPortalService {
           paymentMethod: value.paymentMethod,
           paidAt: new Date(`${value.paidAt}T00:00:00.000Z`),
           externalReference: value.externalReference ?? null,
-          bankAccountId: selectedBankAccount?.id ?? null,
-          bankAccountName: selectedBankAccount?.bankName ?? null,
-          bankAccountNumber: selectedBankAccount?.accountNumber ?? null,
           evidenceFileId: value.evidenceFileId ?? null,
           memberNote: value.memberNote ?? null,
           allocationsJson: [...allocations, ...futureRows] as unknown as Prisma.InputJsonValue,
@@ -867,6 +844,7 @@ export class MemberPortalService {
           createdAt: true,
           currentStatus: true,
           headLifeStatus: true,
+          userRef: { select: { phone: true } },
           currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } },
           edirWorkspaceRef: { select: { name: true, profileJson: true } },
           edirrelationshipByEdirMembershipId: {
@@ -879,7 +857,7 @@ export class MemberPortalService {
               effectiveTo: true,
               status: true,
               lifeStatus: true,
-              relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } },
+              relatedUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true, phone: true } },
             },
           },
         },
@@ -888,7 +866,7 @@ export class MemberPortalService {
       const successionHistory = membershipIds.length ? await tx.edirHouseholdHeadSuccession.findMany({
         where: { tenantId, edirMembershipId: { in: membershipIds } },
         orderBy: [{ effectiveAt: "asc" }, { successionId: "asc" }],
-        select: { successionId: true, edirMembershipId: true, previousHeadName: true, successorUserId: true, effectiveAt: true },
+        select: { successionId: true, edirMembershipId: true, previousHeadName: true, previousPhone: true, successorUserId: true, effectiveAt: true },
       }) : [];
       const successionsByMembership = new Map<string, typeof successionHistory>();
       for (const succession of successionHistory) successionsByMembership.set(succession.edirMembershipId, [...(successionsByMembership.get(succession.edirMembershipId) ?? []), succession]);
@@ -914,11 +892,13 @@ export class MemberPortalService {
           currentHeadName: membership.currentHeadUserRef
             ? [membership.currentHeadUserRef.givenName, membership.currentHeadUserRef.fatherName, membership.currentHeadUserRef.grandfatherName].filter(Boolean).join(" ")
             : personName,
+          householdPhone: membership.userRef.phone ?? null,
           currentHeadEffectiveFrom: (successionsByMembership.get(membership.edirMembershipId)?.at(-1)?.effectiveAt ?? membership.createdAt).toISOString().slice(0, 10),
           formerHouseholdHeads: (successionsByMembership.get(membership.edirMembershipId) ?? []).map((succession) => ({
             successionId: succession.successionId,
             name: succession.previousHeadName,
             effectiveTo: succession.effectiveAt.toISOString().slice(0, 10),
+            phone: succession.previousPhone ?? null,
           })),
           customSupportTypes: currentEdirFinancialAmountSettings(membership.edirWorkspaceRef.profileJson).customSupportAmounts.map(({ id, name }) => ({ id, name })),
           familyMembers: membership.edirrelationshipByEdirMembershipId.map((relationship) => ({
@@ -929,6 +909,7 @@ export class MemberPortalService {
             effectiveTo: relationship.effectiveTo?.toISOString().slice(0, 10) ?? null,
             status: relationship.status,
             lifeStatus: relationship.lifeStatus as "ALIVE" | "DECEASED",
+            phone: relationship.relatedUserRef.phone ?? null,
           })),
           requests: (requestsByMembership.get(membership.edirMembershipId) ?? []).map((request) => ({
             requestId: request.requestId,
@@ -1216,7 +1197,9 @@ export class MemberPortalService {
       const performedByRole = await edirActorRoleLabel(tx, tenantId, context.userId!, obligation.edirWorkspaceId);
       await tx.auditAuditEvent.create({ data: {
         tenantId, actorUserId: context.userId, effectiveActorUserId: context.userId, domain: "EDIR",
-        resourceType: "EDIR_PAYMENT_REQUEST", resourceId: request.requestId, action: "EDIR_PAYMENT_REQUEST_SUBMITTED", contextJson: performedByRole ? { performedByRole } : {},
+        resourceType: "EDIR_PAYMENT_REQUEST", resourceId: request.requestId, action: "EDIR_PAYMENT_REQUEST_SUBMITTED",
+        // workspaceId lets the EDIR audit log list this member action.
+        contextJson: enrichAuditContext({ workspaceId: obligation.edirWorkspaceId, source: "MEMBER_PORTAL", amount: amount.toString(), currency: "ETB", paymentMethod: parsed.data.paymentMethod, ...(performedByRole ? { performedByRole } : {}) }),
       } });
       const payer = await tx.edirMembership.findFirst({
         where: { tenantId, edirMembershipId: obligation.edirMembershipId },
@@ -1273,6 +1256,18 @@ export class MemberPortalService {
             effectiveFrom: request.effectiveFrom,
           })),
         });
+        const performedByRole = await edirActorRoleLabel(tx, tenantId, context.userId!, membership.edirWorkspaceId);
+        await tx.auditAuditEvent.create({ data: {
+          tenantId, actorUserId: context.userId, effectiveActorUserId: context.userId, domain: "EDIR",
+          resourceType: "EDIR_MEMBERSHIP", resourceId: membership.edirMembershipId, action: "EDIR_FAMILY_REQUEST_SUBMITTED",
+          correlationId: randomUUID(),
+          contextJson: enrichAuditContext({
+            workspaceId: membership.edirWorkspaceId, source: "MEMBER_PORTAL",
+            memberNumber: membership.memberNumber,
+            familyMembers: requests.map((request) => `${request.relatedPersonName} (${request.relationshipType})`).join(", "),
+            ...(performedByRole ? { performedByRole } : {}),
+          }),
+        } });
         await createInAppNotifications(tx, {
           tenantId, workspaceId: membership.edirWorkspaceId, eventType: "EDIR_FAMILY_REQUEST_SUBMITTED",
           userIds: await edirOfficerUserIds(tx, tenantId, membership.edirWorkspaceId, context.userId),
@@ -1420,9 +1415,9 @@ export class MemberPortalService {
       const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: member.edirWorkspaceId, subjectMembershipId: member.edirMembershipId, subjectUserId, subjectNameSnapshot: name(subjectAccount), householdNameSnapshot: name(householdAccount), dateOfDeath, description: typeof body.description === "string" ? body.description.trim() || null : null, reportedByUserId: context.userId, status: "REPORTED" } });
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: member.edirWorkspaceId, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });
       const performedByRole = await edirActorRoleLabel(tx, tenantId, context.userId!, member.edirWorkspaceId);
-      const actorRoleDetails = performedByRole ? { performedByRole } : {};
-      await tx.auditAuditEvent.create({ data: { tenantId, actorUserId: context.userId, effectiveActorUserId: context.userId, domain: "EDIR", resourceType: "EDIR_DEATH_EVENT", resourceId: event.deathEventId, action: "EDIR_DEATH_EVENT_REPORTED", contextJson: { source: "MEMBER_PORTAL", ...actorRoleDetails } } });
-      await tx.auditAuditEvent.create({ data: { tenantId, actorUserId: context.userId, effectiveActorUserId: context.userId, domain: "EDIR", resourceType: "EDIR_BENEFIT_CASE", resourceId: benefitCase.benefitCaseId, action: "EDIR_BENEFIT_CASE_OPENED", contextJson: { source: "MEMBER_PORTAL", ...actorRoleDetails } } });
+      const actorRoleDetails = { workspaceId: member.edirWorkspaceId, ...(performedByRole ? { performedByRole } : {}) };
+      await tx.auditAuditEvent.create({ data: { tenantId, actorUserId: context.userId, effectiveActorUserId: context.userId, domain: "EDIR", resourceType: "EDIR_DEATH_EVENT", resourceId: event.deathEventId, action: "EDIR_DEATH_EVENT_REPORTED", contextJson: enrichAuditContext({ source: "MEMBER_PORTAL", ...actorRoleDetails }) } });
+      await tx.auditAuditEvent.create({ data: { tenantId, actorUserId: context.userId, effectiveActorUserId: context.userId, domain: "EDIR", resourceType: "EDIR_BENEFIT_CASE", resourceId: benefitCase.benefitCaseId, action: "EDIR_BENEFIT_CASE_OPENED", contextJson: enrichAuditContext({ source: "MEMBER_PORTAL", ...actorRoleDetails }) } });
       await createInAppNotifications(tx, {
         tenantId, workspaceId: member.edirWorkspaceId, eventType: "EDIR_DEATH_REPORTED_BY_MEMBER",
         userIds: await edirOfficerUserIds(tx, tenantId, member.edirWorkspaceId, context.userId),

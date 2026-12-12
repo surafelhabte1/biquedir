@@ -31,8 +31,8 @@ export * from "./enums.ts"
  * const prisma = new PrismaClient({
  *   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL })
  * })
- * // Fetch zero or more PlatformTenants
- * const platformTenants = await prisma.platformTenant.findMany()
+ * // Fetch zero or more SystemMaintenances
+ * const systemMaintenances = await prisma.systemMaintenance.findMany()
  * ```
  * 
  * Read more in our [docs](https://pris.ly/d/client).
@@ -41,6 +41,26 @@ export const PrismaClient = $Class.getPrismaClientClass()
 export type PrismaClient<LogOpts extends Prisma.LogLevel = never, OmitOpts extends Prisma.PrismaClientOptions["omit"] = Prisma.PrismaClientOptions["omit"], ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = $Class.PrismaClient<LogOpts, OmitOpts, ExtArgs>
 export { Prisma }
 
+/**
+ * Model SystemMaintenance
+ * 
+ */
+export type SystemMaintenance = Prisma.SystemMaintenanceModel
+/**
+ * Model PlatformBackupHistory
+ * 
+ */
+export type PlatformBackupHistory = Prisma.PlatformBackupHistoryModel
+/**
+ * Model PlatformRestoreHistory
+ * 
+ */
+export type PlatformRestoreHistory = Prisma.PlatformRestoreHistoryModel
+/**
+ * Model PlatformBackupSettings
+ * 
+ */
+export type PlatformBackupSettings = Prisma.PlatformBackupSettingsModel
 /**
  * Model PlatformTenant
  * 

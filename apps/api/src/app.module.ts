@@ -33,7 +33,14 @@ import { PushDispatchScheduler } from "./comms/push-dispatch.scheduler.js";
 import { SubscriptionLapseScheduler } from "./platform/subscription-plans/subscription-lapse.scheduler.js";
 import { AdminAuditController } from "./platform/audit/admin-audit.controller.js";
 import { BylawController } from "./platform/bylaws/bylaw.controller.js";
+import { PlatformBackupsController } from "./platform/backups/platform-backups.controller.js";
+import { PlatformBackupScheduler } from "./platform/backups/platform-backup.scheduler.js";
 import { RequestContextMiddleware } from "./bootstrap/request-context.js";
+import {
+  MaintenanceController,
+  PublicMaintenanceController,
+} from "./platform/maintenance/maintenance.controller.js";
+import { MaintenanceScheduler } from "./platform/maintenance/maintenance-scheduler.service.js";
 
 @Module({
   controllers: [
@@ -60,6 +67,9 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     MemberPortalController,
     AdminAuditController,
     BylawController,
+    PlatformBackupsController,
+    MaintenanceController,
+    PublicMaintenanceController,
   ],
   providers: [
     EdirContributionScheduler,
@@ -67,6 +77,8 @@ import { RequestContextMiddleware } from "./bootstrap/request-context.js";
     SmsDispatchScheduler,
     PushDispatchScheduler,
     SubscriptionLapseScheduler,
+    MaintenanceScheduler,
+    PlatformBackupScheduler,
   ],
 })
 export class AppModule implements NestModule {
@@ -75,6 +87,8 @@ export class AppModule implements NestModule {
     consumer
       .apply(PersonJsonMiddleware)
       .forRoutes(PersonController, EdirController, TenantSettingsController);
-    consumer.apply(EqubJsonMiddleware).forRoutes(EqubWorkspaceController, EqubSavingsController);
+    consumer
+      .apply(EqubJsonMiddleware)
+      .forRoutes(EqubWorkspaceController, EqubSavingsController);
   }
 }
