@@ -34,6 +34,9 @@ export type CommsInAppNotificationMinAggregateOutputType = {
   eventType: string | null
   createdAt: Date | null
   readAt: Date | null
+  pushStatus: string | null
+  pushAttemptedAt: Date | null
+  pushError: string | null
 }
 
 export type CommsInAppNotificationMaxAggregateOutputType = {
@@ -46,6 +49,9 @@ export type CommsInAppNotificationMaxAggregateOutputType = {
   eventType: string | null
   createdAt: Date | null
   readAt: Date | null
+  pushStatus: string | null
+  pushAttemptedAt: Date | null
+  pushError: string | null
 }
 
 export type CommsInAppNotificationCountAggregateOutputType = {
@@ -59,6 +65,9 @@ export type CommsInAppNotificationCountAggregateOutputType = {
   payload: number
   createdAt: number
   readAt: number
+  pushStatus: number
+  pushAttemptedAt: number
+  pushError: number
   _all: number
 }
 
@@ -73,6 +82,9 @@ export type CommsInAppNotificationMinAggregateInputType = {
   eventType?: true
   createdAt?: true
   readAt?: true
+  pushStatus?: true
+  pushAttemptedAt?: true
+  pushError?: true
 }
 
 export type CommsInAppNotificationMaxAggregateInputType = {
@@ -85,6 +97,9 @@ export type CommsInAppNotificationMaxAggregateInputType = {
   eventType?: true
   createdAt?: true
   readAt?: true
+  pushStatus?: true
+  pushAttemptedAt?: true
+  pushError?: true
 }
 
 export type CommsInAppNotificationCountAggregateInputType = {
@@ -98,6 +113,9 @@ export type CommsInAppNotificationCountAggregateInputType = {
   payload?: true
   createdAt?: true
   readAt?: true
+  pushStatus?: true
+  pushAttemptedAt?: true
+  pushError?: true
   _all?: true
 }
 
@@ -184,6 +202,9 @@ export type CommsInAppNotificationGroupByOutputType = {
   payload: runtime.JsonValue
   createdAt: Date
   readAt: Date | null
+  pushStatus: string
+  pushAttemptedAt: Date | null
+  pushError: string | null
   _count: CommsInAppNotificationCountAggregateOutputType | null
   _min: CommsInAppNotificationMinAggregateOutputType | null
   _max: CommsInAppNotificationMaxAggregateOutputType | null
@@ -218,6 +239,9 @@ export type CommsInAppNotificationWhereInput = {
   payload?: Prisma.JsonFilter<"CommsInAppNotification">
   createdAt?: Prisma.DateTimeFilter<"CommsInAppNotification"> | Date | string
   readAt?: Prisma.DateTimeNullableFilter<"CommsInAppNotification"> | Date | string | null
+  pushStatus?: Prisma.StringFilter<"CommsInAppNotification"> | string
+  pushAttemptedAt?: Prisma.DateTimeNullableFilter<"CommsInAppNotification"> | Date | string | null
+  pushError?: Prisma.StringNullableFilter<"CommsInAppNotification"> | string | null
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantScalarRelationFilter, Prisma.PlatformTenantWhereInput>
   userRef?: Prisma.XOR<Prisma.PlatformUserAccountScalarRelationFilter, Prisma.PlatformUserAccountWhereInput>
   communicationEventRef?: Prisma.XOR<Prisma.CommsCommunicationEventNullableScalarRelationFilter, Prisma.CommsCommunicationEventWhereInput> | null
@@ -234,6 +258,9 @@ export type CommsInAppNotificationOrderByWithRelationInput = {
   payload?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pushError?: Prisma.SortOrderInput | Prisma.SortOrder
   tenantRef?: Prisma.PlatformTenantOrderByWithRelationInput
   userRef?: Prisma.PlatformUserAccountOrderByWithRelationInput
   communicationEventRef?: Prisma.CommsCommunicationEventOrderByWithRelationInput
@@ -253,6 +280,9 @@ export type CommsInAppNotificationWhereUniqueInput = Prisma.AtLeast<{
   payload?: Prisma.JsonFilter<"CommsInAppNotification">
   createdAt?: Prisma.DateTimeFilter<"CommsInAppNotification"> | Date | string
   readAt?: Prisma.DateTimeNullableFilter<"CommsInAppNotification"> | Date | string | null
+  pushStatus?: Prisma.StringFilter<"CommsInAppNotification"> | string
+  pushAttemptedAt?: Prisma.DateTimeNullableFilter<"CommsInAppNotification"> | Date | string | null
+  pushError?: Prisma.StringNullableFilter<"CommsInAppNotification"> | string | null
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantScalarRelationFilter, Prisma.PlatformTenantWhereInput>
   userRef?: Prisma.XOR<Prisma.PlatformUserAccountScalarRelationFilter, Prisma.PlatformUserAccountWhereInput>
   communicationEventRef?: Prisma.XOR<Prisma.CommsCommunicationEventNullableScalarRelationFilter, Prisma.CommsCommunicationEventWhereInput> | null
@@ -269,6 +299,9 @@ export type CommsInAppNotificationOrderByWithAggregationInput = {
   payload?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pushError?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.CommsInAppNotificationCountOrderByAggregateInput
   _max?: Prisma.CommsInAppNotificationMaxOrderByAggregateInput
   _min?: Prisma.CommsInAppNotificationMinOrderByAggregateInput
@@ -288,6 +321,9 @@ export type CommsInAppNotificationScalarWhereWithAggregatesInput = {
   payload?: Prisma.JsonWithAggregatesFilter<"CommsInAppNotification">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"CommsInAppNotification"> | Date | string
   readAt?: Prisma.DateTimeNullableWithAggregatesFilter<"CommsInAppNotification"> | Date | string | null
+  pushStatus?: Prisma.StringWithAggregatesFilter<"CommsInAppNotification"> | string
+  pushAttemptedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"CommsInAppNotification"> | Date | string | null
+  pushError?: Prisma.StringNullableWithAggregatesFilter<"CommsInAppNotification"> | string | null
 }
 
 export type CommsInAppNotificationCreateInput = {
@@ -298,6 +334,9 @@ export type CommsInAppNotificationCreateInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutCommsInAppNotificationByTenantIdInput
   userRef: Prisma.PlatformUserAccountCreateNestedOneWithoutCommsInAppNotificationByUserIdInput
   communicationEventRef?: Prisma.CommsCommunicationEventCreateNestedOneWithoutCommsInAppNotificationByCommunicationEventIdInput
@@ -314,6 +353,9 @@ export type CommsInAppNotificationUncheckedCreateInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type CommsInAppNotificationUpdateInput = {
@@ -324,6 +366,9 @@ export type CommsInAppNotificationUpdateInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutCommsInAppNotificationByTenantIdNestedInput
   userRef?: Prisma.PlatformUserAccountUpdateOneRequiredWithoutCommsInAppNotificationByUserIdNestedInput
   communicationEventRef?: Prisma.CommsCommunicationEventUpdateOneWithoutCommsInAppNotificationByCommunicationEventIdNestedInput
@@ -340,6 +385,9 @@ export type CommsInAppNotificationUncheckedUpdateInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type CommsInAppNotificationCreateManyInput = {
@@ -353,6 +401,9 @@ export type CommsInAppNotificationCreateManyInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type CommsInAppNotificationUpdateManyMutationInput = {
@@ -363,6 +414,9 @@ export type CommsInAppNotificationUpdateManyMutationInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type CommsInAppNotificationUncheckedUpdateManyInput = {
@@ -376,6 +430,9 @@ export type CommsInAppNotificationUncheckedUpdateManyInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type CommsInAppNotificationListRelationFilter = {
@@ -399,6 +456,9 @@ export type CommsInAppNotificationCountOrderByAggregateInput = {
   payload?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrder
+  pushError?: Prisma.SortOrder
 }
 
 export type CommsInAppNotificationMaxOrderByAggregateInput = {
@@ -411,6 +471,9 @@ export type CommsInAppNotificationMaxOrderByAggregateInput = {
   eventType?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrder
+  pushError?: Prisma.SortOrder
 }
 
 export type CommsInAppNotificationMinOrderByAggregateInput = {
@@ -423,6 +486,9 @@ export type CommsInAppNotificationMinOrderByAggregateInput = {
   eventType?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
+  pushStatus?: Prisma.SortOrder
+  pushAttemptedAt?: Prisma.SortOrder
+  pushError?: Prisma.SortOrder
 }
 
 export type CommsInAppNotificationCreateNestedManyWithoutTenantRefInput = {
@@ -559,6 +625,9 @@ export type CommsInAppNotificationCreateWithoutTenantRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
   userRef: Prisma.PlatformUserAccountCreateNestedOneWithoutCommsInAppNotificationByUserIdInput
   communicationEventRef?: Prisma.CommsCommunicationEventCreateNestedOneWithoutCommsInAppNotificationByCommunicationEventIdInput
 }
@@ -573,6 +642,9 @@ export type CommsInAppNotificationUncheckedCreateWithoutTenantRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type CommsInAppNotificationCreateOrConnectWithoutTenantRefInput = {
@@ -615,6 +687,9 @@ export type CommsInAppNotificationScalarWhereInput = {
   payload?: Prisma.JsonFilter<"CommsInAppNotification">
   createdAt?: Prisma.DateTimeFilter<"CommsInAppNotification"> | Date | string
   readAt?: Prisma.DateTimeNullableFilter<"CommsInAppNotification"> | Date | string | null
+  pushStatus?: Prisma.StringFilter<"CommsInAppNotification"> | string
+  pushAttemptedAt?: Prisma.DateTimeNullableFilter<"CommsInAppNotification"> | Date | string | null
+  pushError?: Prisma.StringNullableFilter<"CommsInAppNotification"> | string | null
 }
 
 export type CommsInAppNotificationCreateWithoutUserRefInput = {
@@ -625,6 +700,9 @@ export type CommsInAppNotificationCreateWithoutUserRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutCommsInAppNotificationByTenantIdInput
   communicationEventRef?: Prisma.CommsCommunicationEventCreateNestedOneWithoutCommsInAppNotificationByCommunicationEventIdInput
 }
@@ -639,6 +717,9 @@ export type CommsInAppNotificationUncheckedCreateWithoutUserRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type CommsInAppNotificationCreateOrConnectWithoutUserRefInput = {
@@ -675,6 +756,9 @@ export type CommsInAppNotificationCreateWithoutCommunicationEventRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutCommsInAppNotificationByTenantIdInput
   userRef: Prisma.PlatformUserAccountCreateNestedOneWithoutCommsInAppNotificationByUserIdInput
 }
@@ -689,6 +773,9 @@ export type CommsInAppNotificationUncheckedCreateWithoutCommunicationEventRefInp
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type CommsInAppNotificationCreateOrConnectWithoutCommunicationEventRefInput = {
@@ -727,6 +814,9 @@ export type CommsInAppNotificationCreateManyTenantRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type CommsInAppNotificationUpdateWithoutTenantRefInput = {
@@ -737,6 +827,9 @@ export type CommsInAppNotificationUpdateWithoutTenantRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userRef?: Prisma.PlatformUserAccountUpdateOneRequiredWithoutCommsInAppNotificationByUserIdNestedInput
   communicationEventRef?: Prisma.CommsCommunicationEventUpdateOneWithoutCommsInAppNotificationByCommunicationEventIdNestedInput
 }
@@ -751,6 +844,9 @@ export type CommsInAppNotificationUncheckedUpdateWithoutTenantRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type CommsInAppNotificationUncheckedUpdateManyWithoutTenantRefInput = {
@@ -763,6 +859,9 @@ export type CommsInAppNotificationUncheckedUpdateManyWithoutTenantRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type CommsInAppNotificationCreateManyUserRefInput = {
@@ -775,6 +874,9 @@ export type CommsInAppNotificationCreateManyUserRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type CommsInAppNotificationUpdateWithoutUserRefInput = {
@@ -785,6 +887,9 @@ export type CommsInAppNotificationUpdateWithoutUserRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutCommsInAppNotificationByTenantIdNestedInput
   communicationEventRef?: Prisma.CommsCommunicationEventUpdateOneWithoutCommsInAppNotificationByCommunicationEventIdNestedInput
 }
@@ -799,6 +904,9 @@ export type CommsInAppNotificationUncheckedUpdateWithoutUserRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type CommsInAppNotificationUncheckedUpdateManyWithoutUserRefInput = {
@@ -811,6 +919,9 @@ export type CommsInAppNotificationUncheckedUpdateManyWithoutUserRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type CommsInAppNotificationCreateManyCommunicationEventRefInput = {
@@ -823,6 +934,9 @@ export type CommsInAppNotificationCreateManyCommunicationEventRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   readAt?: Date | string | null
+  pushStatus?: string
+  pushAttemptedAt?: Date | string | null
+  pushError?: string | null
 }
 
 export type CommsInAppNotificationUpdateWithoutCommunicationEventRefInput = {
@@ -833,6 +947,9 @@ export type CommsInAppNotificationUpdateWithoutCommunicationEventRefInput = {
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutCommsInAppNotificationByTenantIdNestedInput
   userRef?: Prisma.PlatformUserAccountUpdateOneRequiredWithoutCommsInAppNotificationByUserIdNestedInput
 }
@@ -847,6 +964,9 @@ export type CommsInAppNotificationUncheckedUpdateWithoutCommunicationEventRefInp
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type CommsInAppNotificationUncheckedUpdateManyWithoutCommunicationEventRefInput = {
@@ -859,6 +979,9 @@ export type CommsInAppNotificationUncheckedUpdateManyWithoutCommunicationEventRe
   payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  pushAttemptedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pushError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -874,6 +997,9 @@ export type CommsInAppNotificationSelect<ExtArgs extends runtime.Types.Extension
   payload?: boolean
   createdAt?: boolean
   readAt?: boolean
+  pushStatus?: boolean
+  pushAttemptedAt?: boolean
+  pushError?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   userRef?: boolean | Prisma.PlatformUserAccountDefaultArgs<ExtArgs>
   communicationEventRef?: boolean | Prisma.CommsInAppNotification$communicationEventRefArgs<ExtArgs>
@@ -890,6 +1016,9 @@ export type CommsInAppNotificationSelectCreateManyAndReturn<ExtArgs extends runt
   payload?: boolean
   createdAt?: boolean
   readAt?: boolean
+  pushStatus?: boolean
+  pushAttemptedAt?: boolean
+  pushError?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   userRef?: boolean | Prisma.PlatformUserAccountDefaultArgs<ExtArgs>
   communicationEventRef?: boolean | Prisma.CommsInAppNotification$communicationEventRefArgs<ExtArgs>
@@ -906,6 +1035,9 @@ export type CommsInAppNotificationSelectUpdateManyAndReturn<ExtArgs extends runt
   payload?: boolean
   createdAt?: boolean
   readAt?: boolean
+  pushStatus?: boolean
+  pushAttemptedAt?: boolean
+  pushError?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   userRef?: boolean | Prisma.PlatformUserAccountDefaultArgs<ExtArgs>
   communicationEventRef?: boolean | Prisma.CommsInAppNotification$communicationEventRefArgs<ExtArgs>
@@ -922,9 +1054,12 @@ export type CommsInAppNotificationSelectScalar = {
   payload?: boolean
   createdAt?: boolean
   readAt?: boolean
+  pushStatus?: boolean
+  pushAttemptedAt?: boolean
+  pushError?: boolean
 }
 
-export type CommsInAppNotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"notificationId" | "tenantId" | "userId" | "communicationEventId" | "sourceDomain" | "workspaceId" | "eventType" | "payload" | "createdAt" | "readAt", ExtArgs["result"]["commsInAppNotification"]>
+export type CommsInAppNotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"notificationId" | "tenantId" | "userId" | "communicationEventId" | "sourceDomain" | "workspaceId" | "eventType" | "payload" | "createdAt" | "readAt" | "pushStatus" | "pushAttemptedAt" | "pushError", ExtArgs["result"]["commsInAppNotification"]>
 export type CommsInAppNotificationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   userRef?: boolean | Prisma.PlatformUserAccountDefaultArgs<ExtArgs>
@@ -959,6 +1094,9 @@ export type $CommsInAppNotificationPayload<ExtArgs extends runtime.Types.Extensi
     payload: runtime.JsonValue
     createdAt: Date
     readAt: Date | null
+    pushStatus: string
+    pushAttemptedAt: Date | null
+    pushError: string | null
   }, ExtArgs["result"]["commsInAppNotification"]>
   composites: {}
 }
@@ -1395,6 +1533,9 @@ export interface CommsInAppNotificationFieldRefs {
   readonly payload: Prisma.FieldRef<"CommsInAppNotification", 'Json'>
   readonly createdAt: Prisma.FieldRef<"CommsInAppNotification", 'DateTime'>
   readonly readAt: Prisma.FieldRef<"CommsInAppNotification", 'DateTime'>
+  readonly pushStatus: Prisma.FieldRef<"CommsInAppNotification", 'String'>
+  readonly pushAttemptedAt: Prisma.FieldRef<"CommsInAppNotification", 'DateTime'>
+  readonly pushError: Prisma.FieldRef<"CommsInAppNotification", 'String'>
 }
     
 

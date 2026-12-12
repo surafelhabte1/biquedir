@@ -492,6 +492,7 @@ export const ModelName = {
   CommsDeliveryAttempt: 'CommsDeliveryAttempt',
   CommsAcknowledgement: 'CommsAcknowledgement',
   PlatformAdminNotification: 'PlatformAdminNotification',
+  PlatformMobilePushToken: 'PlatformMobilePushToken',
   CommsInAppNotification: 'CommsInAppNotification',
   CommsNotificationPreference: 'CommsNotificationPreference',
   RecordsImportBatch: 'RecordsImportBatch',
@@ -534,7 +535,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "systemMaintenance" | "platformBackupHistory" | "platformRestoreHistory" | "platformBackupSettings" | "platformTenant" | "platformRegistrationRequest" | "platformTenantSettings" | "platformUserAccount" | "platformTenantAccess" | "platformRole" | "platformPermission" | "platformRolePermission" | "platformRoleAssignment" | "platformDevice" | "platformSupportCase" | "platformSupportAccessGrant" | "financeObligationIdentity" | "financeCollectionReference" | "platformBylawDocument" | "platformBylawVersion" | "platformBylawArticle" | "edirWorkspace" | "edirFinancialEntry" | "edirCustomSetting" | "edirCustomSettingVersion" | "edirBylawVersion" | "edirBylawHistory" | "edirRuleVersion" | "edirMembership" | "edirHouseholdHeadSuccession" | "edirMembershipHistory" | "edirRelationship" | "edirRelationshipHistory" | "edirFamilyRelationshipRequest" | "edirContributionObligation" | "edirContributionPaymentRequest" | "edirContributionSchedule" | "edirContributionAdvancePayment" | "edirContributionReminder" | "edirPenalty" | "edirExemption" | "edirMeeting" | "edirAttendance" | "edirGovernanceDecision" | "edirCommittee" | "edirOfficeHolderAssignment" | "edirDeathEvent" | "edirEventAssistanceAssignment" | "edirTirumbaEvent" | "edirBenefitRule" | "edirBenefitCase" | "edirBenefitApproval" | "edirBenefitFulfillment" | "edirHistoricalRegisterEntry" | "equbWorkspace" | "equbCycleRequest" | "equbTemplate" | "equbCycle" | "equbCycleRuleSnapshot" | "equbCycleParticipation" | "equbParticipationExitSettlement" | "equbPayout" | "equbPayoutApproval" | "equbPayoutDisbursement" | "equbRoundBuyRequest" | "equbTurnTransfer" | "equbPayoutSignature" | "equbDrawParticipant" | "equbSavingPenalty" | "equbAdditionalContribution" | "equbSavingPaymentRequest" | "equbPositionShareHolder" | "equbParticipationHistory" | "equbContributionScheduleItem" | "equbAdvanceRoundPayment" | "equbSelectionResult" | "equbTurnAssignment" | "equbPayoutAuthorization" | "equbPayoutFulfillment" | "equbCycleReconciliation" | "equbCycleExpense" | "equbCycleIncome" | "financePayment" | "financePaymentAllocation" | "financePaymentEvidence" | "financeReceipt" | "financeCollectionReconciliation" | "financeFinancialAdjustment" | "recordsFileObject" | "recordsFileAssociation" | "commsCommunicationEvent" | "commsRecipientSnapshot" | "commsDeliveryAttempt" | "commsAcknowledgement" | "platformAdminNotification" | "commsInAppNotification" | "commsNotificationPreference" | "recordsImportBatch" | "recordsSourceRecord" | "recordsImportedFact" | "recordsVerificationRecord" | "recordsImportCorrection" | "recordsDuplicateCandidate" | "syncDeviceDataScope" | "syncSyncOperation" | "syncIdempotencyRecord" | "syncSyncConflict" | "syncConflictResolution" | "syncSyncCursor" | "auditAuditEvent" | "auditTrustEvent" | "platformNotificationTemplate" | "platformSubscriptionPlan" | "platformSubscriptionPricingSettings" | "platformSubscriptionPlanRequest" | "platformSubscription" | "platformSubscriptionInstallment" | "auditAuditAccessRecord" | "authUser" | "authSession" | "authAccount" | "authVerification"
+    modelProps: "systemMaintenance" | "platformBackupHistory" | "platformRestoreHistory" | "platformBackupSettings" | "platformTenant" | "platformRegistrationRequest" | "platformTenantSettings" | "platformUserAccount" | "platformTenantAccess" | "platformRole" | "platformPermission" | "platformRolePermission" | "platformRoleAssignment" | "platformDevice" | "platformSupportCase" | "platformSupportAccessGrant" | "financeObligationIdentity" | "financeCollectionReference" | "platformBylawDocument" | "platformBylawVersion" | "platformBylawArticle" | "edirWorkspace" | "edirFinancialEntry" | "edirCustomSetting" | "edirCustomSettingVersion" | "edirBylawVersion" | "edirBylawHistory" | "edirRuleVersion" | "edirMembership" | "edirHouseholdHeadSuccession" | "edirMembershipHistory" | "edirRelationship" | "edirRelationshipHistory" | "edirFamilyRelationshipRequest" | "edirContributionObligation" | "edirContributionPaymentRequest" | "edirContributionSchedule" | "edirContributionAdvancePayment" | "edirContributionReminder" | "edirPenalty" | "edirExemption" | "edirMeeting" | "edirAttendance" | "edirGovernanceDecision" | "edirCommittee" | "edirOfficeHolderAssignment" | "edirDeathEvent" | "edirEventAssistanceAssignment" | "edirTirumbaEvent" | "edirBenefitRule" | "edirBenefitCase" | "edirBenefitApproval" | "edirBenefitFulfillment" | "edirHistoricalRegisterEntry" | "equbWorkspace" | "equbCycleRequest" | "equbTemplate" | "equbCycle" | "equbCycleRuleSnapshot" | "equbCycleParticipation" | "equbParticipationExitSettlement" | "equbPayout" | "equbPayoutApproval" | "equbPayoutDisbursement" | "equbRoundBuyRequest" | "equbTurnTransfer" | "equbPayoutSignature" | "equbDrawParticipant" | "equbSavingPenalty" | "equbAdditionalContribution" | "equbSavingPaymentRequest" | "equbPositionShareHolder" | "equbParticipationHistory" | "equbContributionScheduleItem" | "equbAdvanceRoundPayment" | "equbSelectionResult" | "equbTurnAssignment" | "equbPayoutAuthorization" | "equbPayoutFulfillment" | "equbCycleReconciliation" | "equbCycleExpense" | "equbCycleIncome" | "financePayment" | "financePaymentAllocation" | "financePaymentEvidence" | "financeReceipt" | "financeCollectionReconciliation" | "financeFinancialAdjustment" | "recordsFileObject" | "recordsFileAssociation" | "commsCommunicationEvent" | "commsRecipientSnapshot" | "commsDeliveryAttempt" | "commsAcknowledgement" | "platformAdminNotification" | "platformMobilePushToken" | "commsInAppNotification" | "commsNotificationPreference" | "recordsImportBatch" | "recordsSourceRecord" | "recordsImportedFact" | "recordsVerificationRecord" | "recordsImportCorrection" | "recordsDuplicateCandidate" | "syncDeviceDataScope" | "syncSyncOperation" | "syncIdempotencyRecord" | "syncSyncConflict" | "syncConflictResolution" | "syncSyncCursor" | "auditAuditEvent" | "auditTrustEvent" | "platformNotificationTemplate" | "platformSubscriptionPlan" | "platformSubscriptionPricingSettings" | "platformSubscriptionPlanRequest" | "platformSubscription" | "platformSubscriptionInstallment" | "auditAuditAccessRecord" | "authUser" | "authSession" | "authAccount" | "authVerification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -7568,6 +7569,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    PlatformMobilePushToken: {
+      payload: Prisma.$PlatformMobilePushTokenPayload<ExtArgs>
+      fields: Prisma.PlatformMobilePushTokenFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PlatformMobilePushTokenFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PlatformMobilePushTokenFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>
+        }
+        findFirst: {
+          args: Prisma.PlatformMobilePushTokenFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PlatformMobilePushTokenFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>
+        }
+        findMany: {
+          args: Prisma.PlatformMobilePushTokenFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>[]
+        }
+        create: {
+          args: Prisma.PlatformMobilePushTokenCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>
+        }
+        createMany: {
+          args: Prisma.PlatformMobilePushTokenCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PlatformMobilePushTokenCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>[]
+        }
+        delete: {
+          args: Prisma.PlatformMobilePushTokenDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>
+        }
+        update: {
+          args: Prisma.PlatformMobilePushTokenUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>
+        }
+        deleteMany: {
+          args: Prisma.PlatformMobilePushTokenDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PlatformMobilePushTokenUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PlatformMobilePushTokenUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>[]
+        }
+        upsert: {
+          args: Prisma.PlatformMobilePushTokenUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformMobilePushTokenPayload>
+        }
+        aggregate: {
+          args: Prisma.PlatformMobilePushTokenAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePlatformMobilePushToken>
+        }
+        groupBy: {
+          args: Prisma.PlatformMobilePushTokenGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformMobilePushTokenGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PlatformMobilePushTokenCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformMobilePushTokenCountAggregateOutputType> | number
+        }
+      }
+    }
     CommsInAppNotification: {
       payload: Prisma.$CommsInAppNotificationPayload<ExtArgs>
       fields: Prisma.CommsInAppNotificationFieldRefs
@@ -11182,10 +11257,26 @@ export const PlatformAdminNotificationScalarFieldEnum = {
   payload: 'payload',
   dedupeKey: 'dedupeKey',
   createdAt: 'createdAt',
-  readAt: 'readAt'
+  readAt: 'readAt',
+  pushStatus: 'pushStatus',
+  pushAttemptedAt: 'pushAttemptedAt',
+  pushError: 'pushError'
 } as const
 
 export type PlatformAdminNotificationScalarFieldEnum = (typeof PlatformAdminNotificationScalarFieldEnum)[keyof typeof PlatformAdminNotificationScalarFieldEnum]
+
+
+export const PlatformMobilePushTokenScalarFieldEnum = {
+  pushTokenId: 'pushTokenId',
+  userId: 'userId',
+  expoPushToken: 'expoPushToken',
+  platform: 'platform',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PlatformMobilePushTokenScalarFieldEnum = (typeof PlatformMobilePushTokenScalarFieldEnum)[keyof typeof PlatformMobilePushTokenScalarFieldEnum]
 
 
 export const CommsInAppNotificationScalarFieldEnum = {
@@ -11198,7 +11289,10 @@ export const CommsInAppNotificationScalarFieldEnum = {
   eventType: 'eventType',
   payload: 'payload',
   createdAt: 'createdAt',
-  readAt: 'readAt'
+  readAt: 'readAt',
+  pushStatus: 'pushStatus',
+  pushAttemptedAt: 'pushAttemptedAt',
+  pushError: 'pushError'
 } as const
 
 export type CommsInAppNotificationScalarFieldEnum = (typeof CommsInAppNotificationScalarFieldEnum)[keyof typeof CommsInAppNotificationScalarFieldEnum]
@@ -12063,6 +12157,7 @@ export type GlobalOmitConfig = {
   commsDeliveryAttempt?: Prisma.CommsDeliveryAttemptOmit
   commsAcknowledgement?: Prisma.CommsAcknowledgementOmit
   platformAdminNotification?: Prisma.PlatformAdminNotificationOmit
+  platformMobilePushToken?: Prisma.PlatformMobilePushTokenOmit
   commsInAppNotification?: Prisma.CommsInAppNotificationOmit
   commsNotificationPreference?: Prisma.CommsNotificationPreferenceOmit
   recordsImportBatch?: Prisma.RecordsImportBatchOmit

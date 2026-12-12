@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { signOut } from "@/lib/auth/auth-client";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
+import { unregisterDevicePushToken } from "@/src/services/push-notifications";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import en from "@/i18n/locales/en.json";
@@ -19,6 +20,11 @@ export function useSignOut() {
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
+      try {
+        await unregisterDevicePushToken();
+      } catch (error) {
+        console.warn("Could not unregister the BIQUEDIR push token.", error);
+      }
       await signOut();
       await clearPersistedUserData();
       clearSelection();

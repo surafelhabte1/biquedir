@@ -146,6 +146,7 @@ export const ModelName = {
   CommsDeliveryAttempt: 'CommsDeliveryAttempt',
   CommsAcknowledgement: 'CommsAcknowledgement',
   PlatformAdminNotification: 'PlatformAdminNotification',
+  PlatformMobilePushToken: 'PlatformMobilePushToken',
   CommsInAppNotification: 'CommsInAppNotification',
   CommsNotificationPreference: 'CommsNotificationPreference',
   RecordsImportBatch: 'RecordsImportBatch',
@@ -1768,10 +1769,26 @@ export const PlatformAdminNotificationScalarFieldEnum = {
   payload: 'payload',
   dedupeKey: 'dedupeKey',
   createdAt: 'createdAt',
-  readAt: 'readAt'
+  readAt: 'readAt',
+  pushStatus: 'pushStatus',
+  pushAttemptedAt: 'pushAttemptedAt',
+  pushError: 'pushError'
 } as const
 
 export type PlatformAdminNotificationScalarFieldEnum = (typeof PlatformAdminNotificationScalarFieldEnum)[keyof typeof PlatformAdminNotificationScalarFieldEnum]
+
+
+export const PlatformMobilePushTokenScalarFieldEnum = {
+  pushTokenId: 'pushTokenId',
+  userId: 'userId',
+  expoPushToken: 'expoPushToken',
+  platform: 'platform',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PlatformMobilePushTokenScalarFieldEnum = (typeof PlatformMobilePushTokenScalarFieldEnum)[keyof typeof PlatformMobilePushTokenScalarFieldEnum]
 
 
 export const CommsInAppNotificationScalarFieldEnum = {
@@ -1784,7 +1801,10 @@ export const CommsInAppNotificationScalarFieldEnum = {
   eventType: 'eventType',
   payload: 'payload',
   createdAt: 'createdAt',
-  readAt: 'readAt'
+  readAt: 'readAt',
+  pushStatus: 'pushStatus',
+  pushAttemptedAt: 'pushAttemptedAt',
+  pushError: 'pushError'
 } as const
 
 export type CommsInAppNotificationScalarFieldEnum = (typeof CommsInAppNotificationScalarFieldEnum)[keyof typeof CommsInAppNotificationScalarFieldEnum]

@@ -13,6 +13,8 @@ import {
 import { useEffect, useState } from "react";
 import { initializeLanguage } from "@/i18n";
 import { Index as BottomSheet } from "@/src/components/common/bottom-sheet";
+import { PushNotificationManager } from "@/src/components/common/push-notification-manager";
+import { NotificationWatcher } from "@/src/hooks/use-notification-watcher";
 import { queryClient } from "@/src/store/query/query-client";
 require("@/global.css");
 import { en, registerTranslation } from "react-native-paper-dates";
@@ -299,6 +301,8 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <PaperProvider theme={theme} settings={{ icon: renderPaperIcon }}>
           <QueryClientProvider client={queryClient}>
+            <PushNotificationManager />
+            <NotificationWatcher />
             <SafeAreaView
               className="flex-1 flex-col justify-between"
               style={{ backgroundColor: theme.colors.background }}
@@ -311,6 +315,8 @@ export default function RootLayout() {
                 <Stack.Screen name="index" />
                 <Stack.Screen name="contexts" />
                 <Stack.Screen name="platform" />
+                <Stack.Screen name="notifications" />
+                <Stack.Screen name="notifications/[notificationId]" />
                 <Stack.Screen name="(auth)" />
               </Stack>
             </SafeAreaView>

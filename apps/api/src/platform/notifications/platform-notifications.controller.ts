@@ -43,6 +43,35 @@ export class PlatformNotificationsController {
     };
   }
 
+  @Get(":notificationId")
+  @Header("Cache-Control", "no-store")
+  async detail(
+    @Req() request: { headers: IncomingHttpHeaders },
+    @Param("notificationId") notificationId: string,
+  ) {
+    if (!UUID.test(notificationId)) throw new NotFoundException();
+    const userId = await requirePlatformAdmin(request.headers);
+    const notification = await prisma.platformAdminNotification.findFirst({
+      where: { userId, notificationId },
+      select: {
+        notificationId: true,
+        eventType: true,
+        product: true,
+        tenantId: true,
+        workspaceId: true,
+        payload: true,
+        createdAt: true,
+        readAt: true,
+      },
+    });
+    if (!notification) throw new NotFoundException();
+    return {
+      ...notification,
+      createdAt: notification.createdAt.toISOString(),
+      readAt: notification.readAt?.toISOString() ?? null,
+    };
+  }
+
   @Post("read-all")
   @Header("Cache-Control", "no-store")
   async readAll(@Req() request: { headers: IncomingHttpHeaders }) {

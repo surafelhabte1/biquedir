@@ -1,6 +1,5 @@
 import { router } from "expo-router";
 import {
-  ArrowLeftRight,
   CalendarPlus,
   HandCoins,
   PlusCircle,
@@ -8,6 +7,7 @@ import {
 import type { ReactElement } from "react";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { NotificationBellIcon } from "./notification-center";
 
 type WorkspaceHeaderAction = {
   icon: ReactElement;
@@ -24,25 +24,24 @@ export function getWorkspaceHeaderActions({
   onCollection,
   onRecordMemberEvent,
   onRecordFinancialEntry,
-  canSwitchProduct = true,
+  tenantId,
 }: {
   selectedTab: string;
   color: string;
+  tenantId?: string;
   onAddMember?: () => void;
   onScheduleMeeting?: () => void;
   onCollection?: () => void;
   onRecordMemberEvent?: () => void;
   onRecordFinancialEntry?: () => void;
-  canSwitchProduct?: boolean;
 }): WorkspaceHeaderAction[] {
-  if (selectedTab === "overview" && canSwitchProduct) {
+  if (selectedTab === "overview" && tenantId) {
     return [
       {
-        icon: <ArrowLeftRight size={20} color={color} />,
-        onPress: () =>
-          router.push({ pathname: "/contexts", params: { from: "workspace" } }),
+        icon: <NotificationBellIcon tenantId={tenantId}  color={color} />,
+        onPress: () => router.push("/notifications"),
         animated: false,
-        accessibilityLabel: translateKey(en.workspace.switchProduct),
+        accessibilityLabel: translateKey(en.notifications.title),
       },
     ];
   }

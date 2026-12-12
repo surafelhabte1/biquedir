@@ -55,4 +55,5 @@ tree.txt
 storage/
 apps/mobile/android/
 apps/mobile/ios/
+apps/mobile/*firebase-adminsdk*.json
 

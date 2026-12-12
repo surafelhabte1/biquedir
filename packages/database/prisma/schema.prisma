@@ -327,6 +327,7 @@ model PlatformUserAccount {
   commsnotificationpreferenceByUserId               CommsNotificationPreference[]     @relation("CommsNotificationPreference_userId")
   commsInAppNotificationByUserId                    CommsInAppNotification[]          @relation("CommsInAppNotification_userId")
   platformAdminNotificationByUserId                 PlatformAdminNotification[]       @relation("PlatformAdminNotification_userId")
+  platformMobilePushTokensByUserId                  PlatformMobilePushToken[]         @relation("PlatformMobilePushToken_userId")
   recordsimportbatchByOperatorUserId                RecordsImportBatch[]              @relation("RecordsImportBatch_operatorUserId")
   recordsimportedfactByEnteredByUserId              RecordsImportedFact[]             @relation("RecordsImportedFact_enteredByUserId")
   recordsverificationrecordByVerifierUserId         RecordsVerificationRecord[]       @relation("RecordsVerificationRecord_verifierUserId")
@@ -2310,21 +2311,39 @@ model CommsAcknowledgement {
 }
 
 model PlatformAdminNotification {
-  notificationId String              @id @default(dbgenerated("gen_random_uuid()")) @map("notification_id") @db.Uuid
-  userId         String              @map("user_id") @db.Uuid
-  eventType      String              @map("event_type")
-  product        String?
-  tenantId       String?             @map("tenant_id") @db.Uuid
-  workspaceId    String?             @map("workspace_id") @db.Uuid
-  payload        Json                @default("{}") @db.JsonB
-  dedupeKey      String?             @map("dedupe_key")
-  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  readAt         DateTime?           @map("read_at") @db.Timestamptz(6)
-  userRef        PlatformUserAccount @relation("PlatformAdminNotification_userId", fields: [userId], references: [userId])
-  tenantRef      PlatformTenant?     @relation("PlatformAdminNotification_tenantId", fields: [tenantId], references: [tenantId])
+  notificationId  String              @id @default(dbgenerated("gen_random_uuid()")) @map("notification_id") @db.Uuid
+  userId          String              @map("user_id") @db.Uuid
+  eventType       String              @map("event_type")
+  product         String?
+  tenantId        String?             @map("tenant_id") @db.Uuid
+  workspaceId     String?             @map("workspace_id") @db.Uuid
+  payload         Json                @default("{}") @db.JsonB
+  dedupeKey       String?             @map("dedupe_key")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt          DateTime?           @map("read_at") @db.Timestamptz(6)
+  pushStatus      String              @default("QUEUED") @map("push_status")
+  pushAttemptedAt DateTime?           @map("push_attempted_at") @db.Timestamptz(6)
+  pushError       String?             @map("push_error")
+  userRef         PlatformUserAccount @relation("PlatformAdminNotification_userId", fields: [userId], references: [userId])
+  tenantRef       PlatformTenant?     @relation("PlatformAdminNotification_tenantId", fields: [tenantId], references: [tenantId])
 
   @@index([userId, createdAt(sort: Desc)], map: "ix_platform_admin_notification_user")
   @@map("admin_notification")
+  @@schema("platform")
+}
+
+model PlatformMobilePushToken {
+  pushTokenId   String              @id @default(dbgenerated("gen_random_uuid()")) @map("push_token_id") @db.Uuid
+  userId        String              @map("user_id") @db.Uuid
+  expoPushToken String              @unique @map("expo_push_token")
+  platform      String
+  isActive      Boolean             @default(true) @map("is_active")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
+  userRef       PlatformUserAccount @relation("PlatformMobilePushToken_userId", fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, isActive], map: "ix_platform_mobile_push_token_user")
+  @@map("mobile_push_token")
   @@schema("platform")
 }
 
@@ -2339,6 +2358,9 @@ model CommsInAppNotification {
   payload               Json                     @default("{}") @db.JsonB
   createdAt             DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
   readAt                DateTime?                @map("read_at") @db.Timestamptz(6)
+  pushStatus            String                   @default("QUEUED") @map("push_status")
+  pushAttemptedAt       DateTime?                @map("push_attempted_at") @db.Timestamptz(6)
+  pushError             String?                  @map("push_error")
   tenantRef             PlatformTenant           @relation("CommsInAppNotification_tenantId", fields: [tenantId], references: [tenantId])
   userRef               PlatformUserAccount      @relation("CommsInAppNotification_userId", fields: [userId], references: [userId])
   communicationEventRef CommsCommunicationEvent? @relation("CommsInAppNotification_communicationEventId", fields: [communicationEventId], references: [communicationEventId])

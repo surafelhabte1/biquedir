@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "510554265109",
+    "project_id": "biquedir",
+    "storage_bucket": "biquedir.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:510554265109:android:fcae6822e4b27f24caa01c",
+        "android_client_info": {
+          "package_name": "com.gs.biquedir"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDG1gVuwhIif1rQnU8FoBZBhRQijnxs240"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

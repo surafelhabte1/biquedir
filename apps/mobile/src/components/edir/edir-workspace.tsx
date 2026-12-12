@@ -128,6 +128,7 @@ export function EdirWorkspaceRoute({
   const headerActions = getWorkspaceHeaderActions({
     selectedTab,
     color: colors.onPrimary,
+    tenantId,
     onAddMember: data?.actions?.register
       ? () => router.push("/edir/add-member")
       : undefined,

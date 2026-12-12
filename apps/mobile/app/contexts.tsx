@@ -49,8 +49,18 @@ function DestinationRow({ label, onPress, colors }: DestinationRowProps) {
 export default function Contexts() {
   const { colors } = useTheme();
   const { handleSignOut, signingOut } = useSignOut();
-  const params = useLocalSearchParams<{ from?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    from?: string | string[];
+    pushTenantId?: string | string[];
+    pushWorkspaceId?: string | string[];
+    pushProduct?: string | string[];
+  }>();
+  const firstParam = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value[0] : value;
   const from = Array.isArray(params.from) ? params.from[0] : params.from;
+  const pushTenantId = firstParam(params.pushTenantId);
+  const pushWorkspaceId = firstParam(params.pushWorkspaceId);
+  const pushProduct = firstParam(params.pushProduct);
   const userId = useUserStore((state) => state.userData.id);
   const setTenant = useTenantStore((state) => state.setTenant);
   const resolutionQuery = useQuery({
@@ -95,7 +105,39 @@ export default function Contexts() {
   };
 
   useEffect(() => {
-    if (!resolution || from) return;
+    if (!resolution) return;
+    if (
+      pushTenantId &&
+      (pushProduct === "EDIR" || pushProduct === "EQUB")
+    ) {
+      const selection =
+        resolution.workspaces.find(
+          (workspace) =>
+            workspace.tenantId === pushTenantId &&
+            workspace.product === pushProduct &&
+            (!pushWorkspaceId || workspace.workspaceId === pushWorkspaceId),
+        ) ??
+        resolution.workspaces.find(
+          (workspace) =>
+            workspace.tenantId === pushTenantId &&
+            workspace.product === pushProduct,
+        );
+      if (selection) {
+        setTenant({
+          id: selection.tenantId,
+          name: selection.workspaceName || selection.tenantName,
+          product: selection.product,
+          workspaceId: selection.workspaceId,
+          audience: selection.audience,
+          role: selection.role,
+        });
+        router.replace(selection.product === "EDIR" ? "/edir" : "/home");
+        return;
+      }
+      router.replace(resolution.platformAvailable ? "/platform" : "/contexts");
+      return;
+    }
+    if (from) return;
     if (resolution.platformAvailable) {
       router.replace("/platform");
       return;
@@ -113,7 +155,14 @@ export default function Contexts() {
       role: selection.role,
     });
     router.replace(selection.product === "EDIR" ? "/edir" : "/home");
-  }, [from, resolution, setTenant]);
+  }, [
+    from,
+    pushProduct,
+    pushTenantId,
+    pushWorkspaceId,
+    resolution,
+    setTenant,
+  ]);
 
   const renderSignOut = () => (
     <Button
