@@ -561,12 +561,23 @@ export class EqubWorkspaceService {
         }
         const value = parsed.data;
         const organizationCode = await generateOrganizationCode(tx, "EQUB");
+        const profile = {
+          ...value.profile,
+          ...(value.profile.bankAccounts
+            ? {
+                bankAccounts: value.profile.bankAccounts.map((account) => ({
+                  ...account,
+                  id: account.id ?? randomUUID(),
+                })),
+              }
+            : {}),
+        };
         const row = await tx.equbWorkspace.create({
           data: {
             tenantId: tenant,
             name: value.name,
             organizationCode,
-            profileJson: value.profile,
+            profileJson: profile,
             status: "ACTIVE",
           },
         });
@@ -1657,7 +1668,7 @@ export class EqubWorkspaceService {
       tenantId,
       "EQUB_PARTICIPATION_READ",
       workspaceId,
-      async (tx, tenant, _actor, context) => {
+      async (tx, tenant, actor, context) => {
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const canReadPerson = await this.allowed(tx, context, "PERSON_READ");
         if (participationId) {
@@ -1669,7 +1680,13 @@ export class EqubWorkspaceService {
           const totals = await this.participantCycleTotals(
             tx, tenant, cycleId, rows[0].userId, cycle.snapshot.rules,
           );
-          return { ...mapped, ...totals };
+          return {
+            ...mapped,
+            ...totals,
+            isCurrentUserChairperson:
+              rows[0].userId === actor &&
+              rows[0].role?.toUpperCase() === "CHAIRPERSON",
+          };
         }
         const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
         const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined, page.search, page.status, page.payoutStatus, page.pageSize, (page.page - 1) * page.pageSize);
@@ -5338,7 +5355,16 @@ export class EqubWorkspaceService {
       const existing = row.profileJson && typeof row.profileJson === "object" && !Array.isArray(row.profileJson)
         ? { ...(row.profileJson as Record<string, Prisma.InputJsonValue>) } : {} as Record<string, Prisma.InputJsonValue>;
       delete existing.memberCarryForwardLeadRounds;
-      for (const [key, value] of Object.entries(parsed.data)) {
+      const updates = parsed.data.bankAccounts
+        ? {
+            ...parsed.data,
+            bankAccounts: parsed.data.bankAccounts.map((account) => ({
+              ...account,
+              id: account.id ?? randomUUID(),
+            })),
+          }
+        : parsed.data;
+      for (const [key, value] of Object.entries(updates)) {
         if (value === null || value === undefined) delete existing[key];
         else existing[key] = value as Prisma.InputJsonValue;
       }
