@@ -10,8 +10,10 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useRouter } from "expo-router";
+import * as FileSystem from "expo-file-system/legacy";
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -23,6 +25,7 @@ import type {
   EqubCycleCloseout,
   EqubCycle,
   EqubCycleReconciliation,
+  EqubSavingPayment,
 } from "../../../../../packages/contracts/src/equb";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
@@ -34,6 +37,11 @@ import {
 import { workspacePath, type EqubAvailableActions } from "./workspace-data";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import {
+  buildEqubReconciliationCsv,
+  buildEqubReconciliationHtml,
+  equbReportFilename,
+} from "./reconciliation-report";
 
 type ThemeColors = ReturnType<typeof useTheme>["colors"];
 
@@ -83,6 +91,7 @@ export function EqubReconciliationAndClose({
   );
   const openModal = useModalStore((state) => state.openModal);
   const [pendingAction, setPendingAction] = useState("");
+  const [exporting, setExporting] = useState<"pdf" | "csv" | null>(null);
   const [actionError, setActionError] = useState("");
   const [membersExpanded, setMembersExpanded] = useState(false);
 
@@ -105,7 +114,7 @@ export function EqubReconciliationAndClose({
   });
 
   async function runAction(action: "reconcile" | "distribute") {
-    if (!base || pendingAction) return;
+    if (!base || pendingAction || exporting) return;
     setPendingAction(action);
     setActionError("");
     try {
@@ -134,7 +143,7 @@ export function EqubReconciliationAndClose({
   }
 
   async function finishCycle() {
-    if (!base || pendingAction) return;
+    if (!base || pendingAction || exporting) return;
     setPendingAction("finish");
     setActionError("");
     try {
@@ -184,6 +193,131 @@ export function EqubReconciliationAndClose({
       showLoadingSpin: false,
       widthPercent: 90,
     });
+  }
+
+  async function exportReport(format: "pdf" | "csv") {
+    if (!base || !cycle || !cycleId || exporting || pendingAction) return;
+    if (!actions.readSavings) {
+      Toast.show({
+        type: "error",
+        text1: translateKey(
+          en.equb.reconciliationandclosetsx.paymentRecordAccessRequired,
+        ),
+      });
+      return;
+    }
+
+    let printWindow: Window | null = null;
+    if (Platform.OS === "web" && format === "pdf") {
+      printWindow = window.open("", "_blank");
+      if (!printWindow) {
+        Toast.show({
+          type: "error",
+          text1: translateKey(
+            en.equb.reconciliationandclosetsx.allowPopupsToExportPdf,
+          ),
+        });
+        return;
+      }
+    }
+
+    setExporting(format);
+    setActionError("");
+    try {
+      const [reconciliation, closeout, payments] = await Promise.all([
+        apiRequest<EqubCycleReconciliation>(`${base}/reconciliation`),
+        apiRequest<EqubCycleCloseout>(`${base}/closeout`),
+        apiRequest<EqubSavingPayment[]>(`${base}/savings/history`),
+      ]);
+      const generatedAt = new Date().toISOString();
+      const report = { cycle, reconciliation, closeout, payments, generatedAt };
+      const filename = equbReportFilename(cycleId, generatedAt, format);
+
+      if (format === "csv") {
+        const csv = buildEqubReconciliationCsv(report);
+        if (Platform.OS === "web") {
+          const url = URL.createObjectURL(
+            new Blob([csv], { type: "text/csv;charset=utf-8" }),
+          );
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 0);
+        } else {
+          if (!FileSystem.cacheDirectory) {
+            throw new Error("Device storage is unavailable.");
+          }
+          const uri = `${FileSystem.cacheDirectory}${filename}`;
+          await FileSystem.writeAsStringAsync(uri, csv, {
+            encoding: FileSystem.EncodingType.UTF8,
+          });
+          await shareExportFile(
+            uri,
+            filename,
+            "text/csv",
+            "public.comma-separated-values-text",
+          );
+        }
+      } else {
+        const html = buildEqubReconciliationHtml(report);
+        if (Platform.OS === "web") {
+          const pdfWindow = printWindow;
+          if (!pdfWindow) throw new Error("The PDF print window is unavailable.");
+          pdfWindow.document.open();
+          pdfWindow.document.write(html);
+          pdfWindow.document.close();
+          pdfWindow.focus();
+          window.setTimeout(() => pdfWindow.print(), 250);
+        } else {
+          if (!FileSystem.cacheDirectory) {
+            throw new Error("Device storage is unavailable.");
+          }
+          const Print = await import("expo-print");
+          const printed = await Print.printToFileAsync({ html });
+          const uri = `${FileSystem.cacheDirectory}${filename}`;
+          await FileSystem.moveAsync({ from: printed.uri, to: uri });
+          await shareExportFile(uri, filename, "application/pdf", "com.adobe.pdf");
+        }
+      }
+
+      Toast.show({
+        type: "success",
+        text1: translateKey(
+          format === "pdf"
+            ? en.equb.reconciliationandclosetsx.pdfReportReady
+            : en.equb.reconciliationandclosetsx.csvReportReady,
+        ),
+      });
+      printWindow = null;
+    } catch (error) {
+      printWindow?.close();
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      const nativeExportUnavailable =
+        errorMessage.includes("Cannot find native module 'ExpoPrint'") ||
+        errorMessage.includes("Cannot find native module 'ExpoSharing'");
+      Toast.show({
+        type: "error",
+        text1: translateKey(
+          nativeExportUnavailable
+            ? en.equb.reconciliationandclosetsx.nativeExportModuleMissing
+            : en.equb.reconciliationandclosetsx.couldNotExportReport,
+        ),
+        text2: nativeExportUnavailable
+          ? undefined
+          : getErrorMessage(
+              error,
+              translateKey(
+                en.equb.reconciliationandclosetsx.couldNotExportReport,
+              ),
+            ),
+      });
+    } finally {
+      setExporting(null);
+    }
   }
 
   if (!actions.readCycles) {
@@ -486,7 +620,7 @@ export function EqubReconciliationAndClose({
             }
             onPress={() => void runAction("reconcile")}
             loading={pendingAction === "reconcile"}
-            disabled={Boolean(pendingAction)}
+            disabled={Boolean(pendingAction || exporting)}
             mode={buttonMode.CONTAINED}
             style={styles.button}
           />
@@ -563,7 +697,7 @@ export function EqubReconciliationAndClose({
             }
             onPress={() => void runAction("distribute")}
             loading={pendingAction === "distribute"}
-            disabled={Boolean(pendingAction)}
+            disabled={Boolean(pendingAction || exporting)}
             mode={buttonMode.OUTLINE}
             textColor={colors.primary}
             style={styles.button}
@@ -573,11 +707,66 @@ export function EqubReconciliationAndClose({
           <Button
             title={translateKey(en.equb.reconciliationandclosetsx.finishEqub)}
             onPress={() => confirmFinish(state)}
-            disabled={Boolean(pendingAction)}
+            disabled={Boolean(pendingAction || exporting)}
             mode={buttonMode.CONTAINED}
             style={styles.button}
           />
         ) : null}
+      </View>
+
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outlineVariant,
+          },
+        ]}
+      >
+        <Text style={[styles.cardTitle, { color: colors.onSurface }]}>
+          {translateKey(en.equb.reconciliationandclosetsx.exportDetailedReport)}
+        </Text>
+        <Text style={[styles.caption, { color: colors.onSurfaceVariant }]}>
+          {translateKey(
+            en.equb.reconciliationandclosetsx
+              .reportIncludesMembersArrearsCollectionsAndReconciliation,
+          )}
+        </Text>
+        {actions.readSavings ? (
+          <View style={styles.exportActions}>
+            <Button
+              title={translateKey(
+                exporting === "pdf"
+                  ? en.equb.reconciliationandclosetsx.preparingPdf
+                  : en.equb.reconciliationandclosetsx.exportPdf,
+              )}
+              onPress={() => void exportReport("pdf")}
+              loading={exporting === "pdf"}
+              disabled={Boolean(exporting || pendingAction)}
+              mode={buttonMode.CONTAINED}
+              style={{ ...styles.button, ...styles.exportButton }}
+            />
+            <Button
+              title={translateKey(
+                exporting === "csv"
+                  ? en.equb.reconciliationandclosetsx.preparingCsv
+                  : en.equb.reconciliationandclosetsx.exportCsv,
+              )}
+              onPress={() => void exportReport("csv")}
+              loading={exporting === "csv"}
+              disabled={Boolean(exporting || pendingAction)}
+              mode={buttonMode.OUTLINE}
+              textColor={colors.primary}
+              style={{ ...styles.button, ...styles.exportButton }}
+            />
+          </View>
+        ) : (
+          <Text style={[styles.caption, { color: colors.onSurfaceVariant }]}>
+            {translateKey(
+              en.equb.reconciliationandclosetsx.paymentRecordAccessRequired,
+            )}
+          </Text>
+        )}
       </View>
 
       {state.members.length > 0 ? (
@@ -643,6 +832,19 @@ export function EqubReconciliationAndClose({
       ) : null}
     </ScrollView>
   );
+}
+
+async function shareExportFile(
+  uri: string,
+  filename: string,
+  mimeType: string,
+  UTI: string,
+) {
+  const Sharing = await import("expo-sharing");
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error("File sharing is not available on this device.");
+  }
+  await Sharing.shareAsync(uri, { mimeType, UTI, dialogTitle: filename });
 }
 
 function StepRow({
@@ -892,6 +1094,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
+  },
+  exportActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  exportButton: {
+    flex: 1,
   },
   member: {
     borderTopWidth: StyleSheet.hairlineWidth,

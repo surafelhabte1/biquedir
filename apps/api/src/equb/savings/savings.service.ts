@@ -2939,7 +2939,10 @@ export class EqubSavingsService {
     tenant: string,
     cycleId: string,
     participationId?: string,
+    limit: number | null = 200,
   ) {
+    const limitClause =
+      limit === null ? Prisma.empty : Prisma.sql`LIMIT ${limit}`;
     return tx.$queryRaw<PaymentRow[]>`
       SELECT pay.payment_id AS "paymentId",
         pay.amount::text AS amount,
@@ -2978,7 +2981,7 @@ export class EqubSavingsService {
             AND (${participationId ?? null}::uuid IS NULL OR si.cycle_participation_id = ${participationId ?? null}::uuid)
         )
       ORDER BY pay.paid_at DESC
-      LIMIT 200`;
+      ${limitClause}`;
   }
 
   private async requestRows(
@@ -3144,7 +3147,7 @@ export class EqubSavingsService {
       workspaceId,
       async (tx, tenant) => {
         await this.cycleRules(tx, tenant, workspaceId, cycleId);
-        const rows = await this.paymentRows(tx, tenant, cycleId);
+        const rows = await this.paymentRows(tx, tenant, cycleId, undefined, null);
         return rows.map((row) => this.paymentContract(row));
       },
     );
