@@ -350,6 +350,9 @@ export interface EqubSavingPayment {
   currency: string;
   paymentMethod: string;
   paidAt: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
   externalReference?: string | null;
   status: string;
   payerUserId?: string | null;

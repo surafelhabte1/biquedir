@@ -14,6 +14,7 @@ import { paymentBalance, validateInstallment } from "../../finance/payment-recor
 import { assertEdirFeature, assertEdirSubscriptionCurrent } from "../subscription-plans/entitlements.js";
 import { createInAppNotifications, edirOfficerUserIds, equbOfficerUserIds, personName } from "../notifications/in-app.js";
 import { assertEqubCycleWritable } from "../../equb/workspace/cycle-access.js";
+import { selectedEqubBankAccount } from "../../equb/savings/bank-account.js";
 import { addisCalendarDate, addisDayStart } from "../../bootstrap/time.js";
 import { enrichAuditContext } from "../../bootstrap/audit-helpers.js";
 
@@ -431,6 +432,7 @@ export class MemberPortalService {
           take: 50,
           select: {
             requestId: true, amount: true, currency: true, paymentMethod: true, paidAt: true,
+            bankAccountId: true, bankAccountName: true, bankAccountNumber: true,
             externalReference: true, evidenceUrl: true, evidenceFileId: true,
             memberNote: true, allocationsJson: true,
             status: true, submittedAt: true, reviewedAt: true, reviewNote: true,
@@ -528,6 +530,9 @@ export class MemberPortalService {
             currency: row.currency.trim(),
             paymentMethod: row.paymentMethod,
             paidAt: row.paidAt.toISOString(),
+            bankAccountId: row.bankAccountId,
+            bankAccountName: row.bankAccountName,
+            bankAccountNumber: row.bankAccountNumber,
             externalReference: row.externalReference,
             evidenceUrl: row.evidenceUrl,
             evidenceFileId: row.evidenceFileId,
@@ -579,6 +584,12 @@ export class MemberPortalService {
         tenantId,
         participation.equbCycleRef.equbWorkspaceId,
         value.cycleId,
+      );
+      const bankAccount = await selectedEqubBankAccount(
+        tx,
+        tenantId,
+        participation.equbCycleRef.equbWorkspaceId,
+        value.bankAccountId,
       );
       if (!["READY", "ACTIVE"].includes(participation.equbCycleRef.lifecycleStatus))
         throw new ConflictException("This cycle is not accepting savings right now.");
@@ -769,6 +780,9 @@ export class MemberPortalService {
           currency: "ETB",
           paymentMethod: value.paymentMethod,
           paidAt: new Date(`${value.paidAt}T00:00:00.000Z`),
+          bankAccountId: bankAccount?.id ?? null,
+          bankAccountName: bankAccount?.bankName ?? null,
+          bankAccountNumber: bankAccount?.accountNumber ?? null,
           externalReference: value.externalReference ?? null,
           evidenceFileId: value.evidenceFileId ?? null,
           memberNote: value.memberNote ?? null,
