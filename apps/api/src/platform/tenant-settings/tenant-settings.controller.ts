@@ -51,4 +51,18 @@ export class TenantSettingsController {
   ) {
     return this.service.requestSubscriptionPlan(fromNodeHeaders(request.headers), tenantId, body);
   }
+
+  @Post("subscription/requests/:requestId/cancel")
+  @Header("Cache-Control", "no-store")
+  cancelPlanRequest(
+    @Req() request: { headers: IncomingHttpHeaders },
+    @Param("tenantId") tenantId: string,
+    @Param("requestId") requestId: string,
+  ) {
+    return this.service.cancelSubscriptionPlanRequest(
+      fromNodeHeaders(request.headers),
+      tenantId,
+      requestId,
+    );
+  }
 }

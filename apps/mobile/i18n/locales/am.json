@@ -367,6 +367,10 @@
       "title": "የክትትል መዝገብ",
       "description": "በድርጅትዎ ያሉ አስፈላጊ እንቅስቃሴዎችን ይመልከቱ።"
     },
+    "subscription": {
+      "title": "ምዝገባ",
+      "description": "የእቅድዎን፣ አጠቃቀምዎን፣ እድሳትዎንና የክፍያ ጥያቄዎችን ይመልከቱ።"
+    },
     "registration": {
       "title": "የምዝገባ ውቅር",
       "description": "በአሁኑ ጊዜ የሚሰሩትን የምዝገባ ቅንብሮች ይመልከቱ።",
@@ -379,6 +383,19 @@
       "effectiveFrom": "የሚጀምርበት ቀን",
       "unavailable": "የሚሰሩ የምዝገባ ቅንብሮች አይገኙም።"
     }
+  },
+  "subscription": {
+    "confirmPlanRequest": "የእቅድ ጥያቄን ያረጋግጡ",
+    "confirmPlanApplication": "ለ{{plan}} ማመልከቻ መቀጠል ይፈልጋሉ? ጥያቄውን ከማስገባትዎ በፊት የክፍያ ዝርዝሮችን ያያሉ።",
+    "continueToPayment": "ይቀጥሉ",
+    "cancelRequestTitle": "የምዝገባ ጥያቄውን ይሰርዙ?",
+    "cancelRequestConfirmation": "ይህን በግምገማ ላይ ያለ ጥያቄ መሰረዝ ይፈልጋሉ? ከዚያ በኋላ አዲስ ጥያቄ ማስገባት ይችላሉ።",
+    "cancelPendingRequest": "ጥያቄውን ሰርዝ",
+    "confirmCancelRequest": "አዎ፣ ጥያቄውን ሰርዝ",
+    "keepRequest": "ጥያቄውን አቆይ",
+    "requestCancelled": "የምዝገባ ጥያቄው ተሰርዟል።",
+    "couldNotCancelRequest": "የምዝገባ ጥያቄውን መሰረዝ አልተቻለም። እንደገና ይሞክሩ።",
+    "pendingRenewalPayment": "የእድሳት ክፍያ በመድረኩ ግምገማ ላይ ነው።"
   },
   "app": {
     "couldntSignOut": "መውጣት አልተቻለም",
