@@ -360,6 +360,22 @@ function describe(item: Notification, t: Translate, tenantId: string) {
         body: deathText(p, t, "reported"),
         href: withQuery(`${base}/benefits`, p.eventId ? `focusEvent=${encodeURIComponent(text(p.eventId))}` : ""),
       };
+    case "EDIR_DEATH_REPORT_CONFIRMED":
+      return {
+        tone: "green",
+        title: t("Death report confirmed"),
+        body: t("Your report for {name} was confirmed. The Tirumba notice has been sent.", { name: text(p.affectedPersonName) }),
+        href: withQuery(`${base}/benefits`, p.eventId ? `focusEvent=${encodeURIComponent(text(p.eventId))}` : ""),
+      };
+    case "EDIR_DEATH_REPORT_REJECTED":
+      return {
+        tone: "red",
+        title: t("Death report not accepted"),
+        body: text(p.note)
+          ? t("Your report for {name} was not accepted: {note}", { name: text(p.affectedPersonName), note: text(p.note) })
+          : t("Your report for {name} was not accepted.", { name: text(p.affectedPersonName) }),
+        href: withQuery(`${base}/benefits`, p.eventId ? `focusEvent=${encodeURIComponent(text(p.eventId))}` : ""),
+      };
     case "EDIR_SUPPORT_APPROVED":
       return {
         tone: "green",

@@ -3377,6 +3377,22 @@ a { color: var(--ui-primary); }
 .edir-event-role-selector label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
 .edir-event-role-selector input[type="radio"] { width: 15px; height: 15px; margin: 0; accent-color: var(--ui-primary); }
 @media (max-width: 640px) { .edir-event-assistance-schedule { grid-template-columns: 1fr; } }
+/* Family events table in the event detail panel: header aligned with the cells, one line per label. */
+.edir-household-events-table [data-slot="table-container"] { border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); }
+.edir-household-events-table .ui-table { min-width: 0; }
+.edir-household-events-table .ui-table th {
+  padding: 10px 12px; white-space: nowrap; vertical-align: bottom;
+  background: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-subtle)); color: var(--ui-primary);
+  font-size: 11.5px; letter-spacing: 0.4px; border-bottom: 2px solid color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
+}
+.edir-household-events-table .ui-table td { padding: 9px 12px; }
+/* The long "Household name when recorded" label may take two lines so every column fits the panel. */
+.edir-household-events-table .ui-table th:nth-child(2) { white-space: normal; min-width: 140px; }
+.edir-household-events-table .ui-table th:first-child { border-top-left-radius: var(--ui-radius-lg); }
+.edir-household-events-table .ui-table th:last-child { border-top-right-radius: var(--ui-radius-lg); }
+.edir-household-events-table .ui-table th:last-child,
+.edir-household-events-table .ui-table td:last-child { text-align: center; }
+.edir-household-events-table .edir-benefit-row { cursor: pointer; }
 .edir-household-events-table .edir-benefit-row[aria-selected="true"] > td { background: #dbeafe; color: #1e3a8a; font-weight: 600; }
 .edir-household-events-table .edir-benefit-row[aria-selected="true"]:hover > td { background: #bfdbfe; }
 .edir-finance-section .edir-benefit-row[aria-selected="true"] > td { background: #dbeafe; color: #1e3a8a; font-weight: 600; }
