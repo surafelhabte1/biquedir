@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { EqubCycle, EqubParticipation, EqubParticipantPage, EqubShareHolder, EqubActivationReadiness } from "../../../../../packages/contracts/src/equb/index";
 import type { PersonIdentity } from "../../../../../packages/contracts/src/platform/person";
-import { PlatformValidation } from "../../../../../packages/validation/src/index.js";
+import { PlatformValidation } from "../../../../../packages/validation/src/index.ts";
 import { Button, SectionCard, StatusBadge, DataTable, Notice, EmptyState, LoadingState, Field, Input, Select, DirectoryTable, DirectoryToolbar } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { ConfirmationDialog } from "../../components/ui/confirmation-dialog";

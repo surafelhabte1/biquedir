@@ -4,7 +4,8 @@ import { formatDate } from "../../components/ui/format";
 import { MiniMeter, MiniSplit } from "../../components/charts";
 import { CHART_COLORS } from "../../components/charts/colors";
 import { getLocale } from "../../i18n/server";
-import { translator, type Translate } from "../../i18n/translate";
+import type { Translate } from "../../i18n/translate";
+import { serverTranslator } from "../../i18n/server";
 import { dateLocale, type Locale } from "../../i18n/config";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
@@ -24,7 +25,7 @@ function meetingDateTime(value: string, locale: Locale) {
 
 export async function MemberDashboard({ dashboard, tenantId }: { dashboard: MemberPortalDashboard; tenantId: string }) {
   const locale = await getLocale();
-  const t = translator(locale);
+  const t = serverTranslator(locale);
   if (dashboard.product === "EDIR") return <EdirMemberOverview dashboard={dashboard} tenantId={tenantId} t={t} locale={locale} />;
   const active = dashboard.participations.filter((p) => p.status === "ACTIVE");
   const totalPaid = dashboard.contributions.reduce((sum, c) => sum + Number(c.amount), 0);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale, useT } from "../../i18n/client";
+import { useShortHref, useWorkspaceLinks } from "./workspace-links";
 import type { Translate } from "../../i18n/translate";
 import { isNotificationSoundMuted, playTirumba, setNotificationSoundMuted, soundForNewNotifications, unlockNotificationSoundOnInteraction } from "./notification-sound";
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
@@ -316,6 +317,19 @@ function describe(item: Notification, t: Translate, tenantId: string) {
         body: t("A {fee} of {amount} was added: {reason}. Due {date}.", { fee: feeName(p.obligationType), amount: money(p.amount), reason: text(p.reason), date: dateLabel(text(p.dueDate), t.locale) }),
         href: withQuery(`${base}/obligations`),
       };
+    case "EDIR_PENALTY_FEE_REMOVED":
+      return {
+        tone: "green",
+        title: text(p.obligationType) === "PENALTY" ? t("Penalty fee removed") : t("Fee removed"),
+        body: t("{edir} removed you from the {fee} \"{reason}\" ({amount}, due {date}). You no longer need to pay it, and it no longer counts toward your balance.", {
+          edir: text(p.workspaceName) || t("Your EDIR"),
+          fee: text(p.obligationType) === "PENALTY" ? t("penalty fee") : t("{type} fee", { type: feeName(p.obligationType) }),
+          reason: text(p.reason) || "-",
+          amount: money(p.amount),
+          date: dateLabel(text(p.dueDate), t.locale),
+        }),
+        href: withQuery(`${base}/obligations`),
+      };
     case "EDIR_FAMILY_REQUEST_SUBMITTED":
       return {
         tone: "blue",
@@ -494,8 +508,11 @@ export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "pla
   const t = useT();
   const locale = useLocale();
   const pathname = usePathname();
-  const tenantId = tenantFromPath(pathname);
-  const showSoundToggle = scope === "tenant" && /^\/workspace\/[^/]+\/edir(?:\/|$)/.test(pathname ?? "");
+  // Short URLs (/edir/ED_0037/...) carry no organization ID, so the page frame provides it.
+  const workspaceLinks = useWorkspaceLinks();
+  const shortHref = useShortHref();
+  const tenantId = workspaceLinks.current?.tenantId ?? tenantFromPath(pathname);
+  const showSoundToggle = scope === "tenant" && (workspaceLinks.current ? workspaceLinks.current.product === "EDIR" : /^\/workspace\/[^/]+\/edir(?:\/|$)/.test(pathname ?? ""));
   const endpoint = scope === "platform" ? "/api/platform/notifications" : tenantId ? `/api/notifications/${encodeURIComponent(tenantId)}` : null;
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -637,7 +654,7 @@ export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "pla
                   ? { ...described, title: custom.title, body: custom.body }
                   : described;
                 return <li key={item.notificationId} className={item.readAt ? "is-read" : "is-unread"}>
-                  <a href={view.href} onClick={() => { void markRead(item); setOpen(false); }}>
+                  <a href={shortHref(view.href)} onClick={() => { void markRead(item); setOpen(false); }}>
                     <span className={`notification-dot notification-dot--${view.tone}`} aria-hidden="true" />
                     <span className="notification-copy">
                       <strong>{view.title}</strong>

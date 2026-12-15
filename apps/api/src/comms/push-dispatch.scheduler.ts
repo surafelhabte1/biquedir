@@ -18,8 +18,12 @@ import {
 } from "./push-notification.js";
 
 const SWEEP_INTERVAL_MS = 5_000;
+// New notifications wake the dispatcher through the database listener, so while it is
+// connected the full sweep over every tenant is only a safety net and runs less often.
+const LISTENER_SWEEP_INTERVAL_MS = 60_000;
 const BATCH_PER_SCOPE = 100;
-const MAX_PARALLEL_SWEEPS = 8;
+// Keep most of the database pool free for page requests.
+const MAX_PARALLEL_SWEEPS = 3;
 const MAX_PARALLEL_SCOPE_SWEEPS = 2;
 const STALE_SENDING_MS = 5 * 60_000;
 
@@ -54,13 +58,14 @@ export class PushDispatchScheduler implements OnModuleInit, OnModuleDestroy {
   private listenerClose: (() => Promise<void>) | undefined;
   private listenerConnecting = false;
   private periodicSweepRunning = false;
+  private lastFullSweepAt = 0;
   private activeSweeps = 0;
   private stopping = false;
   private readonly runningScopes = new Map<string, number>();
   private readonly queuedScopes = new Set<string>();
 
   onModuleInit() {
-    this.timer = setInterval(() => void this.sweep(), SWEEP_INTERVAL_MS);
+    this.timer = setInterval(() => void this.periodicSweep(), SWEEP_INTERVAL_MS);
     this.timer.unref();
     void this.connectListener();
     void this.sweep();
@@ -177,9 +182,16 @@ export class PushDispatchScheduler implements OnModuleInit, OnModuleDestroy {
       : this.sweepTenant(scope.slice("tenant:".length));
   }
 
+  private periodicSweep() {
+    const interval = this.listenerClose ? LISTENER_SWEEP_INTERVAL_MS : SWEEP_INTERVAL_MS;
+    if (Date.now() - this.lastFullSweepAt < interval - 1_000) return;
+    return this.sweep();
+  }
+
   private async sweep() {
     if (this.periodicSweepRunning) return;
     this.periodicSweepRunning = true;
+    this.lastFullSweepAt = Date.now();
     try {
       const tenants = await prisma.platformTenant.findMany({
         where: { lifecycleStatus: "ACTIVE" },

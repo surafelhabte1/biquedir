@@ -3,6 +3,17 @@
 import { Button, DataTable, EvidenceUpload, Field, Input, Notice, SectionCard, Select, StatusBadge, Toast } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { evidenceHint, isTransfer, paymentMethodOptions } from "../../lib/payment-methods";
+import { billingPeriodUnit, includedSmsLabel } from "../../lib/billing-interval";
+
+/** SMS allowance wording: per calendar month on monthly plans, otherwise the whole subscription period. */
+function smsPeriodText(interval: string) {
+  switch (interval) {
+    case "YEARLY": return { used: "SMS this subscription year", remaining: "remaining this subscription year", meter: "SMS plan usage this subscription year" };
+    case "SEMI_ANNUAL": return { used: "SMS this 6-month period", remaining: "remaining this 6-month period", meter: "SMS plan usage this 6-month period" };
+    case "QUARTERLY": return { used: "SMS this 3-month period", remaining: "remaining this 3-month period", meter: "SMS plan usage this 3-month period" };
+    default: return { used: "SMS this month", remaining: "remaining this month", meter: "SMS plan usage this month" };
+  }
+}
 import { formatEthiopian } from "../../i18n/ethiopian.ts";
 
 type Plan = {
@@ -37,7 +48,7 @@ type Plan = {
     smsUsedThisPeriod?: number;
     smsIncluded?: number | null;
     smsRemainingThisPeriod?: number | null;
-    smsPeriod?: "MONTHLY" | "YEARLY";
+    smsPeriod?: "MONTHLY" | "QUARTERLY" | "SEMI_ANNUAL" | "YEARLY";
     smsUsedThisCycle?: number;
     smsRemainingThisCycle?: number | null;
   };
@@ -246,7 +257,7 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                     </div>
                     <div className="platform-subscription-price">
                       <strong>ETB {Number(item.plan.priceEtb).toLocaleString()}</strong>
-                      <span>{item.plan.billingMode === "PER_ROUND" ? t("per round") : item.plan.billingInterval === "PER_CYCLE" ? t("per cycle") : `per ${item.plan.billingInterval.toLowerCase()}`}</span>
+                      <span>{item.plan.billingMode === "PER_ROUND" ? t("per round") : item.plan.billingInterval === "PER_CYCLE" ? t("per cycle") : t("per {interval}", { interval: t(billingPeriodUnit(item.plan.billingInterval)) })}</span>
                     </div>
                   </div>
                   {item.plan.description && <p className="platform-subscription-description">{item.plan.description}</p>}
@@ -255,7 +266,7 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                     {overview.product === "EDIR" ? <>
                       <div><dt>{t("Maximum active members")}</dt><dd>{item.plan.memberLimit == null ? t("Unlimited") : item.plan.memberLimit.toLocaleString()}</dd></div>
                       {item.plan.maxTenureYears != null && <div><dt>{t("Maximum EDIR age")}</dt><dd>{t("Up to {count} years", { count: item.plan.maxTenureYears })}</dd></div>}
-                      <div><dt>{t(item.plan.billingInterval === "YEARLY" ? "Included SMS / year" : "Included SMS / month")}</dt><dd>{item.plan.includedSms == null ? t("Unlimited") : item.plan.includedSms.toLocaleString()}</dd></div>
+                      <div><dt>{t(includedSmsLabel(item.plan.billingInterval))}</dt><dd>{item.plan.includedSms == null ? t("Unlimited") : item.plan.includedSms.toLocaleString()}</dd></div>
                     </> : <>
                       <div><dt>{t("Maximum participants")}</dt><dd>{item.plan.participantLimit == null ? t("Unlimited") : item.plan.participantLimit.toLocaleString()}</dd></div>
                       <div><dt>{t("Cycle frequency")}</dt><dd>{t(frequencyLabel(item.plan.cycleFrequency))}</dd></div>
@@ -272,9 +283,9 @@ export function SubscriptionOverview({ initial }: { initial: TenantSubscriptionO
                         {item.plan.memberLimit != null && <div className="platform-subscription-meter" role="progressbar" aria-label={t("Active member plan usage")} aria-valuemin={0} aria-valuemax={item.plan.memberLimit} aria-valuenow={Math.min(item.plan.memberLimit, item.plan.usage?.activeMembers ?? 0)}><i style={{ width: `${item.plan.memberLimit > 0 ? Math.min(100, (item.plan.usage?.activeMembers ?? 0) / item.plan.memberLimit * 100) : 0}%` }} /></div>}
                       </div>
                       <div className="platform-subscription-usage-row">
-                        <div><span>{item.plan.billingInterval === "YEARLY" ? t("SMS this subscription year") : t("SMS this month")}</span><strong>{item.plan.includedSms == null ? t("Unlimited") : `${item.plan.usage?.smsUsedThisPeriod?.toLocaleString() ?? "0"} / ${item.plan.includedSms.toLocaleString()}`}</strong></div>
-                        {item.plan.includedSms != null && <small>{item.plan.usage?.smsRemainingThisPeriod?.toLocaleString() ?? item.plan.includedSms.toLocaleString()} {item.plan.billingInterval === "YEARLY" ? t("remaining this subscription year") : t("remaining this month")}</small>}
-                        {item.plan.includedSms != null && <div className="platform-subscription-meter" role="progressbar" aria-label={item.plan.billingInterval === "YEARLY" ? t("SMS plan usage this subscription year") : t("SMS plan usage this month")} aria-valuemin={0} aria-valuemax={item.plan.includedSms} aria-valuenow={Math.min(item.plan.includedSms, item.plan.usage?.smsUsedThisPeriod ?? 0)}><i style={{ width: `${item.plan.includedSms > 0 ? Math.min(100, (item.plan.usage?.smsUsedThisPeriod ?? 0) / item.plan.includedSms * 100) : 0}%` }} /></div>}
+                        <div><span>{t(smsPeriodText(item.plan.billingInterval).used)}</span><strong>{item.plan.includedSms == null ? t("Unlimited") : `${item.plan.usage?.smsUsedThisPeriod?.toLocaleString() ?? "0"} / ${item.plan.includedSms.toLocaleString()}`}</strong></div>
+                        {item.plan.includedSms != null && <small>{item.plan.usage?.smsRemainingThisPeriod?.toLocaleString() ?? item.plan.includedSms.toLocaleString()} {t(smsPeriodText(item.plan.billingInterval).remaining)}</small>}
+                        {item.plan.includedSms != null && <div className="platform-subscription-meter" role="progressbar" aria-label={t(smsPeriodText(item.plan.billingInterval).meter)} aria-valuemin={0} aria-valuemax={item.plan.includedSms} aria-valuenow={Math.min(item.plan.includedSms, item.plan.usage?.smsUsedThisPeriod ?? 0)}><i style={{ width: `${item.plan.includedSms > 0 ? Math.min(100, (item.plan.usage?.smsUsedThisPeriod ?? 0) / item.plan.includedSms * 100) : 0}%` }} /></div>}
                       </div>
                     </> : <div className="platform-subscription-usage-row">
                       <div><span>{t("Active participants")}</span><strong>{item.plan.usage?.activeParticipants?.toLocaleString() ?? "0"} / {item.plan.participantLimit == null ? t("Unlimited") : item.plan.participantLimit.toLocaleString()}</strong></div>

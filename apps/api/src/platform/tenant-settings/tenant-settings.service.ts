@@ -6,7 +6,7 @@ import { PlatformValidation, SharedValidation } from "@biquedir/validation";
 import { EDIR_SUBSCRIPTION_FEATURE_CATALOG } from "@biquedir/validation/platform";
 import { EDIR_TENANT_SETTING_KEYS, EQUB_TENANT_SETTING_KEYS, TENANT_PROFILE_SETTING_KEYS, type TenantSettingKey, type TenantSettings } from "@biquedir/contracts/platform";
 import { AuthenticationRequiredError, resolveAuthorizedRequest, resolveAuthenticatedTenantRequest } from "../identity-access/authenticated-request.js";
-import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
+import { edirMemberAddonRate, isEdirBillingInterval, subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
 import { assignSubscriptionPlan, createEqubRoundInstallments, edirRenewalQuote } from "../subscription-plans/subscription-assignment.js";
 import { assertEdirPlanCapacityFitsCurrentUsage, assertEdirSubscriptionCurrent, assertEqubCycleFrequency, assertEqubCyclePoolAmount, assertEqubPlanCapacityFitsCurrentUsage, assertEqubPlanPositionLimit, edirSmsPeriodKey, edirSmsPeriodStart, edirSmsUsedThisPeriod } from "../subscription-plans/entitlements.js";
 import { notifyPlatformAdmins } from "../notifications/platform-notifications.js";
@@ -284,7 +284,7 @@ export class TenantSettingsService {
           additionalParticipantCapacity: addons.participants,
           additionalSmsCapacity: addons.sms,
           extraSmsPriceEtb: (product === "EDIR" ? addonPricing?.edirAdditionalSmsPriceEtb : addonPricing?.equbAdditionalSmsPriceEtb)?.toNumber() ?? null,
-          additionalMemberPriceEtb: product === "EDIR" ? (assignment.billingInterval === "YEARLY" ? addonPricing?.edirAdditionalMemberYearlyEtb : addonPricing?.edirAdditionalMemberMonthlyEtb)?.toNumber() ?? null : null,
+          additionalMemberPriceEtb: product === "EDIR" ? edirMemberAddonRate(addonPricing, assignment.billingInterval)?.toNumber() ?? null : null,
           additionalParticipantPriceEtb: product === "EQUB" ? addonPricing?.equbAdditionalParticipantEtb?.toNumber() ?? null : null,
           features,
           includedFeatures,
@@ -380,7 +380,7 @@ export class TenantSettingsService {
                 smsUsedThisPeriod,
                 smsIncluded: plan.includedSms,
                 smsRemainingThisPeriod: plan.includedSms === null ? null : Math.max(0, plan.includedSms - smsUsedThisPeriod),
-                smsPeriod: currentAssignment?.billingInterval === "YEARLY" ? "YEARLY" : "MONTHLY",
+                smsPeriod: isEdirBillingInterval(currentAssignment?.billingInterval) ? currentAssignment.billingInterval : "MONTHLY",
               },
             } : null,
           };
@@ -521,7 +521,7 @@ export class TenantSettingsService {
         : await equbSmsUsedThisCycle(tx, authorizedTenantId, cycleId!);
       const addonPricing = await tx.platformSubscriptionPricingSettings.findUnique({ where: { settingId: 1 } });
       const smsUnitPrice = product === "EDIR" ? addonPricing?.edirAdditionalSmsPriceEtb : addonPricing?.equbAdditionalSmsPriceEtb;
-      const memberUnitPrice = currentSubscription?.billingInterval === "YEARLY" ? addonPricing?.edirAdditionalMemberYearlyEtb : addonPricing?.edirAdditionalMemberMonthlyEtb;
+      const memberUnitPrice = edirMemberAddonRate(addonPricing, currentSubscription?.billingInterval);
       const participantUnitPrice = addonPricing?.equbAdditionalParticipantEtb;
       const currentLimits = {
         memberLimit: typeof currentSnapshot.memberLimit === "number" ? currentSnapshot.memberLimit + currentAddons.members : null,
@@ -660,7 +660,7 @@ export class TenantSettingsService {
         if (input.participantCapacityAdded && (product !== "EQUB" || snapshot.participantLimit == null)) throw new ConflictException("This plan does not have a capped participant capacity to increase.");
         if (input.smsCapacityAdded && snapshot.includedSms == null) throw new ConflictException("This plan does not have a capped SMS allowance to increase.");
         const pricing = await tx.platformSubscriptionPricingSettings.findUnique({ where: { settingId: 1 } });
-        const memberRate = activeSubscription.billingInterval === "YEARLY" ? pricing?.edirAdditionalMemberYearlyEtb : pricing?.edirAdditionalMemberMonthlyEtb;
+        const memberRate = edirMemberAddonRate(pricing, activeSubscription.billingInterval);
         const participantRate = pricing?.equbAdditionalParticipantEtb;
         const smsRate = product === "EDIR" ? pricing?.edirAdditionalSmsPriceEtb : pricing?.equbAdditionalSmsPriceEtb;
         const line = (quantity: number, rate: Prisma.Decimal | null | undefined, label: string) => {

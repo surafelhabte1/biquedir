@@ -59,13 +59,21 @@ export const readCurrentProfile = cache(async (cookie: string): Promise<{ name: 
 });
 
 export const readTenantContext = cache((cookie: string, tenantId: string, product: "EDIR" | "EQUB", workspaceId?: string, timeoutMs = 30_000) => {
+  // Every EDIR/EQUB page frame (ContextLanding) also needs the profile and the
+  // workspace list. Start them now, alongside this read and the page's own data,
+  // instead of after the page data arrives; the frame reuses these cached results.
+  void readCurrentProfile(cookie);
+  void readWorkspaceResolution(cookie);
   const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
   const path = `/api/platform/context/tenant/${encodeURIComponent(tenantId)}/${product}${query}`;
   return request<SelectedTenantContext>(path, cookie, timeoutMs);
 });
 
-export const readPlatformContext = cache((cookie: string) =>
-  request<SelectedPlatformContext>("/api/platform/context/platform", cookie));
+export const readPlatformContext = cache((cookie: string) => {
+  // The platform page frame needs the profile too; start it alongside this read.
+  void readCurrentProfile(cookie);
+  return request<SelectedPlatformContext>("/api/platform/context/platform", cookie);
+});
 
 export const readMemberPortalDashboard = cache((cookie: string, tenantId: string, product: MemberPortalProduct) =>
   request<MemberPortalDashboard>(`/api/member-portal/${encodeURIComponent(tenantId)}/${product}`, cookie));
@@ -91,6 +99,15 @@ export const readCurrentEqubCycle = cache(async (cookie: string, tenantId: strin
     cookie,
   );
   return result.kind === "ok" ? result.value.cycle : null;
+});
+
+// Each cycle's permanent number in an EQUB, so cycle links can show ?cycle=2 instead of the UUID.
+export const readEqubCycleNumbers = cache(async (cookie: string, tenantId: string, workspaceId: string): Promise<{ equbCycleId: string; cycleNo: number }[]> => {
+  const result = await request<{ items: { equbCycleId: string; cycleNo: number }[] }>(
+    `/api/equb/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/cycle-numbers`,
+    cookie,
+  );
+  return result.kind === "ok" ? result.value.items : [];
 });
 
 export function productPath(tenantId: string, product: "EDIR" | "EQUB") {

@@ -695,6 +695,58 @@ export class EdirContributionService {
     });
   }
 
+  /**
+   * Remove a member assigned to a one-time fee by mistake. Allowed at any time while
+   * the member has paid nothing and has no payment request waiting for review. The
+   * unpaid fee is deleted (it holds no money records); the audit log keeps its details.
+   */
+  removeOneOffMember(headers: Headers, tenant: string, workspace: string, obligationId: string) {
+    return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now) => {
+      if (!SharedValidation.UuidSchema.safeParse(obligationId).success) throw new NotFoundException("The selected fee is unavailable.");
+      await tx.$queryRaw`SELECT edir_obligation_id FROM edir.contribution_obligation WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_obligation_id=${obligationId}::uuid FOR UPDATE`;
+      const obligation = await tx.edirContributionObligation.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, edirObligationId: obligationId },
+        select: {
+          edirObligationId: true, edirObligationBatchId: true, obligationIdentityId: true, obligationType: true, reason: true, amount: true, currency: true, dueDate: true,
+          edirMembershipRef: { select: { edirMembershipId: true, userId: true, currentHeadUserId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
+        },
+      });
+      if (!obligation) throw new NotFoundException("The selected fee is unavailable.");
+      if (obligation.obligationType === "REGULAR_CONTRIBUTION") throw new ConflictException("Members can only be removed from a one-time fee.");
+      const allocations = await tx.financePaymentAllocation.count({ where: { tenantId, obligationIdentityId: obligation.obligationIdentityId } });
+      if (allocations) throw new ConflictException("This member has already paid toward this fee, so they can't be removed.");
+      const pendingRequest = await tx.edirContributionPaymentRequest.count({ where: { tenantId, edirObligationId: obligationId, status: "PENDING" } });
+      if (pendingRequest) throw new ConflictException("This member has a payment request waiting for review. Review it before removing them.");
+
+      const member = obligation.edirMembershipRef;
+      const memberName = [member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" ");
+      // Reviewed (rejected) payment requests go with the fee; the penalty row and identity have no payments.
+      await tx.edirContributionPaymentRequest.deleteMany({ where: { tenantId, edirObligationId: obligationId } });
+      await tx.edirPenalty.deleteMany({ where: { tenantId, edirObligationId: obligationId } });
+      await tx.edirContributionObligation.delete({ where: { edirObligationId: obligationId } });
+      await tx.financeObligationIdentity.delete({ where: { obligationIdentityId: obligation.obligationIdentityId } });
+
+      await audit(tx, tenantId, actor, "EDIR_OBLIGATION_BATCH", obligation.edirObligationBatchId ?? obligationId, "EDIR_ONE_TIME_OBLIGATION_MEMBER_REMOVED", {
+        before: {
+          member: `#${member.memberNumber} ${memberName}`,
+          obligationType: obligation.obligationType,
+          reason: obligation.reason,
+          amount: obligation.amount.toString(),
+          currency: obligation.currency,
+          dueDate: dateText(obligation.dueDate),
+        },
+        after: { status: "Removed (unpaid)" },
+      });
+      await createInAppNotifications(tx, {
+        tenantId, workspaceId: workspace, eventType: "EDIR_PENALTY_FEE_REMOVED",
+        userIds: [householdAccountId(member)],
+        payload: { amount: obligation.amount.toString(), obligationType: obligation.obligationType, reason: obligation.reason, dueDate: dateText(obligation.dueDate), workspaceName: (await ownedWorkspace(tx, tenantId, workspace)).name },
+        now,
+      });
+      return { obligationId, removed: true };
+    });
+  }
+
   recordPayment(headers: Headers, tenant: string, workspace: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_CONTRIBUTION_RECORD", workspace, async (tx, actor, tenantId, now) => {
       const parsed = EdirValidation.ContributionPaymentCreate.safeParse(body);

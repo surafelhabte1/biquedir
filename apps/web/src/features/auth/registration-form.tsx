@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { RegistrationRequestSchema } from "../../../../../packages/validation/src/platform/index.js";
+import { RegistrationRequestSchema } from "../../../../../packages/validation/src/platform/index.ts";
 import { Button, Field, Input, Notice } from "../../components/ui";
 import { useT } from "../../i18n/client";
 

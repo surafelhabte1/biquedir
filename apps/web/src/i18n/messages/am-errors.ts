@@ -450,4 +450,12 @@ export const amErrors: Readonly<Record<string, string>> = {
   "Choose an active {product} plan.": "አክቲቭ የ{product} ዕቅድ ይምረጡ።",
   "This EDIR plan allows up to {limit} active members. Increase the plan limit before adding more members.": "ይህ የዕድር ዕቅድ እስከ {limit} አክቲቭ አባላት ይፈቅዳል። ተጨማሪ አባላትን ከማከልዎ በፊት የዕቅዱን ገደብ ያሳድጉ።",
   "This EQUB plan allows up to {limit} participants in a cycle. Increase the plan limit before enrolling another person.": "ይህ የዕቁብ ዕቅድ በአንድ ዙር እስከ {limit} ተሳታፊዎች ይፈቅዳል። ሌላ ሰው ከማስመዝገብዎ በፊት የዕቅዱን ገደብ ያሳድጉ።",
+  "Members can only be added before the meeting starts.": "አባላትን መጨመር የሚቻለው ስብሰባው ከመጀመሩ በፊት ብቻ ነው።",
+  "One or more selected members are already invited to this meeting.": "ከተመረጡት አባላት አንዱ ወይም ከዚያ በላይ ለዚህ ስብሰባ ቀደም ብለው ተጋብዘዋል።",
+  "Select at least one member to add.": "ለመጨመር ቢያንስ አንድ አባል ይምረጡ።",
+  "The selected meeting is unavailable.": "የተመረጠው ስብሰባ አይገኝም።",
+  "This member has already paid toward this fee, so they can't be removed.": "ይህ አባል ለዚህ ክፍያ ቀድሞ ስለከፈሉ ሊወገዱ አይችሉም።",
+  "This member has a payment request waiting for review. Review it before removing them.": "ይህ አባል ግምገማ የሚጠብቅ የክፍያ ጥያቄ አላቸው። ከማስወገድዎ በፊት ይገምግሙት።",
+  "Members can only be removed from a one-time fee.": "አባላትን ማስወገድ የሚቻለው ከአንድ ጊዜ ክፍያ ብቻ ነው።",
+  "The selected fee is unavailable.": "የተመረጠው ክፍያ አይገኝም።",
 };

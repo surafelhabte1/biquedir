@@ -11,7 +11,7 @@ import { Pagination } from "../../components/ui/pagination";
 import { DirectoryToolbar } from "../../components/ui/directory";
 import { validationMessage } from "../../components/ui/forms";
 import { EvidenceUpload } from "../../components/ui/evidence-upload";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation } from "../../../../../packages/validation/src/index.ts";
 import { evidenceHint, isTransfer, paymentMethodOptions } from "../../lib/payment-methods";
 import { manageEdirBenefits } from "./benefits-actions";
 import { submitMemberDeathEvent } from "../workspace/member-benefit-actions";

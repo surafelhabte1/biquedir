@@ -1441,6 +1441,8 @@ model EqubCycle {
   endsOn                                       DateTime?                         @map("ends_on") @db.Date
   createdAt                                    DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                                    DateTime                          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// Permanent number within the EQUB (1, 2, 3, ...), assigned by a database trigger; used in page URLs.
+  cycleNo                                      Int                               @default(0) @map("cycle_no")
   tenantRef                                    PlatformTenant                    @relation("EqubCycle_tenantId", fields: [tenantId], references: [tenantId])
   equbWorkspaceRef                             EqubWorkspace                     @relation("EqubCycle_equbWorkspaceId", fields: [equbWorkspaceId], references: [equbWorkspaceId])
   equbTemplateRef                              EqubTemplate?                     @relation("EqubCycle_equbTemplateId", fields: [equbTemplateId], references: [equbTemplateId])
@@ -1466,6 +1468,7 @@ model EqubCycle {
   equbparticipationexitsettlementByEqubCycleId EqubParticipationExitSettlement[] @relation("EqubParticipationExitSettlement_equbCycleId")
 
   @@unique([tenantId, equbCycleId], map: "uq_equb_cycle_tenant")
+  @@unique([equbWorkspaceId, cycleNo], map: "uq_equb_cycle_workspace_cycle_no")
   @@index([equbWorkspaceId, lifecycleStatus], map: "ix_equb_cycle_workspace_status")
   @@map("cycle")
   @@schema("equb")

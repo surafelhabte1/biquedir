@@ -23,6 +23,16 @@ const config: NextConfig = {
   },
   // Isolate the local acceptance harness from an already running developer server.
   distDir: process.env.BIQUEDIR_EQUB_BROWSER_CHECK === "1" ? ".next/equb-browser-check" : ".next",
+  turbopack: {
+    rules: {
+      // The shared packages import "./x.js" for files that are "./x.ts" (Node ES module style).
+      // Map those for Turbopack, as extensionAlias does for webpack below.
+      "*.ts": {
+        condition: { path: /^packages\// },
+        loaders: [resolve(process.cwd(), "tools/ts-extension-loader.cjs")],
+      },
+    },
+  },
   webpack(webpackConfig) {
     webpackConfig.resolve.extensionAlias = {
       ...webpackConfig.resolve.extensionAlias,

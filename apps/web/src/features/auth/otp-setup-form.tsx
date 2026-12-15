@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Notice } from "../../components/ui";
-import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace.js";
+import { EthiopianPhoneSchema } from "../../../../../packages/validation/src/shared/workspace.ts";
 import { requestCredentialOtp, verifyCredentialOtp } from "./credential-setup-actions";
 import { useT } from "../../i18n/client";
 
