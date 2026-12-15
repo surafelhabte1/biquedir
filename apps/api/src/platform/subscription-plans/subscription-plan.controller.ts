@@ -277,13 +277,14 @@ export class PlatformSubscriptionPlanController {
       const recipients = current.productCode === "EDIR"
         ? await edirOfficerUserIds(tx, current.tenantId, workspaceId)
         : await equbOfficerUserIds(tx, current.tenantId, workspaceId);
+      const notificationRecipients = [...recipients, current.submittedByUserId];
       if (decision === "APPROVE") {
         await createInAppNotifications(tx, {
           tenantId: current.tenantId, sourceDomain: current.productCode as "EDIR" | "EQUB", workspaceId,
           eventType: current.requestType === "CAPACITY_ADDON"
             ? current.productCode === "EDIR" ? "EDIR_CAPACITY_ADDON_APPROVED" : "EQUB_CAPACITY_ADDON_APPROVED"
             : current.productCode === "EDIR" ? "EDIR_PLAN_UPDATED" : "EQUB_SUBSCRIPTION_PLAN_UPDATED",
-          userIds: recipients,
+          userIds: notificationRecipients,
           payload: { planName, expiresAt, renewed: renewal, cycleId: current.equbCycleId, cycleName: current.productCode === "EQUB" ? workspaceName.split(" · ").slice(1).join(" · ") : undefined, memberCapacityAdded: current.memberCapacityAdded, participantCapacityAdded: current.participantCapacityAdded, smsCapacityAdded: current.smsCapacityAdded },
         });
       } else {
@@ -292,7 +293,7 @@ export class PlatformSubscriptionPlanController {
           eventType: current.requestType === "CAPACITY_ADDON"
             ? current.productCode === "EDIR" ? "EDIR_CAPACITY_ADDON_REJECTED" : "EQUB_CAPACITY_ADDON_REJECTED"
             : current.productCode === "EDIR" ? "EDIR_SUBSCRIPTION_PLAN_REJECTED" : "EQUB_SUBSCRIPTION_PLAN_REJECTED",
-          userIds: recipients,
+          userIds: notificationRecipients,
           payload: { planName: planName || current.planId, reviewNote: reviewNote || null, cycleId: current.equbCycleId },
         });
       }

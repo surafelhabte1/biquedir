@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   ClipboardList,
+  CreditCard,
   Globe,
   Landmark,
   Settings,
@@ -24,6 +25,8 @@ import { ThemeSwitcher } from "@/src/components/common/theme-switcher";
 import { useTranslation } from "react-i18next";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { useTenantStore } from "@/src/store/tenant.store";
+import { useSubscriptionChairperson } from "@/src/components/subscription/subscription-route-access";
 
 type MoreMenuItem = {
   title: string;
@@ -68,6 +71,12 @@ const items = [
 export function EdirMore({ workspace }: { workspace: Workspace | null }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const tenant = useTenantStore((state) => state.tenant);
+  const { isChairperson } = useSubscriptionChairperson(
+    tenant?.id,
+    tenant?.product === "EDIR" ? "EDIR" : undefined,
+    workspace?.workspaceId,
+  );
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const menuItems: MoreMenuItem[] = items.map(({ path, ...item }) => ({
     ...item,
@@ -75,6 +84,22 @@ export function EdirMore({ workspace }: { workspace: Workspace | null }) {
   }));
 
   if (workspace) {
+    if (isChairperson) {
+      menuItems.push({
+        title: translateKey(en.more.subscription.title, "more.subscription.title"),
+        description: translateKey(
+          en.more.subscription.description,
+          "more.subscription.description",
+        ),
+        icon: CreditCard,
+        onPress: () =>
+          router.push({
+            pathname: "/subscription",
+            params: { workspaceId: workspace.workspaceId },
+          }),
+      });
+    }
+
     menuItems.push({
       title: translateKey(en.more.registration.title),
       description: translateKey(en.more.registration.description, "more.registration.description"),
