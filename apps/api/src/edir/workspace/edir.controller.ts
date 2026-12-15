@@ -91,6 +91,11 @@ export class EdirController {
   deathEventAssistance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
     return this.benefits.assignAssistance(fromNodeHeaders(req.headers), tenant, workspace, eventId, body);
   }
+  @Patch(":workspaceId/death-events/:eventId/review")
+  @Header("Cache-Control", "no-store")
+  reviewDeathReport(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
+    return this.benefits.reviewDeathReport(fromNodeHeaders(req.headers), tenant, workspace, eventId, body);
+  }
   @Patch(":workspaceId/benefit-cases/:caseId/decision")
   @Header("Cache-Control", "no-store")
   benefitDecision(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("caseId") caseId: string, @Body() body: unknown) {

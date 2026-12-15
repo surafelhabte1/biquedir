@@ -1327,7 +1327,7 @@ export class MemberPortalService {
         include: { membershipRef: { select: { memberNumber: true, edirWorkspaceRef: { select: { name: true } } } }, eventRef: { select: { dateOfDeath: true, subjectNameSnapshot: true, subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } },
       });
       const name = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null }) => [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
-      const reported = new Set(events.map((event) => `${event.subjectMembershipId}:${event.subjectUserId}`));
+      const reported = new Set(events.filter((event) => event.status !== "REJECTED").map((event) => `${event.subjectMembershipId}:${event.subjectUserId}`));
       return {
         eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, workspaceName: item.membershipRef.edirWorkspaceRef.name, subjectName: item.eventRef.subjectNameSnapshot ?? (item.eventRef.subjectUserRef ? name(item.eventRef.subjectUserRef) : "EDIR member's household"), dateOfDeath: item.eventRef.dateOfDeath?.toISOString().slice(0, 10) ?? null, assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, note: item.note, status: item.status })),
         memberships: memberships.map((membership) => {
@@ -1422,7 +1422,7 @@ export class MemberPortalService {
       const today = addisDayStart();
       const relationship = isHead ? null : await tx.edirRelationship.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, edirMembershipId: member.edirMembershipId, relatedUserId: subjectUserId, status: "ACTIVE", effectiveFrom: { lte: today }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: today } }] } });
       if (!isHead && !relationship) throw new BadRequestException("Select the current household head or an active family member in this EDIR.");
-      const reportedEvent = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, subjectMembershipId: member.edirMembershipId, subjectUserId }, select: { deathEventId: true } });
+      const reportedEvent = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, subjectMembershipId: member.edirMembershipId, subjectUserId, status: { not: "REJECTED" } }, select: { deathEventId: true } });
       if (reportedEvent) throw new ConflictException("An event for this person has already been reported in this household.");
       const snapshotAccounts = await tx.platformUserAccount.findMany({
         where: { userId: { in: [...new Set([subjectUserId, member.currentHeadUserId ?? member.userId])] } },
@@ -1434,7 +1434,7 @@ export class MemberPortalService {
       const now = new Date();
       const version = await tx.edirRuleVersion.findFirst({ where: { tenantId, edirWorkspaceId: member.edirWorkspaceId, status: "ACTIVE", effectiveFrom: { lte: now }, OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }] }, orderBy: { versionNo: "desc" } });
       if (!version) throw new ConflictException("The EDIR administrator must activate the EDIR rules before a support request can be opened.");
-      const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: member.edirWorkspaceId, subjectMembershipId: member.edirMembershipId, subjectUserId, subjectNameSnapshot: name(subjectAccount), householdNameSnapshot: name(householdAccount), dateOfDeath, description: typeof body.description === "string" ? body.description.trim() || null : null, reportedByUserId: context.userId, status: "REPORTED" } });
+      const event = await tx.edirDeathEvent.create({ data: { tenantId, edirWorkspaceId: member.edirWorkspaceId, subjectMembershipId: member.edirMembershipId, subjectUserId, subjectNameSnapshot: name(subjectAccount), householdNameSnapshot: name(householdAccount), dateOfDeath, description: typeof body.description === "string" ? body.description.trim() || null : null, reportedByUserId: context.userId, status: "PENDING_REVIEW" } });
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: member.edirWorkspaceId, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });
       const performedByRole = await edirActorRoleLabel(tx, tenantId, context.userId!, member.edirWorkspaceId);
       const actorRoleDetails = { workspaceId: member.edirWorkspaceId, ...(performedByRole ? { performedByRole } : {}) };

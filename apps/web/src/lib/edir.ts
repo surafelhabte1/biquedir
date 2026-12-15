@@ -67,6 +67,7 @@ export type Operation =
   | "benefitSupport"
   | "benefitAssistance"
   | "benefitDecision"
+  | "reviewDeathReport"
   | "benefitFulfillment";
 /** The phone number already belongs to another person record (the screen asks "same person?"). */
 export type PhoneOwnerConflict = { personId: string; personName: string; hasSignIn: boolean };
@@ -150,6 +151,7 @@ export async function requestEdir(
       reportDeathEvent: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events`, method: "POST" },
       benefitSupport: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/support`, method: "POST" },
       benefitAssistance: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/assistance`, method: "POST" },
+      reviewDeathReport: { path: `${prefix}/${encodeURIComponent(workspace)}/death-events/${encodeURIComponent(benefitInput?.eventId ?? "")}/review`, method: "PATCH" },
       benefitDecision: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-cases/${encodeURIComponent(benefitInput?.caseId ?? "")}/decision`, method: "PATCH" },
       benefitFulfillment: { path: `${prefix}/${encodeURIComponent(workspace)}/benefit-cases/${encodeURIComponent(benefitInput?.caseId ?? "")}/fulfillments`, method: "POST" },
       customSettings: { path: settings, method: "GET" },
@@ -281,7 +283,7 @@ export async function requestEdir(
                     ? input
                   : ["meetingAttendance", "closeMeeting", "addMeetingMembers", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
                     ? governanceInput?.body
-                  : ["reportDeathEvent", "benefitSupport", "benefitAssistance", "benefitDecision", "benefitFulfillment"].includes(operation)
+                  : ["reportDeathEvent", "benefitSupport", "benefitAssistance", "benefitDecision", "benefitFulfillment", "reviewDeathReport"].includes(operation)
                     ? operation === "reportDeathEvent" ? input : benefitInput?.body
                   : operation === "familyCreate" || operation === "familyStatus" || operation === "householdHeadStatus" || operation === "householdHeadSuccession" || operation === "householdSuccessorPhone" || operation === "familyEnd" || operation === "familyRequestDecision"
                     ? familyInput?.body

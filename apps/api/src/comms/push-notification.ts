@@ -35,6 +35,8 @@ const EVENT_TITLES: Record<string, string> = {
   EDIR_FAMILY_REQUEST_APPROVED: "Family request approved",
   EDIR_FAMILY_REQUEST_REJECTED: "Family request not approved",
   EDIR_DEATH_REPORTED_BY_MEMBER: "Death reported",
+  EDIR_DEATH_REPORT_CONFIRMED: "Death report confirmed",
+  EDIR_DEATH_REPORT_REJECTED: "Death report not accepted",
   EDIR_SUPPORT_APPROVED: "Support approved",
   EDIR_SUPPORT_REJECTED: "Support not approved",
   EDIR_SUPPORT_DELIVERED: "Support delivered",

@@ -257,6 +257,8 @@ const ADDITIONAL_EVENT_TEMPLATES: Array<{ code: string; name: string; category: 
   { code: "EDIR_FAMILY_REQUEST_APPROVED", name: "EDIR family request approved", category: "EDIR" },
   { code: "EDIR_FAMILY_REQUEST_REJECTED", name: "EDIR family request rejected", category: "EDIR" },
   { code: "EDIR_DEATH_REPORTED_BY_MEMBER", name: "EDIR death reported", category: "EDIR" },
+  { code: "EDIR_DEATH_REPORT_CONFIRMED", name: "EDIR death report confirmed", category: "EDIR" },
+  { code: "EDIR_DEATH_REPORT_REJECTED", name: "EDIR death report rejected", category: "EDIR" },
   { code: "EDIR_SUPPORT_APPROVED", name: "EDIR support approved", category: "EDIR" },
   { code: "EDIR_SUPPORT_REJECTED", name: "EDIR support rejected", category: "EDIR" },
   { code: "EDIR_SUPPORT_DELIVERED", name: "EDIR support delivered", category: "EDIR" },
@@ -284,6 +286,8 @@ const EVENT_TEMPLATE_VARIABLES: Record<string, { variables: string[]; examples: 
   EDIR_FAMILY_REQUEST_SUBMITTED: { variables: ["memberName", "memberNumber", "names"], examples: { memberName: "Abebe Kebede", memberNumber: "ED-018", names: "Mekdes Kebede" } },
   EDIR_FAMILY_REQUEST_APPROVED: { variables: ["relatedPersonName"], examples: { relatedPersonName: "Mekdes Kebede" } },
   EDIR_FAMILY_REQUEST_REJECTED: { variables: ["relatedPersonName", "reviewNote"], examples: { relatedPersonName: "Mekdes Kebede", reviewNote: "Please correct the details." } },
+  EDIR_DEATH_REPORT_CONFIRMED: { variables: ["affectedPersonName", "dateOfDeath"], examples: { affectedPersonName: "Abebe Kebede", dateOfDeath: "December 5, 2026" } },
+  EDIR_DEATH_REPORT_REJECTED: { variables: ["affectedPersonName", "note"], examples: { affectedPersonName: "Abebe Kebede", note: "The details could not be verified." } },
   EDIR_DEATH_REPORTED_BY_MEMBER: { variables: ["affectedPersonName", "dateOfDeath"], examples: { affectedPersonName: "Abebe Kebede", dateOfDeath: "December 5, 2026" } },
   EDIR_SUPPORT_APPROVED: { variables: ["affectedPersonName", "amount", "currency"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000.00", currency: "ETB" } },
   EDIR_SUPPORT_REJECTED: { variables: ["affectedPersonName", "note"], examples: { affectedPersonName: "Abebe Kebede", note: "The request needs review." } },
@@ -355,6 +359,14 @@ const SUPPORT_TEMPLATE_COPY: Record<string, Record<TemplateLocale, TemplateText>
   EDIR_SUPPORT_APPROVED: text(
     { smsBody: "EDIR support of {{currency}} {{amount}} for {{affectedPersonName}} was approved.", inAppTitle: "Support approved", inAppBody: "Support of {{currency}} {{amount}} for {{affectedPersonName}} was approved." },
     { smsBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} የዕድር ድጋፍ ጸድቋል።", inAppTitle: "ድጋፉ ጸድቋል", inAppBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} ድጋፍ ጸድቋል።" },
+  ),
+  EDIR_DEATH_REPORT_CONFIRMED: text(
+    { smsBody: "Your EDIR death report for {{affectedPersonName}} was confirmed.", inAppTitle: "Death report confirmed", inAppBody: "Your report for {{affectedPersonName}} was confirmed. The Tirumba notice has been sent." },
+    { smsBody: "ለ{{affectedPersonName}} ያቀረቡት የሞት ሪፖርት ተረጋግጧል።", inAppTitle: "የሞት ሪፖርቱ ተረጋግጧል", inAppBody: "ለ{{affectedPersonName}} ያቀረቡት ሪፖርት ተረጋግጧል። የጥሩምባ ማሳወቂያ ተልኳል።" },
+  ),
+  EDIR_DEATH_REPORT_REJECTED: text(
+    { smsBody: "Your EDIR death report for {{affectedPersonName}} was not accepted: {{note}}", inAppTitle: "Death report not accepted", inAppBody: "Your report for {{affectedPersonName}} was not accepted: {{note}}" },
+    { smsBody: "ለ{{affectedPersonName}} ያቀረቡት የሞት ሪፖርት ተቀባይነት አላገኘም፦ {{note}}", inAppTitle: "የሞት ሪፖርቱ ተቀባይነት አላገኘም", inAppBody: "ለ{{affectedPersonName}} ያቀረቡት ሪፖርት ተቀባይነት አላገኘም፦ {{note}}" },
   ),
   EDIR_SUPPORT_REJECTED: text(
     { smsBody: "EDIR support for {{affectedPersonName}} was not approved: {{note}}", inAppTitle: "Support not approved", inAppBody: "Support for {{affectedPersonName}} was not approved: {{note}}" },
