@@ -6,6 +6,7 @@ import {
   BookOpen,
   ClipboardCheck,
   ClipboardList,
+  CreditCard,
   Globe,
   History,
   Settings,
@@ -16,12 +17,15 @@ import {
 import { ScrollView, StyleSheet, View } from "react-native";
 import { scale } from "react-native-size-matters";
 import { useTheme } from "react-native-paper";
+import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "@/src/components/common/language-switcher";
 import { ProfileSection } from "@/src/components/common/profile-section";
 import { SignOutSection } from "@/src/components/common/sign-out-section";
 import { ThemeSwitcher } from "@/src/components/common/theme-switcher";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { useTenantStore } from "@/src/store/tenant.store";
+import { useSubscriptionChairperson } from "@/src/components/subscription/subscription-route-access";
 
 type MoreItem = {
   title: string;
@@ -82,6 +86,16 @@ const items: MoreItem[] = [
   },
 ];
 
+const subscriptionItem: MoreItem = {
+  title: translateKey(en.more.subscription.title, "more.subscription.title"),
+  description: translateKey(
+    en.more.subscription.description,
+    "more.subscription.description",
+  ),
+  icon: CreditCard,
+  path: "/subscription" as Href,
+};
+
 const memberItems: MoreItem[] = [
   {
     title: translateKey(en.equb.setup2, "equb.setup2"),
@@ -115,9 +129,27 @@ export function More({
   hasCycle?: boolean;
 }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
+  const tenant = useTenantStore((state) => state.tenant);
+  const { isChairperson } = useSubscriptionChairperson(
+    tenant?.id,
+    tenant?.product === "EQUB" ? "EQUB" : undefined,
+    tenant?.workspaceId,
+  );
   const visibleItems = isMemberView
     ? memberItems.filter((item) => !item.requiresCycle || hasCycle)
-    : items;
+    : [
+        ...items,
+        ...(isChairperson
+          ? [
+              {
+                ...subscriptionItem,
+                title: t(subscriptionItem.title),
+                description: t(subscriptionItem.description),
+              },
+            ]
+          : []),
+      ];
   return (
     <ScrollView
       contentContainerStyle={styles.content}
