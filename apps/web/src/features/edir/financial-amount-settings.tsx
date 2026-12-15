@@ -123,6 +123,7 @@ type AmountSection = "obligations" | "penalties" | "support";
 type Confirmation = { kind: "delete"; group: CustomAmountGroup; id: string; name: string };
 
 export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: { tenantId: string; workspaceId: string; initial: FixedAmountSettings }) { const t = useT();
+  const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState("");
@@ -187,6 +188,8 @@ export function EdirFinancialAmountSettings({ tenantId, workspaceId, initial }: 
       setEditing((current) => ({ ...current, [section]: false }));
       setDirty((current) => ({ ...current, [section]: false }));
       setToast(`${section[0].toUpperCase() + section.slice(1)} amounts saved.`);
+      // Updates the "Finish your Amount settings" banner once the last amounts are in.
+      router.refresh();
     } catch { setErrors((current) => ({ ...current, [section]: t("We couldn't save this section. Try again.") })); }
     finally { setBusy(null); }
   }

@@ -726,6 +726,7 @@ export const EdirFamilyRelationshipRequestScalarFieldEnum = {
   edirMembershipId: 'edirMembershipId',
   requesterUserId: 'requesterUserId',
   relatedPersonName: 'relatedPersonName',
+  relatedPersonPhone: 'relatedPersonPhone',
   relationshipType: 'relationshipType',
   effectiveFrom: 'effectiveFrom',
   status: 'status',

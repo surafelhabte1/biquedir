@@ -14,6 +14,7 @@ import {
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
+import { householdAccountId } from "../household-access.js";
 import { renderSmsTemplate } from "../../comms/emit-sms.js";
 
 function dateText(value: Date | null) {
@@ -215,6 +216,7 @@ export class EdirGovernanceService {
           select: {
             edirMembershipId: true,
             userId: true,
+            currentHeadUserId: true,
             memberNumber: true,
             memberRole: true,
             userRef: {
@@ -226,8 +228,11 @@ export class EdirGovernanceService {
                 phone: true,
               },
             },
+            currentHeadUserRef: { select: { accountStatus: true, phone: true } },
           },
         });
+        // Messages go to each household's current head (a successor, once named).
+        const headOf = (member: (typeof selectedMembers)[number]) => (member.currentHeadUserId ? member.currentHeadUserRef : member.userRef);
         if (selectedMembers.length !== parsed.data.membershipIds.length)
           throw new BadRequestException(
             "One or more selected members are not active in this EDIR.",
@@ -257,7 +262,7 @@ export class EdirGovernanceService {
         if (parsed.data.notifyMembers) {
           const recipients = selectedMembers.filter(
             (member) =>
-              member.userRef.accountStatus === "ACTIVE" && member.userRef.phone,
+              headOf(member)?.accountStatus === "ACTIVE" && headOf(member)?.phone,
           );
           const whenLabel = new Intl.DateTimeFormat("en-GB", {
             dateStyle: "medium",
@@ -291,8 +296,8 @@ export class EdirGovernanceService {
               data: recipients.map((member) => ({
                 tenantId,
                 communicationEventId: event.communicationEventId,
-                userId: member.userId,
-                addressValue: member.userRef.phone!,
+                userId: householdAccountId(member),
+                addressValue: headOf(member)!.phone!,
                 recipientRoleContext: "EDIR_MEMBER",
               })),
               select: { recipientSnapshotId: true },
@@ -312,7 +317,7 @@ export class EdirGovernanceService {
             workspaceId: workspace,
             communicationEventId: event.communicationEventId,
             eventType: "EDIR_MEETING_SCHEDULED",
-            userIds: selectedMembers.filter((member) => member.userRef.accountStatus === "ACTIVE").map((member) => member.userId),
+            userIds: selectedMembers.filter((member) => headOf(member)?.accountStatus === "ACTIVE").map(householdAccountId),
             payload: { meetingId: meeting.edirMeetingId, title: meeting.title, meetingType: meeting.meetingType, scheduledAt: meeting.scheduledAt!.toISOString(), location: meeting.location },
           });
         }
@@ -674,7 +679,7 @@ export class EdirGovernanceService {
             edirMembershipId: parsed.data.membershipId,
             currentStatus: "ACTIVE",
           },
-          select: { userId: true },
+          select: { userId: true, currentHeadUserId: true },
         });
         if (!membership)
           throw new NotFoundException("Select an active member in this EDIR.");
@@ -718,7 +723,7 @@ export class EdirGovernanceService {
             committeeId: parsed.data.committeeId ?? null,
             officeCode: parsed.data.officeCode,
             edirMembershipId: parsed.data.membershipId,
-            userId: membership.userId,
+            userId: householdAccountId(membership),
             effectiveFrom: new Date(
               `${parsed.data.effectiveFrom}T00:00:00.000Z`,
             ),

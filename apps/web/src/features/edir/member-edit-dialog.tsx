@@ -37,7 +37,8 @@ export function MemberEditDialog({
       .filter(Boolean).join(" "),
     role: membership.role,
     status: membership.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
-    phone: membership.person.phone ?? "",
+    // A household with a successor shows the successor's own number.
+    phone: (membership.householdPhones ? membership.householdPhones.successorPhone : membership.person.phone) ?? "",
     alternatePhone: membership.person.alternatePhone ?? "",
     identityType: membership.person.identityType ?? "",
     identityValue: membership.person.identityValue ?? "",
@@ -80,7 +81,7 @@ export function MemberEditDialog({
     setBusy(true);
     try {
       let successorPhoneChanged = false;
-      if (successorPhones && parsed.data.phone && parsed.data.phone !== (membership.person.phone ?? "")) {
+      if (successorPhones && parsed.data.phone && parsed.data.phone !== (successorPhones.successorPhone ?? "")) {
         const phoneResult = await edirAction(tenantId, "householdSuccessorPhone", membership.workspaceId, {
           membershipId: membership.membershipId,
           body: { phone: parsed.data.phone },
@@ -91,9 +92,11 @@ export function MemberEditDialog({
         }
         successorPhoneChanged = true;
       }
+      // The successor's number is saved by the step above, not on the original head's record.
+      const { phone: _phone, alternatePhone: _alternatePhone, ...withoutPhones } = parsed.data;
       const result = await edirAction(tenantId, "updateMember", membership.workspaceId, {
         membershipId: membership.membershipId,
-        body: parsed.data,
+        body: successorPhones ? withoutPhones : parsed.data,
       });
       if (!result.ok) {
         setError(apiMessage(t, result.message));

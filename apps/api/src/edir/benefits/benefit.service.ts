@@ -7,7 +7,8 @@ import { currentEdirFinancialAmountSettings } from "../settings/financial-amount
 import { validateInstallment } from "../../finance/payment-recording.js";
 import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications, membershipUserId } from "../../platform/notifications/in-app.js";
-import { renderSmsTemplate } from "../../comms/emit-sms.js";
+import { queueSms, renderSmsTemplate } from "../../comms/emit-sms.js";
+import { householdAccountId, householdHeadContacts } from "../household-access.js";
 
 const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 const personName = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null }) => [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
@@ -79,6 +80,31 @@ async function markSupportedFamilyMemberDeceased(
   await audit(tx, tenantId, actor, "EDIR_FAMILY_RELATIONSHIP", relationshipId, "EDIR_FAMILY_MEMBER_MARKED_DECEASED_BY_SUPPORT", {
     before: { "Life status": relationship.lifeStatus },
     after: { "Life status": "DECEASED" },
+  });
+}
+
+const etb = (value: Prisma.Decimal) => Number(value.toFixed(2)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Tell the household's current head (the successor after a succession) about a
+ * support decision or payment: in-app always, SMS when the head has a phone.
+ * The SMS counts toward the EDIR's SMS allowance like every other EDIR SMS.
+ */
+async function notifyHouseholdHeadOfSupport(tx: TenantTransaction, input: {
+  tenantId: string; workspaceId: string; actor: string; now: Date; membershipId: string; caseId: string;
+  eventType: "EDIR_SUPPORT_APPROVED" | "EDIR_SUPPORT_REJECTED" | "EDIR_SUPPORT_DELIVERED";
+  payload: Record<string, unknown>; subject: string; sms: string; smsValues: Record<string, unknown>;
+}) {
+  const headUserId = await membershipUserId(tx, input.tenantId, input.membershipId);
+  await createInAppNotifications(tx, { tenantId: input.tenantId, workspaceId: input.workspaceId, eventType: input.eventType, userIds: [headUserId], payload: input.payload, now: input.now });
+  const [head] = await householdHeadContacts(tx, { tenantId: input.tenantId, edirMembershipId: input.membershipId });
+  if (!head?.phone) return;
+  await queueSms(tx, {
+    tenantId: input.tenantId, sourceDomain: "EDIR", edirWorkspaceId: input.workspaceId,
+    sourceEntityType: "EDIR_BENEFIT_CASE", sourceEntityId: input.caseId, eventType: input.eventType,
+    subject: input.subject, message: input.sms,
+    recipients: [{ userId: head.userId, phone: head.phone, roleContext: "EDIR_MEMBER" }],
+    templateVariables: input.smsValues, createdByUserId: input.actor,
   });
 }
 
@@ -186,7 +212,8 @@ export class EdirBenefitService {
       const benefitCase = await tx.edirBenefitCase.create({ data: { tenantId, edirWorkspaceId: workspace, deathEventId: event.deathEventId, edirMembershipId: member.edirMembershipId, eligibleRelationshipId: relationship?.edirRelationshipId ?? null, edirRuleVersionId: version.edirRuleVersionId, benefitType: "DEATH_SUPPORT", eligibilityStatus: "PENDING_REVIEW", status: "OPEN" } });
       // Recording the death marks the person deceased straight away (head or family member).
       await markSupportedFamilyMemberDeceased(tx, tenantId, workspace, actor, benefitCase);
-      const recipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { accountStatus: "ACTIVE", phone: { not: null } } } }, select: { userId: true, userRef: { select: { phone: true } } } });
+      // Each active household's current head, except the affected person.
+      const heads = (await householdHeadContacts(tx, { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" })).filter((head) => head.userId !== subjectUserId);
       const fallbackMessage = `Tirumba notice: ${subjectName} was affected on ${data.dateOfDeath}.`;
       const message = await renderSmsTemplate(tx, "EDIR_TIRUMBA_REPORTED", fallbackMessage, { affectedPersonName: subjectName, householdName, memberNumber: member.memberNumber, dateOfDeath: data.dateOfDeath });
       const communication = await tx.commsCommunicationEvent.create({ data: {
@@ -196,13 +223,12 @@ export class EdirBenefitService {
         status: "QUEUED", createdByUserId: actor,
       } });
       const snapshots = await tx.commsRecipientSnapshot.createManyAndReturn({
-        data: recipients.filter((recipient) => recipient.userRef.phone).map((recipient) => ({ tenantId, communicationEventId: communication.communicationEventId, userId: recipient.userId, addressValue: recipient.userRef.phone!, recipientRoleContext: "EDIR_MEMBER" })),
+        data: heads.filter((head) => head.phone).map((head) => ({ tenantId, communicationEventId: communication.communicationEventId, userId: head.userId, addressValue: head.phone!, recipientRoleContext: "EDIR_MEMBER" })),
         select: { recipientSnapshotId: true },
       });
       const sms = await queueEdirSms(tx, tenantId, workspace, snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId), now);
       // In-app: every active member except the affected person, phone or not.
-      const inAppRecipients = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userId: { not: subjectUserId }, userRef: { is: { accountStatus: "ACTIVE" } } }, select: { userId: true } });
-      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, communicationEventId: communication.communicationEventId, eventType: "EDIR_TIRUMBA_REPORTED", userIds: inAppRecipients.map(({ userId }) => userId), payload: { eventId: event.deathEventId, affectedPersonName: subjectName, householdName, memberNumber: member.memberNumber, dateOfDeath: data.dateOfDeath }, now });
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, communicationEventId: communication.communicationEventId, eventType: "EDIR_TIRUMBA_REPORTED", userIds: heads.map(({ userId }) => userId), payload: { eventId: event.deathEventId, affectedPersonName: subjectName, householdName, memberNumber: member.memberNumber, dateOfDeath: data.dateOfDeath }, now });
       await tx.edirTirumbaEvent.create({ data: {
         tenantId, deathEventId: event.deathEventId,
         recipientRuleSnapshot: { recipientType: "ACTIVE_EDIR_MEMBERS", channel: "SMS", excludedPersonId: subjectUserId, queuedRecipients: sms.queued, skippedRecipients: sms.skipped } as Prisma.InputJsonValue,
@@ -256,6 +282,15 @@ export class EdirBenefitService {
       await markSupportedFamilyMemberDeceased(tx, tenantId, workspace, actor, current);
       const remainingAfter = remaining.minus(amount);
       await audit(tx, tenantId, actor, "EDIR_BENEFIT_CASE", current.benefitCaseId, "EDIR_EVENT_CASH_SUPPORT_RECORDED", { after: { "Payment amount": amount.toString(), "Total support": totalSupport.toString(), "Remaining amount": remainingAfter.toString(), "Payment method": data.paymentMethod, "Transaction ID": data.externalReference || "-", "Evidence document": data.evidenceFileId ? "Uploaded" : "-" } });
+      const supportedName = event.subjectNameSnapshot ?? "";
+      await notifyHouseholdHeadOfSupport(tx, {
+        tenantId, workspaceId: workspace, actor, now, membershipId: current.edirMembershipId, caseId: current.benefitCaseId,
+        eventType: "EDIR_SUPPORT_DELIVERED",
+        payload: { caseId: current.benefitCaseId, eventId, affectedPersonName: supportedName, amount: amount.toFixed(2), remainingAmount: remainingAfter.toFixed(2), currency: "ETB" },
+        subject: "EDIR support paid",
+        sms: `EDIR support of ETB ${etb(amount)} for ${supportedName} was paid. Remaining: ETB ${etb(remainingAfter)}.`,
+        smsValues: { affectedPersonName: supportedName, amount: etb(amount), remainingAmount: etb(remainingAfter), currency: "ETB" },
+      });
       return { eventId, supportId: fulfillment.benefitFulfillmentId, amount: amount.toString(), totalAmount: totalSupport.toString(), remainingAmount: remainingAfter.toString(), currency: "ETB", status: isFullyPaid ? "CLOSED" : "OPEN" };
     });
   }
@@ -290,10 +325,10 @@ export class EdirBenefitService {
       const created = await tx.edirEventAssistanceAssignment.createMany({ data: assignmentRows.map((assignment) => ({ tenantId, edirWorkspaceId: workspace, deathEventId: eventId, edirMembershipId: assignment.membershipId, assignmentRole: assignment.role, coordinatorMembershipId: null, activityType: data.activityType as string, scheduledDate, note: typeof data.note === "string" ? data.note.trim() || null : null, status: "ASSIGNED", assignedByUserId: actor, createdAt: now })) });
       await audit(tx, tenantId, actor, "EDIR_DEATH_EVENT", eventId, "EDIR_EVENT_ASSISTANCE_ASSIGNED");
       const eventName = await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: eventId }, select: { subjectNameSnapshot: true } });
-      const assignedUsers = await tx.edirMembership.findMany({ where: { tenantId, edirMembershipId: { in: memberIds } }, select: { edirMembershipId: true, userId: true } });
+      const assignedUsers = await tx.edirMembership.findMany({ where: { tenantId, edirMembershipId: { in: memberIds } }, select: { edirMembershipId: true, userId: true, currentHeadUserId: true } });
       for (const role of ["COORDINATOR", "MEMBER"] as const) {
         const ids = new Set(assignmentRows.filter((assignment) => assignment.role === role).map((assignment) => assignment.membershipId));
-        await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_ACTIVITY_ASSIGNED", userIds: assignedUsers.filter((row) => ids.has(row.edirMembershipId)).map((row) => row.userId), payload: { eventId, activityType: data.activityType, scheduledDate: scheduledDate.toISOString(), affectedPersonName: eventName?.subjectNameSnapshot ?? "", role, note: typeof data.note === "string" ? data.note.trim() || null : null }, now });
+        await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_ACTIVITY_ASSIGNED", userIds: assignedUsers.filter((row) => ids.has(row.edirMembershipId)).map(householdAccountId), payload: { eventId, activityType: data.activityType, scheduledDate: scheduledDate.toISOString(), affectedPersonName: eventName?.subjectNameSnapshot ?? "", role, note: typeof data.note === "string" ? data.note.trim() || null : null }, now });
       }
       return { eventId, assignedCount: created.count, coordinatorCount: assignmentRows.filter((assignment) => assignment.role === "COORDINATOR").length, activityType: data.activityType };
     });
@@ -318,7 +353,18 @@ export class EdirBenefitService {
       if (data.decision === "APPROVED") await markSupportedFamilyMemberDeceased(tx, tenantId, workspace, actor, item);
       await audit(tx, tenantId, actor, "EDIR_BENEFIT_CASE", caseId, `EDIR_BENEFIT_${data.decision}`);
       const decidedEvent = item.deathEventId ? await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: item.deathEventId }, select: { subjectNameSnapshot: true } }) : null;
-      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: data.decision === "APPROVED" ? "EDIR_SUPPORT_APPROVED" : "EDIR_SUPPORT_REJECTED", userIds: [await membershipUserId(tx, tenantId, item.edirMembershipId)], payload: { caseId, eventId: item.deathEventId, affectedPersonName: decidedEvent?.subjectNameSnapshot ?? "", amount: amount?.toString() ?? null, note: typeof data.note === "string" ? data.note.trim().slice(0, 300) || null : null }, now });
+      const decidedName = decidedEvent?.subjectNameSnapshot ?? "";
+      const decisionNote = typeof data.note === "string" ? data.note.trim().slice(0, 300) || null : null;
+      await notifyHouseholdHeadOfSupport(tx, {
+        tenantId, workspaceId: workspace, actor, now, membershipId: item.edirMembershipId, caseId,
+        eventType: data.decision === "APPROVED" ? "EDIR_SUPPORT_APPROVED" : "EDIR_SUPPORT_REJECTED",
+        payload: { caseId, eventId: item.deathEventId, affectedPersonName: decidedName, amount: amount?.toString() ?? null, note: decisionNote },
+        subject: data.decision === "APPROVED" ? "EDIR support approved" : "EDIR support not approved",
+        sms: data.decision === "APPROVED"
+          ? `EDIR support of ETB ${amount ? etb(amount) : "-"} for ${decidedName} was approved.`
+          : `EDIR support for ${decidedName} was not approved.${decisionNote ? ` ${decisionNote}` : ""}`,
+        smsValues: { affectedPersonName: decidedName, amount: amount ? etb(amount) : null, currency: "ETB", note: decisionNote },
+      });
       return { caseId, approvalId: approval.benefitApprovalId, status: data.decision };
     });
   }
@@ -339,7 +385,16 @@ export class EdirBenefitService {
       await markSupportedFamilyMemberDeceased(tx, tenantId, workspace, actor, item);
       await audit(tx, tenantId, actor, "EDIR_BENEFIT_CASE", caseId, "EDIR_BENEFIT_FULFILLED");
       const deliveredEvent = item.deathEventId ? await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: item.deathEventId }, select: { subjectNameSnapshot: true } }) : null;
-      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_SUPPORT_DELIVERED", userIds: [await membershipUserId(tx, tenantId, item.edirMembershipId)], payload: { caseId, eventId: item.deathEventId, affectedPersonName: deliveredEvent?.subjectNameSnapshot ?? "", amount: (amount ?? approval.approvedAmount)?.toString() ?? null, supportType: data.type }, now });
+      const deliveredName = deliveredEvent?.subjectNameSnapshot ?? "";
+      const deliveredAmount = amount ?? approval.approvedAmount;
+      await notifyHouseholdHeadOfSupport(tx, {
+        tenantId, workspaceId: workspace, actor, now, membershipId: item.edirMembershipId, caseId,
+        eventType: "EDIR_SUPPORT_DELIVERED",
+        payload: { caseId, eventId: item.deathEventId, affectedPersonName: deliveredName, amount: deliveredAmount?.toString() ?? null, remainingAmount: deliveredAmount ? "0.00" : null, supportType: data.type },
+        subject: "EDIR support delivered",
+        sms: deliveredAmount ? `EDIR support of ETB ${etb(deliveredAmount)} for ${deliveredName} was delivered.` : `EDIR support for ${deliveredName} was delivered.`,
+        smsValues: { affectedPersonName: deliveredName, amount: deliveredAmount ? etb(deliveredAmount) : null, remainingAmount: deliveredAmount ? "0.00" : null, currency: "ETB" },
+      });
       return { caseId, fulfillmentId: fulfillment.benefitFulfillmentId, status: "CLOSED" };
     });
   }

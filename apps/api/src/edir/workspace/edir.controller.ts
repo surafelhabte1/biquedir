@@ -41,6 +41,11 @@ export class EdirController {
   financialAmountSettingsGet(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
     return this.financialAmountSettings.get(fromNodeHeaders(req.headers), tenant, workspace);
   }
+  @Get(":workspaceId/amount-setup-status")
+  @Header("Cache-Control", "no-store")
+  amountSetupStatus(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string) {
+    return this.financialAmountSettings.setupStatus(fromNodeHeaders(req.headers), tenant, workspace);
+  }
   @Patch(":workspaceId/financial-amount-settings")
   @Header("Cache-Control", "no-store")
   financialAmountSettingsSave(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {

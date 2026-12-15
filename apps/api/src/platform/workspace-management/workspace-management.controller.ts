@@ -59,6 +59,27 @@ async function activeChairpersonPhone(tx: Prisma.TransactionClient, tenantId: st
   return rows[0]?.phone ?? undefined;
 }
 
+/**
+ * Each EDIR's own chairperson: its active member household holding the
+ * chairperson office (the current head after a succession). Read from the
+ * membership, so it doesn't depend on role-assignment start times.
+ */
+async function edirChairpersonPhones(tx: Prisma.TransactionClient, tenantId: string) {
+  const rows = await tx.$queryRaw<{ workspaceId: string; phone: string | null }[]>`
+    SELECT DISTINCT ON (m.edir_workspace_id) m.edir_workspace_id AS "workspaceId", account.phone
+    FROM edir.membership m
+    JOIN platform.user_account account ON account.user_id = COALESCE(m.current_head_user_id, m.user_id) AND account.account_status = 'ACTIVE'
+    WHERE m.tenant_id = ${tenantId}::uuid AND m.member_role = 'CHAIRPERSON' AND m.current_status = 'ACTIVE' AND account.phone IS NOT NULL
+    ORDER BY m.edir_workspace_id, m.join_date DESC`;
+  return new Map(rows.map((row) => [row.workspaceId, row.phone!]));
+}
+
+/** The chairperson phone entered when the EDIR was registered. */
+function registeredChairpersonPhone(profile: unknown) {
+  const administrator = profile && typeof profile === "object" && !Array.isArray(profile) ? (profile as { administrator?: { phone?: unknown } }).administrator : undefined;
+  return typeof administrator?.phone === "string" && administrator.phone.trim() ? administrator.phone.trim() : undefined;
+}
+
 @Controller("api/platform/workspaces")
 export class PlatformWorkspaceManagementController {
   private async actor(request: Request) {
@@ -153,7 +174,7 @@ export class PlatformWorkspaceManagementController {
       if (tenant.tenantType !== product || tenant.lifecycleStatus === "DECOMMISSIONED") continue;
       const result = await withTenantTransaction(tenant.tenantId, async (tx) => {
         if (product === "EDIR") {
-          const [rows, assignments, memberAddons, addonPricing, chairpersonPhone] = await Promise.all([
+          const [rows, assignments, memberAddons, addonPricing, chairpersonPhone, chairByWorkspace] = await Promise.all([
             tx.edirWorkspace.findMany({
               where: { tenantId: tenant.tenantId, status: { not: "DECOMMISSIONED" } },
               select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, createdAt: true, profileJson: true },
@@ -173,6 +194,7 @@ export class PlatformWorkspaceManagementController {
               select: { edirAdditionalMemberMonthlyEtb: true, edirAdditionalMemberYearlyEtb: true },
             }),
             activeChairpersonPhone(tx, tenant.tenantId),
+            edirChairpersonPhones(tx, tenant.tenantId),
           ]);
           const planByWorkspace = new Map(assignments.map((item) => {
             const snapshot = item.planSnapshot && typeof item.planSnapshot === "object" && !Array.isArray(item.planSnapshot)
@@ -191,7 +213,7 @@ export class PlatformWorkspaceManagementController {
             canCreate: tenant.lifecycleStatus === "ACTIVE",
             capacity: tenant.edirWorkspaceCapacity,
             workspaceCount: rows.length,
-            rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, ...(isSubscriptionLapseSuspension(row) ? { suspensionReason: "SUBSCRIPTION_LAPSED" as const } : {}), createdAt: row.createdAt.toISOString(), ...workspaceContact("EDIR", row.profileJson), chairpersonPhone, subscriptionPlan: planByWorkspace.get(row.edirWorkspaceId) })),
+            rows: rows.map((row) => ({ id: row.edirWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, ...(isSubscriptionLapseSuspension(row) ? { suspensionReason: "SUBSCRIPTION_LAPSED" as const } : {}), createdAt: row.createdAt.toISOString(), ...workspaceContact("EDIR", row.profileJson), chairpersonPhone: chairByWorkspace.get(row.edirWorkspaceId) ?? registeredChairpersonPhone(row.profileJson) ?? chairpersonPhone, subscriptionPlan: planByWorkspace.get(row.edirWorkspaceId) })),
           };
         }
         const [rows, chairpersonPhone] = await Promise.all([
@@ -207,7 +229,7 @@ export class PlatformWorkspaceManagementController {
           canCreate: tenant.lifecycleStatus === "ACTIVE",
           capacity: null,
           workspaceCount: rows.length,
-          rows: rows.map((row) => ({ id: row.equbWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, createdAt: row.createdAt.toISOString(), ...workspaceContact("EQUB", row.profileJson), chairpersonPhone })),
+          rows: rows.map((row) => ({ id: row.equbWorkspaceId, name: row.name, organizationCode: row.organizationCode ?? undefined, status: row.status, createdAt: row.createdAt.toISOString(), ...workspaceContact("EQUB", row.profileJson), chairpersonPhone: chairpersonPhone ?? registeredChairpersonPhone(row.profileJson) })),
         };
       });
       if (result.entitled) tenants.push({ tenantId: tenant.tenantId, name: tenant.name, tenantCode: tenant.tenantCode, canCreate: result.canCreate, capacity: result.capacity, workspaceCount: result.workspaceCount });

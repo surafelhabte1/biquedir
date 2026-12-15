@@ -69,8 +69,9 @@ export async function authorizedProductWorkspaces(
     });
     const membershipRoles = product === "EDIR" && rows.length
       ? await tx.edirMembership.findMany({
-        where: { tenantId: context.tenantId, userId: context.userId, edirWorkspaceId: { in: rows.map((row) => "edirWorkspaceId" in row ? row.edirWorkspaceId : row.equbWorkspaceId) } },
-        select: { edirWorkspaceId: true, memberRole: true, currentStatus: true },
+        // A successor heads the household through currentHeadUserId.
+        where: { tenantId: context.tenantId, OR: [{ userId: context.userId }, { currentHeadUserId: context.userId }], edirWorkspaceId: { in: rows.map((row) => "edirWorkspaceId" in row ? row.edirWorkspaceId : row.equbWorkspaceId) } },
+        select: { edirWorkspaceId: true, memberRole: true, currentStatus: true, currentHeadUserId: true },
       })
       : [];
     const membershipByWorkspace = new Map(membershipRoles.map((membership) => [membership.edirWorkspaceId, membership]));
@@ -99,7 +100,8 @@ export async function authorizedProductWorkspaces(
         ? "MEMBER"
         : "ADMIN";
       const role = matchingAssignments.find(({ roleRef }) => roleRef.roleCode !== `${product}_MEMBER`)?.roleRef.roleCode ?? "MEMBER";
-      const membershipRole = membership?.memberRole as MembershipRole | undefined;
+      // An office stays with the person who was given it; a successor heads as a member.
+      const membershipRole = (membership && membership.currentHeadUserId === context.userId ? "MEMBER" : membership?.memberRole) as MembershipRole | undefined;
       available.push({ workspaceId, name: row.name, status: row.status, audience, role, ...(membershipRole ? { membershipRole } : {}) });
     }
     return available;

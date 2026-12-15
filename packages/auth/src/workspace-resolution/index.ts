@@ -84,11 +84,11 @@ export async function resolveWorkspaceContexts(authUserId: string, now = new Dat
       ];
       if (!products.length) {
         const inactiveEdirMembership = await tx.edirMembership.findFirst({
-          where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "INACTIVE" },
+          where: { tenantId: access.tenantId, OR: [{ userId: user.userId }, { currentHeadUserId: user.userId }], currentStatus: "INACTIVE" },
           select: { edirMembershipId: true },
         });
         const memberships = await tx.edirMembership.findMany({
-          where: { tenantId: access.tenantId, userId: user.userId, currentStatus: "ACTIVE", edirWorkspaceRef: { status: "SUSPENDED" } },
+          where: { tenantId: access.tenantId, OR: [{ userId: user.userId }, { currentHeadUserId: user.userId }], currentStatus: "ACTIVE", edirWorkspaceRef: { status: "SUSPENDED" } },
           select: { edirWorkspaceRef: { select: { status: true, profileJson: true } } },
         });
         // Explain the lockout instead of a bare "no access" when the user's EDIR lapsed.

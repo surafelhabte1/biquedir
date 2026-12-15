@@ -3201,3 +3201,16 @@ input[type="radio"]:checked:disabled {
 .ui-dialog.ui-dialog--wide.edir-member-import-dialog {
   width: min(760px, calc(100vw - 32px));
 }
+
+/* Successor phone that belongs to another person: "same person?" prompt. */
+.edir-phone-owner { display: grid; gap: 8px; margin-top: 12px; }
+.edir-phone-owner p { margin: 0; }
+.edir-phone-owner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.family-no-phone { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted-foreground, inherit); cursor: pointer; }
+.family-no-phone input { margin: 0; }
+/* Admin family form: phone and "No phone" sit under the name, in the name column. */
+.family-phone-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+.family-phone-field > .edir-phone-owner,
+.family-phone-field > .family-phone-confirmed { grid-column: 1 / -1; }
+.ui-family-entry .family-phone-field .edir-phone-owner { margin-top: 4px; }
+.family-phone-confirmed { margin: 0; font-size: 0.85rem; color: var(--muted-foreground, inherit); }
