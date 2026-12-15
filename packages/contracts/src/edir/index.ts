@@ -237,6 +237,8 @@ export interface FamilyRelationshipRequest {
   membershipId: string;
   requesterUserId: string;
   relatedPersonName: string;
+  /** The family member's phone as requested; null when they have no phone. */
+  relatedPersonPhone: string | null;
   relationshipType: FamilyType;
   effectiveFrom: string;
   status: "PENDING" | "APPROVED" | "REJECTED";

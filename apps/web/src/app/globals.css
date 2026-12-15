@@ -2777,7 +2777,22 @@ a { color: var(--ui-primary); }
 .member-family-request-form { display: grid; gap: 16px; }
 .member-family-request-form > .ui-field { max-width: 520px; }
 .member-family-request-rows { display: grid; gap: 14px; }
-.member-family-request-row { display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(150px, 1fr) minmax(150px, 1fr) auto; align-items: end; gap: 14px; }
+/* Name, relationship and date on one line (as before); the phone sits under the name. */
+.member-family-request-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(150px, 1fr) minmax(150px, 1fr) auto;
+  grid-template-areas: "name type date remove" "phone phone phone phone";
+  align-items: end;
+  gap: 10px 14px;
+}
+.member-family-request-row + .member-family-request-row { padding-top: 14px; border-top: 1px solid var(--ui-border); }
+.member-family-cell-name { grid-area: name; }
+.member-family-cell-type { grid-area: type; }
+.member-family-cell-date { grid-area: date; }
+.member-family-remove-row { grid-area: remove; }
+.member-family-phone { grid-area: phone; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; }
+.member-family-phone > .ui-field { flex: 0 1 280px; margin: 0; }
+.member-family-phone > .family-no-phone { min-height: 42px; }
 .member-family-remove-row { min-height: 42px; }
 .member-family-request-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .ui-family-requests { display: grid; gap: 12px; margin: 0 0 20px; }
@@ -2785,7 +2800,9 @@ a { color: var(--ui-primary); }
 @media (max-width: 639px) {
   .member-family-toolbar { align-items: stretch; flex-direction: column; }
   .member-family-toolbar .ui-directory-search { width: 100%; }
-  .member-family-request-row { grid-template-columns: 1fr; gap: 10px; }
+  .member-family-request-row { grid-template-columns: 1fr; grid-template-areas: "name" "phone" "type" "date" "remove"; gap: 10px; }
+  .member-family-phone > .ui-field { flex: 1 1 100%; }
+  .member-family-phone > .family-no-phone { min-height: 0; }
   .member-family-request-actions { align-items: stretch; flex-direction: column; }
   .member-family-request-actions .ui-button { width: 100%; }
 }
@@ -2801,6 +2818,7 @@ a { color: var(--ui-primary); }
 .ui-family-entry th:nth-child(2), .ui-family-entry td:nth-child(2) { width: 25%; }
 .ui-family-entry th:nth-child(3), .ui-family-entry td:nth-child(3) { width: 25%; }
 .ui-family-entry td { min-width: 0; vertical-align: top; }
+.ui-family-panel .ui-family-entry .ui-table tbody tr + tr td { border-top: 1px solid var(--ui-border); padding-top: 12px; }
 .ui-family-entry .ui-control { min-width: 0; }
 .ui-family-entry-add { display: flex; justify-content: flex-start; }
 .ui-family-date-end {
@@ -4499,6 +4517,10 @@ a { color: var(--ui-primary); }
   color: var(--ui-primary);
   font-weight: 700;
 }
+.edir-amount-setup-missing { display: grid; gap: 12px; margin-bottom: 4px; }
+.edir-amount-setup-missing h4 { margin: 0 0 4px; font-size: 0.9rem; }
+.edir-amount-setup-missing ul { margin: 0; padding-left: 1.2rem; color: var(--ui-muted); }
+.edir-amount-setup-missing li { margin: 2px 0; }
 
 .platform-subscription-description {
   margin: -0.25rem 0 1rem;

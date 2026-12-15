@@ -9,6 +9,7 @@ import { paymentSmsText, queueSms, renderSmsTemplate } from "../../comms/emit-sm
 import { effectiveRules, utcDayStart } from "../rules/registration-rules.js";
 import { assertEdirFeature, edirSubscriptionPeriod, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
+import { householdAccountId, householdHeadContacts } from "../household-access.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import {
   recordPayment,
@@ -191,7 +192,7 @@ export class EdirContributionService {
       const request = await tx.edirContributionPaymentRequest.findFirst({
         where: { tenantId, edirWorkspaceId: workspace, requestId },
         include: {
-          membership: { select: { userId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
+          membership: { select: { userId: true, currentHeadUserId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } },
           obligation: {
             include: {
               obligationIdentityRef: {
@@ -212,7 +213,7 @@ export class EdirContributionService {
       if (parsed.data.decision === "REJECTED") {
         await tx.edirContributionPaymentRequest.update({ where: { requestId }, data: { status: "REJECTED", reviewedAt: now, reviewedByUserId: actor, reviewNote: parsed.data.reviewNote || null } });
         await audit(tx, tenantId, actor, "EDIR_PAYMENT_REQUEST", requestId, "EDIR_PAYMENT_REQUEST_REJECTED");
-        await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_REQUEST_REJECTED", userIds: [request.membership.userId], payload: { requestId, amount: request.amount.toString(), obligationType: request.obligation.obligationType, reviewNote: parsed.data.reviewNote || null }, now });
+        await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_REQUEST_REJECTED", userIds: [householdAccountId(request.membership)], payload: { requestId, amount: request.amount.toString(), obligationType: request.obligation.obligationType, reviewNote: parsed.data.reviewNote || null }, now });
         return { requestId, status: "REJECTED" };
       }
       const allocations = request.obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId;
@@ -252,7 +253,7 @@ export class EdirContributionService {
       });
       // SMS: notify the member their payment request was approved.
       const approvedMember = await tx.platformUserAccount.findFirst({
-        where: { userId: request.membership.userId, accountStatus: "ACTIVE", phone: { not: null } },
+        where: { userId: householdAccountId(request.membership), accountStatus: "ACTIVE", phone: { not: null } },
         select: { userId: true, phone: true },
       });
       if (approvedMember?.phone) {
@@ -266,7 +267,7 @@ export class EdirContributionService {
           createdByUserId: actor,
         });
       }
-      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_REQUEST_APPROVED", userIds: [request.membership.userId], payload: { requestId, amount: paymentAmount.toString(), obligationType: request.obligation.obligationType, settled, remaining: outstanding.minus(paymentAmount).toString() }, now });
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_REQUEST_APPROVED", userIds: [householdAccountId(request.membership)], payload: { requestId, amount: paymentAmount.toString(), obligationType: request.obligation.obligationType, settled, remaining: outstanding.minus(paymentAmount).toString() }, now });
       return { requestId, status: "APPROVED", paymentId: paymentId, settled };
     });
   }
@@ -430,7 +431,7 @@ export class EdirContributionService {
       if (!rule) throw new ConflictException("No registration rule version covers the next contribution date.");
       const members = await tx.edirMembership.findMany({
         where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE", joinDate: { lte: nextPeriod.start } },
-        select: { edirMembershipId: true, memberNumber: true, userId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true, accountStatus: true, phone: true } } },
+        select: { edirMembershipId: true, memberNumber: true, userId: true, currentHeadUserId: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true, accountStatus: true, phone: true } }, currentHeadUserRef: { select: { accountStatus: true, phone: true } } },
       });
       if (members.length !== parsed.data.membershipIds.length) throw new NotFoundException("One or more selected members are inactive or not eligible for the next contribution date.");
       const existingAdvance = await tx.edirContributionAdvancePayment.findFirst({ where: { tenantId, scheduleId: scheduleRow.scheduleId, periodStart: nextPeriod.start, membershipId: { in: parsed.data.membershipIds } }, select: { advanceId: true } });
@@ -466,12 +467,13 @@ export class EdirContributionService {
         Members: assignedMembers,
       });
       await createInAppNotifications(tx, {
-        tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_RECORDED", userIds: members.map((member) => member.userId),
+        tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_RECORDED", userIds: members.map(householdAccountId),
         payload: { paymentId, amount: perMemberAmount.toString(), obligationType: "REGULAR_CONTRIBUTION", settled: true, remaining: "0", paidAt: parsed.data.paidAt, advance: true, nextContributionDate: dateText(nextPeriod.start) }, now,
       });
-      const smsRecipients = members.flatMap((member) => member.userRef.accountStatus === "ACTIVE" && member.userRef.phone
-        ? [{ userId: member.userId, phone: member.userRef.phone, roleContext: "EDIR_MEMBER" }]
-        : []);
+      const smsRecipients = members.flatMap((member) => {
+        const head = member.currentHeadUserId ? member.currentHeadUserRef : member.userRef;
+        return head?.accountStatus === "ACTIVE" && head.phone ? [{ userId: householdAccountId(member), phone: head.phone, roleContext: "EDIR_MEMBER" }] : [];
+      });
       if (smsRecipients.length) await queueSms(tx, {
         tenantId, sourceDomain: "EDIR", edirWorkspaceId: workspace,
         sourceEntityType: "FINANCE_PAYMENT", sourceEntityId: paymentId,
@@ -540,7 +542,7 @@ export class EdirContributionService {
       }
       if (!configuredAmount || Number(configuredAmount) <= 0) throw new ConflictException("Configure a fixed amount for this obligation or penalty type in EDIR Amount settings before recording it.");
       const fixedAmount = new Prisma.Decimal(configuredAmount);
-      const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" }, select: { edirMembershipId: true, userId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
+      const memberships = await tx.edirMembership.findMany({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" }, select: { edirMembershipId: true, userId: true, currentHeadUserId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       if (memberships.length !== parsed.data.membershipIds.length) throw new NotFoundException("One or more selected members are unavailable or inactive in this EDIR.");
       const rules = await effectiveRules(tx, tenantId, workspace, now);
       if (!rules) throw new ConflictException("No effective EDIR rules are configured.");
@@ -590,7 +592,7 @@ export class EdirContributionService {
         currency: "ETB",
         dueDate: parsed.data.dueDate,
       });
-      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PENALTY_FEE_ASSIGNED", userIds: memberships.map((membership) => membership.userId), payload: { amount: fixedAmount.toString(), obligationType: parsed.data.type, reason: obligationReason, dueDate: parsed.data.dueDate }, now });
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PENALTY_FEE_ASSIGNED", userIds: memberships.map(householdAccountId), payload: { amount: fixedAmount.toString(), obligationType: parsed.data.type, reason: obligationReason, dueDate: parsed.data.dueDate }, now });
       return { createdCount: rows.length };
     });
   }
@@ -643,7 +645,7 @@ export class EdirContributionService {
       }
       const memberships = await tx.edirMembership.findMany({
         where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: { in: parsed.data.membershipIds }, currentStatus: "ACTIVE" },
-        select: { edirMembershipId: true, userId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } },
+        select: { edirMembershipId: true, userId: true, currentHeadUserId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } },
       });
       if (memberships.length !== parsed.data.membershipIds.length) throw new NotFoundException("One or more selected members are unavailable or inactive in this EDIR.");
 
@@ -685,7 +687,7 @@ export class EdirContributionService {
       });
       await createInAppNotifications(tx, {
         tenantId, workspaceId: workspace, eventType: "EDIR_PENALTY_FEE_ASSIGNED",
-        userIds: memberships.map((membership) => membership.userId),
+        userIds: memberships.map(householdAccountId),
         payload: { amount: original.amount.toString(), obligationType: original.obligationType, reason: original.reason, dueDate: dateText(original.dueDate) },
         now,
       });
@@ -710,7 +712,7 @@ export class EdirContributionService {
       const { outstanding } = paymentBalance(obligation.amount, obligation.obligationIdentityRef.financepaymentallocationByObligationIdentityId);
       const paymentAmount = new Prisma.Decimal(parsed.data.amount);
       const settled = validateInstallment(paymentAmount, outstanding, { paid: "This obligation is already fully paid.", exceeds: "Payment cannot exceed the obligation's outstanding balance." });
-      const member = await tx.edirMembership.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: parsed.data.membershipId }, select: { userId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
+      const member = await tx.edirMembership.findFirstOrThrow({ where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: parsed.data.membershipId }, select: { userId: true, currentHeadUserId: true, memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } });
       const paidAt = new Date(parsed.data.paidAt);
       const paymentId = await recordPayment(tx, tenantId, {
         payerUserId: member.userId,
@@ -748,7 +750,7 @@ export class EdirContributionService {
       });
       // SMS: notify the member their payment was recorded.
       const paidMember = await tx.platformUserAccount.findFirst({
-        where: { userId: member.userId, accountStatus: "ACTIVE", phone: { not: null } },
+        where: { userId: householdAccountId(member), accountStatus: "ACTIVE", phone: { not: null } },
         select: { userId: true, phone: true },
       });
       if (paidMember?.phone) {
@@ -763,7 +765,7 @@ export class EdirContributionService {
           createdByUserId: actor,
         });
       }
-      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_RECORDED", userIds: [member.userId], payload: { paymentId, amount: paymentAmount.toString(), obligationType: obligation.obligationType, settled, remaining: outstanding.minus(paymentAmount).toString(), paidAt: paidAt.toISOString() }, now });
+      await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_PAYMENT_RECORDED", userIds: [householdAccountId(member)], payload: { paymentId, amount: paymentAmount.toString(), obligationType: obligation.obligationType, settled, remaining: outstanding.minus(paymentAmount).toString(), paidAt: paidAt.toISOString() }, now });
       return { paymentId, obligationId: obligation.edirObligationId, amount: paymentAmount.toString(), paidAt: paidAt.toISOString(), settled };
     });
   }
@@ -858,10 +860,7 @@ export class EdirContributionService {
     // Collection dates and times follow Ethiopia's UTC+03:00 calendar.
     const today = addisDayStart(now);
     const schedules = await tx.edirContributionSchedule.findMany({ where: { tenantId, edirWorkspaceId: workspace, effectiveFrom: { lte: today } }, orderBy: { effectiveFrom: "asc" } });
-    const inAppRecipients = await tx.edirMembership.findMany({
-      where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", userRef: { is: { accountStatus: "ACTIVE" } } },
-      select: { userId: true },
-    });
+    const inAppRecipients = await householdHeadContacts(tx, { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE" });
     let queued = 0;
     for (const version of schedules) {
       const schedule = scheduleValue(version);
@@ -876,12 +875,12 @@ export class EdirContributionService {
         const scheduledAt = new Date(`${dateText(reminderDate)}T${schedule.collectionTime}:00+03:00`);
         if (scheduledAt > now) break;
         const unpaid = await tx.$queryRaw<Array<{ userId: string; phone: string | null; outstanding: string }>>`
-          SELECT m.user_id AS "userId", u.phone AS phone,
+          SELECT u.user_id AS "userId", u.phone AS phone,
             GREATEST(ob.amount - COALESCE(paid.amount, 0), 0)::numeric(19,2)::text AS outstanding
           FROM edir.contribution_obligation ob
           JOIN edir.membership m ON m.edir_membership_id = ob.edir_membership_id
             AND m.tenant_id = ob.tenant_id AND m.current_status = 'ACTIVE'
-          JOIN platform.user_account u ON u.user_id = m.user_id
+          JOIN platform.user_account u ON u.user_id = COALESCE(m.current_head_user_id, m.user_id)
             AND u.account_status = 'ACTIVE'
           LEFT JOIN LATERAL (
             SELECT sum(a.allocated_amount) AS amount

@@ -66,9 +66,11 @@ export type Operation =
   | "benefitAssistance"
   | "benefitDecision"
   | "benefitFulfillment";
+/** The phone number already belongs to another person record (the screen asks "same person?"). */
+export type PhoneOwnerConflict = { personId: string; personName: string; hasSignIn: boolean };
 export type ActionResult<T = unknown> =
   | { ok: true; value: T }
-  | { ok: false; message: string };
+  | { ok: false; message: string; phoneOwner?: PhoneOwnerConflict };
 // Used by server actions only. Route IDs are requests; the API supplies authority.
 export async function requestEdir(
   cookie: string,
@@ -289,7 +291,10 @@ export async function requestEdir(
       },
     );
     if (response.ok) return { ok: true, value: await response.json() };
-    const responseBody = await response.json().catch(() => null) as { message?: unknown } | null;
+    const responseBody = await response.json().catch(() => null) as { message?: unknown; code?: unknown; personId?: unknown; personName?: unknown; hasSignIn?: unknown } | null;
+    const phoneOwner: PhoneOwnerConflict | undefined = response.status === 409 && responseBody?.code === "PHONE_BELONGS_TO_PERSON" && typeof responseBody.personId === "string"
+      ? { personId: responseBody.personId, personName: typeof responseBody.personName === "string" ? responseBody.personName : "", hasSignIn: responseBody.hasSignIn === true }
+      : undefined;
     const validationMessage = typeof responseBody?.message === "string" && responseBody.message !== "Bad Request"
       ? responseBody.message
       : undefined;
@@ -366,7 +371,7 @@ export async function requestEdir(
                     ? validationMessage
                   : conflict
                 : "The service is unavailable. Please try again.";
-    return { ok: false, message };
+    return { ok: false, message, ...(phoneOwner ? { phoneOwner } : {}) };
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {
       return {

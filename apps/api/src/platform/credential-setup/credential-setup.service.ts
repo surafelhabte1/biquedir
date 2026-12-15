@@ -2,9 +2,11 @@
   BadRequestException,
   ConflictException,
   Logger,
+  ForbiddenException,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { hashPassword } from "better-auth/crypto";
+import { householdHeadOf } from "../../edir/household-access.js";
 import { randomUUID } from "node:crypto";
 import twilio from "twilio";
 import { PlatformValidation } from "@biquedir/validation";
@@ -140,6 +142,16 @@ async function setCredentialPassword(
   });
 }
 
+/** A head who has died and has a successor no longer signs in (platform.is_former_household_head). */
+async function isFormerHouseholdHead(client: { $queryRaw: typeof prisma.$queryRaw }, authUserId: string) {
+  const rows = await client.$queryRaw<{ blocked: boolean }[]>`SELECT platform.is_former_household_head(${authUserId}::uuid) AS blocked`;
+  return rows[0]?.blocked === true;
+}
+const formerHouseholdHead = () => new ForbiddenException({
+  code: "FORMER_HOUSEHOLD_HEAD",
+  message: "This household now has a new head. Sign in with the successor's account.",
+});
+
 async function candidates(
   tx: Prisma.TransactionClient,
   phone: string,
@@ -192,18 +204,21 @@ async function candidates(
         const memberships = await tx.edirMembership.findMany({
           where: {
             tenantId: access.tenantId,
-            userId: account.userId,
+            // The household's current head: its original head, or the successor.
+            ...householdHeadOf(account.userId),
             currentStatus: "ACTIVE",
             edirWorkspaceRef: { status: { not: "DECOMMISSIONED" } },
           },
-          select: { edirWorkspaceId: true, memberRole: true },
+          select: { edirWorkspaceId: true, memberRole: true, currentHeadUserId: true },
         });
         for (const membership of memberships) {
+          // An office belongs to the person who was given it, not to a successor.
+          const holdsOffice = membership.memberRole !== "MEMBER" && !membership.currentHeadUserId;
           result.push({
             tenantId: access.tenantId,
             product,
             workspaceId: membership.edirWorkspaceId,
-            ...(membership.memberRole !== "MEMBER" ? { roleCode: membership.memberRole } : {}),
+            ...(holdsOffice ? { roleCode: membership.memberRole } : {}),
             userId: account.userId,
             name,
           });
@@ -324,6 +339,7 @@ export class CredentialSetupService {
       where: { username },
       select: { id: true },
     });
+    if (existing && await isFormerHouseholdHead(prisma, existing.id)) throw formerHouseholdHead();
     if (!existing) {
       const eligible = await prisma.$transaction((tx) => candidates(tx, e164));
       if (!eligible.length)
@@ -383,6 +399,7 @@ export class CredentialSetupService {
           select: { id: true },
         });
         if (existingAuthUser) {
+          if (await isFormerHouseholdHead(tx, existingAuthUser.id)) throw formerHouseholdHead();
           await setCredentialPassword(tx, existingAuthUser.id, credentials);
           await tx.authSession.deleteMany({
             where: { userId: existingAuthUser.id },

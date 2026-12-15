@@ -218,6 +218,8 @@ const HouseholdImportFamilyMember = z.strictObject({
   name: PersonNameSchema,
   relationshipType: z.string().trim().min(1).max(120),
   effectiveFrom: z.iso.date().optional(),
+  /** Blank in the workbook means the family member has no phone. */
+  phone: EthiopianPhoneSchema.optional(),
 });
 export const MembershipImport = z.strictObject({
   households: z.array(z.strictObject({
@@ -307,9 +309,20 @@ const FamilyRelationshipFields = {
   relationshipType: z.string().trim().min(1).max(120).refine(value => ["SPOUSE", "CHILD", "FATHER", "MOTHER"].includes(value) || /^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value), "Choose a valid family relationship type."),
   effectiveFrom: z.iso.date(),
 };
+/**
+ * A new family member's phone: the number, or noPhone when they have none. A number
+ * that belongs to another person needs confirmedPersonId ("same person").
+ */
+const FamilyMemberPhoneFields = {
+  phone: EthiopianPhoneSchema.optional(),
+  noPhone: z.literal(true).optional(),
+  confirmedPersonId: z.uuid().optional(),
+};
+const PHONE_CHOICE = "Enter the family member's phone number or choose No phone.";
+const hasPhoneChoice = (value: { phone?: string; noPhone?: true }) => Boolean(value.phone) !== Boolean(value.noPhone);
 export const FamilyCreate = z.union([
   z.strictObject({ ...FamilyRelationshipFields, relatedUserId: z.uuid() }),
-  z.strictObject({ ...FamilyRelationshipFields, relatedPersonName: text(300) }),
+  z.strictObject({ ...FamilyRelationshipFields, relatedPersonName: text(300), ...FamilyMemberPhoneFields }).refine(hasPhoneChoice, { message: PHONE_CHOICE, path: ["phone"] }),
 ]);
 export const FamilyUpdate = z.strictObject({
   ...FamilyRelationshipFields,
@@ -320,8 +333,10 @@ export const FamilyStatus = z.strictObject({ status: z.enum(["ALIVE", "DECEASED"
 export const FamilyHeadSuccession = z.strictObject({
   relationshipId: z.uuid(),
   phone: EthiopianPhoneSchema.optional(),
+  /** The administrator confirmed the number's existing holder is the successor. */
+  confirmedPersonId: z.uuid().optional(),
 });
-export const FamilySuccessorPhone = z.strictObject({ phone: EthiopianPhoneSchema });
+export const FamilySuccessorPhone = z.strictObject({ phone: EthiopianPhoneSchema, confirmedPersonId: z.uuid().optional() });
 export const FamilyList = z.strictObject(MembershipCursor);
 export const FamilyRelationshipRequestCreate = z.strictObject({
   membershipId: z.uuid(),
@@ -332,11 +347,15 @@ export const FamilyRelationshipRequestCreate = z.strictObject({
       z.string().regex(/^CUSTOM_SUPPORT:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i),
     ]),
     effectiveFrom: z.iso.date(),
-  })).min(1).max(25),
+    phone: EthiopianPhoneSchema.optional(),
+    noPhone: z.literal(true).optional(),
+  }).refine(hasPhoneChoice, { message: PHONE_CHOICE, path: ["phone"] })).min(1).max(25),
 });
 export const FamilyRelationshipRequestDecision = z.strictObject({
   decision: z.enum(["APPROVED", "REJECTED"]),
   reviewNote: z.string().trim().max(1000).optional(),
+  /** The requested phone belongs to this person and the administrator confirmed it is the same person. */
+  confirmedPersonId: z.uuid().optional(),
 });
 export const BylawContent = z.strictObject({ title: text(200), body: z.string().trim().min(1).max(50000).refine(v => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)) });
 export const BylawDraftUpdate = BylawContent.extend({ revision: z.number().int().min(1).max(2147483646) });

@@ -16,6 +16,19 @@ import { getT } from "../../i18n/server";
 import { readPublicMaintenanceState } from "../../lib/maintenance";
 import { getApiOrigin } from "../../lib/api-origin";
 import { MaintenanceScreen } from "../platform/maintenance/maintenance-screen";
+import { EdirAmountSetupReminder } from "../edir/amount-setup-reminder";
+
+/** Empty amounts on the EDIR's Amount settings page; null unless this officer may set them. */
+async function readEdirAmountSetupMissing(cookie: string, tenantId: string, workspaceId: string) {
+  try {
+    const response = await fetch(`${getApiOrigin()}/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/amount-setup-status`, { headers: { cookie }, cache: "no-store", signal: AbortSignal.timeout(2_500) });
+    if (!response.ok) return null;
+    const status = await response.json() as { missing?: unknown };
+    return Array.isArray(status.missing) ? status.missing.filter((item): item is string => typeof item === "string") : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function AccessDenied({ message }: { message?: string } = {}) {
   const t = await getT();
@@ -127,7 +140,18 @@ export async function ContextLanding({ title, tenantName, tenantId, children, wo
       : tenantName;
   const resolvedPageTitle = pageTitle ?? (audience === "MEMBER" ? title === "EQUB" ? "Overview" : "My Overview" : title === "EQUB" || title === "EDIR" && children ? "" : "Overview");
   const switchOrganizationLabel = title === "EQUB" ? "Switch EQUBs" : "Switch EDIRs";
-  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref} switchOrganizationLabel={switchOrganizationLabel}>{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}-${hideCycleId ?? ""}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} hideCycleId={hideCycleId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
+  // Officers who may set amounts are reminded until every amount on Amount settings is filled in.
+  let amountReminder: React.ReactNode = null;
+  if (title === "EDIR" && audience === "ADMIN" && tenantId) {
+    let edirWorkspaceId = workspaceId;
+    if (!edirWorkspaceId) {
+      const ctx = await readTenantContext(cookie, tenantId, "EDIR");
+      edirWorkspaceId = ctx.kind === "ok" ? ctx.value.workspaceId ?? undefined : undefined;
+    }
+    const missing = edirWorkspaceId ? await readEdirAmountSetupMissing(cookie, tenantId, edirWorkspaceId) : null;
+    if (missing?.length) amountReminder = <EdirAmountSetupReminder missing={missing} amountSettingsHref={`${productPath(tenantId, "EDIR")}/amount-settings?edir=${encodeURIComponent(edirWorkspaceId!)}`} />;
+  }
+  return <ApplicationShell context={sidebarContext} organization={sidebarOrganization} profileName={profile.name} profileRole={profileRole} profilePhone={profile.phone} profileAvailable={profile.available} showSidebar={showSidebar} navigation={navigation} pageTitle={resolvedPageTitle} switchTo={switchTo} switchOrganizationHref={switchOrganizationHref} switchOrganizationLabel={switchOrganizationLabel}>{amountReminder}{children ?? (title === "EQUB" ? <EqubWorkspaceView key={`${tenantId}-${workspaceId}-${cycleId}-${equbResolvedView}-${cycleStatus}-${hideCycleId ?? ""}`} tenantId={tenantId!} workspaceId={workspaceId} cycleId={cycleId} cycleStatus={cycleStatus} view={equbResolvedView} memberUserId={memberUserId} hideCycleId={hideCycleId} /> : <SectionCard title="Platform access" description="Your account is authorized for Platform Administration."><p className="ui-muted">Administrative tools are not yet available in this interface.</p></SectionCard>)}</ApplicationShell>;
 }
 
 const WORKSPACE_LABEL: Record<"EDIR" | "EQUB", string> = { EDIR: "EDIR", EQUB: "EQUB" };

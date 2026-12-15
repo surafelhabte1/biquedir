@@ -55,6 +55,14 @@ validateOrigin("WEB_ORIGIN", webOrigin);
  * UUIDs are used for Better Auth persistence so authentication
  * infrastructure follows BIQUEDIR's PostgreSQL identifier convention.
  */
+/** A head who has died and has a successor: the household now signs in with the successor's account. */
+const formerHouseholdHead = () =>
+  new APIError("FORBIDDEN", {
+    code: "FORMER_HOUSEHOLD_HEAD",
+    message:
+      "This household now has a new head. Sign in with the successor's account.",
+  });
+
 export const auth = betterAuth({
   baseURL: apiOrigin,
   secret: process.env.BETTER_AUTH_SECRET,
@@ -98,6 +106,15 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email") {
+        const email = (ctx.body as { email?: unknown }).email;
+        if (typeof email !== "string") return;
+        const former = await prisma.$queryRaw<{ blocked: boolean }[]>`
+          SELECT platform.is_former_household_head(u.id) AS blocked FROM auth."user" u WHERE lower(u.email) = lower(${email}) LIMIT 1
+        `;
+        if (former[0]?.blocked) throw formerHouseholdHead();
+        return;
+      }
       if (ctx.path !== "/sign-in/username") return;
       const body = ctx.body as { username?: unknown };
       const submitted = body.username;
@@ -115,6 +132,10 @@ export const auth = betterAuth({
         body.username = canonicalUsername.startsWith("251")
           ? `+${canonicalUsername}`
           : canonicalUsername;
+      const former = await prisma.$queryRaw<{ blocked: boolean }[]>`
+        SELECT platform.is_former_household_head(u.id) AS blocked FROM auth."user" u WHERE u.username = ${canonicalUsername ?? aliasUsername} LIMIT 1
+      `;
+      if (former[0]?.blocked) throw formerHouseholdHead();
       // A household waiting for its successor to verify the new phone cannot sign in
       // with a password until the number is confirmed by SMS code.
       const pending = await prisma.$queryRaw<{ id: string }[]>`

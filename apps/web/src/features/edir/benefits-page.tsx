@@ -247,8 +247,15 @@ export function EdirBenefitsPage({ tenantId, workspaceId, memberView, initial, s
             <strong>{item.benefitType.replaceAll("_", " ")}</strong>
             <dl className="ui-config-grid platform-workspace-details">
               {item.approval?.amount && <div><dt>{t("Approved support")}</dt><dd>{item.approval.amount} {item.approval.currency}</dd></div>}
-              {item.approval?.amount && <div><dt>{t("Paid to date")}</dt><dd>{item.paidAmount ?? item.fulfillments.reduce((total, payment) => total + Number(payment.amount ?? 0), 0).toFixed(2)} {item.approval.currency}</dd></div>}
-              {item.approval?.amount && <div><dt>{t("Remaining amount")}</dt><dd>{item.remainingAmount ?? Math.max(0, Number(item.approval.amount) - Number(item.paidAmount ?? 0)).toFixed(2)} {item.approval.currency}</dd></div>}
+              {item.approval?.amount && (() => {
+                // The member view carries the payments but not the totals: derive both from the payments.
+                const paid = item.paidAmount ?? item.fulfillments.reduce((total, payment) => total + Number(payment.amount ?? 0), 0).toFixed(2);
+                const remaining = item.remainingAmount ?? Math.max(0, Number(item.approval.amount) - Number(paid)).toFixed(2);
+                return <>
+                  <div><dt>{t("Paid to date")}</dt><dd>{paid} {item.approval.currency}</dd></div>
+                  <div><dt>{t("Remaining amount")}</dt><dd>{remaining} {item.approval.currency}</dd></div>
+                </>;
+              })()}
               {item.approval?.note && <div><dt>{t("Support note")}</dt><dd>{item.approval.note}</dd></div>}
             </dl>
             <PaymentHistory tenantId={tenantId} payments={item.fulfillments.map((fulfillment) => ({

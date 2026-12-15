@@ -142,7 +142,7 @@ export async function edirActorRoleLabel(
   workspaceId: string,
 ) {
   const role = await tx.edirMembership.findFirst({
-    where: { tenantId, edirWorkspaceId: workspaceId, userId: actor },
+    where: { tenantId, edirWorkspaceId: workspaceId, userId: actor, currentHeadUserId: null },
     select: { memberRole: true },
   });
   return role?.memberRole === "SECRETARY" ? "Secretary"

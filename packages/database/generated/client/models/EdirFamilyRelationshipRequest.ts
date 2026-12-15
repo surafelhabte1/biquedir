@@ -31,6 +31,7 @@ export type EdirFamilyRelationshipRequestMinAggregateOutputType = {
   edirMembershipId: string | null
   requesterUserId: string | null
   relatedPersonName: string | null
+  relatedPersonPhone: string | null
   relationshipType: string | null
   effectiveFrom: Date | null
   status: string | null
@@ -47,6 +48,7 @@ export type EdirFamilyRelationshipRequestMaxAggregateOutputType = {
   edirMembershipId: string | null
   requesterUserId: string | null
   relatedPersonName: string | null
+  relatedPersonPhone: string | null
   relationshipType: string | null
   effectiveFrom: Date | null
   status: string | null
@@ -63,6 +65,7 @@ export type EdirFamilyRelationshipRequestCountAggregateOutputType = {
   edirMembershipId: number
   requesterUserId: number
   relatedPersonName: number
+  relatedPersonPhone: number
   relationshipType: number
   effectiveFrom: number
   status: number
@@ -81,6 +84,7 @@ export type EdirFamilyRelationshipRequestMinAggregateInputType = {
   edirMembershipId?: true
   requesterUserId?: true
   relatedPersonName?: true
+  relatedPersonPhone?: true
   relationshipType?: true
   effectiveFrom?: true
   status?: true
@@ -97,6 +101,7 @@ export type EdirFamilyRelationshipRequestMaxAggregateInputType = {
   edirMembershipId?: true
   requesterUserId?: true
   relatedPersonName?: true
+  relatedPersonPhone?: true
   relationshipType?: true
   effectiveFrom?: true
   status?: true
@@ -113,6 +118,7 @@ export type EdirFamilyRelationshipRequestCountAggregateInputType = {
   edirMembershipId?: true
   requesterUserId?: true
   relatedPersonName?: true
+  relatedPersonPhone?: true
   relationshipType?: true
   effectiveFrom?: true
   status?: true
@@ -202,6 +208,7 @@ export type EdirFamilyRelationshipRequestGroupByOutputType = {
   edirMembershipId: string
   requesterUserId: string
   relatedPersonName: string
+  relatedPersonPhone: string | null
   relationshipType: string
   effectiveFrom: Date
   status: string
@@ -239,6 +246,7 @@ export type EdirFamilyRelationshipRequestWhereInput = {
   edirMembershipId?: Prisma.UuidFilter<"EdirFamilyRelationshipRequest"> | string
   requesterUserId?: Prisma.UuidFilter<"EdirFamilyRelationshipRequest"> | string
   relatedPersonName?: Prisma.StringFilter<"EdirFamilyRelationshipRequest"> | string
+  relatedPersonPhone?: Prisma.StringNullableFilter<"EdirFamilyRelationshipRequest"> | string | null
   relationshipType?: Prisma.StringFilter<"EdirFamilyRelationshipRequest"> | string
   effectiveFrom?: Prisma.DateTimeFilter<"EdirFamilyRelationshipRequest"> | Date | string
   status?: Prisma.StringFilter<"EdirFamilyRelationshipRequest"> | string
@@ -255,6 +263,7 @@ export type EdirFamilyRelationshipRequestOrderByWithRelationInput = {
   edirMembershipId?: Prisma.SortOrder
   requesterUserId?: Prisma.SortOrder
   relatedPersonName?: Prisma.SortOrder
+  relatedPersonPhone?: Prisma.SortOrderInput | Prisma.SortOrder
   relationshipType?: Prisma.SortOrder
   effectiveFrom?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -274,6 +283,7 @@ export type EdirFamilyRelationshipRequestWhereUniqueInput = Prisma.AtLeast<{
   edirMembershipId?: Prisma.UuidFilter<"EdirFamilyRelationshipRequest"> | string
   requesterUserId?: Prisma.UuidFilter<"EdirFamilyRelationshipRequest"> | string
   relatedPersonName?: Prisma.StringFilter<"EdirFamilyRelationshipRequest"> | string
+  relatedPersonPhone?: Prisma.StringNullableFilter<"EdirFamilyRelationshipRequest"> | string | null
   relationshipType?: Prisma.StringFilter<"EdirFamilyRelationshipRequest"> | string
   effectiveFrom?: Prisma.DateTimeFilter<"EdirFamilyRelationshipRequest"> | Date | string
   status?: Prisma.StringFilter<"EdirFamilyRelationshipRequest"> | string
@@ -290,6 +300,7 @@ export type EdirFamilyRelationshipRequestOrderByWithAggregationInput = {
   edirMembershipId?: Prisma.SortOrder
   requesterUserId?: Prisma.SortOrder
   relatedPersonName?: Prisma.SortOrder
+  relatedPersonPhone?: Prisma.SortOrderInput | Prisma.SortOrder
   relationshipType?: Prisma.SortOrder
   effectiveFrom?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -312,6 +323,7 @@ export type EdirFamilyRelationshipRequestScalarWhereWithAggregatesInput = {
   edirMembershipId?: Prisma.UuidWithAggregatesFilter<"EdirFamilyRelationshipRequest"> | string
   requesterUserId?: Prisma.UuidWithAggregatesFilter<"EdirFamilyRelationshipRequest"> | string
   relatedPersonName?: Prisma.StringWithAggregatesFilter<"EdirFamilyRelationshipRequest"> | string
+  relatedPersonPhone?: Prisma.StringNullableWithAggregatesFilter<"EdirFamilyRelationshipRequest"> | string | null
   relationshipType?: Prisma.StringWithAggregatesFilter<"EdirFamilyRelationshipRequest"> | string
   effectiveFrom?: Prisma.DateTimeWithAggregatesFilter<"EdirFamilyRelationshipRequest"> | Date | string
   status?: Prisma.StringWithAggregatesFilter<"EdirFamilyRelationshipRequest"> | string
@@ -328,6 +340,7 @@ export type EdirFamilyRelationshipRequestCreateInput = {
   edirMembershipId: string
   requesterUserId: string
   relatedPersonName: string
+  relatedPersonPhone?: string | null
   relationshipType: string
   effectiveFrom: Date | string
   status?: string
@@ -344,6 +357,7 @@ export type EdirFamilyRelationshipRequestUncheckedCreateInput = {
   edirMembershipId: string
   requesterUserId: string
   relatedPersonName: string
+  relatedPersonPhone?: string | null
   relationshipType: string
   effectiveFrom: Date | string
   status?: string
@@ -360,6 +374,7 @@ export type EdirFamilyRelationshipRequestUpdateInput = {
   edirMembershipId?: Prisma.StringFieldUpdateOperationsInput | string
   requesterUserId?: Prisma.StringFieldUpdateOperationsInput | string
   relatedPersonName?: Prisma.StringFieldUpdateOperationsInput | string
+  relatedPersonPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   relationshipType?: Prisma.StringFieldUpdateOperationsInput | string
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -376,6 +391,7 @@ export type EdirFamilyRelationshipRequestUncheckedUpdateInput = {
   edirMembershipId?: Prisma.StringFieldUpdateOperationsInput | string
   requesterUserId?: Prisma.StringFieldUpdateOperationsInput | string
   relatedPersonName?: Prisma.StringFieldUpdateOperationsInput | string
+  relatedPersonPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   relationshipType?: Prisma.StringFieldUpdateOperationsInput | string
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -392,6 +408,7 @@ export type EdirFamilyRelationshipRequestCreateManyInput = {
   edirMembershipId: string
   requesterUserId: string
   relatedPersonName: string
+  relatedPersonPhone?: string | null
   relationshipType: string
   effectiveFrom: Date | string
   status?: string
@@ -408,6 +425,7 @@ export type EdirFamilyRelationshipRequestUpdateManyMutationInput = {
   edirMembershipId?: Prisma.StringFieldUpdateOperationsInput | string
   requesterUserId?: Prisma.StringFieldUpdateOperationsInput | string
   relatedPersonName?: Prisma.StringFieldUpdateOperationsInput | string
+  relatedPersonPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   relationshipType?: Prisma.StringFieldUpdateOperationsInput | string
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -424,6 +442,7 @@ export type EdirFamilyRelationshipRequestUncheckedUpdateManyInput = {
   edirMembershipId?: Prisma.StringFieldUpdateOperationsInput | string
   requesterUserId?: Prisma.StringFieldUpdateOperationsInput | string
   relatedPersonName?: Prisma.StringFieldUpdateOperationsInput | string
+  relatedPersonPhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   relationshipType?: Prisma.StringFieldUpdateOperationsInput | string
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
@@ -440,6 +459,7 @@ export type EdirFamilyRelationshipRequestCountOrderByAggregateInput = {
   edirMembershipId?: Prisma.SortOrder
   requesterUserId?: Prisma.SortOrder
   relatedPersonName?: Prisma.SortOrder
+  relatedPersonPhone?: Prisma.SortOrder
   relationshipType?: Prisma.SortOrder
   effectiveFrom?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -456,6 +476,7 @@ export type EdirFamilyRelationshipRequestMaxOrderByAggregateInput = {
   edirMembershipId?: Prisma.SortOrder
   requesterUserId?: Prisma.SortOrder
   relatedPersonName?: Prisma.SortOrder
+  relatedPersonPhone?: Prisma.SortOrder
   relationshipType?: Prisma.SortOrder
   effectiveFrom?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -472,6 +493,7 @@ export type EdirFamilyRelationshipRequestMinOrderByAggregateInput = {
   edirMembershipId?: Prisma.SortOrder
   requesterUserId?: Prisma.SortOrder
   relatedPersonName?: Prisma.SortOrder
+  relatedPersonPhone?: Prisma.SortOrder
   relationshipType?: Prisma.SortOrder
   effectiveFrom?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -490,6 +512,7 @@ export type EdirFamilyRelationshipRequestSelect<ExtArgs extends runtime.Types.Ex
   edirMembershipId?: boolean
   requesterUserId?: boolean
   relatedPersonName?: boolean
+  relatedPersonPhone?: boolean
   relationshipType?: boolean
   effectiveFrom?: boolean
   status?: boolean
@@ -506,6 +529,7 @@ export type EdirFamilyRelationshipRequestSelectCreateManyAndReturn<ExtArgs exten
   edirMembershipId?: boolean
   requesterUserId?: boolean
   relatedPersonName?: boolean
+  relatedPersonPhone?: boolean
   relationshipType?: boolean
   effectiveFrom?: boolean
   status?: boolean
@@ -522,6 +546,7 @@ export type EdirFamilyRelationshipRequestSelectUpdateManyAndReturn<ExtArgs exten
   edirMembershipId?: boolean
   requesterUserId?: boolean
   relatedPersonName?: boolean
+  relatedPersonPhone?: boolean
   relationshipType?: boolean
   effectiveFrom?: boolean
   status?: boolean
@@ -538,6 +563,7 @@ export type EdirFamilyRelationshipRequestSelectScalar = {
   edirMembershipId?: boolean
   requesterUserId?: boolean
   relatedPersonName?: boolean
+  relatedPersonPhone?: boolean
   relationshipType?: boolean
   effectiveFrom?: boolean
   status?: boolean
@@ -547,7 +573,7 @@ export type EdirFamilyRelationshipRequestSelectScalar = {
   reviewNote?: boolean
 }
 
-export type EdirFamilyRelationshipRequestOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"requestId" | "tenantId" | "edirWorkspaceId" | "edirMembershipId" | "requesterUserId" | "relatedPersonName" | "relationshipType" | "effectiveFrom" | "status" | "submittedAt" | "reviewedAt" | "reviewedByUserId" | "reviewNote", ExtArgs["result"]["edirFamilyRelationshipRequest"]>
+export type EdirFamilyRelationshipRequestOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"requestId" | "tenantId" | "edirWorkspaceId" | "edirMembershipId" | "requesterUserId" | "relatedPersonName" | "relatedPersonPhone" | "relationshipType" | "effectiveFrom" | "status" | "submittedAt" | "reviewedAt" | "reviewedByUserId" | "reviewNote", ExtArgs["result"]["edirFamilyRelationshipRequest"]>
 
 export type $EdirFamilyRelationshipRequestPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "EdirFamilyRelationshipRequest"
@@ -559,6 +585,7 @@ export type $EdirFamilyRelationshipRequestPayload<ExtArgs extends runtime.Types.
     edirMembershipId: string
     requesterUserId: string
     relatedPersonName: string
+    relatedPersonPhone: string | null
     relationshipType: string
     effectiveFrom: Date
     status: string
@@ -995,6 +1022,7 @@ export interface EdirFamilyRelationshipRequestFieldRefs {
   readonly edirMembershipId: Prisma.FieldRef<"EdirFamilyRelationshipRequest", 'String'>
   readonly requesterUserId: Prisma.FieldRef<"EdirFamilyRelationshipRequest", 'String'>
   readonly relatedPersonName: Prisma.FieldRef<"EdirFamilyRelationshipRequest", 'String'>
+  readonly relatedPersonPhone: Prisma.FieldRef<"EdirFamilyRelationshipRequest", 'String'>
   readonly relationshipType: Prisma.FieldRef<"EdirFamilyRelationshipRequest", 'String'>
   readonly effectiveFrom: Prisma.FieldRef<"EdirFamilyRelationshipRequest", 'DateTime'>
   readonly status: Prisma.FieldRef<"EdirFamilyRelationshipRequest", 'String'>

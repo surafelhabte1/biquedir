@@ -72,6 +72,8 @@ export interface EdirMemberFamilyPage {
     currentHeadName: string;
     currentHeadEffectiveFrom: string;
     householdPhone?: string | null;
+    /** Signed in with the original head's account after a successor took over. */
+    viewOnly?: boolean;
     formerHouseholdHeads: {
       successionId: string;
       name: string;

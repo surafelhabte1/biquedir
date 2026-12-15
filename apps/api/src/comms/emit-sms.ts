@@ -1,6 +1,6 @@
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { equbPlanEntitlements, queueEdirSms } from "../platform/subscription-plans/entitlements.js";
-import { hasTemplateValues, isValidTemplateText, readTemplateContent, renderTemplate, upgradeLegacyTemplate } from "../platform/notifications/notification-template.catalog.js";
+import { hasTemplateValues, isGenericTemplateText, isValidTemplateText, readTemplateContent, renderTemplate, upgradeLegacyTemplate } from "../platform/notifications/notification-template.catalog.js";
 export interface SmsRecipient {
   userId: string;
   /** Normalized E.164 phone. Callers pass only recipients that have one. */
@@ -61,7 +61,7 @@ export async function renderSmsTemplate(
     Array.isArray(template.variables) ? template.variables.filter((item): item is string => typeof item === "string") : [],
   );
   const smsBody = content.smsBody;
-  if (!smsBody || !isValidTemplateText(smsBody, allowedVariables) || !hasTemplateValues(smsBody, values)) return fallback;
+  if (!smsBody || isGenericTemplateText(templateCode, smsBody) || !isValidTemplateText(smsBody, allowedVariables) || !hasTemplateValues(smsBody, values)) return fallback;
   return renderTemplate(smsBody, values, allowedVariables) || fallback;
 }
 
