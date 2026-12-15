@@ -12,6 +12,7 @@ export type MeetingMember = {
   memberNumber: string;
   name: string;
   phone: string | null;
+  avatarUri?: string | null;
 };
 
 export type MeetingAttendance = {
@@ -19,6 +20,7 @@ export type MeetingAttendance = {
   memberNumber: string;
   memberName: string;
   status: string;
+  avatarUri?: string | null;
 };
 
 export type EdirMeeting = {

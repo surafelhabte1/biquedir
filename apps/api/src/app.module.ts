@@ -12,7 +12,10 @@ import { EdirController } from "./edir/workspace/edir.controller.js";
 import { EqubWorkspaceController } from "./equb/workspace/workspace.controller.js";
 import { EqubSavingsController } from "./equb/savings/savings.controller.js";
 import { EqubContributionReminderScheduler } from "./equb/savings/contribution-reminder.scheduler.js";
-import { PlatformFilesController } from "./platform/files/files.controller.js";
+import {
+  PlatformFilesController,
+  PlatformMemberAvatarController,
+} from "./platform/files/files.controller.js";
 import { EqubPayoutSignatureController } from "./equb/payout/signatures.controller.js";
 import { EqubPayoutController } from "./equb/payout/payout.controller.js";
 import { MemberResolveController } from "./platform/members/member-resolve.controller.js";
@@ -55,6 +58,7 @@ import { MaintenanceScheduler } from "./platform/maintenance/maintenance-schedul
     EqubPayoutController,
     MemberResolveController,
     PlatformFilesController,
+    PlatformMemberAvatarController,
     PlatformWorkspaceManagementController,
     PlatformOverviewController,
     NotificationsController,

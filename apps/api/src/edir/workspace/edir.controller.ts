@@ -10,7 +10,10 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 import { EdirWorkspaceService } from "./workspace.service.js";
@@ -23,6 +26,10 @@ import { EdirGovernanceService } from "../governance/governance.service.js";
 import { EdirBenefitService } from "../benefits/benefit.service.js";
 import { EdirFinancialRegisterService } from "../finance/financial-register.service.js";
 import { EdirFinancialAmountSettingsService } from "../settings/financial-amount-settings.service.js";
+import {
+  MAX_MEMBER_AVATAR_BYTES,
+} from "../../platform/files/member-avatar.js";
+import type { UploadedFilePart } from "../../platform/files/files.service.js";
 type Request = { headers: IncomingHttpHeaders };
 @Controller("api/edir/tenants/:tenantId/workspaces")
 export class EdirController {
@@ -388,6 +395,28 @@ export class EdirController {
   ) {
     return this.members.retrieveForUpdate(
       fromNodeHeaders(req.headers), tenant, workspace, membership,
+    );
+  }
+  @Post(":workspaceId/memberships/:membershipId/avatar")
+  @Header("Cache-Control", "no-store")
+  @UseInterceptors(
+    FileInterceptor("file", {
+      limits: { fileSize: MAX_MEMBER_AVATAR_BYTES },
+    }),
+  )
+  uploadMemberAvatar(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @UploadedFile() file: UploadedFilePart | undefined,
+  ) {
+    return this.members.uploadAvatar(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+      file,
     );
   }
   @Post(":workspaceId/memberships")

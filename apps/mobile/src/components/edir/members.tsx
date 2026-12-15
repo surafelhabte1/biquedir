@@ -15,7 +15,10 @@ import { useTheme } from "react-native-paper";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
-function mapMember(member: Membership): WorkspaceMemberListItem {
+function mapMember(
+  member: Membership,
+  tenantId: string,
+): WorkspaceMemberListItem {
   const person = member.person;
   const name = [person.givenName, person.fatherName, person.grandfatherName]
     .filter(Boolean)
@@ -24,6 +27,8 @@ function mapMember(member: Membership): WorkspaceMemberListItem {
   return {
     id: member.membershipId,
     name,
+    tenantId,
+    avatarUri: person.avatarUri,
     details: `Member #${member.memberNumber}`,
     searchText: [
       person.givenName,
@@ -78,7 +83,7 @@ export function Members({
     retry: false,
   });
   const memberships = query.data?.memberships ?? [];
-  const members = memberships.map(mapMember);
+  const members = memberships.map((member) => mapMember(member, tenantId));
   const { colors } = useTheme();
 
   if (!data.actions?.readMembers) {

@@ -3,6 +3,7 @@ import {
   type MenuItemtype,
 } from "@/src/components/common/menu";
 import { Text } from "@/src/components/ui/text";
+import { MemberAvatar } from "@/src/components/common/member-avatar";
 import { MoreHorizontal } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -19,11 +20,13 @@ const attendanceOptions = [
 
 export function MeetingAttendanceRow({
   member,
+  tenantId,
   value,
   onChange,
   disabled = false,
 }: {
   member: MeetingMember;
+  tenantId: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
@@ -63,28 +66,12 @@ export function MeetingAttendanceRow({
             },
           ]}
         >
-          <View
-            style={[
-              styles.avatar,
-              { backgroundColor: colors.secondaryContainer },
-            ]}
-          >
-            <Text
-              disableTranslation
-              style={[
-                styles.avatarText,
-                { color: colors.onSecondaryContainer },
-              ]}
-            >
-              {member.name
-                .trim()
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((part) => part[0] ?? "")
-                .join("")
-                .toUpperCase()}
-            </Text>
-          </View>
+          <MemberAvatar
+            name={member.name}
+            tenantId={tenantId}
+            avatarUri={member.avatarUri}
+            size={40}
+          />
           <View style={styles.member}>
             <Text
               disableTranslation
@@ -132,14 +119,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     gap: 12,
   },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { fontSize: 13, fontWeight: "700" },
   member: { flex: 1, gap: 3 },
   memberName: {
     fontSize: 14,

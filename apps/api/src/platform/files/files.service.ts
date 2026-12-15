@@ -38,7 +38,7 @@ const ALLOWED: Record<string, string> = {
 
 const PURPOSES = new Set(["payment-evidence"]);
 
-function storageRoot() {
+export function storageRoot() {
   return resolve(process.env.FILE_STORAGE_DIR ?? join(process.cwd(), "storage"));
 }
 

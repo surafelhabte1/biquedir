@@ -1,7 +1,7 @@
 import i18n from "@/i18n";
 import { Index as Header } from "@/src/components/common/header";
 import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
-import { Index as Avatar } from "@/src/components/ui/avatar";
+import { MemberAvatar } from "@/src/components/common/member-avatar";
 import {
   FormWrapper,
   type FieldConfig,
@@ -678,6 +678,7 @@ function FamilyRelationshipsSheet({
           <FamilyRelationshipRow
             key={relationship.relationshipId}
             relationship={relationship}
+            tenantId={tenantId}
             onPress={() => setSelectedRelationship(relationship)}
           />
         ))
@@ -721,9 +722,11 @@ function canManageRelationship(relationship: FamilyRelationship) {
 
 function FamilyRelationshipRow({
   relationship,
+  tenantId,
   onPress,
 }: {
   relationship: FamilyRelationship;
+  tenantId: string;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -748,15 +751,11 @@ function FamilyRelationshipRow({
         },
       ]}
     >
-      <Avatar
-        type="TEXT"
-        title={fullName}
+      <MemberAvatar
+        name={fullName}
+        tenantId={tenantId}
+        avatarUri={relationship.person.avatarUri}
         size={38}
-        containerStyle={{
-          marginRight: 0,
-          borderRadius: 50,
-          backgroundColor: colors.primary,
-        }}
       />
       <View style={styles.familyRowContent}>
         <Text
@@ -802,31 +801,51 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 
 function MemberDetails({
   membership,
+  tenantId,
+  workspaceId,
   canUpdate,
   deactivating,
   activating,
   onEdit,
+  onAvatarUpdated,
   onDeactivate,
   onActivate,
 }: {
   membership: Membership;
+  tenantId: string;
+  workspaceId: string;
   canUpdate: boolean;
   deactivating: boolean;
   activating: boolean;
   onEdit: () => void;
+  onAvatarUpdated: () => Promise<void>;
   onDeactivate: () => void;
   onActivate: () => void;
 }) {
   const { colors } = useTheme();
   const person = membership.person;
   const fullName =
-    person.givenName ||
-    [person.givenName, person.fatherName, person.grandfatherName]
+    [
+      person.givenName,
+      person.fatherName,
+      person.grandfatherName,
+    ]
       .filter(Boolean)
-      .join(" ");
+      .join(" ") || "Member";
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.memberAvatar}>
+        <MemberAvatar
+          name={fullName}
+          tenantId={tenantId}
+          avatarUri={person.avatarUri}
+          size={76}
+          editable={canUpdate}
+          uploadUrl={`/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membership.membershipId)}/avatar`}
+          onAvatarUpdated={onAvatarUpdated}
+        />
+      </View>
       <Text
         disableTranslation
         style={[styles.eyebrow, { color: colors.primary }]}
@@ -1357,12 +1376,31 @@ export default function MemberDetail() {
       ) : membership ? (
         <MemberDetails
           membership={membership}
+          tenantId={tenantId}
+          workspaceId={workspaceId}
           canUpdate={Boolean(
             workspaceData?.actions?.updateMembers &&
             workspaceData.workspace?.status === "ACTIVE",
           )}
           deactivating={deactivating}
           activating={activating}
+          onAvatarUpdated={async () => {
+            await refetch();
+            await Promise.all([
+              queryClient.invalidateQueries({
+                queryKey: ["platform-profile", tenantId],
+              }),
+              queryClient.invalidateQueries({
+                queryKey: ["edir-members", tenantId],
+              }),
+              queryClient.invalidateQueries({
+                queryKey: ["edir-meetings", tenantId],
+              }),
+              queryClient.invalidateQueries({
+                queryKey: ["equb-participants", tenantId],
+              }),
+            ]);
+          }}
           onEdit={() =>
             router.push(`/edir/member/${encodeURIComponent(membershipId)}/edit`)
           }
@@ -1397,6 +1435,10 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     gap: 12,
+  },
+  memberAvatar: {
+    alignItems: "center",
+    paddingVertical: 8,
   },
   actions: {
     gap: 0,

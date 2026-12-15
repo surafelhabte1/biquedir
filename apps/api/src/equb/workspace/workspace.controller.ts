@@ -11,11 +11,16 @@ import {
   Query,
   Req,
   Sse,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 import { EqubWorkspaceService } from "./workspace.service.js";
 import { drawStream, emitDrawEvent, type DrawEvent } from "./draw-events.js";
+import { MAX_MEMBER_AVATAR_BYTES } from "../../platform/files/member-avatar.js";
+import type { UploadedFilePart } from "../../platform/files/files.service.js";
 type Request = { headers: IncomingHttpHeaders };
 @Controller("api/equb/tenants/:tenantId/workspaces")
 export class EqubWorkspaceController {
@@ -307,6 +312,30 @@ export class EqubWorkspaceController {
     @Body() b: unknown,
   ) {
     return this.service.updateParticipantProfile(fromNodeHeaders(r.headers), t, w, c, p, b);
+  }
+  @Post(":workspaceId/cycles/:cycleId/participants/:participationId/avatar")
+  @Header("Cache-Control", "no-store")
+  @UseInterceptors(
+    FileInterceptor("file", {
+      limits: { fileSize: MAX_MEMBER_AVATAR_BYTES },
+    }),
+  )
+  uploadParticipantAvatar(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+    @Param("cycleId") c: string,
+    @Param("participationId") p: string,
+    @UploadedFile() file: UploadedFilePart | undefined,
+  ) {
+    return this.service.uploadParticipantAvatar(
+      fromNodeHeaders(r.headers),
+      t,
+      w,
+      c,
+      p,
+      file,
+    );
   }
   @Delete(":workspaceId/cycles/:cycleId/participants/:participationId")
   @Header("Cache-Control", "no-store")

@@ -18,6 +18,7 @@ import { createInAppNotifications } from "../../platform/notifications/in-app.js
 import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
 import { ensureTenantAccess, findPersonByPhone, resolvePhoneOwner, samePersonName } from "../../platform/accounts/person-by-phone.js";
 import { ensureEdirMemberWorkspaceAccess, setOfficerRole } from "../../platform/roles/officer-roles.js";
+import { memberAvatarUris } from "../../platform/files/member-avatar.js";
 
 const fields = {
   edirRelationshipId: true,
@@ -40,6 +41,7 @@ const fields = {
 const date = (value: Date) => value.toISOString().slice(0, 10);
 function dto(
   row: Prisma.EdirRelationshipGetPayload<{ select: typeof fields }>,
+  avatarUri?: string | null,
 ): EdirContracts.FamilyRelationship {
   return {
     relationshipId: row.edirRelationshipId,
@@ -50,7 +52,7 @@ function dto(
     effectiveTo: row.effectiveTo ? date(row.effectiveTo) : null,
     status: row.status,
     lifeStatus: row.lifeStatus as "ALIVE" | "DECEASED",
-    person: row.relatedUserRef,
+    person: { ...row.relatedUserRef, avatarUri },
   };
 }
 async function member(
@@ -378,7 +380,15 @@ export class EdirFamilyService {
           select: { userId: true, givenName: true, fatherName: true, grandfatherName: true, phone: true, alternatePhone: true },
         });
         if (!currentHead) throw new NotFoundException();
-        const relationships = rows.slice(0, parsed.data.limit).map(dto);
+        const pageRows = rows.slice(0, parsed.data.limit);
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenantId,
+          pageRows.map((row) => row.relatedUserId),
+        );
+        const relationships = pageRows.map((row) =>
+          dto(row, avatarUris.get(row.relatedUserId) ?? null),
+        );
         return {
           relationships,
           headLifeStatus: owner.headLifeStatus as "ALIVE" | "DECEASED",
