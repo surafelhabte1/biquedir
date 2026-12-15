@@ -42,6 +42,9 @@ export type FinancePaymentMinAggregateOutputType = {
   currency: string | null
   paymentMethod: string | null
   paidAt: Date | null
+  bankAccountId: string | null
+  bankAccountName: string | null
+  bankAccountNumber: string | null
   externalReference: string | null
   status: string | null
   recordedByUserId: string | null
@@ -56,6 +59,9 @@ export type FinancePaymentMaxAggregateOutputType = {
   currency: string | null
   paymentMethod: string | null
   paidAt: Date | null
+  bankAccountId: string | null
+  bankAccountName: string | null
+  bankAccountNumber: string | null
   externalReference: string | null
   status: string | null
   recordedByUserId: string | null
@@ -70,6 +76,9 @@ export type FinancePaymentCountAggregateOutputType = {
   currency: number
   paymentMethod: number
   paidAt: number
+  bankAccountId: number
+  bankAccountName: number
+  bankAccountNumber: number
   externalReference: number
   status: number
   recordedByUserId: number
@@ -94,6 +103,9 @@ export type FinancePaymentMinAggregateInputType = {
   currency?: true
   paymentMethod?: true
   paidAt?: true
+  bankAccountId?: true
+  bankAccountName?: true
+  bankAccountNumber?: true
   externalReference?: true
   status?: true
   recordedByUserId?: true
@@ -108,6 +120,9 @@ export type FinancePaymentMaxAggregateInputType = {
   currency?: true
   paymentMethod?: true
   paidAt?: true
+  bankAccountId?: true
+  bankAccountName?: true
+  bankAccountNumber?: true
   externalReference?: true
   status?: true
   recordedByUserId?: true
@@ -122,6 +137,9 @@ export type FinancePaymentCountAggregateInputType = {
   currency?: true
   paymentMethod?: true
   paidAt?: true
+  bankAccountId?: true
+  bankAccountName?: true
+  bankAccountNumber?: true
   externalReference?: true
   status?: true
   recordedByUserId?: true
@@ -223,6 +241,9 @@ export type FinancePaymentGroupByOutputType = {
   currency: string
   paymentMethod: string
   paidAt: Date
+  bankAccountId: string | null
+  bankAccountName: string | null
+  bankAccountNumber: string | null
   externalReference: string | null
   status: string
   recordedByUserId: string | null
@@ -260,6 +281,9 @@ export type FinancePaymentWhereInput = {
   currency?: Prisma.StringFilter<"FinancePayment"> | string
   paymentMethod?: Prisma.StringFilter<"FinancePayment"> | string
   paidAt?: Prisma.DateTimeFilter<"FinancePayment"> | Date | string
+  bankAccountId?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
+  bankAccountName?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
+  bankAccountNumber?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
   externalReference?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
   status?: Prisma.StringFilter<"FinancePayment"> | string
   recordedByUserId?: Prisma.UuidNullableFilter<"FinancePayment"> | string | null
@@ -282,6 +306,9 @@ export type FinancePaymentOrderByWithRelationInput = {
   currency?: Prisma.SortOrder
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
+  bankAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
+  bankAccountName?: Prisma.SortOrderInput | Prisma.SortOrder
+  bankAccountNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   externalReference?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   recordedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -307,6 +334,9 @@ export type FinancePaymentWhereUniqueInput = Prisma.AtLeast<{
   currency?: Prisma.StringFilter<"FinancePayment"> | string
   paymentMethod?: Prisma.StringFilter<"FinancePayment"> | string
   paidAt?: Prisma.DateTimeFilter<"FinancePayment"> | Date | string
+  bankAccountId?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
+  bankAccountName?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
+  bankAccountNumber?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
   externalReference?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
   status?: Prisma.StringFilter<"FinancePayment"> | string
   recordedByUserId?: Prisma.UuidNullableFilter<"FinancePayment"> | string | null
@@ -329,6 +359,9 @@ export type FinancePaymentOrderByWithAggregationInput = {
   currency?: Prisma.SortOrder
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
+  bankAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
+  bankAccountName?: Prisma.SortOrderInput | Prisma.SortOrder
+  bankAccountNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   externalReference?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   recordedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -351,6 +384,9 @@ export type FinancePaymentScalarWhereWithAggregatesInput = {
   currency?: Prisma.StringWithAggregatesFilter<"FinancePayment"> | string
   paymentMethod?: Prisma.StringWithAggregatesFilter<"FinancePayment"> | string
   paidAt?: Prisma.DateTimeWithAggregatesFilter<"FinancePayment"> | Date | string
+  bankAccountId?: Prisma.StringNullableWithAggregatesFilter<"FinancePayment"> | string | null
+  bankAccountName?: Prisma.StringNullableWithAggregatesFilter<"FinancePayment"> | string | null
+  bankAccountNumber?: Prisma.StringNullableWithAggregatesFilter<"FinancePayment"> | string | null
   externalReference?: Prisma.StringNullableWithAggregatesFilter<"FinancePayment"> | string | null
   status?: Prisma.StringWithAggregatesFilter<"FinancePayment"> | string
   recordedByUserId?: Prisma.UuidNullableWithAggregatesFilter<"FinancePayment"> | string | null
@@ -363,6 +399,9 @@ export type FinancePaymentCreateInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -384,6 +423,9 @@ export type FinancePaymentUncheckedCreateInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -401,6 +443,9 @@ export type FinancePaymentUpdateInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -422,6 +467,9 @@ export type FinancePaymentUncheckedUpdateInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -441,6 +489,9 @@ export type FinancePaymentCreateManyInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -453,6 +504,9 @@ export type FinancePaymentUpdateManyMutationInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -466,6 +520,9 @@ export type FinancePaymentUncheckedUpdateManyInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -500,6 +557,9 @@ export type FinancePaymentCountOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
+  bankAccountId?: Prisma.SortOrder
+  bankAccountName?: Prisma.SortOrder
+  bankAccountNumber?: Prisma.SortOrder
   externalReference?: Prisma.SortOrder
   status?: Prisma.SortOrder
   recordedByUserId?: Prisma.SortOrder
@@ -518,6 +578,9 @@ export type FinancePaymentMaxOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
+  bankAccountId?: Prisma.SortOrder
+  bankAccountName?: Prisma.SortOrder
+  bankAccountNumber?: Prisma.SortOrder
   externalReference?: Prisma.SortOrder
   status?: Prisma.SortOrder
   recordedByUserId?: Prisma.SortOrder
@@ -532,6 +595,9 @@ export type FinancePaymentMinOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
+  bankAccountId?: Prisma.SortOrder
+  bankAccountName?: Prisma.SortOrder
+  bankAccountNumber?: Prisma.SortOrder
   externalReference?: Prisma.SortOrder
   status?: Prisma.SortOrder
   recordedByUserId?: Prisma.SortOrder
@@ -746,6 +812,9 @@ export type FinancePaymentCreateWithoutTenantRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -765,6 +834,9 @@ export type FinancePaymentUncheckedCreateWithoutTenantRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -813,6 +885,9 @@ export type FinancePaymentScalarWhereInput = {
   currency?: Prisma.StringFilter<"FinancePayment"> | string
   paymentMethod?: Prisma.StringFilter<"FinancePayment"> | string
   paidAt?: Prisma.DateTimeFilter<"FinancePayment"> | Date | string
+  bankAccountId?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
+  bankAccountName?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
+  bankAccountNumber?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
   externalReference?: Prisma.StringNullableFilter<"FinancePayment"> | string | null
   status?: Prisma.StringFilter<"FinancePayment"> | string
   recordedByUserId?: Prisma.UuidNullableFilter<"FinancePayment"> | string | null
@@ -825,6 +900,9 @@ export type FinancePaymentCreateWithoutPayerUserRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -844,6 +922,9 @@ export type FinancePaymentUncheckedCreateWithoutPayerUserRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -871,6 +952,9 @@ export type FinancePaymentCreateWithoutRecordedByUserRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -891,6 +975,9 @@ export type FinancePaymentUncheckedCreateWithoutRecordedByUserRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -949,6 +1036,9 @@ export type FinancePaymentCreateWithoutEdirContributionAdvancesInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -969,6 +1059,9 @@ export type FinancePaymentUncheckedCreateWithoutEdirContributionAdvancesInput = 
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -1001,6 +1094,9 @@ export type FinancePaymentUpdateWithoutEdirContributionAdvancesInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1021,6 +1117,9 @@ export type FinancePaymentUncheckedUpdateWithoutEdirContributionAdvancesInput = 
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1037,6 +1136,9 @@ export type FinancePaymentCreateWithoutEqubsavingrequestByApprovedPaymentIdInput
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -1057,6 +1159,9 @@ export type FinancePaymentUncheckedCreateWithoutEqubsavingrequestByApprovedPayme
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -1089,6 +1194,9 @@ export type FinancePaymentUpdateWithoutEqubsavingrequestByApprovedPaymentIdInput
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1109,6 +1217,9 @@ export type FinancePaymentUncheckedUpdateWithoutEqubsavingrequestByApprovedPayme
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1125,6 +1236,9 @@ export type FinancePaymentCreateWithoutFinancepaymentallocationByPaymentIdInput 
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -1145,6 +1259,9 @@ export type FinancePaymentUncheckedCreateWithoutFinancepaymentallocationByPaymen
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -1177,6 +1294,9 @@ export type FinancePaymentUpdateWithoutFinancepaymentallocationByPaymentIdInput 
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1197,6 +1317,9 @@ export type FinancePaymentUncheckedUpdateWithoutFinancepaymentallocationByPaymen
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1213,6 +1336,9 @@ export type FinancePaymentCreateWithoutFinancepaymentevidenceByPaymentIdInput = 
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -1233,6 +1359,9 @@ export type FinancePaymentUncheckedCreateWithoutFinancepaymentevidenceByPaymentI
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -1265,6 +1394,9 @@ export type FinancePaymentUpdateWithoutFinancepaymentevidenceByPaymentIdInput = 
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1285,6 +1417,9 @@ export type FinancePaymentUncheckedUpdateWithoutFinancepaymentevidenceByPaymentI
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1301,6 +1436,9 @@ export type FinancePaymentCreateWithoutFinancereceiptByPaymentIdInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -1321,6 +1459,9 @@ export type FinancePaymentUncheckedCreateWithoutFinancereceiptByPaymentIdInput =
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -1353,6 +1494,9 @@ export type FinancePaymentUpdateWithoutFinancereceiptByPaymentIdInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1373,6 +1517,9 @@ export type FinancePaymentUncheckedUpdateWithoutFinancereceiptByPaymentIdInput =
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1390,6 +1537,9 @@ export type FinancePaymentCreateManyTenantRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -1402,6 +1552,9 @@ export type FinancePaymentUpdateWithoutTenantRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1421,6 +1574,9 @@ export type FinancePaymentUncheckedUpdateWithoutTenantRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1439,6 +1595,9 @@ export type FinancePaymentUncheckedUpdateManyWithoutTenantRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1452,6 +1611,9 @@ export type FinancePaymentCreateManyPayerUserRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   recordedByUserId?: string | null
@@ -1466,6 +1628,9 @@ export type FinancePaymentCreateManyRecordedByUserRefInput = {
   currency?: string
   paymentMethod: string
   paidAt: Date | string
+  bankAccountId?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
   externalReference?: string | null
   status: string
   createdAt?: Date | string
@@ -1477,6 +1642,9 @@ export type FinancePaymentUpdateWithoutPayerUserRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1496,6 +1664,9 @@ export type FinancePaymentUncheckedUpdateWithoutPayerUserRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1514,6 +1685,9 @@ export type FinancePaymentUncheckedUpdateManyWithoutPayerUserRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   recordedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1526,6 +1700,9 @@ export type FinancePaymentUpdateWithoutRecordedByUserRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1546,6 +1723,9 @@ export type FinancePaymentUncheckedUpdateWithoutRecordedByUserRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1564,6 +1744,9 @@ export type FinancePaymentUncheckedUpdateManyWithoutRecordedByUserRefInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   paidAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalReference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1644,6 +1827,9 @@ export type FinancePaymentSelect<ExtArgs extends runtime.Types.Extensions.Intern
   currency?: boolean
   paymentMethod?: boolean
   paidAt?: boolean
+  bankAccountId?: boolean
+  bankAccountName?: boolean
+  bankAccountNumber?: boolean
   externalReference?: boolean
   status?: boolean
   recordedByUserId?: boolean
@@ -1667,6 +1853,9 @@ export type FinancePaymentSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   currency?: boolean
   paymentMethod?: boolean
   paidAt?: boolean
+  bankAccountId?: boolean
+  bankAccountName?: boolean
+  bankAccountNumber?: boolean
   externalReference?: boolean
   status?: boolean
   recordedByUserId?: boolean
@@ -1684,6 +1873,9 @@ export type FinancePaymentSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   currency?: boolean
   paymentMethod?: boolean
   paidAt?: boolean
+  bankAccountId?: boolean
+  bankAccountName?: boolean
+  bankAccountNumber?: boolean
   externalReference?: boolean
   status?: boolean
   recordedByUserId?: boolean
@@ -1701,13 +1893,16 @@ export type FinancePaymentSelectScalar = {
   currency?: boolean
   paymentMethod?: boolean
   paidAt?: boolean
+  bankAccountId?: boolean
+  bankAccountName?: boolean
+  bankAccountNumber?: boolean
   externalReference?: boolean
   status?: boolean
   recordedByUserId?: boolean
   createdAt?: boolean
 }
 
-export type FinancePaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"paymentId" | "tenantId" | "payerUserId" | "amount" | "currency" | "paymentMethod" | "paidAt" | "externalReference" | "status" | "recordedByUserId" | "createdAt", ExtArgs["result"]["financePayment"]>
+export type FinancePaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"paymentId" | "tenantId" | "payerUserId" | "amount" | "currency" | "paymentMethod" | "paidAt" | "bankAccountId" | "bankAccountName" | "bankAccountNumber" | "externalReference" | "status" | "recordedByUserId" | "createdAt", ExtArgs["result"]["financePayment"]>
 export type FinancePaymentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   payerUserRef?: boolean | Prisma.FinancePayment$payerUserRefArgs<ExtArgs>
@@ -1750,6 +1945,9 @@ export type $FinancePaymentPayload<ExtArgs extends runtime.Types.Extensions.Inte
     currency: string
     paymentMethod: string
     paidAt: Date
+    bankAccountId: string | null
+    bankAccountName: string | null
+    bankAccountNumber: string | null
     externalReference: string | null
     status: string
     recordedByUserId: string | null
@@ -2192,6 +2390,9 @@ export interface FinancePaymentFieldRefs {
   readonly currency: Prisma.FieldRef<"FinancePayment", 'String'>
   readonly paymentMethod: Prisma.FieldRef<"FinancePayment", 'String'>
   readonly paidAt: Prisma.FieldRef<"FinancePayment", 'DateTime'>
+  readonly bankAccountId: Prisma.FieldRef<"FinancePayment", 'String'>
+  readonly bankAccountName: Prisma.FieldRef<"FinancePayment", 'String'>
+  readonly bankAccountNumber: Prisma.FieldRef<"FinancePayment", 'String'>
   readonly externalReference: Prisma.FieldRef<"FinancePayment", 'String'>
   readonly status: Prisma.FieldRef<"FinancePayment", 'String'>
   readonly recordedByUserId: Prisma.FieldRef<"FinancePayment", 'String'>

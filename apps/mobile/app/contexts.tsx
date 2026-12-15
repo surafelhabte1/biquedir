@@ -3,6 +3,7 @@ import { Text } from "@/src/components/ui/text";
 import { useSignOut } from "@/src/hooks/use-sign-out";
 import i18n from "@/i18n";
 import { apiRequest } from "@/src/services/api";
+import { authClient } from "@/lib/auth/auth-client";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
 import { availableProducts, newestWorkspaceForProduct } from "@/src/utils/workspace-selection";
@@ -62,17 +63,52 @@ export default function Contexts() {
   const pushWorkspaceId = firstParam(params.pushWorkspaceId);
   const pushProduct = firstParam(params.pushProduct);
   const userId = useUserStore((state) => state.userData.id);
+  const clearPersistedUserData = useUserStore(
+    (state) => state.clearPersistedUserData,
+  );
   const setTenant = useTenantStore((state) => state.setTenant);
+  const clearSelection = useTenantStore((state) => state.clearSelection);
+  const sessionQuery = useQuery({
+    queryKey: ["auth-session", userId],
+    queryFn: async () => {
+      const session = await authClient.getSession();
+      if (__DEV__) {
+        console.info("[AUTH DIAGNOSTIC] Better Auth session check", {
+          sessionPresent: Boolean(session.data?.user?.id),
+          matchesStoredUser: session.data?.user?.id === userId,
+        });
+      }
+      return session;
+    },
+    enabled: Boolean(userId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const hasMatchingSession = sessionQuery.data?.data?.user?.id === userId;
+
   const resolutionQuery = useQuery({
     queryKey: ["workspace-resolution", userId],
     queryFn: () =>
       apiRequest<WorkspaceResolution>("/api/platform/workspace-resolution"),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && hasMatchingSession,
     retry: false,
     staleTime: 60_000,
   });
   const resolution = resolutionQuery.data;
   const products = resolution ? availableProducts(resolution) : [];
+
+  useEffect(() => {
+    if (!userId || !sessionQuery.isSuccess || hasMatchingSession) return;
+    void clearPersistedUserData();
+    clearSelection();
+    router.replace("/(auth)/login");
+  }, [
+    clearPersistedUserData,
+    clearSelection,
+    hasMatchingSession,
+    sessionQuery.isSuccess,
+    userId,
+  ]);
 
   const enterWorkspace = (product: ProductCode) => {
     if (from) {
@@ -105,7 +141,7 @@ export default function Contexts() {
   };
 
   useEffect(() => {
-    if (!resolution) return;
+    if (!hasMatchingSession || !resolution) return;
     if (
       pushTenantId &&
       (pushProduct === "EDIR" || pushProduct === "EQUB")
@@ -157,6 +193,7 @@ export default function Contexts() {
     router.replace(selection.product === "EDIR" ? "/edir" : "/home");
   }, [
     from,
+    hasMatchingSession,
     pushProduct,
     pushTenantId,
     pushWorkspaceId,
@@ -247,7 +284,7 @@ export default function Contexts() {
               en.app.selectEdirOrEqubToSeeTheOrganizationsAvailableToYou,
             )}
           </Text>
-          {resolutionQuery.isLoading ? (
+          {sessionQuery.isLoading || resolutionQuery.isLoading ? (
             <View style={styles.status}>
               <ActivityIndicator color={colors.primary} />
               <Text
@@ -257,7 +294,7 @@ export default function Contexts() {
                 {translateKey(en.app.loadingYourDestinations)}
               </Text>
             </View>
-          ) : resolutionQuery.error ? (
+          ) : sessionQuery.error || resolutionQuery.error ? (
             <View style={styles.status}>
               <Text
                 disableTranslation
@@ -267,9 +304,17 @@ export default function Contexts() {
               </Text>
               <Button
                 title={translateKey(en.common.tryAgain)}
-                onPress={() => void resolutionQuery.refetch()}
-                loading={resolutionQuery.isFetching}
-                disabled={resolutionQuery.isFetching}
+                onPress={() =>
+                  hasMatchingSession
+                    ? void resolutionQuery.refetch()
+                    : void sessionQuery.refetch()
+                }
+                loading={
+                  sessionQuery.isFetching || resolutionQuery.isFetching
+                }
+                disabled={
+                  sessionQuery.isFetching || resolutionQuery.isFetching
+                }
                 mode={buttonMode.OUTLINE}
                 tranparent
                 textColor={colors.primary}

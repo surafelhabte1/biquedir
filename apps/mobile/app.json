@@ -44,7 +44,14 @@
       ],
       "expo-localization",
       "expo-secure-store",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#007AA8",
+          "defaultChannel": "default"
+        }
+      ],
       [
         "expo-build-properties",
         {

@@ -8,10 +8,15 @@ import { PgBackRestAdapter, PGBACKREST_STANZA } from "./pgbackrest.adapter.js";
 export class PlatformBackupScheduler implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PlatformBackupScheduler.name);
   private readonly pg = new PgBackRestAdapter();
+  private readonly schedulerEnabled = process.env.PGBACKREST_SCHEDULER_ENABLED !== "false";
   private timer: NodeJS.Timeout | undefined;
   private running = false;
 
   onModuleInit() {
+    if (!this.schedulerEnabled) {
+      this.logger.log("Scheduled backups are disabled by PGBACKREST_SCHEDULER_ENABLED.");
+      return;
+    }
     this.timer = setInterval(() => void this.sweep(), 60_000);
     this.timer.unref();
     void this.sweep();

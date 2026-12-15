@@ -1667,7 +1667,19 @@
       "leftToShare": "Left to share",
       "memberDetails2": "Member details (",
       "netIncomeShare": "Net income share",
-      "allRoundPaymentsAndSavingsReturnsAreDone": "All round payments and savings returns are done."
+      "allRoundPaymentsAndSavingsReturnsAreDone": "All round payments and savings returns are done.",
+      "exportDetailedReport": "Export detailed report",
+      "reportIncludesMembersArrearsCollectionsAndReconciliation": "Includes member balances, outstanding arrears, payment collections, and financial reconciliation.",
+      "exportPdf": "Export PDF",
+      "exportCsv": "Export CSV",
+      "preparingPdf": "Preparing PDF...",
+      "preparingCsv": "Preparing CSV...",
+      "pdfReportReady": "PDF report ready to share.",
+      "csvReportReady": "CSV report ready to share.",
+      "couldNotExportReport": "We couldn't export the report. Please try again.",
+      "nativeExportModuleMissing": "Rebuild and reinstall the mobile app to enable PDF and file sharing.",
+      "paymentRecordAccessRequired": "Payment record access is required to export this detailed report.",
+      "allowPopupsToExportPdf": "Allow pop-ups to open the PDF print dialog."
     },
     "youCannotAddMembersToThisCycle": "You cannot add members to this cycle.",
     "overviewtsx": {

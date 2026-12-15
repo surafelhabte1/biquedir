@@ -77,9 +77,16 @@ export interface EqubWorkspace {
     guarantorRequired?: boolean;
     consecutiveMissLimit?: number;
     bankAccountInfo?: string;
+    bankAccounts?: EqubBankAccount[];
     drawMode?: "PER_ROUND" | "UPFRONT";
   };
   allowedActions?: string[];
+}
+export interface EqubBankAccount {
+  id: string;
+  bankName: string;
+  accountNumber: string;
+  isActive: boolean;
 }
 export type EqubPenaltyReason =
   | "LATE_PAYMENT"
@@ -100,6 +107,9 @@ export interface EqubTemplate {
   versionNo: number;
   rules: EqubRules;
 }
+export type EqubParticipantDetail = EqubParticipation & {
+  isCurrentUserChairperson: boolean;
+};
 export interface EqubShareHolder {
   shareHolderId: string;
   /** Only present when the share holder also has a person record. */
@@ -340,6 +350,9 @@ export interface EqubSavingPayment {
   currency: string;
   paymentMethod: string;
   paidAt: string;
+  bankAccountId?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
   externalReference?: string | null;
   status: string;
   payerUserId?: string | null;
