@@ -115,6 +115,9 @@ export const MeetingSchedule = z.strictObject({
   notifyMembers: z.boolean().default(true),
   membershipIds: z.array(z.uuid()).min(1).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
 });
+export const MeetingAddMembers = z.strictObject({
+  membershipIds: z.array(z.uuid()).min(1, "Select at least one member to add.").max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
+});
 export const MeetingAttendance = z.strictObject({
   heldAt: z.iso.datetime({ offset: true }).optional(),
   attendance: z.array(z.strictObject({

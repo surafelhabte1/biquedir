@@ -111,6 +111,16 @@ export class EqubWorkspaceController {
       requestId,
     );
   }
+  /** Cycle numbers (1, 2, 3, ...) for short page URLs. */
+  @Get(":workspaceId/cycle-numbers")
+  @Header("Cache-Control", "no-store")
+  cycleNumbers(
+    @Req() r: Request,
+    @Param("tenantId") t: string,
+    @Param("workspaceId") w: string,
+  ) {
+    return this.service.cycleNumbers(fromNodeHeaders(r.headers), t, w);
+  }
   @Get(":workspaceId/cycles")
   @Header("Cache-Control", "no-store")
   cycles(

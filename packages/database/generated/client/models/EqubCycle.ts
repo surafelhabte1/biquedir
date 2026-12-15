@@ -20,8 +20,18 @@ export type EqubCycleModel = runtime.Types.Result.DefaultSelection<Prisma.$EqubC
 
 export type AggregateEqubCycle = {
   _count: EqubCycleCountAggregateOutputType | null
+  _avg: EqubCycleAvgAggregateOutputType | null
+  _sum: EqubCycleSumAggregateOutputType | null
   _min: EqubCycleMinAggregateOutputType | null
   _max: EqubCycleMaxAggregateOutputType | null
+}
+
+export type EqubCycleAvgAggregateOutputType = {
+  cycleNo: number | null
+}
+
+export type EqubCycleSumAggregateOutputType = {
+  cycleNo: number | null
 }
 
 export type EqubCycleMinAggregateOutputType = {
@@ -36,6 +46,7 @@ export type EqubCycleMinAggregateOutputType = {
   endsOn: Date | null
   createdAt: Date | null
   updatedAt: Date | null
+  cycleNo: number | null
 }
 
 export type EqubCycleMaxAggregateOutputType = {
@@ -50,6 +61,7 @@ export type EqubCycleMaxAggregateOutputType = {
   endsOn: Date | null
   createdAt: Date | null
   updatedAt: Date | null
+  cycleNo: number | null
 }
 
 export type EqubCycleCountAggregateOutputType = {
@@ -64,9 +76,18 @@ export type EqubCycleCountAggregateOutputType = {
   endsOn: number
   createdAt: number
   updatedAt: number
+  cycleNo: number
   _all: number
 }
 
+
+export type EqubCycleAvgAggregateInputType = {
+  cycleNo?: true
+}
+
+export type EqubCycleSumAggregateInputType = {
+  cycleNo?: true
+}
 
 export type EqubCycleMinAggregateInputType = {
   equbCycleId?: true
@@ -80,6 +101,7 @@ export type EqubCycleMinAggregateInputType = {
   endsOn?: true
   createdAt?: true
   updatedAt?: true
+  cycleNo?: true
 }
 
 export type EqubCycleMaxAggregateInputType = {
@@ -94,6 +116,7 @@ export type EqubCycleMaxAggregateInputType = {
   endsOn?: true
   createdAt?: true
   updatedAt?: true
+  cycleNo?: true
 }
 
 export type EqubCycleCountAggregateInputType = {
@@ -108,6 +131,7 @@ export type EqubCycleCountAggregateInputType = {
   endsOn?: true
   createdAt?: true
   updatedAt?: true
+  cycleNo?: true
   _all?: true
 }
 
@@ -149,6 +173,18 @@ export type EqubCycleAggregateArgs<ExtArgs extends runtime.Types.Extensions.Inte
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: EqubCycleAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: EqubCycleSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: EqubCycleMinAggregateInputType
@@ -179,6 +215,8 @@ export type EqubCycleGroupByArgs<ExtArgs extends runtime.Types.Extensions.Intern
   take?: number
   skip?: number
   _count?: EqubCycleCountAggregateInputType | true
+  _avg?: EqubCycleAvgAggregateInputType
+  _sum?: EqubCycleSumAggregateInputType
   _min?: EqubCycleMinAggregateInputType
   _max?: EqubCycleMaxAggregateInputType
 }
@@ -195,7 +233,10 @@ export type EqubCycleGroupByOutputType = {
   endsOn: Date | null
   createdAt: Date
   updatedAt: Date
+  cycleNo: number
   _count: EqubCycleCountAggregateOutputType | null
+  _avg: EqubCycleAvgAggregateOutputType | null
+  _sum: EqubCycleSumAggregateOutputType | null
   _min: EqubCycleMinAggregateOutputType | null
   _max: EqubCycleMaxAggregateOutputType | null
 }
@@ -230,6 +271,7 @@ export type EqubCycleWhereInput = {
   endsOn?: Prisma.DateTimeNullableFilter<"EqubCycle"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"EqubCycle"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"EqubCycle"> | Date | string
+  cycleNo?: Prisma.IntFilter<"EqubCycle"> | number
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantScalarRelationFilter, Prisma.PlatformTenantWhereInput>
   equbWorkspaceRef?: Prisma.XOR<Prisma.EqubWorkspaceScalarRelationFilter, Prisma.EqubWorkspaceWhereInput>
   equbTemplateRef?: Prisma.XOR<Prisma.EqubTemplateNullableScalarRelationFilter, Prisma.EqubTemplateWhereInput> | null
@@ -267,6 +309,7 @@ export type EqubCycleOrderByWithRelationInput = {
   endsOn?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  cycleNo?: Prisma.SortOrder
   tenantRef?: Prisma.PlatformTenantOrderByWithRelationInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceOrderByWithRelationInput
   equbTemplateRef?: Prisma.EqubTemplateOrderByWithRelationInput
@@ -295,6 +338,7 @@ export type EqubCycleOrderByWithRelationInput = {
 export type EqubCycleWhereUniqueInput = Prisma.AtLeast<{
   equbCycleId?: string
   tenantId_equbCycleId?: Prisma.EqubCycleTenantIdEqubCycleIdCompoundUniqueInput
+  equbWorkspaceId_cycleNo?: Prisma.EqubCycleEqubWorkspaceIdCycleNoCompoundUniqueInput
   AND?: Prisma.EqubCycleWhereInput | Prisma.EqubCycleWhereInput[]
   OR?: Prisma.EqubCycleWhereInput[]
   NOT?: Prisma.EqubCycleWhereInput | Prisma.EqubCycleWhereInput[]
@@ -308,6 +352,7 @@ export type EqubCycleWhereUniqueInput = Prisma.AtLeast<{
   endsOn?: Prisma.DateTimeNullableFilter<"EqubCycle"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"EqubCycle"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"EqubCycle"> | Date | string
+  cycleNo?: Prisma.IntFilter<"EqubCycle"> | number
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantScalarRelationFilter, Prisma.PlatformTenantWhereInput>
   equbWorkspaceRef?: Prisma.XOR<Prisma.EqubWorkspaceScalarRelationFilter, Prisma.EqubWorkspaceWhereInput>
   equbTemplateRef?: Prisma.XOR<Prisma.EqubTemplateNullableScalarRelationFilter, Prisma.EqubTemplateWhereInput> | null
@@ -331,7 +376,7 @@ export type EqubCycleWhereUniqueInput = Prisma.AtLeast<{
   subscriptionAssignments?: Prisma.PlatformSubscriptionListRelationFilter
   equbadditionalcontributionByEqubCycleId?: Prisma.EqubAdditionalContributionListRelationFilter
   equbparticipationexitsettlementByEqubCycleId?: Prisma.EqubParticipationExitSettlementListRelationFilter
-}, "equbCycleId" | "tenantId_equbCycleId">
+}, "equbCycleId" | "tenantId_equbCycleId" | "equbWorkspaceId_cycleNo">
 
 export type EqubCycleOrderByWithAggregationInput = {
   equbCycleId?: Prisma.SortOrder
@@ -345,9 +390,12 @@ export type EqubCycleOrderByWithAggregationInput = {
   endsOn?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  cycleNo?: Prisma.SortOrder
   _count?: Prisma.EqubCycleCountOrderByAggregateInput
+  _avg?: Prisma.EqubCycleAvgOrderByAggregateInput
   _max?: Prisma.EqubCycleMaxOrderByAggregateInput
   _min?: Prisma.EqubCycleMinOrderByAggregateInput
+  _sum?: Prisma.EqubCycleSumOrderByAggregateInput
 }
 
 export type EqubCycleScalarWhereWithAggregatesInput = {
@@ -365,6 +413,7 @@ export type EqubCycleScalarWhereWithAggregatesInput = {
   endsOn?: Prisma.DateTimeNullableWithAggregatesFilter<"EqubCycle"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"EqubCycle"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"EqubCycle"> | Date | string
+  cycleNo?: Prisma.IntWithAggregatesFilter<"EqubCycle"> | number
 }
 
 export type EqubCycleCreateInput = {
@@ -375,6 +424,7 @@ export type EqubCycleCreateInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -412,6 +462,7 @@ export type EqubCycleUncheckedCreateInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -441,6 +492,7 @@ export type EqubCycleUpdateInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -478,6 +530,7 @@ export type EqubCycleUncheckedUpdateInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -511,6 +564,7 @@ export type EqubCycleCreateManyInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
 }
 
 export type EqubCycleUpdateManyMutationInput = {
@@ -521,6 +575,7 @@ export type EqubCycleUpdateManyMutationInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type EqubCycleUncheckedUpdateManyInput = {
@@ -535,6 +590,7 @@ export type EqubCycleUncheckedUpdateManyInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type EqubCycleListRelationFilter = {
@@ -557,6 +613,11 @@ export type EqubCycleTenantIdEqubCycleIdCompoundUniqueInput = {
   equbCycleId: string
 }
 
+export type EqubCycleEqubWorkspaceIdCycleNoCompoundUniqueInput = {
+  equbWorkspaceId: string
+  cycleNo: number
+}
+
 export type EqubCycleCountOrderByAggregateInput = {
   equbCycleId?: Prisma.SortOrder
   tenantId?: Prisma.SortOrder
@@ -569,6 +630,11 @@ export type EqubCycleCountOrderByAggregateInput = {
   endsOn?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  cycleNo?: Prisma.SortOrder
+}
+
+export type EqubCycleAvgOrderByAggregateInput = {
+  cycleNo?: Prisma.SortOrder
 }
 
 export type EqubCycleMaxOrderByAggregateInput = {
@@ -583,6 +649,7 @@ export type EqubCycleMaxOrderByAggregateInput = {
   endsOn?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  cycleNo?: Prisma.SortOrder
 }
 
 export type EqubCycleMinOrderByAggregateInput = {
@@ -597,6 +664,11 @@ export type EqubCycleMinOrderByAggregateInput = {
   endsOn?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  cycleNo?: Prisma.SortOrder
+}
+
+export type EqubCycleSumOrderByAggregateInput = {
+  cycleNo?: Prisma.SortOrder
 }
 
 export type EqubCycleScalarRelationFilter = {
@@ -1050,6 +1122,7 @@ export type EqubCycleCreateWithoutTenantRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
   predecessorCycleRef?: Prisma.EqubCycleCreateNestedOneWithoutEqubcycleByPredecessorCycleIdInput
@@ -1085,6 +1158,7 @@ export type EqubCycleUncheckedCreateWithoutTenantRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -1147,6 +1221,7 @@ export type EqubCycleScalarWhereInput = {
   endsOn?: Prisma.DateTimeNullableFilter<"EqubCycle"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"EqubCycle"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"EqubCycle"> | Date | string
+  cycleNo?: Prisma.IntFilter<"EqubCycle"> | number
 }
 
 export type EqubCycleCreateWithoutEqubWorkspaceRefInput = {
@@ -1157,6 +1232,7 @@ export type EqubCycleCreateWithoutEqubWorkspaceRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
   predecessorCycleRef?: Prisma.EqubCycleCreateNestedOneWithoutEqubcycleByPredecessorCycleIdInput
@@ -1192,6 +1268,7 @@ export type EqubCycleUncheckedCreateWithoutEqubWorkspaceRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -1247,6 +1324,7 @@ export type EqubCycleCreateWithoutEqubTemplateRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   predecessorCycleRef?: Prisma.EqubCycleCreateNestedOneWithoutEqubcycleByPredecessorCycleIdInput
@@ -1282,6 +1360,7 @@ export type EqubCycleUncheckedCreateWithoutEqubTemplateRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -1337,6 +1416,7 @@ export type EqubCycleCreateWithoutEqubcycleByPredecessorCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -1373,6 +1453,7 @@ export type EqubCycleUncheckedCreateWithoutEqubcycleByPredecessorCycleIdInput = 
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbturntransferByEqubCycleId?: Prisma.EqubTurnTransferUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -1406,6 +1487,7 @@ export type EqubCycleCreateWithoutPredecessorCycleRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -1441,6 +1523,7 @@ export type EqubCycleUncheckedCreateWithoutPredecessorCycleRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -1491,6 +1574,7 @@ export type EqubCycleUpdateWithoutEqubcycleByPredecessorCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -1527,6 +1611,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubcycleByPredecessorCycleIdInput = 
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbturntransferByEqubCycleId?: Prisma.EqubTurnTransferUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -1571,6 +1656,7 @@ export type EqubCycleCreateWithoutEqubcyclerulesnapshotByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -1607,6 +1693,7 @@ export type EqubCycleUncheckedCreateWithoutEqubcyclerulesnapshotByEqubCycleIdInp
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -1651,6 +1738,7 @@ export type EqubCycleUpdateWithoutEqubcyclerulesnapshotByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -1687,6 +1775,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubcyclerulesnapshotByEqubCycleIdInp
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -1715,6 +1804,7 @@ export type EqubCycleCreateWithoutEqubcycleparticipationByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -1751,6 +1841,7 @@ export type EqubCycleUncheckedCreateWithoutEqubcycleparticipationByEqubCycleIdIn
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -1795,6 +1886,7 @@ export type EqubCycleUpdateWithoutEqubcycleparticipationByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -1831,6 +1923,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubcycleparticipationByEqubCycleIdIn
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -1859,6 +1952,7 @@ export type EqubCycleCreateWithoutEqubparticipationexitsettlementByEqubCycleIdIn
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -1895,6 +1989,7 @@ export type EqubCycleUncheckedCreateWithoutEqubparticipationexitsettlementByEqub
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -1939,6 +2034,7 @@ export type EqubCycleUpdateWithoutEqubparticipationexitsettlementByEqubCycleIdIn
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -1975,6 +2071,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubparticipationexitsettlementByEqub
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -2003,6 +2100,7 @@ export type EqubCycleCreateWithoutEqubpayoutByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -2039,6 +2137,7 @@ export type EqubCycleUncheckedCreateWithoutEqubpayoutByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbturntransferByEqubCycleId?: Prisma.EqubTurnTransferUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -2083,6 +2182,7 @@ export type EqubCycleUpdateWithoutEqubpayoutByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -2119,6 +2219,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubpayoutByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbturntransferByEqubCycleId?: Prisma.EqubTurnTransferUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -2147,6 +2248,7 @@ export type EqubCycleCreateWithoutEqubroundbuyrequestByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -2183,6 +2285,7 @@ export type EqubCycleUncheckedCreateWithoutEqubroundbuyrequestByEqubCycleIdInput
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbturntransferByEqubCycleId?: Prisma.EqubTurnTransferUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -2227,6 +2330,7 @@ export type EqubCycleUpdateWithoutEqubroundbuyrequestByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -2263,6 +2367,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubroundbuyrequestByEqubCycleIdInput
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbturntransferByEqubCycleId?: Prisma.EqubTurnTransferUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -2291,6 +2396,7 @@ export type EqubCycleCreateWithoutEqubturntransferByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -2327,6 +2433,7 @@ export type EqubCycleUncheckedCreateWithoutEqubturntransferByEqubCycleIdInput = 
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -2371,6 +2478,7 @@ export type EqubCycleUpdateWithoutEqubturntransferByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -2407,6 +2515,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubturntransferByEqubCycleIdInput = 
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -2435,6 +2544,7 @@ export type EqubCycleCreateWithoutEqubsavingpenaltyByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -2471,6 +2581,7 @@ export type EqubCycleUncheckedCreateWithoutEqubsavingpenaltyByEqubCycleIdInput =
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -2515,6 +2626,7 @@ export type EqubCycleUpdateWithoutEqubsavingpenaltyByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -2551,6 +2663,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubsavingpenaltyByEqubCycleIdInput =
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -2579,6 +2692,7 @@ export type EqubCycleCreateWithoutEqubadditionalcontributionByEqubCycleIdInput =
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -2615,6 +2729,7 @@ export type EqubCycleUncheckedCreateWithoutEqubadditionalcontributionByEqubCycle
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -2659,6 +2774,7 @@ export type EqubCycleUpdateWithoutEqubadditionalcontributionByEqubCycleIdInput =
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -2695,6 +2811,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubadditionalcontributionByEqubCycle
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -2723,6 +2840,7 @@ export type EqubCycleCreateWithoutEqubsavingpaymentrequestByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -2759,6 +2877,7 @@ export type EqubCycleUncheckedCreateWithoutEqubsavingpaymentrequestByEqubCycleId
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -2803,6 +2922,7 @@ export type EqubCycleUpdateWithoutEqubsavingpaymentrequestByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -2839,6 +2959,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubsavingpaymentrequestByEqubCycleId
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -2867,6 +2988,7 @@ export type EqubCycleCreateWithoutEqubShareHoldersByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -2903,6 +3025,7 @@ export type EqubCycleUncheckedCreateWithoutEqubShareHoldersByEqubCycleIdInput = 
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -2947,6 +3070,7 @@ export type EqubCycleUpdateWithoutEqubShareHoldersByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -2983,6 +3107,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubShareHoldersByEqubCycleIdInput = 
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -3011,6 +3136,7 @@ export type EqubCycleCreateWithoutEqubcontributionscheduleitemByEqubCycleIdInput
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -3047,6 +3173,7 @@ export type EqubCycleUncheckedCreateWithoutEqubcontributionscheduleitemByEqubCyc
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -3091,6 +3218,7 @@ export type EqubCycleUpdateWithoutEqubcontributionscheduleitemByEqubCycleIdInput
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -3127,6 +3255,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubcontributionscheduleitemByEqubCyc
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -3155,6 +3284,7 @@ export type EqubCycleCreateWithoutEqubselectionresultByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -3191,6 +3321,7 @@ export type EqubCycleUncheckedCreateWithoutEqubselectionresultByEqubCycleIdInput
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -3235,6 +3366,7 @@ export type EqubCycleUpdateWithoutEqubselectionresultByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -3271,6 +3403,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubselectionresultByEqubCycleIdInput
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -3299,6 +3432,7 @@ export type EqubCycleCreateWithoutEqubturnassignmentByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -3335,6 +3469,7 @@ export type EqubCycleUncheckedCreateWithoutEqubturnassignmentByEqubCycleIdInput 
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -3379,6 +3514,7 @@ export type EqubCycleUpdateWithoutEqubturnassignmentByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -3415,6 +3551,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubturnassignmentByEqubCycleIdInput 
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -3443,6 +3580,7 @@ export type EqubCycleCreateWithoutEqubpayoutauthorizationByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -3479,6 +3617,7 @@ export type EqubCycleUncheckedCreateWithoutEqubpayoutauthorizationByEqubCycleIdI
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -3523,6 +3662,7 @@ export type EqubCycleUpdateWithoutEqubpayoutauthorizationByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -3559,6 +3699,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubpayoutauthorizationByEqubCycleIdI
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -3587,6 +3728,7 @@ export type EqubCycleCreateWithoutEqubcyclereconciliationByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -3623,6 +3765,7 @@ export type EqubCycleUncheckedCreateWithoutEqubcyclereconciliationByEqubCycleIdI
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -3667,6 +3810,7 @@ export type EqubCycleUpdateWithoutEqubcyclereconciliationByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -3703,6 +3847,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubcyclereconciliationByEqubCycleIdI
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -3731,6 +3876,7 @@ export type EqubCycleCreateWithoutEqubcycleexpenseByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -3767,6 +3913,7 @@ export type EqubCycleUncheckedCreateWithoutEqubcycleexpenseByEqubCycleIdInput = 
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -3811,6 +3958,7 @@ export type EqubCycleUpdateWithoutEqubcycleexpenseByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -3847,6 +3995,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubcycleexpenseByEqubCycleIdInput = 
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -3875,6 +4024,7 @@ export type EqubCycleCreateWithoutEqubcycleincomeByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -3911,6 +4061,7 @@ export type EqubCycleUncheckedCreateWithoutEqubcycleincomeByEqubCycleIdInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -3955,6 +4106,7 @@ export type EqubCycleUpdateWithoutEqubcycleincomeByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -3991,6 +4143,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubcycleincomeByEqubCycleIdInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -4019,6 +4172,7 @@ export type EqubCycleCreateWithoutSubscriptionAssignmentsInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutEqubcycleByTenantIdInput
   equbWorkspaceRef: Prisma.EqubWorkspaceCreateNestedOneWithoutEqubcycleByEqubWorkspaceIdInput
   equbTemplateRef?: Prisma.EqubTemplateCreateNestedOneWithoutEqubcycleByEqubTemplateIdInput
@@ -4055,6 +4209,7 @@ export type EqubCycleUncheckedCreateWithoutSubscriptionAssignmentsInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutPredecessorCycleRefInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutEqubCycleRefInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutEqubCycleRefInput
@@ -4099,6 +4254,7 @@ export type EqubCycleUpdateWithoutSubscriptionAssignmentsInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -4135,6 +4291,7 @@ export type EqubCycleUncheckedUpdateWithoutSubscriptionAssignmentsInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -4166,6 +4323,7 @@ export type EqubCycleCreateManyTenantRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
 }
 
 export type EqubCycleUpdateWithoutTenantRefInput = {
@@ -4176,6 +4334,7 @@ export type EqubCycleUpdateWithoutTenantRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
   predecessorCycleRef?: Prisma.EqubCycleUpdateOneWithoutEqubcycleByPredecessorCycleIdNestedInput
@@ -4211,6 +4370,7 @@ export type EqubCycleUncheckedUpdateWithoutTenantRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -4243,6 +4403,7 @@ export type EqubCycleUncheckedUpdateManyWithoutTenantRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type EqubCycleCreateManyEqubWorkspaceRefInput = {
@@ -4256,6 +4417,7 @@ export type EqubCycleCreateManyEqubWorkspaceRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
 }
 
 export type EqubCycleUpdateWithoutEqubWorkspaceRefInput = {
@@ -4266,6 +4428,7 @@ export type EqubCycleUpdateWithoutEqubWorkspaceRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
   predecessorCycleRef?: Prisma.EqubCycleUpdateOneWithoutEqubcycleByPredecessorCycleIdNestedInput
@@ -4301,6 +4464,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubWorkspaceRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -4333,6 +4497,7 @@ export type EqubCycleUncheckedUpdateManyWithoutEqubWorkspaceRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type EqubCycleCreateManyEqubTemplateRefInput = {
@@ -4346,6 +4511,7 @@ export type EqubCycleCreateManyEqubTemplateRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
 }
 
 export type EqubCycleUpdateWithoutEqubTemplateRefInput = {
@@ -4356,6 +4522,7 @@ export type EqubCycleUpdateWithoutEqubTemplateRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   predecessorCycleRef?: Prisma.EqubCycleUpdateOneWithoutEqubcycleByPredecessorCycleIdNestedInput
@@ -4391,6 +4558,7 @@ export type EqubCycleUncheckedUpdateWithoutEqubTemplateRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -4423,6 +4591,7 @@ export type EqubCycleUncheckedUpdateManyWithoutEqubTemplateRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type EqubCycleCreateManyPredecessorCycleRefInput = {
@@ -4436,6 +4605,7 @@ export type EqubCycleCreateManyPredecessorCycleRefInput = {
   endsOn?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  cycleNo?: number
 }
 
 export type EqubCycleUpdateWithoutPredecessorCycleRefInput = {
@@ -4446,6 +4616,7 @@ export type EqubCycleUpdateWithoutPredecessorCycleRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutEqubcycleByTenantIdNestedInput
   equbWorkspaceRef?: Prisma.EqubWorkspaceUpdateOneRequiredWithoutEqubcycleByEqubWorkspaceIdNestedInput
   equbTemplateRef?: Prisma.EqubTemplateUpdateOneWithoutEqubcycleByEqubTemplateIdNestedInput
@@ -4481,6 +4652,7 @@ export type EqubCycleUncheckedUpdateWithoutPredecessorCycleRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
   equbcycleByPredecessorCycleId?: Prisma.EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefNestedInput
   equbpayoutByEqubCycleId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutEqubCycleRefNestedInput
   equbroundbuyrequestByEqubCycleId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutEqubCycleRefNestedInput
@@ -4513,6 +4685,7 @@ export type EqubCycleUncheckedUpdateManyWithoutPredecessorCycleRefInput = {
   endsOn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  cycleNo?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 
@@ -4720,6 +4893,7 @@ export type EqubCycleSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   endsOn?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  cycleNo?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   equbWorkspaceRef?: boolean | Prisma.EqubWorkspaceDefaultArgs<ExtArgs>
   equbTemplateRef?: boolean | Prisma.EqubCycle$equbTemplateRefArgs<ExtArgs>
@@ -4758,6 +4932,7 @@ export type EqubCycleSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
   endsOn?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  cycleNo?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   equbWorkspaceRef?: boolean | Prisma.EqubWorkspaceDefaultArgs<ExtArgs>
   equbTemplateRef?: boolean | Prisma.EqubCycle$equbTemplateRefArgs<ExtArgs>
@@ -4776,6 +4951,7 @@ export type EqubCycleSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
   endsOn?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  cycleNo?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   equbWorkspaceRef?: boolean | Prisma.EqubWorkspaceDefaultArgs<ExtArgs>
   equbTemplateRef?: boolean | Prisma.EqubCycle$equbTemplateRefArgs<ExtArgs>
@@ -4794,9 +4970,10 @@ export type EqubCycleSelectScalar = {
   endsOn?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  cycleNo?: boolean
 }
 
-export type EqubCycleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"equbCycleId" | "tenantId" | "equbWorkspaceId" | "equbTemplateId" | "predecessorCycleId" | "name" | "lifecycleStatus" | "startsOn" | "endsOn" | "createdAt" | "updatedAt", ExtArgs["result"]["equbCycle"]>
+export type EqubCycleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"equbCycleId" | "tenantId" | "equbWorkspaceId" | "equbTemplateId" | "predecessorCycleId" | "name" | "lifecycleStatus" | "startsOn" | "endsOn" | "createdAt" | "updatedAt" | "cycleNo", ExtArgs["result"]["equbCycle"]>
 export type EqubCycleInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   equbWorkspaceRef?: boolean | Prisma.EqubWorkspaceDefaultArgs<ExtArgs>
@@ -4875,6 +5052,10 @@ export type $EqubCyclePayload<ExtArgs extends runtime.Types.Extensions.InternalA
     endsOn: Date | null
     createdAt: Date
     updatedAt: Date
+    /**
+     * Permanent number within the EQUB (1, 2, 3, ...), assigned by a database trigger; used in page URLs.
+     */
+    cycleNo: number
   }, ExtArgs["result"]["equbCycle"]>
   composites: {}
 }
@@ -5332,6 +5513,7 @@ export interface EqubCycleFieldRefs {
   readonly endsOn: Prisma.FieldRef<"EqubCycle", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"EqubCycle", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"EqubCycle", 'DateTime'>
+  readonly cycleNo: Prisma.FieldRef<"EqubCycle", 'Int'>
 }
     
 

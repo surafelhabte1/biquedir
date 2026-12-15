@@ -30,6 +30,7 @@ const EVENT_TITLES: Record<string, string> = {
   EDIR_PAYMENT_REQUEST_REJECTED: "Payment not approved",
   EDIR_PAYMENT_RECORDED: "Payment recorded",
   EDIR_PENALTY_FEE_ASSIGNED: "Penalty fee assigned",
+  EDIR_PENALTY_FEE_REMOVED: "Penalty fee removed",
   EDIR_FAMILY_REQUEST_SUBMITTED: "Family request to review",
   EDIR_FAMILY_REQUEST_APPROVED: "Family request approved",
   EDIR_FAMILY_REQUEST_REJECTED: "Family request not approved",

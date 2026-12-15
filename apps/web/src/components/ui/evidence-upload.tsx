@@ -35,6 +35,21 @@ export function EvidenceUpload({ id, tenantId, label = "Evidence", hint, value, 
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
+  // The parent cleared the file (e.g. the dialog moved to another payment):
+  // drop the old name and preview too. Skipped while a new file is uploading.
+  const previousValue = useRef(value);
+  useEffect(() => {
+    const hadValue = previousValue.current;
+    previousValue.current = value;
+    if (!hadValue || value || uploading) return;
+    setFilename(undefined);
+    setPreviewUrl(undefined);
+    setPreviewMediaType(undefined);
+    setPreviewFailed(false);
+    setError("");
+    if (input.current) input.current.value = "";
+  }, [value, uploading]);
+
   useEffect(() => {
     if (!preview || !value || filename || previewUrl || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) return;
     setPreviewFailed(false);

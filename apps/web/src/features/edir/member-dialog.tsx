@@ -6,7 +6,7 @@ import { Button, Field, Input, Notice, EmptyState, Select } from "../../componen
 import { EvidenceUpload } from "../../components/ui/evidence-upload";
 import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { edirAction } from "./actions";
-import { EdirValidation, PlatformValidation, SharedValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation, PlatformValidation, SharedValidation } from "../../../../../packages/validation/src/index.ts";
 import {
   initialMemberWorkflow,
   memberWorkflow,

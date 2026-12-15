@@ -2,6 +2,8 @@ import { Controller, Get, Header, Req } from "@nestjs/common";
 import { withPlatformUserDiscoveryTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { requirePlatformAdmin } from "../platform-admin.js";
+import { auditActorName } from "./actor-name.js";
+import { isPlatformReviewOfRequest, withoutDuplicateApprovals } from "./subscription-audit.js";
 
 @Controller("api/platform/admin-audit")
 export class AdminAuditController {
@@ -31,12 +33,13 @@ export class AdminAuditController {
         resourceType: true,
         resourceId: true,
         occurredAt: true,
+        actorUserId: true,
         contextJson: true,
-        actorUserRef: { select: { authUser: { select: { name: true, email: true } }, loginIdentifier: true } },
+        actorUserRef: { select: { authUser: { select: { name: true, email: true } }, givenName: true, fatherName: true, grandfatherName: true, loginIdentifier: true } },
         tenantRef: { select: { name: true } },
       },
     }));
-    return events.map((event) => {
+    return withoutDuplicateApprovals(events).map((event) => {
       const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
         ? event.contextJson as Record<string, unknown>
         : {};
@@ -46,8 +49,8 @@ export class AdminAuditController {
         resourceType: event.resourceType,
         resourceId: event.resourceId,
         occurredAt: event.occurredAt.toISOString(),
-        performedByName: typeof details.performedByName === "string" ? details.performedByName : event.actorUserRef?.authUser?.name ?? "Platform administrator",
-        performedByRole: typeof details.performedByRole === "string" ? details.performedByRole : "Platform Administrator",
+        performedByName: auditActorName(details.performedByName, event.actorUserRef, "Platform administrator"),
+        performedByRole: isPlatformReviewOfRequest(event) ? "Platform Admin" : typeof details.performedByRole === "string" ? details.performedByRole : "Platform Administrator",
         performedByEmail: typeof details.performedByEmail === "string" ? details.performedByEmail : event.actorUserRef?.authUser?.email ?? event.actorUserRef?.loginIdentifier ?? null,
         scope: typeof details.scope === "string" ? details.scope : (event.tenantRef?.name ?? "Platform"),
         ipAddress: typeof details.ipAddress === "string" ? details.ipAddress : typeof details.ip === "string" ? details.ip : null,

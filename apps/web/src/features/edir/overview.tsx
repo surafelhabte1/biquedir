@@ -1,7 +1,8 @@
 import { EdirWorkflow } from "./workflow";
 import { loadEdirPage } from "./page-data";
 import { EdirDashboard } from "./demo-dashboard";
-import { productPath } from "../../lib/workspace";
+import { productPath, readWorkspaceResolution } from "../../lib/workspace";
+import { shortWorkspacePath } from "../../lib/workspace-url";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 import { getApiOrigin } from "../../lib/api-origin";
 import { EmptyState, Notice } from "../../components/ui";
@@ -44,17 +45,21 @@ export async function EdirOverview({
         dashboardError = true;
       }
     }
-    const path = productPath(tenantId, "EDIR");
+    // Dashboard links use the short /edir/ED_0037/... form when the EDIR's code is known.
+    const resolution = workspaceId ? await readWorkspaceResolution(cookie) : null;
+    const code = resolution?.kind === "ok" ? resolution.value.workspaces.find((item) => item.product === "EDIR" && item.workspaceId === workspaceId)?.organizationCode : undefined;
+    const path = code ? shortWorkspacePath("edir", code) : productPath(tenantId, "EDIR");
+    const linkQuery = code ? "" : workspaceQuery;
     return (
       <div className="ui-workflow edir-workflow">
         {dashboardError ? <Notice tone="error">We couldn't load the EDIR dashboard. Refresh the page to try again.</Notice> : dashboard ? <EdirDashboard
           dashboard={dashboard}
-          membersHref={`${path}/members${workspaceQuery}`}
-          contributionsHref={`${path}/contributions${workspaceQuery}`}
-          obligationsHref={`${path}/obligations${workspaceQuery}`}
-          benefitsHref={`/workspace/${encodeURIComponent(tenantId)}/edir/benefits${workspaceQuery}`}
-          governanceHref={`/workspace/${encodeURIComponent(tenantId)}/edir/governance${workspaceQuery}`}
-          subscriptionHref={`${path}/subscription${workspaceQuery}`}
+          membersHref={`${path}/members${linkQuery}`}
+          contributionsHref={`${path}/contributions${linkQuery}`}
+          obligationsHref={`${path}/obligations${linkQuery}`}
+          benefitsHref={`${path}/benefits${linkQuery}`}
+          governanceHref={`${path}/governance${linkQuery}`}
+          subscriptionHref={`${path}/subscription${linkQuery}`}
           smsLimitReached={smsLimitReached}
         /> : <EmptyState title="No EDIR workspace selected">Select an EDIR workspace to view its dashboard.</EmptyState>}
       </div>

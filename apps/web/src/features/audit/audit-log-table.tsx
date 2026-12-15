@@ -222,10 +222,15 @@ function exportRow(event: AuditLogEntry, t: Translate) {
     changes = [{ field: String(details.settingKey ?? details.field ?? t("Changed value")), before: comparisonValue("before", details.previousValue), after: comparisonValue("after", details.newValue) }];
   }
   const hidden = new Set(["Before", "After", "before", "after", "section", "performedByName", "performedByRole", "workspaceId", "Action", "Record type"]);
-  const otherDetails = Object.entries(details)
+  const detailList = Object.entries(details)
     .filter(([key, item]) => !hidden.has(key) && !isRequestMetadataField(key) && !/(^id$|Id$|_id$)/.test(key) && item !== null && item !== "")
-    .map(([key, item]) => `${label(key)}: ${typeof item === "string" ? displayDetailValue(key, item, t.locale, t) : listValue(item)}`);
+    .map(([key, item]) => ({ label: label(key), value: typeof item === "string" ? displayDetailValue(key, item, t.locale, t) : listValue(item) }));
+  const otherDetails = detailList.map((item) => `${item.label}: ${item.value}`);
   return {
+    actionCode: event.action,
+    isCreate,
+    changeList: changes,
+    detailList,
     performedAt: formatEthiopian(event.occurredAt, t.locale, "dateTime"),
     performedAtGregorian: new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.occurredAt)).replace(",", ""),
     action: t(displayAction(event.action)),
@@ -234,8 +239,19 @@ function exportRow(event: AuditLogEntry, t: Translate) {
     role: t(event.performedByRole),
     changes: changes.map((row) => `${row.field}: ${row.before} → ${row.after}`).join("\n") || (isCreate ? t("Created") : ""),
     details: otherDetails.join("\n"),
+    // Excel: the details side by side, so one long list does not make the whole row tall.
+    detailsInline: otherDetails.join("  ·  "),
   };
 }
+
+/** Colors an action by what happened, so deletions and approvals stand out in exports. */
+function actionTone(action: string): "negative" | "positive" | "neutral" {
+  const code = action.toLocaleUpperCase();
+  if (/(DELETED|REMOVED|CANCELLED|REJECTED|DEACTIVATED|SUSPENDED|FAILED)/.test(code)) return "negative";
+  if (/(CREATED|ADDED|RECORDED|APPROVED|ACTIVATED|OPENED|SCHEDULED|ASSIGNED|COMPLETED)/.test(code)) return "positive";
+  return "neutral";
+}
+const ACTION_TONE_COLOR = { negative: "B42318", positive: "1E7B34", neutral: "10202E" } as const;
 
 function exportFileStem(name: string) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa" }).format(new Date());
@@ -262,26 +278,65 @@ function printAuditEvents(events: AuditLogEntry[], title: string, fileStem: stri
   const rows = events.map((event) => exportRow(event, t));
   const cell = (text: string) => escapeHtml(text).replaceAll("\n", "<br>");
   const generated = formatEthiopian(new Date().toISOString(), t.locale, "dateTime");
+  // Changes: one per line, the old value muted and struck through, the new value bold.
+  const changesHtml = (row: ReturnType<typeof exportRow>) => {
+    if (!row.changeList.length) return row.isCreate ? `<span class="muted">${cell(t("Created"))}</span>` : "";
+    return row.changeList.map((change) => {
+      const before = change.before && change.before !== "-" ? `<s class="before">${cell(change.before)}</s> <span class="arrow">→</span> ` : "";
+      return `<div class="change"><span class="field">${cell(change.field)}:</span> ${before}<b class="after">${cell(change.after)}</b></div>`;
+    }).join("");
+  };
+  // Details: side by side, so a long list does not make the whole row tall.
+  const detailsHtml = (row: ReturnType<typeof exportRow>) => row.detailList
+    .map((item) => `<span class="detail"><span class="label">${cell(item.label)}:</span> ${cell(item.value)}</span>`)
+    .join(`<span class="sep"> · </span>`);
   const html = `<!DOCTYPE html><html lang="${t.locale}"><head><meta charset="utf-8"><title>${escapeHtml(fileStem)}</title><style>
-    @page { size: A4 landscape; margin: 12mm; }
+    @page {
+      size: A4 landscape; margin: 11mm 10mm 13mm;
+      @bottom-left { content: "${title.replaceAll(/[\\"]/g, "\\$&").replaceAll("<", "\\3C ").replaceAll(/\s+/g, " ")}"; font: 7.5pt "Segoe UI", Arial, sans-serif; color: #6b7a88; }
+      @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt "Segoe UI", Arial, sans-serif; color: #6b7a88; }
+    }
     * { box-sizing: border-box; }
-    body { font-family: "Segoe UI", "Nyala", "Noto Sans Ethiopic", "Abyssinica SIL", Arial, sans-serif; color: #10202e; font-size: 9pt; margin: 0; }
-    header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0f4c5c; padding-bottom: 6px; margin-bottom: 10px; }
-    h1 { font-size: 15pt; margin: 0; color: #0f4c5c; }
-    header p { margin: 0; color: #4a5a68; text-align: right; }
+    body { font-family: "Segoe UI", "Nyala", "Noto Sans Ethiopic", "Abyssinica SIL", Arial, sans-serif; color: #10202e; font-size: 8.5pt; line-height: 1.35; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 3px solid #0f4c5c; padding-bottom: 7px; margin-bottom: 10px; }
+    .brand { font-size: 7.5pt; font-weight: 700; letter-spacing: .08em; color: #0f4c5c; text-transform: uppercase; }
+    h1 { font-size: 15pt; margin: 2px 0 0; color: #0f4c5c; }
+    header p { margin: 0; color: #4a5a68; text-align: right; font-size: 8pt; }
+    header p strong { color: #10202e; font-size: 10pt; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     thead { display: table-header-group; }
-    th { background: #e8eef4; text-align: left; font-weight: 600; }
-    th, td { border: 1px solid #c9d3dc; padding: 4px 5px; vertical-align: top; overflow-wrap: anywhere; }
+    th { background: #0f4c5c; color: #fff; text-align: left; font-weight: 600; font-size: 8pt; padding: 5px 6px; border: 1px solid #0f4c5c; border-left-color: #5d8b97; border-right-color: #5d8b97; }
+    th:first-child { border-left-color: #0f4c5c; } th:last-child { border-right-color: #0f4c5c; }
+    td { border: 1px solid #dbe3ea; padding: 5px 6px; vertical-align: top; overflow-wrap: anywhere; }
     tr { break-inside: avoid; }
-    tbody tr:nth-child(even) td { background: #f7f9fb; }
-    .when { width: 13%; } .action { width: 15%; } .record { width: 12%; } .who { width: 11%; } .role { width: 8%; } .changes { width: 22%; } .details { width: 19%; }
+    tbody tr:nth-child(even) td { background: #f4f7fa; }
+    .when { width: 12%; } .action { width: 19%; } .who { width: 12%; } .changes { width: 24%; } .details { width: 33%; }
+    .sub { display: block; color: #6b7a88; font-size: 7.5pt; margin-top: 2px; }
+    .tone-negative { color: #b42318; } .tone-positive { color: #1e7b34; } .tone-neutral { color: #10202e; }
+    .action-name { font-weight: 600; }
+    .change + .change { margin-top: 2px; }
+    .field, .label { color: #4a5a68; }
+    .before { color: #8a96a3; }
+    .arrow { color: #8a96a3; }
+    .after { color: #10202e; font-weight: 600; }
+    .sep { color: #b3bec8; }
+    .detail { white-space: normal; }
+    .muted { color: #6b7a88; }
   </style></head><body>
-    <header><h1>${escapeHtml(title)}</h1><p>${escapeHtml(t("{count} events", { count: rows.length }))}<br>${escapeHtml(t("Generated"))}: ${escapeHtml(generated)}</p></header>
+    <header>
+      <div><div class="brand">BIQUEDIR</div><h1>${escapeHtml(title)}</h1></div>
+      <p><strong>${escapeHtml(t("{count} events", { count: rows.length }))}</strong><br>${escapeHtml(t("Generated"))}: ${escapeHtml(generated)}</p>
+    </header>
     <table><thead><tr>
-      <th class="when">${cell(t("Performed at"))}</th><th class="action">${cell(t("Action"))}</th><th class="record">${cell(t("Record"))}</th>
-      <th class="who">${cell(t("Performed by"))}</th><th class="role">${cell(t("Role"))}</th><th class="changes">${cell(t("Changes (before → after)"))}</th><th class="details">${cell(t("Details"))}</th>
-    </tr></thead><tbody>${rows.map((row) => `<tr><td>${cell(row.performedAt)}<br><small>${cell(row.performedAtGregorian)}</small></td><td>${cell(row.action)}</td><td>${cell(row.record)}</td><td>${cell(row.performedBy)}</td><td>${cell(row.role)}</td><td>${cell(row.changes)}</td><td>${cell(row.details)}</td></tr>`).join("")}</tbody></table>
+      <th class="when">${cell(t("Performed at"))}</th><th class="action">${cell(t("Action"))}</th><th class="who">${cell(t("Performed by"))}</th>
+      <th class="changes">${cell(t("Changes (before → after)"))}</th><th class="details">${cell(t("Details"))}</th>
+    </tr></thead><tbody>${rows.map((row) => `<tr>
+      <td>${cell(row.performedAt)}<span class="sub">${cell(row.performedAtGregorian)}</span></td>
+      <td><span class="action-name tone-${actionTone(row.actionCode)}">${cell(row.action)}</span>${row.record ? `<span class="sub">${cell(row.record)}</span>` : ""}</td>
+      <td>${cell(row.performedBy)}${row.role ? `<span class="sub">${cell(row.role)}</span>` : ""}</td>
+      <td class="changes-cell">${changesHtml(row) || `<span class="muted">—</span>`}</td>
+      <td class="details-cell">${detailsHtml(row) || `<span class="muted">—</span>`}</td>
+    </tr>`).join("")}</tbody></table>
   </body></html>`;
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
@@ -307,27 +362,87 @@ function printAuditEvents(events: AuditLogEntry[], title: string, fileStem: stri
 
 async function exportAuditEvents(events: AuditLogEntry[], format: "xlsx" | "pdf", fileName: string, title: string, t: Translate) {
   const columns = [
-    { key: "performedAt", header: t("Performed at"), width: 26 },
-    { key: "performedAtGregorian", header: t("Performed at (Gregorian)"), width: 20 },
-    { key: "action", header: t("Action"), width: 38 },
-    { key: "record", header: t("Record"), width: 30 },
-    { key: "performedBy", header: t("Performed by"), width: 26 },
-    { key: "role", header: t("Role"), width: 20 },
-    { key: "changes", header: t("Changes (before → after)"), width: 60 },
-    { key: "details", header: t("Details"), width: 60 },
+    { key: "performedAt", header: t("Performed at"), width: 22 },
+    { key: "performedAtGregorian", header: t("Performed at (Gregorian)"), width: 17 },
+    { key: "action", header: t("Action"), width: 30 },
+    { key: "record", header: t("Record"), width: 24 },
+    { key: "performedBy", header: t("Performed by"), width: 22 },
+    { key: "role", header: t("Role"), width: 16 },
+    { key: "changes", header: t("Changes (before → after)"), width: 50 },
+    { key: "detailsInline", header: t("Details"), width: 95 },
   ] as const;
   const rows = events.map((event) => exportRow(event, t));
   const stem = exportFileStem(fileName);
   if (format === "pdf") return printAuditEvents(events, title, stem, t);
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(t("Audit log"), { views: [{ state: "frozen", ySplit: 1 }] });
-  sheet.columns = columns.map((column) => ({ key: column.key, header: column.header, width: column.width }));
-  sheet.getRow(1).font = { bold: true };
-  sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF4" } };
-  for (const row of rows) sheet.addRow(row);
-  sheet.eachRow((row, index) => { if (index > 1) row.alignment = { vertical: "top", wrapText: true }; });
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
+  workbook.creator = "BIQUEDIR";
+  workbook.title = title;
+  workbook.created = new Date();
+
+  // Layout: title (row 1), summary (row 2), blank (row 3), column headers (row 4), data below.
+  const HEADER_ROW = 4;
+  const BRAND = "FF0F4C5C";
+  const BORDER = { style: "thin" as const, color: { argb: "FFC9D3DC" } };
+  const borders = { top: BORDER, left: BORDER, bottom: BORDER, right: BORDER };
+  const sheet = workbook.addWorksheet(t("Audit log").slice(0, 31), {
+    views: [{ state: "frozen", ySplit: HEADER_ROW, showGridLines: false }],
+    pageSetup: {
+      orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+      printTitlesRow: `${HEADER_ROW}:${HEADER_ROW}`,
+      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.25, footer: 0.25 },
+    },
+    headerFooter: { oddFooter: `&L${title.replaceAll("&", "&&")}&R&P / &N` },
+  });
+  sheet.columns = columns.map((column) => ({ key: column.key, width: column.width }));
+  const lastColumn = columns.length;
+
+  sheet.mergeCells(1, 1, 1, lastColumn);
+  const titleCell = sheet.getCell(1, 1);
+  titleCell.value = title;
+  titleCell.font = { bold: true, size: 16, color: { argb: BRAND } };
+  titleCell.alignment = { vertical: "middle" };
+  sheet.getRow(1).height = 28;
+
+  sheet.mergeCells(2, 1, 2, lastColumn);
+  const summaryCell = sheet.getCell(2, 1);
+  summaryCell.value = `${t("{count} events", { count: rows.length })}  ·  ${t("Generated")}: ${formatEthiopian(new Date().toISOString(), t.locale, "dateTime")}`;
+  summaryCell.font = { size: 10, color: { argb: "FF4A5A68" } };
+
+  const header = sheet.getRow(HEADER_ROW);
+  header.values = columns.map((column) => column.header);
+  header.height = 30;
+  header.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND } };
+    cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    cell.border = borders;
+  });
+
+  const actionColor = (action: string) => `FF${ACTION_TONE_COLOR[actionTone(action)]}`;
+  // Excel does not resize wrapped rows by itself in generated files, so estimate the height.
+  const lineCount = (text: string, width: number) => text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / Math.max(width - 2, 1))), 0);
+
+  rows.forEach((row, index) => {
+    const event = events[index]!;
+    const occurred = new Date(event.occurredAt);
+    const added = sheet.addRow({
+      ...row,
+      // A real date (Addis Ababa time) so the column sorts and filters as dates.
+      performedAtGregorian: Number.isNaN(occurred.getTime()) ? row.performedAtGregorian : new Date(occurred.getTime() + 3 * 60 * 60 * 1000),
+    });
+    const striped = index % 2 === 1;
+    added.eachCell({ includeEmpty: true }, (cell) => {
+      cell.alignment = { vertical: "top", wrapText: true };
+      cell.border = borders;
+      if (striped) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F7FA" } };
+    });
+    added.getCell("performedAtGregorian").numFmt = "yyyy-mm-dd hh:mm";
+    added.getCell("action").font = { bold: true, color: { argb: actionColor(event.action) } };
+    const lines = Math.max(...columns.map((column) => lineCount(String(row[column.key] ?? ""), column.width)));
+    added.height = Math.min(409, Math.max(20, lines * 15 + 4));
+  });
+  sheet.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: HEADER_ROW, column: lastColumn } };
   const output = await workbook.xlsx.writeBuffer();
   downloadBlob(new Blob([output as unknown as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${stem}.xlsx`);
 }

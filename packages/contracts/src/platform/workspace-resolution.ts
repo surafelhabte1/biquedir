@@ -23,6 +23,8 @@ export interface WorkspaceResolution {
     product: ProductCode;
     workspaceId: string;
     workspaceName: string;
+    /** Short public code (ED_0037, EQ-0001), used in page URLs. */
+    organizationCode?: string;
     role: string;
     audience: "ADMIN" | "MEMBER";
   }[];

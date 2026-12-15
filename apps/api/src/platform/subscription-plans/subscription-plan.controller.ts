@@ -224,7 +224,7 @@ export class PlatformSubscriptionPlanController {
         const scope = current.productCode === "EDIR"
           ? { productCode: "EDIR" as const, tenantId: current.tenantId, edirWorkspaceId: current.edirWorkspaceId! }
           : { productCode: "EQUB" as const, tenantId: current.tenantId, equbCycleId: current.equbCycleId! };
-        const assignmentResult = await assignSubscriptionPlan(tx, actorUserId, scope, current.planId, reviewedAt, { billingMode: current.billingMode as "PER_CYCLE" | "PER_ROUND", requestedPlanSnapshot: current.requestedPlanSnapshot, auditAction: `${current.productCode}_SUBSCRIPTION_PLAN_REQUEST_APPROVED` });
+        const assignmentResult = await assignSubscriptionPlan(tx, actorUserId, scope, current.planId, reviewedAt, { billingMode: current.billingMode as "PER_CYCLE" | "PER_ROUND", requestedPlanSnapshot: current.requestedPlanSnapshot, auditAction: `${current.productCode}_SUBSCRIPTION_PLAN_REQUEST_APPROVED`, auditContext: { requestId, requestType: current.requestType, amountEtb: current.amountEtb.toFixed(2), paymentMethod: current.paymentMethod, paymentDate: current.paymentDate.toISOString(), paymentReference: current.paymentReference ?? null, reviewNote: reviewNote || null } });
         assignedSubscriptionId = assignmentResult.assignment.subscriptionId;
         planName = assignmentResult.plan.tierName ?? assignmentResult.plan.name;
         if (current.productCode === "EDIR") {
@@ -267,12 +267,15 @@ export class PlatformSubscriptionPlanController {
             : {}),
         },
       });
-      await tx.auditAuditEvent.create({ data: {
+      // An approved plan change is already recorded by the plan assignment's entry
+      // (with the request's payment details), so it isn't written twice.
+      const recordedByAssignment = decision === "APPROVE" && !renewal && current.requestType !== "CAPACITY_ADDON";
+      if (!recordedByAssignment) await tx.auditAuditEvent.create({ data: {
         tenantId: current.tenantId, actorUserId, effectiveActorUserId: actorUserId, domain: current.productCode,
         resourceType: "SUBSCRIPTION_PLAN_REQUEST", resourceId: requestId,
         action: `${current.productCode}_${current.requestType === "CAPACITY_ADDON" ? "SUBSCRIPTION_CAPACITY_ADDON" : renewal ? "SUBSCRIPTION_RENEWAL" : "SUBSCRIPTION_PLAN"}_REQUEST_${decision === "APPROVE" ? "APPROVED" : "REJECTED"}`,
         correlationId: randomUUID(),
-        contextJson: { before: { status: "PENDING" }, after: { requestType: current.requestType, status: decision === "APPROVE" ? "APPROVED" : "REJECTED", planName, amountEtb: current.amountEtb.toFixed(2), billingMode: current.billingMode, paymentMethod: current.paymentMethod, paymentDate: current.paymentDate.toISOString(), paymentReference: current.paymentReference, memberCapacityAdded: current.memberCapacityAdded, participantCapacityAdded: current.participantCapacityAdded, smsCapacityAdded: current.smsCapacityAdded, reviewNote: reviewNote || null, assignedSubscriptionId } },
+        contextJson: { performedByRole: "Platform Admin", before: { status: "PENDING" }, after: { requestType: current.requestType, status: decision === "APPROVE" ? "APPROVED" : "REJECTED", planName, amountEtb: current.amountEtb.toFixed(2), billingMode: current.billingMode, paymentMethod: current.paymentMethod, paymentDate: current.paymentDate.toISOString(), paymentReference: current.paymentReference, memberCapacityAdded: current.memberCapacityAdded, participantCapacityAdded: current.participantCapacityAdded, smsCapacityAdded: current.smsCapacityAdded, reviewNote: reviewNote || null, assignedSubscriptionId } },
       } });
       const recipients = current.productCode === "EDIR"
         ? await edirOfficerUserIds(tx, current.tenantId, workspaceId)

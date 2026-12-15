@@ -17,7 +17,7 @@ import {
 } from "../../components/ui";
 import { formErrors, validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation } from "../../../../../packages/validation/src/index.ts";
 import { edirAction } from "./actions";
 import { personName } from "./workflow-state";
 import type {

@@ -48,6 +48,8 @@ import {
   equbPlanPoolBounds,
   equbPerRoundMaximumPositionsLocked,
 } from "../../platform/subscription-plans/entitlements.js";
+import { auditActorName } from "../../platform/audit/actor-name.js";
+import { isPlatformReviewOfRequest, withoutDuplicateApprovals } from "../../platform/audit/subscription-audit.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
 export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
@@ -238,7 +240,7 @@ export class EqubWorkspaceService {
             occurredAt: true,
             contextJson: true,
             domain: true,
-            actorUserRef: { select: { authUser: { select: { email: true, name: true } }, givenName: true, fatherName: true, loginIdentifier: true } },
+            actorUserRef: { select: { authUser: { select: { email: true, name: true } }, givenName: true, fatherName: true, grandfatherName: true, loginIdentifier: true } },
             tenantRef: { select: { name: true } },
           },
         }),
@@ -247,13 +249,11 @@ export class EqubWorkspaceService {
       const defaultScope = workspaceRow
         ? `${workspaceRow.tenantRef?.name ?? "EQUB"} · ${workspaceRow.name}`
         : "EQUB workspace";
-      return events.map((event) => {
+      return withoutDuplicateApprovals(events).map((event) => {
         const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
           ? event.contextJson as Record<string, unknown>
           : {};
-        const actorName = (typeof details.performedByName === "string" && details.performedByName.trim())
-          ? details.performedByName
-          : event.actorUserRef?.authUser?.name || [event.actorUserRef?.givenName, event.actorUserRef?.fatherName].filter(Boolean).join(" ") || "Administrator";
+        const actorName = auditActorName(details.performedByName, event.actorUserRef, event.actorUserId ? "Administrator" : "System");
         const actorEmail = (typeof details.performedByEmail === "string" && details.performedByEmail.trim())
           ? details.performedByEmail
           : (typeof details.email === "string" ? details.email : event.actorUserRef?.authUser?.email || event.actorUserRef?.loginIdentifier || null);
@@ -264,7 +264,7 @@ export class EqubWorkspaceService {
           resourceId: event.resourceId,
           occurredAt: event.occurredAt.toISOString(),
           performedByName: actorName,
-          performedByRole: typeof details.performedByRole === "string"
+          performedByRole: isPlatformReviewOfRequest(event) ? "Platform Admin" : typeof details.performedByRole === "string"
             ? details.performedByRole
             : event.domain === "PLATFORM" ? event.actorUserId ? "Platform Administrator" : "System" : "EQUB administrator",
           performedByEmail: actorEmail,
@@ -765,6 +765,23 @@ export class EqubWorkspaceService {
       maxPositionsLocked,
       snapshot: { versionNo: snapshot.versionNo, rules: { ...normalizedRules, selectionMethod: rules.selectionMethod ?? snapshot.selectionMethod } },
     };
+  }
+  /** Each cycle's permanent number in this EQUB, used in short page URLs. */
+  cycleNumbers(headers: Headers, tenantId: string, workspaceId: string) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_CYCLE_READ",
+      workspaceId,
+      async (tx, tenant) => {
+        const rows = await tx.equbCycle.findMany({
+          where: { tenantId: tenant, equbWorkspaceId: workspaceId },
+          select: { equbCycleId: true, cycleNo: true },
+          orderBy: { cycleNo: "asc" },
+        });
+        return { items: rows };
+      },
+    );
   }
   cycles(
     headers: Headers,

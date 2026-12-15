@@ -5,7 +5,7 @@ import "./globals.css";
 import "./theme.css";
 import { HistoryRefresh } from "../features/auth/history-refresh";
 import { I18nProvider } from "../i18n/client";
-import { getLocale } from "../i18n/server";
+import { dictionaryFor, getLocale } from "../i18n/server";
 import { MaintenanceBoundary } from "../features/platform/maintenance-boundary";
 import { PRIMARY_THEME_COOKIE, SIDEBAR_THEME_COOKIE, toPrimaryTheme, toSidebarTheme } from "../theme/theme-options";
 
@@ -55,7 +55,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} data-primary={primaryTheme} data-sidebar={sidebarTheme} className={`${appSans.variable} ${appDisplay.variable} ${appEthiopic.variable}`}>
       <body>
-        <I18nProvider locale={locale}>
+        <I18nProvider locale={locale} messages={dictionaryFor(locale)}>
           <MaintenanceBoundary />
           <HistoryRefresh />
           {children}

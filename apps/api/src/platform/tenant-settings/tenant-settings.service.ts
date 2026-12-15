@@ -26,7 +26,11 @@ import {
   resolveAuthorizedRequest,
   resolveAuthenticatedTenantRequest,
 } from "../identity-access/authenticated-request.js";
-import { subscriptionPeriodEnd } from "../subscription-plans/subscription-period.js";
+import {
+  edirMemberAddonRate,
+  isEdirBillingInterval,
+  subscriptionPeriodEnd,
+} from "../subscription-plans/subscription-period.js";
 import {
   assignSubscriptionPlan,
   createEqubRoundInstallments,
@@ -703,9 +707,9 @@ export class TenantSettingsService {
               )?.toNumber() ?? null,
             additionalMemberPriceEtb:
               product === "EDIR"
-                ? ((assignment.billingInterval === "YEARLY"
-                    ? addonPricing?.edirAdditionalMemberYearlyEtb
-                    : addonPricing?.edirAdditionalMemberMonthlyEtb
+                ? (edirMemberAddonRate(
+                    addonPricing,
+                    assignment.billingInterval,
                   )?.toNumber() ?? null)
                 : null,
             additionalParticipantPriceEtb:
@@ -894,8 +898,10 @@ export class TenantSettingsService {
                             ? null
                             : Math.max(0, plan.includedSms - smsUsedThisPeriod),
                         smsPeriod:
-                          currentAssignment?.billingInterval === "YEARLY"
-                            ? "YEARLY"
+                          isEdirBillingInterval(
+                            currentAssignment?.billingInterval,
+                          )
+                            ? currentAssignment.billingInterval
                             : "MONTHLY",
                       },
                     }
@@ -1290,10 +1296,10 @@ export class TenantSettingsService {
           product === "EDIR"
             ? addonPricing?.edirAdditionalSmsPriceEtb
             : addonPricing?.equbAdditionalSmsPriceEtb;
-        const memberUnitPrice =
-          currentSubscription?.billingInterval === "YEARLY"
-            ? addonPricing?.edirAdditionalMemberYearlyEtb
-            : addonPricing?.edirAdditionalMemberMonthlyEtb;
+        const memberUnitPrice = edirMemberAddonRate(
+          addonPricing,
+          currentSubscription?.billingInterval,
+        );
         const participantUnitPrice = addonPricing?.equbAdditionalParticipantEtb;
         const currentLimits = {
           memberLimit:
@@ -1762,10 +1768,10 @@ export class TenantSettingsService {
             await tx.platformSubscriptionPricingSettings.findUnique({
               where: { settingId: 1 },
             });
-          const memberRate =
-            activeSubscription.billingInterval === "YEARLY"
-              ? pricing?.edirAdditionalMemberYearlyEtb
-              : pricing?.edirAdditionalMemberMonthlyEtb;
+          const memberRate = edirMemberAddonRate(
+            pricing,
+            activeSubscription.billingInterval,
+          );
           const participantRate = pricing?.equbAdditionalParticipantEtb;
           const smsRate =
             product === "EDIR"

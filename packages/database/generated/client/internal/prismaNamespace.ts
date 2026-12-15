@@ -10626,7 +10626,8 @@ export const EqubCycleScalarFieldEnum = {
   startsOn: 'startsOn',
   endsOn: 'endsOn',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  cycleNo: 'cycleNo'
 } as const
 
 export type EqubCycleScalarFieldEnum = (typeof EqubCycleScalarFieldEnum)[keyof typeof EqubCycleScalarFieldEnum]

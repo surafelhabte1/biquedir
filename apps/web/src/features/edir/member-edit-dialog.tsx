@@ -6,7 +6,7 @@ import { EvidenceUpload } from "../../components/ui/evidence-upload";
 import { edirAction } from "./actions";
 import { apiMessage } from "../../i18n/api-message";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation } from "../../../../../packages/validation/src/index.ts";
 
 type Values = {
   name: string;
