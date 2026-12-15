@@ -219,6 +219,7 @@ export function MeetingDetailScreen() {
       <MeetingDetail
         meeting={meeting}
         data={meetingData}
+        tenantId={tenantId!}
         canManage={canManageMeetings}
         saving={saving}
         onSaveAttendance={(attendance) => void saveAttendance(attendance)}

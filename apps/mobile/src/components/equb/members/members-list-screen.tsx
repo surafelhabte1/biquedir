@@ -62,6 +62,8 @@ export function MembersListScreen({
   const restricted = canReadPersons ? "Name unavailable" : "Restricted";
   const items = (query.data?.items ?? []).map((member: EqubParticipation) => ({
     id: member.cycleParticipationId,
+    tenantId: scope.tenantId,
+    avatarUri: member.avatarUri,
     name: member.personName ?? restricted,
     details: [
       `Position ${positionsLabel(member)}`,
@@ -146,6 +148,8 @@ export function MembersListScreen({
         renderItem={(item) => (
           <WorkspaceMemberCard
             name={item.name}
+            tenantId={item.tenantId}
+            avatarUri={item.avatarUri}
             details={item.details}
             status={item.status}
             onPress={item.onPress}

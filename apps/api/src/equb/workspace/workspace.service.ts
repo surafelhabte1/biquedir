@@ -50,6 +50,11 @@ import {
 } from "../../platform/subscription-plans/entitlements.js";
 import { auditActorName } from "../../platform/audit/actor-name.js";
 import { isPlatformReviewOfRequest, withoutDuplicateApprovals } from "../../platform/audit/subscription-audit.js";
+import {
+  memberAvatarUris,
+  saveMemberAvatar,
+} from "../../platform/files/member-avatar.js";
+import type { UploadedFilePart } from "../../platform/files/files.service.js";
 
 /** A cycle in any of these states is over; anything else is still "the current cycle". */
 export const EQUB_FINISHED_STATUSES = ["COMPLETED", "CLOSED", "CANCELLED", "ARCHIVED", "FINISHED"];
@@ -1694,12 +1699,16 @@ export class EqubWorkspaceService {
           const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, participationId);
           if (!rows[0]) throw new NotFoundException();
           const mapped = this.mapParticipantRow(rows[0]);
+          const avatarUris = await memberAvatarUris(tx, tenant, [
+            rows[0].userId,
+          ]);
           const totals = await this.participantCycleTotals(
             tx, tenant, cycleId, rows[0].userId, cycle.snapshot.rules,
           );
           return {
             ...mapped,
             ...totals,
+            avatarUri: avatarUris.get(rows[0].userId) ?? null,
             isCurrentUserChairperson:
               rows[0].userId === actor &&
               rows[0].role?.toUpperCase() === "CHAIRPERSON",
@@ -1707,8 +1716,18 @@ export class EqubWorkspaceService {
         }
         const page = this.parse(EqubValidation.ParticipantDirectorySchema, input);
         const rows = await this.participantPositionRows(tx, tenant, cycleId, cycle.snapshot.rules.currency, canReadPerson, undefined, page.search, page.status, page.payoutStatus, page.pageSize, (page.page - 1) * page.pageSize);
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenant,
+          rows.map((row) => row.userId),
+        );
         return {
-          items: rows.map(r => this.mapParticipantRow(r)),
+          items: rows.map((row) =>
+            this.mapParticipantRow(
+              row,
+              avatarUris.get(row.userId) ?? null,
+            ),
+          ),
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
@@ -1755,8 +1774,18 @@ export class EqubWorkspaceService {
           (page.page - 1) * page.pageSize,
           true,
         );
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenant,
+          rows.map((row) => row.userId),
+        );
         return {
-          items: rows.map((row) => this.mapParticipantRow(row)),
+          items: rows.map((row) =>
+            this.mapParticipantRow(
+              row,
+              avatarUris.get(row.userId) ?? null,
+            ),
+          ),
           totalItems: rows[0]?.totalCount ?? 0,
           page: page.page,
           pageSize: page.pageSize,
@@ -1764,13 +1793,17 @@ export class EqubWorkspaceService {
       },
     );
   }
-  private mapParticipantRow(row: ParticipantPositionRow): EqubContracts.EqubParticipation {
+  private mapParticipantRow(
+    row: ParticipantPositionRow,
+    avatarUri?: string | null,
+  ): EqubContracts.EqubParticipation {
     const shareHolders = row.shareHoldersJson
       ? (JSON.parse(row.shareHoldersJson) as EqubContracts.EqubShareHolder[])
       : undefined;
     return {
       cycleParticipationId: row.cycleParticipationId,
       userId: row.userId,
+      avatarUri,
       participationNo: row.participationNo,
       contributionFraction: Number(row.contributionFraction),
       currentStatus: row.currentStatus,
@@ -2931,6 +2964,74 @@ export class EqubWorkspaceService {
 
       return { success: true, phoneVerificationRequired: phoneChange.verificationRequired };
     });
+  }
+  uploadParticipantAvatar(
+    headers: Headers,
+    tenantId: string,
+    workspaceId: string,
+    cycleId: string,
+    participationId: string,
+    file: UploadedFilePart | undefined,
+  ) {
+    return this.operation(
+      headers,
+      tenantId,
+      "EQUB_PARTICIPATION_READ",
+      workspaceId,
+      async (tx, tenant, actor, context) => {
+        const hasEditUserCapability =
+          (await this.allowed(
+            tx,
+            context,
+            "EQUB_PARTICIPATION_CREATE",
+            workspaceId,
+          )) &&
+          ((await this.allowed(tx, context, "PERSON_READ")) ||
+            (await this.allowed(tx, context, "PERSON_CREATE")));
+        const now = new Date();
+        const assignments = await tx.platformRoleAssignment.findMany({
+          where: {
+            tenantId: tenant,
+            userId: actor,
+            tenantAccessId: context.tenantAccessId,
+            effectiveFrom: { lte: now },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+          },
+          select: { roleRef: { select: { roleCode: true, status: true } } },
+        });
+        const isAdministrator = assignments.some(
+          ({ roleRef }) =>
+            roleRef.status === "ACTIVE" &&
+            roleRef.roleCode.toUpperCase() === "TENANT_ADMIN",
+        );
+        if (!hasEditUserCapability && !isAdministrator) {
+          throw new ForbiddenException(
+            "Only tenant administrators or users with edit-user access can upload member avatars.",
+          );
+        }
+
+        if (!SharedValidation.UuidSchema.safeParse(participationId).success)
+          throw new BadRequestException();
+        await this.cycle(tx, tenant, workspaceId, cycleId);
+        const participant = await tx.equbCycleParticipation.findFirst({
+          where: {
+            tenantId: tenant,
+            equbCycleId: cycleId,
+            cycleParticipationId: participationId,
+          },
+          select: { userId: true },
+        });
+        if (!participant) throw new NotFoundException();
+        await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${participant.userId}::uuid FOR UPDATE`;
+        return saveMemberAvatar(
+          tx,
+          tenant,
+          actor,
+          participant.userId,
+          file,
+        );
+      },
+    );
   }
   enroll(
     headers: Headers,

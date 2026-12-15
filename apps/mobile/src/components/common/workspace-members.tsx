@@ -27,6 +27,8 @@ import i18n from "@/i18n";
 export type SearchableListItem = {
   id: string;
   name?: string;
+  tenantId?: string;
+  avatarUri?: string | null;
   details?: string;
   status?: string;
   searchText?: string;
@@ -1055,6 +1057,8 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
               ) : (
                 <WorkspaceMemberCard
                   name={item.name ?? ""}
+                  tenantId={item.tenantId}
+                  avatarUri={item.avatarUri}
                   details={item.details ?? ""}
                   status={item.status ?? ""}
                   onPress={item.onPress}

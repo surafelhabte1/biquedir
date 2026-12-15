@@ -16,6 +16,7 @@ import { queueEdirSms } from "../../platform/subscription-plans/entitlements.js"
 import { createInAppNotifications } from "../../platform/notifications/in-app.js";
 import { householdAccountId } from "../household-access.js";
 import { renderSmsTemplate } from "../../comms/emit-sms.js";
+import { memberAvatarUris } from "../../platform/files/member-avatar.js";
 
 function dateText(value: Date | null) {
   return value?.toISOString().slice(0, 10) ?? null;
@@ -124,6 +125,7 @@ export class EdirGovernanceService {
             orderBy: { memberNumber: "asc" },
             select: {
               edirMembershipId: true,
+              userId: true,
               memberNumber: true,
               memberRole: true,
               userRef: {
@@ -145,6 +147,7 @@ export class EdirGovernanceService {
                   edirMembershipRef: {
                     select: {
                       edirMembershipId: true,
+                      userId: true,
                       memberNumber: true,
                       userRef: {
                         select: {
@@ -160,6 +163,14 @@ export class EdirGovernanceService {
             },
           }),
         ]);
+        const avatarUris = await memberAvatarUris(tx, tenantId, [
+          ...members.map((member) => member.userId),
+          ...meetings.flatMap((meeting) =>
+            meeting.edirattendanceByEdirMeetingId.map(
+              (row) => row.edirMembershipRef.userId,
+            ),
+          ),
+        ]);
         return {
           amountSettings: currentEdirFinancialAmountSettings(
             workspaceRow.profileJson,
@@ -170,6 +181,7 @@ export class EdirGovernanceService {
             name: personName(member.userRef),
             phone: member.userRef.phone,
             role: member.memberRole,
+            avatarUri: avatarUris.get(member.userId) ?? null,
           })),
           meetings: meetings.map((meeting) => ({
             meetingId: meeting.edirMeetingId,
@@ -186,6 +198,8 @@ export class EdirGovernanceService {
               memberNumber: row.edirMembershipRef.memberNumber,
               memberName: personName(row.edirMembershipRef.userRef),
               status: row.attendanceStatus,
+              avatarUri:
+                avatarUris.get(row.edirMembershipRef.userId) ?? null,
             })),
           })),
         };

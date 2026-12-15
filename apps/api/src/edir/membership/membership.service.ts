@@ -24,6 +24,11 @@ import { personForFamilyMember } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
 import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
+import {
+  memberAvatarUris,
+  saveMemberAvatar,
+} from "../../platform/files/member-avatar.js";
+import type { UploadedFilePart } from "../../platform/files/files.service.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -103,6 +108,7 @@ function dto(
   row:
     | Prisma.EdirMembershipGetPayload<{ select: typeof fields }>
     | Prisma.EdirMembershipGetPayload<{ select: typeof editableFields }>,
+  avatarUri?: string | null,
 ): EdirContracts.Membership {
   return {
     membershipId: row.edirMembershipId,
@@ -113,7 +119,7 @@ function dto(
     role: row.memberRole as EdirContracts.Membership["role"],
     headLifeStatus: row.headLifeStatus as EdirContracts.Membership["headLifeStatus"],
     joinDate: row.joinDate.toISOString().slice(0, 10),
-    person: row.userRef,
+    person: { ...row.userRef, avatarUri },
     ...("householdHeadSuccessionHistory" in row && row.householdHeadSuccessionHistory.length
       ? { householdPhones: {
           successorPhone: row.householdHeadSuccessionHistory.at(-1)?.successorPhone ?? null,
@@ -334,7 +340,15 @@ export class EdirMembershipService {
               })
             : Promise.resolve(undefined),
         ]);
-        const memberships = rows.slice(0, parsed.data.limit).map(dto);
+        const pageRows = rows.slice(0, parsed.data.limit);
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenantId,
+          pageRows.map((row) => row.userId),
+        );
+        const memberships = pageRows.map((row) =>
+          dto(row, avatarUris.get(row.userId) ?? null),
+        );
         const hasMore = parsed.data.page
           ? (parsed.data.page - 1) * parsed.data.limit + memberships.length <
             (totalCount ?? 0)
@@ -381,7 +395,14 @@ export class EdirMembershipService {
         });
         if (!row) throw new NotFoundException();
         const deletable = (await memberDeleteBlocker(tx, tenantId, membership)) === null;
-        return { ...dto(row), roleEditable: row.userId !== actor, deletable };
+        const avatarUris = await memberAvatarUris(tx, tenantId, [
+          row.userId,
+        ]);
+        return {
+          ...dto(row, avatarUris.get(row.userId) ?? null),
+          roleEditable: row.userId !== actor,
+          deletable,
+        };
       },
     );
   }
@@ -409,11 +430,47 @@ export class EdirMembershipService {
           select: editableFields,
         });
         if (!row) throw new NotFoundException();
-        return { ...dto(row), roleEditable: row.userId !== actor };
+        const avatarUris = await memberAvatarUris(tx, tenantId, [
+          row.userId,
+        ]);
+        return {
+          ...dto(row, avatarUris.get(row.userId) ?? null),
+          roleEditable: row.userId !== actor,
+        };
       },
     );
   }
-
+  uploadAvatar(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    file: UploadedFilePart | undefined,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEMBERSHIP_UPDATE",
+      workspace,
+      async (tx, actor, tenantId) => {
+        await ownedWorkspace(tx, tenantId, workspace);
+        if (!SharedValidation.UuidSchema.safeParse(membership).success)
+          throw new BadRequestException();
+        await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
+        const row = await tx.edirMembership.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMembershipId: membership,
+          },
+          select: { userId: true },
+        });
+        if (!row) throw new NotFoundException();
+        await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${row.userId}::uuid FOR UPDATE`;
+        return saveMemberAvatar(tx, tenantId, actor, row.userId, file);
+      },
+    );
+  }
   update(
     headers: Headers,
     tenant: string,

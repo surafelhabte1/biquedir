@@ -55,6 +55,7 @@ export interface Membership {
     givenName: string;
     fatherName: string | null;
     grandfatherName: string | null;
+    avatarUri?: string | null;
     phone?: string | null;
     alternatePhone?: string | null;
     email?: string | null;
