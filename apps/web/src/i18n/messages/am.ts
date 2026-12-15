@@ -161,6 +161,7 @@ export const am: Readonly<Record<string, string>> = {
   "Sign in": "ግባ",
   "Signing in...": "በመግባት ላይ...",
   "Unable to sign in. Check your email or phone number and password, then try again.": "መግባት አልተቻለም። ኢሜይልዎን ወይም ስልክ ቁጥርዎን እና የይለፍ ቃልዎን አረጋግጠው እንደገና ይሞክሩ።",
+  "This household now has a new head. Sign in with the successor's account.": "ይህ ቤተሰብ አዲስ የቤተሰብ ኃላፊ አለው። በተተኪው አካውንት ይግቡ።",
   "Your registration is awaiting platform approval. You can sign in after it has been approved.": "ምዝገባዎ የመድረኩን ማጽደቅ በመጠባበቅ ላይ ነው። ከጸደቀ በኋላ መግባት ይችላሉ።",
   "Unable to sign in. Please try again.": "መግባት አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
 
@@ -440,6 +441,7 @@ export const am: Readonly<Record<string, string>> = {
   "Support not approved": "ድጋፍ አልጸደቀም",
   "Support of {amount} for {name} was approved.": "ለ{name} የ{amount} ድጋፍ ጸድቋል።",
   "Support of {amount} for {name} was delivered.": "ለ{name} የ{amount} ድጋፍ ተሰጥቷል።",
+  "Support of {amount} for {name} was paid. Remaining: {remaining}.": "ለ{name} የ{amount} ድጋፍ ተከፍሏል። ቀሪ፦ {remaining}።",
   "You are an activity coordinator": "የተግባር አስተባባሪ ሆነው ተመድበዋል",
   "Your request to add {name} was not approved.": "{name}ን ለማከል ያቀረቡት ጥያቄ አልጸደቀም።",
   "Your request to add {name} was not approved: {note}": "{name}ን ለማከል ያቀረቡት ጥያቄ አልጸደቀም፦ {note}",

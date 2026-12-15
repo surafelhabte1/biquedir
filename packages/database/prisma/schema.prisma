@@ -892,6 +892,7 @@ model EdirFamilyRelationshipRequest {
   edirMembershipId  String    @map("edir_membership_id") @db.Uuid
   requesterUserId   String    @map("requester_user_id") @db.Uuid
   relatedPersonName String    @map("related_person_name")
+  relatedPersonPhone String?   @map("related_person_phone")
   relationshipType  String    @map("relationship_type")
   effectiveFrom     DateTime  @map("effective_from") @db.Date
   status            String    @default("PENDING")

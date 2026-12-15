@@ -27,6 +27,8 @@ function tenantFromPath(pathname: string | null) {
 
 const text = (value: unknown) => typeof value === "string" ? value : "";
 
+const PLACEHOLDER_BODY = /^There is an update about .+\. Sign in to view details\.$|^ስለ .+ አዲስ መረጃ አለ። ዝርዝሩን ለማየት ይግቡ።$/;
+
 function money(value: unknown) {
   const amount = Number(value);
   return `ETB ${Number.isFinite(amount) ? amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}`;
@@ -366,7 +368,9 @@ function describe(item: Notification, t: Translate, tenantId: string) {
       return {
         tone: "green",
         title: t("Support delivered"),
-        body: p.amount
+        body: p.amount && Number(p.remainingAmount) > 0
+          ? t("Support of {amount} for {name} was paid. Remaining: {remaining}.", { amount: money(p.amount), name: text(p.affectedPersonName), remaining: money(p.remainingAmount) })
+          : p.amount
           ? t("Support of {amount} for {name} was delivered.", { amount: money(p.amount), name: text(p.affectedPersonName) })
           : t("Support for {name} was delivered.", { name: text(p.affectedPersonName) }),
         href: withQuery(`${base}/benefits`, p.eventId ? `focusEvent=${encodeURIComponent(text(p.eventId))}` : ""),
@@ -628,7 +632,8 @@ export function NotificationBell({ scope = "tenant" }: { scope?: "tenant" | "pla
                   ? templateText
                   : templateText?.[locale];
                 const custom = customText && typeof customText === "object" ? customText as Record<string, unknown> : null;
-                const view = custom && typeof custom.title === "string" && typeof custom.body === "string"
+                // Placeholder template copy saved on older notifications is ignored: the specific message is shown.
+                const view = custom && typeof custom.title === "string" && typeof custom.body === "string" && !PLACEHOLDER_BODY.test(custom.body)
                   ? { ...described, title: custom.title, body: custom.body }
                   : described;
                 return <li key={item.notificationId} className={item.readAt ? "is-read" : "is-unread"}>

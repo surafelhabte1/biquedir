@@ -285,9 +285,9 @@ const EVENT_TEMPLATE_VARIABLES: Record<string, { variables: string[]; examples: 
   EDIR_FAMILY_REQUEST_APPROVED: { variables: ["relatedPersonName"], examples: { relatedPersonName: "Mekdes Kebede" } },
   EDIR_FAMILY_REQUEST_REJECTED: { variables: ["relatedPersonName", "reviewNote"], examples: { relatedPersonName: "Mekdes Kebede", reviewNote: "Please correct the details." } },
   EDIR_DEATH_REPORTED_BY_MEMBER: { variables: ["affectedPersonName", "dateOfDeath"], examples: { affectedPersonName: "Abebe Kebede", dateOfDeath: "December 5, 2026" } },
-  EDIR_SUPPORT_APPROVED: { variables: ["affectedPersonName", "amount"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000 ETB" } },
+  EDIR_SUPPORT_APPROVED: { variables: ["affectedPersonName", "amount", "currency"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000.00", currency: "ETB" } },
   EDIR_SUPPORT_REJECTED: { variables: ["affectedPersonName", "note"], examples: { affectedPersonName: "Abebe Kebede", note: "The request needs review." } },
-  EDIR_SUPPORT_DELIVERED: { variables: ["affectedPersonName", "amount"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000 ETB" } },
+  EDIR_SUPPORT_DELIVERED: { variables: ["affectedPersonName", "amount", "currency", "remainingAmount"], examples: { affectedPersonName: "Abebe Kebede", amount: "5,000.00", currency: "ETB", remainingAmount: "0.00" } },
   EDIR_ACTIVITY_ASSIGNED: { variables: ["activityType", "affectedPersonName", "scheduledDate"], examples: { activityType: "Serving", affectedPersonName: "Abebe Kebede", scheduledDate: "December 5, 2026" } },
   EDIR_PLAN_UPDATED: { variables: ["planName", "expiresAt"], examples: { planName: "Standard", expiresAt: "December 31, 2026" } },
   EQUB_PAYMENT_REQUEST_SUBMITTED: { variables: ["memberName", "position", "amount", "rounds"], examples: { memberName: "Abebe Kebede", position: "3", amount: "1,000 ETB", rounds: "2" } },
@@ -303,6 +303,27 @@ const EVENT_TEMPLATE_VARIABLES: Record<string, { variables: string[]; examples: 
   EQUB_CYCLE_REQUEST_APPROVED: { variables: ["cycleName"], examples: { cycleName: "December 2026" } },
   EQUB_CYCLE_REQUEST_REJECTED: { variables: ["reviewNote"], examples: { reviewNote: "Please update the request." } },
 };
+/** Placeholder ("sign in to view details") copy per event, in both languages. */
+const GENERIC_TEMPLATE_TEXT = new Map<string, Set<string>>();
+for (const event of ADDITIONAL_EVENT_TEMPLATES) {
+  const subject = event.name.replace(/^EDIR |^EQUB /, "");
+  GENERIC_TEMPLATE_TEXT.set(event.code, new Set([
+    `BIQUEDIR ${event.category}: ${subject}. Sign in to view details.`,
+    `There is an update about ${subject.toLowerCase()}. Sign in to view details.`,
+    `BIQUEDIR ማሳወቂያ፦ ስለ ${subject} አዲስ መረጃ አለ።`,
+    `ስለ ${subject} አዲስ መረጃ አለ። ዝርዝሩን ለማየት ይግቡ።`,
+  ]));
+}
+
+/**
+ * True for the auto-generated placeholder copy. Placeholder copy is never sent:
+ * the event's own specific message (bell text or SMS fallback) is used instead.
+ * Copy an admin has written is still used as written.
+ */
+export function isGenericTemplateText(templateCode: string, value: string | null | undefined) {
+  return !!value && !!GENERIC_TEMPLATE_TEXT.get(templateCode)?.has(value.trim());
+}
+
 for (const event of ADDITIONAL_EVENT_TEMPLATES) {
   if (existingTemplateCodes.has(event.code)) continue;
   const subject = event.name.replace(/^EDIR |^EQUB /, "");
@@ -329,6 +350,26 @@ for (const event of ADDITIONAL_EVENT_TEMPLATES) {
   });
 }
 
+// Events that have real built-in copy instead of the generic "sign in to view" text.
+const SUPPORT_TEMPLATE_COPY: Record<string, Record<TemplateLocale, TemplateText>> = {
+  EDIR_SUPPORT_APPROVED: text(
+    { smsBody: "EDIR support of {{currency}} {{amount}} for {{affectedPersonName}} was approved.", inAppTitle: "Support approved", inAppBody: "Support of {{currency}} {{amount}} for {{affectedPersonName}} was approved." },
+    { smsBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} የዕድር ድጋፍ ጸድቋል።", inAppTitle: "ድጋፉ ጸድቋል", inAppBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} ድጋፍ ጸድቋል።" },
+  ),
+  EDIR_SUPPORT_REJECTED: text(
+    { smsBody: "EDIR support for {{affectedPersonName}} was not approved: {{note}}", inAppTitle: "Support not approved", inAppBody: "Support for {{affectedPersonName}} was not approved: {{note}}" },
+    { smsBody: "ለ{{affectedPersonName}} የቀረበው የዕድር ድጋፍ አልጸደቀም፦ {{note}}", inAppTitle: "ድጋፉ አልጸደቀም", inAppBody: "ለ{{affectedPersonName}} የቀረበው ድጋፍ አልጸደቀም፦ {{note}}" },
+  ),
+  EDIR_SUPPORT_DELIVERED: text(
+    { smsBody: "EDIR support of {{currency}} {{amount}} for {{affectedPersonName}} was paid. Remaining: {{currency}} {{remainingAmount}}.", inAppTitle: "Support paid", inAppBody: "Support of {{currency}} {{amount}} for {{affectedPersonName}} was paid. Remaining: {{currency}} {{remainingAmount}}." },
+    { smsBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} የዕድር ድጋፍ ተከፍሏል። ቀሪ፦ {{currency}} {{remainingAmount}}።", inAppTitle: "ድጋፍ ተከፍሏል", inAppBody: "ለ{{affectedPersonName}} የ{{currency}} {{amount}} ድጋፍ ተከፍሏል። ቀሪ፦ {{currency}} {{remainingAmount}}።" },
+  ),
+};
+for (const item of NOTIFICATION_TEMPLATE_DEFAULTS) {
+  const copy = SUPPORT_TEMPLATE_COPY[item.templateCode];
+  if (copy) item.translations = copy;
+}
+
 // Every supported event has editable copy for both channels. Delivery itself
 // still follows each event's existing SMS/in-app dispatch and quota rules.
 for (const item of NOTIFICATION_TEMPLATE_DEFAULTS) item.channels = ["SMS", "IN_APP"];
@@ -346,7 +387,26 @@ const LEGACY_TEMPLATE_UPGRADES: Record<string, { variables: string[]; fields: Pa
       inAppBody: { from: ["{{affectedPersonName}} passed away on {{dateOfDeath}}. Please review the notice.", "{{affectedPersonName}} በ{{dateOfDeath}} አርፈዋል። እባክዎ ማሳወቂያውን ይመልከቱ።"], to: "{{affectedPersonName}} of household #{{memberNumber}} {{householdName}} passed away on {{dateOfDeath}}. Please review the notice." },
     },
   },
+  ...genericCopyUpgrades("EDIR_SUPPORT_APPROVED", "support approved", ["currency"]),
+  ...genericCopyUpgrades("EDIR_SUPPORT_REJECTED", "support rejected", []),
+  ...genericCopyUpgrades("EDIR_SUPPORT_DELIVERED", "support delivered", ["currency", "remainingAmount"]),
 };
+
+/** Upgrades the auto-generated "sign in to view" copy (English or Amharic) of an event to its real built-in copy. */
+function genericCopyUpgrades(code: string, subject: string, variables: string[]) {
+  const copy = SUPPORT_TEMPLATE_COPY[code]!.en;
+  const name = `EDIR ${subject}`;
+  return {
+    [code]: {
+      variables,
+      fields: {
+        smsBody: { from: [`BIQUEDIR EDIR: ${subject}. Sign in to view details.`, `BIQUEDIR ማሳወቂያ፦ ስለ ${subject} አዲስ መረጃ አለ።`], to: copy.smsBody },
+        inAppTitle: { from: [name, "አዲስ ማሳወቂያ"], to: copy.inAppTitle },
+        inAppBody: { from: [`There is an update about ${subject}. Sign in to view details.`, `ስለ ${subject} አዲስ መረጃ አለ። ዝርዝሩን ለማየት ይግቡ።`], to: copy.inAppBody },
+      },
+    },
+  };
+}
 
 export function upgradeLegacyTemplate(templateCode: string, content: TemplateText, variables: string[]) {
   const upgrade = LEGACY_TEMPLATE_UPGRADES[templateCode];
@@ -368,6 +428,7 @@ export function upgradeLegacyTemplate(templateCode: string, content: TemplateTex
  */
 export function renderInAppTemplateText(templateCode: string, content: TemplateText, variables: string[], values: Record<string, unknown>) {
   if (!content.inAppTitle || !content.inAppBody) return null;
+  if (isGenericTemplateText(templateCode, content.inAppBody)) return null;
   if (!isValidTemplateText(content.inAppTitle, variables) || !isValidTemplateText(content.inAppBody, variables)) return null;
   if (!hasTemplateValues(content.inAppTitle, values) || !hasTemplateValues(content.inAppBody, values)) return null;
   const render = (copy: TemplateText) => ({ title: renderTemplate(copy.inAppTitle, values, variables), body: renderTemplate(copy.inAppBody, values, variables) });

@@ -20,7 +20,7 @@ import {
   assertRegistrationRules,
 } from "../rules/registration-rules.js";
 import { ensureEdirMemberWorkspaceAccess, setOfficerRole, splitFullName } from "../../platform/roles/officer-roles.js";
-import { personForFamilyName } from "../family/family.service.js";
+import { personForFamilyMember } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
 import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
@@ -43,6 +43,7 @@ const fields = {
 } as const;
 const editableFields = {
   ...fields,
+  currentHeadUserId: true,
   userRef: {
     select: {
       ...fields.userRef.select,
@@ -174,7 +175,12 @@ export class EdirMembershipService {
           if (!validStandard && !support) throw new BadRequestException(`Workbook row ${familyRow}: family member ${familyIndex + 1} has an unknown relationship type "${relationshipType}".`);
           const effectiveFrom = relative.effectiveFrom ? new Date(`${relative.effectiveFrom}T00:00:00.000Z`) : addisDayStart(now);
           if (effectiveFrom > now) throw new BadRequestException(`Workbook row ${familyRow}: family effective date cannot be in the future.`);
-          const person = await personForFamilyName(tx, tenantId, workspace, actor, relative.name, now, context);
+          // A number already on another person links to them when the names match; otherwise the row is rejected.
+          const person = await personForFamilyMember(tx, tenantId, workspace, actor, relative.name, now, context, relative.phone, null, { linkSameName: true })
+            .catch((error: unknown) => {
+              if (error instanceof ConflictException) throw new ConflictException(`Workbook row ${familyRow}: family member "${relative.name}": ${(error.getResponse() as { message?: string }).message ?? error.message}`);
+              throw error;
+            });
           if (person.userId === headUserId) throw new BadRequestException(`Workbook row ${familyRow}: the head of the household cannot be listed as their own family member.`);
           if (person.accountStatus !== "ACTIVE") throw new ConflictException(`Workbook row ${familyRow}: family member "${relative.name}" is inactive.`);
           const overlap = await tx.edirRelationship.findFirst({ where: {
@@ -410,6 +416,14 @@ export class EdirMembershipService {
           throw new ForbiddenException("Your own EDIR membership status cannot be changed.");
         }
         await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
+        // A household with a successor: the successor has their own account and number
+        // (saved through the successor phone step); the original head's record keeps
+        // its original numbers, so phone fields are not applied to it here.
+        const successorHousehold = Boolean(existing.currentHeadUserId && existing.currentHeadUserId !== existing.userId);
+        if (successorHousehold) {
+          delete parsed.data.phone;
+          delete parsed.data.alternatePhone;
+        }
         // A new main phone becomes the sign-in number and must be verified by OTP.
         const phoneChange = typeof parsed.data.phone === "string" && parsed.data.phone.trim()
           ? await changeSignInPhone(tx, tenantId, existing.userId, parsed.data.phone.trim())

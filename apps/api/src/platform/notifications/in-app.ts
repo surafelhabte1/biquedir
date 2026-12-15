@@ -118,7 +118,8 @@ const OFFICER_ROLES = ["CHAIRPERSON", "SECRETARY", "COLLECTOR"];
 export async function edirOfficerUserIds(tx: Prisma.TransactionClient, tenantId: string, workspaceId: string, exceptUserId?: string | null, now = new Date()) {
   const [memberships, assignments] = await Promise.all([
     tx.edirMembership.findMany({
-      where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE", memberRole: { in: OFFICER_ROLES }, userRef: { is: { accountStatus: "ACTIVE" } } },
+      // A household role belongs to its original head; once a successor heads it, that office is over.
+      where: { tenantId, edirWorkspaceId: workspaceId, currentStatus: "ACTIVE", currentHeadUserId: null, memberRole: { in: OFFICER_ROLES }, userRef: { is: { accountStatus: "ACTIVE" } } },
       select: { userId: true },
     }),
     tx.platformRoleAssignment.findMany({
@@ -141,11 +142,11 @@ export async function edirOfficerUserIds(tx: Prisma.TransactionClient, tenantId:
   return [...ids];
 }
 
-/** The account that signs in for a membership (the member who holds it). */
+/** The account that signs in for a membership: the household's current head (a successor, once one is named). */
 export async function membershipUserId(tx: Prisma.TransactionClient, tenantId: string, membershipId: string | null | undefined) {
   if (!membershipId) return null;
-  const row = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: membershipId }, select: { userId: true } });
-  return row?.userId ?? null;
+  const row = await tx.edirMembership.findFirst({ where: { tenantId, edirMembershipId: membershipId }, select: { userId: true, currentHeadUserId: true } });
+  return row ? row.currentHeadUserId ?? row.userId : null;
 }
 
 export const personName = (person: { givenName?: string | null; fatherName?: string | null; grandfatherName?: string | null } | null | undefined) =>
