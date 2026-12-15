@@ -19,6 +19,7 @@ import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
 import { ensureTenantAccess, findPersonByPhone, resolvePhoneOwner, samePersonName } from "../../platform/accounts/person-by-phone.js";
 import { ensureEdirMemberWorkspaceAccess, setOfficerRole } from "../../platform/roles/officer-roles.js";
 import { memberAvatarUris } from "../../platform/files/member-avatar.js";
+import { addisCalendarDate } from "../../bootstrap/time.js";
 
 const fields = {
   edirRelationshipId: true,
@@ -166,10 +167,9 @@ export async function endFormerHeadOffice(
 }
 
 function inputDate(value: string, now: Date) {
-  const result = new Date(`${value}T00:00:00.000Z`);
-  if (result > now)
+  if (value > addisCalendarDate(now))
     throw new BadRequestException("Future effective dates are not supported.");
-  return result;
+  return new Date(`${value}T00:00:00.000Z`);
 }
 /**
  * The person record for a family member. With a phone, the number is looked up
@@ -1036,8 +1036,6 @@ export class EdirFamilyService {
           select: fields,
         });
         if (!row) throw new NotFoundException();
-        if (row.lifeStatus === "DECEASED" && parsed.data.status === "ALIVE")
-          throw new ConflictException("A deceased family member cannot be marked alive again.");
         if (row.status === "ENDED" || row.effectiveTo)
           throw new ConflictException("An ended relationship cannot change status. Extend it to create a new period.");
         if (row.lifeStatus === parsed.data.status)

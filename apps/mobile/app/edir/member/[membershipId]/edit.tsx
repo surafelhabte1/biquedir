@@ -12,12 +12,15 @@ import {
   TextInput,
   PhoneNumberInput,
 } from "@/src/components/ui/text-inputs";
+import { StaticSelect } from "@/src/components/common/static-select";
+import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
 import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import type { Membership } from "../../../../../../packages/contracts/src/edir";
+import * as EdirValidation from "../../../../../../packages/validation/src/edir/index";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -29,74 +32,108 @@ import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
 type EditValues = {
-  givenName: string;
-  fatherName: string;
-  grandfatherName: string;
+  name: string;
   phone: string;
-  email: string;
+  alternatePhone: string;
+  role: Membership["role"];
+  status: "ACTIVE" | "INACTIVE";
+  identityType: string;
+  identityValue: string;
 };
 
 const editSchema = z.object({
-  givenName: z.string().trim().min(1, translateKey(en.edir.givenNameIsRequired)).max(200),
-  fatherName: z.string().trim().optional(),
-  grandfatherName: z.string().trim().optional(),
-  phone: z.string().trim().optional(),
-  email: z.union([z.literal(""), z.email()]).optional(),
+  name: z.string().trim().min(2, translateKey(en.edir.givenNameIsRequired)).max(200),
+  phone: z.string().trim().regex(/^[79]\d{8}$/, translateKey(en.equb.members.enterAValidEthiopianPhoneNumber)),
+  alternatePhone: z.union([
+    z.literal(""),
+    z.string().trim().regex(/^[79]\d{8}$/, translateKey(en.equb.members.enterAValidEthiopianPhoneNumber)),
+  ]),
+  role: z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR", "MEMBER"]),
+  status: z.enum(["ACTIVE", "INACTIVE"]),
+  identityType: z.string(),
+  identityValue: z.string().trim().max(200),
+}).superRefine((values, context) => {
+  if (Boolean(values.identityType) !== Boolean(values.identityValue)) {
+    context.addIssue({
+      code: "custom",
+      path: ["identityValue"],
+      message: translateKey(en.equb.members.giveBothTheIdentifierTypeAndItsValueOrNeither),
+    });
+  }
 });
 
 const fields: FieldConfig<EditValues>[] = [
   {
-    name: "givenName",
+    name: "name",
     element: TextInput,
-    props: { label: translateKey(en.edir.givenName), mode: textInputMode.OUTLINE, maxLength: 200 },
-  },
-  {
-    name: "fatherName",
-    element: TextInput,
-    props: {
-      label: translateKey(en.edir.fatherName),
-      mode: textInputMode.OUTLINE,
-      maxLength: 200,
-    },
-  },
-  {
-    name: "grandfatherName",
-    element: TextInput,
-    props: {
-      label: translateKey(en.edir.grandfatherName),
-      mode: textInputMode.OUTLINE,
-      maxLength: 200,
-    },
+    props: { label: translateKey(en.equb.members.fullName), mode: textInputMode.OUTLINE, maxLength: 200 },
   },
   {
     name: "phone",
     element: PhoneNumberInput,
+    props: { label: translateKey(en.equb.members.phoneNumber), mode: textInputMode.OUTLINE, maxLength: 9, keyboardType: "phone-pad" },
+  },
+  {
+    name: "alternatePhone",
+    element: PhoneNumberInput,
+    props: { label: translateKey(en.equb.members.additionalPhoneNumberOptional), mode: textInputMode.OUTLINE, maxLength: 9, keyboardType: "phone-pad" },
+  },
+  {
+    name: "role",
+    element: StaticSelect,
     props: {
-      label: translateKey(en.edir.phoneOptional),
-      mode: textInputMode.OUTLINE,
-      maxLength: 9,
-      keyboardType: "phone-pad",
+      label: translateKey(en.equb.members.roleTenantRoleForThisMember),
+      placeholder: translateKey(en.edir.eventsupport.selectARole),
+      options: [
+        { value: "MEMBER", label: "Member" },
+        { value: "COLLECTOR", label: "Collector" },
+        { value: "SECRETARY", label: "Secretary" },
+        { value: "CHAIRPERSON", label: "Chairperson" },
+      ],
     },
   },
   {
-    name: "email",
-    element: TextInput,
+    name: "status",
+    element: StaticSelect,
     props: {
-      label: translateKey(en.edir.emailOptional),
-      mode: textInputMode.OUTLINE,
-      maxLength: 254,
-      keyboardType: "email-address",
+      label: translateKey(en.edir.member.status, "edir.member.status"),
+      placeholder: "Select a status",
+      options: [
+        { value: "ACTIVE", label: translateKey(en.common.active, "common.active") },
+        { value: "INACTIVE", label: translateKey(en.edir.inactive) },
+      ],
+    },
+  },
+  {
+    name: "identityType",
+    element: StaticSelect,
+    props: {
+      label: translateKey(en.equb.members.identifierTypeOptional),
+      placeholder: translateKey(en.equb.members.none),
+      options: [
+        { value: "", label: translateKey(en.equb.members.none) },
+        ...EdirValidation.MemberIdentifierTypeSchema.options.map((value) => ({
+          value,
+          label: value,
+        })),
+      ],
     },
   },
 ];
 
 function formValues(membership: Membership): EditValues {
   return {
-    givenName: membership.person.givenName,
-    fatherName: membership.person.fatherName ?? "",
-    grandfatherName: membership.person.grandfatherName ?? "",
+    name: [
+      membership.person.givenName,
+      membership.person.fatherName,
+      membership.person.grandfatherName,
+    ].filter(Boolean).join(" "),
     phone: localPhoneNumber(membership.person.phone),
-    email: membership.person.email ?? "",
+    alternatePhone: localPhoneNumber(membership.person.alternatePhone),
+    role: membership.role,
+    status: membership.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
+    identityType: membership.person.identityType ?? "",
+    identityValue: membership.person.identityValue ?? "",
   };
 }
 
@@ -107,15 +144,22 @@ function localPhoneNumber(value: string | null | undefined) {
   return digits;
 }
 
+function e164Phone(value: string) {
+  const digits = value.replace(/\D/g, "").replace(/^0/, "").replace(/^251/, "");
+  return `+251${digits}`;
+}
+
 export default function EditMember() {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
-  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const tenant = useTenantStore((state) => state.tenant);
+  const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
   const { membershipId } = useLocalSearchParams<{ membershipId: string }>();
   const [saving, setSaving] = useState(false);
   const { data: workspaceData, isLoading: isWorkspaceLoading } = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });
@@ -123,7 +167,8 @@ export default function EditMember() {
   const canUpdate = Boolean(
     workspaceData &&
     workspaceData.actions &&
-    workspaceData.actions.updateMembers,
+    workspaceData.actions.updateMembers &&
+    workspaceData.workspace?.status === "ACTIVE",
   );
   const {
     data: membership,
@@ -136,21 +181,59 @@ export default function EditMember() {
     enabled: Boolean(tenantId && workspaceId && membershipId && canUpdate),
     retry: false,
   });
+  const [identityUploading, setIdentityUploading] = useState(false);
+  const formFields: FieldConfig<EditValues>[] = [
+    ...fields.map((field) =>
+      field.name === "role" || field.name === "status"
+        ? {
+            ...field,
+            props: {
+              ...field.props,
+              disabled: membership?.roleEditable === false,
+              hint:
+                membership?.roleEditable === false
+                  ? "Your own EDIR role and status are read-only."
+                  : undefined,
+            },
+          }
+        : field,
+    ),
+    {
+      name: "identityValue",
+      element: EvidenceUploadField,
+      props: {
+        tenantId: tenantId ?? "",
+        label: translateKey(en.equb.members.idPhotoOptional),
+        hint: translateKey(en.equb.members.uploadAnIdPhotoOrDocument),
+        showExistingValue: true,
+        onUploadingChange: setIdentityUploading,
+      },
+    },
+  ];
 
   const save = async (values: EditValues) => {
     if (!tenantId || !workspaceId) return;
     setSaving(true);
-    const body = {
-      givenName: values.givenName.trim(),
-      fatherName: values.fatherName.trim() || null,
-      grandfatherName: values.grandfatherName.trim() || null,
-      phone: values.phone.trim() ? `+251${values.phone.trim()}` : null,
-      email: values.email.trim() || null,
-    };
     try {
+      const parsed = EdirValidation.MembershipUpdate.safeParse({
+        name: values.name.trim(),
+        phone: e164Phone(values.phone),
+        alternatePhone: values.alternatePhone.trim()
+          ? e164Phone(values.alternatePhone)
+          : null,
+        role: values.role,
+        status: values.status,
+        identityType: values.identityType || null,
+        identityValue: values.identityValue.trim() || null,
+      });
+      if (!parsed.success) {
+        throw new Error(
+          parsed.error.issues[0]?.message ?? "Review the member details.",
+        );
+      }
       await apiRequest(
         `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}`,
-        { method: "PATCH", data: body },
+        { method: "PATCH", data: parsed.data },
       );
       await Promise.all([
         queryClient.invalidateQueries({
@@ -238,10 +321,10 @@ export default function EditMember() {
         headerTitle={translateKey(en.equb.members.editMember)}
         defaultValues={formValues(membership)}
         schema={editSchema}
-        fields={fields}
+        fields={formFields}
         buttonTitle={translateKey(en.edir.member.save, "edir.member.save")}
         loading={saving}
-        disabled={saving}
+        disabled={saving || identityUploading}
         onSubmit={(values) => void save(values)}
         onSuccess={() => {}}
         onError={() => {}}

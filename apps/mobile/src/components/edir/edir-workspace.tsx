@@ -101,6 +101,7 @@ export function EdirWorkspaceRoute({
   const { colors } = useTheme();
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
   const [recordMemberEventAction, setRecordMemberEventAction] = useState<
     (() => void) | undefined
   >();
@@ -120,16 +121,26 @@ export function EdirWorkspaceRoute({
     [],
   );
   const { data, error, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });
+  const memberCapacity = data?.members?.capacity;
+  const memberLimitReached =
+    memberCapacity?.maximum != null &&
+    memberCapacity.activeCount >= memberCapacity.maximum;
+  const canRegisterMember = Boolean(
+    data?.workspace?.status === "ACTIVE" &&
+      data.actions?.register &&
+      (data.actions.findPerson || data.actions.createPerson) &&
+      !memberLimitReached,
+  );
   const headerActions = getWorkspaceHeaderActions({
     selectedTab,
     color: colors.onPrimary,
     tenantId,
-    onAddMember: data?.actions?.register
+    onAddMember: canRegisterMember
       ? () => router.push("/edir/add-member")
       : undefined,
     onScheduleMeeting: data?.actions?.manageMeetings

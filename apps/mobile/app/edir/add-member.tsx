@@ -10,17 +10,18 @@ import {
   PhoneNumberInput,
 } from "@/src/components/ui/text-inputs";
 import { Text } from "@/src/components/ui/text";
+import { StaticSelect } from "@/src/components/common/static-select";
+import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
-import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { loadEdirData } from "@/src/components/edir/data";
 import type { EdirData } from "@/src/components/edir/types";
 import type { Membership } from "../../../../packages/contracts/src/edir";
 import type {
   PersonCandidate,
   PersonIdentity,
-  PersonLookupResult,
 } from "../../../../packages/contracts/src/platform/person";
+import * as EdirValidation from "../../../../packages/validation/src/edir/index";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import {
@@ -55,9 +56,28 @@ type PersonFormValues = {
   fatherName: string;
   grandfatherName: string;
   phone: string;
+  alternatePhone: string;
   email: string;
+  identityType: string;
+  identityValue: string;
 };
-type RegistrationValues = { joinDate: string };
+type RegistrationValues = {
+  phone: string;
+  joinDate: string;
+  role: Membership["role"];
+};
+type MemberResolution = {
+  status: "IN_TENANT" | "ACCOUNT_ELSEWHERE" | "NEW";
+  phone: string;
+  alreadyEnrolled?: boolean;
+  enrolledLabel?: string | null;
+  user?: {
+    userId: string;
+    givenName: string | null;
+    fatherName: string | null;
+    grandfatherName: string | null;
+  };
+};
 
 const personSchema = z.object({
   givenName: z
@@ -67,18 +87,28 @@ const personSchema = z.object({
     .max(200),
   fatherName: z.string().trim().optional(),
   grandfatherName: z.string().trim().optional(),
-  phone: z
-    .union([
-      z.literal(""),
-      z
-        .string()
-        .regex(
-          /^[79]\d{8}$/,
-          translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
-        ),
-    ])
-    .optional(),
+  phone: z.string().regex(
+    /^[79]\d{8}$/,
+    translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
+  ),
+  alternatePhone: z.union([
+    z.literal(""),
+    z.string().regex(
+      /^[79]\d{8}$/,
+      translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
+    ),
+  ]),
   email: z.union([z.literal(""), z.email()]).optional(),
+  identityType: z.string(),
+  identityValue: z.string().trim().max(200),
+}).superRefine((values, context) => {
+  if (Boolean(values.identityType) !== Boolean(values.identityValue)) {
+    context.addIssue({
+      code: "custom",
+      path: ["identityValue"],
+      message: translateKey(en.equb.members.giveBothTheIdentifierTypeAndItsValueOrNeither),
+    });
+  }
 });
 
 const personFields: FieldConfig<PersonFormValues>[] = [
@@ -113,7 +143,17 @@ const personFields: FieldConfig<PersonFormValues>[] = [
     name: "phone",
     element: PhoneNumberInput,
     props: {
-      label: translateKey(en.edir.phoneOptional),
+      label: translateKey(en.equb.members.phoneNumber),
+      mode: textInputMode.OUTLINE,
+      maxLength: 9,
+      keyboardType: "phone-pad",
+    },
+  },
+  {
+    name: "alternatePhone",
+    element: PhoneNumberInput,
+    props: {
+      label: translateKey(en.equb.members.additionalPhoneNumberOptional),
       mode: textInputMode.OUTLINE,
       maxLength: 9,
       keyboardType: "phone-pad",
@@ -129,6 +169,21 @@ const personFields: FieldConfig<PersonFormValues>[] = [
       keyboardType: "email-address",
     },
   },
+  {
+    name: "identityType",
+    element: StaticSelect,
+    props: {
+      label: translateKey(en.equb.members.identifierTypeOptional),
+      placeholder: translateKey(en.equb.members.none),
+      options: [
+        { value: "", label: translateKey(en.equb.members.none) },
+        ...EdirValidation.MemberIdentifierTypeSchema.options.map((value) => ({
+          value,
+          label: value,
+        })),
+      ],
+    },
+  },
 ];
 
 const personDefaults: PersonFormValues = {
@@ -136,16 +191,16 @@ const personDefaults: PersonFormValues = {
   fatherName: "",
   grandfatherName: "",
   phone: "",
+  alternatePhone: "",
   email: "",
+  identityType: "",
+  identityValue: "",
 };
 
 function personName(person: PersonCandidate) {
-  return (
-    person.displayName ||
-    [person.givenName, person.fatherName, person.grandfatherName]
-      .filter(Boolean)
-      .join(" ")
-  );
+  return [person.givenName, person.fatherName, person.grandfatherName]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function errorText(error: unknown) {
@@ -156,6 +211,17 @@ function errorText(error: unknown) {
       "edir.governance.pleaseTryAgain",
     ),
   );
+}
+
+function localPhoneNumber(value: string) {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("251")) digits = digits.slice(3);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
+}
+
+function e164Phone(value: string) {
+  return `+251${localPhoneNumber(value)}`;
 }
 
 function dateFromIso(value: string) {
@@ -183,7 +249,7 @@ function JoiningDatePicker({
   error?: boolean;
   errorMessage?: string;
   earliestDate?: string;
-  latestDate: string;
+  latestDate?: string;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -242,7 +308,7 @@ function JoiningDatePicker({
         }}
         validRange={{
           startDate: earliestDate ? dateFromIso(earliestDate) : undefined,
-          endDate: dateFromIso(latestDate),
+          endDate: latestDate ? dateFromIso(latestDate) : undefined,
         }}
         allowEditing={false}
       />
@@ -314,135 +380,28 @@ function StepProgress({ activeStep }: { activeStep: number }) {
   );
 }
 
-function SearchResults({
-  result,
-  canCreate,
-  onSelect,
-  onCreate,
-}: {
-  result: PersonLookupResult;
-  canCreate: boolean;
-  onSelect: (person: PersonCandidate) => void;
-  onCreate: () => void;
-}) {
-  const { colors } = useTheme();
-  const closeBottomSheet = useBottomSheetStore(
-    (state) => state.closeBottomSheet,
-  );
-
-  return (
-    <View style={styles.resultsContent}>
-      {result.candidates.length === 0 ? (
-        <View
-          style={[
-            styles.messageCard,
-            { backgroundColor: colors.surface, borderColor: colors.outline },
-          ]}
-        >
-          <Text
-            disableTranslation
-            style={[styles.sectionTitle, { color: colors.onSurface }]}
-          >
-            {translateKey(en.edir.noMatchesFound)}
-          </Text>
-          <Text
-            disableTranslation
-            style={[styles.body, { color: colors.onSurfaceVariant }]}
-          >
-            {translateKey(en.edir.noPersonIsRecordedWithThisPhoneNumber)}
-          </Text>
-        </View>
-      ) : (
-        result.candidates.map((candidate) => (
-          <View
-            key={candidate.personId}
-            style={[
-              styles.candidate,
-              {
-                borderColor: colors.outline,
-                backgroundColor: colors.surface,
-                display: "flex",
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-              },
-            ]}
-          >
-            <Text
-              disableTranslation
-              style={[styles.candidateName, { color: colors.onSurface }]}
-            >
-              {personName(candidate)}
-            </Text>
-            <Button
-              title={translateKey(en.edir.select, "edir.select")}
-              onPress={() => {
-                closeBottomSheet();
-                onSelect(candidate);
-              }}
-              mode={buttonMode.OUTLINE}
-              tranparent
-              style={{ ...styles.selectButton, borderColor: colors.outline }}
-              contentStyle={styles.selectContent}
-              textColor={colors.primary}
-              labelStyle={styles.selectLabel}
-            />
-          </View>
-        ))
-      )}
-      {result.hasMore && (
-        <View
-          style={[
-            styles.messageCard,
-            { backgroundColor: colors.surface, borderColor: colors.outline },
-          ]}
-        >
-          <Text
-            disableTranslation
-            style={[styles.body, { color: colors.onSurfaceVariant }]}
-          >
-            {translateKey(en.edir.moreMatchesAreAvailableForThisPhoneNumber)}
-          </Text>
-        </View>
-      )}
-    </View>
-  );
-}
-
 function SearchPeople({
   tenantId,
   workspaceId,
   canSearch,
   canCreate,
-  onSelect,
   onCreate,
+  onPhoneResolved,
 }: {
   tenantId: string;
   workspaceId: string;
   canSearch: boolean;
   canCreate: boolean;
-  onSelect: (person: PersonCandidate) => void;
   onCreate: () => void;
+  onPhoneResolved: (resolution: MemberResolution) => void;
 }) {
   const { colors } = useTheme();
-  const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const [phone, setPhone] = useState("");
   const [searching, setSearching] = useState(false);
 
   const search = async () => {
     const phoneDigits = phone.replace(/\D/g, "");
-    const hasPhone = phoneDigits.length > 0;
-    const validPhone = /^[79]\d{8}$/.test(phoneDigits);
-
-    if (!hasPhone) {
-      Toast.show({
-        type: "error",
-        text1: translateKey(en.edir.enterAPhoneNumber),
-        text2: translateKey(en.edir.enterAllNineLocalDigitsToSearch),
-      });
-      return;
-    }
-    if (hasPhone && !validPhone) {
+    if (!/^[79]\d{8}$/.test(phoneDigits)) {
       Toast.show({
         type: "error",
         text1: translateKey(en.edir.phoneNumberIsIncomplete),
@@ -452,39 +411,17 @@ function SearchPeople({
     }
     setSearching(true);
     try {
-      const result = await apiRequest<PersonLookupResult>(
-        `/api/platform/tenants/${encodeURIComponent(tenantId)}/persons/lookup?workspaceId=${encodeURIComponent(workspaceId)}&excludeWorkspaceId=${encodeURIComponent(workspaceId)}`,
+      const result = await apiRequest<MemberResolution>(
+        `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/EDIR`,
         {
           method: "POST",
           data: {
             phone: `+251${phoneDigits}`,
-            limit: 20,
+            scopeId: workspaceId,
           },
         },
       );
-      openBottomSheet({
-        title: translateKey(en.edir.meeting.searchResults),
-        snapPoints: ["100%"],
-        fitToContents: true,
-        containerStyle: {
-          body: {
-            flex: 1,
-            backgroundColor: colors.surface,
-            paddingHorizontal: 16,
-          },
-          header: {
-            paddingHorizontal: 5,
-          },
-        },
-        children: (
-          <SearchResults
-            result={result}
-            canCreate={canCreate}
-            onSelect={onSelect}
-            onCreate={onCreate}
-          />
-        ),
-      });
+      onPhoneResolved(result);
     } catch (error) {
       Toast.show({
         type: "error",
@@ -602,34 +539,62 @@ export default function AddMember() {
   const queryClient = useQueryClient();
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });
   const [step, setStep] = useState<Step>("search");
   const [person, setPerson] = useState<PersonCandidate>();
+  const [registrationPhone, setRegistrationPhone] = useState("");
   const [saving, setSaving] = useState(false);
+  const [identityUploading, setIdentityUploading] = useState(false);
+  const personFormFields: FieldConfig<PersonFormValues>[] = [
+    ...personFields,
+    {
+      name: "identityValue",
+      element: EvidenceUploadField,
+      props: {
+        tenantId: tenantId ?? "",
+        label: translateKey(en.equb.members.idPhotoOptional),
+        hint: translateKey(en.equb.members.uploadAnIdPhotoOrDocument),
+        onUploadingChange: setIdentityUploading,
+      },
+    },
+  ];
 
   const joinDateSchema = useMemo(() => {
-    const serverDate = data?.serverDate;
-    const effectiveDate = data?.workspace?.rule?.effectiveFrom.slice(0, 10);
+    const minimumDate =
+      data?.members?.capacity?.minimumRegistrationDate ??
+      data?.workspace?.rule?.effectiveFrom.slice(0, 10);
+    const maximumDate =
+      data?.members?.capacity?.maximumRegistrationDate;
     return z.object({
+      phone: z.string().regex(
+        /^[79]\d{8}$/,
+        translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
+      ),
       joinDate: z.iso
         .date()
         .refine(
-          (value) => serverDate != null && value <= serverDate,
-          translateKey(en.edir.joiningDateCannotBeInTheFuture),
-        )
-        .refine(
-          (value) => !effectiveDate || value >= effectiveDate,
+          (value) => !minimumDate || value >= minimumDate,
           translateKey(
             en.edir.joiningDateMustBeOnOrAfterRegistrationSettingsTakeEffect,
           ),
+        )
+        .refine(
+          (value) => !maximumDate || value <= maximumDate,
+          "The joining date is outside this EDIR plan's registration window.",
         ),
+      role: z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR", "MEMBER"]),
     });
-  }, [data?.serverDate, data?.workspace?.rule?.effectiveFrom]);
+  }, [
+    data?.members?.capacity?.minimumRegistrationDate,
+    data?.members?.capacity?.maximumRegistrationDate,
+    data?.workspace?.rule?.effectiveFrom,
+  ]);
 
   const createPerson = async (values: PersonFormValues) => {
     if (!tenantId) return;
@@ -641,13 +606,17 @@ export default function AddMember() {
           .filter(([key, value]) => key === "givenName" || value !== ""),
       );
       if (typeof body.phone === "string") {
-        body.phone = `+251${body.phone.replace(/\D/g, "").replace(/^0/, "")}`;
+        body.phone = e164Phone(body.phone);
+      }
+      if (typeof body.alternatePhone === "string") {
+        body.alternatePhone = e164Phone(body.alternatePhone);
       }
       const created = await apiRequest<PersonIdentity>(
         `/api/platform/tenants/${encodeURIComponent(tenantId)}/persons`,
         { method: "POST", data: body },
       );
       setPerson(created);
+      setRegistrationPhone(created.phone ?? values.phone);
       setStep("register");
     } catch (createError) {
       Toast.show({
@@ -665,16 +634,52 @@ export default function AddMember() {
     if (!tenantId || !workspace || !person) return;
     setSaving(true);
     try {
-      await apiRequest<Membership>(
-        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspace.workspaceId)}/memberships`,
+      const phone = e164Phone(values.phone);
+      const resolution = await apiRequest<MemberResolution>(
+        `/api/platform/tenants/${encodeURIComponent(tenantId)}/members/resolve/EDIR`,
         {
           method: "POST",
-          data: { personId: person.personId, joinDate: values.joinDate },
+          data: { phone, scopeId: workspace.workspaceId },
         },
+      );
+      if (resolution.alreadyEnrolled) {
+        throw new Error(
+          resolution.enrolledLabel
+            ? `This number is already ${resolution.enrolledLabel} of this Edir.`
+            : "This number is already a member of this Edir.",
+        );
+      }
+      if (resolution.status === "NEW" && person.userId) {
+        throw new Error(
+          "That phone number is not linked to the selected person. Use the existing member's phone number or create a new person.",
+        );
+      }
+      if (
+        resolution.user &&
+        person.userId &&
+        resolution.user.userId !== person.userId
+      ) {
+        throw new Error(
+          "The phone number belongs to a different person. Check the number and selected person.",
+        );
+      }
+      const parsed = EdirValidation.MembershipCreate.safeParse({
+        phone: resolution.phone,
+        joinDate: values.joinDate,
+        role: values.role,
+      });
+      if (!parsed.success) {
+        throw new Error(
+          parsed.error.issues[0]?.message ?? "Review the membership details.",
+        );
+      }
+      await apiRequest<Membership>(
+        `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspace.workspaceId)}/memberships`,
+        { method: "POST", data: parsed.data },
       );
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ["edir-workspace", tenantId],
+          queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
         }),
         queryClient.invalidateQueries({
           queryKey: ["edir-members", tenantId, workspace.workspaceId],
@@ -718,9 +723,18 @@ export default function AddMember() {
             {translateKey(en.edir.couldNotLoadTheActiveEdirWorkspace)}
           </Text>
           <Button
+            title={translateKey(en.common.tryAgain)}
+            onPress={() => void refetch()}
+            loading={saving}
+            disabled={saving}
+            mode={buttonMode.OUTLINE}
+            tranparent
+            textColor={colors.primary}
+          />
+          <Button
             title={translateKey(en.common.goBack)}
             onPress={() => router.back()}
-            mode={buttonMode.OUTLINE}
+            mode={buttonMode.TEXT}
             tranparent
             textColor={colors.primary}
           />
@@ -763,6 +777,41 @@ export default function AddMember() {
       </View>
     );
   }
+  const capacity = data.members?.capacity;
+  if (
+    capacity?.maximum != null &&
+    capacity.activeCount >= capacity.maximum
+  ) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <Header title={translateKey(en.members.addMember)} />
+        <View style={styles.center}>
+          <Text
+            disableTranslation
+            style={[styles.body, { color: colors.onSurfaceVariant }]}
+          >
+            This EDIR plan has reached its limit of {capacity.maximum} members.
+          </Text>
+          <Button
+            title={translateKey(en.common.tryAgain)}
+            onPress={() => void refetch()}
+            loading={saving}
+            disabled={saving}
+            mode={buttonMode.OUTLINE}
+            tranparent
+            textColor={colors.primary}
+          />
+          <Button
+            title={translateKey(en.common.goBack)}
+            onPress={() => router.back()}
+            mode={buttonMode.TEXT}
+            tranparent
+            textColor={colors.primary}
+          />
+        </View>
+      </View>
+    );
+  }
   if (!data.serverDate) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -785,7 +834,7 @@ export default function AddMember() {
       </View>
     );
   }
-  if (!data.actions.findPerson && !data.actions.createPerson) {
+  if (!data.actions?.findPerson && !data.actions?.createPerson) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <Header title={translateKey(en.members.addMember)} />
@@ -806,10 +855,44 @@ export default function AddMember() {
       <SearchPeople
         tenantId={tenantId}
         workspaceId={data.workspace.workspaceId}
-        canSearch={data.actions.findPerson}
-        canCreate={data.actions.createPerson}
-        onSelect={(selected) => {
-          setPerson(selected);
+        canSearch={Boolean(data.actions?.findPerson)}
+        canCreate={Boolean(data.actions?.createPerson)}
+        onPhoneResolved={(resolution) => {
+          if (resolution.alreadyEnrolled) {
+            Toast.show({
+              type: "error",
+              text1: resolution.enrolledLabel
+                ? `This number is already ${resolution.enrolledLabel} of this Edir.`
+                : "This number is already a member of this Edir.",
+            });
+            return;
+          }
+          setRegistrationPhone(resolution.phone);
+          if (resolution.status === "NEW") {
+            if (!data.actions?.createPerson) {
+              Toast.show({
+                type: "error",
+                text1: "You can register existing people but cannot create a new person.",
+              });
+              return;
+            }
+            setPerson(undefined);
+            setStep("create");
+            return;
+          }
+          if (!resolution.user) {
+            Toast.show({
+              type: "error",
+              text1: "We couldn't load the existing account. Try again.",
+            });
+            return;
+          }
+          setPerson({
+            userId: resolution.user.userId,
+            givenName: resolution.user.givenName ?? resolution.phone,
+            fatherName: resolution.user.fatherName ?? undefined,
+            grandfatherName: resolution.user.grandfatherName ?? undefined,
+          });
           setStep("register");
         }}
         onCreate={() => setStep("create")}
@@ -821,12 +904,15 @@ export default function AddMember() {
     return (
       <FormWrapper<PersonFormValues>
         headerTitle={translateKey(en.edir.createAPerson)}
-        defaultValues={personDefaults}
+        defaultValues={{
+          ...personDefaults,
+          phone: localPhoneNumber(registrationPhone),
+        }}
         schema={personSchema}
-        fields={personFields}
+        fields={personFormFields}
         buttonTitle={translateKey(en.edir.createContinue)}
         loading={saving}
-        disabled={saving}
+        disabled={saving || identityUploading}
         topElement={
           <View style={styles.formIntro}>
             <StepProgress activeStep={2} />
@@ -889,19 +975,60 @@ export default function AddMember() {
 
   const registrationFields: FieldConfig<RegistrationValues>[] = [
     {
+      name: "phone",
+      element: PhoneNumberInput,
+      props: {
+        label: translateKey(en.equb.members.phoneNumber),
+        mode: textInputMode.OUTLINE,
+        maxLength: 9,
+        keyboardType: "phone-pad",
+      },
+    },
+    {
       name: "joinDate",
       element: JoiningDatePicker,
       props: {
-        earliestDate: data.workspace.rule?.effectiveFrom.slice(0, 10),
-        latestDate: data.serverDate,
+        earliestDate:
+          data.members?.capacity?.minimumRegistrationDate ??
+          data.workspace.rule?.effectiveFrom.slice(0, 10),
+        latestDate: data.members?.capacity?.maximumRegistrationDate ?? undefined,
+      },
+    },
+    {
+      name: "role",
+      element: StaticSelect,
+      props: {
+        label: "EDIR role",
+        placeholder: "Select a role",
+        options: [
+          { value: "MEMBER", label: "Member" },
+          { value: "COLLECTOR", label: "Collector" },
+          { value: "SECRETARY", label: "Secretary" },
+          { value: "CHAIRPERSON", label: "Chairperson" },
+        ],
       },
     },
   ];
 
+  const minimumDate =
+    data.members?.capacity?.minimumRegistrationDate ??
+    data.workspace.rule?.effectiveFrom.slice(0, 10);
+  const earliestJoinDate =
+    minimumDate && data.serverDate < minimumDate
+      ? minimumDate
+      : data.serverDate;
+  const latestDate = data.members?.capacity?.maximumRegistrationDate;
+  const defaultJoinDate =
+    latestDate && earliestJoinDate > latestDate ? latestDate : earliestJoinDate;
+
   return (
     <FormWrapper<RegistrationValues>
       headerTitle={translateKey(en.edir.registerMembership)}
-      defaultValues={{ joinDate: data.serverDate }}
+      defaultValues={{
+        phone: localPhoneNumber(registrationPhone),
+        joinDate: defaultJoinDate,
+        role: "MEMBER",
+      }}
       schema={joinDateSchema}
       fields={registrationFields}
       buttonTitle={translateKey(en.members.addMember)}

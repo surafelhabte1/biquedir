@@ -689,8 +689,6 @@ export class EdirMembershipService {
           select: { edirMembershipId: true, headLifeStatus: true },
         });
         if (!current) throw new NotFoundException();
-        if (current.headLifeStatus === "DECEASED" && parsed.data.status === "ALIVE")
-          throw new ConflictException("A deceased household head cannot be marked alive again.");
         if (current.headLifeStatus === parsed.data.status)
           throw new ConflictException(`Head of the household is already ${parsed.data.status.toLowerCase()}.`);
         const updated = await tx.edirMembership.update({

@@ -5,6 +5,22 @@
     "clearSelection": "ምርጫን አጽዳ",
     "position": "የቦታ ቁጥር",
     "tryAgain": "እንደገና ይሞክሩ",
+    "all": "ሁሉም",
+    "show": "አሳይ",
+    "total": "ጠቅላላ",
+    "members": "አባላት",
+    "page": "ገጽ",
+    "perPage": "በገጽ",
+    "open": "ክፈት",
+    "filtersAndPagination": "ማጣሪያዎች እና የገጽ ቁጥር",
+    "unavailable": "አይገኝም",
+    "search": "ፈልግ",
+    "noResultsFound": "ምንም ውጤት አልተገኘም",
+    "pagination": "ገጽ ቁጥር",
+    "pageOf": "ገጽ {{page}} ከ {{total}}",
+    "selectPage": "ገጽ ይምረጡ",
+    "resetAll": "ሁሉንም ዳግም አስጀምር",
+    "applyFilters": "ማጣሪያዎችን ተግብር",
     "viewMemberAvatar": "የአባል ፎቶ ይመልከቱ",
     "changeMemberAvatar": "የአባል ፎቶ ቀይር",
     "memberAvatarUpdated": "የአባሉ ፎቶ ተዘምኗል።",
@@ -332,6 +348,35 @@
       "noOtherActiveMembersForChairperson": "ሰብሳቢ ሊሆኑ የሚችሉ ሌሎች ንቁ አባላት የሉም።",
       "currentPassword": "የአሁኑ የይለፍ ቃል"
     }
+  },
+  "edir": {
+    "memberstsx": {
+      "membershipAccessUnavailable": "የአባልነት መዝገብ መዳረሻ አይገኝም።",
+      "contactYourOrganizationAdministratorToRequestAccessToMembershipRecords": "የአባልነት መዝገቦችን ለማየት መዳረሻ ለመጠየቅ የድርጅትዎን አስተዳዳሪ ያነጋግሩ።",
+      "couldNotLoadTheMembershipRegister": "የአባልነት መዝገቡን ማምጣት አልተቻለም።",
+      "membershipStatus": "የአባልነት ሁኔታ",
+      "searchEdirMembers": "የእድር አባላትን ይፈልጉ",
+      "addTheFirstMemberToBeginYourEdirRegister": "የእድር መዝገብዎን ለመጀመር የመጀመሪያውን አባል ያክሉ።",
+      "active": "ንቁ",
+      "inactive": "ንቁ ያልሆነ",
+      "memberListDetails": "የአባል ቁጥር {{memberNumber}} · {{role}} · የተቀላቀለበት {{joinDate}}",
+      "householdMembersImported": "{{totalMembers}} የቤተሰብ ኃላፊዎች እና {{totalFamilyMembers}} የቤተሰብ አባላት ከውጭ ተጭነዋል።",
+      "importHouseholdMembersFromXlsx": "የቤተሰብ አባላትን ከXLSX አስመጣ",
+      "importXlsx": "XLSX አስመጣ"
+    }
+  },
+  "members": {
+    "noMembersYet": "እስካሁን አባላት የሉም",
+    "noMembersHaveJoinedThisWorkspaceYet": "በዚህ የሥራ ቦታ እስካሁን ምንም አባላት አልተቀላቀሉም።",
+    "noMembersMatchTheseFilters": "ከእነዚህ ማጣሪያዎች ጋር የሚዛመድ አባል የለም።",
+    "searchByMemberNameOrNumber": "በአባል ስም ወይም ቁጥር ይፈልጉ",
+    "searchMembers": "አባላትን ይፈልጉ",
+    "searchTheMemberRegister": "የአባላት መዝገቡን ይፈልጉ",
+    "searchByMemberNameOrNumberOrOpenFiltersToChooseAStatus": "በአባል ስም ወይም ቁጥር ይፈልጉ፣ ወይም ሁኔታ ለመምረጥ ማጣሪያዎችን ይክፈቱ።",
+    "searchingMembers": "አባላትን በመፈለግ ላይ...",
+    "filterBy": "በማጣሪያ:",
+    "membersPerPage": "በአንድ ገጽ የሚታዩ አባላት",
+    "clearMemberSearch": "የአባል ፍለጋን አጽዳ"
   },
   "more": {
     "profile": {
