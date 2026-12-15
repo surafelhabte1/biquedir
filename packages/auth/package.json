@@ -15,7 +15,8 @@
     "dependencies":  {
                          "@biquedir/contracts": "workspace:*",
                          "@biquedir/database":  "workspace:*",
-                         "better-auth":  "1.7.7"
+                         "@better-auth/expo": "1.7.14",
+                         "better-auth":  "1.7.14"
                      },
     "devDependencies":  {
                             "typescript":  "^7.0.2"

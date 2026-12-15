@@ -3,6 +3,7 @@ import type {
   EqubActivationReadiness,
   EqubContributionHistoryItem,
   EqubCycle,
+  EqubParticipantDetail,
   EqubParticipantPage,
   EqubParticipation,
 } from "../../../../../../packages/contracts/src/equb";
@@ -13,6 +14,7 @@ export type {
   EqubActivationReadiness,
   EqubContributionHistoryItem,
   EqubCycle,
+  EqubParticipantDetail,
   EqubParticipantPage,
   EqubParticipation,
 };

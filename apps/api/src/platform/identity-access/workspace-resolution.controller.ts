@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Header,
+  Logger,
   Req,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -12,6 +13,8 @@ import type { IncomingHttpHeaders } from "node:http";
 
 @Controller("api/platform")
 export class WorkspaceResolutionController {
+  private readonly logger = new Logger(WorkspaceResolutionController.name);
+
   @Get("profile")
   @Header("Cache-Control", "no-store")
   async profile(@Req() request: { headers: IncomingHttpHeaders }) {
@@ -51,7 +54,18 @@ export class WorkspaceResolutionController {
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
     });
-    if (!session?.user?.id) throw new UnauthorizedException();
+    if (!session?.user?.id) {
+      if (process.env.NODE_ENV !== "production") {
+        this.logger.warn(
+          JSON.stringify({
+            event: "workspace-resolution-auth-failed",
+            cookieHeaderPresent: Boolean(request.headers.cookie),
+            authorizationHeaderPresent: Boolean(request.headers.authorization),
+          }),
+        );
+      }
+      throw new UnauthorizedException();
+    }
     return resolveWorkspaceContexts(session.user.id);
   }
 }

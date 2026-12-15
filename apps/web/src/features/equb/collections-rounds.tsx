@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
 import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 import type {
-  EqubCollectionRounds, EqubRoundGroup, EqubRoundMemberRow,
+  EqubBankAccount, EqubCollectionRounds, EqubRoundGroup, EqubRoundMemberRow,
   EqubCollectionCellDetail, EqubSavingPenalty,
 } from "../../../../../packages/contracts/src/equb/index";
 import {
@@ -46,8 +46,9 @@ function memberStatus(member: EqubRoundMemberRow) {
 type Target = { round: EqubRoundGroup; member: EqubRoundMemberRow; startPayment?: boolean };
 type PaymentDetailRow = EqubCollectionCellDetail["payments"][number] & { positions: number[] };
 
-export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId }: {
+export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memberUserId, cycleId, bankAccounts = [] }: {
   path: string; tenantId: string; workspaceId?: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
+  bankAccounts?: EqubBankAccount[];
 }) { const t = useT();
   const pathname = usePathname();
   const [data, setData] = useState<EqubCollectionRounds>();
@@ -403,6 +404,7 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
     {target && data && <RoundMemberDialog
       key={`${target.round.roundNo}:${target.member.userId}`}
       path={path} tenantId={tenantId} canRecord={canRecord} memberUserId={memberUserId} cycleId={cycleId}
+      bankAccounts={bankAccounts}
       rounds={data.rounds} round={target.round} member={target.member}
       maxRounds={data.positionCount}
       methods={data.paymentMethods} currency={data.currency} penaltyAmounts={penaltyAmounts}
@@ -491,11 +493,12 @@ export function CollectionsRounds({ path, tenantId, workspaceId, canRecord, memb
  * One member's money for one round. Records against every position they hold in the
  * round, and can spread a payment into later rounds for someone paying ahead.
  */
-function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, maxRounds, methods, currency, penaltyAmounts, startPayment, onClose, onSaved }: {
+function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, rounds, round, member, maxRounds, methods, currency, penaltyAmounts, bankAccounts = [], startPayment, onClose, onSaved }: {
   path: string; tenantId: string; canRecord: boolean; memberUserId?: string; cycleId?: string;
   rounds: EqubRoundGroup[]; round: EqubRoundGroup; member: EqubRoundMemberRow;
   maxRounds: number;
   methods: string[]; currency: string; penaltyAmounts?: Record<string, string>; startPayment?: boolean;
+  bankAccounts?: EqubBankAccount[];
   onClose: () => void; onSaved: (message: string) => void;
 }) { const t = useT();
   const isMemberSelf = !!memberUserId && member.userId === memberUserId && !canRecord;
@@ -505,6 +508,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
   const [penaltySel, setPenaltySel] = useState<string>("");
   const defaultMethod = methods.find(value => paymentMethodOptions.some(option => option.value === value)) ?? "CASH";
   const [method, setMethod] = useState(defaultMethod);
+  const [bankAccountId, setBankAccountId] = useState("");
   const [evidenceFileId, setEvidenceFileId] = useState<string>();
   // One combined amount for the round: it covers the saving first, then the additional saving.
   const [roundAmount, setRoundAmount] = useState(
@@ -573,6 +577,7 @@ function RoundMemberDialog({ path, tenantId, canRecord, memberUserId, cycleId, r
     ? paymentMethodOptions.filter(option => methods.includes(option.value))
     : [];
   const availableMethods = configuredMethods.length ? configuredMethods : paymentMethodOptions;
+  const activeBankAccounts = bankAccounts.filter(account => account.isActive);
   const requests = (details ?? []).flatMap(d => d.pendingRequests);
   const pendingPenaltyIds = new Set(requests
     .filter(request => request.status === "PENDING")

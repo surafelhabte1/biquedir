@@ -1800,6 +1800,9 @@ model EqubSavingPaymentRequest {
   currency             String                 @default("ETB") @db.Char(3)
   paymentMethod        String                 @map("payment_method")
   paidAt               DateTime               @map("paid_at") @db.Timestamptz(6)
+  bankAccountId        String?                @map("bank_account_id") @db.VarChar(100)
+  bankAccountName      String?                @map("bank_account_name") @db.VarChar(200)
+  bankAccountNumber    String?                @map("bank_account_number") @db.VarChar(200)
   externalReference    String?                @map("external_reference") @db.VarChar(200)
   evidenceUrl          String?                @map("evidence_url") @db.VarChar(1000)
   evidenceFileId       String?                @map("evidence_file_id") @db.Uuid
@@ -2083,6 +2086,9 @@ model FinancePayment {
   currency                             String                           @default("ETB") @db.Char(3)
   paymentMethod                        String                           @map("payment_method")
   paidAt                               DateTime                         @map("paid_at") @db.Timestamptz(6)
+  bankAccountId                        String?                          @map("bank_account_id") @db.VarChar(100)
+  bankAccountName                      String?                          @map("bank_account_name") @db.VarChar(200)
+  bankAccountNumber                    String?                          @map("bank_account_number") @db.VarChar(200)
   externalReference                    String?                          @map("external_reference")
   status                               String
   recordedByUserId                     String?                          @map("recorded_by_user_id") @db.Uuid
