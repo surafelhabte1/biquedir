@@ -73,7 +73,9 @@ function sql(text, vars = []) {
 }
 function runWeb(mode) {
   const args=[webRequire.resolve('next/dist/bin/next'),mode];
-  if(mode==='dev' || mode==='build') args.push('--webpack');
+  // Dev uses Turbopack (faster compiles); set BIQUEDIR_WEB_BUNDLER=webpack to go back. Production builds stay on webpack.
+  if(mode==='dev') args.push(process.env.BIQUEDIR_WEB_BUNDLER==='webpack' ? '--webpack' : '--turbopack');
+  if(mode==='build') args.push('--webpack');
   const env={...process.env};
   env.NODE_ENV=mode==='dev' ? 'development' : 'production';
   if(mode==='dev' || mode==='start') env.PORT=readPort('WEB_PORT');

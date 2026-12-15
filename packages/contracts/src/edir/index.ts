@@ -48,6 +48,8 @@ export interface Membership {
   headLifeStatus: "ALIVE" | "DECEASED";
   canEdit?: boolean;
   roleEditable?: boolean;
+  /** Officer view: no family member was ever added and nothing is recorded, so the member can be deleted (role permitting). */
+  deletable?: boolean;
   role: MembershipRole;
   person: {
     givenName: string;

@@ -116,6 +116,11 @@ export class EdirController {
   closeMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string) {
     return this.governance.closeMeeting(fromNodeHeaders(req.headers), tenant, workspace, meetingId);
   }
+  @Post(":workspaceId/meetings/:meetingId/members")
+  @Header("Cache-Control", "no-store")
+  addMeetingMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {
+    return this.governance.addMeetingMembers(fromNodeHeaders(req.headers), tenant, workspace, meetingId, body);
+  }
   @Post(":workspaceId/meetings/:meetingId/attendance")
   @Header("Cache-Control", "no-store")
   meetingAttendance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {
@@ -186,6 +191,11 @@ export class EdirController {
   @Header("Cache-Control", "no-store")
   obligationBatchAddMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("batchId") batchId: string, @Body() body: unknown) {
     return this.contributions.addOneOffMembers(fromNodeHeaders(req.headers), tenant, workspace, batchId, body);
+  }
+  @Delete(":workspaceId/obligations/:obligationId")
+  @Header("Cache-Control", "no-store")
+  obligationRemoveMember(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("obligationId") obligationId: string) {
+    return this.contributions.removeOneOffMember(fromNodeHeaders(req.headers), tenant, workspace, obligationId);
   }
   @Post(":workspaceId/contributions/payments")
   @Header("Cache-Control", "no-store")

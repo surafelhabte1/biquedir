@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Field, Input, SectionCard, Select, Toast } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation } from "../../../../../packages/validation/src/index.ts";
 import { validationMessage } from "../../components/ui/forms";
 import { edirAction } from "./actions";
 import { addisCalendarDate, formatEthiopian } from "../../i18n/ethiopian.ts";

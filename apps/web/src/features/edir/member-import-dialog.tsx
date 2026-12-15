@@ -1,11 +1,14 @@
 "use client"; import { useT } from "../../i18n/client";
 
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
+
+// ExcelJS is large (~900 KB); load it only when a template is created or a workbook is read.
+async function loadExcel() { return (await import("exceljs")).default; }
 import { useRef, useState } from "react";
 import { Button, EmptyState, LoadingState, Notice } from "../../components/ui";
 import { Dialog } from "../../components/ui/dialog";
 import { edirAction } from "./actions";
-import { EdirValidation, SharedValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation, SharedValidation } from "../../../../../packages/validation/src/index.ts";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 import { addisCalendarDate } from "../../i18n/ethiopian.ts";
 
@@ -81,7 +84,8 @@ function normalizeRelationship(value: string, customTypes: CustomSupport[], rowN
 }
 
 async function createTemplate(relationships: string[], registrationDateRange: { minimum: string | null; maximum: string | null }) {
-  const workbook = new ExcelJS.Workbook();
+  const Excel = await loadExcel();
+  const workbook = new Excel.Workbook();
   workbook.creator = "BIQUEDIR";
   workbook.subject = "EDIR household and family-member import";
   workbook.title = "EDIR member import template";
@@ -164,7 +168,8 @@ export function MemberImportDialog({ tenantId, workspace, registrationDateRange,
   async function readWorkbook(selected: File, currentCustomTypes: CustomSupport[], dateRange: { minimum: string | null; maximum: string | null }) {
     if (!selected.name.toLocaleLowerCase().endsWith(".xlsx")) throw new Error("Choose an .xlsx workbook.");
     if (selected.size > 10 * 1024 * 1024) throw new Error("The workbook must be smaller than 10 MB.");
-    const workbook = new ExcelJS.Workbook();
+    const Excel = await loadExcel();
+    const workbook = new Excel.Workbook();
     await workbook.xlsx.load(await selected.arrayBuffer());
     const householdSheet = workbook.getWorksheet("Households");
     const familySheet = workbook.getWorksheet("Family Members");

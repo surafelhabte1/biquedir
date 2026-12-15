@@ -1,5 +1,5 @@
-import * as EdirValidation from "../../../../packages/validation/src/edir/index.js";
-import * as EqubValidation from "../../../../packages/validation/src/equb/index.js";
+import * as EdirValidation from "../../../../packages/validation/src/edir/index.ts";
+import * as EqubValidation from "../../../../packages/validation/src/equb/index.ts";
 
 export type WorkspaceFormValues = {
   name: string;

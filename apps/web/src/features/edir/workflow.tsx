@@ -25,7 +25,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { validationFieldErrors, validationMessage } from "../../components/ui/forms";
 import { formatDate } from "../../components/ui/format";
 import { workspaceFormErrors, workspaceFormPayload, workspaceFormValues } from "../../lib/workspace-form";
-import { EdirValidation } from "../../../../../packages/validation/src/index.js";
+import { EdirValidation } from "../../../../../packages/validation/src/index.ts";
 import { edirAction } from "./actions";
 import { MemberDialog } from "./member-dialog";
 import { MemberImportDialog } from "./member-import-dialog";
@@ -59,6 +59,11 @@ export function EdirWorkflow({
   const [detail, setDetail] = useState<EdirContracts.Membership | null>(null);
   const [editingMemberDetails, setEditingMemberDetails] = useState(false);
   const [familyCount, setFamilyCount] = useState<number | null>(null);
+  // Once a family member is added, the member can never be deleted again (even if that family
+  // member later dies or is removed), so drop the server's "deletable" for good.
+  useEffect(() => {
+    if (familyCount !== null && familyCount > 1) setDetail((current) => current?.deletable ? { ...current, deletable: false } : current);
+  }, [familyCount]);
   const [memberAction, setMemberAction] = useState<"delete" | "deactivate" | "activate" | null>(null);
   const [memberActionBusy, setMemberActionBusy] = useState(false);
   const [memberActionError, setMemberActionError] = useState("");
@@ -593,7 +598,6 @@ export function EdirWorkflow({
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4"/><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z"/></svg>
                     {t("Edit details")}
                   </Button>
-                  {/* The family count includes the household head, so 1 means no family members. */}
                   {detail.roleEditable !== false && detail.status === "ACTIVE" && <Button type="button" variant="secondary" onClick={() => openMemberAction("deactivate")}>
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
                     {t("Deactivate member")}
@@ -602,7 +606,10 @@ export function EdirWorkflow({
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
                     {t("Activate member")}
                   </Button>}
-                  {familyCount === 1 && detail.role === "MEMBER" && <Button type="button" variant="danger" onClick={() => openMemberAction("delete")}>
+                  {/* Only a member with nothing recorded: no family member ever added, no payments and no
+                      other history (checked by the server), holding no office, and with no family member
+                      now (the count includes the household head, so 1 means none). */}
+                  {detail.deletable === true && detail.role === "MEMBER" && familyCount === 1 && <Button type="button" variant="danger" onClick={() => openMemberAction("delete")}>
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>
                     {t("Delete member")}
                   </Button>}
@@ -619,7 +626,8 @@ export function EdirWorkflow({
                     roleEditable={detail.roleEditable !== false}
                     onCancel={() => setEditingMemberDetails(false)}
                     onUpdated={(membership) => {
-                      setDetail(membership);
+                      // The save response does not repeat these officer-view flags; keep them.
+                      setDetail((current) => ({ ...membership, roleEditable: current?.roleEditable, deletable: current?.deletable }));
                       setEditingMemberDetails(false);
                       setNotification({ tone: "success", text: membership.phoneVerificationRequired
                         ? t("Member details updated. The member must verify the new phone number with an SMS code and set a new password before signing in.")

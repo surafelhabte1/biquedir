@@ -2991,6 +2991,7 @@ a { color: var(--ui-primary); }
 .edir-obligation-member-link > strong { color: #475569; }
 .edir-finance-selectable-row { cursor: pointer; }
 .edir-finance-member-cell { white-space: nowrap; }
+.edir-penalty-row-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .edir-finance-member-cell > strong { margin-right: 12px; }
 .edir-finance-selectable-row:hover,
 .edir-finance-selectable-row[aria-expanded="true"] { background: #eef5ff; }
@@ -4231,6 +4232,10 @@ a { color: var(--ui-primary); }
 .available-plans-heading h2 { margin: 0; font-size: 1.2rem; }
 .available-plans-heading p { margin: 0.35rem 0 0; color: var(--ui-muted); }
 .available-plan-capacity { margin-top: 0; }
+.available-plan-tabs { margin-top: -0.25rem; }
+.available-plan-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 6px; }
+.available-plan-tab-count { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--ui-border); color: var(--ui-muted); font-size: 0.75rem; line-height: 1.4; text-align: center; }
+.available-plan-tabs [role="tab"][aria-selected="true"] .available-plan-tab-count { background: var(--ui-primary); color: #fff; }
 .available-plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .available-plan-card { display: flex; flex-direction: column; min-width: 0; padding: 1rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); background: var(--ui-surface); box-shadow: var(--ui-shadow); }
 .available-plan-card.is-unavailable { opacity: 0.82; }

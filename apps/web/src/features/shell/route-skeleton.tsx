@@ -7,7 +7,10 @@ const DASHBOARD_PAGES = new Set(["edir", "equb", "platform"]);
 
 /** Which content skeleton to show while the page at this link loads. */
 export function skeletonVariantFor(href: string): ContentSkeletonVariant {
-  const last = href.split("?")[0]!.split("/").filter(Boolean).pop() ?? "";
+  const path = href.split("?")[0]!;
+  // Short workspace dashboard: /edir/ED_0037 or /equb/EQ-0001.
+  if (/^\/(?:edir|equb)\/[^/]+\/?$/.test(path)) return "dashboard";
+  const last = path.split("/").filter(Boolean).pop() ?? "";
   if (DASHBOARD_PAGES.has(last)) return "dashboard";
   if (FORM_PAGES.has(last)) return "form";
   if (CARD_PAGES.has(last)) return "cards";

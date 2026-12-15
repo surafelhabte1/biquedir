@@ -59,6 +59,46 @@ const editableFields = {
     select: { previousPhone: true, successorPhone: true },
   },
 } as const;
+/**
+ * Why this member can't be deleted, or null when nothing is recorded for them.
+ * Any family member ever added (even one now deceased or removed), any payment and any other
+ * recorded history blocks deletion permanently. The office role is checked separately, because
+ * it can be changed back to Member.
+ */
+async function memberDeleteBlocker(tx: Prisma.TransactionClient, tenantId: string, membership: string): Promise<string | null> {
+  const owned = { tenantId, edirMembershipId: membership };
+  const [familyMembers, familyRequests] = await Promise.all([
+    tx.edirRelationship.count({ where: owned }),
+    tx.edirFamilyRelationshipRequest.count({ where: { ...owned, status: { in: ["PENDING", "APPROVED"] } } }),
+  ]);
+  if (familyMembers || familyRequests)
+    return "Only members without family members can be deleted. Deactivate this member instead.";
+
+  const obligations = await tx.edirContributionObligation.findMany({ where: owned, select: { obligationIdentityId: true } });
+  const identityIds = obligations.map((row) => row.obligationIdentityId);
+  const [allocations, paymentRequests, advances] = await Promise.all([
+    identityIds.length ? tx.financePaymentAllocation.count({ where: { obligationIdentityId: { in: identityIds } } }) : 0,
+    tx.edirContributionPaymentRequest.count({ where: owned }),
+    tx.edirContributionAdvancePayment.count({ where: { tenantId, membershipId: membership } }),
+  ]);
+  if (allocations || paymentRequests || advances)
+    return "Payments are recorded for this member, so they can't be deleted. Deactivate this member instead.";
+
+  const otherRecords = await Promise.all([
+    tx.edirExemption.count({ where: owned }),
+    tx.edirAttendance.count({ where: owned }),
+    tx.edirBenefitCase.count({ where: owned }),
+    tx.edirEventAssistanceAssignment.count({ where: { tenantId, OR: [{ edirMembershipId: membership }, { coordinatorMembershipId: membership }] } }),
+    tx.edirDeathEvent.count({ where: { tenantId, subjectMembershipId: membership } }),
+    tx.edirHouseholdHeadSuccession.count({ where: owned }),
+    tx.edirHistoricalRegisterEntry.count({ where: owned }),
+    tx.edirOfficeHolderAssignment.count({ where: owned }),
+  ]);
+  if (otherRecords.some(Boolean))
+    return "This member has meeting, support or other recorded history, so they can't be deleted. Deactivate this member instead.";
+  return null;
+}
+
 function dto(
   row:
     | Prisma.EdirMembershipGetPayload<{ select: typeof fields }>
@@ -340,7 +380,8 @@ export class EdirMembershipService {
           select: editableFields,
         });
         if (!row) throw new NotFoundException();
-        return { ...dto(row), roleEditable: row.userId !== actor };
+        const deletable = (await memberDeleteBlocker(tx, tenantId, membership)) === null;
+        return { ...dto(row), roleEditable: row.userId !== actor, deletable };
       },
     );
   }
@@ -737,38 +778,14 @@ export class EdirMembershipService {
           throw new ConflictException("Change this member's role to Member before deleting them.");
 
         const owned = { tenantId, edirMembershipId: membership };
-        const [familyMembers, familyRequests] = await Promise.all([
-          tx.edirRelationship.count({ where: owned }),
-          tx.edirFamilyRelationshipRequest.count({ where: { ...owned, status: { in: ["PENDING", "APPROVED"] } } }),
-        ]);
-        if (familyMembers || familyRequests)
-          throw new ConflictException("Only members without family members can be deleted. Deactivate this member instead.");
+        const blocker = await memberDeleteBlocker(tx, tenantId, membership);
+        if (blocker) throw new ConflictException(blocker);
 
         const obligations = await tx.edirContributionObligation.findMany({
           where: owned,
           select: { edirObligationId: true, obligationIdentityId: true },
         });
         const identityIds = obligations.map((row) => row.obligationIdentityId);
-        const [allocations, paymentRequests, advances] = await Promise.all([
-          identityIds.length ? tx.financePaymentAllocation.count({ where: { obligationIdentityId: { in: identityIds } } }) : 0,
-          tx.edirContributionPaymentRequest.count({ where: owned }),
-          tx.edirContributionAdvancePayment.count({ where: { tenantId, membershipId: membership } }),
-        ]);
-        if (allocations || paymentRequests || advances)
-          throw new ConflictException("Payments are recorded for this member, so they can't be deleted. Deactivate this member instead.");
-
-        const otherRecords = await Promise.all([
-          tx.edirExemption.count({ where: owned }),
-          tx.edirAttendance.count({ where: owned }),
-          tx.edirBenefitCase.count({ where: owned }),
-          tx.edirEventAssistanceAssignment.count({ where: { tenantId, OR: [{ edirMembershipId: membership }, { coordinatorMembershipId: membership }] } }),
-          tx.edirDeathEvent.count({ where: { tenantId, subjectMembershipId: membership } }),
-          tx.edirHouseholdHeadSuccession.count({ where: owned }),
-          tx.edirHistoricalRegisterEntry.count({ where: owned }),
-          tx.edirOfficeHolderAssignment.count({ where: owned }),
-        ]);
-        if (otherRecords.some(Boolean))
-          throw new ConflictException("This member has meeting, support or other recorded history, so they can't be deleted. Deactivate this member instead.");
 
         // Nothing was paid, so the unpaid charges and penalty fees can go with the member.
         const penalties = await tx.edirPenalty.deleteMany({ where: owned });

@@ -48,12 +48,14 @@ export type Operation =
   | "advanceContributionPayment"
   | "createObligation"
   | "addObligationMembers"
+  | "removeObligationMember"
   | "recordContribution"
   | "reviewPaymentRequest"
   | "meetings"
   | "scheduleMeeting"
   | "meetingAttendance"
   | "closeMeeting"
+  | "addMeetingMembers"
   | "governance"
   | "governanceDecision"
   | "governanceCommittee"
@@ -112,6 +114,7 @@ export async function requestEdir(
     const financialRegisterInput = input as { direction?: "income" | "expenses" } | null;
     const financialCustomAmountInput = input as { group?: string; id?: string } | null;
     const obligationBatchInput = input as { batchId?: string; body?: unknown } | null;
+    const obligationRemoveInput = input as { obligationId?: string } | null;
     const bylaws = `${prefix}/${encodeURIComponent(workspace)}/bylaws`;
     const settings = `${prefix}/${encodeURIComponent(workspace)}/custom-settings`;
     const meetings = `${prefix}/${encodeURIComponent(workspace)}/meetings`;
@@ -129,12 +132,14 @@ export async function requestEdir(
       advanceContributionPayment: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/advance-payments`, method: "POST" },
       createObligation: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations`, method: "POST" },
       addObligationMembers: { path: `${prefix}/${encodeURIComponent(workspace)}/obligation-batches/${encodeURIComponent(obligationBatchInput?.batchId ?? "")}/members`, method: "POST" },
+      removeObligationMember: { path: `${prefix}/${encodeURIComponent(workspace)}/obligations/${encodeURIComponent(obligationRemoveInput?.obligationId ?? "")}`, method: "DELETE" },
       recordContribution: { path: `${prefix}/${encodeURIComponent(workspace)}/contributions/payments`, method: "POST" },
       reviewPaymentRequest: { path: `${prefix}/${encodeURIComponent(workspace)}/payment-requests/${encodeURIComponent(paymentRequestInput?.requestId ?? "")}`, method: "PATCH" },
       meetings: { path: meetings, method: "GET" },
       scheduleMeeting: { path: meetings, method: "POST" },
       meetingAttendance: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/attendance`, method: "POST" },
       closeMeeting: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/close`, method: "PATCH" },
+      addMeetingMembers: { path: `${meetings}/${encodeURIComponent(governanceInput?.meetingId ?? "")}/members`, method: "POST" },
       governance: { path: governance, method: "GET" },
       governanceDecision: { path: `${governance}/decisions`, method: "POST" },
       governanceCommittee: { path: `${governance}/committees`, method: "POST" },
@@ -274,7 +279,7 @@ export async function requestEdir(
                     ? paymentRequestInput?.body
                   : operation === "scheduleMeeting"
                     ? input
-                  : ["meetingAttendance", "closeMeeting", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
+                  : ["meetingAttendance", "closeMeeting", "addMeetingMembers", "governanceDecision", "governanceCommittee", "governanceOfficeHolder", "governanceEndOfficeHolder"].includes(operation)
                     ? governanceInput?.body
                   : ["reportDeathEvent", "benefitSupport", "benefitAssistance", "benefitDecision", "benefitFulfillment"].includes(operation)
                     ? operation === "reportDeathEvent" ? input : benefitInput?.body
@@ -353,7 +358,7 @@ export async function requestEdir(
                 ? validationMessage
                 : ["updateMember", "deleteMember", "deactivateMember", "activateMember"].includes(operation) && validationMessage
                   ? validationMessage
-                : operation === "scheduleMeeting" && validationMessage
+                : (operation === "scheduleMeeting" || operation === "addMeetingMembers") && validationMessage
                   ? validationMessage
                 : "Check the required fields and dates."
               : response.status === 409
@@ -363,7 +368,7 @@ export async function requestEdir(
                     ? validationMessage
                 : ["updateMember", "deleteMember", "deactivateMember", "activateMember"].includes(operation) && validationMessage
                   ? validationMessage
-                : operation === "closeMeeting" && validationMessage
+                : (operation === "closeMeeting" || operation === "addMeetingMembers" || operation === "removeObligationMember") && validationMessage
                     ? validationMessage
                   : operation === "register" && validationMessage
                     ? validationMessage

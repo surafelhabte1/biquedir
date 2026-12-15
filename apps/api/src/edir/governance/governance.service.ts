@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { EdirValidation, SharedValidation } from "@biquedir/validation";
-import { Prisma } from "@biquedir/database";
+import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import {
   edirOperation,
@@ -28,6 +28,81 @@ function personName(person: {
   return [person.givenName, person.fatherName, person.grandfatherName]
     .filter(Boolean)
     .join(" ");
+}
+
+
+const meetingInviteeSelect = {
+  edirMembershipId: true,
+  userId: true,
+  currentHeadUserId: true,
+  memberNumber: true,
+  memberRole: true,
+  userRef: { select: { givenName: true, fatherName: true, grandfatherName: true, accountStatus: true, phone: true } },
+  currentHeadUserRef: { select: { accountStatus: true, phone: true } },
+} satisfies Prisma.EdirMembershipSelect;
+type MeetingInvitee = Prisma.EdirMembershipGetPayload<{ select: typeof meetingInviteeSelect }>;
+
+/**
+ * Invite messages for a meeting: an SMS to each invited household's current head
+ * with a phone (within the plan's SMS allowance; any over it are recorded as not
+ * sent) and an in-app notification to each with an active account.
+ * Returns the number of SMS queued.
+ */
+async function notifyMeetingInvitees(
+  tx: TenantTransaction,
+  tenantId: string,
+  workspace: string,
+  actor: string,
+  meeting: { edirMeetingId: string; title: string; meetingType: string; scheduledAt: Date | null; location: string | null; agenda: string | null },
+  members: MeetingInvitee[],
+) {
+  // Messages go to each household's current head (a successor, once named).
+  const headOf = (member: MeetingInvitee) => (member.currentHeadUserId ? member.currentHeadUserRef : member.userRef);
+  const recipients = members.filter((member) => headOf(member)?.accountStatus === "ACTIVE" && headOf(member)?.phone);
+  const whenLabel = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Addis_Ababa" }).format(meeting.scheduledAt!);
+  const fallbackMessage = `EDIR meeting "${meeting.title}" is scheduled for ${whenLabel}${meeting.location ? ` at ${meeting.location}` : ""}.`;
+  const message = await renderSmsTemplate(tx, "EDIR_MEETING_SCHEDULED", fallbackMessage, { title: meeting.title, scheduledDate: whenLabel });
+  const event = await tx.commsCommunicationEvent.create({
+    data: {
+      tenantId,
+      sourceDomain: "EDIR",
+      sourceEntityType: "EDIR_MEETING",
+      sourceEntityId: meeting.edirMeetingId,
+      eventType: "EDIR_MEETING_SCHEDULED",
+      subject: `EDIR meeting: ${meeting.title}`,
+      contentPayload: {
+        message,
+        title: meeting.title,
+        meetingType: meeting.meetingType,
+        scheduledAt: meeting.scheduledAt!.toISOString(),
+        location: meeting.location,
+        agenda: meeting.agenda,
+      } as Prisma.InputJsonValue,
+      status: "QUEUED",
+      createdByUserId: actor,
+    },
+  });
+  const snapshots = await tx.commsRecipientSnapshot.createManyAndReturn({
+    data: recipients.map((member) => ({
+      tenantId,
+      communicationEventId: event.communicationEventId,
+      userId: householdAccountId(member),
+      addressValue: headOf(member)!.phone!,
+      recipientRoleContext: "EDIR_MEMBER",
+    })),
+    select: { recipientSnapshotId: true },
+  });
+  const sms = await queueEdirSms(tx, tenantId, workspace, snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId));
+  // In-app: every invited member with an active account, phone or not.
+  await createInAppNotifications(tx, {
+    tenantId,
+    workspaceId: workspace,
+    communicationEventId: event.communicationEventId,
+    eventType: "EDIR_MEETING_SCHEDULED",
+    userIds: members.filter((member) => headOf(member)?.accountStatus === "ACTIVE").map(householdAccountId),
+    payload: { meetingId: meeting.edirMeetingId, title: meeting.title, meetingType: meeting.meetingType, scheduledAt: meeting.scheduledAt!.toISOString(), location: meeting.location },
+  });
+  return sms.queued;
 }
 
 export class EdirGovernanceService {
@@ -189,6 +264,42 @@ export class EdirGovernanceService {
     );
   }
 
+  /** Invite more members to a scheduled meeting, before it starts. They get the same SMS and in-app invitation. */
+  addMeetingMembers(headers: Headers, tenant: string, workspace: string, meetingId: string, body: unknown) {
+    return edirOperation(headers, tenant, "EDIR_MEETING_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+      if (!SharedValidation.UuidSchema.safeParse(meetingId).success) throw new NotFoundException("The selected meeting is unavailable.");
+      const parsed = EdirValidation.MeetingAddMembers.safeParse(body);
+      if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Select the members to add.");
+      const ids = parsed.data.membershipIds;
+      await tx.$queryRaw`SELECT edir_meeting_id FROM edir.meeting WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_meeting_id=${meetingId}::uuid FOR UPDATE`;
+      const meeting = await tx.edirMeeting.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMeetingId: meetingId } });
+      if (!meeting) throw new NotFoundException("The selected meeting is unavailable.");
+      if (meeting.status !== "SCHEDULED" || !meeting.scheduledAt || meeting.scheduledAt <= now)
+        throw new ConflictException("Members can only be added before the meeting starts.");
+      const alreadyInvited = await tx.edirAttendance.count({ where: { tenantId, edirMeetingId: meetingId, edirMembershipId: { in: ids } } });
+      if (alreadyInvited) throw new ConflictException("One or more selected members are already invited to this meeting.");
+      const members = await tx.edirMembership.findMany({
+        where: { tenantId, edirWorkspaceId: workspace, currentStatus: "ACTIVE", edirMembershipId: { in: ids } },
+        select: meetingInviteeSelect,
+      });
+      if (members.length !== ids.length) throw new BadRequestException("One or more selected members are not active in this EDIR.");
+      await tx.edirAttendance.createMany({
+        data: members.map((member) => ({ tenantId, edirMeetingId: meetingId, edirMembershipId: member.edirMembershipId, attendanceStatus: "INVITED", recordedAt: now })),
+      });
+      const recipientsQueued = await notifyMeetingInvitees(tx, tenantId, workspace, actor, meeting, members);
+      const memberLabel = (member: MeetingInvitee) => `#${member.memberNumber} ${[member.userRef.givenName, member.userRef.fatherName, member.userRef.grandfatherName].filter(Boolean).join(" ")}`;
+      await audit(tx, tenantId, actor, "EDIR_MEETING", meetingId, "EDIR_MEETING_MEMBERS_ADDED", {
+        after: {
+          Meeting: meeting.title,
+          "Members added": members.length,
+          Members: members.slice(0, 50).map(memberLabel).join(", ") + (members.length > 50 ? ` and ${members.length - 50} more` : ""),
+          "SMS queued": recipientsQueued,
+        },
+      });
+      return { meetingId, addedCount: members.length, recipientsQueued };
+    });
+  }
+
   schedule(headers: Headers, tenant: string, workspace: string, body: unknown) {
     return edirOperation(
       headers,
@@ -213,26 +324,8 @@ export class EdirGovernanceService {
             currentStatus: "ACTIVE",
             edirMembershipId: { in: parsed.data.membershipIds },
           },
-          select: {
-            edirMembershipId: true,
-            userId: true,
-            currentHeadUserId: true,
-            memberNumber: true,
-            memberRole: true,
-            userRef: {
-              select: {
-                givenName: true,
-                fatherName: true,
-                grandfatherName: true,
-                accountStatus: true,
-                phone: true,
-              },
-            },
-            currentHeadUserRef: { select: { accountStatus: true, phone: true } },
-          },
+          select: meetingInviteeSelect,
         });
-        // Messages go to each household's current head (a successor, once named).
-        const headOf = (member: (typeof selectedMembers)[number]) => (member.currentHeadUserId ? member.currentHeadUserRef : member.userRef);
         if (selectedMembers.length !== parsed.data.membershipIds.length)
           throw new BadRequestException(
             "One or more selected members are not active in this EDIR.",
@@ -260,66 +353,7 @@ export class EdirGovernanceService {
         });
         let recipientsQueued = 0;
         if (parsed.data.notifyMembers) {
-          const recipients = selectedMembers.filter(
-            (member) =>
-              headOf(member)?.accountStatus === "ACTIVE" && headOf(member)?.phone,
-          );
-          const whenLabel = new Intl.DateTimeFormat("en-GB", {
-            dateStyle: "medium",
-            timeStyle: "short",
-            timeZone: "Africa/Addis_Ababa",
-          }).format(meeting.scheduledAt!);
-          const fallbackMessage = `EDIR meeting "${meeting.title}" is scheduled for ${whenLabel}${meeting.location ? ` at ${meeting.location}` : ""}.`;
-          const message = await renderSmsTemplate(tx, "EDIR_MEETING_SCHEDULED", fallbackMessage, { title: meeting.title, scheduledDate: whenLabel });
-          const event = await tx.commsCommunicationEvent.create({
-            data: {
-              tenantId,
-              sourceDomain: "EDIR",
-              sourceEntityType: "EDIR_MEETING",
-              sourceEntityId: meeting.edirMeetingId,
-              eventType: "EDIR_MEETING_SCHEDULED",
-              subject: `EDIR meeting: ${meeting.title}`,
-              contentPayload: {
-                message,
-                title: meeting.title,
-                meetingType: meeting.meetingType,
-                scheduledAt: meeting.scheduledAt!.toISOString(),
-                location: meeting.location,
-                agenda: meeting.agenda,
-              } as Prisma.InputJsonValue,
-              status: "QUEUED",
-              createdByUserId: actor,
-            },
-          });
-          const snapshots = await tx.commsRecipientSnapshot.createManyAndReturn(
-            {
-              data: recipients.map((member) => ({
-                tenantId,
-                communicationEventId: event.communicationEventId,
-                userId: householdAccountId(member),
-                addressValue: headOf(member)!.phone!,
-                recipientRoleContext: "EDIR_MEMBER",
-              })),
-              select: { recipientSnapshotId: true },
-            },
-          );
-          // Queued within the plan's monthly SMS allowance; any recipients over it are recorded as not sent.
-          const sms = await queueEdirSms(
-            tx,
-            tenantId,
-            workspace,
-            snapshots.map(({ recipientSnapshotId }) => recipientSnapshotId),
-          );
-          recipientsQueued = sms.queued;
-          // In-app: every invited member with an active account, phone or not.
-          await createInAppNotifications(tx, {
-            tenantId,
-            workspaceId: workspace,
-            communicationEventId: event.communicationEventId,
-            eventType: "EDIR_MEETING_SCHEDULED",
-            userIds: selectedMembers.filter((member) => headOf(member)?.accountStatus === "ACTIVE").map(householdAccountId),
-            payload: { meetingId: meeting.edirMeetingId, title: meeting.title, meetingType: meeting.meetingType, scheduledAt: meeting.scheduledAt!.toISOString(), location: meeting.location },
-          });
+          recipientsQueued = await notifyMeetingInvitees(tx, tenantId, workspace, actor, meeting, selectedMembers);
         }
         await audit(
           tx,

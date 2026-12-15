@@ -17,6 +17,8 @@ import { paymentCounts } from "../../finance/payment-recording.js";
 import { daysUntil, subscriptionPeriodEnd } from "../../platform/subscription-plans/subscription-period.js";
 import { assertEdirFeature, edirAuditRetentionDays, SUBSCRIPTION_GRACE_DAYS } from "../../platform/subscription-plans/entitlements.js";
 import { ethiopianMonthKeyOf, ethiopianYearStart } from "./ethiopian-year.js";
+import { auditActorName } from "../../platform/audit/actor-name.js";
+import { isPlatformReviewOfRequest, withoutDuplicateApprovals } from "../../platform/audit/subscription-audit.js";
 export class EdirWorkspaceService {
   dashboard(headers: Headers, tenant: string, workspaceId: string) {
     return edirOperation(
@@ -353,7 +355,7 @@ export class EdirWorkspaceService {
             occurredAt: true,
             contextJson: true,
             domain: true,
-            actorUserRef: { select: { authUser: { select: { name: true } }, givenName: true, fatherName: true } },
+            actorUserRef: { select: { authUser: { select: { name: true } }, givenName: true, fatherName: true, grandfatherName: true } },
           },
         });
         const auditActorIds = [...new Set(rawEvents.map((event) => event.actorUserId).filter((id): id is string => !!id))];
@@ -426,7 +428,7 @@ export class EdirWorkspaceService {
         }
         const eventsForDisplay: typeof events = [];
         const displayedObligationBatches = new Set<string>();
-        for (const event of events) {
+        for (const event of withoutDuplicateApprovals(events)) {
           if (event.resourceType !== "EDIR_OBLIGATION" || !event.resourceId) {
             eventsForDisplay.push(event);
             continue;
@@ -619,7 +621,8 @@ export class EdirWorkspaceService {
                 && assignment.effectiveFrom <= event.occurredAt
                 && (!assignment.effectiveTo || assignment.effectiveTo > event.occurredAt))
             : undefined;
-          const roleLabel = snapshotRole
+          const roleLabel = (isPlatformReviewOfRequest(event) ? "Platform Admin" : undefined)
+            ?? snapshotRole
             ?? roleLabelForCode(historicalRole?.roleRef.roleCode)
             ?? (event.domain === "PLATFORM" ? event.actorUserId ? "Platform Administrator" : "System" : "Member");
           return {
@@ -629,9 +632,7 @@ export class EdirWorkspaceService {
             resourceId: event.resourceId,
             resourceName: event.resourceId ? names.get(event.resourceId) ?? null : null,
             occurredAt: event.occurredAt.toISOString(),
-            performedByName: typeof details.performedByName === "string"
-              ? details.performedByName
-              : event.actorUserRef?.authUser?.name || [event.actorUserRef?.givenName, event.actorUserRef?.fatherName].filter(Boolean).join(" ") || "Administrator",
+            performedByName: auditActorName(details.performedByName, event.actorUserRef, event.actorUserId ? "Administrator" : "System"),
             performedByRole: roleLabel,
             details: mergedDetails,
           };

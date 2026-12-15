@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "@biquedir/database";
 import { randomUUID } from "node:crypto";
 import { edirMemberCapacity, edirSubscriptionPeriod, reactivateLapsedEdir } from "./entitlements.js";
+import { edirMemberAddonRate, isEdirBillingInterval } from "./subscription-period.js";
 import {
   assertEdirPlanCapacityFitsCurrentUsage,
   assertEqubCycleFrequency,
@@ -19,6 +20,8 @@ type AssignmentOptions = {
   periodStart?: Date;
   /** Audit action; defaults to `<PRODUCT>_SUBSCRIPTION_PLAN_ASSIGNED`. */
   auditAction?: string;
+  /** Extra details saved on the assignment's audit entry (for example the approved request's payment). */
+  auditContext?: Record<string, string | number | null>;
   /** EQUB subscriptions may be paid once for the cycle or in equal round installments. */
   billingMode?: "PER_CYCLE" | "PER_ROUND";
   /** EDIR member capacity already paid for and carried into a renewed period. */
@@ -80,7 +83,7 @@ export async function assignSubscriptionPlan(
     cycleFrequency: effectivePlan.cycleFrequency,
   };
   const expectedInterval = scope.productCode === "EQUB" ? "PER_CYCLE" : null;
-  if (expectedInterval ? effectivePlan.billingInterval !== expectedInterval : !["MONTHLY", "YEARLY"].includes(effectivePlan.billingInterval)) {
+  if (expectedInterval ? effectivePlan.billingInterval !== expectedInterval : !isEdirBillingInterval(effectivePlan.billingInterval)) {
     throw new BadRequestException(`The selected plan does not have a valid ${scope.productCode} billing interval.`);
   }
   if (scope.productCode === "EDIR") {
@@ -188,6 +191,7 @@ export async function assignSubscriptionPlan(
         ...(scope.productCode === "EDIR" ? { additionalMemberCapacity: Math.max(0, options.additionalMemberCapacity ?? 0) } : {}),
         scopeId,
         periodStart: (options.periodStart ?? now).toISOString(),
+        ...(options.auditContext ?? {}),
       },
     },
   });
@@ -328,7 +332,7 @@ export async function edirRenewalQuote(
   const plan = await tx.platformSubscriptionPlan.findFirst({ where: { planId: period.assignment.planId, productCode: "EDIR", status: "ACTIVE" }, select: { priceEtb: true } });
   if (!plan) throw new ConflictException("The current EDIR plan is no longer active and cannot be renewed.");
   const settings = await tx.platformSubscriptionPricingSettings.findUnique({ where: { settingId: 1 }, select: { edirAdditionalMemberMonthlyEtb: true, edirAdditionalMemberYearlyEtb: true } });
-  const memberUnitPrice = period.assignment.billingInterval === "YEARLY" ? settings?.edirAdditionalMemberYearlyEtb : settings?.edirAdditionalMemberMonthlyEtb;
+  const memberUnitPrice = edirMemberAddonRate(settings, period.assignment.billingInterval);
   if (additionalMemberCapacity > 0 && (!memberUnitPrice || memberUnitPrice.lessThanOrEqualTo(0)))
     throw new ConflictException("Set the global price for additional EDIR members before renewing this plan.");
   const renewalPrice = plan.priceEtb.add((memberUnitPrice ?? new Prisma.Decimal(0)).mul(additionalMemberCapacity)).toDecimalPlaces(2);

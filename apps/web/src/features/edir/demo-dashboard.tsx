@@ -4,7 +4,7 @@ import { formatDate } from "../../components/ui/format";
 import { BarChart, MiniMeter } from "../../components/charts";
 import { CHART_COLORS } from "../../components/charts/colors";
 import { getLocale } from "../../i18n/server";
-import { translator } from "../../i18n/translate";
+import { serverTranslator } from "../../i18n/server";
 import { dateLocale, type Locale } from "../../i18n/config";
 import { formatEthiopian, ethiopianMonthKeyLabel } from "../../i18n/ethiopian.ts";
 import { SmsQuotaBanner } from "../workspace/sms-quota-banner";
@@ -39,7 +39,7 @@ export async function EdirDashboard({ dashboard, membersHref, contributionsHref,
   smsLimitReached?: boolean;
 }) {
   const locale = await getLocale();
-  const t = translator(locale);
+  const t = serverTranslator(locale);
   const days = (count: number) => t(count === 1 ? "{count} day" : "{count} days", { count });
   // Prefer the Ethiopian-calendar year (from Meskerem 1, Ethiopian months); fall back to the
   // Gregorian figures if the running API does not provide them yet.

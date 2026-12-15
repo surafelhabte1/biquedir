@@ -8,6 +8,8 @@ import { AuthorizationDeniedError } from "../permissions/index.ts";
 export interface AuthorizedProductWorkspace {
   workspaceId: string;
   name: string;
+  /** Short public code (ED_0037, EQ-0001), used in page URLs. */
+  organizationCode: string;
   status: string;
   audience: "ADMIN" | "MEMBER";
   role: string;
@@ -54,8 +56,8 @@ export async function authorizedProductWorkspaces(
 ): Promise<AuthorizedProductWorkspace[]> {
   const evaluate = async (tx: TenantTransaction) => {
     const rows = product === "EDIR"
-      ? await tx.edirWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { edirWorkspaceId: true, name: true, status: true, profileJson: true }, orderBy: [{ createdAt: "desc" }, { edirWorkspaceId: "asc" }] })
-      : await tx.equbWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { equbWorkspaceId: true, name: true, status: true }, orderBy: [{ createdAt: "desc" }, { equbWorkspaceId: "asc" }] });
+      ? await tx.edirWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { edirWorkspaceId: true, name: true, organizationCode: true, status: true, profileJson: true }, orderBy: [{ createdAt: "desc" }, { edirWorkspaceId: "asc" }] })
+      : await tx.equbWorkspace.findMany({ where: { tenantId: context.tenantId, status: { not: "DECOMMISSIONED" } }, select: { equbWorkspaceId: true, name: true, organizationCode: true, status: true }, orderBy: [{ createdAt: "desc" }, { equbWorkspaceId: "asc" }] });
     const assignments = await tx.platformRoleAssignment.findMany({
       where: {
         userId: context.userId,
@@ -102,7 +104,7 @@ export async function authorizedProductWorkspaces(
       const role = matchingAssignments.find(({ roleRef }) => roleRef.roleCode !== `${product}_MEMBER`)?.roleRef.roleCode ?? "MEMBER";
       // An office stays with the person who was given it; a successor heads as a member.
       const membershipRole = (membership && membership.currentHeadUserId === context.userId ? "MEMBER" : membership?.memberRole) as MembershipRole | undefined;
-      available.push({ workspaceId, name: row.name, status: row.status, audience, role, ...(membershipRole ? { membershipRole } : {}) });
+      available.push({ workspaceId, name: row.name, organizationCode: row.organizationCode, status: row.status, audience, role, ...(membershipRole ? { membershipRole } : {}) });
     }
     return available;
   };
