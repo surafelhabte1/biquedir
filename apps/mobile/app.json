@@ -9,13 +9,15 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/icon.png",
-      "bundleIdentifier": "com.yourcompany.biquedir"
+      "bundleIdentifier": "com.gs.biquedir",
+      "infoPlist": {}
     },
     "android": {
       "icon": "./assets/images/icon.png",
-      "package": "com.yourcompany.biquedir",
+      "package": "com.gs.biquedir",
       "predictiveBackGestureEnabled": false,
-      "enableProguardInReleaseBuilds": true
+      "enableProguardInReleaseBuilds": true,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "server",
@@ -42,6 +44,7 @@
       ],
       "expo-localization",
       "expo-secure-store",
+      "expo-notifications",
       [
         "expo-build-properties",
         {
@@ -57,6 +60,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b87ee83f-582c-4453-ad8d-c65e2bb4340c"
+      }
+    },
+    "owner": "surafelhabte"
   }
 }

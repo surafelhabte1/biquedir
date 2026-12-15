@@ -24,6 +24,19 @@ const api = create({
   baseURL: apiEndpoint,
 });
 
+type ApiRequestConfig = AxiosRequestConfig & {
+  suppressGlobalErrorToast?: boolean;
+};
+
+function suppressGlobalErrorToast(config: unknown): boolean {
+  return (
+    typeof config === "object" &&
+    config !== null &&
+    "suppressGlobalErrorToast" in config &&
+    config.suppressGlobalErrorToast === true
+  );
+}
+
 // Request interceptor
 api.interceptors.request.use(
   (config) => {
@@ -62,12 +75,15 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    console.error("❌ API ERROR", {
-      status,
-      url: `${error.config?.baseURL}${error.config?.url}`,
-      data: error.response?.data,
-      message: error.message,
-    });
+    const suppressToast = suppressGlobalErrorToast(error.config);
+    if (!suppressToast) {
+      console.error("❌ API ERROR", {
+        status,
+        url: `${error.config?.baseURL}${error.config?.url}`,
+        data: error.response?.data,
+        message: error.message,
+      });
+    }
 
     if (status === 401 && !isHandlingSessionExpiry) {
       isHandlingSessionExpiry = true;
@@ -87,7 +103,7 @@ api.interceptors.response.use(
         router.replace("/(auth)/login");
         isHandlingSessionExpiry = false;
       }
-    } else {
+    } else if (!suppressToast) {
       Toast.show({
         type: "error",
         text1: translateKey(
@@ -112,7 +128,7 @@ api.interceptors.response.use(
 // which is exactly what's needed for a one-off imperative call.
 export const apiRequestWithResponse = async <T>(
   url: string,
-  options?: AxiosRequestConfig,
+  options?: ApiRequestConfig,
 ): Promise<AxiosResponse<T>> => {
   const userData = useUserStore.getState().userData;
   const normalizedUrl = url.replace(/^\/+/, "");
@@ -151,7 +167,7 @@ export const apiRequestWithResponse = async <T>(
 
 export const apiRequest = async <T>(
   url: string,
-  options?: AxiosRequestConfig,
+  options?: ApiRequestConfig,
 ): Promise<T> => {
   const response = await apiRequestWithResponse<T>(url, options);
   return response.data;

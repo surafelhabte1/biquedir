@@ -312,6 +312,27 @@ export default function Index() {
           fontFamily: "PlusJakartaSansSemiBold",
         }}
       />
+      <View style={{ alignItems: "center", marginTop: 18 }}>
+        <TouchableOpacity
+          onPress={() => router.push("/(auth)/register")}
+          accessibilityRole="link"
+        >
+          <Text
+            style={{
+              color: colors.primary,
+              fontFamily: "PlusJakartaSansSemiBold",
+              fontSize: scale(13),
+            }}
+          >
+            {t(
+              translateKey(
+                en.auth.login.register,
+                "auth.login.register",
+              ),
+            )}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </AuthScreen>
   );
 }

@@ -37,6 +37,9 @@ export enum textInputMode {
   OUTLINE = "outlined",
 }
 
+const TEXT_INPUT_CONTENT_HEIGHT = 45;
+const TEXT_INPUT_OUTLINE_HEIGHT = 50;
+
 export interface TextInputPropsType extends FlexStyle {
   bottomSheetInput?: boolean;
   value?: string | any;
@@ -60,7 +63,6 @@ export interface TextInputPropsType extends FlexStyle {
   disabled?: boolean;
   label?: string;
   multiline?: boolean;
-  numberOfLines?: number;
   dense?: boolean;
   placeholderTextColor?: string;
   onContentSizeChange?: (event: TextInputContentSizeChangeEvent) => void;
@@ -93,7 +95,6 @@ function TextInputProps(props: TextInputPropsType) {
     disabled = false,
     label,
     multiline = false,
-    numberOfLines,
     dense = true,
     placeholderTextColor,
     onContentSizeChange,
@@ -130,7 +131,7 @@ function TextInputProps(props: TextInputPropsType) {
       ...(StyleSheet.flatten(style) || {}),
     },
     contentStyle: {
-      height: 45,
+      height: TEXT_INPUT_CONTENT_HEIGHT,
       paddingVertical: 0,
       fontSize: scale(13),
       fontFamily: "PlusJakartaSans",
@@ -141,7 +142,7 @@ function TextInputProps(props: TextInputPropsType) {
         ? {
             borderRadius: 12,
             borderWidth: error ? 1.5 : 1,
-            height: 50,
+            height: TEXT_INPUT_OUTLINE_HEIGHT,
             width: "100%" as unknown as number,
             ...(StyleSheet.flatten(outlineStyle) || {}),
           }
@@ -160,7 +161,6 @@ function TextInputProps(props: TextInputPropsType) {
     disabled: disabled,
     label,
     multiline,
-    numberOfLines,
     dense,
     placeholderTextColor: placeholderTextColor || colors.onSurfaceVariant,
     onContentSizeChange,
@@ -336,13 +336,8 @@ export const PasswordInput = (
   );
 };
 
-// Approximate per-line height at the input's font size, plus the fixed
-// space react-native-paper's multiline layout reserves for the floated
-// label and top/bottom padding (see calculateTextAreaPadding) - together
-// these give a box tall enough for `numberOfLines` without the label
-// overlapping the first line (see TextArea's `style.height` comment).
-const TEXTAREA_LINE_HEIGHT = scale(20);
-const TEXTAREA_LABEL_SPACE = scale(20);
+const TEXTAREA_BORDER_SPACE =
+  TEXT_INPUT_OUTLINE_HEIGHT - TEXT_INPUT_CONTENT_HEIGHT;
 
 export const TextArea = (props: TextInputPropsType) => {
   const { colors } = useTheme();
@@ -357,14 +352,13 @@ export const TextArea = (props: TextInputPropsType) => {
 
   const charCount = (value ?? "").length;
   const overLimit = !!maxLength && charCount >= maxLength;
-  const numberOfLines = rest.numberOfLines ?? 1;
-  const minHeight = numberOfLines * TEXTAREA_LINE_HEIGHT + TEXTAREA_LABEL_SPACE;
-
-  // Grows (and shrinks back) with the actual number of lines typed, rather
-  // than staying pinned to the `numberOfLines` estimate - contentSize.height
-  // only covers the text itself, so the reserved label space is added back
-  // on top of it.
-  const [autoHeight, setAutoHeight] = useState(minHeight);
+  const [contentHeight, setContentHeight] = useState(0);
+  const inputHeight =
+    contentHeight > TEXT_INPUT_CONTENT_HEIGHT ? contentHeight : undefined;
+  const outlineHeight = Math.max(
+    TEXT_INPUT_OUTLINE_HEIGHT,
+    contentHeight + TEXTAREA_BORDER_SPACE,
+  );
 
   return (
     <View>
@@ -373,31 +367,24 @@ export const TextArea = (props: TextInputPropsType) => {
         value={value}
         maxLength={maxLength}
         multiline
-        numberOfLines={numberOfLines}
         outlineStyle={{
-          height: autoHeight,
           ...(StyleSheet.flatten(props.outlineStyle) || {}),
+          height: outlineHeight,
         }}
         onContentSizeChange={(event) => {
-          setAutoHeight(
-            Math.max(
-              minHeight,
-              event.nativeEvent.contentSize.height + TEXTAREA_LABEL_SPACE,
-            ),
-          );
+          setContentHeight(event.nativeEvent.contentSize.height);
           onContentSizeChange?.(event);
         }}
         style={{
-          height: autoHeight,
           ...(StyleSheet.flatten(style) || {}),
+          ...(inputHeight ? { height: inputHeight } : {}),
         }}
         contentStyle={{
-          height: Math.max(
-            TEXTAREA_LINE_HEIGHT,
-            autoHeight - TEXTAREA_LABEL_SPACE,
-          ),
-          textAlignVertical: "top",
           ...(StyleSheet.flatten(contentStyle) || {}),
+          paddingTop: 10,
+          paddingBottom: 0,
+          height: Math.max(TEXT_INPUT_CONTENT_HEIGHT, contentHeight),
+          textAlignVertical: "top",
         }}
       />
       <Text

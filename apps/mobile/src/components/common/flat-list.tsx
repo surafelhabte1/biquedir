@@ -35,6 +35,10 @@ export type FlatListProps<T> = {
   keyExtractor?: (item: T, index: number) => string;
   numColumns?: number;
   columnWrapperStyle?: ViewStyle;
+  ItemSeparatorComponent?: React.ComponentType<any> | null;
+  ListEmptyComponent?: React.ReactElement | null;
+  ListFooterComponent?: React.ReactElement | null;
+  refreshControl?: React.ReactElement;
   ListFooter?: ReactElement;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   keyboardDismissMode?: "none" | "on-drag" | "interactive";
@@ -64,6 +68,10 @@ const FlatList = <T,>({
   keyExtractor,
   numColumns,
   columnWrapperStyle,
+  ItemSeparatorComponent,
+  ListEmptyComponent,
+  ListFooterComponent,
+  refreshControl,
   ListFooter,
   keyboardShouldPersistTaps = "never",
   keyboardDismissMode = "none",
@@ -222,6 +230,7 @@ const FlatList = <T,>({
               keyExtractor ?? ((item: any, index) => item.id || `${index}`)
             }
             columnWrapperStyle={columnWrapperStyle}
+            ItemSeparatorComponent={ItemSeparatorComponent}
             ListHeaderComponent={
               header ? (
                 <View style={{ marginBottom: 12 }}>
@@ -243,13 +252,15 @@ const FlatList = <T,>({
               contentContainerStyle,
             ]}
             ListEmptyComponent={
-              <View
-                style={{
-                  paddingVertical: 20,
-                }}
-              >
-                <EmptyState message={emptyDataTitle} />
-              </View>
+              ListEmptyComponent ?? (
+                <View
+                  style={{
+                    paddingVertical: 20,
+                  }}
+                >
+                  <EmptyState message={emptyDataTitle} />
+                </View>
+              )
             }
             showsVerticalScrollIndicator={false}
             initialNumToRender={8}
@@ -258,17 +269,19 @@ const FlatList = <T,>({
             removeClippedSubviews
             extraData={isFetching}
             refreshControl={
-              shouldFetch ? (
+              refreshControl ??
+              (shouldFetch ? (
                 <RefreshControl
                   refreshing={refreshing}
                   onRefresh={handleRefresh}
                   tintColor={colors.primary}
                   colors={[colors.primary]}
                 />
-              ) : undefined
+              ) : undefined)
             }
             ListFooterComponent={
-              isLoadingMore ? (
+              ListFooterComponent ??
+              (isLoadingMore ? (
                 <View style={{ paddingVertical: 16 }}>
                   <ActivityIndicator size="small" color={colors.primary} />
                 </View>
@@ -284,11 +297,11 @@ const FlatList = <T,>({
                     paddingVertical: 10,
                   }}
                 >
-                  <Text style={{ color: colors.onPrimary }}>{translateKey(
-                    en.common.loadMore,
-                  )}</Text>
+                  <Text style={{ color: colors.onPrimary }}>
+                    {translateKey(en.common.loadMore)}
+                  </Text>
                 </TouchableOpacity>
-              ) : undefined
+              ) : undefined)
             }
           />
           {ListFooter}
