@@ -12,6 +12,7 @@ import { addisCalendarDate, addisDayStart, addisInstantDayStart } from "../../bo
 import {
   edirOperation,
   ownedWorkspace,
+  requireEdirChairperson,
   audit,
 } from "../workspace/edir-operation.js";
 import {
@@ -131,6 +132,7 @@ function dto(
 export class EdirMembershipService {
   importHouseholds(headers: Headers, tenant: string, workspace: string, body: unknown) {
     return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_CREATE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
       const parsed = EdirValidation.MembershipImport.safeParse(body);
       if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the household workbook and try again.");
       await assertEdirFeature(tx, tenantId, workspace, "selfServiceImport");
@@ -381,7 +383,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         await ownedWorkspace(tx, tenantId, workspace);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
@@ -417,7 +420,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_READ",
       workspace,
-      async (tx, actor, tenantId) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         await ownedWorkspace(tx, tenantId, workspace);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
@@ -447,12 +451,46 @@ export class EdirMembershipService {
     membership: string,
     file: UploadedFilePart | undefined,
   ) {
+    return this.uploadAvatarForMembership(
+      headers,
+      tenant,
+      workspace,
+      membership,
+      file,
+      false,
+    );
+  }
+  uploadHouseholdHeadAvatar(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    file: UploadedFilePart | undefined,
+  ) {
+    return this.uploadAvatarForMembership(
+      headers,
+      tenant,
+      workspace,
+      membership,
+      file,
+      true,
+    );
+  }
+  private uploadAvatarForMembership(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    membership: string,
+    file: UploadedFilePart | undefined,
+    householdHead: boolean,
+  ) {
     return edirOperation(
       headers,
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         await ownedWorkspace(tx, tenantId, workspace);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
@@ -463,11 +501,14 @@ export class EdirMembershipService {
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
           },
-          select: { userId: true },
+          select: { userId: true, currentHeadUserId: true },
         });
         if (!row) throw new NotFoundException();
-        await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${row.userId}::uuid FOR UPDATE`;
-        return saveMemberAvatar(tx, tenantId, actor, row.userId, file);
+        const userId = householdHead
+          ? (row.currentHeadUserId ?? row.userId)
+          : row.userId;
+        await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${userId}::uuid FOR UPDATE`;
+        return saveMemberAvatar(tx, tenantId, actor, userId, file);
       },
     );
   }
@@ -483,7 +524,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.MembershipUpdate.safeParse(body);
         if (!parsed.success) {
           throw new BadRequestException(
@@ -678,7 +720,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_FAMILY_MANAGE",
       workspace,
-      async (tx, actor, tenantId) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyStatus.safeParse(body);
         if (!parsed.success || !SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
@@ -686,18 +729,54 @@ export class EdirMembershipService {
         await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_membership_id=${membership}::uuid FOR UPDATE`;
         const current = await tx.edirMembership.findFirst({
           where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership },
-          select: { edirMembershipId: true, headLifeStatus: true },
+          select: {
+            edirMembershipId: true,
+            userId: true,
+            currentHeadUserId: true,
+            headLifeStatus: true,
+          },
         });
         if (!current) throw new NotFoundException();
-        if (current.headLifeStatus === "DECEASED" && parsed.data.status === "ALIVE")
-          throw new ConflictException("A deceased household head cannot be marked alive again.");
         if (current.headLifeStatus === parsed.data.status)
           throw new ConflictException(`Head of the household is already ${parsed.data.status.toLowerCase()}.`);
+        const currentHeadUserId = current.currentHeadUserId ?? current.userId;
         const updated = await tx.edirMembership.update({
           where: { edirMembershipId: membership },
           data: { headLifeStatus: parsed.data.status },
           select: { edirMembershipId: true, headLifeStatus: true },
         });
+        if (currentHeadUserId !== current.userId) {
+          const relationships = await tx.edirRelationship.findMany({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              edirMembershipId: membership,
+              relatedUserId: currentHeadUserId,
+              status: { in: ["ACTIVE", "SUSPENDED"] },
+              effectiveTo: null,
+            },
+            select: { edirRelationshipId: true, lifeStatus: true },
+          });
+          for (const relationship of relationships) {
+            if (relationship.lifeStatus === parsed.data.status) continue;
+            await tx.edirRelationship.update({
+              where: { edirRelationshipId: relationship.edirRelationshipId },
+              data: { lifeStatus: parsed.data.status },
+            });
+            await audit(
+              tx,
+              tenantId,
+              actor,
+              "EDIR_FAMILY_RELATIONSHIP",
+              relationship.edirRelationshipId,
+              "EDIR_FAMILY_LIFE_STATUS_SYNCED_FROM_HEAD",
+              {
+                before: { "Life status": relationship.lifeStatus },
+                after: { "Life status": parsed.data.status },
+              },
+            );
+          }
+        }
         await audit(
           tx,
           tenantId,
@@ -726,7 +805,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
         await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
@@ -818,7 +898,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
         await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
@@ -908,7 +989,8 @@ export class EdirMembershipService {
       tenant,
       "EDIR_MEMBERSHIP_UPDATE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
         await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;

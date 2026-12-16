@@ -188,6 +188,7 @@ export interface AvailableActions {
   configure: boolean;
   readMembers: boolean;
   register: boolean;
+  importHouseholds: boolean;
   updateMembers: boolean;
   findPerson: boolean;
   createPerson: boolean;

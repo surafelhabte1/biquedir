@@ -11,6 +11,7 @@ import type { EdirContracts } from "@biquedir/contracts";
 import {
   edirOperation,
   ownedWorkspace,
+  requireEdirChairperson,
   audit,
 } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
@@ -19,6 +20,7 @@ import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
 import { ensureTenantAccess, findPersonByPhone, resolvePhoneOwner, samePersonName } from "../../platform/accounts/person-by-phone.js";
 import { ensureEdirMemberWorkspaceAccess, setOfficerRole } from "../../platform/roles/officer-roles.js";
 import { memberAvatarUris } from "../../platform/files/member-avatar.js";
+import { addisCalendarDate } from "../../bootstrap/time.js";
 
 const fields = {
   edirRelationshipId: true,
@@ -166,10 +168,9 @@ export async function endFormerHeadOffice(
 }
 
 function inputDate(value: string, now: Date) {
-  const result = new Date(`${value}T00:00:00.000Z`);
-  if (result > now)
+  if (value > addisCalendarDate(now))
     throw new BadRequestException("Future effective dates are not supported.");
-  return result;
+  return new Date(`${value}T00:00:00.000Z`);
 }
 /**
  * The person record for a family member. With a phone, the number is looked up
@@ -348,13 +349,11 @@ export class EdirFamilyService {
           orderBy: [{ recordedAt: "desc" }, { successionId: "desc" }],
           select: { successionId: true, previousHeadUserId: true, successorUserId: true, previousHeadName: true, successorName: true, previousPhone: true, successorPhone: true, effectiveAt: true, recordedAt: true },
         });
-        const supersededHeadIds = successionHistory.map((entry) => entry.successorUserId);
         const rows = await tx.edirRelationship.findMany({
           where: {
             tenantId,
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
-            ...(supersededHeadIds.length ? { relatedUserId: { notIn: supersededHeadIds } } : {}),
             ...(parsed.data.after
               ? { edirRelationshipId: { gt: parsed.data.after } }
               : {}),
@@ -369,7 +368,6 @@ export class EdirFamilyService {
             edirWorkspaceId: workspace,
             edirMembershipId: membership,
             status: { in: ["ACTIVE", "SUSPENDED"] },
-            ...(supersededHeadIds.length ? { relatedUserId: { notIn: supersededHeadIds } } : {}),
           },
           distinct: ["relatedUserId"],
           select: { relatedUserId: true },
@@ -384,7 +382,7 @@ export class EdirFamilyService {
         const avatarUris = await memberAvatarUris(
           tx,
           tenantId,
-          pageRows.map((row) => row.relatedUserId),
+          [...pageRows.map((row) => row.relatedUserId), currentHead.userId],
         );
         const relationships = pageRows.map((row) =>
           dto(row, avatarUris.get(row.relatedUserId) ?? null),
@@ -394,7 +392,7 @@ export class EdirFamilyService {
           headLifeStatus: owner.headLifeStatus as "ALIVE" | "DECEASED",
           currentHead: {
             userId: currentHead.userId,
-            person: { givenName: currentHead.givenName, fatherName: currentHead.fatherName, grandfatherName: currentHead.grandfatherName, phone: currentHead.phone, alternatePhone: currentHead.alternatePhone },
+            person: { givenName: currentHead.givenName, fatherName: currentHead.fatherName, grandfatherName: currentHead.grandfatherName, phone: currentHead.phone, alternatePhone: currentHead.alternatePhone, avatarUri: avatarUris.get(currentHead.userId) ?? null },
             phone: currentHead.phone,
           },
           successionHistory: successionHistory.map((entry) => ({ ...entry, effectiveAt: entry.effectiveAt.toISOString(), recordedAt: entry.recordedAt.toISOString() })),
@@ -416,7 +414,8 @@ export class EdirFamilyService {
     membership: string,
     body: unknown,
   ) {
-    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
       const parsed = EdirValidation.FamilyHeadSuccession.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(membership).success) throw new BadRequestException();
       const { ws, row: household } = await member(tx, tenantId, workspace, membership, true);
@@ -478,26 +477,23 @@ export class EdirFamilyService {
         },
         select: { successionId: true, recordedAt: true },
       });
-      await tx.edirRelationshipHistory.create({
-        data: {
-          tenantId,
-          edirWorkspaceId: workspace,
-          edirRelationshipId: parsed.data.relationshipId,
-          status: relationship.status,
-          effectiveFrom: relationship.effectiveFrom,
-          effectiveTo: relationship.effectiveTo,
-          actorUserId: actor,
-        },
-      });
-      await tx.edirRelationship.update({
-        where: { edirRelationshipId: parsed.data.relationshipId },
-        data: {
-          status: "ENDED",
-          effectiveTo: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
-          // Confirmed as the same person: the family record points at their existing record.
-          ...(signIn?.linked ? { relatedUserId: headUserId } : {}),
-        },
-      });
+      if (signIn?.linked) {
+        await tx.edirRelationshipHistory.create({
+          data: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirRelationshipId: parsed.data.relationshipId,
+            status: relationship.status,
+            effectiveFrom: relationship.effectiveFrom,
+            effectiveTo: relationship.effectiveTo,
+            actorUserId: actor,
+          },
+        });
+        await tx.edirRelationship.update({
+          where: { edirRelationshipId: parsed.data.relationshipId },
+          data: { relatedUserId: headUserId },
+        });
+      }
       // An office belongs to the person who held it: the former head's office ends here,
       // and the successor heads the household as a member (they can be appointed later).
       const formerOffice = household.memberRole && household.memberRole !== "MEMBER" ? household.memberRole : null;
@@ -528,7 +524,8 @@ export class EdirFamilyService {
     membership: string,
     body: unknown,
   ) {
-    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId) => {
+    return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
       const parsed = EdirValidation.FamilySuccessorPhone.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(membership).success) throw new BadRequestException();
       const { row: household } = await member(tx, tenantId, workspace, membership, true);
@@ -630,6 +627,7 @@ export class EdirFamilyService {
       "EDIR_FAMILY_MANAGE",
       workspace,
       async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyCreate.safeParse(body);
         if (!parsed.success) throw new BadRequestException();
         const { ws, row: owner } = await member(
@@ -721,6 +719,7 @@ export class EdirFamilyService {
       "EDIR_FAMILY_MANAGE",
       workspace,
       async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyUpdate.safeParse(body);
         if (
           !parsed.success ||
@@ -808,6 +807,42 @@ export class EdirFamilyService {
         const nameChanged =
           currentName.trim().replace(/\s+/g, " ").toLocaleLowerCase() !==
           normalizedName.toLocaleLowerCase();
+        let relatedUserId = row.relatedUserId;
+        if (parsed.data.phone || parsed.data.noPhone) {
+          await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${row.relatedUserId}::uuid FOR UPDATE`;
+        }
+        if (parsed.data.phone) {
+          const decision = await resolvePhoneOwner(
+            tx,
+            tenantId,
+            parsed.data.phone,
+            row.relatedUserId,
+            parsed.data.confirmedPersonId,
+          );
+          if (decision.action === "LINK") {
+            relatedUserId = decision.owner.userId;
+            await ensureTenantAccess(tx, tenantId, relatedUserId, actor);
+          } else if (
+            decision.action === "FREE" ||
+            row.relatedUserRef.phone !== parsed.data.phone
+          ) {
+            await changeSignInPhone(
+              tx,
+              tenantId,
+              row.relatedUserId,
+              parsed.data.phone,
+            );
+            await tx.platformUserAccount.update({
+              where: { userId: row.relatedUserId },
+              data: { phone: parsed.data.phone },
+            });
+          }
+        } else if (parsed.data.noPhone) {
+          await tx.platformUserAccount.update({
+            where: { userId: row.relatedUserId },
+            data: { phone: null },
+          });
+        }
         if (nameChanged) {
           await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`EDIR_FAMILY_PERSON:${tenantId}:${normalizedName.toLocaleLowerCase()}`}, 0))::text`;
           const duplicate = await tx.$queryRaw<{ userId: string }[]>`
@@ -817,7 +852,7 @@ export class EdirFamilyService {
               ON ta.user_id = ua.user_id
              AND ta.tenant_id = ${tenantId}::uuid
              AND ta.access_status = 'ACTIVE'
-            WHERE ua.user_id <> ${row.relatedUserId}::uuid
+            WHERE ua.user_id <> ${relatedUserId}::uuid
               AND lower(regexp_replace(btrim(concat_ws(' ', ua.given_name, ua.father_name, ua.grandfather_name)), '[[:space:]]+', ' ', 'g')) = lower(${normalizedName})
             LIMIT 1
           `;
@@ -831,7 +866,7 @@ export class EdirFamilyService {
           where: {
             tenantId,
             edirMembershipId: membership,
-            relatedUserId: row.relatedUserId,
+            relatedUserId,
             relationshipType: parsed.data.relationshipType,
             edirRelationshipId: { not: relationship },
             OR: [
@@ -859,17 +894,21 @@ export class EdirFamilyService {
               name: currentName,
               relationshipType: row.relationshipType,
               effectiveFrom: date(row.effectiveFrom),
+              phone: row.relatedUserRef.phone,
             },
             after: {
               name: nextName,
               relationshipType: parsed.data.relationshipType,
               effectiveFrom: parsed.data.effectiveFrom,
+              phone: parsed.data.noPhone
+                ? null
+                : parsed.data.phone ?? row.relatedUserRef.phone,
             },
           },
         );
         if (nameChanged) {
           await tx.platformUserAccount.update({
-            where: { userId: row.relatedUserId },
+            where: { userId: relatedUserId },
             data: {
               givenName,
               fatherName: fatherName || null,
@@ -880,11 +919,48 @@ export class EdirFamilyService {
         const updated = await tx.edirRelationship.update({
           where: { edirRelationshipId: relationship },
           data: {
+            relatedUserId,
             relationshipType: parsed.data.relationshipType,
             effectiveFrom,
           },
           select: fields,
         });
+        if (
+          relatedUserId !== row.relatedUserId &&
+          row.relatedUserId === (owner.currentHeadUserId ?? owner.userId)
+        ) {
+          await tx.edirMembership.update({
+            where: { edirMembershipId: membership },
+            data: { currentHeadUserId: relatedUserId },
+          });
+          const succession = await tx.edirHouseholdHeadSuccession.findFirst({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              edirMembershipId: membership,
+              successorUserId: row.relatedUserId,
+            },
+            orderBy: [{ recordedAt: "desc" }, { successionId: "desc" }],
+            select: { successionId: true },
+          });
+          if (succession) {
+            const successorName = [
+              updated.relatedUserRef.givenName,
+              updated.relatedUserRef.fatherName,
+              updated.relatedUserRef.grandfatherName,
+            ]
+              .filter(Boolean)
+              .join(" ");
+            await tx.edirHouseholdHeadSuccession.update({
+              where: { successionId: succession.successionId },
+              data: {
+                successorUserId: relatedUserId,
+                successorName,
+                successorPhone: updated.relatedUserRef.phone,
+              },
+            });
+          }
+        }
         return dto(updated);
       },
     );
@@ -937,6 +1013,7 @@ export class EdirFamilyService {
     body: unknown,
   ) {
     return edirOperation(headers, tenant, "EDIR_FAMILY_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
       const parsed = EdirValidation.FamilyRelationshipRequestDecision.safeParse(body);
       if (!parsed.success || !SharedValidation.UuidSchema.safeParse(requestId).success) throw new BadRequestException();
       const { ws, row: owner } = await member(tx, tenantId, workspace, membership, true);
@@ -1026,18 +1103,23 @@ export class EdirFamilyService {
       tenant,
       "EDIR_FAMILY_MANAGE",
       workspace,
-      async (tx, actor, tenantId) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyStatus.safeParse(body);
         if (!parsed.success || !SharedValidation.UuidSchema.safeParse(relationship).success)
           throw new BadRequestException();
-        await member(tx, tenantId, workspace, membership, true);
+        const { row: owner } = await member(
+          tx,
+          tenantId,
+          workspace,
+          membership,
+          true,
+        );
         const row = await tx.edirRelationship.findFirst({
           where: { tenantId, edirWorkspaceId: workspace, edirMembershipId: membership, edirRelationshipId: relationship },
           select: fields,
         });
         if (!row) throw new NotFoundException();
-        if (row.lifeStatus === "DECEASED" && parsed.data.status === "ALIVE")
-          throw new ConflictException("A deceased family member cannot be marked alive again.");
         if (row.status === "ENDED" || row.effectiveTo)
           throw new ConflictException("An ended relationship cannot change status. Extend it to create a new period.");
         if (row.lifeStatus === parsed.data.status)
@@ -1047,6 +1129,27 @@ export class EdirFamilyService {
           data: { lifeStatus: parsed.data.status },
           select: fields,
         });
+        if (
+          updated.relatedUserId === (owner.currentHeadUserId ?? owner.userId) &&
+          owner.headLifeStatus !== updated.lifeStatus
+        ) {
+          await tx.edirMembership.update({
+            where: { edirMembershipId: membership },
+            data: { headLifeStatus: updated.lifeStatus },
+          });
+          await audit(
+            tx,
+            tenantId,
+            actor,
+            "EDIR_MEMBERSHIP",
+            membership,
+            "EDIR_HOUSEHOLD_HEAD_LIFE_STATUS_SYNCED_FROM_FAMILY",
+            {
+              before: { "Head of the household life status": owner.headLifeStatus },
+              after: { "Head of the household life status": updated.lifeStatus },
+            },
+          );
+        }
         await audit(tx, tenantId, actor, "EDIR_FAMILY_RELATIONSHIP", relationship, "EDIR_FAMILY_LIFE_STATUS_UPDATED", {
           before: { "Life status": row.lifeStatus },
           after: { "Life status": updated.lifeStatus },
@@ -1068,7 +1171,8 @@ export class EdirFamilyService {
       tenant,
       "EDIR_FAMILY_MANAGE",
       workspace,
-      async (tx, actor, tenantId, now) => {
+      async (tx, actor, tenantId, now, context) => {
+        await requireEdirChairperson(tx, context, workspace, now);
         const parsed = EdirValidation.FamilyEnd.safeParse(body);
         if (
           !parsed.success ||

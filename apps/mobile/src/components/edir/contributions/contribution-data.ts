@@ -52,10 +52,12 @@ export function useInvalidateContributions(scope: ContributionScope) {
 // Resolves the selected Edir workspace + permissions for the nested
 // contribution routes (the tab itself gets these from EdirWorkspaceRoute).
 export function useEdirWorkspaceContext() {
-  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const tenant = useTenantStore((state) => state.tenant);
+  const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
   const query = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });

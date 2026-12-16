@@ -44,6 +44,8 @@ export type FieldConfig<T extends FieldValues> = {
   // validation still needs to live in the zod schema.
   dependsOn?: FieldPath<T>;
   showIf?: (dependentValue: any) => boolean;
+  disabledDependsOn?: FieldPath<T>;
+  disabledIf?: (dependentValue: any) => boolean;
 };
 export type FormWrapperProps<T extends FieldValues> = {
   defaultValues: T;
@@ -298,6 +300,11 @@ export const FormWrapper = forwardRef(function FormWrapper<
           }`}
         >
           {visibleFields.map((item: FieldConfig<T>, index: number) => {
+            const disabledValue = item.disabledDependsOn
+              ? watch(item.disabledDependsOn)
+              : undefined;
+            const dynamicallyDisabled =
+              item.disabledIf?.(disabledValue) ?? false;
             return (
               <View
                 key={index}
@@ -317,6 +324,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
                     return (
                       <Field
                         {...item.props}
+                        {...(dynamicallyDisabled ? { disabled: true } : {})}
                         value={field.value}
                         onChangeText={field.onChange}
                         error={!!fieldState.error}
