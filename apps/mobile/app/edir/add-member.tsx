@@ -9,9 +9,8 @@ import {
   TextInput,
   PhoneNumberInput,
 } from "@/src/components/ui/text-inputs";
-import { Text } from "@/src/components/ui/text";
 import { StaticSelect } from "@/src/components/common/static-select";
-import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
+import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { loadEdirData } from "@/src/components/edir/data";
@@ -49,18 +48,12 @@ import { getErrorMessage } from "@/src/utils/error-message";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import i18n from "@/i18n";
+import {
+  personFields,
+  type PersonFormValues,
+} from "@/src/components/edir/person-fields";
 
 type Step = "search" | "create" | "register";
-type PersonFormValues = {
-  givenName: string;
-  fatherName: string;
-  grandfatherName: string;
-  phone: string;
-  alternatePhone: string;
-  email: string;
-  identityType: string;
-  identityValue: string;
-};
 type RegistrationValues = {
   phone: string;
   joinDate: string;
@@ -110,81 +103,6 @@ const personSchema = z.object({
     });
   }
 });
-
-const personFields: FieldConfig<PersonFormValues>[] = [
-  {
-    name: "givenName",
-    element: TextInput,
-    props: {
-      label: translateKey(en.edir.givenName),
-      mode: textInputMode.OUTLINE,
-      maxLength: 200,
-    },
-  },
-  {
-    name: "fatherName",
-    element: TextInput,
-    props: {
-      label: translateKey(en.edir.fatherName),
-      mode: textInputMode.OUTLINE,
-      maxLength: 200,
-    },
-  },
-  {
-    name: "grandfatherName",
-    element: TextInput,
-    props: {
-      label: translateKey(en.edir.grandfatherName),
-      mode: textInputMode.OUTLINE,
-      maxLength: 200,
-    },
-  },
-  {
-    name: "phone",
-    element: PhoneNumberInput,
-    props: {
-      label: translateKey(en.equb.members.phoneNumber),
-      mode: textInputMode.OUTLINE,
-      maxLength: 9,
-      keyboardType: "phone-pad",
-    },
-  },
-  {
-    name: "alternatePhone",
-    element: PhoneNumberInput,
-    props: {
-      label: translateKey(en.equb.members.additionalPhoneNumberOptional),
-      mode: textInputMode.OUTLINE,
-      maxLength: 9,
-      keyboardType: "phone-pad",
-    },
-  },
-  {
-    name: "email",
-    element: TextInput,
-    props: {
-      label: translateKey(en.edir.emailOptional),
-      mode: textInputMode.OUTLINE,
-      maxLength: 254,
-      keyboardType: "email-address",
-    },
-  },
-  {
-    name: "identityType",
-    element: StaticSelect,
-    props: {
-      label: translateKey(en.equb.members.identifierTypeOptional),
-      placeholder: translateKey(en.equb.members.none),
-      options: [
-        { value: "", label: translateKey(en.equb.members.none) },
-        ...EdirValidation.MemberIdentifierTypeSchema.options.map((value) => ({
-          value,
-          label: value,
-        })),
-      ],
-    },
-  },
-];
 
 const personDefaults: PersonFormValues = {
   givenName: "",
@@ -551,19 +469,10 @@ export default function AddMember() {
   const [registrationPhone, setRegistrationPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [identityUploading, setIdentityUploading] = useState(false);
-  const personFormFields: FieldConfig<PersonFormValues>[] = [
-    ...personFields,
-    {
-      name: "identityValue",
-      element: EvidenceUploadField,
-      props: {
-        tenantId: tenantId ?? "",
-        label: translateKey(en.equb.members.idPhotoOptional),
-        hint: translateKey(en.equb.members.uploadAnIdPhotoOrDocument),
-        onUploadingChange: setIdentityUploading,
-      },
-    },
-  ];
+  const personFormFields = personFields<PersonFormValues>(
+    tenantId ?? "",
+    setIdentityUploading,
+  );
 
   const joinDateSchema = useMemo(() => {
     const minimumDate =

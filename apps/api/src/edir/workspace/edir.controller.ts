@@ -419,6 +419,28 @@ export class EdirController {
       file,
     );
   }
+  @Post(":workspaceId/memberships/:membershipId/household-head/avatar")
+  @Header("Cache-Control", "no-store")
+  @UseInterceptors(
+    FileInterceptor("file", {
+      limits: { fileSize: MAX_MEMBER_AVATAR_BYTES },
+    }),
+  )
+  uploadHouseholdHeadAvatar(
+    @Req() req: Request,
+    @Param("tenantId") tenant: string,
+    @Param("workspaceId") workspace: string,
+    @Param("membershipId") membership: string,
+    @UploadedFile() file: UploadedFilePart | undefined,
+  ) {
+    return this.members.uploadHouseholdHeadAvatar(
+      fromNodeHeaders(req.headers),
+      tenant,
+      workspace,
+      membership,
+      file,
+    );
+  }
   @Post(":workspaceId/memberships")
   @Header("Cache-Control", "no-store")
   register(

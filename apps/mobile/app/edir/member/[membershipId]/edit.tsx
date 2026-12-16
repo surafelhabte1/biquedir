@@ -3,20 +3,20 @@ import {
   type FieldConfig,
 } from "@/src/components/forms/form-wrapper";
 import { Index as Header } from "@/src/components/common/header";
+import { personFields, type PersonFormValues } from "@/src/components/edir/person-fields";
 import {
   loadEdirData,
   loadMembershipForUpdate,
 } from "@/src/components/edir/data";
-import {
-  textInputMode,
-  TextInput,
-  PhoneNumberInput,
-} from "@/src/components/ui/text-inputs";
 import { StaticSelect } from "@/src/components/common/static-select";
-import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
 import { Text } from "@/src/components/ui/text";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
+import {
+  useConfirmationModalStore,
+  useModalStore,
+} from "@/src/store/modal.store";
+import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
 import Toast from "@/src/utils/toast";
 import { getErrorMessage } from "@/src/utils/error-message";
 import type { Membership } from "../../../../../../packages/contracts/src/edir";
@@ -31,109 +31,79 @@ import { z } from "zod";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
-type EditValues = {
-  name: string;
-  phone: string;
-  alternatePhone: string;
+type EditValues = PersonFormValues & {
   role: Membership["role"];
   status: "ACTIVE" | "INACTIVE";
-  identityType: string;
-  identityValue: string;
 };
 
-const editSchema = z.object({
-  name: z.string().trim().min(2, translateKey(en.edir.givenNameIsRequired)).max(200),
-  phone: z.string().trim().regex(/^[79]\d{8}$/, translateKey(en.equb.members.enterAValidEthiopianPhoneNumber)),
-  alternatePhone: z.union([
-    z.literal(""),
-    z.string().trim().regex(/^[79]\d{8}$/, translateKey(en.equb.members.enterAValidEthiopianPhoneNumber)),
-  ]),
-  role: z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR", "MEMBER"]),
-  status: z.enum(["ACTIVE", "INACTIVE"]),
-  identityType: z.string(),
-  identityValue: z.string().trim().max(200),
-}).superRefine((values, context) => {
-  if (Boolean(values.identityType) !== Boolean(values.identityValue)) {
-    context.addIssue({
-      code: "custom",
-      path: ["identityValue"],
-      message: translateKey(en.equb.members.giveBothTheIdentifierTypeAndItsValueOrNeither),
-    });
-  }
-});
-
-const fields: FieldConfig<EditValues>[] = [
-  {
-    name: "name",
-    element: TextInput,
-    props: { label: translateKey(en.equb.members.fullName), mode: textInputMode.OUTLINE, maxLength: 200 },
-  },
-  {
-    name: "phone",
-    element: PhoneNumberInput,
-    props: { label: translateKey(en.equb.members.phoneNumber), mode: textInputMode.OUTLINE, maxLength: 9, keyboardType: "phone-pad" },
-  },
-  {
-    name: "alternatePhone",
-    element: PhoneNumberInput,
-    props: { label: translateKey(en.equb.members.additionalPhoneNumberOptional), mode: textInputMode.OUTLINE, maxLength: 9, keyboardType: "phone-pad" },
-  },
-  {
-    name: "role",
-    element: StaticSelect,
-    props: {
-      label: translateKey(en.equb.members.roleTenantRoleForThisMember),
-      placeholder: translateKey(en.edir.eventsupport.selectARole),
-      options: [
-        { value: "MEMBER", label: "Member" },
-        { value: "COLLECTOR", label: "Collector" },
-        { value: "SECRETARY", label: "Secretary" },
-        { value: "CHAIRPERSON", label: "Chairperson" },
-      ],
-    },
-  },
-  {
-    name: "status",
-    element: StaticSelect,
-    props: {
-      label: translateKey(en.edir.member.status, "edir.member.status"),
-      placeholder: "Select a status",
-      options: [
-        { value: "ACTIVE", label: translateKey(en.common.active, "common.active") },
-        { value: "INACTIVE", label: translateKey(en.edir.inactive) },
-      ],
-    },
-  },
-  {
-    name: "identityType",
-    element: StaticSelect,
-    props: {
-      label: translateKey(en.equb.members.identifierTypeOptional),
-      placeholder: translateKey(en.equb.members.none),
-      options: [
-        { value: "", label: translateKey(en.equb.members.none) },
-        ...EdirValidation.MemberIdentifierTypeSchema.options.map((value) => ({
-          value,
-          label: value,
-        })),
-      ],
-    },
-  },
-];
+const editSchema = z
+  .object({
+    givenName: z
+      .string()
+      .trim()
+      .min(1, translateKey(en.edir.givenNameIsRequired))
+      .max(200),
+    fatherName: z.string().trim().max(200),
+    grandfatherName: z.string().trim().max(200),
+    phone: z
+      .string()
+      .trim()
+      .regex(
+        /^[79]\d{8}$/,
+        translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
+      ),
+    alternatePhone: z.union([
+      z.literal(""),
+      z
+        .string()
+        .trim()
+        .regex(
+          /^[79]\d{8}$/,
+          translateKey(en.equb.members.enterAValidEthiopianPhoneNumber),
+        ),
+    ]),
+    email: z
+      .string()
+      .trim()
+      .max(254)
+      .refine(
+        (value) => !value || z.email().safeParse(value).success,
+        translateKey(en.common.invalidEmailAddress),
+      ),
+    identityType: z.string(),
+    identityValue: z.string().trim().max(200),
+    role: z.enum(["CHAIRPERSON", "SECRETARY", "COLLECTOR", "MEMBER"]),
+    status: z.enum(["ACTIVE", "INACTIVE"]),
+  })
+  .superRefine((values, context) => {
+    if (values.identityValue && !values.identityType) {
+      context.addIssue({
+        code: "custom",
+        path: ["identityType"],
+        message: translateKey(
+          en.equb.members.giveBothTheIdentifierTypeAndItsValueOrNeither,
+        ),
+      });
+    }
+  });
 
 function formValues(membership: Membership): EditValues {
+  const person = membership.person;
   return {
-    name: [
-      membership.person.givenName,
-      membership.person.fatherName,
-      membership.person.grandfatherName,
-    ].filter(Boolean).join(" "),
-    phone: localPhoneNumber(membership.person.phone),
-    alternatePhone: localPhoneNumber(membership.person.alternatePhone),
+    givenName: person.givenName,
+    fatherName: person.fatherName ?? "",
+    grandfatherName: person.grandfatherName ?? "",
+    phone: localPhoneNumber(
+      membership.householdPhones?.successorPhone ?? person.phone,
+    ),
+    alternatePhone: localPhoneNumber(
+      membership.householdPhones?.originalPhone ?? person.alternatePhone,
+    ),
+    email: person.email ?? "",
     role: membership.role,
     status: membership.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
-    identityType: membership.person.identityType ?? "",
-    identityValue: membership.person.identityValue ?? "",
+    identityType: person.identityType ?? "",
+    identityValue: person.identityValue ?? "",
   };
 }
 
@@ -145,8 +115,7 @@ function localPhoneNumber(value: string | null | undefined) {
 }
 
 function e164Phone(value: string) {
-  const digits = value.replace(/\D/g, "").replace(/^0/, "").replace(/^251/, "");
-  return `+251${digits}`;
+  return `+251${localPhoneNumber(value)}`;
 }
 
 export default function EditMember() {
@@ -155,8 +124,14 @@ export default function EditMember() {
   const tenant = useTenantStore((state) => state.tenant);
   const tenantId = tenant?.id;
   const selectedWorkspaceId = tenant?.workspaceId;
+  const isChairperson = tenant?.role?.toUpperCase() === "CHAIRPERSON";
   const { membershipId } = useLocalSearchParams<{ membershipId: string }>();
   const [saving, setSaving] = useState(false);
+  const [identityUploading, setIdentityUploading] = useState(false);
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
+  const openModal = useModalStore((state) => state.openModal);
   const { data: workspaceData, isLoading: isWorkspaceLoading } = useQuery({
     queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
     queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
@@ -165,10 +140,9 @@ export default function EditMember() {
   });
   const workspaceId = workspaceData?.workspace?.workspaceId;
   const canUpdate = Boolean(
-    workspaceData &&
-    workspaceData.actions &&
-    workspaceData.actions.updateMembers &&
-    workspaceData.workspace?.status === "ACTIVE",
+    isChairperson &&
+      workspaceData?.actions?.updateMembers &&
+      workspaceData.workspace?.status === "ACTIVE",
   );
   const {
     data: membership,
@@ -181,56 +155,125 @@ export default function EditMember() {
     enabled: Boolean(tenantId && workspaceId && membershipId && canUpdate),
     retry: false,
   });
-  const [identityUploading, setIdentityUploading] = useState(false);
-  const formFields: FieldConfig<EditValues>[] = [
-    ...fields.map((field) =>
-      field.name === "role" || field.name === "status"
-        ? {
-            ...field,
-            props: {
-              ...field.props,
-              disabled: membership?.roleEditable === false,
-              hint:
-                membership?.roleEditable === false
-                  ? "Your own EDIR role and status are read-only."
-                  : undefined,
-            },
-          }
-        : field,
-    ),
-    {
-      name: "identityValue",
-      element: EvidenceUploadField,
-      props: {
-        tenantId: tenantId ?? "",
-        label: translateKey(en.equb.members.idPhotoOptional),
-        hint: translateKey(en.equb.members.uploadAnIdPhotoOrDocument),
-        showExistingValue: true,
-        onUploadingChange: setIdentityUploading,
-      },
-    },
-  ];
+
+  const confirmExistingPhoneOwner = async (phone: string) => {
+    if (!workspaceData?.actions?.findPerson) return {};
+    const resolution = await apiRequest<{
+      status: "IN_TENANT" | "ACCOUNT_ELSEWHERE" | "NEW";
+      user?: {
+        userId: string;
+        givenName: string | null;
+        fatherName: string | null;
+        grandfatherName: string | null;
+      };
+    }>(
+      `/api/platform/tenants/${encodeURIComponent(tenantId!)}/members/resolve/EDIR`,
+      { method: "POST", data: { phone, scopeId: workspaceId } },
+    );
+    if (resolution.status === "NEW") return {};
+    if (!resolution.user) {
+      throw new Error(
+        "The phone belongs to an existing account that could not be loaded.",
+      );
+    }
+    const ownerName =
+      [
+        resolution.user.givenName,
+        resolution.user.fatherName,
+        resolution.user.grandfatherName,
+      ]
+        .filter(Boolean)
+        .join(" ") || "another person";
+    return new Promise<
+      { confirmedPersonId: string } | { canceled: true }
+    >((resolve) => {
+      openConfirmationModal({
+        title: "Confirm successor identity",
+        content: `This phone number belongs to ${ownerName}. Is the successor the same person?`,
+        okButtonText: "Yes, same person",
+        cancelButtonText: translateKey(en.common.cancel, "common.cancel"),
+        onOk: () => resolve({ confirmedPersonId: resolution.user!.userId }),
+        onCancel: () => resolve({ canceled: true }),
+      });
+      openModal({
+        content: <ConfirmationModal />,
+        showLoadingSpin: false,
+        widthPercent: 90,
+      });
+    });
+  };
 
   const save = async (values: EditValues) => {
-    if (!tenantId || !workspaceId) return;
+    if (!tenantId || !workspaceId || !membership) return;
     setSaving(true);
     try {
-      const parsed = EdirValidation.MembershipUpdate.safeParse({
-        name: values.name.trim(),
-        phone: e164Phone(values.phone),
-        alternatePhone: values.alternatePhone.trim()
-          ? e164Phone(values.alternatePhone)
-          : null,
+      const input = {
+        name: [
+          values.givenName.trim(),
+          values.fatherName.trim(),
+          values.grandfatherName.trim(),
+        ]
+          .filter(Boolean)
+          .join(" "),
         role: values.role,
         status: values.status,
-        identityType: values.identityType || null,
+        email: values.email.trim() || null,
+        identityType:
+          values.identityType && values.identityValue.trim()
+            ? values.identityType
+            : null,
         identityValue: values.identityValue.trim() || null,
+      };
+      const standardPhoneInput = membership.householdPhones
+        ? {
+            phone: undefined,
+            alternatePhone: undefined,
+          }
+        : {
+            phone: e164Phone(values.phone),
+            alternatePhone: values.alternatePhone.trim()
+              ? e164Phone(values.alternatePhone)
+              : null,
+          };
+      const parsed = EdirValidation.MembershipUpdate.safeParse({
+        ...input,
+        ...standardPhoneInput,
       });
       if (!parsed.success) {
         throw new Error(
           parsed.error.issues[0]?.message ?? "Review the member details.",
         );
       }
+
+      if (
+        membership.householdPhones &&
+        values.phone.trim() &&
+        e164Phone(values.phone) !==
+          (membership.householdPhones.successorPhone ?? "")
+      ) {
+        const phone = e164Phone(values.phone);
+        const ownerConfirmation = await confirmExistingPhoneOwner(phone);
+        if ("canceled" in ownerConfirmation) return;
+        const successorPhone = EdirValidation.FamilySuccessorPhone.safeParse({
+          phone,
+          ...("confirmedPersonId" in ownerConfirmation
+            ? { confirmedPersonId: ownerConfirmation.confirmedPersonId }
+            : {}),
+        });
+        if (!successorPhone.success) {
+          throw new Error(
+            successorPhone.error.issues[0]?.message ??
+              "Enter a valid successor phone number.",
+          );
+        }
+        await apiRequest(
+          `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}/household-head/successor/phone`,
+          { method: "PATCH", data: successorPhone.data },
+        );
+      } else if (membership.householdPhones && !values.phone.trim()) {
+        throw new Error("Enter a successor phone number.");
+      }
+
       await apiRequest(
         `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/memberships/${encodeURIComponent(membershipId)}`,
         { method: "PATCH", data: parsed.data },
@@ -246,13 +289,22 @@ export default function EditMember() {
           queryKey: ["edir-membership", tenantId, workspaceId, membershipId],
         }),
       ]);
-      Toast.show({ type: "success", text1: translateKey(en.edir.memberDetailsUpdated) });
+      Toast.show({
+        type: "success",
+        text1: translateKey(en.edir.memberDetailsUpdated),
+      });
       router.back();
     } catch (saveError) {
       Toast.show({
         type: "error",
         text1: translateKey(en.edir.couldNotUpdateMember),
-        text2: getErrorMessage(saveError, translateKey(en.edir.governance.pleaseTryAgain, "edir.governance.pleaseTryAgain")),
+        text2: getErrorMessage(
+          saveError,
+          translateKey(
+            en.edir.governance.pleaseTryAgain,
+            "edir.governance.pleaseTryAgain",
+          ),
+        ),
       });
     } finally {
       setSaving(false);
@@ -314,6 +366,78 @@ export default function EditMember() {
       </View>
     );
   }
+
+  const formFields: FieldConfig<EditValues>[] = [
+    ...personFields<EditValues>(
+      tenantId,
+      setIdentityUploading,
+      true,
+      true,
+    ).map((field) => {
+      if (field.name === "phone" && membership.householdPhones) {
+        return {
+          ...field,
+          props: {
+            ...field.props,
+            label: "Successor phone number",
+          },
+        };
+      }
+      if (field.name === "alternatePhone" && membership.householdPhones) {
+        return {
+          ...field,
+          props: {
+            ...field.props,
+            label: "Original household phone number",
+            disabled: true,
+          },
+        };
+      }
+      return field;
+    }),
+    {
+      name: "role",
+      element: StaticSelect,
+      props: {
+        label: translateKey(en.equb.members.roleTenantRoleForThisMember),
+        placeholder: translateKey(en.edir.eventsupport.selectARole),
+        disabled: membership.roleEditable === false,
+        hint:
+          membership.roleEditable === false
+            ? "Your own EDIR role is read-only."
+            : undefined,
+        options: [
+          { value: "MEMBER", label: "Member" },
+          { value: "COLLECTOR", label: "Collector" },
+          { value: "SECRETARY", label: "Secretary" },
+          { value: "CHAIRPERSON", label: "Chairperson" },
+        ],
+      },
+    },
+    {
+      name: "status",
+      element: StaticSelect,
+      props: {
+        label: translateKey(en.edir.member.status, "edir.member.status"),
+        placeholder: "Select a status",
+        disabled: membership.roleEditable === false,
+        hint:
+          membership.roleEditable === false
+            ? "Your own EDIR account status is read-only."
+            : undefined,
+        options: [
+          {
+            value: "ACTIVE",
+            label: translateKey(en.common.active, "common.active"),
+          },
+          {
+            value: "INACTIVE",
+            label: translateKey(en.edir.inactive),
+          },
+        ],
+      },
+    },
+  ];
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>

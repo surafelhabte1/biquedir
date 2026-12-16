@@ -9,12 +9,18 @@ import { scale } from "react-native-size-matters";
 import { getErrorMessage } from "@/src/utils/error-message";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { Index as ConfirmationModal } from "@/src/components/common/confirmation-modal";
+import {
+  useConfirmationModalStore,
+  useModalStore,
+} from "@/src/store/modal.store";
 
 type EvidenceUploadFieldProps = {
   tenantId: string;
   label?: string;
   hint?: string;
   showExistingValue?: boolean;
+  confirmRemoval?: boolean;
   onUploadingChange?: (uploading: boolean) => void;
   value?: string;
   onChangeText?: (value: string) => void;
@@ -38,6 +44,7 @@ export function EvidenceUploadField({
   label = translateKey(en.common.evidence),
   hint = translateKey(en.evidence.screenshotOfTheTransfer),
   showExistingValue = false,
+  confirmRemoval = false,
   onUploadingChange,
   value,
   onChangeText,
@@ -45,6 +52,10 @@ export function EvidenceUploadField({
   errorMessage,
 }: EvidenceUploadFieldProps) {
   const { colors } = useTheme();
+  const openConfirmationModal = useConfirmationModalStore(
+    (state) => state.openConfirmationModal,
+  );
+  const openModal = useModalStore((state) => state.openModal);
   const [filename, setFilename] = useState<string>();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string>();
@@ -103,17 +114,37 @@ export function EvidenceUploadField({
           translateKey(en.evidence.weCouldNotUploadTheFile),
         ),
       );
-      onChangeText?.("");
     } finally {
       setUploading(false);
       onUploadingChange?.(false);
     }
   }
 
-  function removeDocument() {
+  function clearDocument() {
     setFilename(undefined);
     setUploadError(undefined);
     onChangeText?.("");
+  }
+
+  function removeDocument() {
+    if (!confirmRemoval) {
+      clearDocument();
+      return;
+    }
+
+    openConfirmationModal({
+      title: translateKey(en.evidence.confirmRemoveDocument),
+      content: translateKey(en.evidence.confirmRemoveDocumentDescription),
+      okButtonText: translateKey(en.common.remove),
+      cancelButtonText: translateKey(en.common.cancel),
+      onOk: clearDocument,
+      onCancel: () => {},
+    });
+    openModal({
+      content: <ConfirmationModal />,
+      showLoadingSpin: false,
+      widthPercent: 90,
+    });
   }
 
   return (

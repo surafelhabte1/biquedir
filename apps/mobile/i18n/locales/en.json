@@ -2430,6 +2430,8 @@
     "weCouldNotUploadTheFile": "We could not upload the file.",
     "documentAttached": "Document attached",
     "removeEvidence": "Remove evidence",
+    "confirmRemoveDocument": "Remove attached ID or document?",
+    "confirmRemoveDocumentDescription": "This attachment will be removed from the member when you save the changes.",
     "chooseAnEvidenceDocument": "Choose an evidence document",
     "uploadingDocument": "Uploading document...",
     "chooseADocument": "Choose a document",

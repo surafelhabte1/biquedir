@@ -18,6 +18,7 @@ import { translateKey } from "@/i18n/translationUtil";
 import i18n from "@/i18n";
 import { FileUp } from "lucide-react-native";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
+import { useTenantStore } from "@/src/store/tenant.store";
 import { EdirMemberImport } from "./member-import";
 import Toast from "@/src/utils/toast";
 
@@ -98,6 +99,8 @@ export function Members({
     status: "ALL" | "ACTIVE" | "INACTIVE";
   }>({ search: "", status: "ALL" });
   const queryClient = useQueryClient();
+  const signedInRole = useTenantStore((state) => state.tenant?.role);
+  const isChairperson = signedInRole?.toUpperCase() === "CHAIRPERSON";
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
@@ -107,6 +110,8 @@ export function Members({
   const atCapacity =
     capacity?.maximum != null && capacity.activeCount >= capacity.maximum;
   const canImport = Boolean(
+    isChairperson &&
+    data.actions?.importHouseholds &&
     data.workspace?.status === "ACTIVE" &&
     data.actions?.register &&
     (data.actions.findPerson || data.actions.createPerson) &&

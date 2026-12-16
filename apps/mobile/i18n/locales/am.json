@@ -32,6 +32,10 @@
     "couldNotCopyToClipboard": "ወደ ቅንጥብ ሰሌዳ መቅዳት አልተቻለም",
     "view": "ይመልከቱ"
   },
+  "evidence": {
+    "confirmRemoveDocument": "የተያያዘውን መታወቂያ ወይም ሰነድ ያስወግዱ?",
+    "confirmRemoveDocumentDescription": "ለውጦቹን ሲያስቀምጡ ይህ አባሪ ከአባሉ ይወገዳል።"
+  },
   "notifications": {
     "title": "ማሳወቂያዎች",
     "confirmDeleteTitle": "ማሳወቂያውን ይሰርዙ?",
