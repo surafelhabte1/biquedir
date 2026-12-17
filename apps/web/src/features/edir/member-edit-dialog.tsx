@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Button, Field, Input, Notice, Select } from "../../components/ui";
 import { EvidenceUpload } from "../../components/ui/evidence-upload";
+import { ProfilePhotoPicker, profilePhotoUrl } from "../../components/ui/profile-photo";
 import { edirAction } from "./actions";
 import { apiMessage } from "../../i18n/api-message";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
@@ -49,6 +50,16 @@ export function MemberEditDialog({
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // undefined: unchanged; a file id: the new photo; null: remove the current photo.
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
+  // After a succession the photo is the successor's: they head the household now.
+  const photoOwner = membership.currentHead
+    ? { userId: membership.currentHead.userId, updatedAt: membership.currentHead.profilePhotoUpdatedAt }
+    : { userId: membership.userId, updatedAt: membership.person.profilePhotoUpdatedAt ?? null };
+  const successorName = membership.currentHead
+    ? [membership.currentHead.givenName, membership.currentHead.fatherName, membership.currentHead.grandfatherName].filter(Boolean).join(" ")
+    : "";
+  const currentPhoto = photoOwner.updatedAt ? profilePhotoUrl(photoOwner.userId, photoOwner.updatedAt) : undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,6 +73,7 @@ export function MemberEditDialog({
       alternatePhone: values.alternatePhone || null,
       identityType: values.identityType || null,
       identityValue: values.identityValue || null,
+      ...(photo !== undefined ? { profilePhotoFileId: photo } : {}),
     });
     if (!parsed.success) {
       const nextErrors: Partial<Record<keyof Values, string>> = {};
@@ -176,6 +188,23 @@ export function MemberEditDialog({
             <option value="INACTIVE">{t("Inactive")}</option>
           </Select>
         </Field>
+        {roleEditable || membership.currentHead
+          ? <ProfilePhotoPicker
+              id="member-edit-profilePhoto" tenantId={tenantId} disabled={busy}
+              value={typeof photo === "string" ? photo : undefined}
+              onChange={(fileId) => setPhoto(fileId)}
+              currentSrc={currentPhoto}
+              currentRemoved={photo === null}
+              onRemoveCurrent={() => setPhoto(null)}
+              onKeepCurrent={() => setPhoto(undefined)}
+              label={successorName ? t("Successor's profile photo") : undefined}
+              hint={successorName
+                ? t("Photo of {name}, who heads this household now. Saved without a member request.", { name: successorName })
+                : t("JPEG, PNG or WebP, up to 3 MB. Saved without a member request.")}
+            />
+          : <Field id="member-edit-profilePhoto" label={t("Profile photo")} hint={t("Another officer must change your own photo.")}>
+              <Input value={currentPhoto ? t("Photo on file") : t("No photo")} disabled readOnly />
+            </Field>}
         <Field id="member-edit-identityType" label={t("Identifier type")} optional error={errors.identityType}>
           <Select
             name="identityType"

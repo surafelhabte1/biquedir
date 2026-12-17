@@ -18,6 +18,7 @@ export function edirNavigation(
     { label: "Meetings & decisions", href: `/workspace/${encodeURIComponent(tenantId)}/edir/governance${query}`, icon: "calendar", group: "Administration" },
     { label: "Audit log", href: `/workspace/${encodeURIComponent(tenantId)}/edir/audit-log${query}`, icon: "history", group: "Administration" },
     { label: "Subscription", href: `/workspace/${encodeURIComponent(tenantId)}/edir/subscription${query}`, icon: "payout", group: "Administration" },
+    { label: "Support access", href: `/workspace/${encodeURIComponent(tenantId)}/edir/support-access${query}`, icon: "support", group: "Administration" },
     { label: "Tenant settings", href: `/workspace/${encodeURIComponent(tenantId)}/edir/settings`, icon: "settings", group: "Administration", profileOnly: true },
     { label: "Events & support", href: `/workspace/${encodeURIComponent(tenantId)}/edir/benefits${query}`, icon: "support", group: "Operations" },
     { label: "Bylaws", href: `${path}/rules${query}`, icon: "book", group: "Administration" },

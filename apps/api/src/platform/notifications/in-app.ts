@@ -55,7 +55,14 @@ export type InAppEventType =
   | "EQUB_CYCLE_REQUEST_APPROVED"
   | "EQUB_CYCLE_REQUEST_REJECTED"
   | "EQUB_NEXT_CYCLE_MEMBER_ADDED"
-  | "EQUB_NEXT_CYCLE_MEMBER_REMOVED";
+  | "EQUB_NEXT_CYCLE_MEMBER_REMOVED"
+  // Platform support access (EDIR or EQUB officers)
+  | "SUPPORT_ACCESS_REQUESTED"
+  | "SUPPORT_ACCESS_ENDED"
+  // Profile photos
+  | "EDIR_PROFILE_PHOTO_REQUESTED"
+  | "EDIR_PROFILE_PHOTO_APPROVED"
+  | "EDIR_PROFILE_PHOTO_REJECTED";
 
 /**
  * Records one in-app notification per recipient. It needs no phone number or SMS

@@ -24,6 +24,9 @@ import { personForFamilyMember } from "../family/family.service.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { assertEdirFeature, assertEdirMemberCapacity, edirMemberCapacity, edirRegistrationDateViolation } from "../../platform/subscription-plans/entitlements.js";
 import { changeSignInPhone } from "../../platform/accounts/sign-in-phone.js";
+import { assertNotSupportAccess } from "../../platform/support-access/support-access.js";
+import { ProfilePhotoService } from "../../platform/profile-photos/profile-photo.service.js";
+import { householdAccountId } from "../household-access.js";
 const fields = {
   edirMembershipId: true,
   edirWorkspaceId: true,
@@ -38,12 +41,15 @@ const fields = {
       givenName: true,
       fatherName: true,
       grandfatherName: true,
+      profilePhotoUpdatedAt: true,
     },
   },
+  // After a succession the household is headed by the successor; lists show their photo.
+  currentHeadUserId: true,
+  currentHeadUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true, profilePhotoUpdatedAt: true } },
 } as const;
 const editableFields = {
   ...fields,
-  currentHeadUserId: true,
   userRef: {
     select: {
       ...fields.userRef.select,
@@ -113,7 +119,16 @@ function dto(
     role: row.memberRole as EdirContracts.Membership["role"],
     headLifeStatus: row.headLifeStatus as EdirContracts.Membership["headLifeStatus"],
     joinDate: row.joinDate.toISOString().slice(0, 10),
-    person: row.userRef,
+    person: { ...row.userRef, profilePhotoUpdatedAt: row.userRef.profilePhotoUpdatedAt?.toISOString() ?? null },
+    ...("currentHeadUserRef" in row && row.currentHeadUserId && row.currentHeadUserId !== row.userId && row.currentHeadUserRef
+      ? { currentHead: {
+          userId: row.currentHeadUserId,
+          givenName: row.currentHeadUserRef.givenName,
+          fatherName: row.currentHeadUserRef.fatherName,
+          grandfatherName: row.currentHeadUserRef.grandfatherName,
+          profilePhotoUpdatedAt: row.currentHeadUserRef.profilePhotoUpdatedAt?.toISOString() ?? null,
+        } }
+      : {}),
     ...("householdHeadSuccessionHistory" in row && row.householdHeadSuccessionHistory.length
       ? { householdPhones: {
           successorPhone: row.householdHeadSuccessionHistory.at(-1)?.successorPhone ?? null,
@@ -456,6 +471,12 @@ export class EdirMembershipService {
         if (existing.userId === actor && parsed.data.status !== undefined && parsed.data.status !== existing.currentStatus) {
           throw new ForbiddenException("Your own EDIR membership status cannot be changed.");
         }
+        // The photo belongs to whoever heads the household now (a successor after a death).
+        const photoUserId = householdAccountId(existing);
+        // Like a photo request, an officer's own photo is changed by another officer.
+        if (photoUserId === actor && parsed.data.profilePhotoFileId !== undefined) {
+          throw new ForbiddenException("Another officer must change your own photo.");
+        }
         await tx.$queryRaw`SELECT user_id FROM platform.user_account WHERE user_id=${existing.userId}::uuid FOR UPDATE`;
         // A household with a successor: the successor has their own account and number
         // (saved through the successor phone step); the original head's record keeps
@@ -486,8 +507,15 @@ export class EdirMembershipService {
             Object.assign(data, { [field]: parsed.data[field] });
           }
         }
+        const photoChange = parsed.data.profilePhotoFileId;
+        if (photoChange === null) {
+          await tx.platformUserAccount.update({ where: { userId: photoUserId }, data: { profilePhotoKey: null, profilePhotoMediaType: null, profilePhotoUpdatedAt: null } });
+        }
+        if (typeof photoChange === "string") {
+          await ProfilePhotoService.adoptRegistrationPhoto(tx, tenantId, photoUserId, photoChange, now, true);
+        }
         try {
-          const result = await tx.platformUserAccount.updateMany({
+          const result = Object.keys(data).length === 0 ? { count: 1 } : await tx.platformUserAccount.updateMany({
             where: { userId: existing.userId },
             data,
           });
@@ -590,6 +618,7 @@ export class EdirMembershipService {
               Email: existing.userRef.email,
               "Identifier type": existing.userRef.identityType,
               "Identifier value": existing.userRef.identityValue,
+              "Profile photo": (existing.currentHeadUserRef ?? existing.userRef).profilePhotoUpdatedAt ? "Yes" : "None",
             },
             After: {
               "Given name": updated.userRef.givenName,
@@ -601,6 +630,7 @@ export class EdirMembershipService {
               Email: updated.userRef.email,
               "Identifier type": updated.userRef.identityType,
               "Identifier value": updated.userRef.identityValue,
+              "Profile photo": photoChange ? "New photo" : (updated.currentHeadUserRef ?? updated.userRef).profilePhotoUpdatedAt ? "Yes" : "None",
             },
           },
         );
@@ -764,6 +794,7 @@ export class EdirMembershipService {
       async (tx, actor, tenantId, now) => {
         if (!SharedValidation.UuidSchema.safeParse(membership).success)
           throw new BadRequestException();
+        await assertNotSupportAccess(tx, tenantId, actor, "delete members");
         await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
         const ws = await ownedWorkspace(tx, tenantId, workspace);
         if (ws.status !== "ACTIVE")
@@ -1018,6 +1049,9 @@ export class EdirMembershipService {
         }
         if ((parsed.data.role ?? "MEMBER") === "MEMBER") {
           await ensureEdirMemberWorkspaceAccess(tx, tenantId, workspace, actor, personUserId);
+        }
+        if (parsed.data.profilePhotoFileId) {
+          await ProfilePhotoService.adoptRegistrationPhoto(tx, tenantId, personUserId, parsed.data.profilePhotoFileId, now);
         }
         await audit(
           tx,

@@ -36,6 +36,9 @@ export type PlatformUserAccountMinAggregateOutputType = {
   email: string | null
   identityType: string | null
   identityValue: string | null
+  profilePhotoKey: string | null
+  profilePhotoMediaType: string | null
+  profilePhotoUpdatedAt: Date | null
   passwordHash: string | null
   accountStatus: string | null
   lastLoginAt: Date | null
@@ -55,6 +58,9 @@ export type PlatformUserAccountMaxAggregateOutputType = {
   email: string | null
   identityType: string | null
   identityValue: string | null
+  profilePhotoKey: string | null
+  profilePhotoMediaType: string | null
+  profilePhotoUpdatedAt: Date | null
   passwordHash: string | null
   accountStatus: string | null
   lastLoginAt: Date | null
@@ -74,6 +80,9 @@ export type PlatformUserAccountCountAggregateOutputType = {
   email: number
   identityType: number
   identityValue: number
+  profilePhotoKey: number
+  profilePhotoMediaType: number
+  profilePhotoUpdatedAt: number
   passwordHash: number
   accountStatus: number
   lastLoginAt: number
@@ -95,6 +104,9 @@ export type PlatformUserAccountMinAggregateInputType = {
   email?: true
   identityType?: true
   identityValue?: true
+  profilePhotoKey?: true
+  profilePhotoMediaType?: true
+  profilePhotoUpdatedAt?: true
   passwordHash?: true
   accountStatus?: true
   lastLoginAt?: true
@@ -114,6 +126,9 @@ export type PlatformUserAccountMaxAggregateInputType = {
   email?: true
   identityType?: true
   identityValue?: true
+  profilePhotoKey?: true
+  profilePhotoMediaType?: true
+  profilePhotoUpdatedAt?: true
   passwordHash?: true
   accountStatus?: true
   lastLoginAt?: true
@@ -133,6 +148,9 @@ export type PlatformUserAccountCountAggregateInputType = {
   email?: true
   identityType?: true
   identityValue?: true
+  profilePhotoKey?: true
+  profilePhotoMediaType?: true
+  profilePhotoUpdatedAt?: true
   passwordHash?: true
   accountStatus?: true
   lastLoginAt?: true
@@ -225,6 +243,9 @@ export type PlatformUserAccountGroupByOutputType = {
   email: string | null
   identityType: string | null
   identityValue: string | null
+  profilePhotoKey: string | null
+  profilePhotoMediaType: string | null
+  profilePhotoUpdatedAt: Date | null
   passwordHash: string | null
   accountStatus: string
   lastLoginAt: Date | null
@@ -265,6 +286,9 @@ export type PlatformUserAccountWhereInput = {
   email?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
   identityType?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
   identityValue?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
+  profilePhotoKey?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
+  profilePhotoMediaType?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
+  profilePhotoUpdatedAt?: Prisma.DateTimeNullableFilter<"PlatformUserAccount"> | Date | string | null
   passwordHash?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
   accountStatus?: Prisma.StringFilter<"PlatformUserAccount"> | string
   lastLoginAt?: Prisma.DateTimeNullableFilter<"PlatformUserAccount"> | Date | string | null
@@ -304,6 +328,9 @@ export type PlatformUserAccountWhereInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceListRelationFilter
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseListRelationFilter
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseListRelationFilter
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseListRelationFilter
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestListRelationFilter
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestListRelationFilter
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantListRelationFilter
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantListRelationFilter
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionListRelationFilter
@@ -367,6 +394,9 @@ export type PlatformUserAccountOrderByWithRelationInput = {
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   identityType?: Prisma.SortOrderInput | Prisma.SortOrder
   identityValue?: Prisma.SortOrderInput | Prisma.SortOrder
+  profilePhotoKey?: Prisma.SortOrderInput | Prisma.SortOrder
+  profilePhotoMediaType?: Prisma.SortOrderInput | Prisma.SortOrder
+  profilePhotoUpdatedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   passwordHash?: Prisma.SortOrderInput | Prisma.SortOrder
   accountStatus?: Prisma.SortOrder
   lastLoginAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -406,6 +436,9 @@ export type PlatformUserAccountOrderByWithRelationInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceOrderByRelationAggregateInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseOrderByRelationAggregateInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseOrderByRelationAggregateInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseOrderByRelationAggregateInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestOrderByRelationAggregateInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestOrderByRelationAggregateInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantOrderByRelationAggregateInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantOrderByRelationAggregateInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionOrderByRelationAggregateInput
@@ -472,6 +505,9 @@ export type PlatformUserAccountWhereUniqueInput = Prisma.AtLeast<{
   email?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
   identityType?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
   identityValue?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
+  profilePhotoKey?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
+  profilePhotoMediaType?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
+  profilePhotoUpdatedAt?: Prisma.DateTimeNullableFilter<"PlatformUserAccount"> | Date | string | null
   passwordHash?: Prisma.StringNullableFilter<"PlatformUserAccount"> | string | null
   accountStatus?: Prisma.StringFilter<"PlatformUserAccount"> | string
   lastLoginAt?: Prisma.DateTimeNullableFilter<"PlatformUserAccount"> | Date | string | null
@@ -511,6 +547,9 @@ export type PlatformUserAccountWhereUniqueInput = Prisma.AtLeast<{
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceListRelationFilter
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseListRelationFilter
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseListRelationFilter
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseListRelationFilter
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestListRelationFilter
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestListRelationFilter
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantListRelationFilter
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantListRelationFilter
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionListRelationFilter
@@ -574,6 +613,9 @@ export type PlatformUserAccountOrderByWithAggregationInput = {
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   identityType?: Prisma.SortOrderInput | Prisma.SortOrder
   identityValue?: Prisma.SortOrderInput | Prisma.SortOrder
+  profilePhotoKey?: Prisma.SortOrderInput | Prisma.SortOrder
+  profilePhotoMediaType?: Prisma.SortOrderInput | Prisma.SortOrder
+  profilePhotoUpdatedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   passwordHash?: Prisma.SortOrderInput | Prisma.SortOrder
   accountStatus?: Prisma.SortOrder
   lastLoginAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -599,6 +641,9 @@ export type PlatformUserAccountScalarWhereWithAggregatesInput = {
   email?: Prisma.StringNullableWithAggregatesFilter<"PlatformUserAccount"> | string | null
   identityType?: Prisma.StringNullableWithAggregatesFilter<"PlatformUserAccount"> | string | null
   identityValue?: Prisma.StringNullableWithAggregatesFilter<"PlatformUserAccount"> | string | null
+  profilePhotoKey?: Prisma.StringNullableWithAggregatesFilter<"PlatformUserAccount"> | string | null
+  profilePhotoMediaType?: Prisma.StringNullableWithAggregatesFilter<"PlatformUserAccount"> | string | null
+  profilePhotoUpdatedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformUserAccount"> | Date | string | null
   passwordHash?: Prisma.StringNullableWithAggregatesFilter<"PlatformUserAccount"> | string | null
   accountStatus?: Prisma.StringWithAggregatesFilter<"PlatformUserAccount"> | string
   lastLoginAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformUserAccount"> | Date | string | null
@@ -617,6 +662,9 @@ export type PlatformUserAccountCreateInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -656,6 +704,9 @@ export type PlatformUserAccountCreateInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -719,6 +770,9 @@ export type PlatformUserAccountUncheckedCreateInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -757,6 +811,9 @@ export type PlatformUserAccountUncheckedCreateInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -819,6 +876,9 @@ export type PlatformUserAccountUpdateInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -858,6 +918,9 @@ export type PlatformUserAccountUpdateInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -921,6 +984,9 @@ export type PlatformUserAccountUncheckedUpdateInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -959,6 +1025,9 @@ export type PlatformUserAccountUncheckedUpdateInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -1022,6 +1091,9 @@ export type PlatformUserAccountCreateManyInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -1040,6 +1112,9 @@ export type PlatformUserAccountUpdateManyMutationInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1059,6 +1134,9 @@ export type PlatformUserAccountUncheckedUpdateManyInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1078,6 +1156,9 @@ export type PlatformUserAccountCountOrderByAggregateInput = {
   email?: Prisma.SortOrder
   identityType?: Prisma.SortOrder
   identityValue?: Prisma.SortOrder
+  profilePhotoKey?: Prisma.SortOrder
+  profilePhotoMediaType?: Prisma.SortOrder
+  profilePhotoUpdatedAt?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   accountStatus?: Prisma.SortOrder
   lastLoginAt?: Prisma.SortOrder
@@ -1097,6 +1178,9 @@ export type PlatformUserAccountMaxOrderByAggregateInput = {
   email?: Prisma.SortOrder
   identityType?: Prisma.SortOrder
   identityValue?: Prisma.SortOrder
+  profilePhotoKey?: Prisma.SortOrder
+  profilePhotoMediaType?: Prisma.SortOrder
+  profilePhotoUpdatedAt?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   accountStatus?: Prisma.SortOrder
   lastLoginAt?: Prisma.SortOrder
@@ -1116,6 +1200,9 @@ export type PlatformUserAccountMinOrderByAggregateInput = {
   email?: Prisma.SortOrder
   identityType?: Prisma.SortOrder
   identityValue?: Prisma.SortOrder
+  profilePhotoKey?: Prisma.SortOrder
+  profilePhotoMediaType?: Prisma.SortOrder
+  profilePhotoUpdatedAt?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   accountStatus?: Prisma.SortOrder
   lastLoginAt?: Prisma.SortOrder
@@ -1225,6 +1312,36 @@ export type PlatformUserAccountUpdateOneWithoutPlatformdeviceByRegisteredUserIdN
   update?: Prisma.XOR<Prisma.XOR<Prisma.PlatformUserAccountUpdateToOneWithWhereWithoutPlatformdeviceByRegisteredUserIdInput, Prisma.PlatformUserAccountUpdateWithoutPlatformdeviceByRegisteredUserIdInput>, Prisma.PlatformUserAccountUncheckedUpdateWithoutPlatformdeviceByRegisteredUserIdInput>
 }
 
+export type PlatformUserAccountCreateNestedOneWithoutProfilePhotoRequestsInput = {
+  create?: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutProfilePhotoRequestsInput, Prisma.PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsInput>
+  connectOrCreate?: Prisma.PlatformUserAccountCreateOrConnectWithoutProfilePhotoRequestsInput
+  connect?: Prisma.PlatformUserAccountWhereUniqueInput
+}
+
+export type PlatformUserAccountCreateNestedOneWithoutProfilePhotoRequestsReviewedInput = {
+  create?: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsReviewedInput>
+  connectOrCreate?: Prisma.PlatformUserAccountCreateOrConnectWithoutProfilePhotoRequestsReviewedInput
+  connect?: Prisma.PlatformUserAccountWhereUniqueInput
+}
+
+export type PlatformUserAccountUpdateOneRequiredWithoutProfilePhotoRequestsNestedInput = {
+  create?: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutProfilePhotoRequestsInput, Prisma.PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsInput>
+  connectOrCreate?: Prisma.PlatformUserAccountCreateOrConnectWithoutProfilePhotoRequestsInput
+  upsert?: Prisma.PlatformUserAccountUpsertWithoutProfilePhotoRequestsInput
+  connect?: Prisma.PlatformUserAccountWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.PlatformUserAccountUpdateToOneWithWhereWithoutProfilePhotoRequestsInput, Prisma.PlatformUserAccountUpdateWithoutProfilePhotoRequestsInput>, Prisma.PlatformUserAccountUncheckedUpdateWithoutProfilePhotoRequestsInput>
+}
+
+export type PlatformUserAccountUpdateOneWithoutProfilePhotoRequestsReviewedNestedInput = {
+  create?: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsReviewedInput>
+  connectOrCreate?: Prisma.PlatformUserAccountCreateOrConnectWithoutProfilePhotoRequestsReviewedInput
+  upsert?: Prisma.PlatformUserAccountUpsertWithoutProfilePhotoRequestsReviewedInput
+  disconnect?: Prisma.PlatformUserAccountWhereInput | boolean
+  delete?: Prisma.PlatformUserAccountWhereInput | boolean
+  connect?: Prisma.PlatformUserAccountWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.PlatformUserAccountUpdateToOneWithWhereWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformUserAccountUpdateWithoutProfilePhotoRequestsReviewedInput>, Prisma.PlatformUserAccountUncheckedUpdateWithoutProfilePhotoRequestsReviewedInput>
+}
+
 export type PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByRequestedByUserIdInput = {
   create?: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutPlatformsupportcaseByRequestedByUserIdInput, Prisma.PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByRequestedByUserIdInput>
   connectOrCreate?: Prisma.PlatformUserAccountCreateOrConnectWithoutPlatformsupportcaseByRequestedByUserIdInput
@@ -1234,6 +1351,12 @@ export type PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByReques
 export type PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByApprovedByUserIdInput = {
   create?: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutPlatformsupportcaseByApprovedByUserIdInput, Prisma.PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByApprovedByUserIdInput>
   connectOrCreate?: Prisma.PlatformUserAccountCreateOrConnectWithoutPlatformsupportcaseByApprovedByUserIdInput
+  connect?: Prisma.PlatformUserAccountWhereUniqueInput
+}
+
+export type PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByReviewedByUserIdInput = {
+  create?: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutPlatformsupportcaseByReviewedByUserIdInput, Prisma.PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByReviewedByUserIdInput>
+  connectOrCreate?: Prisma.PlatformUserAccountCreateOrConnectWithoutPlatformsupportcaseByReviewedByUserIdInput
   connect?: Prisma.PlatformUserAccountWhereUniqueInput
 }
 
@@ -1255,6 +1378,16 @@ export type PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByApprovedByUs
   delete?: Prisma.PlatformUserAccountWhereInput | boolean
   connect?: Prisma.PlatformUserAccountWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.PlatformUserAccountUpdateToOneWithWhereWithoutPlatformsupportcaseByApprovedByUserIdInput, Prisma.PlatformUserAccountUpdateWithoutPlatformsupportcaseByApprovedByUserIdInput>, Prisma.PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByApprovedByUserIdInput>
+}
+
+export type PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByReviewedByUserIdNestedInput = {
+  create?: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutPlatformsupportcaseByReviewedByUserIdInput, Prisma.PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByReviewedByUserIdInput>
+  connectOrCreate?: Prisma.PlatformUserAccountCreateOrConnectWithoutPlatformsupportcaseByReviewedByUserIdInput
+  upsert?: Prisma.PlatformUserAccountUpsertWithoutPlatformsupportcaseByReviewedByUserIdInput
+  disconnect?: Prisma.PlatformUserAccountWhereInput | boolean
+  delete?: Prisma.PlatformUserAccountWhereInput | boolean
+  connect?: Prisma.PlatformUserAccountWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.PlatformUserAccountUpdateToOneWithWhereWithoutPlatformsupportcaseByReviewedByUserIdInput, Prisma.PlatformUserAccountUpdateWithoutPlatformsupportcaseByReviewedByUserIdInput>, Prisma.PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByReviewedByUserIdInput>
 }
 
 export type PlatformUserAccountCreateNestedOneWithoutPlatformsupportaccessgrantByOperatorUserIdInput = {
@@ -2418,6 +2551,9 @@ export type PlatformUserAccountCreateWithoutPlatformtenantaccessByUserIdInput = 
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -2456,6 +2592,9 @@ export type PlatformUserAccountCreateWithoutPlatformtenantaccessByUserIdInput = 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -2519,6 +2658,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformtenantaccessByUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -2556,6 +2698,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformtenantaccessByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -2623,6 +2768,9 @@ export type PlatformUserAccountCreateWithoutPlatformtenantaccessByGrantedByUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -2661,6 +2809,9 @@ export type PlatformUserAccountCreateWithoutPlatformtenantaccessByGrantedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -2724,6 +2875,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformtenantaccessByGrant
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -2761,6 +2915,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformtenantaccessByGrant
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -2828,6 +2985,9 @@ export type PlatformUserAccountCreateWithoutPlatformtenantaccessByRevokedByUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -2866,6 +3026,9 @@ export type PlatformUserAccountCreateWithoutPlatformtenantaccessByRevokedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -2929,6 +3092,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformtenantaccessByRevok
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -2966,6 +3132,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformtenantaccessByRevok
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -3044,6 +3213,9 @@ export type PlatformUserAccountUpdateWithoutPlatformtenantaccessByUserIdInput = 
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -3082,6 +3254,9 @@ export type PlatformUserAccountUpdateWithoutPlatformtenantaccessByUserIdInput = 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -3145,6 +3320,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformtenantaccessByUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -3182,6 +3360,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformtenantaccessByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -3255,6 +3436,9 @@ export type PlatformUserAccountUpdateWithoutPlatformtenantaccessByGrantedByUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -3293,6 +3477,9 @@ export type PlatformUserAccountUpdateWithoutPlatformtenantaccessByGrantedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -3356,6 +3543,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformtenantaccessByGrant
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -3393,6 +3583,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformtenantaccessByGrant
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -3466,6 +3659,9 @@ export type PlatformUserAccountUpdateWithoutPlatformtenantaccessByRevokedByUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -3504,6 +3700,9 @@ export type PlatformUserAccountUpdateWithoutPlatformtenantaccessByRevokedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -3567,6 +3766,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformtenantaccessByRevok
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -3604,6 +3806,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformtenantaccessByRevok
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -3666,6 +3871,9 @@ export type PlatformUserAccountCreateWithoutPlatformroleassignmentByUserIdInput 
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -3704,6 +3912,9 @@ export type PlatformUserAccountCreateWithoutPlatformroleassignmentByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -3767,6 +3978,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformroleassignmentByUse
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -3804,6 +4018,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformroleassignmentByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -3871,6 +4088,9 @@ export type PlatformUserAccountCreateWithoutPlatformroleassignmentByAssignedByUs
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -3909,6 +4129,9 @@ export type PlatformUserAccountCreateWithoutPlatformroleassignmentByAssignedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -3972,6 +4195,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformroleassignmentByAss
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -4009,6 +4235,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformroleassignmentByAss
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -4087,6 +4316,9 @@ export type PlatformUserAccountUpdateWithoutPlatformroleassignmentByUserIdInput 
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -4125,6 +4357,9 @@ export type PlatformUserAccountUpdateWithoutPlatformroleassignmentByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -4188,6 +4423,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformroleassignmentByUse
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -4225,6 +4463,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformroleassignmentByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -4298,6 +4539,9 @@ export type PlatformUserAccountUpdateWithoutPlatformroleassignmentByAssignedByUs
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -4336,6 +4580,9 @@ export type PlatformUserAccountUpdateWithoutPlatformroleassignmentByAssignedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -4399,6 +4646,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformroleassignmentByAss
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -4436,6 +4686,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformroleassignmentByAss
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -4498,6 +4751,9 @@ export type PlatformUserAccountCreateWithoutPlatformdeviceByRegisteredUserIdInpu
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -4536,6 +4792,9 @@ export type PlatformUserAccountCreateWithoutPlatformdeviceByRegisteredUserIdInpu
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutAssignedByUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -4599,6 +4858,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformdeviceByRegisteredU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -4636,6 +4898,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformdeviceByRegisteredU
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutAssignedByUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -4714,6 +4979,9 @@ export type PlatformUserAccountUpdateWithoutPlatformdeviceByRegisteredUserIdInpu
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -4752,6 +5020,9 @@ export type PlatformUserAccountUpdateWithoutPlatformdeviceByRegisteredUserIdInpu
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutAssignedByUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -4815,6 +5086,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformdeviceByRegisteredU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -4852,6 +5126,889 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformdeviceByRegisteredU
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutAssignedByUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUncheckedUpdateManyWithoutVerifiedByUserRefNestedInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutAppointedByUserRefNestedInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutReportedByUserRefNestedInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutVerifiedByUserRefNestedInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUncheckedUpdateManyWithoutAssignedByRefNestedInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUncheckedUpdateManyWithoutApproverUserRefNestedInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUncheckedUpdateManyWithoutApproverUserRefNestedInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUncheckedUpdateManyWithoutClosedByUserRefNestedInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUncheckedUpdateManyWithoutMemberRefNestedInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUncheckedUpdateManyWithoutPaidByRefNestedInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUncheckedUpdateManyWithoutWaivedByUserRefNestedInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUncheckedUpdateManyWithoutSignedByUserRefNestedInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutWinnerMemberRefNestedInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutRequesterUserRefNestedInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUncheckedUpdateManyWithoutCapturedByUserRefNestedInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUncheckedUpdateManyWithoutResolvedByUserRefNestedInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUncheckedUpdateManyWithoutActorUserRefNestedInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUncheckedUpdateManyWithoutUserRefNestedInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUncheckedUpdateManyWithoutUserRefNestedInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUncheckedUpdateManyWithoutOperatorUserRefNestedInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUncheckedUpdateManyWithoutEnteredByUserRefNestedInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUncheckedUpdateManyWithoutVerifierUserRefNestedInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUncheckedUpdateManyWithoutActorUserRefNestedInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUncheckedUpdateManyWithoutReviewerUserRefNestedInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUncheckedUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUncheckedUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUncheckedUpdateManyWithoutEffectiveActorUserRefNestedInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutUserRefNestedInput
+}
+
+export type PlatformUserAccountCreateWithoutProfilePhotoRequestsInput = {
+  userId?: string
+  loginIdentifier?: string | null
+  givenName: string
+  fatherName?: string | null
+  grandfatherName?: string | null
+  phone?: string | null
+  alternatePhone?: string | null
+  email?: string | null
+  identityType?: string | null
+  identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
+  passwordHash?: string | null
+  accountStatus?: string
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bylawCreated?: Prisma.EdirBylawVersionCreateNestedManyWithoutCreatorInput
+  bylawAdopted?: Prisma.EdirBylawVersionCreateNestedManyWithoutAdopterInput
+  bylawHistory?: Prisma.EdirBylawHistoryCreateNestedManyWithoutActorInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentCreateNestedManyWithoutCreatedByUserInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionCreateNestedManyWithoutCreatedByUserInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleCreateNestedManyWithoutCreatorInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestCreateNestedManyWithoutReviewerInput
+  familyHistory?: Prisma.EdirRelationshipHistoryCreateNestedManyWithoutActorInput
+  edirMembershipByUserId?: Prisma.EdirMembershipCreateNestedManyWithoutUserRefInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipCreateNestedManyWithoutCurrentHeadUserRefInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutPreviousHeadRefInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutSuccessorRefInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutActorRefInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipCreateNestedManyWithoutRelatedUserRefInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutUserRefInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutSubjectUserRefInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationCreateNestedManyWithoutUserRefInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutPaidByRefInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutSubmittedByRefInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutReviewedByRefInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderCreateNestedManyWithoutUserRefInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureCreateNestedManyWithoutSignatoryUserRefInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestCreateNestedManyWithoutSubmittedByUserRefInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentCreateNestedManyWithoutPayerUserRefInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotCreateNestedManyWithoutUserRefInput
+  authUser?: Prisma.AuthUserCreateNestedOneWithoutPlatformUserAccountInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutGrantedByUserRefInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutRevokedByUserRefInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutUserRefInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutAssignedByUserRefInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryCreateNestedManyWithoutChangedByUserRefInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipCreateNestedManyWithoutVerifiedByUserRefInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionCreateNestedManyWithoutApprovedByUserRefInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionCreateNestedManyWithoutRecordedByUserRefInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutAppointedByUserRefInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutReportedByUserRefInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutVerifiedByUserRefInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentCreateNestedManyWithoutAssignedByRefInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventCreateNestedManyWithoutCreatedByUserRefInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalCreateNestedManyWithoutApproverUserRefInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryCreateNestedManyWithoutChangedByUserRefInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultCreateNestedManyWithoutRecordedByUserRefInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultCreateNestedManyWithoutApprovedByUserRefInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationCreateNestedManyWithoutApproverUserRefInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationCreateNestedManyWithoutClosedByUserRefInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseCreateNestedManyWithoutRecordedByUserRefInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeCreateNestedManyWithoutRecordedByUserRefInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementCreateNestedManyWithoutMemberRefInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementCreateNestedManyWithoutPaidByRefInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestCreateNestedManyWithoutRequestedByUserRefInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestCreateNestedManyWithoutReviewedByUserRefInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyCreateNestedManyWithoutCreatedByUserRefInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyCreateNestedManyWithoutWaivedByUserRefInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureCreateNestedManyWithoutSignedByUserRefInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutCreateNestedManyWithoutWinnerMemberRefInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestCreateNestedManyWithoutRequesterUserRefInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferCreateNestedManyWithoutRequestedByUserRefInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentCreateNestedManyWithoutRecordedByUserRefInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceCreateNestedManyWithoutCapturedByUserRefInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationCreateNestedManyWithoutResolvedByUserRefInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentCreateNestedManyWithoutActorUserRefInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectCreateNestedManyWithoutCreatedByUserRefInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventCreateNestedManyWithoutCreatedByUserRefInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceCreateNestedManyWithoutUserRefInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationCreateNestedManyWithoutUserRefInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationCreateNestedManyWithoutUserRefInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenCreateNestedManyWithoutUserRefInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchCreateNestedManyWithoutOperatorUserRefInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactCreateNestedManyWithoutEnteredByUserRefInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordCreateNestedManyWithoutVerifierUserRefInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionCreateNestedManyWithoutActorUserRefInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateCreateNestedManyWithoutReviewerUserRefInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventCreateNestedManyWithoutEffectiveActorUserRefInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutUserRefInput
+}
+
+export type PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsInput = {
+  userId?: string
+  authUserId?: string | null
+  loginIdentifier?: string | null
+  givenName: string
+  fatherName?: string | null
+  grandfatherName?: string | null
+  phone?: string | null
+  alternatePhone?: string | null
+  email?: string | null
+  identityType?: string | null
+  identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
+  passwordHash?: string | null
+  accountStatus?: string
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUncheckedCreateNestedManyWithoutCreatorInput
+  bylawAdopted?: Prisma.EdirBylawVersionUncheckedCreateNestedManyWithoutAdopterInput
+  bylawHistory?: Prisma.EdirBylawHistoryUncheckedCreateNestedManyWithoutActorInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUncheckedCreateNestedManyWithoutCreatedByUserInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUncheckedCreateNestedManyWithoutCreatedByUserInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUncheckedCreateNestedManyWithoutCreatorInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUncheckedCreateNestedManyWithoutReviewerInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUncheckedCreateNestedManyWithoutActorInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUncheckedCreateNestedManyWithoutUserRefInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUncheckedCreateNestedManyWithoutCurrentHeadUserRefInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutPreviousHeadRefInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutSuccessorRefInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutActorRefInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUncheckedCreateNestedManyWithoutRelatedUserRefInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutUserRefInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutSubjectUserRefInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUncheckedCreateNestedManyWithoutUserRefInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutPaidByRefInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutSubmittedByRefInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutReviewedByRefInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUncheckedCreateNestedManyWithoutUserRefInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUncheckedCreateNestedManyWithoutSignatoryUserRefInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedCreateNestedManyWithoutSubmittedByUserRefInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUncheckedCreateNestedManyWithoutPayerUserRefInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUncheckedCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutGrantedByUserRefInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutRevokedByUserRefInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutUserRefInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutAssignedByUserRefInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUncheckedCreateNestedManyWithoutVerifiedByUserRefInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutAppointedByUserRefInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutReportedByUserRefInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutVerifiedByUserRefInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUncheckedCreateNestedManyWithoutAssignedByRefInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUncheckedCreateNestedManyWithoutApproverUserRefInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUncheckedCreateNestedManyWithoutApproverUserRefInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUncheckedCreateNestedManyWithoutClosedByUserRefInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUncheckedCreateNestedManyWithoutMemberRefInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUncheckedCreateNestedManyWithoutPaidByRefInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUncheckedCreateNestedManyWithoutWaivedByUserRefInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUncheckedCreateNestedManyWithoutSignedByUserRefInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutWinnerMemberRefInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutRequesterUserRefInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUncheckedCreateNestedManyWithoutCapturedByUserRefInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUncheckedCreateNestedManyWithoutResolvedByUserRefInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUncheckedCreateNestedManyWithoutActorUserRefInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUncheckedCreateNestedManyWithoutUserRefInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUncheckedCreateNestedManyWithoutUserRefInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUncheckedCreateNestedManyWithoutUserRefInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUncheckedCreateNestedManyWithoutUserRefInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUncheckedCreateNestedManyWithoutOperatorUserRefInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUncheckedCreateNestedManyWithoutEnteredByUserRefInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUncheckedCreateNestedManyWithoutVerifierUserRefInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUncheckedCreateNestedManyWithoutActorUserRefInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUncheckedCreateNestedManyWithoutReviewerUserRefInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUncheckedCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUncheckedCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUncheckedCreateNestedManyWithoutEffectiveActorUserRefInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutUserRefInput
+}
+
+export type PlatformUserAccountCreateOrConnectWithoutProfilePhotoRequestsInput = {
+  where: Prisma.PlatformUserAccountWhereUniqueInput
+  create: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutProfilePhotoRequestsInput, Prisma.PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsInput>
+}
+
+export type PlatformUserAccountCreateWithoutProfilePhotoRequestsReviewedInput = {
+  userId?: string
+  loginIdentifier?: string | null
+  givenName: string
+  fatherName?: string | null
+  grandfatherName?: string | null
+  phone?: string | null
+  alternatePhone?: string | null
+  email?: string | null
+  identityType?: string | null
+  identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
+  passwordHash?: string | null
+  accountStatus?: string
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bylawCreated?: Prisma.EdirBylawVersionCreateNestedManyWithoutCreatorInput
+  bylawAdopted?: Prisma.EdirBylawVersionCreateNestedManyWithoutAdopterInput
+  bylawHistory?: Prisma.EdirBylawHistoryCreateNestedManyWithoutActorInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentCreateNestedManyWithoutCreatedByUserInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionCreateNestedManyWithoutCreatedByUserInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleCreateNestedManyWithoutCreatorInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestCreateNestedManyWithoutReviewerInput
+  familyHistory?: Prisma.EdirRelationshipHistoryCreateNestedManyWithoutActorInput
+  edirMembershipByUserId?: Prisma.EdirMembershipCreateNestedManyWithoutUserRefInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipCreateNestedManyWithoutCurrentHeadUserRefInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutPreviousHeadRefInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutSuccessorRefInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutActorRefInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipCreateNestedManyWithoutRelatedUserRefInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutUserRefInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutSubjectUserRefInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationCreateNestedManyWithoutUserRefInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutPaidByRefInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutSubmittedByRefInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutReviewedByRefInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderCreateNestedManyWithoutUserRefInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureCreateNestedManyWithoutSignatoryUserRefInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestCreateNestedManyWithoutSubmittedByUserRefInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentCreateNestedManyWithoutPayerUserRefInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotCreateNestedManyWithoutUserRefInput
+  authUser?: Prisma.AuthUserCreateNestedOneWithoutPlatformUserAccountInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutGrantedByUserRefInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutRevokedByUserRefInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutUserRefInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutAssignedByUserRefInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryCreateNestedManyWithoutChangedByUserRefInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipCreateNestedManyWithoutVerifiedByUserRefInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionCreateNestedManyWithoutApprovedByUserRefInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionCreateNestedManyWithoutRecordedByUserRefInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutAppointedByUserRefInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutReportedByUserRefInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutVerifiedByUserRefInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentCreateNestedManyWithoutAssignedByRefInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventCreateNestedManyWithoutCreatedByUserRefInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalCreateNestedManyWithoutApproverUserRefInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryCreateNestedManyWithoutChangedByUserRefInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultCreateNestedManyWithoutRecordedByUserRefInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultCreateNestedManyWithoutApprovedByUserRefInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationCreateNestedManyWithoutApproverUserRefInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationCreateNestedManyWithoutClosedByUserRefInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseCreateNestedManyWithoutRecordedByUserRefInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeCreateNestedManyWithoutRecordedByUserRefInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementCreateNestedManyWithoutMemberRefInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementCreateNestedManyWithoutPaidByRefInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestCreateNestedManyWithoutRequestedByUserRefInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestCreateNestedManyWithoutReviewedByUserRefInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyCreateNestedManyWithoutCreatedByUserRefInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyCreateNestedManyWithoutWaivedByUserRefInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureCreateNestedManyWithoutSignedByUserRefInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutCreateNestedManyWithoutWinnerMemberRefInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestCreateNestedManyWithoutRequesterUserRefInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferCreateNestedManyWithoutRequestedByUserRefInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentCreateNestedManyWithoutRecordedByUserRefInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceCreateNestedManyWithoutCapturedByUserRefInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationCreateNestedManyWithoutResolvedByUserRefInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentCreateNestedManyWithoutActorUserRefInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectCreateNestedManyWithoutCreatedByUserRefInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventCreateNestedManyWithoutCreatedByUserRefInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceCreateNestedManyWithoutUserRefInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationCreateNestedManyWithoutUserRefInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationCreateNestedManyWithoutUserRefInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenCreateNestedManyWithoutUserRefInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchCreateNestedManyWithoutOperatorUserRefInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactCreateNestedManyWithoutEnteredByUserRefInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordCreateNestedManyWithoutVerifierUserRefInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionCreateNestedManyWithoutActorUserRefInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateCreateNestedManyWithoutReviewerUserRefInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventCreateNestedManyWithoutEffectiveActorUserRefInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutUserRefInput
+}
+
+export type PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsReviewedInput = {
+  userId?: string
+  authUserId?: string | null
+  loginIdentifier?: string | null
+  givenName: string
+  fatherName?: string | null
+  grandfatherName?: string | null
+  phone?: string | null
+  alternatePhone?: string | null
+  email?: string | null
+  identityType?: string | null
+  identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
+  passwordHash?: string | null
+  accountStatus?: string
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUncheckedCreateNestedManyWithoutCreatorInput
+  bylawAdopted?: Prisma.EdirBylawVersionUncheckedCreateNestedManyWithoutAdopterInput
+  bylawHistory?: Prisma.EdirBylawHistoryUncheckedCreateNestedManyWithoutActorInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUncheckedCreateNestedManyWithoutCreatedByUserInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUncheckedCreateNestedManyWithoutCreatedByUserInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUncheckedCreateNestedManyWithoutCreatorInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUncheckedCreateNestedManyWithoutReviewerInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUncheckedCreateNestedManyWithoutActorInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUncheckedCreateNestedManyWithoutUserRefInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUncheckedCreateNestedManyWithoutCurrentHeadUserRefInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutPreviousHeadRefInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutSuccessorRefInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutActorRefInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUncheckedCreateNestedManyWithoutRelatedUserRefInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutUserRefInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutSubjectUserRefInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUncheckedCreateNestedManyWithoutUserRefInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutPaidByRefInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutSubmittedByRefInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutReviewedByRefInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUncheckedCreateNestedManyWithoutUserRefInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUncheckedCreateNestedManyWithoutSignatoryUserRefInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedCreateNestedManyWithoutSubmittedByUserRefInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUncheckedCreateNestedManyWithoutPayerUserRefInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUncheckedCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutGrantedByUserRefInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutRevokedByUserRefInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutUserRefInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutAssignedByUserRefInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUncheckedCreateNestedManyWithoutVerifiedByUserRefInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutAppointedByUserRefInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutReportedByUserRefInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutVerifiedByUserRefInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUncheckedCreateNestedManyWithoutAssignedByRefInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUncheckedCreateNestedManyWithoutApproverUserRefInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUncheckedCreateNestedManyWithoutApproverUserRefInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUncheckedCreateNestedManyWithoutClosedByUserRefInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUncheckedCreateNestedManyWithoutMemberRefInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUncheckedCreateNestedManyWithoutPaidByRefInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUncheckedCreateNestedManyWithoutWaivedByUserRefInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUncheckedCreateNestedManyWithoutSignedByUserRefInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutWinnerMemberRefInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutRequesterUserRefInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUncheckedCreateNestedManyWithoutCapturedByUserRefInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUncheckedCreateNestedManyWithoutResolvedByUserRefInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUncheckedCreateNestedManyWithoutActorUserRefInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUncheckedCreateNestedManyWithoutUserRefInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUncheckedCreateNestedManyWithoutUserRefInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUncheckedCreateNestedManyWithoutUserRefInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUncheckedCreateNestedManyWithoutUserRefInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUncheckedCreateNestedManyWithoutOperatorUserRefInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUncheckedCreateNestedManyWithoutEnteredByUserRefInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUncheckedCreateNestedManyWithoutVerifierUserRefInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUncheckedCreateNestedManyWithoutActorUserRefInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUncheckedCreateNestedManyWithoutReviewerUserRefInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUncheckedCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUncheckedCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUncheckedCreateNestedManyWithoutEffectiveActorUserRefInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutUserRefInput
+}
+
+export type PlatformUserAccountCreateOrConnectWithoutProfilePhotoRequestsReviewedInput = {
+  where: Prisma.PlatformUserAccountWhereUniqueInput
+  create: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsReviewedInput>
+}
+
+export type PlatformUserAccountUpsertWithoutProfilePhotoRequestsInput = {
+  update: Prisma.XOR<Prisma.PlatformUserAccountUpdateWithoutProfilePhotoRequestsInput, Prisma.PlatformUserAccountUncheckedUpdateWithoutProfilePhotoRequestsInput>
+  create: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutProfilePhotoRequestsInput, Prisma.PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsInput>
+  where?: Prisma.PlatformUserAccountWhereInput
+}
+
+export type PlatformUserAccountUpdateToOneWithWhereWithoutProfilePhotoRequestsInput = {
+  where?: Prisma.PlatformUserAccountWhereInput
+  data: Prisma.XOR<Prisma.PlatformUserAccountUpdateWithoutProfilePhotoRequestsInput, Prisma.PlatformUserAccountUncheckedUpdateWithoutProfilePhotoRequestsInput>
+}
+
+export type PlatformUserAccountUpdateWithoutProfilePhotoRequestsInput = {
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  loginIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  givenName?: Prisma.StringFieldUpdateOperationsInput | string
+  fatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  grandfatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  alternatePhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUpdateManyWithoutCreatorNestedInput
+  bylawAdopted?: Prisma.EdirBylawVersionUpdateManyWithoutAdopterNestedInput
+  bylawHistory?: Prisma.EdirBylawHistoryUpdateManyWithoutActorNestedInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUpdateManyWithoutCreatedByUserNestedInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUpdateManyWithoutCreatedByUserNestedInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUpdateManyWithoutCreatorNestedInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUpdateManyWithoutReviewerNestedInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUpdateManyWithoutActorNestedInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUpdateManyWithoutUserRefNestedInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUpdateManyWithoutCurrentHeadUserRefNestedInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutPreviousHeadRefNestedInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutSuccessorRefNestedInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutActorRefNestedInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUpdateManyWithoutRelatedUserRefNestedInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutUserRefNestedInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUpdateManyWithoutSubjectUserRefNestedInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUpdateManyWithoutUserRefNestedInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutPaidByRefNestedInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutSubmittedByRefNestedInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutReviewedByRefNestedInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUpdateManyWithoutUserRefNestedInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUpdateManyWithoutSignatoryUserRefNestedInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUpdateManyWithoutSubmittedByUserRefNestedInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUpdateManyWithoutPayerUserRefNestedInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUpdateManyWithoutUserRefNestedInput
+  authUser?: Prisma.AuthUserUpdateOneWithoutPlatformUserAccountNestedInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutGrantedByUserRefNestedInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutRevokedByUserRefNestedInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutUserRefNestedInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutAssignedByUserRefNestedInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUpdateManyWithoutChangedByUserRefNestedInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUpdateManyWithoutVerifiedByUserRefNestedInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUpdateManyWithoutApprovedByUserRefNestedInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUpdateManyWithoutRecordedByUserRefNestedInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutAppointedByUserRefNestedInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUpdateManyWithoutReportedByUserRefNestedInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUpdateManyWithoutVerifiedByUserRefNestedInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUpdateManyWithoutAssignedByRefNestedInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUpdateManyWithoutCreatedByUserRefNestedInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUpdateManyWithoutApproverUserRefNestedInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUpdateManyWithoutChangedByUserRefNestedInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUpdateManyWithoutRecordedByUserRefNestedInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUpdateManyWithoutApprovedByUserRefNestedInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUpdateManyWithoutApproverUserRefNestedInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUpdateManyWithoutClosedByUserRefNestedInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUpdateManyWithoutRecordedByUserRefNestedInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUpdateManyWithoutRecordedByUserRefNestedInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUpdateManyWithoutMemberRefNestedInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUpdateManyWithoutPaidByRefNestedInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUpdateManyWithoutRequestedByUserRefNestedInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUpdateManyWithoutReviewedByUserRefNestedInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUpdateManyWithoutCreatedByUserRefNestedInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUpdateManyWithoutWaivedByUserRefNestedInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUpdateManyWithoutSignedByUserRefNestedInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUpdateManyWithoutWinnerMemberRefNestedInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUpdateManyWithoutRequesterUserRefNestedInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUpdateManyWithoutRequestedByUserRefNestedInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUpdateManyWithoutRecordedByUserRefNestedInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUpdateManyWithoutCapturedByUserRefNestedInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUpdateManyWithoutResolvedByUserRefNestedInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUpdateManyWithoutActorUserRefNestedInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUpdateManyWithoutCreatedByUserRefNestedInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUpdateManyWithoutCreatedByUserRefNestedInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUpdateManyWithoutUserRefNestedInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUpdateManyWithoutUserRefNestedInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUpdateManyWithoutUserRefNestedInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUpdateManyWithoutUserRefNestedInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUpdateManyWithoutOperatorUserRefNestedInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUpdateManyWithoutEnteredByUserRefNestedInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUpdateManyWithoutVerifierUserRefNestedInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUpdateManyWithoutActorUserRefNestedInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUpdateManyWithoutReviewerUserRefNestedInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUpdateManyWithoutEffectiveActorUserRefNestedInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutUserRefNestedInput
+}
+
+export type PlatformUserAccountUncheckedUpdateWithoutProfilePhotoRequestsInput = {
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  loginIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  givenName?: Prisma.StringFieldUpdateOperationsInput | string
+  fatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  grandfatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  alternatePhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUncheckedUpdateManyWithoutCreatorNestedInput
+  bylawAdopted?: Prisma.EdirBylawVersionUncheckedUpdateManyWithoutAdopterNestedInput
+  bylawHistory?: Prisma.EdirBylawHistoryUncheckedUpdateManyWithoutActorNestedInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUncheckedUpdateManyWithoutCreatedByUserNestedInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUncheckedUpdateManyWithoutCreatedByUserNestedInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUncheckedUpdateManyWithoutCreatorNestedInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUncheckedUpdateManyWithoutReviewerNestedInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUncheckedUpdateManyWithoutActorNestedInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUncheckedUpdateManyWithoutUserRefNestedInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUncheckedUpdateManyWithoutCurrentHeadUserRefNestedInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutPreviousHeadRefNestedInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutSuccessorRefNestedInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutActorRefNestedInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUncheckedUpdateManyWithoutRelatedUserRefNestedInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutUserRefNestedInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutSubjectUserRefNestedInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutPaidByRefNestedInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutSubmittedByRefNestedInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutReviewedByRefNestedInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUncheckedUpdateManyWithoutUserRefNestedInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUncheckedUpdateManyWithoutSignatoryUserRefNestedInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedUpdateManyWithoutSubmittedByUserRefNestedInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUncheckedUpdateManyWithoutPayerUserRefNestedInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUncheckedUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutGrantedByUserRefNestedInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutUserRefNestedInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutAssignedByUserRefNestedInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUncheckedUpdateManyWithoutVerifiedByUserRefNestedInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutAppointedByUserRefNestedInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutReportedByUserRefNestedInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutVerifiedByUserRefNestedInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUncheckedUpdateManyWithoutAssignedByRefNestedInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUncheckedUpdateManyWithoutApproverUserRefNestedInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUncheckedUpdateManyWithoutApproverUserRefNestedInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUncheckedUpdateManyWithoutClosedByUserRefNestedInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUncheckedUpdateManyWithoutMemberRefNestedInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUncheckedUpdateManyWithoutPaidByRefNestedInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUncheckedUpdateManyWithoutWaivedByUserRefNestedInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUncheckedUpdateManyWithoutSignedByUserRefNestedInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutWinnerMemberRefNestedInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutRequesterUserRefNestedInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUncheckedUpdateManyWithoutCapturedByUserRefNestedInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUncheckedUpdateManyWithoutResolvedByUserRefNestedInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUncheckedUpdateManyWithoutActorUserRefNestedInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUncheckedUpdateManyWithoutUserRefNestedInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUncheckedUpdateManyWithoutUserRefNestedInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUncheckedUpdateManyWithoutOperatorUserRefNestedInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUncheckedUpdateManyWithoutEnteredByUserRefNestedInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUncheckedUpdateManyWithoutVerifierUserRefNestedInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUncheckedUpdateManyWithoutActorUserRefNestedInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUncheckedUpdateManyWithoutReviewerUserRefNestedInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUncheckedUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUncheckedUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUncheckedUpdateManyWithoutEffectiveActorUserRefNestedInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutUserRefNestedInput
+}
+
+export type PlatformUserAccountUpsertWithoutProfilePhotoRequestsReviewedInput = {
+  update: Prisma.XOR<Prisma.PlatformUserAccountUpdateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformUserAccountUncheckedUpdateWithoutProfilePhotoRequestsReviewedInput>
+  create: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformUserAccountUncheckedCreateWithoutProfilePhotoRequestsReviewedInput>
+  where?: Prisma.PlatformUserAccountWhereInput
+}
+
+export type PlatformUserAccountUpdateToOneWithWhereWithoutProfilePhotoRequestsReviewedInput = {
+  where?: Prisma.PlatformUserAccountWhereInput
+  data: Prisma.XOR<Prisma.PlatformUserAccountUpdateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformUserAccountUncheckedUpdateWithoutProfilePhotoRequestsReviewedInput>
+}
+
+export type PlatformUserAccountUpdateWithoutProfilePhotoRequestsReviewedInput = {
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  loginIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  givenName?: Prisma.StringFieldUpdateOperationsInput | string
+  fatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  grandfatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  alternatePhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUpdateManyWithoutCreatorNestedInput
+  bylawAdopted?: Prisma.EdirBylawVersionUpdateManyWithoutAdopterNestedInput
+  bylawHistory?: Prisma.EdirBylawHistoryUpdateManyWithoutActorNestedInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUpdateManyWithoutCreatedByUserNestedInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUpdateManyWithoutCreatedByUserNestedInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUpdateManyWithoutCreatorNestedInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUpdateManyWithoutReviewerNestedInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUpdateManyWithoutActorNestedInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUpdateManyWithoutUserRefNestedInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUpdateManyWithoutCurrentHeadUserRefNestedInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutPreviousHeadRefNestedInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutSuccessorRefNestedInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutActorRefNestedInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUpdateManyWithoutRelatedUserRefNestedInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutUserRefNestedInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUpdateManyWithoutSubjectUserRefNestedInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUpdateManyWithoutUserRefNestedInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutPaidByRefNestedInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutSubmittedByRefNestedInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutReviewedByRefNestedInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUpdateManyWithoutUserRefNestedInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUpdateManyWithoutSignatoryUserRefNestedInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUpdateManyWithoutSubmittedByUserRefNestedInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUpdateManyWithoutPayerUserRefNestedInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUpdateManyWithoutUserRefNestedInput
+  authUser?: Prisma.AuthUserUpdateOneWithoutPlatformUserAccountNestedInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutGrantedByUserRefNestedInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutRevokedByUserRefNestedInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutUserRefNestedInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutAssignedByUserRefNestedInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUpdateManyWithoutChangedByUserRefNestedInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUpdateManyWithoutVerifiedByUserRefNestedInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUpdateManyWithoutApprovedByUserRefNestedInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUpdateManyWithoutRecordedByUserRefNestedInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutAppointedByUserRefNestedInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUpdateManyWithoutReportedByUserRefNestedInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUpdateManyWithoutVerifiedByUserRefNestedInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUpdateManyWithoutAssignedByRefNestedInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUpdateManyWithoutCreatedByUserRefNestedInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUpdateManyWithoutApproverUserRefNestedInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUpdateManyWithoutChangedByUserRefNestedInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUpdateManyWithoutRecordedByUserRefNestedInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUpdateManyWithoutApprovedByUserRefNestedInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUpdateManyWithoutApproverUserRefNestedInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUpdateManyWithoutClosedByUserRefNestedInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUpdateManyWithoutRecordedByUserRefNestedInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUpdateManyWithoutRecordedByUserRefNestedInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUpdateManyWithoutMemberRefNestedInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUpdateManyWithoutPaidByRefNestedInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUpdateManyWithoutRequestedByUserRefNestedInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUpdateManyWithoutReviewedByUserRefNestedInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUpdateManyWithoutCreatedByUserRefNestedInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUpdateManyWithoutWaivedByUserRefNestedInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUpdateManyWithoutSignedByUserRefNestedInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUpdateManyWithoutWinnerMemberRefNestedInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUpdateManyWithoutRequesterUserRefNestedInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUpdateManyWithoutRequestedByUserRefNestedInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUpdateManyWithoutRecordedByUserRefNestedInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUpdateManyWithoutCapturedByUserRefNestedInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUpdateManyWithoutResolvedByUserRefNestedInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUpdateManyWithoutActorUserRefNestedInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUpdateManyWithoutCreatedByUserRefNestedInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUpdateManyWithoutCreatedByUserRefNestedInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUpdateManyWithoutUserRefNestedInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUpdateManyWithoutUserRefNestedInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUpdateManyWithoutUserRefNestedInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUpdateManyWithoutUserRefNestedInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUpdateManyWithoutOperatorUserRefNestedInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUpdateManyWithoutEnteredByUserRefNestedInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUpdateManyWithoutVerifierUserRefNestedInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUpdateManyWithoutActorUserRefNestedInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUpdateManyWithoutReviewerUserRefNestedInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUpdateManyWithoutEffectiveActorUserRefNestedInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutUserRefNestedInput
+}
+
+export type PlatformUserAccountUncheckedUpdateWithoutProfilePhotoRequestsReviewedInput = {
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  loginIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  givenName?: Prisma.StringFieldUpdateOperationsInput | string
+  fatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  grandfatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  alternatePhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUncheckedUpdateManyWithoutCreatorNestedInput
+  bylawAdopted?: Prisma.EdirBylawVersionUncheckedUpdateManyWithoutAdopterNestedInput
+  bylawHistory?: Prisma.EdirBylawHistoryUncheckedUpdateManyWithoutActorNestedInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUncheckedUpdateManyWithoutCreatedByUserNestedInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUncheckedUpdateManyWithoutCreatedByUserNestedInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUncheckedUpdateManyWithoutCreatorNestedInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUncheckedUpdateManyWithoutReviewerNestedInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUncheckedUpdateManyWithoutActorNestedInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUncheckedUpdateManyWithoutUserRefNestedInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUncheckedUpdateManyWithoutCurrentHeadUserRefNestedInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutPreviousHeadRefNestedInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutSuccessorRefNestedInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutActorRefNestedInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUncheckedUpdateManyWithoutRelatedUserRefNestedInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutUserRefNestedInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutSubjectUserRefNestedInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutPaidByRefNestedInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutSubmittedByRefNestedInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutReviewedByRefNestedInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUncheckedUpdateManyWithoutUserRefNestedInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUncheckedUpdateManyWithoutSignatoryUserRefNestedInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedUpdateManyWithoutSubmittedByUserRefNestedInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUncheckedUpdateManyWithoutPayerUserRefNestedInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUncheckedUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutGrantedByUserRefNestedInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutUserRefNestedInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutAssignedByUserRefNestedInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -4914,6 +6071,9 @@ export type PlatformUserAccountCreateWithoutPlatformsupportcaseByRequestedByUser
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -4952,6 +6112,9 @@ export type PlatformUserAccountCreateWithoutPlatformsupportcaseByRequestedByUser
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutAssignedByUserRefInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -5015,6 +6178,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByReques
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -5052,6 +6218,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByReques
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutAssignedByUserRefInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -5119,6 +6288,9 @@ export type PlatformUserAccountCreateWithoutPlatformsupportcaseByApprovedByUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -5157,6 +6329,9 @@ export type PlatformUserAccountCreateWithoutPlatformsupportcaseByApprovedByUserI
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutAssignedByUserRefInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -5220,6 +6395,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByApprov
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -5257,6 +6435,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByApprov
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutAssignedByUserRefInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -5313,6 +6494,223 @@ export type PlatformUserAccountCreateOrConnectWithoutPlatformsupportcaseByApprov
   create: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutPlatformsupportcaseByApprovedByUserIdInput, Prisma.PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByApprovedByUserIdInput>
 }
 
+export type PlatformUserAccountCreateWithoutPlatformsupportcaseByReviewedByUserIdInput = {
+  userId?: string
+  loginIdentifier?: string | null
+  givenName: string
+  fatherName?: string | null
+  grandfatherName?: string | null
+  phone?: string | null
+  alternatePhone?: string | null
+  email?: string | null
+  identityType?: string | null
+  identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
+  passwordHash?: string | null
+  accountStatus?: string
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bylawCreated?: Prisma.EdirBylawVersionCreateNestedManyWithoutCreatorInput
+  bylawAdopted?: Prisma.EdirBylawVersionCreateNestedManyWithoutAdopterInput
+  bylawHistory?: Prisma.EdirBylawHistoryCreateNestedManyWithoutActorInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentCreateNestedManyWithoutCreatedByUserInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionCreateNestedManyWithoutCreatedByUserInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleCreateNestedManyWithoutCreatorInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestCreateNestedManyWithoutReviewerInput
+  familyHistory?: Prisma.EdirRelationshipHistoryCreateNestedManyWithoutActorInput
+  edirMembershipByUserId?: Prisma.EdirMembershipCreateNestedManyWithoutUserRefInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipCreateNestedManyWithoutCurrentHeadUserRefInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutPreviousHeadRefInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutSuccessorRefInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutActorRefInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipCreateNestedManyWithoutRelatedUserRefInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutUserRefInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutSubjectUserRefInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationCreateNestedManyWithoutUserRefInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutPaidByRefInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutSubmittedByRefInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutReviewedByRefInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderCreateNestedManyWithoutUserRefInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureCreateNestedManyWithoutSignatoryUserRefInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestCreateNestedManyWithoutSubmittedByUserRefInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentCreateNestedManyWithoutPayerUserRefInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotCreateNestedManyWithoutUserRefInput
+  authUser?: Prisma.AuthUserCreateNestedOneWithoutPlatformUserAccountInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutGrantedByUserRefInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutRevokedByUserRefInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutUserRefInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutAssignedByUserRefInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryCreateNestedManyWithoutChangedByUserRefInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipCreateNestedManyWithoutVerifiedByUserRefInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionCreateNestedManyWithoutApprovedByUserRefInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionCreateNestedManyWithoutRecordedByUserRefInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutAppointedByUserRefInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutReportedByUserRefInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventCreateNestedManyWithoutVerifiedByUserRefInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentCreateNestedManyWithoutAssignedByRefInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventCreateNestedManyWithoutCreatedByUserRefInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalCreateNestedManyWithoutApproverUserRefInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryCreateNestedManyWithoutChangedByUserRefInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultCreateNestedManyWithoutRecordedByUserRefInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultCreateNestedManyWithoutApprovedByUserRefInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationCreateNestedManyWithoutApproverUserRefInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationCreateNestedManyWithoutClosedByUserRefInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseCreateNestedManyWithoutRecordedByUserRefInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeCreateNestedManyWithoutRecordedByUserRefInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementCreateNestedManyWithoutMemberRefInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementCreateNestedManyWithoutPaidByRefInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestCreateNestedManyWithoutRequestedByUserRefInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestCreateNestedManyWithoutReviewedByUserRefInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyCreateNestedManyWithoutCreatedByUserRefInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyCreateNestedManyWithoutWaivedByUserRefInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureCreateNestedManyWithoutSignedByUserRefInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutCreateNestedManyWithoutWinnerMemberRefInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestCreateNestedManyWithoutRequesterUserRefInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferCreateNestedManyWithoutRequestedByUserRefInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentCreateNestedManyWithoutRecordedByUserRefInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceCreateNestedManyWithoutCapturedByUserRefInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationCreateNestedManyWithoutResolvedByUserRefInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentCreateNestedManyWithoutActorUserRefInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectCreateNestedManyWithoutCreatedByUserRefInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventCreateNestedManyWithoutCreatedByUserRefInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceCreateNestedManyWithoutUserRefInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationCreateNestedManyWithoutUserRefInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationCreateNestedManyWithoutUserRefInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenCreateNestedManyWithoutUserRefInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchCreateNestedManyWithoutOperatorUserRefInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactCreateNestedManyWithoutEnteredByUserRefInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordCreateNestedManyWithoutVerifierUserRefInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionCreateNestedManyWithoutActorUserRefInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateCreateNestedManyWithoutReviewerUserRefInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventCreateNestedManyWithoutEffectiveActorUserRefInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutUserRefInput
+}
+
+export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByReviewedByUserIdInput = {
+  userId?: string
+  authUserId?: string | null
+  loginIdentifier?: string | null
+  givenName: string
+  fatherName?: string | null
+  grandfatherName?: string | null
+  phone?: string | null
+  alternatePhone?: string | null
+  email?: string | null
+  identityType?: string | null
+  identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
+  passwordHash?: string | null
+  accountStatus?: string
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUncheckedCreateNestedManyWithoutCreatorInput
+  bylawAdopted?: Prisma.EdirBylawVersionUncheckedCreateNestedManyWithoutAdopterInput
+  bylawHistory?: Prisma.EdirBylawHistoryUncheckedCreateNestedManyWithoutActorInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUncheckedCreateNestedManyWithoutCreatedByUserInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUncheckedCreateNestedManyWithoutCreatedByUserInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUncheckedCreateNestedManyWithoutCreatorInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUncheckedCreateNestedManyWithoutReviewerInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUncheckedCreateNestedManyWithoutActorInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUncheckedCreateNestedManyWithoutUserRefInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUncheckedCreateNestedManyWithoutCurrentHeadUserRefInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutPreviousHeadRefInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutSuccessorRefInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutActorRefInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUncheckedCreateNestedManyWithoutRelatedUserRefInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutUserRefInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutSubjectUserRefInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUncheckedCreateNestedManyWithoutUserRefInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutPaidByRefInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutSubmittedByRefInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutReviewedByRefInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUncheckedCreateNestedManyWithoutUserRefInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUncheckedCreateNestedManyWithoutSignatoryUserRefInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedCreateNestedManyWithoutSubmittedByUserRefInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUncheckedCreateNestedManyWithoutPayerUserRefInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUncheckedCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutUserRefInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutGrantedByUserRefInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutRevokedByUserRefInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutUserRefInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutAssignedByUserRefInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUncheckedCreateNestedManyWithoutVerifiedByUserRefInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutAppointedByUserRefInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutReportedByUserRefInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutVerifiedByUserRefInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUncheckedCreateNestedManyWithoutAssignedByRefInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUncheckedCreateNestedManyWithoutApproverUserRefInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUncheckedCreateNestedManyWithoutApproverUserRefInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUncheckedCreateNestedManyWithoutClosedByUserRefInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUncheckedCreateNestedManyWithoutMemberRefInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUncheckedCreateNestedManyWithoutPaidByRefInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUncheckedCreateNestedManyWithoutWaivedByUserRefInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUncheckedCreateNestedManyWithoutSignedByUserRefInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUncheckedCreateNestedManyWithoutWinnerMemberRefInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutRequesterUserRefInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUncheckedCreateNestedManyWithoutRequestedByUserRefInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUncheckedCreateNestedManyWithoutRecordedByUserRefInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUncheckedCreateNestedManyWithoutCapturedByUserRefInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUncheckedCreateNestedManyWithoutResolvedByUserRefInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUncheckedCreateNestedManyWithoutActorUserRefInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUncheckedCreateNestedManyWithoutCreatedByUserRefInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUncheckedCreateNestedManyWithoutUserRefInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUncheckedCreateNestedManyWithoutUserRefInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUncheckedCreateNestedManyWithoutUserRefInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUncheckedCreateNestedManyWithoutUserRefInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUncheckedCreateNestedManyWithoutOperatorUserRefInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUncheckedCreateNestedManyWithoutEnteredByUserRefInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUncheckedCreateNestedManyWithoutVerifierUserRefInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUncheckedCreateNestedManyWithoutActorUserRefInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUncheckedCreateNestedManyWithoutReviewerUserRefInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUncheckedCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUncheckedCreateNestedManyWithoutActorUserRefInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUncheckedCreateNestedManyWithoutEffectiveActorUserRefInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutUserRefInput
+}
+
+export type PlatformUserAccountCreateOrConnectWithoutPlatformsupportcaseByReviewedByUserIdInput = {
+  where: Prisma.PlatformUserAccountWhereUniqueInput
+  create: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutPlatformsupportcaseByReviewedByUserIdInput, Prisma.PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByReviewedByUserIdInput>
+}
+
 export type PlatformUserAccountUpsertWithoutPlatformsupportcaseByRequestedByUserIdInput = {
   update: Prisma.XOR<Prisma.PlatformUserAccountUpdateWithoutPlatformsupportcaseByRequestedByUserIdInput, Prisma.PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByRequestedByUserIdInput>
   create: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutPlatformsupportcaseByRequestedByUserIdInput, Prisma.PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByRequestedByUserIdInput>
@@ -5335,6 +6733,9 @@ export type PlatformUserAccountUpdateWithoutPlatformsupportcaseByRequestedByUser
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -5373,6 +6774,9 @@ export type PlatformUserAccountUpdateWithoutPlatformsupportcaseByRequestedByUser
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutAssignedByUserRefNestedInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -5436,6 +6840,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByReques
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -5473,6 +6880,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByReques
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutAssignedByUserRefNestedInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -5546,6 +6956,9 @@ export type PlatformUserAccountUpdateWithoutPlatformsupportcaseByApprovedByUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -5584,6 +6997,9 @@ export type PlatformUserAccountUpdateWithoutPlatformsupportcaseByApprovedByUserI
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutAssignedByUserRefNestedInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -5647,6 +7063,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByApprov
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -5684,6 +7103,232 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByApprov
   platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutAssignedByUserRefNestedInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUncheckedUpdateManyWithoutVerifiedByUserRefNestedInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutAppointedByUserRefNestedInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutReportedByUserRefNestedInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutVerifiedByUserRefNestedInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUncheckedUpdateManyWithoutAssignedByRefNestedInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUncheckedUpdateManyWithoutApproverUserRefNestedInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUncheckedUpdateManyWithoutApproverUserRefNestedInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUncheckedUpdateManyWithoutClosedByUserRefNestedInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUncheckedUpdateManyWithoutMemberRefNestedInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUncheckedUpdateManyWithoutPaidByRefNestedInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUncheckedUpdateManyWithoutWaivedByUserRefNestedInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUncheckedUpdateManyWithoutSignedByUserRefNestedInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUncheckedUpdateManyWithoutWinnerMemberRefNestedInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutRequesterUserRefNestedInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUncheckedUpdateManyWithoutRecordedByUserRefNestedInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUncheckedUpdateManyWithoutCapturedByUserRefNestedInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUncheckedUpdateManyWithoutResolvedByUserRefNestedInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUncheckedUpdateManyWithoutActorUserRefNestedInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUncheckedUpdateManyWithoutUserRefNestedInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUncheckedUpdateManyWithoutUserRefNestedInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUncheckedUpdateManyWithoutOperatorUserRefNestedInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUncheckedUpdateManyWithoutEnteredByUserRefNestedInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUncheckedUpdateManyWithoutVerifierUserRefNestedInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUncheckedUpdateManyWithoutActorUserRefNestedInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUncheckedUpdateManyWithoutReviewerUserRefNestedInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUncheckedUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUncheckedUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUncheckedUpdateManyWithoutEffectiveActorUserRefNestedInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutUserRefNestedInput
+}
+
+export type PlatformUserAccountUpsertWithoutPlatformsupportcaseByReviewedByUserIdInput = {
+  update: Prisma.XOR<Prisma.PlatformUserAccountUpdateWithoutPlatformsupportcaseByReviewedByUserIdInput, Prisma.PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByReviewedByUserIdInput>
+  create: Prisma.XOR<Prisma.PlatformUserAccountCreateWithoutPlatformsupportcaseByReviewedByUserIdInput, Prisma.PlatformUserAccountUncheckedCreateWithoutPlatformsupportcaseByReviewedByUserIdInput>
+  where?: Prisma.PlatformUserAccountWhereInput
+}
+
+export type PlatformUserAccountUpdateToOneWithWhereWithoutPlatformsupportcaseByReviewedByUserIdInput = {
+  where?: Prisma.PlatformUserAccountWhereInput
+  data: Prisma.XOR<Prisma.PlatformUserAccountUpdateWithoutPlatformsupportcaseByReviewedByUserIdInput, Prisma.PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByReviewedByUserIdInput>
+}
+
+export type PlatformUserAccountUpdateWithoutPlatformsupportcaseByReviewedByUserIdInput = {
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  loginIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  givenName?: Prisma.StringFieldUpdateOperationsInput | string
+  fatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  grandfatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  alternatePhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUpdateManyWithoutCreatorNestedInput
+  bylawAdopted?: Prisma.EdirBylawVersionUpdateManyWithoutAdopterNestedInput
+  bylawHistory?: Prisma.EdirBylawHistoryUpdateManyWithoutActorNestedInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUpdateManyWithoutCreatedByUserNestedInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUpdateManyWithoutCreatedByUserNestedInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUpdateManyWithoutCreatorNestedInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUpdateManyWithoutReviewerNestedInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUpdateManyWithoutActorNestedInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUpdateManyWithoutUserRefNestedInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUpdateManyWithoutCurrentHeadUserRefNestedInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutPreviousHeadRefNestedInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutSuccessorRefNestedInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutActorRefNestedInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUpdateManyWithoutRelatedUserRefNestedInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutUserRefNestedInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUpdateManyWithoutSubjectUserRefNestedInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUpdateManyWithoutUserRefNestedInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutPaidByRefNestedInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutSubmittedByRefNestedInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutReviewedByRefNestedInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUpdateManyWithoutUserRefNestedInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUpdateManyWithoutSignatoryUserRefNestedInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUpdateManyWithoutSubmittedByUserRefNestedInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUpdateManyWithoutPayerUserRefNestedInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUpdateManyWithoutUserRefNestedInput
+  authUser?: Prisma.AuthUserUpdateOneWithoutPlatformUserAccountNestedInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutGrantedByUserRefNestedInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUpdateManyWithoutRevokedByUserRefNestedInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutUserRefNestedInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutAssignedByUserRefNestedInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
+  platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
+  platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
+  edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
+  edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUpdateManyWithoutChangedByUserRefNestedInput
+  edirrelationshipByVerifiedByUserId?: Prisma.EdirRelationshipUpdateManyWithoutVerifiedByUserRefNestedInput
+  edirexemptionByApprovedByUserId?: Prisma.EdirExemptionUpdateManyWithoutApprovedByUserRefNestedInput
+  edirgovernancedecisionByRecordedByUserId?: Prisma.EdirGovernanceDecisionUpdateManyWithoutRecordedByUserRefNestedInput
+  edirofficeholderassignmentByAppointedByUserId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutAppointedByUserRefNestedInput
+  edirdeatheventByReportedByUserId?: Prisma.EdirDeathEventUpdateManyWithoutReportedByUserRefNestedInput
+  edirdeatheventByVerifiedByUserId?: Prisma.EdirDeathEventUpdateManyWithoutVerifiedByUserRefNestedInput
+  edireventassistanceByAssignedByUserId?: Prisma.EdirEventAssistanceAssignmentUpdateManyWithoutAssignedByRefNestedInput
+  edirtirumbaeventByCreatedByUserId?: Prisma.EdirTirumbaEventUpdateManyWithoutCreatedByUserRefNestedInput
+  edirbenefitapprovalByApproverUserId?: Prisma.EdirBenefitApprovalUpdateManyWithoutApproverUserRefNestedInput
+  equbparticipationhistoryByChangedByUserId?: Prisma.EqubParticipationHistoryUpdateManyWithoutChangedByUserRefNestedInput
+  equbselectionresultByRecordedByUserId?: Prisma.EqubSelectionResultUpdateManyWithoutRecordedByUserRefNestedInput
+  equbselectionresultByApprovedByUserId?: Prisma.EqubSelectionResultUpdateManyWithoutApprovedByUserRefNestedInput
+  equbpayoutauthorizationByApproverUserId?: Prisma.EqubPayoutAuthorizationUpdateManyWithoutApproverUserRefNestedInput
+  equbcyclereconciliationByClosedByUserId?: Prisma.EqubCycleReconciliationUpdateManyWithoutClosedByUserRefNestedInput
+  equbcycleexpenseByRecordedByUserId?: Prisma.EqubCycleExpenseUpdateManyWithoutRecordedByUserRefNestedInput
+  equbcycleincomeByRecordedByUserId?: Prisma.EqubCycleIncomeUpdateManyWithoutRecordedByUserRefNestedInput
+  equbparticipationexitsettlementByMemberUserId?: Prisma.EqubParticipationExitSettlementUpdateManyWithoutMemberRefNestedInput
+  equbparticipationexitsettlementByPaidByUserId?: Prisma.EqubParticipationExitSettlementUpdateManyWithoutPaidByRefNestedInput
+  equbcyclerequestByRequestedByUserId?: Prisma.EqubCycleRequestUpdateManyWithoutRequestedByUserRefNestedInput
+  equbsavingrequestByReviewedByUserId?: Prisma.EqubSavingPaymentRequestUpdateManyWithoutReviewedByUserRefNestedInput
+  equbsavingpenaltyByCreatedByUserId?: Prisma.EqubSavingPenaltyUpdateManyWithoutCreatedByUserRefNestedInput
+  equbsavingpenaltyByWaivedByUserId?: Prisma.EqubSavingPenaltyUpdateManyWithoutWaivedByUserRefNestedInput
+  equbpayoutsignatureBySignedByUserId?: Prisma.EqubPayoutSignatureUpdateManyWithoutSignedByUserRefNestedInput
+  equbpayoutByWinnerMemberId?: Prisma.EqubPayoutUpdateManyWithoutWinnerMemberRefNestedInput
+  equbroundbuyrequestByRequesterUserId?: Prisma.EqubRoundBuyRequestUpdateManyWithoutRequesterUserRefNestedInput
+  equbturntransferByRequestedByUserId?: Prisma.EqubTurnTransferUpdateManyWithoutRequestedByUserRefNestedInput
+  financepaymentByRecordedByUserId?: Prisma.FinancePaymentUpdateManyWithoutRecordedByUserRefNestedInput
+  financepaymentevidenceByCapturedByUserId?: Prisma.FinancePaymentEvidenceUpdateManyWithoutCapturedByUserRefNestedInput
+  financecollectionreconciliationByResolvedByUserId?: Prisma.FinanceCollectionReconciliationUpdateManyWithoutResolvedByUserRefNestedInput
+  financefinancialadjustmentByActorUserId?: Prisma.FinanceFinancialAdjustmentUpdateManyWithoutActorUserRefNestedInput
+  recordsfileobjectByCreatedByUserId?: Prisma.RecordsFileObjectUpdateManyWithoutCreatedByUserRefNestedInput
+  commscommunicationeventByCreatedByUserId?: Prisma.CommsCommunicationEventUpdateManyWithoutCreatedByUserRefNestedInput
+  commsnotificationpreferenceByUserId?: Prisma.CommsNotificationPreferenceUpdateManyWithoutUserRefNestedInput
+  commsInAppNotificationByUserId?: Prisma.CommsInAppNotificationUpdateManyWithoutUserRefNestedInput
+  platformAdminNotificationByUserId?: Prisma.PlatformAdminNotificationUpdateManyWithoutUserRefNestedInput
+  platformMobilePushTokensByUserId?: Prisma.PlatformMobilePushTokenUpdateManyWithoutUserRefNestedInput
+  recordsimportbatchByOperatorUserId?: Prisma.RecordsImportBatchUpdateManyWithoutOperatorUserRefNestedInput
+  recordsimportedfactByEnteredByUserId?: Prisma.RecordsImportedFactUpdateManyWithoutEnteredByUserRefNestedInput
+  recordsverificationrecordByVerifierUserId?: Prisma.RecordsVerificationRecordUpdateManyWithoutVerifierUserRefNestedInput
+  recordsimportcorrectionByActorUserId?: Prisma.RecordsImportCorrectionUpdateManyWithoutActorUserRefNestedInput
+  recordsduplicatecandidateByReviewerUserId?: Prisma.RecordsDuplicateCandidateUpdateManyWithoutReviewerUserRefNestedInput
+  syncconflictresolutionByActorUserId?: Prisma.SyncConflictResolutionUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByActorUserId?: Prisma.AuditAuditEventUpdateManyWithoutActorUserRefNestedInput
+  auditauditeventByEffectiveActorUserId?: Prisma.AuditAuditEventUpdateManyWithoutEffectiveActorUserRefNestedInput
+  auditauditaccessrecordByUserId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutUserRefNestedInput
+}
+
+export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportcaseByReviewedByUserIdInput = {
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  authUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  loginIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  givenName?: Prisma.StringFieldUpdateOperationsInput | string
+  fatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  grandfatherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  alternatePhone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bylawCreated?: Prisma.EdirBylawVersionUncheckedUpdateManyWithoutCreatorNestedInput
+  bylawAdopted?: Prisma.EdirBylawVersionUncheckedUpdateManyWithoutAdopterNestedInput
+  bylawHistory?: Prisma.EdirBylawHistoryUncheckedUpdateManyWithoutActorNestedInput
+  bylawDocumentsCreated?: Prisma.PlatformBylawDocumentUncheckedUpdateManyWithoutCreatedByUserNestedInput
+  bylawVersionsCreated?: Prisma.PlatformBylawVersionUncheckedUpdateManyWithoutCreatedByUserNestedInput
+  contributionScheduleCreated?: Prisma.EdirContributionScheduleUncheckedUpdateManyWithoutCreatorNestedInput
+  edirContributionPaymentRequestsReviewed?: Prisma.EdirContributionPaymentRequestUncheckedUpdateManyWithoutReviewerNestedInput
+  familyHistory?: Prisma.EdirRelationshipHistoryUncheckedUpdateManyWithoutActorNestedInput
+  edirMembershipByUserId?: Prisma.EdirMembershipUncheckedUpdateManyWithoutUserRefNestedInput
+  edirHouseholdHeadByMembership?: Prisma.EdirMembershipUncheckedUpdateManyWithoutCurrentHeadUserRefNestedInput
+  edirHouseholdHeadSuccessionPrevious?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutPreviousHeadRefNestedInput
+  edirHouseholdHeadSuccessionSuccessor?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutSuccessorRefNestedInput
+  edirHouseholdHeadSuccessionActor?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutActorRefNestedInput
+  edirRelationshipByRelatedUserId?: Prisma.EdirRelationshipUncheckedUpdateManyWithoutRelatedUserRefNestedInput
+  edirOfficeHolderByUserId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutUserRefNestedInput
+  edirDeathEventBySubjectUserId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutSubjectUserRefNestedInput
+  equbCycleParticipationByUserId?: Prisma.EqubCycleParticipationUncheckedUpdateManyWithoutUserRefNestedInput
+  platformSubscriptionInstallmentsRecorded?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutPaidByRefNestedInput
+  platformSubscriptionInstallmentsSubmitted?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutSubmittedByRefNestedInput
+  platformSubscriptionInstallmentsReviewed?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutReviewedByRefNestedInput
+  equbPositionShareHolderByUserId?: Prisma.EqubPositionShareHolderUncheckedUpdateManyWithoutUserRefNestedInput
+  equbPayoutSignatureBySignatoryUserId?: Prisma.EqubPayoutSignatureUncheckedUpdateManyWithoutSignatoryUserRefNestedInput
+  equbSavingRequestBySubmittedByUserId?: Prisma.EqubSavingPaymentRequestUncheckedUpdateManyWithoutSubmittedByUserRefNestedInput
+  financePaymentByPayerUserId?: Prisma.FinancePaymentUncheckedUpdateManyWithoutPayerUserRefNestedInput
+  commsRecipientSnapshotByUserId?: Prisma.CommsRecipientSnapshotUncheckedUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutUserRefNestedInput
+  platformtenantaccessByGrantedByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutGrantedByUserRefNestedInput
+  platformtenantaccessByRevokedByUserId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
+  platformroleassignmentByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutUserRefNestedInput
+  platformroleassignmentByAssignedByUserId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutAssignedByUserRefNestedInput
+  platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
+  platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
+  platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -5746,6 +7391,9 @@ export type PlatformUserAccountCreateWithoutPlatformsupportaccessgrantByOperator
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -5785,6 +7433,9 @@ export type PlatformUserAccountCreateWithoutPlatformsupportaccessgrantByOperator
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryCreateNestedManyWithoutChangedByUserRefInput
@@ -5847,6 +7498,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportaccessgrantB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -5885,6 +7539,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportaccessgrantB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
@@ -5951,6 +7608,9 @@ export type PlatformUserAccountCreateWithoutPlatformsupportaccessgrantByRevokedB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -5990,6 +7650,9 @@ export type PlatformUserAccountCreateWithoutPlatformsupportaccessgrantByRevokedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryCreateNestedManyWithoutChangedByUserRefInput
@@ -6052,6 +7715,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportaccessgrantB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -6090,6 +7756,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformsupportaccessgrantB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
@@ -6167,6 +7836,9 @@ export type PlatformUserAccountUpdateWithoutPlatformsupportaccessgrantByOperator
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6206,6 +7878,9 @@ export type PlatformUserAccountUpdateWithoutPlatformsupportaccessgrantByOperator
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUpdateManyWithoutChangedByUserRefNestedInput
@@ -6268,6 +7943,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportaccessgrantB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6306,6 +7984,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportaccessgrantB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
@@ -6378,6 +8059,9 @@ export type PlatformUserAccountUpdateWithoutPlatformsupportaccessgrantByRevokedB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6417,6 +8101,9 @@ export type PlatformUserAccountUpdateWithoutPlatformsupportaccessgrantByRevokedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUpdateManyWithoutChangedByUserRefNestedInput
@@ -6479,6 +8166,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportaccessgrantB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6517,6 +8207,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformsupportaccessgrantB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
@@ -6578,6 +8271,9 @@ export type PlatformUserAccountCreateWithoutBylawDocumentsCreatedInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -6616,6 +8312,9 @@ export type PlatformUserAccountCreateWithoutBylawDocumentsCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -6679,6 +8378,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawDocumentsCreatedInput 
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -6716,6 +8418,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawDocumentsCreatedInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -6794,6 +8499,9 @@ export type PlatformUserAccountUpdateWithoutBylawDocumentsCreatedInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6832,6 +8540,9 @@ export type PlatformUserAccountUpdateWithoutBylawDocumentsCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -6895,6 +8606,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawDocumentsCreatedInput 
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6932,6 +8646,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawDocumentsCreatedInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -6994,6 +8711,9 @@ export type PlatformUserAccountCreateWithoutBylawVersionsCreatedInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -7032,6 +8752,9 @@ export type PlatformUserAccountCreateWithoutBylawVersionsCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -7095,6 +8818,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawVersionsCreatedInput =
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -7132,6 +8858,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawVersionsCreatedInput =
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -7210,6 +8939,9 @@ export type PlatformUserAccountUpdateWithoutBylawVersionsCreatedInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -7248,6 +8980,9 @@ export type PlatformUserAccountUpdateWithoutBylawVersionsCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -7311,6 +9046,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawVersionsCreatedInput =
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -7348,6 +9086,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawVersionsCreatedInput =
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -7410,6 +9151,9 @@ export type PlatformUserAccountCreateWithoutBylawCreatedInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -7448,6 +9192,9 @@ export type PlatformUserAccountCreateWithoutBylawCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -7511,6 +9258,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawCreatedInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -7548,6 +9298,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -7615,6 +9368,9 @@ export type PlatformUserAccountCreateWithoutBylawAdoptedInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -7653,6 +9409,9 @@ export type PlatformUserAccountCreateWithoutBylawAdoptedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -7716,6 +9475,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawAdoptedInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -7753,6 +9515,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawAdoptedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -7831,6 +9596,9 @@ export type PlatformUserAccountUpdateWithoutBylawCreatedInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -7869,6 +9637,9 @@ export type PlatformUserAccountUpdateWithoutBylawCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -7932,6 +9703,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawCreatedInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -7969,6 +9743,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -8042,6 +9819,9 @@ export type PlatformUserAccountUpdateWithoutBylawAdoptedInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -8080,6 +9860,9 @@ export type PlatformUserAccountUpdateWithoutBylawAdoptedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -8143,6 +9926,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawAdoptedInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -8180,6 +9966,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawAdoptedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -8242,6 +10031,9 @@ export type PlatformUserAccountCreateWithoutBylawHistoryInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -8280,6 +10072,9 @@ export type PlatformUserAccountCreateWithoutBylawHistoryInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -8343,6 +10138,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawHistoryInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -8380,6 +10178,9 @@ export type PlatformUserAccountUncheckedCreateWithoutBylawHistoryInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -8458,6 +10259,9 @@ export type PlatformUserAccountUpdateWithoutBylawHistoryInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -8496,6 +10300,9 @@ export type PlatformUserAccountUpdateWithoutBylawHistoryInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -8559,6 +10366,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawHistoryInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -8596,6 +10406,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutBylawHistoryInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -8658,6 +10471,9 @@ export type PlatformUserAccountCreateWithoutEdirruleversionByCreatedByUserIdInpu
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -8697,6 +10513,9 @@ export type PlatformUserAccountCreateWithoutEdirruleversionByCreatedByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryCreateNestedManyWithoutChangedByUserRefInput
@@ -8759,6 +10578,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirruleversionByCreatedByU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -8797,6 +10619,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirruleversionByCreatedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedCreateNestedManyWithoutChangedByUserRefInput
@@ -8874,6 +10699,9 @@ export type PlatformUserAccountUpdateWithoutEdirruleversionByCreatedByUserIdInpu
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -8913,6 +10741,9 @@ export type PlatformUserAccountUpdateWithoutEdirruleversionByCreatedByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUpdateManyWithoutChangedByUserRefNestedInput
@@ -8975,6 +10806,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirruleversionByCreatedByU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -9013,6 +10847,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirruleversionByCreatedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirmembershiphistoryByChangedByUserId?: Prisma.EdirMembershipHistoryUncheckedUpdateManyWithoutChangedByUserRefNestedInput
@@ -9074,6 +10911,9 @@ export type PlatformUserAccountCreateWithoutEdirMembershipByUserIdInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -9112,6 +10952,9 @@ export type PlatformUserAccountCreateWithoutEdirMembershipByUserIdInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -9175,6 +11018,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirMembershipByUserIdInput
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -9212,6 +11058,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirMembershipByUserIdInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -9279,6 +11128,9 @@ export type PlatformUserAccountCreateWithoutEdirHouseholdHeadByMembershipInput =
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -9317,6 +11169,9 @@ export type PlatformUserAccountCreateWithoutEdirHouseholdHeadByMembershipInput =
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -9380,6 +11235,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirHouseholdHeadByMembersh
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -9417,6 +11275,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirHouseholdHeadByMembersh
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -9495,6 +11356,9 @@ export type PlatformUserAccountUpdateWithoutEdirMembershipByUserIdInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -9533,6 +11397,9 @@ export type PlatformUserAccountUpdateWithoutEdirMembershipByUserIdInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -9596,6 +11463,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirMembershipByUserIdInput
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -9633,6 +11503,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirMembershipByUserIdInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -9706,6 +11579,9 @@ export type PlatformUserAccountUpdateWithoutEdirHouseholdHeadByMembershipInput =
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -9744,6 +11620,9 @@ export type PlatformUserAccountUpdateWithoutEdirHouseholdHeadByMembershipInput =
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -9807,6 +11686,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirHouseholdHeadByMembersh
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -9844,6 +11726,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirHouseholdHeadByMembersh
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -9906,6 +11791,9 @@ export type PlatformUserAccountCreateWithoutEdirHouseholdHeadSuccessionPreviousI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -9944,6 +11832,9 @@ export type PlatformUserAccountCreateWithoutEdirHouseholdHeadSuccessionPreviousI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -10007,6 +11898,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirHouseholdHeadSuccession
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -10044,6 +11938,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirHouseholdHeadSuccession
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -10111,6 +12008,9 @@ export type PlatformUserAccountCreateWithoutEdirHouseholdHeadSuccessionSuccessor
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -10149,6 +12049,9 @@ export type PlatformUserAccountCreateWithoutEdirHouseholdHeadSuccessionSuccessor
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -10212,6 +12115,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirHouseholdHeadSuccession
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -10249,6 +12155,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirHouseholdHeadSuccession
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -10316,6 +12225,9 @@ export type PlatformUserAccountCreateWithoutEdirHouseholdHeadSuccessionActorInpu
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -10354,6 +12266,9 @@ export type PlatformUserAccountCreateWithoutEdirHouseholdHeadSuccessionActorInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -10417,6 +12332,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirHouseholdHeadSuccession
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -10454,6 +12372,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirHouseholdHeadSuccession
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -10532,6 +12453,9 @@ export type PlatformUserAccountUpdateWithoutEdirHouseholdHeadSuccessionPreviousI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -10570,6 +12494,9 @@ export type PlatformUserAccountUpdateWithoutEdirHouseholdHeadSuccessionPreviousI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -10633,6 +12560,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirHouseholdHeadSuccession
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -10670,6 +12600,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirHouseholdHeadSuccession
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -10743,6 +12676,9 @@ export type PlatformUserAccountUpdateWithoutEdirHouseholdHeadSuccessionSuccessor
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -10781,6 +12717,9 @@ export type PlatformUserAccountUpdateWithoutEdirHouseholdHeadSuccessionSuccessor
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -10844,6 +12783,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirHouseholdHeadSuccession
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -10881,6 +12823,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirHouseholdHeadSuccession
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -10954,6 +12899,9 @@ export type PlatformUserAccountUpdateWithoutEdirHouseholdHeadSuccessionActorInpu
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -10992,6 +12940,9 @@ export type PlatformUserAccountUpdateWithoutEdirHouseholdHeadSuccessionActorInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -11055,6 +13006,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirHouseholdHeadSuccession
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -11092,6 +13046,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirHouseholdHeadSuccession
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -11154,6 +13111,9 @@ export type PlatformUserAccountCreateWithoutEdirmembershiphistoryByChangedByUser
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -11193,6 +13153,9 @@ export type PlatformUserAccountCreateWithoutEdirmembershiphistoryByChangedByUser
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -11255,6 +13218,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirmembershiphistoryByChan
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -11293,6 +13259,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirmembershiphistoryByChan
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -11370,6 +13339,9 @@ export type PlatformUserAccountUpdateWithoutEdirmembershiphistoryByChangedByUser
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -11409,6 +13381,9 @@ export type PlatformUserAccountUpdateWithoutEdirmembershiphistoryByChangedByUser
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -11471,6 +13446,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirmembershiphistoryByChan
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -11509,6 +13487,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirmembershiphistoryByChan
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -11570,6 +13551,9 @@ export type PlatformUserAccountCreateWithoutEdirRelationshipByRelatedUserIdInput
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -11608,6 +13592,9 @@ export type PlatformUserAccountCreateWithoutEdirRelationshipByRelatedUserIdInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -11671,6 +13658,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirRelationshipByRelatedUs
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -11708,6 +13698,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirRelationshipByRelatedUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -11775,6 +13768,9 @@ export type PlatformUserAccountCreateWithoutEdirrelationshipByVerifiedByUserIdIn
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -11814,6 +13810,9 @@ export type PlatformUserAccountCreateWithoutEdirrelationshipByVerifiedByUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -11876,6 +13875,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirrelationshipByVerifiedB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -11914,6 +13916,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirrelationshipByVerifiedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -11991,6 +13996,9 @@ export type PlatformUserAccountUpdateWithoutEdirRelationshipByRelatedUserIdInput
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -12029,6 +14037,9 @@ export type PlatformUserAccountUpdateWithoutEdirRelationshipByRelatedUserIdInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -12092,6 +14103,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirRelationshipByRelatedUs
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -12129,6 +14143,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirRelationshipByRelatedUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -12202,6 +14219,9 @@ export type PlatformUserAccountUpdateWithoutEdirrelationshipByVerifiedByUserIdIn
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -12241,6 +14261,9 @@ export type PlatformUserAccountUpdateWithoutEdirrelationshipByVerifiedByUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -12303,6 +14326,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirrelationshipByVerifiedB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -12341,6 +14367,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirrelationshipByVerifiedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -12402,6 +14431,9 @@ export type PlatformUserAccountCreateWithoutFamilyHistoryInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -12440,6 +14472,9 @@ export type PlatformUserAccountCreateWithoutFamilyHistoryInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -12503,6 +14538,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFamilyHistoryInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -12540,6 +14578,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFamilyHistoryInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -12618,6 +14659,9 @@ export type PlatformUserAccountUpdateWithoutFamilyHistoryInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -12656,6 +14700,9 @@ export type PlatformUserAccountUpdateWithoutFamilyHistoryInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -12719,6 +14766,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFamilyHistoryInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -12756,6 +14806,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFamilyHistoryInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -12818,6 +14871,9 @@ export type PlatformUserAccountCreateWithoutEdirContributionPaymentRequestsRevie
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -12856,6 +14912,9 @@ export type PlatformUserAccountCreateWithoutEdirContributionPaymentRequestsRevie
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -12919,6 +14978,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirContributionPaymentRequ
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -12956,6 +15018,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirContributionPaymentRequ
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -13034,6 +15099,9 @@ export type PlatformUserAccountUpdateWithoutEdirContributionPaymentRequestsRevie
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -13072,6 +15140,9 @@ export type PlatformUserAccountUpdateWithoutEdirContributionPaymentRequestsRevie
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -13135,6 +15206,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirContributionPaymentRequ
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -13172,6 +15246,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirContributionPaymentRequ
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -13234,6 +15311,9 @@ export type PlatformUserAccountCreateWithoutContributionScheduleCreatedInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -13272,6 +15352,9 @@ export type PlatformUserAccountCreateWithoutContributionScheduleCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -13335,6 +15418,9 @@ export type PlatformUserAccountUncheckedCreateWithoutContributionScheduleCreated
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -13372,6 +15458,9 @@ export type PlatformUserAccountUncheckedCreateWithoutContributionScheduleCreated
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -13450,6 +15539,9 @@ export type PlatformUserAccountUpdateWithoutContributionScheduleCreatedInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -13488,6 +15580,9 @@ export type PlatformUserAccountUpdateWithoutContributionScheduleCreatedInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -13551,6 +15646,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutContributionScheduleCreated
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -13588,6 +15686,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutContributionScheduleCreated
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -13650,6 +15751,9 @@ export type PlatformUserAccountCreateWithoutEdirexemptionByApprovedByUserIdInput
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -13689,6 +15793,9 @@ export type PlatformUserAccountCreateWithoutEdirexemptionByApprovedByUserIdInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -13751,6 +15858,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirexemptionByApprovedByUs
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -13789,6 +15899,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirexemptionByApprovedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -13866,6 +15979,9 @@ export type PlatformUserAccountUpdateWithoutEdirexemptionByApprovedByUserIdInput
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -13905,6 +16021,9 @@ export type PlatformUserAccountUpdateWithoutEdirexemptionByApprovedByUserIdInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -13967,6 +16086,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirexemptionByApprovedByUs
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -14005,6 +16127,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirexemptionByApprovedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -14066,6 +16191,9 @@ export type PlatformUserAccountCreateWithoutEdirgovernancedecisionByRecordedByUs
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -14105,6 +16233,9 @@ export type PlatformUserAccountCreateWithoutEdirgovernancedecisionByRecordedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -14167,6 +16298,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirgovernancedecisionByRec
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -14205,6 +16339,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirgovernancedecisionByRec
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -14282,6 +16419,9 @@ export type PlatformUserAccountUpdateWithoutEdirgovernancedecisionByRecordedByUs
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -14321,6 +16461,9 @@ export type PlatformUserAccountUpdateWithoutEdirgovernancedecisionByRecordedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -14383,6 +16526,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirgovernancedecisionByRec
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -14421,6 +16567,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirgovernancedecisionByRec
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -14482,6 +16631,9 @@ export type PlatformUserAccountCreateWithoutEdirOfficeHolderByUserIdInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -14520,6 +16672,9 @@ export type PlatformUserAccountCreateWithoutEdirOfficeHolderByUserIdInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -14583,6 +16738,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirOfficeHolderByUserIdInp
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -14620,6 +16778,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirOfficeHolderByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -14687,6 +16848,9 @@ export type PlatformUserAccountCreateWithoutEdirofficeholderassignmentByAppointe
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -14726,6 +16890,9 @@ export type PlatformUserAccountCreateWithoutEdirofficeholderassignmentByAppointe
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -14788,6 +16955,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirofficeholderassignmentB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -14826,6 +16996,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirofficeholderassignmentB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -14903,6 +17076,9 @@ export type PlatformUserAccountUpdateWithoutEdirOfficeHolderByUserIdInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -14941,6 +17117,9 @@ export type PlatformUserAccountUpdateWithoutEdirOfficeHolderByUserIdInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -15004,6 +17183,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirOfficeHolderByUserIdInp
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -15041,6 +17223,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirOfficeHolderByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -15114,6 +17299,9 @@ export type PlatformUserAccountUpdateWithoutEdirofficeholderassignmentByAppointe
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -15153,6 +17341,9 @@ export type PlatformUserAccountUpdateWithoutEdirofficeholderassignmentByAppointe
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -15215,6 +17406,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirofficeholderassignmentB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -15253,6 +17447,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirofficeholderassignmentB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -15314,6 +17511,9 @@ export type PlatformUserAccountCreateWithoutEdirDeathEventBySubjectUserIdInput =
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -15352,6 +17552,9 @@ export type PlatformUserAccountCreateWithoutEdirDeathEventBySubjectUserIdInput =
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -15415,6 +17618,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirDeathEventBySubjectUser
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -15452,6 +17658,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirDeathEventBySubjectUser
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -15519,6 +17728,9 @@ export type PlatformUserAccountCreateWithoutEdirdeatheventByReportedByUserIdInpu
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -15558,6 +17770,9 @@ export type PlatformUserAccountCreateWithoutEdirdeatheventByReportedByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -15620,6 +17835,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirdeatheventByReportedByU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -15658,6 +17876,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirdeatheventByReportedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -15724,6 +17945,9 @@ export type PlatformUserAccountCreateWithoutEdirdeatheventByVerifiedByUserIdInpu
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -15763,6 +17987,9 @@ export type PlatformUserAccountCreateWithoutEdirdeatheventByVerifiedByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -15825,6 +18052,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirdeatheventByVerifiedByU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -15863,6 +18093,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirdeatheventByVerifiedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -15940,6 +18173,9 @@ export type PlatformUserAccountUpdateWithoutEdirDeathEventBySubjectUserIdInput =
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -15978,6 +18214,9 @@ export type PlatformUserAccountUpdateWithoutEdirDeathEventBySubjectUserIdInput =
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -16041,6 +18280,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirDeathEventBySubjectUser
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -16078,6 +18320,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirDeathEventBySubjectUser
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -16151,6 +18396,9 @@ export type PlatformUserAccountUpdateWithoutEdirdeatheventByReportedByUserIdInpu
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -16190,6 +18438,9 @@ export type PlatformUserAccountUpdateWithoutEdirdeatheventByReportedByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -16252,6 +18503,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirdeatheventByReportedByU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -16290,6 +18544,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirdeatheventByReportedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -16362,6 +18619,9 @@ export type PlatformUserAccountUpdateWithoutEdirdeatheventByVerifiedByUserIdInpu
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -16401,6 +18661,9 @@ export type PlatformUserAccountUpdateWithoutEdirdeatheventByVerifiedByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -16463,6 +18726,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirdeatheventByVerifiedByU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -16501,6 +18767,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirdeatheventByVerifiedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -16562,6 +18831,9 @@ export type PlatformUserAccountCreateWithoutEdireventassistanceByAssignedByUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -16601,6 +18873,9 @@ export type PlatformUserAccountCreateWithoutEdireventassistanceByAssignedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -16663,6 +18938,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdireventassistanceByAssign
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -16701,6 +18979,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdireventassistanceByAssign
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -16778,6 +19059,9 @@ export type PlatformUserAccountUpdateWithoutEdireventassistanceByAssignedByUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -16817,6 +19101,9 @@ export type PlatformUserAccountUpdateWithoutEdireventassistanceByAssignedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -16879,6 +19166,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdireventassistanceByAssign
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -16917,6 +19207,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdireventassistanceByAssign
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -16978,6 +19271,9 @@ export type PlatformUserAccountCreateWithoutEdirtirumbaeventByCreatedByUserIdInp
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -17017,6 +19313,9 @@ export type PlatformUserAccountCreateWithoutEdirtirumbaeventByCreatedByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -17079,6 +19378,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirtirumbaeventByCreatedBy
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -17117,6 +19419,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirtirumbaeventByCreatedBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -17194,6 +19499,9 @@ export type PlatformUserAccountUpdateWithoutEdirtirumbaeventByCreatedByUserIdInp
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -17233,6 +19541,9 @@ export type PlatformUserAccountUpdateWithoutEdirtirumbaeventByCreatedByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -17295,6 +19606,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirtirumbaeventByCreatedBy
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -17333,6 +19647,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirtirumbaeventByCreatedBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -17394,6 +19711,9 @@ export type PlatformUserAccountCreateWithoutEdirbenefitapprovalByApproverUserIdI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -17433,6 +19753,9 @@ export type PlatformUserAccountCreateWithoutEdirbenefitapprovalByApproverUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -17495,6 +19818,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirbenefitapprovalByApprov
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -17533,6 +19859,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEdirbenefitapprovalByApprov
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -17610,6 +19939,9 @@ export type PlatformUserAccountUpdateWithoutEdirbenefitapprovalByApproverUserIdI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -17649,6 +19981,9 @@ export type PlatformUserAccountUpdateWithoutEdirbenefitapprovalByApproverUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -17711,6 +20046,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirbenefitapprovalByApprov
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -17749,6 +20087,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEdirbenefitapprovalByApprov
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -17810,6 +20151,9 @@ export type PlatformUserAccountCreateWithoutEqubcyclerequestByRequestedByUserIdI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -17849,6 +20193,9 @@ export type PlatformUserAccountCreateWithoutEqubcyclerequestByRequestedByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -17911,6 +20258,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubcyclerequestByRequested
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -17949,6 +20299,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubcyclerequestByRequested
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -18026,6 +20379,9 @@ export type PlatformUserAccountUpdateWithoutEqubcyclerequestByRequestedByUserIdI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -18065,6 +20421,9 @@ export type PlatformUserAccountUpdateWithoutEqubcyclerequestByRequestedByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -18127,6 +20486,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubcyclerequestByRequested
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -18165,6 +20527,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubcyclerequestByRequested
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -18226,6 +20591,9 @@ export type PlatformUserAccountCreateWithoutEqubCycleParticipationByUserIdInput 
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -18264,6 +20632,9 @@ export type PlatformUserAccountCreateWithoutEqubCycleParticipationByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -18327,6 +20698,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubCycleParticipationByUse
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -18364,6 +20738,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubCycleParticipationByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -18442,6 +20819,9 @@ export type PlatformUserAccountUpdateWithoutEqubCycleParticipationByUserIdInput 
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -18480,6 +20860,9 @@ export type PlatformUserAccountUpdateWithoutEqubCycleParticipationByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -18543,6 +20926,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubCycleParticipationByUse
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -18580,6 +20966,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubCycleParticipationByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -18642,6 +21031,9 @@ export type PlatformUserAccountCreateWithoutEqubparticipationexitsettlementByMem
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -18681,6 +21073,9 @@ export type PlatformUserAccountCreateWithoutEqubparticipationexitsettlementByMem
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -18743,6 +21138,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubparticipationexitsettle
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -18781,6 +21179,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubparticipationexitsettle
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -18847,6 +21248,9 @@ export type PlatformUserAccountCreateWithoutEqubparticipationexitsettlementByPai
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -18886,6 +21290,9 @@ export type PlatformUserAccountCreateWithoutEqubparticipationexitsettlementByPai
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -18948,6 +21355,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubparticipationexitsettle
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -18986,6 +21396,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubparticipationexitsettle
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -19063,6 +21476,9 @@ export type PlatformUserAccountUpdateWithoutEqubparticipationexitsettlementByMem
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19102,6 +21518,9 @@ export type PlatformUserAccountUpdateWithoutEqubparticipationexitsettlementByMem
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -19164,6 +21583,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubparticipationexitsettle
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19202,6 +21624,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubparticipationexitsettle
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -19274,6 +21699,9 @@ export type PlatformUserAccountUpdateWithoutEqubparticipationexitsettlementByPai
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19313,6 +21741,9 @@ export type PlatformUserAccountUpdateWithoutEqubparticipationexitsettlementByPai
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -19375,6 +21806,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubparticipationexitsettle
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19413,6 +21847,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubparticipationexitsettle
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -19474,6 +21911,9 @@ export type PlatformUserAccountCreateWithoutEqubpayoutByWinnerMemberIdInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -19513,6 +21953,9 @@ export type PlatformUserAccountCreateWithoutEqubpayoutByWinnerMemberIdInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -19575,6 +22018,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubpayoutByWinnerMemberIdI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -19613,6 +22059,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubpayoutByWinnerMemberIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -19690,6 +22139,9 @@ export type PlatformUserAccountUpdateWithoutEqubpayoutByWinnerMemberIdInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19729,6 +22181,9 @@ export type PlatformUserAccountUpdateWithoutEqubpayoutByWinnerMemberIdInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -19791,6 +22246,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubpayoutByWinnerMemberIdI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19829,6 +22287,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubpayoutByWinnerMemberIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -19890,6 +22351,9 @@ export type PlatformUserAccountCreateWithoutEqubroundbuyrequestByRequesterUserId
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -19929,6 +22393,9 @@ export type PlatformUserAccountCreateWithoutEqubroundbuyrequestByRequesterUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -19991,6 +22458,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubroundbuyrequestByReques
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -20029,6 +22499,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubroundbuyrequestByReques
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -20106,6 +22579,9 @@ export type PlatformUserAccountUpdateWithoutEqubroundbuyrequestByRequesterUserId
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -20145,6 +22621,9 @@ export type PlatformUserAccountUpdateWithoutEqubroundbuyrequestByRequesterUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -20207,6 +22686,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubroundbuyrequestByReques
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -20245,6 +22727,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubroundbuyrequestByReques
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -20306,6 +22791,9 @@ export type PlatformUserAccountCreateWithoutEqubturntransferByRequestedByUserIdI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -20345,6 +22833,9 @@ export type PlatformUserAccountCreateWithoutEqubturntransferByRequestedByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -20407,6 +22898,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubturntransferByRequested
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -20445,6 +22939,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubturntransferByRequested
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -20522,6 +23019,9 @@ export type PlatformUserAccountUpdateWithoutEqubturntransferByRequestedByUserIdI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -20561,6 +23061,9 @@ export type PlatformUserAccountUpdateWithoutEqubturntransferByRequestedByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -20623,6 +23126,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubturntransferByRequested
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -20661,6 +23167,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubturntransferByRequested
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -20722,6 +23231,9 @@ export type PlatformUserAccountCreateWithoutEqubpayoutsignatureBySignedByUserIdI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -20761,6 +23273,9 @@ export type PlatformUserAccountCreateWithoutEqubpayoutsignatureBySignedByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -20823,6 +23338,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubpayoutsignatureBySigned
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -20861,6 +23379,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubpayoutsignatureBySigned
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -20927,6 +23448,9 @@ export type PlatformUserAccountCreateWithoutEqubPayoutSignatureBySignatoryUserId
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -20965,6 +23489,9 @@ export type PlatformUserAccountCreateWithoutEqubPayoutSignatureBySignatoryUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -21028,6 +23555,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubPayoutSignatureBySignat
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -21065,6 +23595,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubPayoutSignatureBySignat
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -21143,6 +23676,9 @@ export type PlatformUserAccountUpdateWithoutEqubpayoutsignatureBySignedByUserIdI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -21182,6 +23718,9 @@ export type PlatformUserAccountUpdateWithoutEqubpayoutsignatureBySignedByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -21244,6 +23783,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubpayoutsignatureBySigned
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -21282,6 +23824,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubpayoutsignatureBySigned
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -21354,6 +23899,9 @@ export type PlatformUserAccountUpdateWithoutEqubPayoutSignatureBySignatoryUserId
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -21392,6 +23940,9 @@ export type PlatformUserAccountUpdateWithoutEqubPayoutSignatureBySignatoryUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -21455,6 +24006,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubPayoutSignatureBySignat
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -21492,6 +24046,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubPayoutSignatureBySignat
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -21554,6 +24111,9 @@ export type PlatformUserAccountCreateWithoutEqubsavingpenaltyByCreatedByUserIdIn
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -21593,6 +24153,9 @@ export type PlatformUserAccountCreateWithoutEqubsavingpenaltyByCreatedByUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -21655,6 +24218,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubsavingpenaltyByCreatedB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -21693,6 +24259,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubsavingpenaltyByCreatedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -21759,6 +24328,9 @@ export type PlatformUserAccountCreateWithoutEqubsavingpenaltyByWaivedByUserIdInp
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -21798,6 +24370,9 @@ export type PlatformUserAccountCreateWithoutEqubsavingpenaltyByWaivedByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -21860,6 +24435,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubsavingpenaltyByWaivedBy
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -21898,6 +24476,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubsavingpenaltyByWaivedBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -21975,6 +24556,9 @@ export type PlatformUserAccountUpdateWithoutEqubsavingpenaltyByCreatedByUserIdIn
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22014,6 +24598,9 @@ export type PlatformUserAccountUpdateWithoutEqubsavingpenaltyByCreatedByUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -22076,6 +24663,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubsavingpenaltyByCreatedB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22114,6 +24704,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubsavingpenaltyByCreatedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -22186,6 +24779,9 @@ export type PlatformUserAccountUpdateWithoutEqubsavingpenaltyByWaivedByUserIdInp
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22225,6 +24821,9 @@ export type PlatformUserAccountUpdateWithoutEqubsavingpenaltyByWaivedByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -22287,6 +24886,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubsavingpenaltyByWaivedBy
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22325,6 +24927,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubsavingpenaltyByWaivedBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -22386,6 +24991,9 @@ export type PlatformUserAccountCreateWithoutEqubSavingRequestBySubmittedByUserId
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -22424,6 +25032,9 @@ export type PlatformUserAccountCreateWithoutEqubSavingRequestBySubmittedByUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -22487,6 +25098,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubSavingRequestBySubmitte
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -22524,6 +25138,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubSavingRequestBySubmitte
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -22591,6 +25208,9 @@ export type PlatformUserAccountCreateWithoutEqubsavingrequestByReviewedByUserIdI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -22630,6 +25250,9 @@ export type PlatformUserAccountCreateWithoutEqubsavingrequestByReviewedByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -22692,6 +25315,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubsavingrequestByReviewed
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -22730,6 +25356,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubsavingrequestByReviewed
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -22807,6 +25436,9 @@ export type PlatformUserAccountUpdateWithoutEqubSavingRequestBySubmittedByUserId
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22845,6 +25477,9 @@ export type PlatformUserAccountUpdateWithoutEqubSavingRequestBySubmittedByUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -22908,6 +25543,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubSavingRequestBySubmitte
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22945,6 +25583,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubSavingRequestBySubmitte
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -23018,6 +25659,9 @@ export type PlatformUserAccountUpdateWithoutEqubsavingrequestByReviewedByUserIdI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23057,6 +25701,9 @@ export type PlatformUserAccountUpdateWithoutEqubsavingrequestByReviewedByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -23119,6 +25766,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubsavingrequestByReviewed
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23157,6 +25807,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubsavingrequestByReviewed
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -23218,6 +25871,9 @@ export type PlatformUserAccountCreateWithoutEqubPositionShareHolderByUserIdInput
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -23256,6 +25912,9 @@ export type PlatformUserAccountCreateWithoutEqubPositionShareHolderByUserIdInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -23319,6 +25978,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubPositionShareHolderByUs
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -23356,6 +26018,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubPositionShareHolderByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -23434,6 +26099,9 @@ export type PlatformUserAccountUpdateWithoutEqubPositionShareHolderByUserIdInput
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23472,6 +26140,9 @@ export type PlatformUserAccountUpdateWithoutEqubPositionShareHolderByUserIdInput
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -23535,6 +26206,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubPositionShareHolderByUs
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23572,6 +26246,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubPositionShareHolderByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -23634,6 +26311,9 @@ export type PlatformUserAccountCreateWithoutEqubparticipationhistoryByChangedByU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -23673,6 +26353,9 @@ export type PlatformUserAccountCreateWithoutEqubparticipationhistoryByChangedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -23735,6 +26418,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubparticipationhistoryByC
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -23773,6 +26459,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubparticipationhistoryByC
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -23850,6 +26539,9 @@ export type PlatformUserAccountUpdateWithoutEqubparticipationhistoryByChangedByU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23889,6 +26581,9 @@ export type PlatformUserAccountUpdateWithoutEqubparticipationhistoryByChangedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -23951,6 +26646,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubparticipationhistoryByC
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23989,6 +26687,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubparticipationhistoryByC
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -24050,6 +26751,9 @@ export type PlatformUserAccountCreateWithoutEqubselectionresultByRecordedByUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -24089,6 +26793,9 @@ export type PlatformUserAccountCreateWithoutEqubselectionresultByRecordedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -24151,6 +26858,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubselectionresultByRecord
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -24189,6 +26899,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubselectionresultByRecord
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -24255,6 +26968,9 @@ export type PlatformUserAccountCreateWithoutEqubselectionresultByApprovedByUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -24294,6 +27010,9 @@ export type PlatformUserAccountCreateWithoutEqubselectionresultByApprovedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -24356,6 +27075,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubselectionresultByApprov
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -24394,6 +27116,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubselectionresultByApprov
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -24471,6 +27196,9 @@ export type PlatformUserAccountUpdateWithoutEqubselectionresultByRecordedByUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -24510,6 +27238,9 @@ export type PlatformUserAccountUpdateWithoutEqubselectionresultByRecordedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -24572,6 +27303,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubselectionresultByRecord
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -24610,6 +27344,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubselectionresultByRecord
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -24682,6 +27419,9 @@ export type PlatformUserAccountUpdateWithoutEqubselectionresultByApprovedByUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -24721,6 +27461,9 @@ export type PlatformUserAccountUpdateWithoutEqubselectionresultByApprovedByUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -24783,6 +27526,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubselectionresultByApprov
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -24821,6 +27567,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubselectionresultByApprov
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -24882,6 +27631,9 @@ export type PlatformUserAccountCreateWithoutEqubpayoutauthorizationByApproverUse
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -24921,6 +27673,9 @@ export type PlatformUserAccountCreateWithoutEqubpayoutauthorizationByApproverUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -24983,6 +27738,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubpayoutauthorizationByAp
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -25021,6 +27779,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubpayoutauthorizationByAp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -25098,6 +27859,9 @@ export type PlatformUserAccountUpdateWithoutEqubpayoutauthorizationByApproverUse
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -25137,6 +27901,9 @@ export type PlatformUserAccountUpdateWithoutEqubpayoutauthorizationByApproverUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -25199,6 +27966,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubpayoutauthorizationByAp
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -25237,6 +28007,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubpayoutauthorizationByAp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -25298,6 +28071,9 @@ export type PlatformUserAccountCreateWithoutEqubcyclereconciliationByClosedByUse
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -25337,6 +28113,9 @@ export type PlatformUserAccountCreateWithoutEqubcyclereconciliationByClosedByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -25399,6 +28178,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubcyclereconciliationByCl
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -25437,6 +28219,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubcyclereconciliationByCl
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -25514,6 +28299,9 @@ export type PlatformUserAccountUpdateWithoutEqubcyclereconciliationByClosedByUse
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -25553,6 +28341,9 @@ export type PlatformUserAccountUpdateWithoutEqubcyclereconciliationByClosedByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -25615,6 +28406,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubcyclereconciliationByCl
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -25653,6 +28447,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubcyclereconciliationByCl
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -25714,6 +28511,9 @@ export type PlatformUserAccountCreateWithoutEqubcycleexpenseByRecordedByUserIdIn
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -25753,6 +28553,9 @@ export type PlatformUserAccountCreateWithoutEqubcycleexpenseByRecordedByUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -25815,6 +28618,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubcycleexpenseByRecordedB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -25853,6 +28659,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubcycleexpenseByRecordedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -25930,6 +28739,9 @@ export type PlatformUserAccountUpdateWithoutEqubcycleexpenseByRecordedByUserIdIn
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -25969,6 +28781,9 @@ export type PlatformUserAccountUpdateWithoutEqubcycleexpenseByRecordedByUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -26031,6 +28846,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubcycleexpenseByRecordedB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -26069,6 +28887,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubcycleexpenseByRecordedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -26130,6 +28951,9 @@ export type PlatformUserAccountCreateWithoutEqubcycleincomeByRecordedByUserIdInp
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -26169,6 +28993,9 @@ export type PlatformUserAccountCreateWithoutEqubcycleincomeByRecordedByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -26231,6 +29058,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubcycleincomeByRecordedBy
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -26269,6 +29099,9 @@ export type PlatformUserAccountUncheckedCreateWithoutEqubcycleincomeByRecordedBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -26346,6 +29179,9 @@ export type PlatformUserAccountUpdateWithoutEqubcycleincomeByRecordedByUserIdInp
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -26385,6 +29221,9 @@ export type PlatformUserAccountUpdateWithoutEqubcycleincomeByRecordedByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -26447,6 +29286,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubcycleincomeByRecordedBy
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -26485,6 +29327,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutEqubcycleincomeByRecordedBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -26546,6 +29391,9 @@ export type PlatformUserAccountCreateWithoutFinancePaymentByPayerUserIdInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -26584,6 +29432,9 @@ export type PlatformUserAccountCreateWithoutFinancePaymentByPayerUserIdInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -26647,6 +29498,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancePaymentByPayerUserId
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -26684,6 +29538,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancePaymentByPayerUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -26751,6 +29608,9 @@ export type PlatformUserAccountCreateWithoutFinancepaymentByRecordedByUserIdInpu
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -26790,6 +29650,9 @@ export type PlatformUserAccountCreateWithoutFinancepaymentByRecordedByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -26852,6 +29715,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancepaymentByRecordedByU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -26890,6 +29756,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancepaymentByRecordedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -26967,6 +29836,9 @@ export type PlatformUserAccountUpdateWithoutFinancePaymentByPayerUserIdInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -27005,6 +29877,9 @@ export type PlatformUserAccountUpdateWithoutFinancePaymentByPayerUserIdInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -27068,6 +29943,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancePaymentByPayerUserId
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -27105,6 +29983,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancePaymentByPayerUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -27178,6 +30059,9 @@ export type PlatformUserAccountUpdateWithoutFinancepaymentByRecordedByUserIdInpu
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -27217,6 +30101,9 @@ export type PlatformUserAccountUpdateWithoutFinancepaymentByRecordedByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -27279,6 +30166,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancepaymentByRecordedByU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -27317,6 +30207,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancepaymentByRecordedByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -27378,6 +30271,9 @@ export type PlatformUserAccountCreateWithoutFinancepaymentevidenceByCapturedByUs
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -27417,6 +30313,9 @@ export type PlatformUserAccountCreateWithoutFinancepaymentevidenceByCapturedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -27479,6 +30378,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancepaymentevidenceByCap
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -27517,6 +30419,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancepaymentevidenceByCap
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -27594,6 +30499,9 @@ export type PlatformUserAccountUpdateWithoutFinancepaymentevidenceByCapturedByUs
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -27633,6 +30541,9 @@ export type PlatformUserAccountUpdateWithoutFinancepaymentevidenceByCapturedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -27695,6 +30606,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancepaymentevidenceByCap
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -27733,6 +30647,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancepaymentevidenceByCap
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -27794,6 +30711,9 @@ export type PlatformUserAccountCreateWithoutFinancecollectionreconciliationByRes
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -27833,6 +30753,9 @@ export type PlatformUserAccountCreateWithoutFinancecollectionreconciliationByRes
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -27895,6 +30818,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancecollectionreconcilia
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -27933,6 +30859,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancecollectionreconcilia
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -28010,6 +30939,9 @@ export type PlatformUserAccountUpdateWithoutFinancecollectionreconciliationByRes
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -28049,6 +30981,9 @@ export type PlatformUserAccountUpdateWithoutFinancecollectionreconciliationByRes
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -28111,6 +31046,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancecollectionreconcilia
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -28149,6 +31087,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancecollectionreconcilia
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -28210,6 +31151,9 @@ export type PlatformUserAccountCreateWithoutFinancefinancialadjustmentByActorUse
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -28249,6 +31193,9 @@ export type PlatformUserAccountCreateWithoutFinancefinancialadjustmentByActorUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -28311,6 +31258,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancefinancialadjustmentB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -28349,6 +31299,9 @@ export type PlatformUserAccountUncheckedCreateWithoutFinancefinancialadjustmentB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -28426,6 +31379,9 @@ export type PlatformUserAccountUpdateWithoutFinancefinancialadjustmentByActorUse
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -28465,6 +31421,9 @@ export type PlatformUserAccountUpdateWithoutFinancefinancialadjustmentByActorUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -28527,6 +31486,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancefinancialadjustmentB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -28565,6 +31527,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutFinancefinancialadjustmentB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -28626,6 +31591,9 @@ export type PlatformUserAccountCreateWithoutRecordsfileobjectByCreatedByUserIdIn
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -28665,6 +31633,9 @@ export type PlatformUserAccountCreateWithoutRecordsfileobjectByCreatedByUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -28727,6 +31698,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsfileobjectByCreatedB
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -28765,6 +31739,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsfileobjectByCreatedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -28842,6 +31819,9 @@ export type PlatformUserAccountUpdateWithoutRecordsfileobjectByCreatedByUserIdIn
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -28881,6 +31861,9 @@ export type PlatformUserAccountUpdateWithoutRecordsfileobjectByCreatedByUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -28943,6 +31926,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsfileobjectByCreatedB
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -28981,6 +31967,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsfileobjectByCreatedB
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -29042,6 +32031,9 @@ export type PlatformUserAccountCreateWithoutCommscommunicationeventByCreatedByUs
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -29081,6 +32073,9 @@ export type PlatformUserAccountCreateWithoutCommscommunicationeventByCreatedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -29143,6 +32138,9 @@ export type PlatformUserAccountUncheckedCreateWithoutCommscommunicationeventByCr
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -29181,6 +32179,9 @@ export type PlatformUserAccountUncheckedCreateWithoutCommscommunicationeventByCr
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -29258,6 +32259,9 @@ export type PlatformUserAccountUpdateWithoutCommscommunicationeventByCreatedByUs
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -29297,6 +32301,9 @@ export type PlatformUserAccountUpdateWithoutCommscommunicationeventByCreatedByUs
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -29359,6 +32366,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutCommscommunicationeventByCr
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -29397,6 +32407,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutCommscommunicationeventByCr
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -29458,6 +32471,9 @@ export type PlatformUserAccountCreateWithoutCommsRecipientSnapshotByUserIdInput 
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -29496,6 +32512,9 @@ export type PlatformUserAccountCreateWithoutCommsRecipientSnapshotByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -29559,6 +32578,9 @@ export type PlatformUserAccountUncheckedCreateWithoutCommsRecipientSnapshotByUse
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -29596,6 +32618,9 @@ export type PlatformUserAccountUncheckedCreateWithoutCommsRecipientSnapshotByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -29674,6 +32699,9 @@ export type PlatformUserAccountUpdateWithoutCommsRecipientSnapshotByUserIdInput 
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -29712,6 +32740,9 @@ export type PlatformUserAccountUpdateWithoutCommsRecipientSnapshotByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -29775,6 +32806,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutCommsRecipientSnapshotByUse
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -29812,6 +32846,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutCommsRecipientSnapshotByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -29874,6 +32911,9 @@ export type PlatformUserAccountCreateWithoutPlatformAdminNotificationByUserIdInp
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -29913,6 +32953,9 @@ export type PlatformUserAccountCreateWithoutPlatformAdminNotificationByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -29975,6 +33018,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformAdminNotificationBy
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -30013,6 +33059,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformAdminNotificationBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -30090,6 +33139,9 @@ export type PlatformUserAccountUpdateWithoutPlatformAdminNotificationByUserIdInp
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -30129,6 +33181,9 @@ export type PlatformUserAccountUpdateWithoutPlatformAdminNotificationByUserIdInp
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -30191,6 +33246,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformAdminNotificationBy
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -30229,6 +33287,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformAdminNotificationBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -30290,6 +33351,9 @@ export type PlatformUserAccountCreateWithoutPlatformMobilePushTokensByUserIdInpu
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -30329,6 +33393,9 @@ export type PlatformUserAccountCreateWithoutPlatformMobilePushTokensByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -30391,6 +33458,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformMobilePushTokensByU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -30429,6 +33499,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformMobilePushTokensByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -30506,6 +33579,9 @@ export type PlatformUserAccountUpdateWithoutPlatformMobilePushTokensByUserIdInpu
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -30545,6 +33621,9 @@ export type PlatformUserAccountUpdateWithoutPlatformMobilePushTokensByUserIdInpu
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -30607,6 +33686,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformMobilePushTokensByU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -30645,6 +33727,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformMobilePushTokensByU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -30706,6 +33791,9 @@ export type PlatformUserAccountCreateWithoutCommsInAppNotificationByUserIdInput 
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -30745,6 +33833,9 @@ export type PlatformUserAccountCreateWithoutCommsInAppNotificationByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -30807,6 +33898,9 @@ export type PlatformUserAccountUncheckedCreateWithoutCommsInAppNotificationByUse
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -30845,6 +33939,9 @@ export type PlatformUserAccountUncheckedCreateWithoutCommsInAppNotificationByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -30922,6 +34019,9 @@ export type PlatformUserAccountUpdateWithoutCommsInAppNotificationByUserIdInput 
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -30961,6 +34061,9 @@ export type PlatformUserAccountUpdateWithoutCommsInAppNotificationByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -31023,6 +34126,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutCommsInAppNotificationByUse
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -31061,6 +34167,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutCommsInAppNotificationByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -31122,6 +34231,9 @@ export type PlatformUserAccountCreateWithoutCommsnotificationpreferenceByUserIdI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -31161,6 +34273,9 @@ export type PlatformUserAccountCreateWithoutCommsnotificationpreferenceByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -31223,6 +34338,9 @@ export type PlatformUserAccountUncheckedCreateWithoutCommsnotificationpreference
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -31261,6 +34379,9 @@ export type PlatformUserAccountUncheckedCreateWithoutCommsnotificationpreference
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -31338,6 +34459,9 @@ export type PlatformUserAccountUpdateWithoutCommsnotificationpreferenceByUserIdI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -31377,6 +34501,9 @@ export type PlatformUserAccountUpdateWithoutCommsnotificationpreferenceByUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -31439,6 +34566,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutCommsnotificationpreference
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -31477,6 +34607,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutCommsnotificationpreference
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -31538,6 +34671,9 @@ export type PlatformUserAccountCreateWithoutRecordsimportbatchByOperatorUserIdIn
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -31577,6 +34713,9 @@ export type PlatformUserAccountCreateWithoutRecordsimportbatchByOperatorUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -31639,6 +34778,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsimportbatchByOperato
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -31677,6 +34819,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsimportbatchByOperato
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -31754,6 +34899,9 @@ export type PlatformUserAccountUpdateWithoutRecordsimportbatchByOperatorUserIdIn
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -31793,6 +34941,9 @@ export type PlatformUserAccountUpdateWithoutRecordsimportbatchByOperatorUserIdIn
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -31855,6 +35006,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsimportbatchByOperato
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -31893,6 +35047,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsimportbatchByOperato
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -31954,6 +35111,9 @@ export type PlatformUserAccountCreateWithoutRecordsimportedfactByEnteredByUserId
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -31993,6 +35153,9 @@ export type PlatformUserAccountCreateWithoutRecordsimportedfactByEnteredByUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -32055,6 +35218,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsimportedfactByEntere
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -32093,6 +35259,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsimportedfactByEntere
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -32170,6 +35339,9 @@ export type PlatformUserAccountUpdateWithoutRecordsimportedfactByEnteredByUserId
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -32209,6 +35381,9 @@ export type PlatformUserAccountUpdateWithoutRecordsimportedfactByEnteredByUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -32271,6 +35446,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsimportedfactByEntere
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -32309,6 +35487,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsimportedfactByEntere
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -32370,6 +35551,9 @@ export type PlatformUserAccountCreateWithoutRecordsverificationrecordByVerifierU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -32409,6 +35593,9 @@ export type PlatformUserAccountCreateWithoutRecordsverificationrecordByVerifierU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -32471,6 +35658,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsverificationrecordBy
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -32509,6 +35699,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsverificationrecordBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -32586,6 +35779,9 @@ export type PlatformUserAccountUpdateWithoutRecordsverificationrecordByVerifierU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -32625,6 +35821,9 @@ export type PlatformUserAccountUpdateWithoutRecordsverificationrecordByVerifierU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -32687,6 +35886,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsverificationrecordBy
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -32725,6 +35927,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsverificationrecordBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -32786,6 +35991,9 @@ export type PlatformUserAccountCreateWithoutRecordsimportcorrectionByActorUserId
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -32825,6 +36033,9 @@ export type PlatformUserAccountCreateWithoutRecordsimportcorrectionByActorUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -32887,6 +36098,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsimportcorrectionByAc
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -32925,6 +36139,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsimportcorrectionByAc
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -33002,6 +36219,9 @@ export type PlatformUserAccountUpdateWithoutRecordsimportcorrectionByActorUserId
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -33041,6 +36261,9 @@ export type PlatformUserAccountUpdateWithoutRecordsimportcorrectionByActorUserId
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -33103,6 +36326,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsimportcorrectionByAc
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -33141,6 +36367,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsimportcorrectionByAc
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -33202,6 +36431,9 @@ export type PlatformUserAccountCreateWithoutRecordsduplicatecandidateByReviewerU
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -33241,6 +36473,9 @@ export type PlatformUserAccountCreateWithoutRecordsduplicatecandidateByReviewerU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -33303,6 +36538,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsduplicatecandidateBy
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -33341,6 +36579,9 @@ export type PlatformUserAccountUncheckedCreateWithoutRecordsduplicatecandidateBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -33418,6 +36659,9 @@ export type PlatformUserAccountUpdateWithoutRecordsduplicatecandidateByReviewerU
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -33457,6 +36701,9 @@ export type PlatformUserAccountUpdateWithoutRecordsduplicatecandidateByReviewerU
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -33519,6 +36766,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsduplicatecandidateBy
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -33557,6 +36807,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutRecordsduplicatecandidateBy
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -33618,6 +36871,9 @@ export type PlatformUserAccountCreateWithoutSyncconflictresolutionByActorUserIdI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -33657,6 +36913,9 @@ export type PlatformUserAccountCreateWithoutSyncconflictresolutionByActorUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -33719,6 +36978,9 @@ export type PlatformUserAccountUncheckedCreateWithoutSyncconflictresolutionByAct
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -33757,6 +37019,9 @@ export type PlatformUserAccountUncheckedCreateWithoutSyncconflictresolutionByAct
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -33834,6 +37099,9 @@ export type PlatformUserAccountUpdateWithoutSyncconflictresolutionByActorUserIdI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -33873,6 +37141,9 @@ export type PlatformUserAccountUpdateWithoutSyncconflictresolutionByActorUserIdI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -33935,6 +37206,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutSyncconflictresolutionByAct
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -33973,6 +37247,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutSyncconflictresolutionByAct
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -34034,6 +37311,9 @@ export type PlatformUserAccountCreateWithoutAuditauditeventByActorUserIdInput = 
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -34073,6 +37353,9 @@ export type PlatformUserAccountCreateWithoutAuditauditeventByActorUserIdInput = 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -34135,6 +37418,9 @@ export type PlatformUserAccountUncheckedCreateWithoutAuditauditeventByActorUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -34173,6 +37459,9 @@ export type PlatformUserAccountUncheckedCreateWithoutAuditauditeventByActorUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -34239,6 +37528,9 @@ export type PlatformUserAccountCreateWithoutAuditauditeventByEffectiveActorUserI
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -34278,6 +37570,9 @@ export type PlatformUserAccountCreateWithoutAuditauditeventByEffectiveActorUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -34340,6 +37635,9 @@ export type PlatformUserAccountUncheckedCreateWithoutAuditauditeventByEffectiveA
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -34378,6 +37676,9 @@ export type PlatformUserAccountUncheckedCreateWithoutAuditauditeventByEffectiveA
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -34455,6 +37756,9 @@ export type PlatformUserAccountUpdateWithoutAuditauditeventByActorUserIdInput = 
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -34494,6 +37798,9 @@ export type PlatformUserAccountUpdateWithoutAuditauditeventByActorUserIdInput = 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -34556,6 +37863,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutAuditauditeventByActorUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -34594,6 +37904,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutAuditauditeventByActorUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -34666,6 +37979,9 @@ export type PlatformUserAccountUpdateWithoutAuditauditeventByEffectiveActorUserI
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -34705,6 +38021,9 @@ export type PlatformUserAccountUpdateWithoutAuditauditeventByEffectiveActorUserI
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -34767,6 +38086,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutAuditauditeventByEffectiveA
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -34805,6 +38127,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutAuditauditeventByEffectiveA
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -34866,6 +38191,9 @@ export type PlatformUserAccountCreateWithoutPlatformSubscriptionInstallmentsReco
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -34904,6 +38232,9 @@ export type PlatformUserAccountCreateWithoutPlatformSubscriptionInstallmentsReco
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -34967,6 +38298,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformSubscriptionInstall
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -35004,6 +38338,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformSubscriptionInstall
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -35071,6 +38408,9 @@ export type PlatformUserAccountCreateWithoutPlatformSubscriptionInstallmentsSubm
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -35109,6 +38449,9 @@ export type PlatformUserAccountCreateWithoutPlatformSubscriptionInstallmentsSubm
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -35172,6 +38515,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformSubscriptionInstall
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -35209,6 +38555,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformSubscriptionInstall
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -35276,6 +38625,9 @@ export type PlatformUserAccountCreateWithoutPlatformSubscriptionInstallmentsRevi
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -35314,6 +38666,9 @@ export type PlatformUserAccountCreateWithoutPlatformSubscriptionInstallmentsRevi
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -35377,6 +38732,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformSubscriptionInstall
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -35414,6 +38772,9 @@ export type PlatformUserAccountUncheckedCreateWithoutPlatformSubscriptionInstall
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -35492,6 +38853,9 @@ export type PlatformUserAccountUpdateWithoutPlatformSubscriptionInstallmentsReco
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -35530,6 +38894,9 @@ export type PlatformUserAccountUpdateWithoutPlatformSubscriptionInstallmentsReco
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -35593,6 +38960,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformSubscriptionInstall
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -35630,6 +39000,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformSubscriptionInstall
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -35703,6 +39076,9 @@ export type PlatformUserAccountUpdateWithoutPlatformSubscriptionInstallmentsSubm
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -35741,6 +39117,9 @@ export type PlatformUserAccountUpdateWithoutPlatformSubscriptionInstallmentsSubm
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -35804,6 +39183,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformSubscriptionInstall
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -35841,6 +39223,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformSubscriptionInstall
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -35914,6 +39299,9 @@ export type PlatformUserAccountUpdateWithoutPlatformSubscriptionInstallmentsRevi
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -35952,6 +39340,9 @@ export type PlatformUserAccountUpdateWithoutPlatformSubscriptionInstallmentsRevi
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -36015,6 +39406,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformSubscriptionInstall
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -36052,6 +39446,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutPlatformSubscriptionInstall
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -36114,6 +39511,9 @@ export type PlatformUserAccountCreateWithoutAuditauditaccessrecordByUserIdInput 
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -36153,6 +39553,9 @@ export type PlatformUserAccountCreateWithoutAuditauditaccessrecordByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -36215,6 +39618,9 @@ export type PlatformUserAccountUncheckedCreateWithoutAuditauditaccessrecordByUse
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -36253,6 +39659,9 @@ export type PlatformUserAccountUncheckedCreateWithoutAuditauditaccessrecordByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -36330,6 +39739,9 @@ export type PlatformUserAccountUpdateWithoutAuditauditaccessrecordByUserIdInput 
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -36369,6 +39781,9 @@ export type PlatformUserAccountUpdateWithoutAuditauditaccessrecordByUserIdInput 
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -36431,6 +39846,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutAuditauditaccessrecordByUse
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -36469,6 +39887,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutAuditauditaccessrecordByUse
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -36530,6 +39951,9 @@ export type PlatformUserAccountCreateWithoutAuthUserInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -36568,6 +39992,9 @@ export type PlatformUserAccountCreateWithoutAuthUserInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionCreateNestedManyWithoutCreatedByUserRefInput
@@ -36630,6 +40057,9 @@ export type PlatformUserAccountUncheckedCreateWithoutAuthUserInput = {
   email?: string | null
   identityType?: string | null
   identityValue?: string | null
+  profilePhotoKey?: string | null
+  profilePhotoMediaType?: string | null
+  profilePhotoUpdatedAt?: Date | string | null
   passwordHash?: string | null
   accountStatus?: string
   lastLoginAt?: Date | string | null
@@ -36668,6 +40098,9 @@ export type PlatformUserAccountUncheckedCreateWithoutAuthUserInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutRegisteredUserRefInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRefInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutUserRefInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedByUserRefInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutOperatorUserRefInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutRevokedByUserRefInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutCreatedByUserRefInput
@@ -36746,6 +40179,9 @@ export type PlatformUserAccountUpdateWithoutAuthUserInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -36784,6 +40220,9 @@ export type PlatformUserAccountUpdateWithoutAuthUserInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUpdateManyWithoutCreatedByUserRefNestedInput
@@ -36846,6 +40285,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutAuthUserInput = {
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   identityValue?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoMediaType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profilePhotoUpdatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountStatus?: Prisma.StringFieldUpdateOperationsInput | string
   lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -36884,6 +40326,9 @@ export type PlatformUserAccountUncheckedUpdateWithoutAuthUserInput = {
   platformdeviceByRegisteredUserId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutRegisteredUserRefNestedInput
   platformsupportcaseByRequestedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput
   platformsupportcaseByApprovedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNestedInput
+  platformsupportcaseByReviewedByUserId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
+  profilePhotoRequests?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutUserRefNestedInput
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedByUserRefNestedInput
   platformsupportaccessgrantByOperatorUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutOperatorUserRefNestedInput
   platformsupportaccessgrantByRevokedByUserId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutRevokedByUserRefNestedInput
   edirruleversionByCreatedByUserId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutCreatedByUserRefNestedInput
@@ -36974,6 +40419,9 @@ export type PlatformUserAccountCountOutputType = {
   platformdeviceByRegisteredUserId: number
   platformsupportcaseByRequestedByUserId: number
   platformsupportcaseByApprovedByUserId: number
+  platformsupportcaseByReviewedByUserId: number
+  profilePhotoRequests: number
+  profilePhotoRequestsReviewed: number
   platformsupportaccessgrantByOperatorUserId: number
   platformsupportaccessgrantByRevokedByUserId: number
   edirruleversionByCreatedByUserId: number
@@ -37059,6 +40507,9 @@ export type PlatformUserAccountCountOutputTypeSelect<ExtArgs extends runtime.Typ
   platformdeviceByRegisteredUserId?: boolean | PlatformUserAccountCountOutputTypeCountPlatformdeviceByRegisteredUserIdArgs
   platformsupportcaseByRequestedByUserId?: boolean | PlatformUserAccountCountOutputTypeCountPlatformsupportcaseByRequestedByUserIdArgs
   platformsupportcaseByApprovedByUserId?: boolean | PlatformUserAccountCountOutputTypeCountPlatformsupportcaseByApprovedByUserIdArgs
+  platformsupportcaseByReviewedByUserId?: boolean | PlatformUserAccountCountOutputTypeCountPlatformsupportcaseByReviewedByUserIdArgs
+  profilePhotoRequests?: boolean | PlatformUserAccountCountOutputTypeCountProfilePhotoRequestsArgs
+  profilePhotoRequestsReviewed?: boolean | PlatformUserAccountCountOutputTypeCountProfilePhotoRequestsReviewedArgs
   platformsupportaccessgrantByOperatorUserId?: boolean | PlatformUserAccountCountOutputTypeCountPlatformsupportaccessgrantByOperatorUserIdArgs
   platformsupportaccessgrantByRevokedByUserId?: boolean | PlatformUserAccountCountOutputTypeCountPlatformsupportaccessgrantByRevokedByUserIdArgs
   edirruleversionByCreatedByUserId?: boolean | PlatformUserAccountCountOutputTypeCountEdirruleversionByCreatedByUserIdArgs
@@ -37349,6 +40800,27 @@ export type PlatformUserAccountCountOutputTypeCountPlatformsupportcaseByRequeste
  */
 export type PlatformUserAccountCountOutputTypeCountPlatformsupportcaseByApprovedByUserIdArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.PlatformSupportCaseWhereInput
+}
+
+/**
+ * PlatformUserAccountCountOutputType without action
+ */
+export type PlatformUserAccountCountOutputTypeCountPlatformsupportcaseByReviewedByUserIdArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PlatformSupportCaseWhereInput
+}
+
+/**
+ * PlatformUserAccountCountOutputType without action
+ */
+export type PlatformUserAccountCountOutputTypeCountProfilePhotoRequestsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PlatformProfilePhotoRequestWhereInput
+}
+
+/**
+ * PlatformUserAccountCountOutputType without action
+ */
+export type PlatformUserAccountCountOutputTypeCountProfilePhotoRequestsReviewedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PlatformProfilePhotoRequestWhereInput
 }
 
 /**
@@ -37707,6 +41179,9 @@ export type PlatformUserAccountSelect<ExtArgs extends runtime.Types.Extensions.I
   email?: boolean
   identityType?: boolean
   identityValue?: boolean
+  profilePhotoKey?: boolean
+  profilePhotoMediaType?: boolean
+  profilePhotoUpdatedAt?: boolean
   passwordHash?: boolean
   accountStatus?: boolean
   lastLoginAt?: boolean
@@ -37746,6 +41221,9 @@ export type PlatformUserAccountSelect<ExtArgs extends runtime.Types.Extensions.I
   platformdeviceByRegisteredUserId?: boolean | Prisma.PlatformUserAccount$platformdeviceByRegisteredUserIdArgs<ExtArgs>
   platformsupportcaseByRequestedByUserId?: boolean | Prisma.PlatformUserAccount$platformsupportcaseByRequestedByUserIdArgs<ExtArgs>
   platformsupportcaseByApprovedByUserId?: boolean | Prisma.PlatformUserAccount$platformsupportcaseByApprovedByUserIdArgs<ExtArgs>
+  platformsupportcaseByReviewedByUserId?: boolean | Prisma.PlatformUserAccount$platformsupportcaseByReviewedByUserIdArgs<ExtArgs>
+  profilePhotoRequests?: boolean | Prisma.PlatformUserAccount$profilePhotoRequestsArgs<ExtArgs>
+  profilePhotoRequestsReviewed?: boolean | Prisma.PlatformUserAccount$profilePhotoRequestsReviewedArgs<ExtArgs>
   platformsupportaccessgrantByOperatorUserId?: boolean | Prisma.PlatformUserAccount$platformsupportaccessgrantByOperatorUserIdArgs<ExtArgs>
   platformsupportaccessgrantByRevokedByUserId?: boolean | Prisma.PlatformUserAccount$platformsupportaccessgrantByRevokedByUserIdArgs<ExtArgs>
   edirruleversionByCreatedByUserId?: boolean | Prisma.PlatformUserAccount$edirruleversionByCreatedByUserIdArgs<ExtArgs>
@@ -37810,6 +41288,9 @@ export type PlatformUserAccountSelectCreateManyAndReturn<ExtArgs extends runtime
   email?: boolean
   identityType?: boolean
   identityValue?: boolean
+  profilePhotoKey?: boolean
+  profilePhotoMediaType?: boolean
+  profilePhotoUpdatedAt?: boolean
   passwordHash?: boolean
   accountStatus?: boolean
   lastLoginAt?: boolean
@@ -37830,6 +41311,9 @@ export type PlatformUserAccountSelectUpdateManyAndReturn<ExtArgs extends runtime
   email?: boolean
   identityType?: boolean
   identityValue?: boolean
+  profilePhotoKey?: boolean
+  profilePhotoMediaType?: boolean
+  profilePhotoUpdatedAt?: boolean
   passwordHash?: boolean
   accountStatus?: boolean
   lastLoginAt?: boolean
@@ -37850,6 +41334,9 @@ export type PlatformUserAccountSelectScalar = {
   email?: boolean
   identityType?: boolean
   identityValue?: boolean
+  profilePhotoKey?: boolean
+  profilePhotoMediaType?: boolean
+  profilePhotoUpdatedAt?: boolean
   passwordHash?: boolean
   accountStatus?: boolean
   lastLoginAt?: boolean
@@ -37857,7 +41344,7 @@ export type PlatformUserAccountSelectScalar = {
   updatedAt?: boolean
 }
 
-export type PlatformUserAccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "authUserId" | "loginIdentifier" | "givenName" | "fatherName" | "grandfatherName" | "phone" | "alternatePhone" | "email" | "identityType" | "identityValue" | "passwordHash" | "accountStatus" | "lastLoginAt" | "createdAt" | "updatedAt", ExtArgs["result"]["platformUserAccount"]>
+export type PlatformUserAccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "authUserId" | "loginIdentifier" | "givenName" | "fatherName" | "grandfatherName" | "phone" | "alternatePhone" | "email" | "identityType" | "identityValue" | "profilePhotoKey" | "profilePhotoMediaType" | "profilePhotoUpdatedAt" | "passwordHash" | "accountStatus" | "lastLoginAt" | "createdAt" | "updatedAt", ExtArgs["result"]["platformUserAccount"]>
 export type PlatformUserAccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bylawCreated?: boolean | Prisma.PlatformUserAccount$bylawCreatedArgs<ExtArgs>
   bylawAdopted?: boolean | Prisma.PlatformUserAccount$bylawAdoptedArgs<ExtArgs>
@@ -37893,6 +41380,9 @@ export type PlatformUserAccountInclude<ExtArgs extends runtime.Types.Extensions.
   platformdeviceByRegisteredUserId?: boolean | Prisma.PlatformUserAccount$platformdeviceByRegisteredUserIdArgs<ExtArgs>
   platformsupportcaseByRequestedByUserId?: boolean | Prisma.PlatformUserAccount$platformsupportcaseByRequestedByUserIdArgs<ExtArgs>
   platformsupportcaseByApprovedByUserId?: boolean | Prisma.PlatformUserAccount$platformsupportcaseByApprovedByUserIdArgs<ExtArgs>
+  platformsupportcaseByReviewedByUserId?: boolean | Prisma.PlatformUserAccount$platformsupportcaseByReviewedByUserIdArgs<ExtArgs>
+  profilePhotoRequests?: boolean | Prisma.PlatformUserAccount$profilePhotoRequestsArgs<ExtArgs>
+  profilePhotoRequestsReviewed?: boolean | Prisma.PlatformUserAccount$profilePhotoRequestsReviewedArgs<ExtArgs>
   platformsupportaccessgrantByOperatorUserId?: boolean | Prisma.PlatformUserAccount$platformsupportaccessgrantByOperatorUserIdArgs<ExtArgs>
   platformsupportaccessgrantByRevokedByUserId?: boolean | Prisma.PlatformUserAccount$platformsupportaccessgrantByRevokedByUserIdArgs<ExtArgs>
   edirruleversionByCreatedByUserId?: boolean | Prisma.PlatformUserAccount$edirruleversionByCreatedByUserIdArgs<ExtArgs>
@@ -37992,6 +41482,9 @@ export type $PlatformUserAccountPayload<ExtArgs extends runtime.Types.Extensions
     platformdeviceByRegisteredUserId: Prisma.$PlatformDevicePayload<ExtArgs>[]
     platformsupportcaseByRequestedByUserId: Prisma.$PlatformSupportCasePayload<ExtArgs>[]
     platformsupportcaseByApprovedByUserId: Prisma.$PlatformSupportCasePayload<ExtArgs>[]
+    platformsupportcaseByReviewedByUserId: Prisma.$PlatformSupportCasePayload<ExtArgs>[]
+    profilePhotoRequests: Prisma.$PlatformProfilePhotoRequestPayload<ExtArgs>[]
+    profilePhotoRequestsReviewed: Prisma.$PlatformProfilePhotoRequestPayload<ExtArgs>[]
     platformsupportaccessgrantByOperatorUserId: Prisma.$PlatformSupportAccessGrantPayload<ExtArgs>[]
     platformsupportaccessgrantByRevokedByUserId: Prisma.$PlatformSupportAccessGrantPayload<ExtArgs>[]
     edirruleversionByCreatedByUserId: Prisma.$EdirRuleVersionPayload<ExtArgs>[]
@@ -38062,6 +41555,12 @@ export type $PlatformUserAccountPayload<ExtArgs extends runtime.Types.Extensions
     email: string | null
     identityType: string | null
     identityValue: string | null
+    /**
+     * Approved profile photo, stored on disk under this key; the same in every organization.
+     */
+    profilePhotoKey: string | null
+    profilePhotoMediaType: string | null
+    profilePhotoUpdatedAt: Date | null
     passwordHash: string | null
     accountStatus: string
     lastLoginAt: Date | null
@@ -38495,6 +41994,9 @@ export interface Prisma__PlatformUserAccountClient<T, Null = never, ExtArgs exte
   platformdeviceByRegisteredUserId<T extends Prisma.PlatformUserAccount$platformdeviceByRegisteredUserIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$platformdeviceByRegisteredUserIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformDevicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   platformsupportcaseByRequestedByUserId<T extends Prisma.PlatformUserAccount$platformsupportcaseByRequestedByUserIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$platformsupportcaseByRequestedByUserIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformSupportCasePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   platformsupportcaseByApprovedByUserId<T extends Prisma.PlatformUserAccount$platformsupportcaseByApprovedByUserIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$platformsupportcaseByApprovedByUserIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformSupportCasePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  platformsupportcaseByReviewedByUserId<T extends Prisma.PlatformUserAccount$platformsupportcaseByReviewedByUserIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$platformsupportcaseByReviewedByUserIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformSupportCasePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  profilePhotoRequests<T extends Prisma.PlatformUserAccount$profilePhotoRequestsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$profilePhotoRequestsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformProfilePhotoRequestPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  profilePhotoRequestsReviewed<T extends Prisma.PlatformUserAccount$profilePhotoRequestsReviewedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$profilePhotoRequestsReviewedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformProfilePhotoRequestPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   platformsupportaccessgrantByOperatorUserId<T extends Prisma.PlatformUserAccount$platformsupportaccessgrantByOperatorUserIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$platformsupportaccessgrantByOperatorUserIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformSupportAccessGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   platformsupportaccessgrantByRevokedByUserId<T extends Prisma.PlatformUserAccount$platformsupportaccessgrantByRevokedByUserIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$platformsupportaccessgrantByRevokedByUserIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformSupportAccessGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   edirruleversionByCreatedByUserId<T extends Prisma.PlatformUserAccount$edirruleversionByCreatedByUserIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformUserAccount$edirruleversionByCreatedByUserIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EdirRuleVersionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -38584,6 +42086,9 @@ export interface PlatformUserAccountFieldRefs {
   readonly email: Prisma.FieldRef<"PlatformUserAccount", 'String'>
   readonly identityType: Prisma.FieldRef<"PlatformUserAccount", 'String'>
   readonly identityValue: Prisma.FieldRef<"PlatformUserAccount", 'String'>
+  readonly profilePhotoKey: Prisma.FieldRef<"PlatformUserAccount", 'String'>
+  readonly profilePhotoMediaType: Prisma.FieldRef<"PlatformUserAccount", 'String'>
+  readonly profilePhotoUpdatedAt: Prisma.FieldRef<"PlatformUserAccount", 'DateTime'>
   readonly passwordHash: Prisma.FieldRef<"PlatformUserAccount", 'String'>
   readonly accountStatus: Prisma.FieldRef<"PlatformUserAccount", 'String'>
   readonly lastLoginAt: Prisma.FieldRef<"PlatformUserAccount", 'DateTime'>
@@ -39798,6 +43303,78 @@ export type PlatformUserAccount$platformsupportcaseByApprovedByUserIdArgs<ExtArg
   take?: number
   skip?: number
   distinct?: Prisma.PlatformSupportCaseScalarFieldEnum | Prisma.PlatformSupportCaseScalarFieldEnum[]
+}
+
+/**
+ * PlatformUserAccount.platformsupportcaseByReviewedByUserId
+ */
+export type PlatformUserAccount$platformsupportcaseByReviewedByUserIdArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PlatformSupportCase
+   */
+  select?: Prisma.PlatformSupportCaseSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PlatformSupportCase
+   */
+  omit?: Prisma.PlatformSupportCaseOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PlatformSupportCaseInclude<ExtArgs> | null
+  where?: Prisma.PlatformSupportCaseWhereInput
+  orderBy?: Prisma.PlatformSupportCaseOrderByWithRelationInput | Prisma.PlatformSupportCaseOrderByWithRelationInput[]
+  cursor?: Prisma.PlatformSupportCaseWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PlatformSupportCaseScalarFieldEnum | Prisma.PlatformSupportCaseScalarFieldEnum[]
+}
+
+/**
+ * PlatformUserAccount.profilePhotoRequests
+ */
+export type PlatformUserAccount$profilePhotoRequestsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PlatformProfilePhotoRequest
+   */
+  select?: Prisma.PlatformProfilePhotoRequestSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PlatformProfilePhotoRequest
+   */
+  omit?: Prisma.PlatformProfilePhotoRequestOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PlatformProfilePhotoRequestInclude<ExtArgs> | null
+  where?: Prisma.PlatformProfilePhotoRequestWhereInput
+  orderBy?: Prisma.PlatformProfilePhotoRequestOrderByWithRelationInput | Prisma.PlatformProfilePhotoRequestOrderByWithRelationInput[]
+  cursor?: Prisma.PlatformProfilePhotoRequestWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PlatformProfilePhotoRequestScalarFieldEnum | Prisma.PlatformProfilePhotoRequestScalarFieldEnum[]
+}
+
+/**
+ * PlatformUserAccount.profilePhotoRequestsReviewed
+ */
+export type PlatformUserAccount$profilePhotoRequestsReviewedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PlatformProfilePhotoRequest
+   */
+  select?: Prisma.PlatformProfilePhotoRequestSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PlatformProfilePhotoRequest
+   */
+  omit?: Prisma.PlatformProfilePhotoRequestOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PlatformProfilePhotoRequestInclude<ExtArgs> | null
+  where?: Prisma.PlatformProfilePhotoRequestWhereInput
+  orderBy?: Prisma.PlatformProfilePhotoRequestOrderByWithRelationInput | Prisma.PlatformProfilePhotoRequestOrderByWithRelationInput[]
+  cursor?: Prisma.PlatformProfilePhotoRequestWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PlatformProfilePhotoRequestScalarFieldEnum | Prisma.PlatformProfilePhotoRequestScalarFieldEnum[]
 }
 
 /**
