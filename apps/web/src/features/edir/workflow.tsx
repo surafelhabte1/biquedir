@@ -32,6 +32,8 @@ import { MemberImportDialog } from "./member-import-dialog";
 import { MemberEditDialog } from "./member-edit-dialog";
 import { FamilyPanel } from "./family-panel";
 import { MembersTable } from "./members-table";
+import { Avatar } from "../../components/ui/profile-photo";
+import { PhotoRequests } from "./photo-requests";
 import { canStartRegistration, personName } from "./workflow-state";
 import type { EdirPageData } from "./page-data";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
@@ -300,6 +302,7 @@ export function EdirWorkflow({
     });
     return (
       <section className="ui-card edir-members-register" data-slot="card">
+        {!preview && actions.updateMembers && workspace && <PhotoRequests tenantId={tenantId} workspaceId={workspace.workspaceId} onDecided={refresh} />}
         {!preview && <div className="platform-management-toolbar">
           <DirectoryToolbar
             search={memberSearch}
@@ -638,8 +641,12 @@ export function EdirWorkflow({
                 </> : <dl className="ui-config-grid">
                   <div>
                     <dt>{t("Head of the household")}</dt>
-                    <dd>{personName(detail.person)}</dd>
+                    <dd className="edir-member-detail-name"><Avatar userId={detail.userId} updatedAt={detail.person.profilePhotoUpdatedAt} name={personName(detail.person)} size={64} />{personName(detail.person)}</dd>
                   </div>
+                  {detail.currentHead && <div>
+                    <dt>{t("Household successor")}</dt>
+                    <dd className="edir-member-detail-name"><Avatar userId={detail.currentHead.userId} updatedAt={detail.currentHead.profilePhotoUpdatedAt} name={personName(detail.currentHead)} size={64} />{personName(detail.currentHead)}</dd>
+                  </div>}
                   <div>
                     <dt>{t("Index")}</dt>
                     <dd>{detail.memberNumber}</dd>

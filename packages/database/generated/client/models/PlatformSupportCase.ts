@@ -20,8 +20,18 @@ export type PlatformSupportCaseModel = runtime.Types.Result.DefaultSelection<Pri
 
 export type AggregatePlatformSupportCase = {
   _count: PlatformSupportCaseCountAggregateOutputType | null
+  _avg: PlatformSupportCaseAvgAggregateOutputType | null
+  _sum: PlatformSupportCaseSumAggregateOutputType | null
   _min: PlatformSupportCaseMinAggregateOutputType | null
   _max: PlatformSupportCaseMaxAggregateOutputType | null
+}
+
+export type PlatformSupportCaseAvgAggregateOutputType = {
+  durationDays: number | null
+}
+
+export type PlatformSupportCaseSumAggregateOutputType = {
+  durationDays: number | null
 }
 
 export type PlatformSupportCaseMinAggregateOutputType = {
@@ -33,6 +43,13 @@ export type PlatformSupportCaseMinAggregateOutputType = {
   approvedByUserId: string | null
   openedAt: Date | null
   closedAt: Date | null
+  productCode: string | null
+  workspaceId: string | null
+  accessLevel: string | null
+  durationDays: number | null
+  reviewedByUserId: string | null
+  reviewedAt: Date | null
+  reviewNote: string | null
 }
 
 export type PlatformSupportCaseMaxAggregateOutputType = {
@@ -44,6 +61,13 @@ export type PlatformSupportCaseMaxAggregateOutputType = {
   approvedByUserId: string | null
   openedAt: Date | null
   closedAt: Date | null
+  productCode: string | null
+  workspaceId: string | null
+  accessLevel: string | null
+  durationDays: number | null
+  reviewedByUserId: string | null
+  reviewedAt: Date | null
+  reviewNote: string | null
 }
 
 export type PlatformSupportCaseCountAggregateOutputType = {
@@ -55,9 +79,24 @@ export type PlatformSupportCaseCountAggregateOutputType = {
   approvedByUserId: number
   openedAt: number
   closedAt: number
+  productCode: number
+  workspaceId: number
+  accessLevel: number
+  durationDays: number
+  reviewedByUserId: number
+  reviewedAt: number
+  reviewNote: number
   _all: number
 }
 
+
+export type PlatformSupportCaseAvgAggregateInputType = {
+  durationDays?: true
+}
+
+export type PlatformSupportCaseSumAggregateInputType = {
+  durationDays?: true
+}
 
 export type PlatformSupportCaseMinAggregateInputType = {
   supportCaseId?: true
@@ -68,6 +107,13 @@ export type PlatformSupportCaseMinAggregateInputType = {
   approvedByUserId?: true
   openedAt?: true
   closedAt?: true
+  productCode?: true
+  workspaceId?: true
+  accessLevel?: true
+  durationDays?: true
+  reviewedByUserId?: true
+  reviewedAt?: true
+  reviewNote?: true
 }
 
 export type PlatformSupportCaseMaxAggregateInputType = {
@@ -79,6 +125,13 @@ export type PlatformSupportCaseMaxAggregateInputType = {
   approvedByUserId?: true
   openedAt?: true
   closedAt?: true
+  productCode?: true
+  workspaceId?: true
+  accessLevel?: true
+  durationDays?: true
+  reviewedByUserId?: true
+  reviewedAt?: true
+  reviewNote?: true
 }
 
 export type PlatformSupportCaseCountAggregateInputType = {
@@ -90,6 +143,13 @@ export type PlatformSupportCaseCountAggregateInputType = {
   approvedByUserId?: true
   openedAt?: true
   closedAt?: true
+  productCode?: true
+  workspaceId?: true
+  accessLevel?: true
+  durationDays?: true
+  reviewedByUserId?: true
+  reviewedAt?: true
+  reviewNote?: true
   _all?: true
 }
 
@@ -131,6 +191,18 @@ export type PlatformSupportCaseAggregateArgs<ExtArgs extends runtime.Types.Exten
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: PlatformSupportCaseAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: PlatformSupportCaseSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: PlatformSupportCaseMinAggregateInputType
@@ -161,6 +233,8 @@ export type PlatformSupportCaseGroupByArgs<ExtArgs extends runtime.Types.Extensi
   take?: number
   skip?: number
   _count?: PlatformSupportCaseCountAggregateInputType | true
+  _avg?: PlatformSupportCaseAvgAggregateInputType
+  _sum?: PlatformSupportCaseSumAggregateInputType
   _min?: PlatformSupportCaseMinAggregateInputType
   _max?: PlatformSupportCaseMaxAggregateInputType
 }
@@ -174,7 +248,16 @@ export type PlatformSupportCaseGroupByOutputType = {
   approvedByUserId: string | null
   openedAt: Date
   closedAt: Date | null
+  productCode: string | null
+  workspaceId: string | null
+  accessLevel: string | null
+  durationDays: number | null
+  reviewedByUserId: string | null
+  reviewedAt: Date | null
+  reviewNote: string | null
   _count: PlatformSupportCaseCountAggregateOutputType | null
+  _avg: PlatformSupportCaseAvgAggregateOutputType | null
+  _sum: PlatformSupportCaseSumAggregateOutputType | null
   _min: PlatformSupportCaseMinAggregateOutputType | null
   _max: PlatformSupportCaseMaxAggregateOutputType | null
 }
@@ -206,9 +289,17 @@ export type PlatformSupportCaseWhereInput = {
   approvedByUserId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
   openedAt?: Prisma.DateTimeFilter<"PlatformSupportCase"> | Date | string
   closedAt?: Prisma.DateTimeNullableFilter<"PlatformSupportCase"> | Date | string | null
+  productCode?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
+  workspaceId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
+  accessLevel?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
+  durationDays?: Prisma.IntNullableFilter<"PlatformSupportCase"> | number | null
+  reviewedByUserId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
+  reviewedAt?: Prisma.DateTimeNullableFilter<"PlatformSupportCase"> | Date | string | null
+  reviewNote?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantScalarRelationFilter, Prisma.PlatformTenantWhereInput>
   requestedByUserRef?: Prisma.XOR<Prisma.PlatformUserAccountNullableScalarRelationFilter, Prisma.PlatformUserAccountWhereInput> | null
   approvedByUserRef?: Prisma.XOR<Prisma.PlatformUserAccountNullableScalarRelationFilter, Prisma.PlatformUserAccountWhereInput> | null
+  reviewedByUserRef?: Prisma.XOR<Prisma.PlatformUserAccountNullableScalarRelationFilter, Prisma.PlatformUserAccountWhereInput> | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantListRelationFilter
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordListRelationFilter
 }
@@ -222,9 +313,17 @@ export type PlatformSupportCaseOrderByWithRelationInput = {
   approvedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   openedAt?: Prisma.SortOrder
   closedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  productCode?: Prisma.SortOrderInput | Prisma.SortOrder
+  workspaceId?: Prisma.SortOrderInput | Prisma.SortOrder
+  accessLevel?: Prisma.SortOrderInput | Prisma.SortOrder
+  durationDays?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewNote?: Prisma.SortOrderInput | Prisma.SortOrder
   tenantRef?: Prisma.PlatformTenantOrderByWithRelationInput
   requestedByUserRef?: Prisma.PlatformUserAccountOrderByWithRelationInput
   approvedByUserRef?: Prisma.PlatformUserAccountOrderByWithRelationInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountOrderByWithRelationInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantOrderByRelationAggregateInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordOrderByRelationAggregateInput
 }
@@ -241,9 +340,17 @@ export type PlatformSupportCaseWhereUniqueInput = Prisma.AtLeast<{
   approvedByUserId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
   openedAt?: Prisma.DateTimeFilter<"PlatformSupportCase"> | Date | string
   closedAt?: Prisma.DateTimeNullableFilter<"PlatformSupportCase"> | Date | string | null
+  productCode?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
+  workspaceId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
+  accessLevel?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
+  durationDays?: Prisma.IntNullableFilter<"PlatformSupportCase"> | number | null
+  reviewedByUserId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
+  reviewedAt?: Prisma.DateTimeNullableFilter<"PlatformSupportCase"> | Date | string | null
+  reviewNote?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
   tenantRef?: Prisma.XOR<Prisma.PlatformTenantScalarRelationFilter, Prisma.PlatformTenantWhereInput>
   requestedByUserRef?: Prisma.XOR<Prisma.PlatformUserAccountNullableScalarRelationFilter, Prisma.PlatformUserAccountWhereInput> | null
   approvedByUserRef?: Prisma.XOR<Prisma.PlatformUserAccountNullableScalarRelationFilter, Prisma.PlatformUserAccountWhereInput> | null
+  reviewedByUserRef?: Prisma.XOR<Prisma.PlatformUserAccountNullableScalarRelationFilter, Prisma.PlatformUserAccountWhereInput> | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantListRelationFilter
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordListRelationFilter
 }, "supportCaseId">
@@ -257,9 +364,18 @@ export type PlatformSupportCaseOrderByWithAggregationInput = {
   approvedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   openedAt?: Prisma.SortOrder
   closedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  productCode?: Prisma.SortOrderInput | Prisma.SortOrder
+  workspaceId?: Prisma.SortOrderInput | Prisma.SortOrder
+  accessLevel?: Prisma.SortOrderInput | Prisma.SortOrder
+  durationDays?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reviewNote?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.PlatformSupportCaseCountOrderByAggregateInput
+  _avg?: Prisma.PlatformSupportCaseAvgOrderByAggregateInput
   _max?: Prisma.PlatformSupportCaseMaxOrderByAggregateInput
   _min?: Prisma.PlatformSupportCaseMinOrderByAggregateInput
+  _sum?: Prisma.PlatformSupportCaseSumOrderByAggregateInput
 }
 
 export type PlatformSupportCaseScalarWhereWithAggregatesInput = {
@@ -274,6 +390,13 @@ export type PlatformSupportCaseScalarWhereWithAggregatesInput = {
   approvedByUserId?: Prisma.UuidNullableWithAggregatesFilter<"PlatformSupportCase"> | string | null
   openedAt?: Prisma.DateTimeWithAggregatesFilter<"PlatformSupportCase"> | Date | string
   closedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformSupportCase"> | Date | string | null
+  productCode?: Prisma.StringNullableWithAggregatesFilter<"PlatformSupportCase"> | string | null
+  workspaceId?: Prisma.UuidNullableWithAggregatesFilter<"PlatformSupportCase"> | string | null
+  accessLevel?: Prisma.StringNullableWithAggregatesFilter<"PlatformSupportCase"> | string | null
+  durationDays?: Prisma.IntNullableWithAggregatesFilter<"PlatformSupportCase"> | number | null
+  reviewedByUserId?: Prisma.UuidNullableWithAggregatesFilter<"PlatformSupportCase"> | string | null
+  reviewedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PlatformSupportCase"> | Date | string | null
+  reviewNote?: Prisma.StringNullableWithAggregatesFilter<"PlatformSupportCase"> | string | null
 }
 
 export type PlatformSupportCaseCreateInput = {
@@ -282,9 +405,16 @@ export type PlatformSupportCaseCreateInput = {
   status: string
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutPlatformsupportcaseByTenantIdInput
   requestedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByRequestedByUserIdInput
   approvedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByApprovedByUserIdInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByReviewedByUserIdInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutSupportCaseRefInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutSupportCaseRefInput
 }
@@ -298,6 +428,13 @@ export type PlatformSupportCaseUncheckedCreateInput = {
   approvedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutSupportCaseRefInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutSupportCaseRefInput
 }
@@ -308,9 +445,16 @@ export type PlatformSupportCaseUpdateInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutPlatformsupportcaseByTenantIdNestedInput
   requestedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByRequestedByUserIdNestedInput
   approvedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByApprovedByUserIdNestedInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByReviewedByUserIdNestedInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutSupportCaseRefNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutSupportCaseRefNestedInput
 }
@@ -324,6 +468,13 @@ export type PlatformSupportCaseUncheckedUpdateInput = {
   approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutSupportCaseRefNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutSupportCaseRefNestedInput
 }
@@ -337,6 +488,13 @@ export type PlatformSupportCaseCreateManyInput = {
   approvedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
 }
 
 export type PlatformSupportCaseUpdateManyMutationInput = {
@@ -345,6 +503,12 @@ export type PlatformSupportCaseUpdateManyMutationInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformSupportCaseUncheckedUpdateManyInput = {
@@ -356,6 +520,13 @@ export type PlatformSupportCaseUncheckedUpdateManyInput = {
   approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformSupportCaseListRelationFilter = {
@@ -377,6 +548,17 @@ export type PlatformSupportCaseCountOrderByAggregateInput = {
   approvedByUserId?: Prisma.SortOrder
   openedAt?: Prisma.SortOrder
   closedAt?: Prisma.SortOrder
+  productCode?: Prisma.SortOrder
+  workspaceId?: Prisma.SortOrder
+  accessLevel?: Prisma.SortOrder
+  durationDays?: Prisma.SortOrder
+  reviewedByUserId?: Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrder
+  reviewNote?: Prisma.SortOrder
+}
+
+export type PlatformSupportCaseAvgOrderByAggregateInput = {
+  durationDays?: Prisma.SortOrder
 }
 
 export type PlatformSupportCaseMaxOrderByAggregateInput = {
@@ -388,6 +570,13 @@ export type PlatformSupportCaseMaxOrderByAggregateInput = {
   approvedByUserId?: Prisma.SortOrder
   openedAt?: Prisma.SortOrder
   closedAt?: Prisma.SortOrder
+  productCode?: Prisma.SortOrder
+  workspaceId?: Prisma.SortOrder
+  accessLevel?: Prisma.SortOrder
+  durationDays?: Prisma.SortOrder
+  reviewedByUserId?: Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrder
+  reviewNote?: Prisma.SortOrder
 }
 
 export type PlatformSupportCaseMinOrderByAggregateInput = {
@@ -399,6 +588,17 @@ export type PlatformSupportCaseMinOrderByAggregateInput = {
   approvedByUserId?: Prisma.SortOrder
   openedAt?: Prisma.SortOrder
   closedAt?: Prisma.SortOrder
+  productCode?: Prisma.SortOrder
+  workspaceId?: Prisma.SortOrder
+  accessLevel?: Prisma.SortOrder
+  durationDays?: Prisma.SortOrder
+  reviewedByUserId?: Prisma.SortOrder
+  reviewedAt?: Prisma.SortOrder
+  reviewNote?: Prisma.SortOrder
+}
+
+export type PlatformSupportCaseSumOrderByAggregateInput = {
+  durationDays?: Prisma.SortOrder
 }
 
 export type PlatformSupportCaseScalarRelationFilter = {
@@ -467,6 +667,13 @@ export type PlatformSupportCaseCreateNestedManyWithoutApprovedByUserRefInput = {
   connect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
 }
 
+export type PlatformSupportCaseCreateNestedManyWithoutReviewedByUserRefInput = {
+  create?: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput> | Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput[] | Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput[]
+  connectOrCreate?: Prisma.PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput[]
+  createMany?: Prisma.PlatformSupportCaseCreateManyReviewedByUserRefInputEnvelope
+  connect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+}
+
 export type PlatformSupportCaseUncheckedCreateNestedManyWithoutRequestedByUserRefInput = {
   create?: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutRequestedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutRequestedByUserRefInput> | Prisma.PlatformSupportCaseCreateWithoutRequestedByUserRefInput[] | Prisma.PlatformSupportCaseUncheckedCreateWithoutRequestedByUserRefInput[]
   connectOrCreate?: Prisma.PlatformSupportCaseCreateOrConnectWithoutRequestedByUserRefInput | Prisma.PlatformSupportCaseCreateOrConnectWithoutRequestedByUserRefInput[]
@@ -478,6 +685,13 @@ export type PlatformSupportCaseUncheckedCreateNestedManyWithoutApprovedByUserRef
   create?: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutApprovedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutApprovedByUserRefInput> | Prisma.PlatformSupportCaseCreateWithoutApprovedByUserRefInput[] | Prisma.PlatformSupportCaseUncheckedCreateWithoutApprovedByUserRefInput[]
   connectOrCreate?: Prisma.PlatformSupportCaseCreateOrConnectWithoutApprovedByUserRefInput | Prisma.PlatformSupportCaseCreateOrConnectWithoutApprovedByUserRefInput[]
   createMany?: Prisma.PlatformSupportCaseCreateManyApprovedByUserRefInputEnvelope
+  connect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+}
+
+export type PlatformSupportCaseUncheckedCreateNestedManyWithoutReviewedByUserRefInput = {
+  create?: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput> | Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput[] | Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput[]
+  connectOrCreate?: Prisma.PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput[]
+  createMany?: Prisma.PlatformSupportCaseCreateManyReviewedByUserRefInputEnvelope
   connect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
 }
 
@@ -509,6 +723,20 @@ export type PlatformSupportCaseUpdateManyWithoutApprovedByUserRefNestedInput = {
   deleteMany?: Prisma.PlatformSupportCaseScalarWhereInput | Prisma.PlatformSupportCaseScalarWhereInput[]
 }
 
+export type PlatformSupportCaseUpdateManyWithoutReviewedByUserRefNestedInput = {
+  create?: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput> | Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput[] | Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput[]
+  connectOrCreate?: Prisma.PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput[]
+  upsert?: Prisma.PlatformSupportCaseUpsertWithWhereUniqueWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseUpsertWithWhereUniqueWithoutReviewedByUserRefInput[]
+  createMany?: Prisma.PlatformSupportCaseCreateManyReviewedByUserRefInputEnvelope
+  set?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+  disconnect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+  delete?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+  connect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+  update?: Prisma.PlatformSupportCaseUpdateWithWhereUniqueWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseUpdateWithWhereUniqueWithoutReviewedByUserRefInput[]
+  updateMany?: Prisma.PlatformSupportCaseUpdateManyWithWhereWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseUpdateManyWithWhereWithoutReviewedByUserRefInput[]
+  deleteMany?: Prisma.PlatformSupportCaseScalarWhereInput | Prisma.PlatformSupportCaseScalarWhereInput[]
+}
+
 export type PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefNestedInput = {
   create?: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutRequestedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutRequestedByUserRefInput> | Prisma.PlatformSupportCaseCreateWithoutRequestedByUserRefInput[] | Prisma.PlatformSupportCaseUncheckedCreateWithoutRequestedByUserRefInput[]
   connectOrCreate?: Prisma.PlatformSupportCaseCreateOrConnectWithoutRequestedByUserRefInput | Prisma.PlatformSupportCaseCreateOrConnectWithoutRequestedByUserRefInput[]
@@ -534,6 +762,20 @@ export type PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefNested
   connect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
   update?: Prisma.PlatformSupportCaseUpdateWithWhereUniqueWithoutApprovedByUserRefInput | Prisma.PlatformSupportCaseUpdateWithWhereUniqueWithoutApprovedByUserRefInput[]
   updateMany?: Prisma.PlatformSupportCaseUpdateManyWithWhereWithoutApprovedByUserRefInput | Prisma.PlatformSupportCaseUpdateManyWithWhereWithoutApprovedByUserRefInput[]
+  deleteMany?: Prisma.PlatformSupportCaseScalarWhereInput | Prisma.PlatformSupportCaseScalarWhereInput[]
+}
+
+export type PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefNestedInput = {
+  create?: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput> | Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput[] | Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput[]
+  connectOrCreate?: Prisma.PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput[]
+  upsert?: Prisma.PlatformSupportCaseUpsertWithWhereUniqueWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseUpsertWithWhereUniqueWithoutReviewedByUserRefInput[]
+  createMany?: Prisma.PlatformSupportCaseCreateManyReviewedByUserRefInputEnvelope
+  set?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+  disconnect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+  delete?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+  connect?: Prisma.PlatformSupportCaseWhereUniqueInput | Prisma.PlatformSupportCaseWhereUniqueInput[]
+  update?: Prisma.PlatformSupportCaseUpdateWithWhereUniqueWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseUpdateWithWhereUniqueWithoutReviewedByUserRefInput[]
+  updateMany?: Prisma.PlatformSupportCaseUpdateManyWithWhereWithoutReviewedByUserRefInput | Prisma.PlatformSupportCaseUpdateManyWithWhereWithoutReviewedByUserRefInput[]
   deleteMany?: Prisma.PlatformSupportCaseScalarWhereInput | Prisma.PlatformSupportCaseScalarWhereInput[]
 }
 
@@ -573,8 +815,15 @@ export type PlatformSupportCaseCreateWithoutTenantRefInput = {
   status: string
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   requestedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByRequestedByUserIdInput
   approvedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByApprovedByUserIdInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByReviewedByUserIdInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutSupportCaseRefInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutSupportCaseRefInput
 }
@@ -587,6 +836,13 @@ export type PlatformSupportCaseUncheckedCreateWithoutTenantRefInput = {
   approvedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutSupportCaseRefInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutSupportCaseRefInput
 }
@@ -629,6 +885,13 @@ export type PlatformSupportCaseScalarWhereInput = {
   approvedByUserId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
   openedAt?: Prisma.DateTimeFilter<"PlatformSupportCase"> | Date | string
   closedAt?: Prisma.DateTimeNullableFilter<"PlatformSupportCase"> | Date | string | null
+  productCode?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
+  workspaceId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
+  accessLevel?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
+  durationDays?: Prisma.IntNullableFilter<"PlatformSupportCase"> | number | null
+  reviewedByUserId?: Prisma.UuidNullableFilter<"PlatformSupportCase"> | string | null
+  reviewedAt?: Prisma.DateTimeNullableFilter<"PlatformSupportCase"> | Date | string | null
+  reviewNote?: Prisma.StringNullableFilter<"PlatformSupportCase"> | string | null
 }
 
 export type PlatformSupportCaseCreateWithoutRequestedByUserRefInput = {
@@ -637,8 +900,15 @@ export type PlatformSupportCaseCreateWithoutRequestedByUserRefInput = {
   status: string
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutPlatformsupportcaseByTenantIdInput
   approvedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByApprovedByUserIdInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByReviewedByUserIdInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutSupportCaseRefInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutSupportCaseRefInput
 }
@@ -651,6 +921,13 @@ export type PlatformSupportCaseUncheckedCreateWithoutRequestedByUserRefInput = {
   approvedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutSupportCaseRefInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutSupportCaseRefInput
 }
@@ -671,8 +948,15 @@ export type PlatformSupportCaseCreateWithoutApprovedByUserRefInput = {
   status: string
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutPlatformsupportcaseByTenantIdInput
   requestedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByRequestedByUserIdInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByReviewedByUserIdInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutSupportCaseRefInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutSupportCaseRefInput
 }
@@ -685,6 +969,13 @@ export type PlatformSupportCaseUncheckedCreateWithoutApprovedByUserRefInput = {
   requestedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutSupportCaseRefInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutSupportCaseRefInput
 }
@@ -696,6 +987,54 @@ export type PlatformSupportCaseCreateOrConnectWithoutApprovedByUserRefInput = {
 
 export type PlatformSupportCaseCreateManyApprovedByUserRefInputEnvelope = {
   data: Prisma.PlatformSupportCaseCreateManyApprovedByUserRefInput | Prisma.PlatformSupportCaseCreateManyApprovedByUserRefInput[]
+  skipDuplicates?: boolean
+}
+
+export type PlatformSupportCaseCreateWithoutReviewedByUserRefInput = {
+  supportCaseId?: string
+  purpose: string
+  status: string
+  openedAt?: Date | string
+  closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
+  tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutPlatformsupportcaseByTenantIdInput
+  requestedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByRequestedByUserIdInput
+  approvedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByApprovedByUserIdInput
+  platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutSupportCaseRefInput
+  auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutSupportCaseRefInput
+}
+
+export type PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput = {
+  supportCaseId?: string
+  tenantId: string
+  purpose: string
+  status: string
+  requestedByUserId?: string | null
+  approvedByUserId?: string | null
+  openedAt?: Date | string
+  closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
+  platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutSupportCaseRefInput
+  auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutSupportCaseRefInput
+}
+
+export type PlatformSupportCaseCreateOrConnectWithoutReviewedByUserRefInput = {
+  where: Prisma.PlatformSupportCaseWhereUniqueInput
+  create: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput>
+}
+
+export type PlatformSupportCaseCreateManyReviewedByUserRefInputEnvelope = {
+  data: Prisma.PlatformSupportCaseCreateManyReviewedByUserRefInput | Prisma.PlatformSupportCaseCreateManyReviewedByUserRefInput[]
   skipDuplicates?: boolean
 }
 
@@ -731,15 +1070,38 @@ export type PlatformSupportCaseUpdateManyWithWhereWithoutApprovedByUserRefInput 
   data: Prisma.XOR<Prisma.PlatformSupportCaseUpdateManyMutationInput, Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefInput>
 }
 
+export type PlatformSupportCaseUpsertWithWhereUniqueWithoutReviewedByUserRefInput = {
+  where: Prisma.PlatformSupportCaseWhereUniqueInput
+  update: Prisma.XOR<Prisma.PlatformSupportCaseUpdateWithoutReviewedByUserRefInput, Prisma.PlatformSupportCaseUncheckedUpdateWithoutReviewedByUserRefInput>
+  create: Prisma.XOR<Prisma.PlatformSupportCaseCreateWithoutReviewedByUserRefInput, Prisma.PlatformSupportCaseUncheckedCreateWithoutReviewedByUserRefInput>
+}
+
+export type PlatformSupportCaseUpdateWithWhereUniqueWithoutReviewedByUserRefInput = {
+  where: Prisma.PlatformSupportCaseWhereUniqueInput
+  data: Prisma.XOR<Prisma.PlatformSupportCaseUpdateWithoutReviewedByUserRefInput, Prisma.PlatformSupportCaseUncheckedUpdateWithoutReviewedByUserRefInput>
+}
+
+export type PlatformSupportCaseUpdateManyWithWhereWithoutReviewedByUserRefInput = {
+  where: Prisma.PlatformSupportCaseScalarWhereInput
+  data: Prisma.XOR<Prisma.PlatformSupportCaseUpdateManyMutationInput, Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefInput>
+}
+
 export type PlatformSupportCaseCreateWithoutPlatformsupportaccessgrantBySupportCaseIdInput = {
   supportCaseId?: string
   purpose: string
   status: string
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutPlatformsupportcaseByTenantIdInput
   requestedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByRequestedByUserIdInput
   approvedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByApprovedByUserIdInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByReviewedByUserIdInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutSupportCaseRefInput
 }
 
@@ -752,6 +1114,13 @@ export type PlatformSupportCaseUncheckedCreateWithoutPlatformsupportaccessgrantB
   approvedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutSupportCaseRefInput
 }
 
@@ -777,9 +1146,16 @@ export type PlatformSupportCaseUpdateWithoutPlatformsupportaccessgrantBySupportC
   status?: Prisma.StringFieldUpdateOperationsInput | string
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutPlatformsupportcaseByTenantIdNestedInput
   requestedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByRequestedByUserIdNestedInput
   approvedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByApprovedByUserIdNestedInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByReviewedByUserIdNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutSupportCaseRefNestedInput
 }
 
@@ -792,6 +1168,13 @@ export type PlatformSupportCaseUncheckedUpdateWithoutPlatformsupportaccessgrantB
   approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutSupportCaseRefNestedInput
 }
 
@@ -801,9 +1184,16 @@ export type PlatformSupportCaseCreateWithoutAuditauditaccessrecordBySupportCaseI
   status: string
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   tenantRef: Prisma.PlatformTenantCreateNestedOneWithoutPlatformsupportcaseByTenantIdInput
   requestedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByRequestedByUserIdInput
   approvedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByApprovedByUserIdInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountCreateNestedOneWithoutPlatformsupportcaseByReviewedByUserIdInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutSupportCaseRefInput
 }
 
@@ -816,6 +1206,13 @@ export type PlatformSupportCaseUncheckedCreateWithoutAuditauditaccessrecordBySup
   approvedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutSupportCaseRefInput
 }
 
@@ -841,9 +1238,16 @@ export type PlatformSupportCaseUpdateWithoutAuditauditaccessrecordBySupportCaseI
   status?: Prisma.StringFieldUpdateOperationsInput | string
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutPlatformsupportcaseByTenantIdNestedInput
   requestedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByRequestedByUserIdNestedInput
   approvedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByApprovedByUserIdNestedInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByReviewedByUserIdNestedInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutSupportCaseRefNestedInput
 }
 
@@ -856,6 +1260,13 @@ export type PlatformSupportCaseUncheckedUpdateWithoutAuditauditaccessrecordBySup
   approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutSupportCaseRefNestedInput
 }
 
@@ -867,6 +1278,13 @@ export type PlatformSupportCaseCreateManyTenantRefInput = {
   approvedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
 }
 
 export type PlatformSupportCaseUpdateWithoutTenantRefInput = {
@@ -875,8 +1293,15 @@ export type PlatformSupportCaseUpdateWithoutTenantRefInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requestedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByRequestedByUserIdNestedInput
   approvedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByApprovedByUserIdNestedInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByReviewedByUserIdNestedInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutSupportCaseRefNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutSupportCaseRefNestedInput
 }
@@ -889,6 +1314,13 @@ export type PlatformSupportCaseUncheckedUpdateWithoutTenantRefInput = {
   approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutSupportCaseRefNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutSupportCaseRefNestedInput
 }
@@ -901,6 +1333,13 @@ export type PlatformSupportCaseUncheckedUpdateManyWithoutTenantRefInput = {
   approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformSupportCaseCreateManyRequestedByUserRefInput = {
@@ -911,6 +1350,13 @@ export type PlatformSupportCaseCreateManyRequestedByUserRefInput = {
   approvedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
 }
 
 export type PlatformSupportCaseCreateManyApprovedByUserRefInput = {
@@ -921,6 +1367,30 @@ export type PlatformSupportCaseCreateManyApprovedByUserRefInput = {
   requestedByUserId?: string | null
   openedAt?: Date | string
   closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedByUserId?: string | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
+}
+
+export type PlatformSupportCaseCreateManyReviewedByUserRefInput = {
+  supportCaseId?: string
+  tenantId: string
+  purpose: string
+  status: string
+  requestedByUserId?: string | null
+  approvedByUserId?: string | null
+  openedAt?: Date | string
+  closedAt?: Date | string | null
+  productCode?: string | null
+  workspaceId?: string | null
+  accessLevel?: string | null
+  durationDays?: number | null
+  reviewedAt?: Date | string | null
+  reviewNote?: string | null
 }
 
 export type PlatformSupportCaseUpdateWithoutRequestedByUserRefInput = {
@@ -929,8 +1399,15 @@ export type PlatformSupportCaseUpdateWithoutRequestedByUserRefInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutPlatformsupportcaseByTenantIdNestedInput
   approvedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByApprovedByUserIdNestedInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByReviewedByUserIdNestedInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutSupportCaseRefNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutSupportCaseRefNestedInput
 }
@@ -943,6 +1420,13 @@ export type PlatformSupportCaseUncheckedUpdateWithoutRequestedByUserRefInput = {
   approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutSupportCaseRefNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutSupportCaseRefNestedInput
 }
@@ -955,6 +1439,13 @@ export type PlatformSupportCaseUncheckedUpdateManyWithoutRequestedByUserRefInput
   approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type PlatformSupportCaseUpdateWithoutApprovedByUserRefInput = {
@@ -963,8 +1454,15 @@ export type PlatformSupportCaseUpdateWithoutApprovedByUserRefInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutPlatformsupportcaseByTenantIdNestedInput
   requestedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByRequestedByUserIdNestedInput
+  reviewedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByReviewedByUserIdNestedInput
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutSupportCaseRefNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutSupportCaseRefNestedInput
 }
@@ -977,6 +1475,13 @@ export type PlatformSupportCaseUncheckedUpdateWithoutApprovedByUserRefInput = {
   requestedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutSupportCaseRefNestedInput
   auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutSupportCaseRefNestedInput
 }
@@ -989,6 +1494,68 @@ export type PlatformSupportCaseUncheckedUpdateManyWithoutApprovedByUserRefInput 
   requestedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type PlatformSupportCaseUpdateWithoutReviewedByUserRefInput = {
+  supportCaseId?: Prisma.StringFieldUpdateOperationsInput | string
+  purpose?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantRef?: Prisma.PlatformTenantUpdateOneRequiredWithoutPlatformsupportcaseByTenantIdNestedInput
+  requestedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByRequestedByUserIdNestedInput
+  approvedByUserRef?: Prisma.PlatformUserAccountUpdateOneWithoutPlatformsupportcaseByApprovedByUserIdNestedInput
+  platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutSupportCaseRefNestedInput
+  auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutSupportCaseRefNestedInput
+}
+
+export type PlatformSupportCaseUncheckedUpdateWithoutReviewedByUserRefInput = {
+  supportCaseId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.StringFieldUpdateOperationsInput | string
+  purpose?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  requestedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  platformsupportaccessgrantBySupportCaseId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutSupportCaseRefNestedInput
+  auditauditaccessrecordBySupportCaseId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutSupportCaseRefNestedInput
+}
+
+export type PlatformSupportCaseUncheckedUpdateManyWithoutReviewedByUserRefInput = {
+  supportCaseId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.StringFieldUpdateOperationsInput | string
+  purpose?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  requestedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  approvedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  openedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  closedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  productCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accessLevel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  durationDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reviewNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -1040,9 +1607,17 @@ export type PlatformSupportCaseSelect<ExtArgs extends runtime.Types.Extensions.I
   approvedByUserId?: boolean
   openedAt?: boolean
   closedAt?: boolean
+  productCode?: boolean
+  workspaceId?: boolean
+  accessLevel?: boolean
+  durationDays?: boolean
+  reviewedByUserId?: boolean
+  reviewedAt?: boolean
+  reviewNote?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   requestedByUserRef?: boolean | Prisma.PlatformSupportCase$requestedByUserRefArgs<ExtArgs>
   approvedByUserRef?: boolean | Prisma.PlatformSupportCase$approvedByUserRefArgs<ExtArgs>
+  reviewedByUserRef?: boolean | Prisma.PlatformSupportCase$reviewedByUserRefArgs<ExtArgs>
   platformsupportaccessgrantBySupportCaseId?: boolean | Prisma.PlatformSupportCase$platformsupportaccessgrantBySupportCaseIdArgs<ExtArgs>
   auditauditaccessrecordBySupportCaseId?: boolean | Prisma.PlatformSupportCase$auditauditaccessrecordBySupportCaseIdArgs<ExtArgs>
   _count?: boolean | Prisma.PlatformSupportCaseCountOutputTypeDefaultArgs<ExtArgs>
@@ -1057,9 +1632,17 @@ export type PlatformSupportCaseSelectCreateManyAndReturn<ExtArgs extends runtime
   approvedByUserId?: boolean
   openedAt?: boolean
   closedAt?: boolean
+  productCode?: boolean
+  workspaceId?: boolean
+  accessLevel?: boolean
+  durationDays?: boolean
+  reviewedByUserId?: boolean
+  reviewedAt?: boolean
+  reviewNote?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   requestedByUserRef?: boolean | Prisma.PlatformSupportCase$requestedByUserRefArgs<ExtArgs>
   approvedByUserRef?: boolean | Prisma.PlatformSupportCase$approvedByUserRefArgs<ExtArgs>
+  reviewedByUserRef?: boolean | Prisma.PlatformSupportCase$reviewedByUserRefArgs<ExtArgs>
 }, ExtArgs["result"]["platformSupportCase"]>
 
 export type PlatformSupportCaseSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1071,9 +1654,17 @@ export type PlatformSupportCaseSelectUpdateManyAndReturn<ExtArgs extends runtime
   approvedByUserId?: boolean
   openedAt?: boolean
   closedAt?: boolean
+  productCode?: boolean
+  workspaceId?: boolean
+  accessLevel?: boolean
+  durationDays?: boolean
+  reviewedByUserId?: boolean
+  reviewedAt?: boolean
+  reviewNote?: boolean
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   requestedByUserRef?: boolean | Prisma.PlatformSupportCase$requestedByUserRefArgs<ExtArgs>
   approvedByUserRef?: boolean | Prisma.PlatformSupportCase$approvedByUserRefArgs<ExtArgs>
+  reviewedByUserRef?: boolean | Prisma.PlatformSupportCase$reviewedByUserRefArgs<ExtArgs>
 }, ExtArgs["result"]["platformSupportCase"]>
 
 export type PlatformSupportCaseSelectScalar = {
@@ -1085,13 +1676,21 @@ export type PlatformSupportCaseSelectScalar = {
   approvedByUserId?: boolean
   openedAt?: boolean
   closedAt?: boolean
+  productCode?: boolean
+  workspaceId?: boolean
+  accessLevel?: boolean
+  durationDays?: boolean
+  reviewedByUserId?: boolean
+  reviewedAt?: boolean
+  reviewNote?: boolean
 }
 
-export type PlatformSupportCaseOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"supportCaseId" | "tenantId" | "purpose" | "status" | "requestedByUserId" | "approvedByUserId" | "openedAt" | "closedAt", ExtArgs["result"]["platformSupportCase"]>
+export type PlatformSupportCaseOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"supportCaseId" | "tenantId" | "purpose" | "status" | "requestedByUserId" | "approvedByUserId" | "openedAt" | "closedAt" | "productCode" | "workspaceId" | "accessLevel" | "durationDays" | "reviewedByUserId" | "reviewedAt" | "reviewNote", ExtArgs["result"]["platformSupportCase"]>
 export type PlatformSupportCaseInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   requestedByUserRef?: boolean | Prisma.PlatformSupportCase$requestedByUserRefArgs<ExtArgs>
   approvedByUserRef?: boolean | Prisma.PlatformSupportCase$approvedByUserRefArgs<ExtArgs>
+  reviewedByUserRef?: boolean | Prisma.PlatformSupportCase$reviewedByUserRefArgs<ExtArgs>
   platformsupportaccessgrantBySupportCaseId?: boolean | Prisma.PlatformSupportCase$platformsupportaccessgrantBySupportCaseIdArgs<ExtArgs>
   auditauditaccessrecordBySupportCaseId?: boolean | Prisma.PlatformSupportCase$auditauditaccessrecordBySupportCaseIdArgs<ExtArgs>
   _count?: boolean | Prisma.PlatformSupportCaseCountOutputTypeDefaultArgs<ExtArgs>
@@ -1100,11 +1699,13 @@ export type PlatformSupportCaseIncludeCreateManyAndReturn<ExtArgs extends runtim
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   requestedByUserRef?: boolean | Prisma.PlatformSupportCase$requestedByUserRefArgs<ExtArgs>
   approvedByUserRef?: boolean | Prisma.PlatformSupportCase$approvedByUserRefArgs<ExtArgs>
+  reviewedByUserRef?: boolean | Prisma.PlatformSupportCase$reviewedByUserRefArgs<ExtArgs>
 }
 export type PlatformSupportCaseIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tenantRef?: boolean | Prisma.PlatformTenantDefaultArgs<ExtArgs>
   requestedByUserRef?: boolean | Prisma.PlatformSupportCase$requestedByUserRefArgs<ExtArgs>
   approvedByUserRef?: boolean | Prisma.PlatformSupportCase$approvedByUserRefArgs<ExtArgs>
+  reviewedByUserRef?: boolean | Prisma.PlatformSupportCase$reviewedByUserRefArgs<ExtArgs>
 }
 
 export type $PlatformSupportCasePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1113,6 +1714,7 @@ export type $PlatformSupportCasePayload<ExtArgs extends runtime.Types.Extensions
     tenantRef: Prisma.$PlatformTenantPayload<ExtArgs>
     requestedByUserRef: Prisma.$PlatformUserAccountPayload<ExtArgs> | null
     approvedByUserRef: Prisma.$PlatformUserAccountPayload<ExtArgs> | null
+    reviewedByUserRef: Prisma.$PlatformUserAccountPayload<ExtArgs> | null
     platformsupportaccessgrantBySupportCaseId: Prisma.$PlatformSupportAccessGrantPayload<ExtArgs>[]
     auditauditaccessrecordBySupportCaseId: Prisma.$AuditAuditAccessRecordPayload<ExtArgs>[]
   }
@@ -1125,6 +1727,13 @@ export type $PlatformSupportCasePayload<ExtArgs extends runtime.Types.Extensions
     approvedByUserId: string | null
     openedAt: Date
     closedAt: Date | null
+    productCode: string | null
+    workspaceId: string | null
+    accessLevel: string | null
+    durationDays: number | null
+    reviewedByUserId: string | null
+    reviewedAt: Date | null
+    reviewNote: string | null
   }, ExtArgs["result"]["platformSupportCase"]>
   composites: {}
 }
@@ -1522,6 +2131,7 @@ export interface Prisma__PlatformSupportCaseClient<T, Null = never, ExtArgs exte
   tenantRef<T extends Prisma.PlatformTenantDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformTenantDefaultArgs<ExtArgs>>): Prisma.Prisma__PlatformTenantClient<runtime.Types.Result.GetResult<Prisma.$PlatformTenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   requestedByUserRef<T extends Prisma.PlatformSupportCase$requestedByUserRefArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformSupportCase$requestedByUserRefArgs<ExtArgs>>): Prisma.Prisma__PlatformUserAccountClient<runtime.Types.Result.GetResult<Prisma.$PlatformUserAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   approvedByUserRef<T extends Prisma.PlatformSupportCase$approvedByUserRefArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformSupportCase$approvedByUserRefArgs<ExtArgs>>): Prisma.Prisma__PlatformUserAccountClient<runtime.Types.Result.GetResult<Prisma.$PlatformUserAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  reviewedByUserRef<T extends Prisma.PlatformSupportCase$reviewedByUserRefArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformSupportCase$reviewedByUserRefArgs<ExtArgs>>): Prisma.Prisma__PlatformUserAccountClient<runtime.Types.Result.GetResult<Prisma.$PlatformUserAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   platformsupportaccessgrantBySupportCaseId<T extends Prisma.PlatformSupportCase$platformsupportaccessgrantBySupportCaseIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformSupportCase$platformsupportaccessgrantBySupportCaseIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformSupportAccessGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   auditauditaccessrecordBySupportCaseId<T extends Prisma.PlatformSupportCase$auditauditaccessrecordBySupportCaseIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformSupportCase$auditauditaccessrecordBySupportCaseIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AuditAuditAccessRecordPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
@@ -1561,6 +2171,13 @@ export interface PlatformSupportCaseFieldRefs {
   readonly approvedByUserId: Prisma.FieldRef<"PlatformSupportCase", 'String'>
   readonly openedAt: Prisma.FieldRef<"PlatformSupportCase", 'DateTime'>
   readonly closedAt: Prisma.FieldRef<"PlatformSupportCase", 'DateTime'>
+  readonly productCode: Prisma.FieldRef<"PlatformSupportCase", 'String'>
+  readonly workspaceId: Prisma.FieldRef<"PlatformSupportCase", 'String'>
+  readonly accessLevel: Prisma.FieldRef<"PlatformSupportCase", 'String'>
+  readonly durationDays: Prisma.FieldRef<"PlatformSupportCase", 'Int'>
+  readonly reviewedByUserId: Prisma.FieldRef<"PlatformSupportCase", 'String'>
+  readonly reviewedAt: Prisma.FieldRef<"PlatformSupportCase", 'DateTime'>
+  readonly reviewNote: Prisma.FieldRef<"PlatformSupportCase", 'String'>
 }
     
 
@@ -1984,6 +2601,25 @@ export type PlatformSupportCase$requestedByUserRefArgs<ExtArgs extends runtime.T
  * PlatformSupportCase.approvedByUserRef
  */
 export type PlatformSupportCase$approvedByUserRefArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PlatformUserAccount
+   */
+  select?: Prisma.PlatformUserAccountSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PlatformUserAccount
+   */
+  omit?: Prisma.PlatformUserAccountOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PlatformUserAccountInclude<ExtArgs> | null
+  where?: Prisma.PlatformUserAccountWhereInput
+}
+
+/**
+ * PlatformSupportCase.reviewedByUserRef
+ */
+export type PlatformSupportCase$reviewedByUserRefArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
    * Select specific fields to fetch from the PlatformUserAccount
    */

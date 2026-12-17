@@ -272,6 +272,7 @@ export type PlatformTenantWhereInput = {
   timezone?: Prisma.StringFilter<"PlatformTenant"> | string
   createdAt?: Prisma.DateTimeFilter<"PlatformTenant"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"PlatformTenant"> | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestListRelationFilter
   platformtenantsettingsByTenantId?: Prisma.XOR<Prisma.PlatformTenantSettingsNullableScalarRelationFilter, Prisma.PlatformTenantSettingsWhereInput> | null
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessListRelationFilter
   platformroleByTenantId?: Prisma.PlatformRoleListRelationFilter
@@ -381,6 +382,7 @@ export type PlatformTenantOrderByWithRelationInput = {
   timezone?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestOrderByRelationAggregateInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsOrderByWithRelationInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessOrderByRelationAggregateInput
   platformroleByTenantId?: Prisma.PlatformRoleOrderByRelationAggregateInput
@@ -493,6 +495,7 @@ export type PlatformTenantWhereUniqueInput = Prisma.AtLeast<{
   timezone?: Prisma.StringFilter<"PlatformTenant"> | string
   createdAt?: Prisma.DateTimeFilter<"PlatformTenant"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"PlatformTenant"> | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestListRelationFilter
   platformtenantsettingsByTenantId?: Prisma.XOR<Prisma.PlatformTenantSettingsNullableScalarRelationFilter, Prisma.PlatformTenantSettingsWhereInput> | null
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessListRelationFilter
   platformroleByTenantId?: Prisma.PlatformRoleListRelationFilter
@@ -640,6 +643,7 @@ export type PlatformTenantCreateInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -749,6 +753,7 @@ export type PlatformTenantUncheckedCreateInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -858,6 +863,7 @@ export type PlatformTenantUpdateInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -967,6 +973,7 @@ export type PlatformTenantUncheckedUpdateInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -1243,6 +1250,22 @@ export type PlatformTenantUpdateOneRequiredWithoutPlatformdeviceByTenantIdNested
   upsert?: Prisma.PlatformTenantUpsertWithoutPlatformdeviceByTenantIdInput
   connect?: Prisma.PlatformTenantWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.PlatformTenantUpdateToOneWithWhereWithoutPlatformdeviceByTenantIdInput, Prisma.PlatformTenantUpdateWithoutPlatformdeviceByTenantIdInput>, Prisma.PlatformTenantUncheckedUpdateWithoutPlatformdeviceByTenantIdInput>
+}
+
+export type PlatformTenantCreateNestedOneWithoutProfilePhotoRequestsReviewedInput = {
+  create?: Prisma.XOR<Prisma.PlatformTenantCreateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformTenantUncheckedCreateWithoutProfilePhotoRequestsReviewedInput>
+  connectOrCreate?: Prisma.PlatformTenantCreateOrConnectWithoutProfilePhotoRequestsReviewedInput
+  connect?: Prisma.PlatformTenantWhereUniqueInput
+}
+
+export type PlatformTenantUpdateOneWithoutProfilePhotoRequestsReviewedNestedInput = {
+  create?: Prisma.XOR<Prisma.PlatformTenantCreateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformTenantUncheckedCreateWithoutProfilePhotoRequestsReviewedInput>
+  connectOrCreate?: Prisma.PlatformTenantCreateOrConnectWithoutProfilePhotoRequestsReviewedInput
+  upsert?: Prisma.PlatformTenantUpsertWithoutProfilePhotoRequestsReviewedInput
+  disconnect?: Prisma.PlatformTenantWhereInput | boolean
+  delete?: Prisma.PlatformTenantWhereInput | boolean
+  connect?: Prisma.PlatformTenantWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.PlatformTenantUpdateToOneWithWhereWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformTenantUpdateWithoutProfilePhotoRequestsReviewedInput>, Prisma.PlatformTenantUncheckedUpdateWithoutProfilePhotoRequestsReviewedInput>
 }
 
 export type PlatformTenantCreateNestedOneWithoutPlatformsupportcaseByTenantIdInput = {
@@ -2508,6 +2531,7 @@ export type PlatformTenantCreateWithoutPlatformtenantsettingsByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutTenantRefInput
@@ -2616,6 +2640,7 @@ export type PlatformTenantUncheckedCreateWithoutPlatformtenantsettingsByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutTenantRefInput
@@ -2740,6 +2765,7 @@ export type PlatformTenantUpdateWithoutPlatformtenantsettingsByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutTenantRefNestedInput
@@ -2848,6 +2874,7 @@ export type PlatformTenantUncheckedUpdateWithoutPlatformtenantsettingsByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -2956,6 +2983,7 @@ export type PlatformTenantCreateWithoutPlatformtenantaccessByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutTenantRefInput
@@ -3064,6 +3092,7 @@ export type PlatformTenantUncheckedCreateWithoutPlatformtenantaccessByTenantIdIn
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutTenantRefInput
@@ -3188,6 +3217,7 @@ export type PlatformTenantUpdateWithoutPlatformtenantaccessByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutTenantRefNestedInput
@@ -3296,6 +3326,7 @@ export type PlatformTenantUncheckedUpdateWithoutPlatformtenantaccessByTenantIdIn
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -3404,6 +3435,7 @@ export type PlatformTenantCreateWithoutPlatformroleByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutTenantRefInput
@@ -3512,6 +3544,7 @@ export type PlatformTenantUncheckedCreateWithoutPlatformroleByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutTenantRefInput
@@ -3636,6 +3669,7 @@ export type PlatformTenantUpdateWithoutPlatformroleByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutTenantRefNestedInput
@@ -3744,6 +3778,7 @@ export type PlatformTenantUncheckedUpdateWithoutPlatformroleByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -3852,6 +3887,7 @@ export type PlatformTenantCreateWithoutPlatformroleassignmentByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -3960,6 +3996,7 @@ export type PlatformTenantUncheckedCreateWithoutPlatformroleassignmentByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -4084,6 +4121,7 @@ export type PlatformTenantUpdateWithoutPlatformroleassignmentByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -4192,6 +4230,7 @@ export type PlatformTenantUncheckedUpdateWithoutPlatformroleassignmentByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -4300,6 +4339,7 @@ export type PlatformTenantCreateWithoutPlatformdeviceByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -4408,6 +4448,7 @@ export type PlatformTenantUncheckedCreateWithoutPlatformdeviceByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -4532,6 +4573,7 @@ export type PlatformTenantUpdateWithoutPlatformdeviceByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -4640,10 +4682,463 @@ export type PlatformTenantUncheckedUpdateWithoutPlatformdeviceByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutTenantRefNestedInput
+  platformsupportcaseByTenantId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutTenantRefNestedInput
+  platformsupportaccessgrantByTenantId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutTenantRefNestedInput
+  financeobligationidentityByTenantId?: Prisma.FinanceObligationIdentityUncheckedUpdateManyWithoutTenantRefNestedInput
+  financecollectionreferenceByTenantId?: Prisma.FinanceCollectionReferenceUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirworkspaceByTenantId?: Prisma.EdirWorkspaceUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirruleversionByTenantId?: Prisma.EdirRuleVersionUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirmembershipByTenantId?: Prisma.EdirMembershipUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirhouseholdheadsuccessionByTenantId?: Prisma.EdirHouseholdHeadSuccessionUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirmembershiphistoryByTenantId?: Prisma.EdirMembershipHistoryUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirrelationshipByTenantId?: Prisma.EdirRelationshipUncheckedUpdateManyWithoutTenantRefNestedInput
+  edircontributionobligationByTenantId?: Prisma.EdirContributionObligationUncheckedUpdateManyWithoutTenantRefNestedInput
+  edircontributionadvanceByTenantId?: Prisma.EdirContributionAdvancePaymentUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirpenaltyByTenantId?: Prisma.EdirPenaltyUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirexemptionByTenantId?: Prisma.EdirExemptionUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirmeetingByTenantId?: Prisma.EdirMeetingUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirattendanceByTenantId?: Prisma.EdirAttendanceUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirgovernancedecisionByTenantId?: Prisma.EdirGovernanceDecisionUncheckedUpdateManyWithoutTenantRefNestedInput
+  edircommitteeByTenantId?: Prisma.EdirCommitteeUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirofficeholderassignmentByTenantId?: Prisma.EdirOfficeHolderAssignmentUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirdeatheventByTenantId?: Prisma.EdirDeathEventUncheckedUpdateManyWithoutTenantRefNestedInput
+  edireventassistanceByTenantId?: Prisma.EdirEventAssistanceAssignmentUncheckedUpdateManyWithoutTenantRefNestedInput
+  edircontributionreminderByTenantId?: Prisma.EdirContributionReminderUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirtirumbaeventByTenantId?: Prisma.EdirTirumbaEventUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirbenefitruleByTenantId?: Prisma.EdirBenefitRuleUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirbenefitcaseByTenantId?: Prisma.EdirBenefitCaseUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirbenefitapprovalByTenantId?: Prisma.EdirBenefitApprovalUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirbenefitfulfillmentByTenantId?: Prisma.EdirBenefitFulfillmentUncheckedUpdateManyWithoutTenantRefNestedInput
+  edirhistoricalregisterentryByTenantId?: Prisma.EdirHistoricalRegisterEntryUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbworkspaceByTenantId?: Prisma.EqubWorkspaceUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbtemplateByTenantId?: Prisma.EqubTemplateUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbcyclerequestByTenantId?: Prisma.EqubCycleRequestUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbcycleByTenantId?: Prisma.EqubCycleUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbcyclerulesnapshotByTenantId?: Prisma.EqubCycleRuleSnapshotUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbcycleparticipationByTenantId?: Prisma.EqubCycleParticipationUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbShareHoldersByTenantId?: Prisma.EqubPositionShareHolderUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbsavingpaymentrequestByTenantId?: Prisma.EqubSavingPaymentRequestUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbsavingpenaltyByTenantId?: Prisma.EqubSavingPenaltyUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbadditionalcontributionByTenantId?: Prisma.EqubAdditionalContributionUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbdrawparticipantByTenantId?: Prisma.EqubDrawParticipantUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbpayoutsignatureByTenantId?: Prisma.EqubPayoutSignatureUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbpayoutapprovalByTenantId?: Prisma.EqubPayoutApprovalUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbpayoutdisbursementByTenantId?: Prisma.EqubPayoutDisbursementUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbroundbuyrequestByTenantId?: Prisma.EqubRoundBuyRequestUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbturntransferByTenantId?: Prisma.EqubTurnTransferUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbparticipationhistoryByTenantId?: Prisma.EqubParticipationHistoryUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbcontributionscheduleitemByTenantId?: Prisma.EqubContributionScheduleItemUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbselectionresultByTenantId?: Prisma.EqubSelectionResultUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbturnassignmentByTenantId?: Prisma.EqubTurnAssignmentUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbpayoutauthorizationByTenantId?: Prisma.EqubPayoutAuthorizationUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbpayoutfulfillmentByTenantId?: Prisma.EqubPayoutFulfillmentUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbcyclereconciliationByTenantId?: Prisma.EqubCycleReconciliationUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbcycleexpenseByTenantId?: Prisma.EqubCycleExpenseUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbcycleincomeByTenantId?: Prisma.EqubCycleIncomeUncheckedUpdateManyWithoutTenantRefNestedInput
+  equbparticipationexitsettlementByTenantId?: Prisma.EqubParticipationExitSettlementUncheckedUpdateManyWithoutTenantRefNestedInput
+  financepaymentByTenantId?: Prisma.FinancePaymentUncheckedUpdateManyWithoutTenantRefNestedInput
+  financepaymentallocationByTenantId?: Prisma.FinancePaymentAllocationUncheckedUpdateManyWithoutTenantRefNestedInput
+  financepaymentevidenceByTenantId?: Prisma.FinancePaymentEvidenceUncheckedUpdateManyWithoutTenantRefNestedInput
+  financereceiptByTenantId?: Prisma.FinanceReceiptUncheckedUpdateManyWithoutTenantRefNestedInput
+  financecollectionreconciliationByTenantId?: Prisma.FinanceCollectionReconciliationUncheckedUpdateManyWithoutTenantRefNestedInput
+  financefinancialadjustmentByTenantId?: Prisma.FinanceFinancialAdjustmentUncheckedUpdateManyWithoutTenantRefNestedInput
+  recordsfileobjectByTenantId?: Prisma.RecordsFileObjectUncheckedUpdateManyWithoutTenantRefNestedInput
+  recordsfileassociationByTenantId?: Prisma.RecordsFileAssociationUncheckedUpdateManyWithoutTenantRefNestedInput
+  commscommunicationeventByTenantId?: Prisma.CommsCommunicationEventUncheckedUpdateManyWithoutTenantRefNestedInput
+  commsrecipientsnapshotByTenantId?: Prisma.CommsRecipientSnapshotUncheckedUpdateManyWithoutTenantRefNestedInput
+  commsdeliveryattemptByTenantId?: Prisma.CommsDeliveryAttemptUncheckedUpdateManyWithoutTenantRefNestedInput
+  commsacknowledgementByTenantId?: Prisma.CommsAcknowledgementUncheckedUpdateManyWithoutTenantRefNestedInput
+  commsnotificationpreferenceByTenantId?: Prisma.CommsNotificationPreferenceUncheckedUpdateManyWithoutTenantRefNestedInput
+  commsInAppNotificationByTenantId?: Prisma.CommsInAppNotificationUncheckedUpdateManyWithoutTenantRefNestedInput
+  platformAdminNotificationByTenantId?: Prisma.PlatformAdminNotificationUncheckedUpdateManyWithoutTenantRefNestedInput
+  recordsimportbatchByTenantId?: Prisma.RecordsImportBatchUncheckedUpdateManyWithoutTenantRefNestedInput
+  recordssourcerecordByTenantId?: Prisma.RecordsSourceRecordUncheckedUpdateManyWithoutTenantRefNestedInput
+  recordsimportedfactByTenantId?: Prisma.RecordsImportedFactUncheckedUpdateManyWithoutTenantRefNestedInput
+  recordsverificationrecordByTenantId?: Prisma.RecordsVerificationRecordUncheckedUpdateManyWithoutTenantRefNestedInput
+  recordsimportcorrectionByTenantId?: Prisma.RecordsImportCorrectionUncheckedUpdateManyWithoutTenantRefNestedInput
+  recordsduplicatecandidateByTenantId?: Prisma.RecordsDuplicateCandidateUncheckedUpdateManyWithoutTenantRefNestedInput
+  syncdevicedatascopeByTenantId?: Prisma.SyncDeviceDataScopeUncheckedUpdateManyWithoutTenantRefNestedInput
+  syncsyncoperationByTenantId?: Prisma.SyncSyncOperationUncheckedUpdateManyWithoutTenantRefNestedInput
+  syncidempotencyrecordByTenantId?: Prisma.SyncIdempotencyRecordUncheckedUpdateManyWithoutTenantRefNestedInput
+  syncsyncconflictByTenantId?: Prisma.SyncSyncConflictUncheckedUpdateManyWithoutTenantRefNestedInput
+  syncconflictresolutionByTenantId?: Prisma.SyncConflictResolutionUncheckedUpdateManyWithoutTenantRefNestedInput
+  syncsynccursorByTenantId?: Prisma.SyncSyncCursorUncheckedUpdateManyWithoutTenantRefNestedInput
+  auditauditeventByTenantId?: Prisma.AuditAuditEventUncheckedUpdateManyWithoutTenantRefNestedInput
+  audittrusteventByTenantId?: Prisma.AuditTrustEventUncheckedUpdateManyWithoutTenantRefNestedInput
+  auditauditaccessrecordByTenantId?: Prisma.AuditAuditAccessRecordUncheckedUpdateManyWithoutTenantRefNestedInput
+  bylawDocuments?: Prisma.PlatformBylawDocumentUncheckedUpdateManyWithoutTenantRefNestedInput
+  bylawVersions?: Prisma.PlatformBylawVersionUncheckedUpdateManyWithoutTenantRefNestedInput
+  bylawArticles?: Prisma.PlatformBylawArticleUncheckedUpdateManyWithoutTenantRefNestedInput
+  subscriptionAssignments?: Prisma.PlatformSubscriptionUncheckedUpdateManyWithoutTenantRefNestedInput
+  subscriptionInstallments?: Prisma.PlatformSubscriptionInstallmentUncheckedUpdateManyWithoutTenantRefNestedInput
+}
+
+export type PlatformTenantCreateWithoutProfilePhotoRequestsReviewedInput = {
+  tenantId?: string
+  tenantCode: string
+  tenantType: string
+  edirWorkspaceCapacity?: number | null
+  name: string
+  description?: string | null
+  contactInformation?: string | null
+  lifecycleStatus?: string
+  locale?: string
+  timezone?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
+  platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
+  platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
+  platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentCreateNestedManyWithoutTenantRefInput
+  platformdeviceByTenantId?: Prisma.PlatformDeviceCreateNestedManyWithoutTenantRefInput
+  platformsupportcaseByTenantId?: Prisma.PlatformSupportCaseCreateNestedManyWithoutTenantRefInput
+  platformsupportaccessgrantByTenantId?: Prisma.PlatformSupportAccessGrantCreateNestedManyWithoutTenantRefInput
+  financeobligationidentityByTenantId?: Prisma.FinanceObligationIdentityCreateNestedManyWithoutTenantRefInput
+  financecollectionreferenceByTenantId?: Prisma.FinanceCollectionReferenceCreateNestedManyWithoutTenantRefInput
+  edirworkspaceByTenantId?: Prisma.EdirWorkspaceCreateNestedManyWithoutTenantRefInput
+  edirruleversionByTenantId?: Prisma.EdirRuleVersionCreateNestedManyWithoutTenantRefInput
+  edirmembershipByTenantId?: Prisma.EdirMembershipCreateNestedManyWithoutTenantRefInput
+  edirhouseholdheadsuccessionByTenantId?: Prisma.EdirHouseholdHeadSuccessionCreateNestedManyWithoutTenantRefInput
+  edirmembershiphistoryByTenantId?: Prisma.EdirMembershipHistoryCreateNestedManyWithoutTenantRefInput
+  edirrelationshipByTenantId?: Prisma.EdirRelationshipCreateNestedManyWithoutTenantRefInput
+  edircontributionobligationByTenantId?: Prisma.EdirContributionObligationCreateNestedManyWithoutTenantRefInput
+  edircontributionadvanceByTenantId?: Prisma.EdirContributionAdvancePaymentCreateNestedManyWithoutTenantRefInput
+  edirpenaltyByTenantId?: Prisma.EdirPenaltyCreateNestedManyWithoutTenantRefInput
+  edirexemptionByTenantId?: Prisma.EdirExemptionCreateNestedManyWithoutTenantRefInput
+  edirmeetingByTenantId?: Prisma.EdirMeetingCreateNestedManyWithoutTenantRefInput
+  edirattendanceByTenantId?: Prisma.EdirAttendanceCreateNestedManyWithoutTenantRefInput
+  edirgovernancedecisionByTenantId?: Prisma.EdirGovernanceDecisionCreateNestedManyWithoutTenantRefInput
+  edircommitteeByTenantId?: Prisma.EdirCommitteeCreateNestedManyWithoutTenantRefInput
+  edirofficeholderassignmentByTenantId?: Prisma.EdirOfficeHolderAssignmentCreateNestedManyWithoutTenantRefInput
+  edirdeatheventByTenantId?: Prisma.EdirDeathEventCreateNestedManyWithoutTenantRefInput
+  edireventassistanceByTenantId?: Prisma.EdirEventAssistanceAssignmentCreateNestedManyWithoutTenantRefInput
+  edircontributionreminderByTenantId?: Prisma.EdirContributionReminderCreateNestedManyWithoutTenantRefInput
+  edirtirumbaeventByTenantId?: Prisma.EdirTirumbaEventCreateNestedManyWithoutTenantRefInput
+  edirbenefitruleByTenantId?: Prisma.EdirBenefitRuleCreateNestedManyWithoutTenantRefInput
+  edirbenefitcaseByTenantId?: Prisma.EdirBenefitCaseCreateNestedManyWithoutTenantRefInput
+  edirbenefitapprovalByTenantId?: Prisma.EdirBenefitApprovalCreateNestedManyWithoutTenantRefInput
+  edirbenefitfulfillmentByTenantId?: Prisma.EdirBenefitFulfillmentCreateNestedManyWithoutTenantRefInput
+  edirhistoricalregisterentryByTenantId?: Prisma.EdirHistoricalRegisterEntryCreateNestedManyWithoutTenantRefInput
+  equbworkspaceByTenantId?: Prisma.EqubWorkspaceCreateNestedManyWithoutTenantRefInput
+  equbtemplateByTenantId?: Prisma.EqubTemplateCreateNestedManyWithoutTenantRefInput
+  equbcyclerequestByTenantId?: Prisma.EqubCycleRequestCreateNestedManyWithoutTenantRefInput
+  equbcycleByTenantId?: Prisma.EqubCycleCreateNestedManyWithoutTenantRefInput
+  equbcyclerulesnapshotByTenantId?: Prisma.EqubCycleRuleSnapshotCreateNestedManyWithoutTenantRefInput
+  equbcycleparticipationByTenantId?: Prisma.EqubCycleParticipationCreateNestedManyWithoutTenantRefInput
+  equbShareHoldersByTenantId?: Prisma.EqubPositionShareHolderCreateNestedManyWithoutTenantRefInput
+  equbsavingpaymentrequestByTenantId?: Prisma.EqubSavingPaymentRequestCreateNestedManyWithoutTenantRefInput
+  equbsavingpenaltyByTenantId?: Prisma.EqubSavingPenaltyCreateNestedManyWithoutTenantRefInput
+  equbadditionalcontributionByTenantId?: Prisma.EqubAdditionalContributionCreateNestedManyWithoutTenantRefInput
+  equbdrawparticipantByTenantId?: Prisma.EqubDrawParticipantCreateNestedManyWithoutTenantRefInput
+  equbpayoutsignatureByTenantId?: Prisma.EqubPayoutSignatureCreateNestedManyWithoutTenantRefInput
+  equbpayoutapprovalByTenantId?: Prisma.EqubPayoutApprovalCreateNestedManyWithoutTenantRefInput
+  equbpayoutdisbursementByTenantId?: Prisma.EqubPayoutDisbursementCreateNestedManyWithoutTenantRefInput
+  equbroundbuyrequestByTenantId?: Prisma.EqubRoundBuyRequestCreateNestedManyWithoutTenantRefInput
+  equbturntransferByTenantId?: Prisma.EqubTurnTransferCreateNestedManyWithoutTenantRefInput
+  equbparticipationhistoryByTenantId?: Prisma.EqubParticipationHistoryCreateNestedManyWithoutTenantRefInput
+  equbcontributionscheduleitemByTenantId?: Prisma.EqubContributionScheduleItemCreateNestedManyWithoutTenantRefInput
+  equbselectionresultByTenantId?: Prisma.EqubSelectionResultCreateNestedManyWithoutTenantRefInput
+  equbturnassignmentByTenantId?: Prisma.EqubTurnAssignmentCreateNestedManyWithoutTenantRefInput
+  equbpayoutauthorizationByTenantId?: Prisma.EqubPayoutAuthorizationCreateNestedManyWithoutTenantRefInput
+  equbpayoutfulfillmentByTenantId?: Prisma.EqubPayoutFulfillmentCreateNestedManyWithoutTenantRefInput
+  equbcyclereconciliationByTenantId?: Prisma.EqubCycleReconciliationCreateNestedManyWithoutTenantRefInput
+  equbcycleexpenseByTenantId?: Prisma.EqubCycleExpenseCreateNestedManyWithoutTenantRefInput
+  equbcycleincomeByTenantId?: Prisma.EqubCycleIncomeCreateNestedManyWithoutTenantRefInput
+  equbparticipationexitsettlementByTenantId?: Prisma.EqubParticipationExitSettlementCreateNestedManyWithoutTenantRefInput
+  financepaymentByTenantId?: Prisma.FinancePaymentCreateNestedManyWithoutTenantRefInput
+  financepaymentallocationByTenantId?: Prisma.FinancePaymentAllocationCreateNestedManyWithoutTenantRefInput
+  financepaymentevidenceByTenantId?: Prisma.FinancePaymentEvidenceCreateNestedManyWithoutTenantRefInput
+  financereceiptByTenantId?: Prisma.FinanceReceiptCreateNestedManyWithoutTenantRefInput
+  financecollectionreconciliationByTenantId?: Prisma.FinanceCollectionReconciliationCreateNestedManyWithoutTenantRefInput
+  financefinancialadjustmentByTenantId?: Prisma.FinanceFinancialAdjustmentCreateNestedManyWithoutTenantRefInput
+  recordsfileobjectByTenantId?: Prisma.RecordsFileObjectCreateNestedManyWithoutTenantRefInput
+  recordsfileassociationByTenantId?: Prisma.RecordsFileAssociationCreateNestedManyWithoutTenantRefInput
+  commscommunicationeventByTenantId?: Prisma.CommsCommunicationEventCreateNestedManyWithoutTenantRefInput
+  commsrecipientsnapshotByTenantId?: Prisma.CommsRecipientSnapshotCreateNestedManyWithoutTenantRefInput
+  commsdeliveryattemptByTenantId?: Prisma.CommsDeliveryAttemptCreateNestedManyWithoutTenantRefInput
+  commsacknowledgementByTenantId?: Prisma.CommsAcknowledgementCreateNestedManyWithoutTenantRefInput
+  commsnotificationpreferenceByTenantId?: Prisma.CommsNotificationPreferenceCreateNestedManyWithoutTenantRefInput
+  commsInAppNotificationByTenantId?: Prisma.CommsInAppNotificationCreateNestedManyWithoutTenantRefInput
+  platformAdminNotificationByTenantId?: Prisma.PlatformAdminNotificationCreateNestedManyWithoutTenantRefInput
+  recordsimportbatchByTenantId?: Prisma.RecordsImportBatchCreateNestedManyWithoutTenantRefInput
+  recordssourcerecordByTenantId?: Prisma.RecordsSourceRecordCreateNestedManyWithoutTenantRefInput
+  recordsimportedfactByTenantId?: Prisma.RecordsImportedFactCreateNestedManyWithoutTenantRefInput
+  recordsverificationrecordByTenantId?: Prisma.RecordsVerificationRecordCreateNestedManyWithoutTenantRefInput
+  recordsimportcorrectionByTenantId?: Prisma.RecordsImportCorrectionCreateNestedManyWithoutTenantRefInput
+  recordsduplicatecandidateByTenantId?: Prisma.RecordsDuplicateCandidateCreateNestedManyWithoutTenantRefInput
+  syncdevicedatascopeByTenantId?: Prisma.SyncDeviceDataScopeCreateNestedManyWithoutTenantRefInput
+  syncsyncoperationByTenantId?: Prisma.SyncSyncOperationCreateNestedManyWithoutTenantRefInput
+  syncidempotencyrecordByTenantId?: Prisma.SyncIdempotencyRecordCreateNestedManyWithoutTenantRefInput
+  syncsyncconflictByTenantId?: Prisma.SyncSyncConflictCreateNestedManyWithoutTenantRefInput
+  syncconflictresolutionByTenantId?: Prisma.SyncConflictResolutionCreateNestedManyWithoutTenantRefInput
+  syncsynccursorByTenantId?: Prisma.SyncSyncCursorCreateNestedManyWithoutTenantRefInput
+  auditauditeventByTenantId?: Prisma.AuditAuditEventCreateNestedManyWithoutTenantRefInput
+  audittrusteventByTenantId?: Prisma.AuditTrustEventCreateNestedManyWithoutTenantRefInput
+  auditauditaccessrecordByTenantId?: Prisma.AuditAuditAccessRecordCreateNestedManyWithoutTenantRefInput
+  bylawDocuments?: Prisma.PlatformBylawDocumentCreateNestedManyWithoutTenantRefInput
+  bylawVersions?: Prisma.PlatformBylawVersionCreateNestedManyWithoutTenantRefInput
+  bylawArticles?: Prisma.PlatformBylawArticleCreateNestedManyWithoutTenantRefInput
+  subscriptionAssignments?: Prisma.PlatformSubscriptionCreateNestedManyWithoutTenantRefInput
+  subscriptionInstallments?: Prisma.PlatformSubscriptionInstallmentCreateNestedManyWithoutTenantRefInput
+}
+
+export type PlatformTenantUncheckedCreateWithoutProfilePhotoRequestsReviewedInput = {
+  tenantId?: string
+  tenantCode: string
+  tenantType: string
+  edirWorkspaceCapacity?: number | null
+  name: string
+  description?: string | null
+  contactInformation?: string | null
+  lifecycleStatus?: string
+  locale?: string
+  timezone?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
+  platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
+  platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
+  platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedCreateNestedManyWithoutTenantRefInput
+  platformdeviceByTenantId?: Prisma.PlatformDeviceUncheckedCreateNestedManyWithoutTenantRefInput
+  platformsupportcaseByTenantId?: Prisma.PlatformSupportCaseUncheckedCreateNestedManyWithoutTenantRefInput
+  platformsupportaccessgrantByTenantId?: Prisma.PlatformSupportAccessGrantUncheckedCreateNestedManyWithoutTenantRefInput
+  financeobligationidentityByTenantId?: Prisma.FinanceObligationIdentityUncheckedCreateNestedManyWithoutTenantRefInput
+  financecollectionreferenceByTenantId?: Prisma.FinanceCollectionReferenceUncheckedCreateNestedManyWithoutTenantRefInput
+  edirworkspaceByTenantId?: Prisma.EdirWorkspaceUncheckedCreateNestedManyWithoutTenantRefInput
+  edirruleversionByTenantId?: Prisma.EdirRuleVersionUncheckedCreateNestedManyWithoutTenantRefInput
+  edirmembershipByTenantId?: Prisma.EdirMembershipUncheckedCreateNestedManyWithoutTenantRefInput
+  edirhouseholdheadsuccessionByTenantId?: Prisma.EdirHouseholdHeadSuccessionUncheckedCreateNestedManyWithoutTenantRefInput
+  edirmembershiphistoryByTenantId?: Prisma.EdirMembershipHistoryUncheckedCreateNestedManyWithoutTenantRefInput
+  edirrelationshipByTenantId?: Prisma.EdirRelationshipUncheckedCreateNestedManyWithoutTenantRefInput
+  edircontributionobligationByTenantId?: Prisma.EdirContributionObligationUncheckedCreateNestedManyWithoutTenantRefInput
+  edircontributionadvanceByTenantId?: Prisma.EdirContributionAdvancePaymentUncheckedCreateNestedManyWithoutTenantRefInput
+  edirpenaltyByTenantId?: Prisma.EdirPenaltyUncheckedCreateNestedManyWithoutTenantRefInput
+  edirexemptionByTenantId?: Prisma.EdirExemptionUncheckedCreateNestedManyWithoutTenantRefInput
+  edirmeetingByTenantId?: Prisma.EdirMeetingUncheckedCreateNestedManyWithoutTenantRefInput
+  edirattendanceByTenantId?: Prisma.EdirAttendanceUncheckedCreateNestedManyWithoutTenantRefInput
+  edirgovernancedecisionByTenantId?: Prisma.EdirGovernanceDecisionUncheckedCreateNestedManyWithoutTenantRefInput
+  edircommitteeByTenantId?: Prisma.EdirCommitteeUncheckedCreateNestedManyWithoutTenantRefInput
+  edirofficeholderassignmentByTenantId?: Prisma.EdirOfficeHolderAssignmentUncheckedCreateNestedManyWithoutTenantRefInput
+  edirdeatheventByTenantId?: Prisma.EdirDeathEventUncheckedCreateNestedManyWithoutTenantRefInput
+  edireventassistanceByTenantId?: Prisma.EdirEventAssistanceAssignmentUncheckedCreateNestedManyWithoutTenantRefInput
+  edircontributionreminderByTenantId?: Prisma.EdirContributionReminderUncheckedCreateNestedManyWithoutTenantRefInput
+  edirtirumbaeventByTenantId?: Prisma.EdirTirumbaEventUncheckedCreateNestedManyWithoutTenantRefInput
+  edirbenefitruleByTenantId?: Prisma.EdirBenefitRuleUncheckedCreateNestedManyWithoutTenantRefInput
+  edirbenefitcaseByTenantId?: Prisma.EdirBenefitCaseUncheckedCreateNestedManyWithoutTenantRefInput
+  edirbenefitapprovalByTenantId?: Prisma.EdirBenefitApprovalUncheckedCreateNestedManyWithoutTenantRefInput
+  edirbenefitfulfillmentByTenantId?: Prisma.EdirBenefitFulfillmentUncheckedCreateNestedManyWithoutTenantRefInput
+  edirhistoricalregisterentryByTenantId?: Prisma.EdirHistoricalRegisterEntryUncheckedCreateNestedManyWithoutTenantRefInput
+  equbworkspaceByTenantId?: Prisma.EqubWorkspaceUncheckedCreateNestedManyWithoutTenantRefInput
+  equbtemplateByTenantId?: Prisma.EqubTemplateUncheckedCreateNestedManyWithoutTenantRefInput
+  equbcyclerequestByTenantId?: Prisma.EqubCycleRequestUncheckedCreateNestedManyWithoutTenantRefInput
+  equbcycleByTenantId?: Prisma.EqubCycleUncheckedCreateNestedManyWithoutTenantRefInput
+  equbcyclerulesnapshotByTenantId?: Prisma.EqubCycleRuleSnapshotUncheckedCreateNestedManyWithoutTenantRefInput
+  equbcycleparticipationByTenantId?: Prisma.EqubCycleParticipationUncheckedCreateNestedManyWithoutTenantRefInput
+  equbShareHoldersByTenantId?: Prisma.EqubPositionShareHolderUncheckedCreateNestedManyWithoutTenantRefInput
+  equbsavingpaymentrequestByTenantId?: Prisma.EqubSavingPaymentRequestUncheckedCreateNestedManyWithoutTenantRefInput
+  equbsavingpenaltyByTenantId?: Prisma.EqubSavingPenaltyUncheckedCreateNestedManyWithoutTenantRefInput
+  equbadditionalcontributionByTenantId?: Prisma.EqubAdditionalContributionUncheckedCreateNestedManyWithoutTenantRefInput
+  equbdrawparticipantByTenantId?: Prisma.EqubDrawParticipantUncheckedCreateNestedManyWithoutTenantRefInput
+  equbpayoutsignatureByTenantId?: Prisma.EqubPayoutSignatureUncheckedCreateNestedManyWithoutTenantRefInput
+  equbpayoutapprovalByTenantId?: Prisma.EqubPayoutApprovalUncheckedCreateNestedManyWithoutTenantRefInput
+  equbpayoutdisbursementByTenantId?: Prisma.EqubPayoutDisbursementUncheckedCreateNestedManyWithoutTenantRefInput
+  equbroundbuyrequestByTenantId?: Prisma.EqubRoundBuyRequestUncheckedCreateNestedManyWithoutTenantRefInput
+  equbturntransferByTenantId?: Prisma.EqubTurnTransferUncheckedCreateNestedManyWithoutTenantRefInput
+  equbparticipationhistoryByTenantId?: Prisma.EqubParticipationHistoryUncheckedCreateNestedManyWithoutTenantRefInput
+  equbcontributionscheduleitemByTenantId?: Prisma.EqubContributionScheduleItemUncheckedCreateNestedManyWithoutTenantRefInput
+  equbselectionresultByTenantId?: Prisma.EqubSelectionResultUncheckedCreateNestedManyWithoutTenantRefInput
+  equbturnassignmentByTenantId?: Prisma.EqubTurnAssignmentUncheckedCreateNestedManyWithoutTenantRefInput
+  equbpayoutauthorizationByTenantId?: Prisma.EqubPayoutAuthorizationUncheckedCreateNestedManyWithoutTenantRefInput
+  equbpayoutfulfillmentByTenantId?: Prisma.EqubPayoutFulfillmentUncheckedCreateNestedManyWithoutTenantRefInput
+  equbcyclereconciliationByTenantId?: Prisma.EqubCycleReconciliationUncheckedCreateNestedManyWithoutTenantRefInput
+  equbcycleexpenseByTenantId?: Prisma.EqubCycleExpenseUncheckedCreateNestedManyWithoutTenantRefInput
+  equbcycleincomeByTenantId?: Prisma.EqubCycleIncomeUncheckedCreateNestedManyWithoutTenantRefInput
+  equbparticipationexitsettlementByTenantId?: Prisma.EqubParticipationExitSettlementUncheckedCreateNestedManyWithoutTenantRefInput
+  financepaymentByTenantId?: Prisma.FinancePaymentUncheckedCreateNestedManyWithoutTenantRefInput
+  financepaymentallocationByTenantId?: Prisma.FinancePaymentAllocationUncheckedCreateNestedManyWithoutTenantRefInput
+  financepaymentevidenceByTenantId?: Prisma.FinancePaymentEvidenceUncheckedCreateNestedManyWithoutTenantRefInput
+  financereceiptByTenantId?: Prisma.FinanceReceiptUncheckedCreateNestedManyWithoutTenantRefInput
+  financecollectionreconciliationByTenantId?: Prisma.FinanceCollectionReconciliationUncheckedCreateNestedManyWithoutTenantRefInput
+  financefinancialadjustmentByTenantId?: Prisma.FinanceFinancialAdjustmentUncheckedCreateNestedManyWithoutTenantRefInput
+  recordsfileobjectByTenantId?: Prisma.RecordsFileObjectUncheckedCreateNestedManyWithoutTenantRefInput
+  recordsfileassociationByTenantId?: Prisma.RecordsFileAssociationUncheckedCreateNestedManyWithoutTenantRefInput
+  commscommunicationeventByTenantId?: Prisma.CommsCommunicationEventUncheckedCreateNestedManyWithoutTenantRefInput
+  commsrecipientsnapshotByTenantId?: Prisma.CommsRecipientSnapshotUncheckedCreateNestedManyWithoutTenantRefInput
+  commsdeliveryattemptByTenantId?: Prisma.CommsDeliveryAttemptUncheckedCreateNestedManyWithoutTenantRefInput
+  commsacknowledgementByTenantId?: Prisma.CommsAcknowledgementUncheckedCreateNestedManyWithoutTenantRefInput
+  commsnotificationpreferenceByTenantId?: Prisma.CommsNotificationPreferenceUncheckedCreateNestedManyWithoutTenantRefInput
+  commsInAppNotificationByTenantId?: Prisma.CommsInAppNotificationUncheckedCreateNestedManyWithoutTenantRefInput
+  platformAdminNotificationByTenantId?: Prisma.PlatformAdminNotificationUncheckedCreateNestedManyWithoutTenantRefInput
+  recordsimportbatchByTenantId?: Prisma.RecordsImportBatchUncheckedCreateNestedManyWithoutTenantRefInput
+  recordssourcerecordByTenantId?: Prisma.RecordsSourceRecordUncheckedCreateNestedManyWithoutTenantRefInput
+  recordsimportedfactByTenantId?: Prisma.RecordsImportedFactUncheckedCreateNestedManyWithoutTenantRefInput
+  recordsverificationrecordByTenantId?: Prisma.RecordsVerificationRecordUncheckedCreateNestedManyWithoutTenantRefInput
+  recordsimportcorrectionByTenantId?: Prisma.RecordsImportCorrectionUncheckedCreateNestedManyWithoutTenantRefInput
+  recordsduplicatecandidateByTenantId?: Prisma.RecordsDuplicateCandidateUncheckedCreateNestedManyWithoutTenantRefInput
+  syncdevicedatascopeByTenantId?: Prisma.SyncDeviceDataScopeUncheckedCreateNestedManyWithoutTenantRefInput
+  syncsyncoperationByTenantId?: Prisma.SyncSyncOperationUncheckedCreateNestedManyWithoutTenantRefInput
+  syncidempotencyrecordByTenantId?: Prisma.SyncIdempotencyRecordUncheckedCreateNestedManyWithoutTenantRefInput
+  syncsyncconflictByTenantId?: Prisma.SyncSyncConflictUncheckedCreateNestedManyWithoutTenantRefInput
+  syncconflictresolutionByTenantId?: Prisma.SyncConflictResolutionUncheckedCreateNestedManyWithoutTenantRefInput
+  syncsynccursorByTenantId?: Prisma.SyncSyncCursorUncheckedCreateNestedManyWithoutTenantRefInput
+  auditauditeventByTenantId?: Prisma.AuditAuditEventUncheckedCreateNestedManyWithoutTenantRefInput
+  audittrusteventByTenantId?: Prisma.AuditTrustEventUncheckedCreateNestedManyWithoutTenantRefInput
+  auditauditaccessrecordByTenantId?: Prisma.AuditAuditAccessRecordUncheckedCreateNestedManyWithoutTenantRefInput
+  bylawDocuments?: Prisma.PlatformBylawDocumentUncheckedCreateNestedManyWithoutTenantRefInput
+  bylawVersions?: Prisma.PlatformBylawVersionUncheckedCreateNestedManyWithoutTenantRefInput
+  bylawArticles?: Prisma.PlatformBylawArticleUncheckedCreateNestedManyWithoutTenantRefInput
+  subscriptionAssignments?: Prisma.PlatformSubscriptionUncheckedCreateNestedManyWithoutTenantRefInput
+  subscriptionInstallments?: Prisma.PlatformSubscriptionInstallmentUncheckedCreateNestedManyWithoutTenantRefInput
+}
+
+export type PlatformTenantCreateOrConnectWithoutProfilePhotoRequestsReviewedInput = {
+  where: Prisma.PlatformTenantWhereUniqueInput
+  create: Prisma.XOR<Prisma.PlatformTenantCreateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformTenantUncheckedCreateWithoutProfilePhotoRequestsReviewedInput>
+}
+
+export type PlatformTenantUpsertWithoutProfilePhotoRequestsReviewedInput = {
+  update: Prisma.XOR<Prisma.PlatformTenantUpdateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformTenantUncheckedUpdateWithoutProfilePhotoRequestsReviewedInput>
+  create: Prisma.XOR<Prisma.PlatformTenantCreateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformTenantUncheckedCreateWithoutProfilePhotoRequestsReviewedInput>
+  where?: Prisma.PlatformTenantWhereInput
+}
+
+export type PlatformTenantUpdateToOneWithWhereWithoutProfilePhotoRequestsReviewedInput = {
+  where?: Prisma.PlatformTenantWhereInput
+  data: Prisma.XOR<Prisma.PlatformTenantUpdateWithoutProfilePhotoRequestsReviewedInput, Prisma.PlatformTenantUncheckedUpdateWithoutProfilePhotoRequestsReviewedInput>
+}
+
+export type PlatformTenantUpdateWithoutProfilePhotoRequestsReviewedInput = {
+  tenantId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantCode?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantType?: Prisma.StringFieldUpdateOperationsInput | string
+  edirWorkspaceCapacity?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contactInformation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lifecycleStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  locale?: Prisma.StringFieldUpdateOperationsInput | string
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
+  platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
+  platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
+  platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUpdateManyWithoutTenantRefNestedInput
+  platformdeviceByTenantId?: Prisma.PlatformDeviceUpdateManyWithoutTenantRefNestedInput
+  platformsupportcaseByTenantId?: Prisma.PlatformSupportCaseUpdateManyWithoutTenantRefNestedInput
+  platformsupportaccessgrantByTenantId?: Prisma.PlatformSupportAccessGrantUpdateManyWithoutTenantRefNestedInput
+  financeobligationidentityByTenantId?: Prisma.FinanceObligationIdentityUpdateManyWithoutTenantRefNestedInput
+  financecollectionreferenceByTenantId?: Prisma.FinanceCollectionReferenceUpdateManyWithoutTenantRefNestedInput
+  edirworkspaceByTenantId?: Prisma.EdirWorkspaceUpdateManyWithoutTenantRefNestedInput
+  edirruleversionByTenantId?: Prisma.EdirRuleVersionUpdateManyWithoutTenantRefNestedInput
+  edirmembershipByTenantId?: Prisma.EdirMembershipUpdateManyWithoutTenantRefNestedInput
+  edirhouseholdheadsuccessionByTenantId?: Prisma.EdirHouseholdHeadSuccessionUpdateManyWithoutTenantRefNestedInput
+  edirmembershiphistoryByTenantId?: Prisma.EdirMembershipHistoryUpdateManyWithoutTenantRefNestedInput
+  edirrelationshipByTenantId?: Prisma.EdirRelationshipUpdateManyWithoutTenantRefNestedInput
+  edircontributionobligationByTenantId?: Prisma.EdirContributionObligationUpdateManyWithoutTenantRefNestedInput
+  edircontributionadvanceByTenantId?: Prisma.EdirContributionAdvancePaymentUpdateManyWithoutTenantRefNestedInput
+  edirpenaltyByTenantId?: Prisma.EdirPenaltyUpdateManyWithoutTenantRefNestedInput
+  edirexemptionByTenantId?: Prisma.EdirExemptionUpdateManyWithoutTenantRefNestedInput
+  edirmeetingByTenantId?: Prisma.EdirMeetingUpdateManyWithoutTenantRefNestedInput
+  edirattendanceByTenantId?: Prisma.EdirAttendanceUpdateManyWithoutTenantRefNestedInput
+  edirgovernancedecisionByTenantId?: Prisma.EdirGovernanceDecisionUpdateManyWithoutTenantRefNestedInput
+  edircommitteeByTenantId?: Prisma.EdirCommitteeUpdateManyWithoutTenantRefNestedInput
+  edirofficeholderassignmentByTenantId?: Prisma.EdirOfficeHolderAssignmentUpdateManyWithoutTenantRefNestedInput
+  edirdeatheventByTenantId?: Prisma.EdirDeathEventUpdateManyWithoutTenantRefNestedInput
+  edireventassistanceByTenantId?: Prisma.EdirEventAssistanceAssignmentUpdateManyWithoutTenantRefNestedInput
+  edircontributionreminderByTenantId?: Prisma.EdirContributionReminderUpdateManyWithoutTenantRefNestedInput
+  edirtirumbaeventByTenantId?: Prisma.EdirTirumbaEventUpdateManyWithoutTenantRefNestedInput
+  edirbenefitruleByTenantId?: Prisma.EdirBenefitRuleUpdateManyWithoutTenantRefNestedInput
+  edirbenefitcaseByTenantId?: Prisma.EdirBenefitCaseUpdateManyWithoutTenantRefNestedInput
+  edirbenefitapprovalByTenantId?: Prisma.EdirBenefitApprovalUpdateManyWithoutTenantRefNestedInput
+  edirbenefitfulfillmentByTenantId?: Prisma.EdirBenefitFulfillmentUpdateManyWithoutTenantRefNestedInput
+  edirhistoricalregisterentryByTenantId?: Prisma.EdirHistoricalRegisterEntryUpdateManyWithoutTenantRefNestedInput
+  equbworkspaceByTenantId?: Prisma.EqubWorkspaceUpdateManyWithoutTenantRefNestedInput
+  equbtemplateByTenantId?: Prisma.EqubTemplateUpdateManyWithoutTenantRefNestedInput
+  equbcyclerequestByTenantId?: Prisma.EqubCycleRequestUpdateManyWithoutTenantRefNestedInput
+  equbcycleByTenantId?: Prisma.EqubCycleUpdateManyWithoutTenantRefNestedInput
+  equbcyclerulesnapshotByTenantId?: Prisma.EqubCycleRuleSnapshotUpdateManyWithoutTenantRefNestedInput
+  equbcycleparticipationByTenantId?: Prisma.EqubCycleParticipationUpdateManyWithoutTenantRefNestedInput
+  equbShareHoldersByTenantId?: Prisma.EqubPositionShareHolderUpdateManyWithoutTenantRefNestedInput
+  equbsavingpaymentrequestByTenantId?: Prisma.EqubSavingPaymentRequestUpdateManyWithoutTenantRefNestedInput
+  equbsavingpenaltyByTenantId?: Prisma.EqubSavingPenaltyUpdateManyWithoutTenantRefNestedInput
+  equbadditionalcontributionByTenantId?: Prisma.EqubAdditionalContributionUpdateManyWithoutTenantRefNestedInput
+  equbdrawparticipantByTenantId?: Prisma.EqubDrawParticipantUpdateManyWithoutTenantRefNestedInput
+  equbpayoutsignatureByTenantId?: Prisma.EqubPayoutSignatureUpdateManyWithoutTenantRefNestedInput
+  equbpayoutapprovalByTenantId?: Prisma.EqubPayoutApprovalUpdateManyWithoutTenantRefNestedInput
+  equbpayoutdisbursementByTenantId?: Prisma.EqubPayoutDisbursementUpdateManyWithoutTenantRefNestedInput
+  equbroundbuyrequestByTenantId?: Prisma.EqubRoundBuyRequestUpdateManyWithoutTenantRefNestedInput
+  equbturntransferByTenantId?: Prisma.EqubTurnTransferUpdateManyWithoutTenantRefNestedInput
+  equbparticipationhistoryByTenantId?: Prisma.EqubParticipationHistoryUpdateManyWithoutTenantRefNestedInput
+  equbcontributionscheduleitemByTenantId?: Prisma.EqubContributionScheduleItemUpdateManyWithoutTenantRefNestedInput
+  equbselectionresultByTenantId?: Prisma.EqubSelectionResultUpdateManyWithoutTenantRefNestedInput
+  equbturnassignmentByTenantId?: Prisma.EqubTurnAssignmentUpdateManyWithoutTenantRefNestedInput
+  equbpayoutauthorizationByTenantId?: Prisma.EqubPayoutAuthorizationUpdateManyWithoutTenantRefNestedInput
+  equbpayoutfulfillmentByTenantId?: Prisma.EqubPayoutFulfillmentUpdateManyWithoutTenantRefNestedInput
+  equbcyclereconciliationByTenantId?: Prisma.EqubCycleReconciliationUpdateManyWithoutTenantRefNestedInput
+  equbcycleexpenseByTenantId?: Prisma.EqubCycleExpenseUpdateManyWithoutTenantRefNestedInput
+  equbcycleincomeByTenantId?: Prisma.EqubCycleIncomeUpdateManyWithoutTenantRefNestedInput
+  equbparticipationexitsettlementByTenantId?: Prisma.EqubParticipationExitSettlementUpdateManyWithoutTenantRefNestedInput
+  financepaymentByTenantId?: Prisma.FinancePaymentUpdateManyWithoutTenantRefNestedInput
+  financepaymentallocationByTenantId?: Prisma.FinancePaymentAllocationUpdateManyWithoutTenantRefNestedInput
+  financepaymentevidenceByTenantId?: Prisma.FinancePaymentEvidenceUpdateManyWithoutTenantRefNestedInput
+  financereceiptByTenantId?: Prisma.FinanceReceiptUpdateManyWithoutTenantRefNestedInput
+  financecollectionreconciliationByTenantId?: Prisma.FinanceCollectionReconciliationUpdateManyWithoutTenantRefNestedInput
+  financefinancialadjustmentByTenantId?: Prisma.FinanceFinancialAdjustmentUpdateManyWithoutTenantRefNestedInput
+  recordsfileobjectByTenantId?: Prisma.RecordsFileObjectUpdateManyWithoutTenantRefNestedInput
+  recordsfileassociationByTenantId?: Prisma.RecordsFileAssociationUpdateManyWithoutTenantRefNestedInput
+  commscommunicationeventByTenantId?: Prisma.CommsCommunicationEventUpdateManyWithoutTenantRefNestedInput
+  commsrecipientsnapshotByTenantId?: Prisma.CommsRecipientSnapshotUpdateManyWithoutTenantRefNestedInput
+  commsdeliveryattemptByTenantId?: Prisma.CommsDeliveryAttemptUpdateManyWithoutTenantRefNestedInput
+  commsacknowledgementByTenantId?: Prisma.CommsAcknowledgementUpdateManyWithoutTenantRefNestedInput
+  commsnotificationpreferenceByTenantId?: Prisma.CommsNotificationPreferenceUpdateManyWithoutTenantRefNestedInput
+  commsInAppNotificationByTenantId?: Prisma.CommsInAppNotificationUpdateManyWithoutTenantRefNestedInput
+  platformAdminNotificationByTenantId?: Prisma.PlatformAdminNotificationUpdateManyWithoutTenantRefNestedInput
+  recordsimportbatchByTenantId?: Prisma.RecordsImportBatchUpdateManyWithoutTenantRefNestedInput
+  recordssourcerecordByTenantId?: Prisma.RecordsSourceRecordUpdateManyWithoutTenantRefNestedInput
+  recordsimportedfactByTenantId?: Prisma.RecordsImportedFactUpdateManyWithoutTenantRefNestedInput
+  recordsverificationrecordByTenantId?: Prisma.RecordsVerificationRecordUpdateManyWithoutTenantRefNestedInput
+  recordsimportcorrectionByTenantId?: Prisma.RecordsImportCorrectionUpdateManyWithoutTenantRefNestedInput
+  recordsduplicatecandidateByTenantId?: Prisma.RecordsDuplicateCandidateUpdateManyWithoutTenantRefNestedInput
+  syncdevicedatascopeByTenantId?: Prisma.SyncDeviceDataScopeUpdateManyWithoutTenantRefNestedInput
+  syncsyncoperationByTenantId?: Prisma.SyncSyncOperationUpdateManyWithoutTenantRefNestedInput
+  syncidempotencyrecordByTenantId?: Prisma.SyncIdempotencyRecordUpdateManyWithoutTenantRefNestedInput
+  syncsyncconflictByTenantId?: Prisma.SyncSyncConflictUpdateManyWithoutTenantRefNestedInput
+  syncconflictresolutionByTenantId?: Prisma.SyncConflictResolutionUpdateManyWithoutTenantRefNestedInput
+  syncsynccursorByTenantId?: Prisma.SyncSyncCursorUpdateManyWithoutTenantRefNestedInput
+  auditauditeventByTenantId?: Prisma.AuditAuditEventUpdateManyWithoutTenantRefNestedInput
+  audittrusteventByTenantId?: Prisma.AuditTrustEventUpdateManyWithoutTenantRefNestedInput
+  auditauditaccessrecordByTenantId?: Prisma.AuditAuditAccessRecordUpdateManyWithoutTenantRefNestedInput
+  bylawDocuments?: Prisma.PlatformBylawDocumentUpdateManyWithoutTenantRefNestedInput
+  bylawVersions?: Prisma.PlatformBylawVersionUpdateManyWithoutTenantRefNestedInput
+  bylawArticles?: Prisma.PlatformBylawArticleUpdateManyWithoutTenantRefNestedInput
+  subscriptionAssignments?: Prisma.PlatformSubscriptionUpdateManyWithoutTenantRefNestedInput
+  subscriptionInstallments?: Prisma.PlatformSubscriptionInstallmentUpdateManyWithoutTenantRefNestedInput
+}
+
+export type PlatformTenantUncheckedUpdateWithoutProfilePhotoRequestsReviewedInput = {
+  tenantId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantCode?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantType?: Prisma.StringFieldUpdateOperationsInput | string
+  edirWorkspaceCapacity?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  contactInformation?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lifecycleStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  locale?: Prisma.StringFieldUpdateOperationsInput | string
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
+  platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
+  platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
+  platformroleassignmentByTenantId?: Prisma.PlatformRoleAssignmentUncheckedUpdateManyWithoutTenantRefNestedInput
+  platformdeviceByTenantId?: Prisma.PlatformDeviceUncheckedUpdateManyWithoutTenantRefNestedInput
   platformsupportcaseByTenantId?: Prisma.PlatformSupportCaseUncheckedUpdateManyWithoutTenantRefNestedInput
   platformsupportaccessgrantByTenantId?: Prisma.PlatformSupportAccessGrantUncheckedUpdateManyWithoutTenantRefNestedInput
   financeobligationidentityByTenantId?: Prisma.FinanceObligationIdentityUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -4748,6 +5243,7 @@ export type PlatformTenantCreateWithoutPlatformsupportcaseByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -4856,6 +5352,7 @@ export type PlatformTenantUncheckedCreateWithoutPlatformsupportcaseByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -4980,6 +5477,7 @@ export type PlatformTenantUpdateWithoutPlatformsupportcaseByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -5088,6 +5586,7 @@ export type PlatformTenantUncheckedUpdateWithoutPlatformsupportcaseByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -5196,6 +5695,7 @@ export type PlatformTenantCreateWithoutPlatformsupportaccessgrantByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -5304,6 +5804,7 @@ export type PlatformTenantUncheckedCreateWithoutPlatformsupportaccessgrantByTena
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -5428,6 +5929,7 @@ export type PlatformTenantUpdateWithoutPlatformsupportaccessgrantByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -5536,6 +6038,7 @@ export type PlatformTenantUncheckedUpdateWithoutPlatformsupportaccessgrantByTena
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -5644,6 +6147,7 @@ export type PlatformTenantCreateWithoutFinanceobligationidentityByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -5752,6 +6256,7 @@ export type PlatformTenantUncheckedCreateWithoutFinanceobligationidentityByTenan
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -5876,6 +6381,7 @@ export type PlatformTenantUpdateWithoutFinanceobligationidentityByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -5984,6 +6490,7 @@ export type PlatformTenantUncheckedUpdateWithoutFinanceobligationidentityByTenan
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -6092,6 +6599,7 @@ export type PlatformTenantCreateWithoutFinancecollectionreferenceByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -6200,6 +6708,7 @@ export type PlatformTenantUncheckedCreateWithoutFinancecollectionreferenceByTena
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -6324,6 +6833,7 @@ export type PlatformTenantUpdateWithoutFinancecollectionreferenceByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -6432,6 +6942,7 @@ export type PlatformTenantUncheckedUpdateWithoutFinancecollectionreferenceByTena
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -6540,6 +7051,7 @@ export type PlatformTenantCreateWithoutBylawDocumentsInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -6648,6 +7160,7 @@ export type PlatformTenantUncheckedCreateWithoutBylawDocumentsInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -6772,6 +7285,7 @@ export type PlatformTenantUpdateWithoutBylawDocumentsInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -6880,6 +7394,7 @@ export type PlatformTenantUncheckedUpdateWithoutBylawDocumentsInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -6988,6 +7503,7 @@ export type PlatformTenantCreateWithoutBylawVersionsInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -7096,6 +7612,7 @@ export type PlatformTenantUncheckedCreateWithoutBylawVersionsInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -7220,6 +7737,7 @@ export type PlatformTenantUpdateWithoutBylawVersionsInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -7328,6 +7846,7 @@ export type PlatformTenantUncheckedUpdateWithoutBylawVersionsInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -7436,6 +7955,7 @@ export type PlatformTenantCreateWithoutBylawArticlesInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -7544,6 +8064,7 @@ export type PlatformTenantUncheckedCreateWithoutBylawArticlesInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -7668,6 +8189,7 @@ export type PlatformTenantUpdateWithoutBylawArticlesInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -7776,6 +8298,7 @@ export type PlatformTenantUncheckedUpdateWithoutBylawArticlesInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -7884,6 +8407,7 @@ export type PlatformTenantCreateWithoutEdirworkspaceByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -7992,6 +8516,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirworkspaceByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -8116,6 +8641,7 @@ export type PlatformTenantUpdateWithoutEdirworkspaceByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -8224,6 +8750,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirworkspaceByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -8332,6 +8859,7 @@ export type PlatformTenantCreateWithoutEdirruleversionByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -8440,6 +8968,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirruleversionByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -8564,6 +9093,7 @@ export type PlatformTenantUpdateWithoutEdirruleversionByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -8672,6 +9202,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirruleversionByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -8780,6 +9311,7 @@ export type PlatformTenantCreateWithoutEdirmembershipByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -8888,6 +9420,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirmembershipByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -9012,6 +9545,7 @@ export type PlatformTenantUpdateWithoutEdirmembershipByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -9120,6 +9654,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirmembershipByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -9228,6 +9763,7 @@ export type PlatformTenantCreateWithoutEdirhouseholdheadsuccessionByTenantIdInpu
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -9336,6 +9872,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirhouseholdheadsuccessionByTen
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -9460,6 +9997,7 @@ export type PlatformTenantUpdateWithoutEdirhouseholdheadsuccessionByTenantIdInpu
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -9568,6 +10106,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirhouseholdheadsuccessionByTen
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -9676,6 +10215,7 @@ export type PlatformTenantCreateWithoutEdirmembershiphistoryByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -9784,6 +10324,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirmembershiphistoryByTenantIdI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -9908,6 +10449,7 @@ export type PlatformTenantUpdateWithoutEdirmembershiphistoryByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -10016,6 +10558,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirmembershiphistoryByTenantIdI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -10124,6 +10667,7 @@ export type PlatformTenantCreateWithoutEdirrelationshipByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -10232,6 +10776,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirrelationshipByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -10356,6 +10901,7 @@ export type PlatformTenantUpdateWithoutEdirrelationshipByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -10464,6 +11010,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirrelationshipByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -10572,6 +11119,7 @@ export type PlatformTenantCreateWithoutEdircontributionobligationByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -10680,6 +11228,7 @@ export type PlatformTenantUncheckedCreateWithoutEdircontributionobligationByTena
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -10804,6 +11353,7 @@ export type PlatformTenantUpdateWithoutEdircontributionobligationByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -10912,6 +11462,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdircontributionobligationByTena
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -11020,6 +11571,7 @@ export type PlatformTenantCreateWithoutEdircontributionadvanceByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -11128,6 +11680,7 @@ export type PlatformTenantUncheckedCreateWithoutEdircontributionadvanceByTenantI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -11252,6 +11805,7 @@ export type PlatformTenantUpdateWithoutEdircontributionadvanceByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -11360,6 +11914,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdircontributionadvanceByTenantI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -11468,6 +12023,7 @@ export type PlatformTenantCreateWithoutEdircontributionreminderByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -11576,6 +12132,7 @@ export type PlatformTenantUncheckedCreateWithoutEdircontributionreminderByTenant
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -11700,6 +12257,7 @@ export type PlatformTenantUpdateWithoutEdircontributionreminderByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -11808,6 +12366,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdircontributionreminderByTenant
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -11916,6 +12475,7 @@ export type PlatformTenantCreateWithoutEdirpenaltyByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -12024,6 +12584,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirpenaltyByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -12148,6 +12709,7 @@ export type PlatformTenantUpdateWithoutEdirpenaltyByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -12256,6 +12818,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirpenaltyByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -12364,6 +12927,7 @@ export type PlatformTenantCreateWithoutEdirexemptionByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -12472,6 +13036,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirexemptionByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -12596,6 +13161,7 @@ export type PlatformTenantUpdateWithoutEdirexemptionByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -12704,6 +13270,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirexemptionByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -12812,6 +13379,7 @@ export type PlatformTenantCreateWithoutEdirmeetingByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -12920,6 +13488,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirmeetingByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -13044,6 +13613,7 @@ export type PlatformTenantUpdateWithoutEdirmeetingByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -13152,6 +13722,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirmeetingByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -13260,6 +13831,7 @@ export type PlatformTenantCreateWithoutEdirattendanceByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -13368,6 +13940,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirattendanceByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -13492,6 +14065,7 @@ export type PlatformTenantUpdateWithoutEdirattendanceByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -13600,6 +14174,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirattendanceByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -13708,6 +14283,7 @@ export type PlatformTenantCreateWithoutEdirgovernancedecisionByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -13816,6 +14392,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirgovernancedecisionByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -13940,6 +14517,7 @@ export type PlatformTenantUpdateWithoutEdirgovernancedecisionByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -14048,6 +14626,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirgovernancedecisionByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -14156,6 +14735,7 @@ export type PlatformTenantCreateWithoutEdircommitteeByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -14264,6 +14844,7 @@ export type PlatformTenantUncheckedCreateWithoutEdircommitteeByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -14388,6 +14969,7 @@ export type PlatformTenantUpdateWithoutEdircommitteeByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -14496,6 +15078,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdircommitteeByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -14604,6 +15187,7 @@ export type PlatformTenantCreateWithoutEdirofficeholderassignmentByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -14712,6 +15296,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirofficeholderassignmentByTena
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -14836,6 +15421,7 @@ export type PlatformTenantUpdateWithoutEdirofficeholderassignmentByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -14944,6 +15530,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirofficeholderassignmentByTena
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -15052,6 +15639,7 @@ export type PlatformTenantCreateWithoutEdirdeatheventByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -15160,6 +15748,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirdeatheventByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -15284,6 +15873,7 @@ export type PlatformTenantUpdateWithoutEdirdeatheventByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -15392,6 +15982,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirdeatheventByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -15500,6 +16091,7 @@ export type PlatformTenantCreateWithoutEdireventassistanceByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -15608,6 +16200,7 @@ export type PlatformTenantUncheckedCreateWithoutEdireventassistanceByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -15732,6 +16325,7 @@ export type PlatformTenantUpdateWithoutEdireventassistanceByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -15840,6 +16434,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdireventassistanceByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -15948,6 +16543,7 @@ export type PlatformTenantCreateWithoutEdirtirumbaeventByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -16056,6 +16652,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirtirumbaeventByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -16180,6 +16777,7 @@ export type PlatformTenantUpdateWithoutEdirtirumbaeventByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -16288,6 +16886,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirtirumbaeventByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -16396,6 +16995,7 @@ export type PlatformTenantCreateWithoutEdirbenefitruleByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -16504,6 +17104,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirbenefitruleByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -16628,6 +17229,7 @@ export type PlatformTenantUpdateWithoutEdirbenefitruleByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -16736,6 +17338,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirbenefitruleByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -16844,6 +17447,7 @@ export type PlatformTenantCreateWithoutEdirbenefitcaseByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -16952,6 +17556,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirbenefitcaseByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -17076,6 +17681,7 @@ export type PlatformTenantUpdateWithoutEdirbenefitcaseByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -17184,6 +17790,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirbenefitcaseByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -17292,6 +17899,7 @@ export type PlatformTenantCreateWithoutEdirbenefitapprovalByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -17400,6 +18008,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirbenefitapprovalByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -17524,6 +18133,7 @@ export type PlatformTenantUpdateWithoutEdirbenefitapprovalByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -17632,6 +18242,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirbenefitapprovalByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -17740,6 +18351,7 @@ export type PlatformTenantCreateWithoutEdirbenefitfulfillmentByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -17848,6 +18460,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirbenefitfulfillmentByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -17972,6 +18585,7 @@ export type PlatformTenantUpdateWithoutEdirbenefitfulfillmentByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -18080,6 +18694,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirbenefitfulfillmentByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -18188,6 +18803,7 @@ export type PlatformTenantCreateWithoutEdirhistoricalregisterentryByTenantIdInpu
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -18296,6 +18912,7 @@ export type PlatformTenantUncheckedCreateWithoutEdirhistoricalregisterentryByTen
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -18420,6 +19037,7 @@ export type PlatformTenantUpdateWithoutEdirhistoricalregisterentryByTenantIdInpu
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -18528,6 +19146,7 @@ export type PlatformTenantUncheckedUpdateWithoutEdirhistoricalregisterentryByTen
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -18636,6 +19255,7 @@ export type PlatformTenantCreateWithoutEqubworkspaceByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -18744,6 +19364,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubworkspaceByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -18868,6 +19489,7 @@ export type PlatformTenantUpdateWithoutEqubworkspaceByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -18976,6 +19598,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubworkspaceByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -19084,6 +19707,7 @@ export type PlatformTenantCreateWithoutEqubcyclerequestByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -19192,6 +19816,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubcyclerequestByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -19316,6 +19941,7 @@ export type PlatformTenantUpdateWithoutEqubcyclerequestByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -19424,6 +20050,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubcyclerequestByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -19532,6 +20159,7 @@ export type PlatformTenantCreateWithoutEqubtemplateByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -19640,6 +20268,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubtemplateByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -19764,6 +20393,7 @@ export type PlatformTenantUpdateWithoutEqubtemplateByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -19872,6 +20502,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubtemplateByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -19980,6 +20611,7 @@ export type PlatformTenantCreateWithoutEqubcycleByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -20088,6 +20720,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubcycleByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -20212,6 +20845,7 @@ export type PlatformTenantUpdateWithoutEqubcycleByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -20320,6 +20954,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubcycleByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -20428,6 +21063,7 @@ export type PlatformTenantCreateWithoutEqubcyclerulesnapshotByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -20536,6 +21172,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubcyclerulesnapshotByTenantIdI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -20660,6 +21297,7 @@ export type PlatformTenantUpdateWithoutEqubcyclerulesnapshotByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -20768,6 +21406,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubcyclerulesnapshotByTenantIdI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -20876,6 +21515,7 @@ export type PlatformTenantCreateWithoutEqubcycleparticipationByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -20984,6 +21624,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubcycleparticipationByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -21108,6 +21749,7 @@ export type PlatformTenantUpdateWithoutEqubcycleparticipationByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -21216,6 +21858,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubcycleparticipationByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -21324,6 +21967,7 @@ export type PlatformTenantCreateWithoutEqubparticipationexitsettlementByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -21432,6 +22076,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubparticipationexitsettlementB
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -21556,6 +22201,7 @@ export type PlatformTenantUpdateWithoutEqubparticipationexitsettlementByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -21664,6 +22310,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubparticipationexitsettlementB
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -21772,6 +22419,7 @@ export type PlatformTenantCreateWithoutEqubpayoutapprovalByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -21880,6 +22528,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubpayoutapprovalByTenantIdInpu
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -22004,6 +22653,7 @@ export type PlatformTenantUpdateWithoutEqubpayoutapprovalByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -22112,6 +22762,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubpayoutapprovalByTenantIdInpu
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -22220,6 +22871,7 @@ export type PlatformTenantCreateWithoutEqubpayoutdisbursementByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -22328,6 +22980,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubpayoutdisbursementByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -22452,6 +23105,7 @@ export type PlatformTenantUpdateWithoutEqubpayoutdisbursementByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -22560,6 +23214,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubpayoutdisbursementByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -22668,6 +23323,7 @@ export type PlatformTenantCreateWithoutEqubroundbuyrequestByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -22776,6 +23432,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubroundbuyrequestByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -22900,6 +23557,7 @@ export type PlatformTenantUpdateWithoutEqubroundbuyrequestByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -23008,6 +23666,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubroundbuyrequestByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -23116,6 +23775,7 @@ export type PlatformTenantCreateWithoutEqubturntransferByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -23224,6 +23884,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubturntransferByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -23348,6 +24009,7 @@ export type PlatformTenantUpdateWithoutEqubturntransferByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -23456,6 +24118,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubturntransferByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -23564,6 +24227,7 @@ export type PlatformTenantCreateWithoutEqubpayoutsignatureByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -23672,6 +24336,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubpayoutsignatureByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -23796,6 +24461,7 @@ export type PlatformTenantUpdateWithoutEqubpayoutsignatureByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -23904,6 +24570,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubpayoutsignatureByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -24012,6 +24679,7 @@ export type PlatformTenantCreateWithoutEqubdrawparticipantByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -24120,6 +24788,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubdrawparticipantByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -24244,6 +24913,7 @@ export type PlatformTenantUpdateWithoutEqubdrawparticipantByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -24352,6 +25022,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubdrawparticipantByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -24460,6 +25131,7 @@ export type PlatformTenantCreateWithoutEqubsavingpenaltyByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -24568,6 +25240,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubsavingpenaltyByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -24692,6 +25365,7 @@ export type PlatformTenantUpdateWithoutEqubsavingpenaltyByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -24800,6 +25474,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubsavingpenaltyByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -24908,6 +25583,7 @@ export type PlatformTenantCreateWithoutEqubadditionalcontributionByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -25016,6 +25692,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubadditionalcontributionByTena
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -25140,6 +25817,7 @@ export type PlatformTenantUpdateWithoutEqubadditionalcontributionByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -25248,6 +25926,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubadditionalcontributionByTena
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -25356,6 +26035,7 @@ export type PlatformTenantCreateWithoutEqubsavingpaymentrequestByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -25464,6 +26144,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubsavingpaymentrequestByTenant
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -25588,6 +26269,7 @@ export type PlatformTenantUpdateWithoutEqubsavingpaymentrequestByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -25696,6 +26378,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubsavingpaymentrequestByTenant
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -25804,6 +26487,7 @@ export type PlatformTenantCreateWithoutEqubShareHoldersByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -25912,6 +26596,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubShareHoldersByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -26036,6 +26721,7 @@ export type PlatformTenantUpdateWithoutEqubShareHoldersByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -26144,6 +26830,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubShareHoldersByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -26252,6 +26939,7 @@ export type PlatformTenantCreateWithoutEqubparticipationhistoryByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -26360,6 +27048,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubparticipationhistoryByTenant
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -26484,6 +27173,7 @@ export type PlatformTenantUpdateWithoutEqubparticipationhistoryByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -26592,6 +27282,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubparticipationhistoryByTenant
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -26700,6 +27391,7 @@ export type PlatformTenantCreateWithoutEqubcontributionscheduleitemByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -26808,6 +27500,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubcontributionscheduleitemByTe
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -26932,6 +27625,7 @@ export type PlatformTenantUpdateWithoutEqubcontributionscheduleitemByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -27040,6 +27734,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubcontributionscheduleitemByTe
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -27148,6 +27843,7 @@ export type PlatformTenantCreateWithoutEqubselectionresultByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -27256,6 +27952,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubselectionresultByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -27380,6 +28077,7 @@ export type PlatformTenantUpdateWithoutEqubselectionresultByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -27488,6 +28186,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubselectionresultByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -27596,6 +28295,7 @@ export type PlatformTenantCreateWithoutEqubturnassignmentByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -27704,6 +28404,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubturnassignmentByTenantIdInpu
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -27828,6 +28529,7 @@ export type PlatformTenantUpdateWithoutEqubturnassignmentByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -27936,6 +28638,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubturnassignmentByTenantIdInpu
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -28044,6 +28747,7 @@ export type PlatformTenantCreateWithoutEqubpayoutauthorizationByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -28152,6 +28856,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubpayoutauthorizationByTenantI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -28276,6 +28981,7 @@ export type PlatformTenantUpdateWithoutEqubpayoutauthorizationByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -28384,6 +29090,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubpayoutauthorizationByTenantI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -28492,6 +29199,7 @@ export type PlatformTenantCreateWithoutEqubpayoutfulfillmentByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -28600,6 +29308,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubpayoutfulfillmentByTenantIdI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -28724,6 +29433,7 @@ export type PlatformTenantUpdateWithoutEqubpayoutfulfillmentByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -28832,6 +29542,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubpayoutfulfillmentByTenantIdI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -28940,6 +29651,7 @@ export type PlatformTenantCreateWithoutEqubcyclereconciliationByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -29048,6 +29760,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubcyclereconciliationByTenantI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -29172,6 +29885,7 @@ export type PlatformTenantUpdateWithoutEqubcyclereconciliationByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -29280,6 +29994,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubcyclereconciliationByTenantI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -29388,6 +30103,7 @@ export type PlatformTenantCreateWithoutEqubcycleexpenseByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -29496,6 +30212,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubcycleexpenseByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -29620,6 +30337,7 @@ export type PlatformTenantUpdateWithoutEqubcycleexpenseByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -29728,6 +30446,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubcycleexpenseByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -29836,6 +30555,7 @@ export type PlatformTenantCreateWithoutEqubcycleincomeByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -29944,6 +30664,7 @@ export type PlatformTenantUncheckedCreateWithoutEqubcycleincomeByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -30068,6 +30789,7 @@ export type PlatformTenantUpdateWithoutEqubcycleincomeByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -30176,6 +30898,7 @@ export type PlatformTenantUncheckedUpdateWithoutEqubcycleincomeByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -30284,6 +31007,7 @@ export type PlatformTenantCreateWithoutFinancepaymentByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -30392,6 +31116,7 @@ export type PlatformTenantUncheckedCreateWithoutFinancepaymentByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -30516,6 +31241,7 @@ export type PlatformTenantUpdateWithoutFinancepaymentByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -30624,6 +31350,7 @@ export type PlatformTenantUncheckedUpdateWithoutFinancepaymentByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -30732,6 +31459,7 @@ export type PlatformTenantCreateWithoutFinancepaymentallocationByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -30840,6 +31568,7 @@ export type PlatformTenantUncheckedCreateWithoutFinancepaymentallocationByTenant
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -30964,6 +31693,7 @@ export type PlatformTenantUpdateWithoutFinancepaymentallocationByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -31072,6 +31802,7 @@ export type PlatformTenantUncheckedUpdateWithoutFinancepaymentallocationByTenant
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -31180,6 +31911,7 @@ export type PlatformTenantCreateWithoutFinancepaymentevidenceByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -31288,6 +32020,7 @@ export type PlatformTenantUncheckedCreateWithoutFinancepaymentevidenceByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -31412,6 +32145,7 @@ export type PlatformTenantUpdateWithoutFinancepaymentevidenceByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -31520,6 +32254,7 @@ export type PlatformTenantUncheckedUpdateWithoutFinancepaymentevidenceByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -31628,6 +32363,7 @@ export type PlatformTenantCreateWithoutFinancereceiptByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -31736,6 +32472,7 @@ export type PlatformTenantUncheckedCreateWithoutFinancereceiptByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -31860,6 +32597,7 @@ export type PlatformTenantUpdateWithoutFinancereceiptByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -31968,6 +32706,7 @@ export type PlatformTenantUncheckedUpdateWithoutFinancereceiptByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -32076,6 +32815,7 @@ export type PlatformTenantCreateWithoutFinancecollectionreconciliationByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -32184,6 +32924,7 @@ export type PlatformTenantUncheckedCreateWithoutFinancecollectionreconciliationB
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -32308,6 +33049,7 @@ export type PlatformTenantUpdateWithoutFinancecollectionreconciliationByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -32416,6 +33158,7 @@ export type PlatformTenantUncheckedUpdateWithoutFinancecollectionreconciliationB
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -32524,6 +33267,7 @@ export type PlatformTenantCreateWithoutFinancefinancialadjustmentByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -32632,6 +33376,7 @@ export type PlatformTenantUncheckedCreateWithoutFinancefinancialadjustmentByTena
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -32756,6 +33501,7 @@ export type PlatformTenantUpdateWithoutFinancefinancialadjustmentByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -32864,6 +33610,7 @@ export type PlatformTenantUncheckedUpdateWithoutFinancefinancialadjustmentByTena
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -32972,6 +33719,7 @@ export type PlatformTenantCreateWithoutRecordsfileobjectByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -33080,6 +33828,7 @@ export type PlatformTenantUncheckedCreateWithoutRecordsfileobjectByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -33204,6 +33953,7 @@ export type PlatformTenantUpdateWithoutRecordsfileobjectByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -33312,6 +34062,7 @@ export type PlatformTenantUncheckedUpdateWithoutRecordsfileobjectByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -33420,6 +34171,7 @@ export type PlatformTenantCreateWithoutRecordsfileassociationByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -33528,6 +34280,7 @@ export type PlatformTenantUncheckedCreateWithoutRecordsfileassociationByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -33652,6 +34405,7 @@ export type PlatformTenantUpdateWithoutRecordsfileassociationByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -33760,6 +34514,7 @@ export type PlatformTenantUncheckedUpdateWithoutRecordsfileassociationByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -33868,6 +34623,7 @@ export type PlatformTenantCreateWithoutCommscommunicationeventByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -33976,6 +34732,7 @@ export type PlatformTenantUncheckedCreateWithoutCommscommunicationeventByTenantI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -34100,6 +34857,7 @@ export type PlatformTenantUpdateWithoutCommscommunicationeventByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -34208,6 +34966,7 @@ export type PlatformTenantUncheckedUpdateWithoutCommscommunicationeventByTenantI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -34316,6 +35075,7 @@ export type PlatformTenantCreateWithoutCommsrecipientsnapshotByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -34424,6 +35184,7 @@ export type PlatformTenantUncheckedCreateWithoutCommsrecipientsnapshotByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -34548,6 +35309,7 @@ export type PlatformTenantUpdateWithoutCommsrecipientsnapshotByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -34656,6 +35418,7 @@ export type PlatformTenantUncheckedUpdateWithoutCommsrecipientsnapshotByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -34764,6 +35527,7 @@ export type PlatformTenantCreateWithoutCommsdeliveryattemptByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -34872,6 +35636,7 @@ export type PlatformTenantUncheckedCreateWithoutCommsdeliveryattemptByTenantIdIn
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -34996,6 +35761,7 @@ export type PlatformTenantUpdateWithoutCommsdeliveryattemptByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -35104,6 +35870,7 @@ export type PlatformTenantUncheckedUpdateWithoutCommsdeliveryattemptByTenantIdIn
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -35212,6 +35979,7 @@ export type PlatformTenantCreateWithoutCommsacknowledgementByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -35320,6 +36088,7 @@ export type PlatformTenantUncheckedCreateWithoutCommsacknowledgementByTenantIdIn
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -35444,6 +36213,7 @@ export type PlatformTenantUpdateWithoutCommsacknowledgementByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -35552,6 +36322,7 @@ export type PlatformTenantUncheckedUpdateWithoutCommsacknowledgementByTenantIdIn
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -35660,6 +36431,7 @@ export type PlatformTenantCreateWithoutPlatformAdminNotificationByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -35768,6 +36540,7 @@ export type PlatformTenantUncheckedCreateWithoutPlatformAdminNotificationByTenan
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -35892,6 +36665,7 @@ export type PlatformTenantUpdateWithoutPlatformAdminNotificationByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -36000,6 +36774,7 @@ export type PlatformTenantUncheckedUpdateWithoutPlatformAdminNotificationByTenan
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -36108,6 +36883,7 @@ export type PlatformTenantCreateWithoutCommsInAppNotificationByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -36216,6 +36992,7 @@ export type PlatformTenantUncheckedCreateWithoutCommsInAppNotificationByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -36340,6 +37117,7 @@ export type PlatformTenantUpdateWithoutCommsInAppNotificationByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -36448,6 +37226,7 @@ export type PlatformTenantUncheckedUpdateWithoutCommsInAppNotificationByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -36556,6 +37335,7 @@ export type PlatformTenantCreateWithoutCommsnotificationpreferenceByTenantIdInpu
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -36664,6 +37444,7 @@ export type PlatformTenantUncheckedCreateWithoutCommsnotificationpreferenceByTen
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -36788,6 +37569,7 @@ export type PlatformTenantUpdateWithoutCommsnotificationpreferenceByTenantIdInpu
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -36896,6 +37678,7 @@ export type PlatformTenantUncheckedUpdateWithoutCommsnotificationpreferenceByTen
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -37004,6 +37787,7 @@ export type PlatformTenantCreateWithoutRecordsimportbatchByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -37112,6 +37896,7 @@ export type PlatformTenantUncheckedCreateWithoutRecordsimportbatchByTenantIdInpu
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -37236,6 +38021,7 @@ export type PlatformTenantUpdateWithoutRecordsimportbatchByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -37344,6 +38130,7 @@ export type PlatformTenantUncheckedUpdateWithoutRecordsimportbatchByTenantIdInpu
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -37452,6 +38239,7 @@ export type PlatformTenantCreateWithoutRecordssourcerecordByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -37560,6 +38348,7 @@ export type PlatformTenantUncheckedCreateWithoutRecordssourcerecordByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -37684,6 +38473,7 @@ export type PlatformTenantUpdateWithoutRecordssourcerecordByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -37792,6 +38582,7 @@ export type PlatformTenantUncheckedUpdateWithoutRecordssourcerecordByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -37900,6 +38691,7 @@ export type PlatformTenantCreateWithoutRecordsimportedfactByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -38008,6 +38800,7 @@ export type PlatformTenantUncheckedCreateWithoutRecordsimportedfactByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -38132,6 +38925,7 @@ export type PlatformTenantUpdateWithoutRecordsimportedfactByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -38240,6 +39034,7 @@ export type PlatformTenantUncheckedUpdateWithoutRecordsimportedfactByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -38348,6 +39143,7 @@ export type PlatformTenantCreateWithoutRecordsverificationrecordByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -38456,6 +39252,7 @@ export type PlatformTenantUncheckedCreateWithoutRecordsverificationrecordByTenan
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -38580,6 +39377,7 @@ export type PlatformTenantUpdateWithoutRecordsverificationrecordByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -38688,6 +39486,7 @@ export type PlatformTenantUncheckedUpdateWithoutRecordsverificationrecordByTenan
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -38796,6 +39595,7 @@ export type PlatformTenantCreateWithoutRecordsimportcorrectionByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -38904,6 +39704,7 @@ export type PlatformTenantUncheckedCreateWithoutRecordsimportcorrectionByTenantI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -39028,6 +39829,7 @@ export type PlatformTenantUpdateWithoutRecordsimportcorrectionByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -39136,6 +39938,7 @@ export type PlatformTenantUncheckedUpdateWithoutRecordsimportcorrectionByTenantI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -39244,6 +40047,7 @@ export type PlatformTenantCreateWithoutRecordsduplicatecandidateByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -39352,6 +40156,7 @@ export type PlatformTenantUncheckedCreateWithoutRecordsduplicatecandidateByTenan
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -39476,6 +40281,7 @@ export type PlatformTenantUpdateWithoutRecordsduplicatecandidateByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -39584,6 +40390,7 @@ export type PlatformTenantUncheckedUpdateWithoutRecordsduplicatecandidateByTenan
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -39692,6 +40499,7 @@ export type PlatformTenantCreateWithoutSyncdevicedatascopeByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -39800,6 +40608,7 @@ export type PlatformTenantUncheckedCreateWithoutSyncdevicedatascopeByTenantIdInp
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -39924,6 +40733,7 @@ export type PlatformTenantUpdateWithoutSyncdevicedatascopeByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -40032,6 +40842,7 @@ export type PlatformTenantUncheckedUpdateWithoutSyncdevicedatascopeByTenantIdInp
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -40140,6 +40951,7 @@ export type PlatformTenantCreateWithoutSyncsyncoperationByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -40248,6 +41060,7 @@ export type PlatformTenantUncheckedCreateWithoutSyncsyncoperationByTenantIdInput
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -40372,6 +41185,7 @@ export type PlatformTenantUpdateWithoutSyncsyncoperationByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -40480,6 +41294,7 @@ export type PlatformTenantUncheckedUpdateWithoutSyncsyncoperationByTenantIdInput
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -40588,6 +41403,7 @@ export type PlatformTenantCreateWithoutSyncidempotencyrecordByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -40696,6 +41512,7 @@ export type PlatformTenantUncheckedCreateWithoutSyncidempotencyrecordByTenantIdI
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -40820,6 +41637,7 @@ export type PlatformTenantUpdateWithoutSyncidempotencyrecordByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -40928,6 +41746,7 @@ export type PlatformTenantUncheckedUpdateWithoutSyncidempotencyrecordByTenantIdI
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -41036,6 +41855,7 @@ export type PlatformTenantCreateWithoutSyncsyncconflictByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -41144,6 +41964,7 @@ export type PlatformTenantUncheckedCreateWithoutSyncsyncconflictByTenantIdInput 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -41268,6 +42089,7 @@ export type PlatformTenantUpdateWithoutSyncsyncconflictByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -41376,6 +42198,7 @@ export type PlatformTenantUncheckedUpdateWithoutSyncsyncconflictByTenantIdInput 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -41484,6 +42307,7 @@ export type PlatformTenantCreateWithoutSyncconflictresolutionByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -41592,6 +42416,7 @@ export type PlatformTenantUncheckedCreateWithoutSyncconflictresolutionByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -41716,6 +42541,7 @@ export type PlatformTenantUpdateWithoutSyncconflictresolutionByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -41824,6 +42650,7 @@ export type PlatformTenantUncheckedUpdateWithoutSyncconflictresolutionByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -41932,6 +42759,7 @@ export type PlatformTenantCreateWithoutSyncsynccursorByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -42040,6 +42868,7 @@ export type PlatformTenantUncheckedCreateWithoutSyncsynccursorByTenantIdInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -42164,6 +42993,7 @@ export type PlatformTenantUpdateWithoutSyncsynccursorByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -42272,6 +43102,7 @@ export type PlatformTenantUncheckedUpdateWithoutSyncsynccursorByTenantIdInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -42380,6 +43211,7 @@ export type PlatformTenantCreateWithoutAuditauditeventByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -42488,6 +43320,7 @@ export type PlatformTenantUncheckedCreateWithoutAuditauditeventByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -42612,6 +43445,7 @@ export type PlatformTenantUpdateWithoutAuditauditeventByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -42720,6 +43554,7 @@ export type PlatformTenantUncheckedUpdateWithoutAuditauditeventByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -42828,6 +43663,7 @@ export type PlatformTenantCreateWithoutAudittrusteventByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -42936,6 +43772,7 @@ export type PlatformTenantUncheckedCreateWithoutAudittrusteventByTenantIdInput =
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -43060,6 +43897,7 @@ export type PlatformTenantUpdateWithoutAudittrusteventByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -43168,6 +44006,7 @@ export type PlatformTenantUncheckedUpdateWithoutAudittrusteventByTenantIdInput =
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -43276,6 +44115,7 @@ export type PlatformTenantCreateWithoutSubscriptionAssignmentsInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -43384,6 +44224,7 @@ export type PlatformTenantUncheckedCreateWithoutSubscriptionAssignmentsInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -43508,6 +44349,7 @@ export type PlatformTenantUpdateWithoutSubscriptionAssignmentsInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -43616,6 +44458,7 @@ export type PlatformTenantUncheckedUpdateWithoutSubscriptionAssignmentsInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -43724,6 +44567,7 @@ export type PlatformTenantCreateWithoutSubscriptionInstallmentsInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -43832,6 +44676,7 @@ export type PlatformTenantUncheckedCreateWithoutSubscriptionInstallmentsInput = 
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -43956,6 +44801,7 @@ export type PlatformTenantUpdateWithoutSubscriptionInstallmentsInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -44064,6 +44910,7 @@ export type PlatformTenantUncheckedUpdateWithoutSubscriptionInstallmentsInput = 
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -44172,6 +45019,7 @@ export type PlatformTenantCreateWithoutAuditauditaccessrecordByTenantIdInput = {
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleCreateNestedManyWithoutTenantRefInput
@@ -44280,6 +45128,7 @@ export type PlatformTenantUncheckedCreateWithoutAuditauditaccessrecordByTenantId
   timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedCreateNestedManyWithoutReviewedTenantRefInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedCreateNestedOneWithoutTenantRefInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedCreateNestedManyWithoutTenantRefInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedCreateNestedManyWithoutTenantRefInput
@@ -44404,6 +45253,7 @@ export type PlatformTenantUpdateWithoutAuditauditaccessrecordByTenantIdInput = {
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUpdateManyWithoutTenantRefNestedInput
@@ -44512,6 +45362,7 @@ export type PlatformTenantUncheckedUpdateWithoutAuditauditaccessrecordByTenantId
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  profilePhotoRequestsReviewed?: Prisma.PlatformProfilePhotoRequestUncheckedUpdateManyWithoutReviewedTenantRefNestedInput
   platformtenantsettingsByTenantId?: Prisma.PlatformTenantSettingsUncheckedUpdateOneWithoutTenantRefNestedInput
   platformtenantaccessByTenantId?: Prisma.PlatformTenantAccessUncheckedUpdateManyWithoutTenantRefNestedInput
   platformroleByTenantId?: Prisma.PlatformRoleUncheckedUpdateManyWithoutTenantRefNestedInput
@@ -44613,6 +45464,7 @@ export type PlatformTenantUncheckedUpdateWithoutAuditauditaccessrecordByTenantId
  */
 
 export type PlatformTenantCountOutputType = {
+  profilePhotoRequestsReviewed: number
   platformtenantaccessByTenantId: number
   platformroleByTenantId: number
   platformroleassignmentByTenantId: number
@@ -44709,6 +45561,7 @@ export type PlatformTenantCountOutputType = {
 }
 
 export type PlatformTenantCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  profilePhotoRequestsReviewed?: boolean | PlatformTenantCountOutputTypeCountProfilePhotoRequestsReviewedArgs
   platformtenantaccessByTenantId?: boolean | PlatformTenantCountOutputTypeCountPlatformtenantaccessByTenantIdArgs
   platformroleByTenantId?: boolean | PlatformTenantCountOutputTypeCountPlatformroleByTenantIdArgs
   platformroleassignmentByTenantId?: boolean | PlatformTenantCountOutputTypeCountPlatformroleassignmentByTenantIdArgs
@@ -44812,6 +45665,13 @@ export type PlatformTenantCountOutputTypeDefaultArgs<ExtArgs extends runtime.Typ
    * Select specific fields to fetch from the PlatformTenantCountOutputType
    */
   select?: Prisma.PlatformTenantCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * PlatformTenantCountOutputType without action
+ */
+export type PlatformTenantCountOutputTypeCountProfilePhotoRequestsReviewedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PlatformProfilePhotoRequestWhereInput
 }
 
 /**
@@ -45479,6 +46339,7 @@ export type PlatformTenantSelect<ExtArgs extends runtime.Types.Extensions.Intern
   timezone?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  profilePhotoRequestsReviewed?: boolean | Prisma.PlatformTenant$profilePhotoRequestsReviewedArgs<ExtArgs>
   platformtenantsettingsByTenantId?: boolean | Prisma.PlatformTenant$platformtenantsettingsByTenantIdArgs<ExtArgs>
   platformtenantaccessByTenantId?: boolean | Prisma.PlatformTenant$platformtenantaccessByTenantIdArgs<ExtArgs>
   platformroleByTenantId?: boolean | Prisma.PlatformTenant$platformroleByTenantIdArgs<ExtArgs>
@@ -45623,6 +46484,7 @@ export type PlatformTenantSelectScalar = {
 
 export type PlatformTenantOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "tenantCode" | "tenantType" | "edirWorkspaceCapacity" | "name" | "description" | "contactInformation" | "lifecycleStatus" | "locale" | "timezone" | "createdAt" | "updatedAt", ExtArgs["result"]["platformTenant"]>
 export type PlatformTenantInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  profilePhotoRequestsReviewed?: boolean | Prisma.PlatformTenant$profilePhotoRequestsReviewedArgs<ExtArgs>
   platformtenantsettingsByTenantId?: boolean | Prisma.PlatformTenant$platformtenantsettingsByTenantIdArgs<ExtArgs>
   platformtenantaccessByTenantId?: boolean | Prisma.PlatformTenant$platformtenantaccessByTenantIdArgs<ExtArgs>
   platformroleByTenantId?: boolean | Prisma.PlatformTenant$platformroleByTenantIdArgs<ExtArgs>
@@ -45725,6 +46587,7 @@ export type PlatformTenantIncludeUpdateManyAndReturn<ExtArgs extends runtime.Typ
 export type $PlatformTenantPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "PlatformTenant"
   objects: {
+    profilePhotoRequestsReviewed: Prisma.$PlatformProfilePhotoRequestPayload<ExtArgs>[]
     platformtenantsettingsByTenantId: Prisma.$PlatformTenantSettingsPayload<ExtArgs> | null
     platformtenantaccessByTenantId: Prisma.$PlatformTenantAccessPayload<ExtArgs>[]
     platformroleByTenantId: Prisma.$PlatformRolePayload<ExtArgs>[]
@@ -46227,6 +47090,7 @@ readonly fields: PlatformTenantFieldRefs;
  */
 export interface Prisma__PlatformTenantClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  profilePhotoRequestsReviewed<T extends Prisma.PlatformTenant$profilePhotoRequestsReviewedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformTenant$profilePhotoRequestsReviewedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformProfilePhotoRequestPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   platformtenantsettingsByTenantId<T extends Prisma.PlatformTenant$platformtenantsettingsByTenantIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformTenant$platformtenantsettingsByTenantIdArgs<ExtArgs>>): Prisma.Prisma__PlatformTenantSettingsClient<runtime.Types.Result.GetResult<Prisma.$PlatformTenantSettingsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   platformtenantaccessByTenantId<T extends Prisma.PlatformTenant$platformtenantaccessByTenantIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformTenant$platformtenantaccessByTenantIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformTenantAccessPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   platformroleByTenantId<T extends Prisma.PlatformTenant$platformroleByTenantIdArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PlatformTenant$platformroleByTenantIdArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PlatformRolePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -46752,6 +47616,30 @@ export type PlatformTenantDeleteManyArgs<ExtArgs extends runtime.Types.Extension
    * Limit how many PlatformTenants to delete.
    */
   limit?: number
+}
+
+/**
+ * PlatformTenant.profilePhotoRequestsReviewed
+ */
+export type PlatformTenant$profilePhotoRequestsReviewedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PlatformProfilePhotoRequest
+   */
+  select?: Prisma.PlatformProfilePhotoRequestSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PlatformProfilePhotoRequest
+   */
+  omit?: Prisma.PlatformProfilePhotoRequestOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PlatformProfilePhotoRequestInclude<ExtArgs> | null
+  where?: Prisma.PlatformProfilePhotoRequestWhereInput
+  orderBy?: Prisma.PlatformProfilePhotoRequestOrderByWithRelationInput | Prisma.PlatformProfilePhotoRequestOrderByWithRelationInput[]
+  cursor?: Prisma.PlatformProfilePhotoRequestWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PlatformProfilePhotoRequestScalarFieldEnum | Prisma.PlatformProfilePhotoRequestScalarFieldEnum[]
 }
 
 /**

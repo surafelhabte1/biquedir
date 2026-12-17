@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { SignOutButton } from "../auth/sign-out-button";
 import { useT } from "../../i18n/client";
+import { Avatar } from "../../components/ui/profile-photo";
+import { loadMyPhoto, ProfilePhotoDialog, type MyPhoto } from "./profile-photo-dialog";
 
 export function ProfileDropdown({ name, phone, role, switchOrganizationHref, switchOrganizationLabel }: {
   name?: string | null;
@@ -15,6 +17,13 @@ export function ProfileDropdown({ name, phone, role, switchOrganizationHref, swi
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const [photo, setPhoto] = useState<MyPhoto | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadMyPhoto().then((value) => { if (live) setPhoto(value); });
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -47,10 +56,13 @@ export function ProfileDropdown({ name, phone, role, switchOrganizationHref, swi
         title={t("Profile options")}
         onClick={() => setOpen((v) => !v)}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M5 20c.8-3.4 3.2-5.2 7-5.2s6.2 1.8 7 5.2" />
-        </svg>
+        {photo?.photoUpdatedAt
+          ? <Avatar userId={photo.userId} updatedAt={photo.photoUpdatedAt} name={name} size={40} className="profile-menu-avatar" />
+          : <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="8" r="3.5" />
+            <path d="M5 20c.8-3.4 3.2-5.2 7-5.2s6.2 1.8 7 5.2" />
+          </svg>}
+        {photo?.request?.status === "PENDING" && <span className="profile-menu-pending" title={t("Photo waiting for approval")} />}
       </button>
       {open && (
         <div id="profile-menu-panel" className="profile-menu-panel" role="group" aria-label={t("Profile actions")}>
@@ -59,10 +71,14 @@ export function ProfileDropdown({ name, phone, role, switchOrganizationHref, swi
             <span className="profile-menu-phone">{phone ?? t("Not set")}</span>
             {role && <span className="profile-menu-role">{t(role)}</span>}
           </div>
+          {photo && <button type="button" className="profile-menu-item" onClick={() => { setOpen(false); setPhotoOpen(true); }}>
+            {t("Profile photo")}{photo.request?.status === "PENDING" && <small>{t("Waiting for approval")}</small>}
+          </button>}
           {switchOrganizationHref && <a href={switchOrganizationHref} onClick={() => setOpen(false)}>{t(switchOrganizationLabel ?? "Switch organization")}</a>}
           <div className="profile-menu-signout"><SignOutButton /></div>
         </div>
       )}
+      {photoOpen && photo && <ProfilePhotoDialog name={name} photo={photo} onClose={() => setPhotoOpen(false)} onChanged={(next) => { if (next) setPhoto(next); }} />}
     </div>
   );
 }

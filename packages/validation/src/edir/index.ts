@@ -220,6 +220,8 @@ export const MembershipCreate = z.strictObject({
   phone: EthiopianPhoneSchema,
   joinDate: z.iso.date().optional(),
   role: MembershipRole.optional(),
+  /** Optional photo uploaded for the member (file purpose "profile-photo"). */
+  profilePhotoFileId: z.uuid().optional(),
 });
 const HouseholdImportFamilyMember = z.strictObject({
   name: PersonNameSchema,
@@ -290,6 +292,8 @@ export const MembershipUpdate = z.strictObject({
   email: z.email().nullable().optional(),
   identityType: MemberIdentifierTypeSchema.nullable().optional(),
   identityValue: identifierValue.nullable().optional(),
+  /** A new profile photo (an uploaded "profile-photo" file), or null to remove the current one. */
+  profilePhotoFileId: z.uuid().nullable().optional(),
 })
   .refine(value => Object.keys(value).length > 0, "Provide at least one member field to update.")
   .refine(

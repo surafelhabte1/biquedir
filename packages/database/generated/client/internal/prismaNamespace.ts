@@ -411,6 +411,7 @@ export const ModelName = {
   PlatformRolePermission: 'PlatformRolePermission',
   PlatformRoleAssignment: 'PlatformRoleAssignment',
   PlatformDevice: 'PlatformDevice',
+  PlatformProfilePhotoRequest: 'PlatformProfilePhotoRequest',
   PlatformSupportCase: 'PlatformSupportCase',
   PlatformSupportAccessGrant: 'PlatformSupportAccessGrant',
   FinanceObligationIdentity: 'FinanceObligationIdentity',
@@ -535,7 +536,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "systemMaintenance" | "platformBackupHistory" | "platformRestoreHistory" | "platformBackupSettings" | "platformTenant" | "platformRegistrationRequest" | "platformTenantSettings" | "platformUserAccount" | "platformTenantAccess" | "platformRole" | "platformPermission" | "platformRolePermission" | "platformRoleAssignment" | "platformDevice" | "platformSupportCase" | "platformSupportAccessGrant" | "financeObligationIdentity" | "financeCollectionReference" | "platformBylawDocument" | "platformBylawVersion" | "platformBylawArticle" | "edirWorkspace" | "edirFinancialEntry" | "edirCustomSetting" | "edirCustomSettingVersion" | "edirBylawVersion" | "edirBylawHistory" | "edirRuleVersion" | "edirMembership" | "edirHouseholdHeadSuccession" | "edirMembershipHistory" | "edirRelationship" | "edirRelationshipHistory" | "edirFamilyRelationshipRequest" | "edirContributionObligation" | "edirContributionPaymentRequest" | "edirContributionSchedule" | "edirContributionAdvancePayment" | "edirContributionReminder" | "edirPenalty" | "edirExemption" | "edirMeeting" | "edirAttendance" | "edirGovernanceDecision" | "edirCommittee" | "edirOfficeHolderAssignment" | "edirDeathEvent" | "edirEventAssistanceAssignment" | "edirTirumbaEvent" | "edirBenefitRule" | "edirBenefitCase" | "edirBenefitApproval" | "edirBenefitFulfillment" | "edirHistoricalRegisterEntry" | "equbWorkspace" | "equbCycleRequest" | "equbTemplate" | "equbCycle" | "equbCycleRuleSnapshot" | "equbCycleParticipation" | "equbParticipationExitSettlement" | "equbPayout" | "equbPayoutApproval" | "equbPayoutDisbursement" | "equbRoundBuyRequest" | "equbTurnTransfer" | "equbPayoutSignature" | "equbDrawParticipant" | "equbSavingPenalty" | "equbAdditionalContribution" | "equbSavingPaymentRequest" | "equbPositionShareHolder" | "equbParticipationHistory" | "equbContributionScheduleItem" | "equbAdvanceRoundPayment" | "equbSelectionResult" | "equbTurnAssignment" | "equbPayoutAuthorization" | "equbPayoutFulfillment" | "equbCycleReconciliation" | "equbCycleExpense" | "equbCycleIncome" | "financePayment" | "financePaymentAllocation" | "financePaymentEvidence" | "financeReceipt" | "financeCollectionReconciliation" | "financeFinancialAdjustment" | "recordsFileObject" | "recordsFileAssociation" | "commsCommunicationEvent" | "commsRecipientSnapshot" | "commsDeliveryAttempt" | "commsAcknowledgement" | "platformAdminNotification" | "platformMobilePushToken" | "commsInAppNotification" | "commsNotificationPreference" | "recordsImportBatch" | "recordsSourceRecord" | "recordsImportedFact" | "recordsVerificationRecord" | "recordsImportCorrection" | "recordsDuplicateCandidate" | "syncDeviceDataScope" | "syncSyncOperation" | "syncIdempotencyRecord" | "syncSyncConflict" | "syncConflictResolution" | "syncSyncCursor" | "auditAuditEvent" | "auditTrustEvent" | "platformNotificationTemplate" | "platformSubscriptionPlan" | "platformSubscriptionPricingSettings" | "platformSubscriptionPlanRequest" | "platformSubscription" | "platformSubscriptionInstallment" | "auditAuditAccessRecord" | "authUser" | "authSession" | "authAccount" | "authVerification"
+    modelProps: "systemMaintenance" | "platformBackupHistory" | "platformRestoreHistory" | "platformBackupSettings" | "platformTenant" | "platformRegistrationRequest" | "platformTenantSettings" | "platformUserAccount" | "platformTenantAccess" | "platformRole" | "platformPermission" | "platformRolePermission" | "platformRoleAssignment" | "platformDevice" | "platformProfilePhotoRequest" | "platformSupportCase" | "platformSupportAccessGrant" | "financeObligationIdentity" | "financeCollectionReference" | "platformBylawDocument" | "platformBylawVersion" | "platformBylawArticle" | "edirWorkspace" | "edirFinancialEntry" | "edirCustomSetting" | "edirCustomSettingVersion" | "edirBylawVersion" | "edirBylawHistory" | "edirRuleVersion" | "edirMembership" | "edirHouseholdHeadSuccession" | "edirMembershipHistory" | "edirRelationship" | "edirRelationshipHistory" | "edirFamilyRelationshipRequest" | "edirContributionObligation" | "edirContributionPaymentRequest" | "edirContributionSchedule" | "edirContributionAdvancePayment" | "edirContributionReminder" | "edirPenalty" | "edirExemption" | "edirMeeting" | "edirAttendance" | "edirGovernanceDecision" | "edirCommittee" | "edirOfficeHolderAssignment" | "edirDeathEvent" | "edirEventAssistanceAssignment" | "edirTirumbaEvent" | "edirBenefitRule" | "edirBenefitCase" | "edirBenefitApproval" | "edirBenefitFulfillment" | "edirHistoricalRegisterEntry" | "equbWorkspace" | "equbCycleRequest" | "equbTemplate" | "equbCycle" | "equbCycleRuleSnapshot" | "equbCycleParticipation" | "equbParticipationExitSettlement" | "equbPayout" | "equbPayoutApproval" | "equbPayoutDisbursement" | "equbRoundBuyRequest" | "equbTurnTransfer" | "equbPayoutSignature" | "equbDrawParticipant" | "equbSavingPenalty" | "equbAdditionalContribution" | "equbSavingPaymentRequest" | "equbPositionShareHolder" | "equbParticipationHistory" | "equbContributionScheduleItem" | "equbAdvanceRoundPayment" | "equbSelectionResult" | "equbTurnAssignment" | "equbPayoutAuthorization" | "equbPayoutFulfillment" | "equbCycleReconciliation" | "equbCycleExpense" | "equbCycleIncome" | "financePayment" | "financePaymentAllocation" | "financePaymentEvidence" | "financeReceipt" | "financeCollectionReconciliation" | "financeFinancialAdjustment" | "recordsFileObject" | "recordsFileAssociation" | "commsCommunicationEvent" | "commsRecipientSnapshot" | "commsDeliveryAttempt" | "commsAcknowledgement" | "platformAdminNotification" | "platformMobilePushToken" | "commsInAppNotification" | "commsNotificationPreference" | "recordsImportBatch" | "recordsSourceRecord" | "recordsImportedFact" | "recordsVerificationRecord" | "recordsImportCorrection" | "recordsDuplicateCandidate" | "syncDeviceDataScope" | "syncSyncOperation" | "syncIdempotencyRecord" | "syncSyncConflict" | "syncConflictResolution" | "syncSyncCursor" | "auditAuditEvent" | "auditTrustEvent" | "platformNotificationTemplate" | "platformSubscriptionPlan" | "platformSubscriptionPricingSettings" | "platformSubscriptionPlanRequest" | "platformSubscription" | "platformSubscriptionInstallment" | "auditAuditAccessRecord" | "authUser" | "authSession" | "authAccount" | "authVerification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1572,6 +1573,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.PlatformDeviceCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.PlatformDeviceCountAggregateOutputType> | number
+        }
+      }
+    }
+    PlatformProfilePhotoRequest: {
+      payload: Prisma.$PlatformProfilePhotoRequestPayload<ExtArgs>
+      fields: Prisma.PlatformProfilePhotoRequestFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PlatformProfilePhotoRequestFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PlatformProfilePhotoRequestFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>
+        }
+        findFirst: {
+          args: Prisma.PlatformProfilePhotoRequestFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PlatformProfilePhotoRequestFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>
+        }
+        findMany: {
+          args: Prisma.PlatformProfilePhotoRequestFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>[]
+        }
+        create: {
+          args: Prisma.PlatformProfilePhotoRequestCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>
+        }
+        createMany: {
+          args: Prisma.PlatformProfilePhotoRequestCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PlatformProfilePhotoRequestCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>[]
+        }
+        delete: {
+          args: Prisma.PlatformProfilePhotoRequestDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>
+        }
+        update: {
+          args: Prisma.PlatformProfilePhotoRequestUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>
+        }
+        deleteMany: {
+          args: Prisma.PlatformProfilePhotoRequestDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PlatformProfilePhotoRequestUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PlatformProfilePhotoRequestUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>[]
+        }
+        upsert: {
+          args: Prisma.PlatformProfilePhotoRequestUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformProfilePhotoRequestPayload>
+        }
+        aggregate: {
+          args: Prisma.PlatformProfilePhotoRequestAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePlatformProfilePhotoRequest>
+        }
+        groupBy: {
+          args: Prisma.PlatformProfilePhotoRequestGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformProfilePhotoRequestGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PlatformProfilePhotoRequestCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformProfilePhotoRequestCountAggregateOutputType> | number
         }
       }
     }
@@ -9807,6 +9882,9 @@ export const PlatformUserAccountScalarFieldEnum = {
   email: 'email',
   identityType: 'identityType',
   identityValue: 'identityValue',
+  profilePhotoKey: 'profilePhotoKey',
+  profilePhotoMediaType: 'profilePhotoMediaType',
+  profilePhotoUpdatedAt: 'profilePhotoUpdatedAt',
   passwordHash: 'passwordHash',
   accountStatus: 'accountStatus',
   lastLoginAt: 'lastLoginAt',
@@ -9898,6 +9976,23 @@ export const PlatformDeviceScalarFieldEnum = {
 export type PlatformDeviceScalarFieldEnum = (typeof PlatformDeviceScalarFieldEnum)[keyof typeof PlatformDeviceScalarFieldEnum]
 
 
+export const PlatformProfilePhotoRequestScalarFieldEnum = {
+  requestId: 'requestId',
+  userId: 'userId',
+  objectKey: 'objectKey',
+  mediaType: 'mediaType',
+  byteSize: 'byteSize',
+  status: 'status',
+  submittedAt: 'submittedAt',
+  reviewedAt: 'reviewedAt',
+  reviewedByUserId: 'reviewedByUserId',
+  reviewedTenantId: 'reviewedTenantId',
+  reviewNote: 'reviewNote'
+} as const
+
+export type PlatformProfilePhotoRequestScalarFieldEnum = (typeof PlatformProfilePhotoRequestScalarFieldEnum)[keyof typeof PlatformProfilePhotoRequestScalarFieldEnum]
+
+
 export const PlatformSupportCaseScalarFieldEnum = {
   supportCaseId: 'supportCaseId',
   tenantId: 'tenantId',
@@ -9906,7 +10001,14 @@ export const PlatformSupportCaseScalarFieldEnum = {
   requestedByUserId: 'requestedByUserId',
   approvedByUserId: 'approvedByUserId',
   openedAt: 'openedAt',
-  closedAt: 'closedAt'
+  closedAt: 'closedAt',
+  productCode: 'productCode',
+  workspaceId: 'workspaceId',
+  accessLevel: 'accessLevel',
+  durationDays: 'durationDays',
+  reviewedByUserId: 'reviewedByUserId',
+  reviewedAt: 'reviewedAt',
+  reviewNote: 'reviewNote'
 } as const
 
 export type PlatformSupportCaseScalarFieldEnum = (typeof PlatformSupportCaseScalarFieldEnum)[keyof typeof PlatformSupportCaseScalarFieldEnum]
@@ -12084,6 +12186,7 @@ export type GlobalOmitConfig = {
   platformRolePermission?: Prisma.PlatformRolePermissionOmit
   platformRoleAssignment?: Prisma.PlatformRoleAssignmentOmit
   platformDevice?: Prisma.PlatformDeviceOmit
+  platformProfilePhotoRequest?: Prisma.PlatformProfilePhotoRequestOmit
   platformSupportCase?: Prisma.PlatformSupportCaseOmit
   platformSupportAccessGrant?: Prisma.PlatformSupportAccessGrantOmit
   financeObligationIdentity?: Prisma.FinanceObligationIdentityOmit

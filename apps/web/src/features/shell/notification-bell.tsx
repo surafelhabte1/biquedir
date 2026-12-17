@@ -128,8 +128,21 @@ function describe(item: Notification, t: Translate, tenantId: string) {
     if (text(p.cycleId)) query.set("cycle", text(p.cycleId));
     return `/workspace/${encodeURIComponent(tenantId)}/equb/participants${query.size ? `?${query}` : ""}`;
   };
+  const supportPage = () => {
+    const key = text(p.product) === "EQUB" ? "equb" : "edir";
+    return `/workspace/${encodeURIComponent(tenantId)}/${key}/support-access${item.workspaceId ? `?${key}=${encodeURIComponent(item.workspaceId)}` : ""}`;
+  };
   const roundList = (value: unknown) => Array.isArray(value) ? value.filter((round) => typeof round === "number" || typeof round === "string").join(", ") : "";
   switch (item.eventType) {
+    case "SUPPORT_ACCESS_REQUESTED":
+      return {
+        tone: "amber",
+        title: t("Platform support asks for access"),
+        body: t("A BIQUEDIR administrator asks for {level} access for {days} days: {reason}", { level: text(p.accessLevel) === "VIEW_ONLY" ? t("view only") : t("view and edit"), days: String(p.durationDays ?? ""), reason: text(p.reason) }),
+        href: supportPage(),
+      };
+    case "SUPPORT_ACCESS_ENDED":
+      return { tone: "blue", title: t("Platform support access ended"), body: t("The BIQUEDIR administrator finished and ended their access."), href: supportPage() };
     case "EDIR_PLAN_UPDATED":
       return {
         tone: "green",
@@ -353,6 +366,22 @@ function describe(item: Notification, t: Translate, tenantId: string) {
           : t("Your request to add {name} was not approved.", { name: text(p.relatedPersonName) }),
         href: withQuery(`${base}/family`),
       };
+    case "EDIR_PROFILE_PHOTO_REQUESTED":
+      return {
+        tone: "blue",
+        title: t("New profile photo to approve"),
+        body: t("{name} sent a new profile photo for approval.", { name: text(p.memberName) }),
+        href: withQuery(`${base}/members`),
+      };
+    case "EDIR_PROFILE_PHOTO_APPROVED":
+      return { tone: "green", title: t("Profile photo approved"), body: t("Your new profile photo is now shown."), href: withQuery(base) };
+    case "EDIR_PROFILE_PHOTO_REJECTED":
+      return {
+        tone: "red",
+        title: t("Profile photo not approved"),
+        body: text(p.note) ? t("Your new profile photo was not approved: {note}", { note: text(p.note) }) : t("Your new profile photo was not approved. You can send another one from your profile menu."),
+        href: withQuery(base),
+      };
     case "EDIR_DEATH_REPORTED_BY_MEMBER":
       return {
         tone: "red",
@@ -516,6 +545,12 @@ function describePlatform(item: PlatformNotification, t: Translate) {
     }
     case "PLATFORM_WORKSPACE_DELETED":
       return { tone: "red", title: t("Organization deleted"), body: t("{name} was deleted by another administrator.", { name }), href: page };
+    case "PLATFORM_SUPPORT_ACCESS_APPROVED":
+      return { tone: "green", title: t("Support access approved"), body: t("{name} approved support access until {date}.", { name, date: dateLabel(text(p.expiresAt), t.locale, true) }), href: "/platform/support-access" };
+    case "PLATFORM_SUPPORT_ACCESS_REJECTED":
+      return { tone: "red", title: t("Support access rejected"), body: text(p.note) ? t("{name} rejected the support request: {note}", { name, note: text(p.note) }) : t("{name} rejected the support request.", { name }), href: "/platform/support-access" };
+    case "PLATFORM_SUPPORT_ACCESS_ENDED":
+      return { tone: "blue", title: t("Support access ended"), body: t("{name} ended your support access.", { name }), href: "/platform/support-access" };
   }
   return { tone: "blue", title: t("Notification"), body: "", href: page };
 }

@@ -9,6 +9,7 @@ import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-pla
 import { createInAppNotifications, membershipUserId } from "../../platform/notifications/in-app.js";
 import { queueSms, renderSmsTemplate } from "../../comms/emit-sms.js";
 import { householdAccountId, householdHeadContacts } from "../household-access.js";
+import { assertNotSupportAccess } from "../../platform/support-access/support-access.js";
 
 const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 const personName = (person: { givenName: string; fatherName: string | null; grandfatherName: string | null }) => [person.givenName, person.fatherName, person.grandfatherName].filter(Boolean).join(" ");
@@ -428,6 +429,7 @@ export class EdirBenefitService {
     if (!data || !["APPROVED", "REJECTED"].includes(String(data.decision))) throw new BadRequestException("Choose approve or reject.");
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
       await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
+      await assertNotSupportAccess(tx, tenantId, actor, "approve support payouts");
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const item = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId }, include: { eligibleRelationshipRef: { select: { relationshipType: true } } } });
       if (!item) throw new NotFoundException();
@@ -469,6 +471,7 @@ export class EdirBenefitService {
     const amount = data.amount === undefined || data.amount === "" ? null : new Prisma.Decimal(data.amount as string);
     if (amount && (!amount.isFinite() || amount.lessThanOrEqualTo(0))) throw new BadRequestException("Amount must be greater than zero.");
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+      await assertNotSupportAccess(tx, tenantId, actor, "record support payouts");
       const item = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId, status: "APPROVED" }, include: { edirbenefitapprovalByBenefitCaseId: { where: { decision: "APPROVED" }, orderBy: { decidedAt: "desc" }, take: 1 } } });
       const approval = item?.edirbenefitapprovalByBenefitCaseId[0];
       if (!item || !approval) throw new ConflictException("Approve the case before recording support delivery.");

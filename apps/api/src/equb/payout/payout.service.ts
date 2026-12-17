@@ -17,6 +17,7 @@ import {
 } from "./signatures.service.js";
 import { paymentSmsText, queueSms } from "../../comms/emit-sms.js";
 import { assertEqubCycleWritable } from "../workspace/cycle-access.js";
+import { assertNotSupportAccess } from "../../platform/support-access/support-access.js";
 
 const ACTIVE_PAYMENT = Prisma.sql`pay.status NOT IN ('VOID','REVERSED','CANCELLED','FAILED')`;
 
@@ -289,6 +290,7 @@ export class EqubPayoutService {
     settlementId: string, input: unknown,
   ) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      await assertNotSupportAccess(tx, tenant, actor, "pay out");
       await assertEqubCycleWritable(tx, tenant, workspaceId, cycleId);
       if (!SharedValidation.UuidSchema.safeParse(settlementId).success) throw new BadRequestException();
       if (!input || typeof input !== "object" || Array.isArray(input)) throw new BadRequestException("Enter payment details.");
@@ -421,6 +423,7 @@ export class EqubPayoutService {
     payoutId: string, input: unknown,
   ) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      await assertNotSupportAccess(tx, tenant, actor, "pay out");
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
       const parsed = EqubValidation.DisbursePayoutSchema.safeParse(input);
       if (!parsed.success)
@@ -539,6 +542,7 @@ export class EqubPayoutService {
   /** Closes a payout the officers consider settled, even if the pot never filled. */
   finish(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, payoutId: string) {
     return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      await assertNotSupportAccess(tx, tenant, actor, "finish payouts");
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
       await this.rules(tx, tenant, workspaceId, cycleId, true);
       const record = (await this.rows(tx, tenant, cycleId)).find((row) => row.payoutId === payoutId);

@@ -36,7 +36,10 @@ const ALLOWED: Record<string, string> = {
   "application/pdf": "pdf",
 };
 
-const PURPOSES = new Set(["payment-evidence"]);
+const PURPOSES = new Set(["payment-evidence", "profile-photo"]);
+/** A profile photo (set by an officer when registering a member) is an image only. */
+const PHOTO_PURPOSE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
 export function storageRoot() {
   return resolve(process.env.FILE_STORAGE_DIR ?? join(process.cwd(), "storage"));
@@ -87,6 +90,10 @@ export class PlatformFilesService {
         throw new UnsupportedMediaTypeException("Upload a JPEG, PNG, WebP image or a PDF.");
       if (file.size > MAX_EVIDENCE_BYTES)
         throw new PayloadTooLargeException("Evidence must be 5 MB or smaller.");
+      if (purpose === "profile-photo" && !PHOTO_PURPOSE_TYPES.has(file.mimetype))
+        throw new UnsupportedMediaTypeException("Upload a JPEG, PNG or WebP photo.");
+      if (purpose === "profile-photo" && file.size > MAX_PHOTO_BYTES)
+        throw new PayloadTooLargeException("The photo must be 3 MB or smaller.");
 
       const objectKey = `${tenant}/${purpose}/${randomUUID()}.${extension}`;
       const target = join(storageRoot(), objectKey);

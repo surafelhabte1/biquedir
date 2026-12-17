@@ -44,6 +44,8 @@ import {
   PublicMaintenanceController,
 } from "./platform/maintenance/maintenance.controller.js";
 import { MaintenanceScheduler } from "./platform/maintenance/maintenance-scheduler.service.js";
+import { PlatformSupportAccessController, WorkspaceSupportAccessController } from "./platform/support-access/support-access.controller.js";
+import { ProfilePhotoController } from "./platform/profile-photos/profile-photo.controller.js";
 
 @Module({
   controllers: [
@@ -74,6 +76,9 @@ import { MaintenanceScheduler } from "./platform/maintenance/maintenance-schedul
     PlatformBackupsController,
     MaintenanceController,
     PublicMaintenanceController,
+    PlatformSupportAccessController,
+    WorkspaceSupportAccessController,
+    ProfilePhotoController,
   ],
   providers: [
     EdirContributionScheduler,

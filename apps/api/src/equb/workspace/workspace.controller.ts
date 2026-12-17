@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -18,7 +19,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
 import { EqubWorkspaceService } from "./workspace.service.js";
-import { drawStream, emitDrawEvent, type DrawEvent } from "./draw-events.js";
+import { drawEventFrom, drawStream, emitDrawEvent } from "./draw-events.js";
 import { MAX_MEMBER_AVATAR_BYTES } from "../../platform/files/member-avatar.js";
 import type { UploadedFilePart } from "../../platform/files/files.service.js";
 type Request = { headers: IncomingHttpHeaders };
@@ -567,22 +568,30 @@ export class EqubWorkspaceController {
 
   @Post(":workspaceId/cycles/:cycleId/payouts/draw-broadcast")
   @Header("Cache-Control", "no-store")
-  drawBroadcast(
+  async drawBroadcast(
+    @Req() r: Request,
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
-    @Body() b: { event: DrawEvent },
+    @Body() b: { event?: unknown },
   ) {
-    emitDrawEvent(t, w, { ...b.event, cycleId: c });
+    // Only the EQUB's own officers run the draw; anyone else could show a false winner.
+    await this.service.authorizeDrawBroadcast(fromNodeHeaders(r.headers), t, w, c);
+    const event = drawEventFrom(b?.event, c);
+    if (!event) throw new BadRequestException("Unknown draw event.");
+    emitDrawEvent(t, w, event);
     return { ok: true };
   }
 
   @Sse(":workspaceId/cycles/:cycleId/payouts/draw-stream")
-  drawStream(
+  async drawStream(
+    @Req() r: Request,
     @Param("tenantId") t: string,
     @Param("workspaceId") w: string,
     @Param("cycleId") c: string,
   ) {
+    // Checked before the stream opens, so an outsider gets a plain 401/403 instead of member names.
+    await this.service.authorizeDrawStream(fromNodeHeaders(r.headers), t, w, c);
     return drawStream(t, w, c);
   }
   
