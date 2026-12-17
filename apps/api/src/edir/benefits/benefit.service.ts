@@ -1,8 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { addisCalendarDate, addisDayStart } from "../../bootstrap/time.js";
 import { Prisma, type TenantTransaction } from "@biquedir/database";
 import { EdirValidation } from "@biquedir/validation";
-import { edirOperation, ownedWorkspace, audit } from "../workspace/edir-operation.js";
+import { edirOperation, ownedWorkspace, audit, isEdirChairperson, requireEdirChairperson } from "../workspace/edir-operation.js";
 import { currentEdirFinancialAmountSettings } from "../settings/financial-amount-settings.service.js";
 import { validateInstallment } from "../../finance/payment-recording.js";
 import { assertEdirFeature, queueEdirSms } from "../../platform/subscription-plans/entitlements.js";
@@ -64,6 +64,7 @@ async function markSupportedFamilyMemberDeceased(
     await audit(tx, tenantId, actor, "EDIR_MEMBERSHIP", membershipId, "EDIR_HOUSEHOLD_HEAD_MARKED_DECEASED_BY_SUPPORT", {
       before: { "Head of the household life status": membership.headLifeStatus },
       after: { "Head of the household life status": "DECEASED" },
+      ...(benefitCase.deathEventId ? { deathEventId: benefitCase.deathEventId } : {}),
     });
     return;
   }
@@ -81,17 +82,271 @@ async function markSupportedFamilyMemberDeceased(
   await audit(tx, tenantId, actor, "EDIR_FAMILY_RELATIONSHIP", relationshipId, "EDIR_FAMILY_MEMBER_MARKED_DECEASED_BY_SUPPORT", {
     before: { "Life status": relationship.lifeStatus },
     after: { "Life status": "DECEASED" },
+    ...(benefitCase.deathEventId ? { deathEventId: benefitCase.deathEventId } : {}),
   });
 }
 
 /** Death reports a member sent that an officer has not reviewed yet. */
 export const DEATH_REPORT_PENDING = "PENDING_REVIEW";
 export const DEATH_REPORT_REJECTED = "REJECTED";
+export const DEATH_REPORT_CANCELLED = "CANCELLED";
 
 /** Refuse support and activity work on a member report that is unreviewed or rejected. */
 function assertDeathEventConfirmed(status: string) {
   if (status === DEATH_REPORT_PENDING) throw new ConflictException("Confirm this member's death report before recording support or assigning activities.");
   if (status === DEATH_REPORT_REJECTED) throw new ConflictException("This death report was rejected.");
+  if (status === DEATH_REPORT_CANCELLED) throw new ConflictException("This death report was cancelled.");
+}
+
+async function restoreLifeStatusIfReportChanged(
+  tx: TenantTransaction,
+  tenantId: string,
+  actor: string,
+  event: {
+    deathEventId: string;
+    edirWorkspaceId: string;
+    subjectMembershipId: string | null;
+    subjectUserId: string | null;
+    reportedAt: Date;
+    reportedByUserId: string | null;
+    verifiedAt: Date | null;
+    verifiedByUserId: string | null;
+    status: string;
+  },
+  cases: Array<{ eligibleRelationshipId: string | null }>,
+) {
+  if (
+    !event.subjectMembershipId ||
+    !event.subjectUserId ||
+    !["REPORTED", "VERIFIED"].includes(event.status) ||
+    cases.length === 0
+  ) return;
+
+  const relationshipId = cases.find((benefitCase) => benefitCase.eligibleRelationshipId)?.eligibleRelationshipId;
+  const reportWasFamilyMember = Boolean(relationshipId);
+  const membership = await tx.edirMembership.findFirst({
+    where: { tenantId, edirWorkspaceId: event.edirWorkspaceId, edirMembershipId: event.subjectMembershipId },
+    select: { edirMembershipId: true, userId: true, currentHeadUserId: true, headLifeStatus: true },
+  });
+  if (!membership) return;
+
+  const isCurrentHead = event.subjectUserId === (membership.currentHeadUserId ?? membership.userId);
+  const relationship = relationshipId
+    ? await tx.edirRelationship.findFirst({
+        where: { tenantId, edirWorkspaceId: event.edirWorkspaceId, edirRelationshipId: relationshipId },
+        select: { edirRelationshipId: true, lifeStatus: true },
+      })
+    : isCurrentHead
+      ? null
+      : await tx.edirRelationship.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: event.edirWorkspaceId,
+            edirMembershipId: event.subjectMembershipId,
+            relatedUserId: event.subjectUserId,
+          },
+          orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+          select: { edirRelationshipId: true, lifeStatus: true },
+        });
+
+  const resourceType = reportWasFamilyMember ? "EDIR_FAMILY_RELATIONSHIP" : "EDIR_MEMBERSHIP";
+  const resourceId = reportWasFamilyMember
+    ? relationship?.edirRelationshipId ?? relationshipId!
+    : membership.edirMembershipId;
+  const action = reportWasFamilyMember
+    ? "EDIR_FAMILY_MEMBER_MARKED_DECEASED_BY_SUPPORT"
+    : "EDIR_HOUSEHOLD_HEAD_MARKED_DECEASED_BY_SUPPORT";
+  const field = reportWasFamilyMember ? "Life status" : "Head of the household life status";
+  const priorStatus = reportWasFamilyMember
+    ? relationship?.lifeStatus
+    : isCurrentHead
+      ? membership.headLifeStatus
+      : relationship?.lifeStatus;
+  if (priorStatus !== "DECEASED") return;
+
+  const referenceAt = event.status === "REPORTED" ? event.reportedAt : event.verifiedAt ?? event.reportedAt;
+  const actorId = event.status === "REPORTED" ? event.reportedByUserId : event.verifiedByUserId;
+  const auditWindowStart = new Date(referenceAt.getTime() - 2 * 60 * 1000);
+  const auditWindowEnd = new Date(referenceAt.getTime() + 2 * 60 * 1000);
+  const relatedFamilyId = relationship?.edirRelationshipId ?? null;
+  const matchingAudit = await tx.$queryRaw<Array<{ changed: boolean }>>`
+    WITH report_mark AS (
+      SELECT occurred_at
+      FROM audit.audit_event
+      WHERE tenant_id=${tenantId}::uuid
+        AND resource_type=${resourceType}
+        AND resource_id=${resourceId}::uuid
+        AND action=${action}
+        AND context_json->'before'->>${field}='ALIVE'
+        AND context_json->'after'->>${field}='DECEASED'
+        AND (
+          context_json->>'deathEventId'=${event.deathEventId}
+          OR (
+            context_json->>'deathEventId' IS NULL
+            AND actor_user_id=${actorId}::uuid
+            AND occurred_at BETWEEN ${auditWindowStart} AND ${auditWindowEnd}
+          )
+        )
+      ORDER BY occurred_at DESC
+      LIMIT 1
+    )
+    SELECT EXISTS (
+      SELECT 1
+      FROM report_mark
+      WHERE NOT EXISTS (
+        SELECT 1
+        FROM audit.audit_event later
+        WHERE later.tenant_id=${tenantId}::uuid
+          AND later.occurred_at > report_mark.occurred_at
+          AND (
+            (
+              later.resource_type=${resourceType}
+              AND later.resource_id=${resourceId}::uuid
+              AND later.action IN (
+                'EDIR_HOUSEHOLD_HEAD_MARKED_DECEASED_BY_SUPPORT',
+                'EDIR_HOUSEHOLD_HEAD_LIFE_STATUS_UPDATED',
+                'EDIR_HOUSEHOLD_HEAD_LIFE_STATUS_SYNCED_FROM_FAMILY',
+                'EDIR_FAMILY_MEMBER_MARKED_DECEASED_BY_SUPPORT',
+                'EDIR_FAMILY_LIFE_STATUS_UPDATED',
+                'EDIR_FAMILY_LIFE_STATUS_SYNCED_FROM_HEAD',
+                'EDIR_DEATH_REPORT_REMOVAL_LIFE_STATUS_RESTORED'
+              )
+            )
+            OR (
+              ${relatedFamilyId}::uuid IS NOT NULL
+              AND later.resource_type='EDIR_FAMILY_RELATIONSHIP'
+              AND later.resource_id=${relatedFamilyId}::uuid
+              AND later.action IN (
+                'EDIR_FAMILY_MEMBER_MARKED_DECEASED_BY_SUPPORT',
+                'EDIR_FAMILY_LIFE_STATUS_UPDATED',
+                'EDIR_FAMILY_LIFE_STATUS_SYNCED_FROM_HEAD',
+                'EDIR_DEATH_REPORT_REMOVAL_LIFE_STATUS_RESTORED'
+              )
+            )
+          )
+      )
+    ) AS changed
+  `;
+  if (!matchingAudit[0]?.changed) return;
+
+  if (relationship) {
+    await tx.$queryRaw`SELECT edir_relationship_id FROM edir.relationship WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${event.edirWorkspaceId}::uuid AND edir_relationship_id=${relationship.edirRelationshipId}::uuid FOR UPDATE`;
+    const current = await tx.edirRelationship.findFirst({
+      where: { tenantId, edirWorkspaceId: event.edirWorkspaceId, edirRelationshipId: relationship.edirRelationshipId },
+      select: { lifeStatus: true },
+    });
+    if (current?.lifeStatus !== "DECEASED") return;
+    await tx.edirRelationship.update({
+      where: { edirRelationshipId: relationship.edirRelationshipId },
+      data: { lifeStatus: "ALIVE" },
+    });
+  } else {
+    await tx.$queryRaw`SELECT edir_membership_id FROM edir.membership WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${event.edirWorkspaceId}::uuid AND edir_membership_id=${membership.edirMembershipId}::uuid FOR UPDATE`;
+    const current = await tx.edirMembership.findFirst({
+      where: { tenantId, edirWorkspaceId: event.edirWorkspaceId, edirMembershipId: membership.edirMembershipId },
+      select: { headLifeStatus: true },
+    });
+    if (current?.headLifeStatus !== "DECEASED") return;
+    await tx.edirMembership.update({
+      where: { edirMembershipId: membership.edirMembershipId },
+      data: { headLifeStatus: "ALIVE" },
+    });
+  }
+
+  await tx.$executeRaw`SELECT set_config('app.edir_workspace_id', ${event.edirWorkspaceId}, true)`;
+  await audit(tx, tenantId, actor, resourceType, resourceId, "EDIR_DEATH_REPORT_REMOVAL_LIFE_STATUS_RESTORED", {
+    before: { [field]: "DECEASED" },
+    after: { [field]: "ALIVE" },
+    deathEventId: event.deathEventId,
+  });
+}
+
+export async function removeOrCancelDeathReport(
+  tx: TenantTransaction,
+  tenantId: string,
+  actor: string,
+  eventId: string,
+  input: unknown,
+  now: Date,
+  options: { workspaceId?: string; expectedReporterUserId?: string } = {},
+) {
+  if (input !== undefined && (!input || typeof input !== "object" || Array.isArray(input))) {
+    throw new BadRequestException("Provide a valid report cancellation request.");
+  }
+  const body = (input ?? {}) as { note?: unknown };
+  if (body.note !== undefined && (typeof body.note !== "string" || body.note.trim().length > 500)) {
+    throw new BadRequestException("Keep the cancellation note within 500 characters.");
+  }
+
+  await tx.$queryRaw`SELECT death_event_id FROM edir.death_event WHERE tenant_id=${tenantId}::uuid AND death_event_id=${eventId}::uuid FOR UPDATE`;
+  const event = await tx.edirDeathEvent.findFirst({
+    where: {
+      tenantId,
+      deathEventId: eventId,
+      ...(options.workspaceId ? { edirWorkspaceId: options.workspaceId } : {}),
+      ...(options.expectedReporterUserId ? { reportedByUserId: options.expectedReporterUserId } : {}),
+    },
+  });
+  if (!event) {
+    if (options.expectedReporterUserId) throw new ForbiddenException("Only the person who submitted this report can remove or cancel it.");
+    throw new NotFoundException("The death report is unavailable.");
+  }
+  if (event.status === DEATH_REPORT_CANCELLED) throw new ConflictException("This death report has already been cancelled.");
+
+  await tx.$queryRaw`SELECT benefit_case_id FROM edir.benefit_case WHERE tenant_id=${tenantId}::uuid AND death_event_id=${eventId}::uuid FOR UPDATE`;
+  const cases = await tx.edirBenefitCase.findMany({
+    where: { tenantId, deathEventId: eventId },
+    include: {
+      edirbenefitapprovalByBenefitCaseId: { select: { decision: true } },
+      edirbenefitfulfillmentByBenefitCaseId: { select: { benefitFulfillmentId: true } },
+    },
+  });
+  const hasFinancialSupport = cases.some((benefitCase) =>
+    benefitCase.edirbenefitapprovalByBenefitCaseId.some((approval) => approval.decision === "APPROVED") ||
+    benefitCase.edirbenefitfulfillmentByBenefitCaseId.length > 0,
+  );
+  const note = typeof body.note === "string" ? body.note.trim() : "";
+
+  if (hasFinancialSupport) {
+    if (!note) throw new BadRequestException("A cancellation note is required when approved or paid financial support exists.");
+    const activeAssignments = await tx.edirEventAssistanceAssignment.updateMany({
+      where: { tenantId, deathEventId: eventId, status: "ASSIGNED" },
+      data: { status: "CANCELLED" },
+    });
+    await tx.edirBenefitCase.updateMany({
+      where: { tenantId, deathEventId: eventId, status: { in: ["OPEN", "APPROVED"] } },
+      data: { status: "CANCELLED", closedAt: now },
+    });
+    await tx.edirDeathEvent.update({
+      where: { deathEventId: eventId },
+      data: { status: DEATH_REPORT_CANCELLED },
+    });
+    await tx.$executeRaw`SELECT set_config('app.edir_workspace_id', ${event.edirWorkspaceId}, true)`;
+    await audit(tx, tenantId, actor, "EDIR_DEATH_EVENT", eventId, "EDIR_DEATH_REPORT_CANCELLED", {
+      before: { Status: event.status },
+      after: { Status: DEATH_REPORT_CANCELLED },
+      note,
+      cancelledActiveAssignments: activeAssignments.count,
+    });
+    return { eventId, status: DEATH_REPORT_CANCELLED };
+  }
+
+  await restoreLifeStatusIfReportChanged(tx, tenantId, actor, event, cases);
+  await tx.$executeRaw`SELECT set_config('app.edir_workspace_id', ${event.edirWorkspaceId}, true)`;
+  await audit(tx, tenantId, actor, "EDIR_DEATH_EVENT", eventId, "EDIR_DEATH_REPORT_DELETED", {
+    before: { Status: event.status },
+    after: { Status: "DELETED" },
+    deletedSupportCaseCount: cases.length,
+  });
+  await tx.edirEventAssistanceAssignment.deleteMany({ where: { tenantId, deathEventId: eventId } });
+  await tx.edirTirumbaEvent.deleteMany({ where: { tenantId, deathEventId: eventId } });
+  const caseIds = cases.map((benefitCase) => benefitCase.benefitCaseId);
+  if (caseIds.length) {
+    await tx.edirBenefitApproval.deleteMany({ where: { tenantId, benefitCaseId: { in: caseIds } } });
+    await tx.edirBenefitCase.deleteMany({ where: { tenantId, benefitCaseId: { in: caseIds } } });
+  }
+  await tx.edirDeathEvent.delete({ where: { deathEventId: eventId } });
+  return { eventId, status: "DELETED" as const };
 }
 
 /**
@@ -203,7 +458,7 @@ export class EdirBenefitService {
   }
 
   list(headers: Headers, tenant: string, workspace: string) {
-    return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_READ", workspace, async (tx, _actor, tenantId) => {
+    return edirOperation(headers, tenant, "EDIR_MEMBERSHIP_READ", workspace, async (tx, _actor, tenantId, now, context) => {
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
       const [events, cases, memberships, eventAssistance] = await Promise.all([
         tx.edirDeathEvent.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ reportedAt: "desc" }, { deathEventId: "desc" }], include: { subjectUserRef: { select: { givenName: true, fatherName: true, grandfatherName: true } }, subjectMembershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }),
@@ -212,6 +467,8 @@ export class EdirBenefitService {
         tx.edirEventAssistanceAssignment.findMany({ where: { tenantId, edirWorkspaceId: workspace }, orderBy: [{ createdAt: "desc" }, { assignmentId: "desc" }], include: { membershipRef: { select: { memberNumber: true, userRef: { select: { givenName: true, fatherName: true, grandfatherName: true } } } } } }),
       ]);
       return {
+        serverDate: addisCalendarDate(now),
+        permissions: { canCancelReports: await isEdirChairperson(tx, context, workspace, now) },
         amountSettings: currentEdirFinancialAmountSettings(workspaceRow.profileJson),
         memberships: memberships.map((member) => {
           const reported = new Set(events.filter((event) => event.subjectMembershipId === member.edirMembershipId && event.status !== DEATH_REPORT_REJECTED).map((event) => event.subjectUserId));
@@ -231,7 +488,7 @@ export class EdirBenefitService {
           const remainingAmount = Prisma.Decimal.max(new Prisma.Decimal(0), totalAmount.minus(paidAmount));
           return { caseId: item.benefitCaseId, eventId: item.deathEventId, memberNumber: item.edirMembershipRef.memberNumber, memberName: item.deathEventRef?.householdNameSnapshot ?? personName(item.edirMembershipRef.userRef), subjectName: item.deathEventRef?.subjectNameSnapshot ?? (item.deathEventRef?.subjectUserRef ? personName(item.deathEventRef.subjectUserRef) : "-"), relationship: item.eligibleRelationshipRef?.relationshipType ?? "HEAD_OF_HOUSEHOLD", benefitType: item.benefitType, eligibilityStatus: item.eligibilityStatus, status: item.status, openedAt: item.openedAt.toISOString(), paidAmount: paidAmount.toString(), remainingAmount: remainingAmount.toString(), approval: approval ? { decision: approval.decision, amount: approval.approvedAmount?.toString() ?? null, currency: approval.currency?.trim() ?? "ETB", note: jsonNote(approval.approvedValueJson) } : null, fulfillments: item.edirbenefitfulfillmentByBenefitCaseId.map((fulfillment) => ({ type: fulfillment.fulfillmentType, paymentMethod: fulfillment.paymentMethod, amount: fulfillment.fulfilledAmount?.toString() ?? null, currency: fulfillment.currency?.trim() ?? "ETB", date: fulfillment.fulfilledAt?.toISOString() ?? null, status: fulfillment.status, reference: fulfillment.reference, evidence: fulfillment.evidenceFileRef ? { fileId: fulfillment.evidenceFileRef.fileId, filename: fulfillment.evidenceFileRef.filename, mediaType: fulfillment.evidenceFileRef.mediaType } : null })) };
         }),
-        eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, memberName: personName(item.membershipRef.userRef), assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, note: item.note, status: item.status })),
+        eventAssistance: eventAssistance.map((item) => ({ eventId: item.deathEventId, assignmentId: item.assignmentId, membershipId: item.edirMembershipId, memberNumber: item.membershipRef.memberNumber, memberName: personName(item.membershipRef.userRef), assignmentRole: item.assignmentRole, coordinatorMembershipId: item.coordinatorMembershipId, activityType: item.activityType, scheduledDate: item.scheduledDate?.toISOString() ?? null, createdAt: item.createdAt.toISOString(), note: item.note, status: item.status })),
       };
     });
   }
@@ -269,6 +526,14 @@ export class EdirBenefitService {
     });
   }
 
+  removeOrCancelReport(headers: Headers, tenant: string, workspace: string, eventId: string, input: unknown) {
+    return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now, context) => {
+      await requireEdirChairperson(tx, context, workspace, now);
+      await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
+      return removeOrCancelDeathReport(tx, tenantId, actor, eventId, input, now, { workspaceId: workspace });
+    });
+  }
+
   support(headers: Headers, tenant: string, workspace: string, eventId: string, input: unknown) {
     const parsed = EdirValidation.BenefitSupportCreate.safeParse(input);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? "Review the support details.");
@@ -276,6 +541,7 @@ export class EdirBenefitService {
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
       await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
+      await tx.$queryRaw`SELECT death_event_id FROM edir.death_event WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND death_event_id=${eventId}::uuid FOR UPDATE`;
       const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, deathEventId: eventId }, include: { edirbenefitcaseByDeathEventId: { take: 1 } } });
       const benefitCase = event?.edirbenefitcaseByDeathEventId[0];
       if (!event || !benefitCase) throw new NotFoundException("The event support record is unavailable.");
@@ -344,6 +610,7 @@ export class EdirBenefitService {
       await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       const scheduledDate = new Date(data.scheduledDate as string);
       if (Number.isNaN(scheduledDate.getTime()) || scheduledDate < now) throw new BadRequestException("Activity date and time must be now or later.");
+      await tx.$queryRaw`SELECT death_event_id FROM edir.death_event WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND death_event_id=${eventId}::uuid FOR UPDATE`;
       const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, deathEventId: eventId }, select: { deathEventId: true, subjectMembershipId: true, status: true } });
       if (!event) throw new NotFoundException("The selected member event is unavailable.");
       assertDeathEventConfirmed(event.status);
@@ -361,6 +628,81 @@ export class EdirBenefitService {
         await createInAppNotifications(tx, { tenantId, workspaceId: workspace, eventType: "EDIR_ACTIVITY_ASSIGNED", userIds: assignedUsers.filter((row) => ids.has(row.edirMembershipId)).map(householdAccountId), payload: { eventId, activityType: data.activityType, scheduledDate: scheduledDate.toISOString(), affectedPersonName: eventName?.subjectNameSnapshot ?? "", role, note: typeof data.note === "string" ? data.note.trim() || null : null }, now });
       }
       return { eventId, assignedCount: created.count, coordinatorCount: assignmentRows.filter((assignment) => assignment.role === "COORDINATOR").length, activityType: data.activityType };
+    });
+  }
+
+  updateAssistance(headers: Headers, tenant: string, workspace: string, assignmentId: string, input: unknown) {
+    const data = input as {
+      activityType?: unknown;
+      scheduledDate?: unknown;
+      note?: unknown;
+      role?: unknown;
+    };
+    const activityTypes = ["COOKING", "SERVING", "CLEANUP", "TRANSPORT", "SETUP", "OTHER"];
+    if (data.activityType !== undefined && !activityTypes.includes(String(data.activityType))) {
+      throw new BadRequestException("Choose a valid activity type.");
+    }
+    if (data.scheduledDate !== undefined && (typeof data.scheduledDate !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(data.scheduledDate))) {
+      throw new BadRequestException("Choose a valid date and time for this activity.");
+    }
+    if (data.note !== undefined && (typeof data.note !== "string" || data.note.trim().length > 500)) {
+      throw new BadRequestException("Keep the activity note within 500 characters.");
+    }
+    if (data.role !== undefined && data.role !== "COORDINATOR" && data.role !== "MEMBER") {
+      throw new BadRequestException("Choose a valid assignment role.");
+    }
+    if (data.activityType === "OTHER" && (typeof data.note !== "string" || !data.note.trim())) {
+      throw new BadRequestException("Describe the other activity.");
+    }
+    return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
+      await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
+      const assignment = await tx.edirEventAssistanceAssignment.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, assignmentId },
+      });
+      if (!assignment) throw new NotFoundException("The assigned obligation is unavailable.");
+      await tx.$queryRaw`SELECT death_event_id FROM edir.death_event WHERE tenant_id=${tenantId}::uuid AND death_event_id=${assignment.deathEventId}::uuid FOR UPDATE`;
+      const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, deathEventId: assignment.deathEventId }, select: { status: true } });
+      if (!event) throw new NotFoundException("The assigned obligation's event is unavailable.");
+      assertDeathEventConfirmed(event.status);
+      if (assignment.status !== "ASSIGNED") throw new ConflictException("This assigned obligation is no longer active.");
+      const scheduledDate = data.scheduledDate === undefined
+        ? assignment.scheduledDate
+        : new Date(data.scheduledDate as string);
+      if (scheduledDate && scheduledDate < now) {
+        throw new BadRequestException("Activity date and time must be now or later.");
+      }
+      await tx.edirEventAssistanceAssignment.update({
+        where: { assignmentId },
+        data: {
+          ...(data.activityType !== undefined ? { activityType: data.activityType as string } : {}),
+          ...(scheduledDate ? { scheduledDate } : {}),
+          ...(data.note !== undefined ? { note: data.note.trim() || null } : {}),
+          ...(data.role !== undefined ? { assignmentRole: data.role as "COORDINATOR" | "MEMBER" } : {}),
+        },
+      });
+      await audit(tx, tenantId, actor, "EDIR_EVENT_ASSISTANCE", assignmentId, "EDIR_EVENT_ASSISTANCE_UPDATED");
+      return { assignmentId, status: "ASSIGNED" };
+    });
+  }
+
+  removeAssistance(headers: Headers, tenant: string, workspace: string, assignmentId: string) {
+    return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId) => {
+      await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
+      const assignment = await tx.edirEventAssistanceAssignment.findFirst({
+        where: { tenantId, edirWorkspaceId: workspace, assignmentId },
+      });
+      if (!assignment) throw new NotFoundException("The assigned obligation is unavailable.");
+      await tx.$queryRaw`SELECT death_event_id FROM edir.death_event WHERE tenant_id=${tenantId}::uuid AND death_event_id=${assignment.deathEventId}::uuid FOR UPDATE`;
+      const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, edirWorkspaceId: workspace, deathEventId: assignment.deathEventId }, select: { status: true } });
+      if (!event) throw new NotFoundException("The assigned obligation's event is unavailable.");
+      assertDeathEventConfirmed(event.status);
+      if (assignment.status !== "ASSIGNED") throw new ConflictException("This assigned obligation is no longer active.");
+      await tx.edirEventAssistanceAssignment.update({
+        where: { assignmentId },
+        data: { status: "CANCELLED" },
+      });
+      await audit(tx, tenantId, actor, "EDIR_EVENT_ASSISTANCE", assignmentId, "EDIR_EVENT_ASSISTANCE_REMOVED");
+      return { assignmentId, status: "CANCELLED" };
     });
   }
 
@@ -431,17 +773,21 @@ export class EdirBenefitService {
       await assertEdirFeature(tx, tenantId, workspace, "deathPayoutTracking");
       await assertNotSupportAccess(tx, tenantId, actor, "approve support payouts");
       const workspaceRow = await ownedWorkspace(tx, tenantId, workspace);
+      const linkedCase = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId }, select: { deathEventId: true } });
+      if (!linkedCase) throw new NotFoundException();
+      if (linkedCase.deathEventId) {
+        await tx.$queryRaw`SELECT death_event_id FROM edir.death_event WHERE tenant_id=${tenantId}::uuid AND death_event_id=${linkedCase.deathEventId}::uuid FOR UPDATE`;
+        const linkedEvent = await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: linkedCase.deathEventId }, select: { status: true } });
+        if (!linkedEvent) throw new NotFoundException("The event linked to this support case is unavailable.");
+        assertDeathEventConfirmed(linkedEvent.status);
+      }
+      await tx.$queryRaw`SELECT benefit_case_id FROM edir.benefit_case WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND benefit_case_id=${caseId}::uuid FOR UPDATE`;
       const item = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId }, include: { eligibleRelationshipRef: { select: { relationshipType: true } } } });
       if (!item) throw new NotFoundException();
       if (item.status !== "OPEN") throw new ConflictException("This support case has already been reviewed.");
-      if (item.deathEventId) {
-        const linkedEvent = await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: item.deathEventId }, select: { status: true } });
-        if (linkedEvent) assertDeathEventConfirmed(linkedEvent.status);
-      }
       const configuredAmount = data.decision === "APPROVED" ? currentEdirFinancialAmountSettings(workspaceRow.profileJson).supportAmounts[supportKey(item.eligibleRelationshipRef?.relationshipType)] : null;
       if (data.decision === "APPROVED" && (!configuredAmount || Number(configuredAmount) <= 0)) throw new ConflictException("Configure the fixed support amount for this family relationship in EDIR Amount settings first.");
       const amount = configuredAmount ? new Prisma.Decimal(configuredAmount) : null;
-      await tx.$queryRaw`SELECT benefit_case_id FROM edir.benefit_case WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND benefit_case_id=${caseId}::uuid FOR UPDATE`;
       const approval = await tx.edirBenefitApproval.create({ data: { tenantId, benefitCaseId: caseId, decision: data.decision as string, approvedAmount: amount, currency: amount ? "ETB" : null, approverUserId: actor, approvedValueJson: typeof data.note === "string" && data.note.trim() ? { note: data.note.trim().slice(0, 1000) } : undefined } });
       await tx.edirBenefitCase.update({ where: { benefitCaseId: caseId }, data: { eligibilityStatus: data.decision === "APPROVED" ? "ELIGIBLE" : "INELIGIBLE", status: data.decision as string, closedAt: data.decision === "REJECTED" ? now : null } });
       if (data.decision === "APPROVED" && item.deathEventId) await tx.edirDeathEvent.update({ where: { deathEventId: item.deathEventId }, data: { status: "VERIFIED", verifiedAt: now, verifiedByUserId: actor } });
@@ -472,6 +818,14 @@ export class EdirBenefitService {
     if (amount && (!amount.isFinite() || amount.lessThanOrEqualTo(0))) throw new BadRequestException("Amount must be greater than zero.");
     return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId, now) => {
       await assertNotSupportAccess(tx, tenantId, actor, "record support payouts");
+      const linkedCase = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId }, select: { deathEventId: true } });
+      if (linkedCase?.deathEventId) {
+        await tx.$queryRaw`SELECT death_event_id FROM edir.death_event WHERE tenant_id=${tenantId}::uuid AND death_event_id=${linkedCase.deathEventId}::uuid FOR UPDATE`;
+        const event = await tx.edirDeathEvent.findFirst({ where: { tenantId, deathEventId: linkedCase.deathEventId }, select: { status: true } });
+        if (!event) throw new NotFoundException("The event linked to this support case is unavailable.");
+        assertDeathEventConfirmed(event.status);
+      }
+      await tx.$queryRaw`SELECT benefit_case_id FROM edir.benefit_case WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND benefit_case_id=${caseId}::uuid FOR UPDATE`;
       const item = await tx.edirBenefitCase.findFirst({ where: { tenantId, edirWorkspaceId: workspace, benefitCaseId: caseId, status: "APPROVED" }, include: { edirbenefitapprovalByBenefitCaseId: { where: { decision: "APPROVED" }, orderBy: { decidedAt: "desc" }, take: 1 } } });
       const approval = item?.edirbenefitapprovalByBenefitCaseId[0];
       if (!item || !approval) throw new ConflictException("Approve the case before recording support delivery.");

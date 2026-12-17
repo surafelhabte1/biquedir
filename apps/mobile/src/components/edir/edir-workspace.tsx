@@ -91,11 +91,13 @@ export function EdirWorkspaceRoute({
   selectedTab,
   title,
   showBackIcon = false,
+  hideHeader = false,
   renderContent,
 }: {
   selectedTab: string;
   title?: string;
   showBackIcon?: boolean;
+  hideHeader?: boolean;
   renderContent: (workspace: WorkspaceContent) => ReactNode;
 }) {
   const { colors } = useTheme();
@@ -154,11 +156,13 @@ export function EdirWorkspaceRoute({
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Header
-        title={title ?? tenant?.name ?? "EDIR"}
-        showBackIcon={showBackIcon}
-        actions={headerActions}
-      />
+      {hideHeader ? null : (
+        <Header
+          title={title ?? tenant?.name ?? "EDIR"}
+          showBackIcon={showBackIcon}
+          actions={headerActions}
+        />
+      )}
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />

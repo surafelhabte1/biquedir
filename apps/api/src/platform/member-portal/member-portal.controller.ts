@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Param, Post, Put, Query, Req, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Header, Param, Post, Put, Query, Req, UnauthorizedException } from "@nestjs/common";
 import { auth, Permissions, TenantContext } from "@biquedir/auth";
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
@@ -26,6 +26,18 @@ export class MemberPortalController {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
     if (!session?.user?.id) throw new UnauthorizedException();
     try { return await this.service.submitEdirDeathEvent(session.user.id, tenantId, body); }
+    catch (error) {
+      if (error instanceof TenantContext.TenantContextResolutionError || error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
+      throw error;
+    }
+  }
+
+  @Delete(":tenantId/EDIR/death-events/:eventId")
+  @Header("Cache-Control", "no-store")
+  async removeOrCancelEdirDeathReport(@Req() request: { headers: IncomingHttpHeaders }, @Param("tenantId") tenantId: string, @Param("eventId") eventId: string, @Body() body: unknown) {
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+    if (!session?.user?.id) throw new UnauthorizedException();
+    try { return await this.service.removeOrCancelEdirDeathReport(session.user.id, tenantId, eventId, body); }
     catch (error) {
       if (error instanceof TenantContext.TenantContextResolutionError || error instanceof Permissions.AuthorizationDeniedError) throw new ForbiddenException();
       throw error;

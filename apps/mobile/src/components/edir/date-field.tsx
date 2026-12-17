@@ -22,6 +22,8 @@ export function DateField({
   error,
   errorMessage,
   minDate,
+  maxDate,
+  disabled = false,
 }: {
   label: string;
   value?: string;
@@ -29,6 +31,8 @@ export function DateField({
   error?: boolean;
   errorMessage?: string;
   minDate?: string;
+  maxDate?: string;
+  disabled?: boolean;
 }) {
   const { colors } = useTheme();
   const [visible, setVisible] = useState(false);
@@ -45,6 +49,7 @@ export function DateField({
         <Button
           mode="outlined"
           onPress={() => setVisible(true)}
+          disabled={disabled}
           style={{
             flex: 1,
             marginTop: 6,
@@ -68,6 +73,7 @@ export function DateField({
           })}
           icon={({ size }) => <CalendarDays size={size} color={colors.primary} />}
           onPress={() => setVisible(true)}
+          disabled={disabled}
         />
       </View>
       <DatePickerModal
@@ -76,9 +82,14 @@ export function DateField({
         visible={visible}
         date={value ? new Date(`${value}T12:00:00`) : undefined}
         validRange={
-          minDate
+          minDate || maxDate
             ? {
-                startDate: new Date(`${minDate}T12:00:00`),
+                ...(minDate
+                  ? { startDate: new Date(`${minDate}T12:00:00`) }
+                  : {}),
+                ...(maxDate
+                  ? { endDate: new Date(`${maxDate}T12:00:00`) }
+                  : {}),
               }
             : undefined
         }
