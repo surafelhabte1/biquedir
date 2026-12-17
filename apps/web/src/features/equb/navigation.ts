@@ -9,6 +9,12 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
     group: "Administration",
     profileOnly: true,
   };
+  const supportAccess: NavigationItem = {
+    label: "Support access",
+    href: `/workspace/${encodeURIComponent(tenantId)}/equb/support-access${workspaceId ? `?equb=${encodeURIComponent(workspaceId)}` : ""}`,
+    icon: "support",
+    group: "Administration",
+  };
   const subscription: NavigationItem = {
     label: "Subscription",
     href: `/workspace/${encodeURIComponent(tenantId)}/equb/subscription${workspaceId ? `?equb=${encodeURIComponent(workspaceId)}` : ""}`,
@@ -32,6 +38,7 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
       link("rules", "Bylaws", "book", "Manage"),
       link("audit-log", "Audit log", "book", "Manage"),
       subscription,
+      { ...supportAccess, group: "Manage" },
       // History sits last in the menu, with nothing below it. When reviewing a finished cycle,
       // carry a "finished" marker (so History offers a way back to the live EQUB) and keep that
       // same cycle out of the history cards — the operator is already viewing it.
@@ -46,6 +53,7 @@ export function equbNavigation(tenantId: string, workspaceId?: string, cycleId?:
     { label: "Bylaws", href: equbPath(tenantId, "rules", workspaceId), icon: "book", group: "Administration" },
     { label: "Audit log", href: equbPath(tenantId, "audit-log", workspaceId), icon: "book", group: "Administration" },
     subscription,
+    ...(workspaceId ? [supportAccess] : []),
     settings,
   ];
 }

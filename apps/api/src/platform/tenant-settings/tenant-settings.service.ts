@@ -13,6 +13,7 @@ import {
   type TenantTransaction,
 } from "@biquedir/database";
 import { PlatformValidation, SharedValidation } from "@biquedir/validation";
+import { supportRoleCode } from "../support-access/support-access.js";
 import { EDIR_SUBSCRIPTION_FEATURE_CATALOG } from "@biquedir/validation/platform";
 import {
   EDIR_TENANT_SETTING_KEYS,
@@ -298,7 +299,13 @@ export class TenantSettingsService {
     product: "EDIR" | "EQUB",
     resourceId: string,
     now: Date,
+    write = false,
   ) {
+    // Approved platform support may read subscription details; changing the
+    // plan additionally needs "view and edit" support access.
+    const supportCodes = write
+      ? [supportRoleCode(product, "VIEW_AND_EDIT")]
+      : [supportRoleCode(product, "VIEW_ONLY"), supportRoleCode(product, "VIEW_AND_EDIT")];
     const roleAssignment = await tx.platformRoleAssignment.findFirst({
       where: {
         userId: actorId,
@@ -308,7 +315,7 @@ export class TenantSettingsService {
         roleRef: {
           status: "ACTIVE",
           tenantId,
-          roleCode: { in: ["SECRETARY", "COLLECTOR", "CHAIRPERSON"] },
+          roleCode: { in: ["SECRETARY", "COLLECTOR", "CHAIRPERSON", ...supportCodes] },
         },
         AND: [
           {
@@ -337,10 +344,32 @@ export class TenantSettingsService {
         })
       )?.memberRole;
     }
-    if (!role)
+    if (!role) {
+      if (write) {
+        const viewOnlySupport = await tx.platformRoleAssignment.findFirst({
+          where: {
+            userId: actorId,
+            tenantId,
+            resourceType: `${product}_WORKSPACE`,
+            resourceId,
+            effectiveFrom: { lte: now },
+            OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+            roleRef: { status: "ACTIVE", tenantId, roleCode: supportRoleCode(product, "VIEW_ONLY") },
+          },
+          select: { roleAssignmentId: true },
+        });
+        if (viewOnlySupport)
+          throw new ForbiddenException(
+            "Your support access is view only, so you cannot submit or cancel subscription payments. Request view and edit access, or ask one of the organization's officers to do it.",
+          );
+        throw new ForbiddenException(
+          "Only the chairperson, secretary or collector can submit or cancel subscription payments.",
+        );
+      }
       throw new ForbiddenException(
-        "No active Secretary, Collector, or Chairperson role was found for this organization.",
+        "Only the chairperson, secretary or collector can see this subscription.",
       );
+    }
     return role;
   }
 
@@ -521,7 +550,15 @@ export class TenantSettingsService {
             roleRef: {
               status: "ACTIVE",
               tenantId: authorizedTenantId,
-              roleCode: { in: ["SECRETARY", "COLLECTOR", "CHAIRPERSON"] },
+              roleCode: {
+                in: [
+                  "SECRETARY",
+                  "COLLECTOR",
+                  "CHAIRPERSON",
+                  supportRoleCode(requestedProduct, "VIEW_ONLY"),
+                  supportRoleCode(requestedProduct, "VIEW_AND_EDIT"),
+                ],
+              },
             },
             AND: [
               ...(workspaceId
@@ -1561,6 +1598,7 @@ export class TenantSettingsService {
           product,
           input.workspaceId,
           now,
+          true,
         );
         let activeParticipants = 0;
         let workspaceName = "";
@@ -2083,6 +2121,7 @@ export class TenantSettingsService {
           product,
           workspaceId,
           now,
+          true,
         );
 
         await tx.$queryRaw`

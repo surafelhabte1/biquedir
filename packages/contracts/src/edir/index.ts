@@ -38,6 +38,8 @@ export interface Membership {
   membershipId: string;
   /** Present for a household whose head was replaced by a successor. */
   householdPhones?: { successorPhone: string | null; originalPhone: string | null } | null;
+  /** The successor now heading the household, when the original head was replaced. */
+  currentHead?: { userId: string; givenName: string; fatherName: string | null; grandfatherName: string | null; profilePhotoUpdatedAt: string | null } | null;
   /** Set after an edit changed the sign-in phone: the member must verify it by OTP. */
   phoneVerificationRequired?: boolean;
   workspaceId: string;
@@ -61,6 +63,8 @@ export interface Membership {
     email?: string | null;
     identityType?: string | null;
     identityValue?: string | null;
+    /** When the approved profile photo last changed; null when there is none. */
+    profilePhotoUpdatedAt?: string | null;
   };
 }
 export interface MembershipPage {

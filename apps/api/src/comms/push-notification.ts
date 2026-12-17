@@ -69,6 +69,11 @@ const EVENT_TITLES: Record<string, string> = {
   EQUB_CYCLE_REQUEST_REJECTED: "New cycle not approved",
   EQUB_NEXT_CYCLE_MEMBER_ADDED: "Added to next EQUB registration",
   EQUB_NEXT_CYCLE_MEMBER_REMOVED: "Next EQUB registration updated",
+  SUPPORT_ACCESS_REQUESTED: "Platform support asks for access",
+  SUPPORT_ACCESS_ENDED: "Platform support access ended",
+  EDIR_PROFILE_PHOTO_REQUESTED: "New profile photo to approve",
+  EDIR_PROFILE_PHOTO_APPROVED: "Profile photo approved",
+  EDIR_PROFILE_PHOTO_REJECTED: "Profile photo not approved",
   PLATFORM_REGISTRATION_SUBMITTED: "Organization registration submitted",
   PLATFORM_REGISTRATION_REVIEWED: "Organization registration reviewed",
   PLATFORM_REGISTRATION_DELETED: "Organization registration deleted",
@@ -86,6 +91,9 @@ const EVENT_TITLES: Record<string, string> = {
   PLATFORM_EQUB_INSTALLMENT_SUBMITTED: "EQUB installment submitted",
   PLATFORM_WORKSPACE_STATUS_CHANGED: "Workspace status changed",
   PLATFORM_WORKSPACE_DELETED: "Workspace deleted",
+  PLATFORM_SUPPORT_ACCESS_APPROVED: "Support access approved",
+  PLATFORM_SUPPORT_ACCESS_REJECTED: "Support access rejected",
+  PLATFORM_SUPPORT_ACCESS_ENDED: "Support access ended",
 };
 
 function isObject(value: unknown): value is JsonObject {

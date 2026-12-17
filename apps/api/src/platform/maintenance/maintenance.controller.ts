@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, Controller, Get, Header, Post, Body, Req } from "@nestjs/common";
-import { Prisma, prisma, withPlatformUserTransaction } from "@biquedir/database";
+import { Prisma, prisma, withPlatformUserDiscoveryTransaction, withPlatformUserTransaction } from "@biquedir/database";
 import type { IncomingHttpHeaders } from "node:http";
 import { randomUUID } from "node:crypto";
 import { getRequestContext } from "../../bootstrap/request-context.js";
 import { requirePlatformAdmin } from "../platform-admin.js";
 import { queueMaintenanceSms } from "./maintenance-notifications.js";
+import { auditActorName } from "../audit/actor-name.js";
 
 type MaintenanceRow = {
   singleton_key: string;
@@ -72,6 +73,44 @@ export class MaintenanceController {
     await requirePlatformAdmin(request.headers);
     const rows = await prisma.$queryRaw<MaintenanceRow[]>`SELECT * FROM app.system_maintenance WHERE singleton_key = 'GLOBAL'`;
     return shape(rows[0]);
+  }
+
+  /** Past maintenance actions (scheduled, started, extended, ended), newest first. */
+  @Get("history")
+  @Header("Cache-Control", "no-store")
+  async history(@Req() request: MaintenanceRequest) {
+    const actor = await requirePlatformAdmin(request.headers);
+    const events = await withPlatformUserDiscoveryTransaction(actor, (tx) => tx.auditAuditEvent.findMany({
+      where: { domain: "PLATFORM", resourceType: "PLATFORM_MAINTENANCE" },
+      orderBy: [{ occurredAt: "desc" }, { auditEventId: "desc" }],
+      take: 200,
+      select: {
+        auditEventId: true,
+        action: true,
+        occurredAt: true,
+        contextJson: true,
+        actorUserRef: { select: { authUser: { select: { name: true, email: true } }, givenName: true, fatherName: true, grandfatherName: true, loginIdentifier: true } },
+      },
+    }));
+    return events.map((event) => {
+      const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
+        ? event.contextJson as Record<string, unknown>
+        : {};
+      const text = (key: string) => typeof details[key] === "string" ? details[key] as string : null;
+      const number = (key: string) => typeof details[key] === "number" ? details[key] as number : null;
+      return {
+        id: event.auditEventId,
+        action: event.action.replace(/^PLATFORM_MAINTENANCE_/, ""),
+        occurredAt: event.occurredAt.toISOString(),
+        performedByName: auditActorName(details.performedByName, event.actorUserRef, "Platform administrator"),
+        reason: text("reason"),
+        scheduledAt: text("scheduledAt"),
+        durationMinutes: number("durationMinutes") ?? number("newDurationMinutes"),
+        additionalMinutes: number("additionalMinutes"),
+        channels: Array.isArray(details.channels) ? details.channels.filter((item): item is string => typeof item === "string") : [],
+        wasEnabled: typeof details.wasEnabled === "boolean" ? details.wasEnabled : null,
+      };
+    });
   }
 
   @Post("schedule")

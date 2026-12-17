@@ -147,6 +147,16 @@ async function isFormerHouseholdHead(client: { $queryRaw: typeof prisma.$queryRa
   const rows = await client.$queryRaw<{ blocked: boolean }[]>`SELECT platform.is_former_household_head(${authUserId}::uuid) AS blocked`;
   return rows[0]?.blocked === true;
 }
+/** Whether this phone signs in to a former head's account (its own number, or an earlier number kept as an alias). */
+async function phoneOfFormerHouseholdHead(username: string) {
+  const rows = await prisma.$queryRaw<{ blocked: boolean }[]>`
+    SELECT platform.is_former_household_head(u.id) AS blocked
+      FROM auth."user" u
+     WHERE u.username = ${username}
+        OR u.id IN (SELECT a.auth_user_id FROM auth.login_identifier_alias a WHERE a.alias_username = ${username})
+  `;
+  return rows.some((row) => row.blocked === true);
+}
 const formerHouseholdHead = () => new ForbiddenException({
   code: "FORMER_HOUSEHOLD_HEAD",
   message: "This household now has a new head. Sign in with the successor's account.",
@@ -280,7 +290,9 @@ export class CredentialSetupService {
       PlatformValidation.CredentialOtpRequestSchema.safeParse(input);
     if (!parsed.success)
       throw new BadRequestException("Enter a valid registered phone number.");
-    const { e164 } = phoneValues(parsed.data.phone);
+    const { e164, username } = phoneValues(parsed.data.phone);
+    // Refuse before any SMS is sent: a former household head cannot set up a sign-in.
+    if (await phoneOfFormerHouseholdHead(username)) throw formerHouseholdHead();
     const useTwilio = isTwilioConfigured();
     assertOtpProviderConfigured(useTwilio);
     if (useTwilio) {

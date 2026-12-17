@@ -8,6 +8,7 @@ import { toNodeHandler } from "better-auth/node";
 import { AppModule } from "./app.module.js";
 import { readApiEnvironment } from "./bootstrap/environment.js";
 import { enforceMaintenanceMode } from "./platform/maintenance/maintenance-enforcement.middleware.js";
+import { ViewOnlySupportForbiddenFilter } from "./platform/support-access/view-only-support.filter.js";
 
 async function bootstrap(): Promise<void> {
   const environment = readApiEnvironment();
@@ -24,6 +25,7 @@ async function bootstrap(): Promise<void> {
   // Better Auth handles its own request bodies on the route above. Parse JSON
   // for the Nest controllers registered after it so @Body() receives payloads.
   app.useBodyParser("json");
+  app.useGlobalFilters(new ViewOnlySupportForbiddenFilter());
 
   await app.listen(environment.port);
 

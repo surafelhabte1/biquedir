@@ -49,6 +49,7 @@ import {
   equbPerRoundMaximumPositionsLocked,
 } from "../../platform/subscription-plans/entitlements.js";
 import { auditActorName } from "../../platform/audit/actor-name.js";
+import { assertNotSupportAccess, SUPPORT_ROLE_LABEL, supportWindows } from "../../platform/support-access/support-access.js";
 import { isPlatformReviewOfRequest, withoutDuplicateApprovals } from "../../platform/audit/subscription-audit.js";
 import {
   memberAvatarUris,
@@ -254,6 +255,7 @@ export class EqubWorkspaceService {
       const defaultScope = workspaceRow
         ? `${workspaceRow.tenantRef?.name ?? "EQUB"} · ${workspaceRow.name}`
         : "EQUB workspace";
+      const duringSupport = await supportWindows(tx, tenant);
       return withoutDuplicateApprovals(events).map((event) => {
         const details = event.contextJson && typeof event.contextJson === "object" && !Array.isArray(event.contextJson)
           ? event.contextJson as Record<string, unknown>
@@ -271,6 +273,7 @@ export class EqubWorkspaceService {
           performedByName: actorName,
           performedByRole: isPlatformReviewOfRequest(event) ? "Platform Admin" : typeof details.performedByRole === "string"
             ? details.performedByRole
+            : duringSupport(event.actorUserId, event.occurredAt) ? SUPPORT_ROLE_LABEL
             : event.domain === "PLATFORM" ? event.actorUserId ? "Platform Administrator" : "System" : "EQUB administrator",
           performedByEmail: actorEmail,
           scope: typeof details.scope === "string" ? details.scope : defaultScope,
@@ -3795,6 +3798,27 @@ export class EqubWorkspaceService {
     );
   }
 
+  /**
+   * Who may push live draw animations to everyone watching: the EQUB's own officers, who
+   * run the draw. Platform support cannot choose winners, so it cannot broadcast either.
+   */
+  authorizeDrawBroadcast(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_CONFIGURE", workspaceId, async (tx, tenant, actor) => {
+      await assertNotSupportAccess(tx, tenant, actor, "choose winners");
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      return true;
+    });
+  }
+
+  /** Who may watch a cycle's live draw: anyone who can see that cycle's draw positions. */
+  authorizeDrawStream(headers: Headers, tenantId: string, workspaceId: string, cycleId: string) {
+    return this.operation(headers, tenantId, "EQUB_CYCLE_READ", workspaceId, async (tx, tenant, actor) => {
+      await assertEqubCycleMembership(tx, tenant, actor, workspaceId, cycleId);
+      await this.cycle(tx, tenant, workspaceId, cycleId);
+      return true;
+    });
+  }
+
   eligiblePositions(
     headers: Headers,
     tenantId: string,
@@ -4164,6 +4188,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create specific EQUB_PAYOUT_MANAGE permission
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "choose winners");
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const upfront = cycle.snapshot.rules.drawMode === "UPFRONT";
         const data = (input ?? {}) as { positionNumber?: unknown; round?: unknown };
@@ -4274,6 +4299,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE",
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "sell turns");
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const data = this.parse(EqubValidation.SellRoundForIncomeSchema, input);
         const round = await this.resolveRound(tx, tenant, cycleId, data.roundNo);
@@ -4471,6 +4497,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create EQUB_PAYOUT_AUTHORIZE permission
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "approve payouts");
         const data = input as { approved: boolean; notes?: string };
         const latestPayouts = await tx.$queryRaw<Array<{ period: number }>>`
           SELECT period FROM equb.payout
@@ -4540,6 +4567,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE", // TODO: Create EQUB_PAYOUT_FULFILL permission
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "pay out");
         const data = input as { 
           paymentMethod: "CASH" | "MOBILE_TRANSFER" | "BRANCH_TRANSFER";
           reference?: string;
@@ -4656,6 +4684,7 @@ export class EqubWorkspaceService {
       "EQUB_CYCLE_CONFIGURE",
       workspaceId,
       async (tx, tenant, actor) => {
+        await assertNotSupportAccess(tx, tenant, actor, "sell turns");
         const cycle = await this.cycle(tx, tenant, workspaceId, cycleId);
         const data = (input ?? {}) as { targetPosition?: unknown; buyAmount?: unknown; round?: unknown };
         const targetPosition = Number(data.targetPosition);

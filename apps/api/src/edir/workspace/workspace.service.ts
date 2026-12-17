@@ -24,6 +24,7 @@ import { assertEdirFeature, edirAuditRetentionDays, SUBSCRIPTION_GRACE_DAYS } fr
 import { ethiopianMonthKeyOf, ethiopianYearStart } from "./ethiopian-year.js";
 import { auditActorName } from "../../platform/audit/actor-name.js";
 import { isPlatformReviewOfRequest, withoutDuplicateApprovals } from "../../platform/audit/subscription-audit.js";
+import { SUPPORT_ROLE_LABEL, supportWindows } from "../../platform/support-access/support-access.js";
 export class EdirWorkspaceService {
   dashboard(headers: Headers, tenant: string, workspaceId: string) {
     return edirOperation(
@@ -376,6 +377,7 @@ export class EdirWorkspaceService {
           },
           select: { userId: true, effectiveFrom: true, effectiveTo: true, roleRef: { select: { roleCode: true } } },
         }) : [];
+        const duringSupport = await supportWindows(tx, tenantId);
         const roleLabelForCode = (roleCode: string | undefined) => {
           if (!roleCode) return undefined;
           const normalized = roleCode.replace(/^EDIR_/, "");
@@ -628,6 +630,7 @@ export class EdirWorkspaceService {
             : undefined;
           const roleLabel = (isPlatformReviewOfRequest(event) ? "Platform Admin" : undefined)
             ?? snapshotRole
+            ?? (duringSupport(event.actorUserId, event.occurredAt) ? SUPPORT_ROLE_LABEL : undefined)
             ?? roleLabelForCode(historicalRole?.roleRef.roleCode)
             ?? (event.domain === "PLATFORM" ? event.actorUserId ? "Platform Administrator" : "System" : "Member");
           return {

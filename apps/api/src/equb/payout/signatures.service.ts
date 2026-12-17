@@ -12,6 +12,7 @@ import {
   AuthenticationRequiredError, resolveAuthorizedRequest,
 } from "../../platform/identity-access/authenticated-request.js";
 import { assertEqubCycleWritable } from "../workspace/cycle-access.js";
+import { assertNotSupportAccess } from "../../platform/support-access/support-access.js";
 
 /** The four signature spaces on the paper handover form. */
 export const SIGNATURE_ROLES = ["WINNER", "CHAIRPERSON", "SECRETARY", "COLLECTOR"] as const;
@@ -176,6 +177,7 @@ export class EqubPayoutSignatureService {
    */
   requestCodes(headers: Headers, tenantId: string, workspaceId: string, cycleId: string, payoutId: string) {
     return this.operation(headers, tenantId, workspaceId, async (tx, tenant, actor) => {
+      await assertNotSupportAccess(tx, tenant, actor, "approve payouts");
       if (!SharedValidation.UuidSchema.safeParse(payoutId).success) throw new BadRequestException();
       const payout = await this.payout(tx, tenant, cycleId, payoutId, workspaceId);
       if (payout.status === "FULFILLED") throw new ConflictException("This payout is already fulfilled.");
@@ -256,6 +258,7 @@ export class EqubPayoutSignatureService {
     payoutId: string, input: unknown,
   ) {
     return this.operation(headers, tenantId, workspaceId, async (tx, tenant, actor) => {
+      await assertNotSupportAccess(tx, tenant, actor, "sign payouts");
       const body = input as { role?: unknown; code?: unknown };
       const role = String(body.role ?? "").toUpperCase() as SignatureRole;
       const code = String(body.code ?? "").trim();

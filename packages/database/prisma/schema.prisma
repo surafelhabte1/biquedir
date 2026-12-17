@@ -88,6 +88,7 @@ model PlatformBackupSettings {
 }
 
 model PlatformTenant {
+  profilePhotoRequestsReviewed PlatformProfilePhotoRequest[] @relation("PlatformProfilePhotoRequest_reviewedTenantId")
   tenantId                                  String                            @id @default(dbgenerated("gen_random_uuid()")) @map("tenant_id") @db.Uuid
   tenantCode                                String                            @unique @map("tenant_code")
   tenantType                                String                            @map("tenant_type")
@@ -254,6 +255,10 @@ model PlatformUserAccount {
   email                                             String?
   identityType                                      String?                           @map("identity_type")
   identityValue                                     String?                           @map("identity_value")
+  /// Approved profile photo, stored on disk under this key; the same in every organization.
+  profilePhotoKey                                   String?                           @map("profile_photo_key")
+  profilePhotoMediaType                             String?                           @map("profile_photo_media_type") @db.VarChar(40)
+  profilePhotoUpdatedAt                             DateTime?                         @map("profile_photo_updated_at") @db.Timestamptz(6)
   /**
    * Memberships and records that refer to this human.
    */
@@ -288,6 +293,9 @@ model PlatformUserAccount {
   platformdeviceByRegisteredUserId                  PlatformDevice[]                  @relation("PlatformDevice_registeredUserId")
   platformsupportcaseByRequestedByUserId            PlatformSupportCase[]             @relation("PlatformSupportCase_requestedByUserId")
   platformsupportcaseByApprovedByUserId             PlatformSupportCase[]             @relation("PlatformSupportCase_approvedByUserId")
+  platformsupportcaseByReviewedByUserId             PlatformSupportCase[]             @relation("PlatformSupportCase_reviewedByUserId")
+  profilePhotoRequests                              PlatformProfilePhotoRequest[]     @relation("PlatformProfilePhotoRequest_userId")
+  profilePhotoRequestsReviewed                      PlatformProfilePhotoRequest[]     @relation("PlatformProfilePhotoRequest_reviewedByUserId")
   platformsupportaccessgrantByOperatorUserId        PlatformSupportAccessGrant[]      @relation("PlatformSupportAccessGrant_operatorUserId")
   platformsupportaccessgrantByRevokedByUserId       PlatformSupportAccessGrant[]      @relation("PlatformSupportAccessGrant_revokedByUserId")
   edirruleversionByCreatedByUserId                  EdirRuleVersion[]                 @relation("EdirRuleVersion_createdByUserId")
@@ -447,6 +455,28 @@ model PlatformDevice {
   @@schema("platform")
 }
 
+/// A member asks for a new profile photo; an officer of one of their EDIRs approves or rejects it.
+model PlatformProfilePhotoRequest {
+  requestId          String               @id @default(dbgenerated("gen_random_uuid()")) @map("request_id") @db.Uuid
+  userId             String               @map("user_id") @db.Uuid
+  objectKey          String               @map("object_key")
+  mediaType          String               @map("media_type") @db.VarChar(40)
+  byteSize           Int                  @map("byte_size")
+  status             String               @default("PENDING") @db.VarChar(12)
+  submittedAt        DateTime             @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt         DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  reviewedByUserId   String?              @map("reviewed_by_user_id") @db.Uuid
+  reviewedTenantId   String?              @map("reviewed_tenant_id") @db.Uuid
+  reviewNote         String?              @map("review_note") @db.VarChar(500)
+  userRef            PlatformUserAccount  @relation("PlatformProfilePhotoRequest_userId", fields: [userId], references: [userId])
+  reviewedByUserRef  PlatformUserAccount? @relation("PlatformProfilePhotoRequest_reviewedByUserId", fields: [reviewedByUserId], references: [userId])
+  reviewedTenantRef  PlatformTenant?      @relation("PlatformProfilePhotoRequest_reviewedTenantId", fields: [reviewedTenantId], references: [tenantId])
+
+  @@index([userId, submittedAt(sort: Desc)], map: "ix_profile_photo_request_user")
+  @@map("profile_photo_request")
+  @@schema("platform")
+}
+
 model PlatformSupportCase {
   supportCaseId                             String                       @id @default(dbgenerated("gen_random_uuid()")) @map("support_case_id") @db.Uuid
   tenantId                                  String                       @map("tenant_id") @db.Uuid
@@ -456,12 +486,21 @@ model PlatformSupportCase {
   approvedByUserId                          String?                      @map("approved_by_user_id") @db.Uuid
   openedAt                                  DateTime                     @default(now()) @map("opened_at") @db.Timestamptz(6)
   closedAt                                  DateTime?                    @map("closed_at") @db.Timestamptz(6)
+  productCode                               String?                      @map("product_code")
+  workspaceId                               String?                      @map("workspace_id") @db.Uuid
+  accessLevel                               String?                      @map("access_level")
+  durationDays                              Int?                         @map("duration_days")
+  reviewedByUserId                          String?                      @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt                                DateTime?                    @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote                                String?                      @map("review_note")
   tenantRef                                 PlatformTenant               @relation("PlatformSupportCase_tenantId", fields: [tenantId], references: [tenantId])
   requestedByUserRef                        PlatformUserAccount?         @relation("PlatformSupportCase_requestedByUserId", fields: [requestedByUserId], references: [userId])
   approvedByUserRef                         PlatformUserAccount?         @relation("PlatformSupportCase_approvedByUserId", fields: [approvedByUserId], references: [userId])
+  reviewedByUserRef                         PlatformUserAccount?         @relation("PlatformSupportCase_reviewedByUserId", fields: [reviewedByUserId], references: [userId])
   platformsupportaccessgrantBySupportCaseId PlatformSupportAccessGrant[] @relation("PlatformSupportAccessGrant_supportCaseId")
   auditauditaccessrecordBySupportCaseId     AuditAuditAccessRecord[]     @relation("AuditAuditAccessRecord_supportCaseId")
 
+  @@index([tenantId, workspaceId, openedAt(sort: Desc)], map: "ix_support_case_tenant_workspace")
   @@map("support_case")
   @@schema("platform")
 }

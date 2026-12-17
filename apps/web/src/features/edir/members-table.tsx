@@ -2,6 +2,7 @@
 
 import { DirectoryTable, StatusBadge } from "../../components/ui";
 import { personName } from "./workflow-state";
+import { Avatar } from "../../components/ui/profile-photo";
 import { formatDate } from "../../components/ui/format";
 import type { EdirContracts } from "../../../../../packages/contracts/src/index.ts";
 const membershipRoleLabel: Record<EdirContracts.Membership["role"], string> = {
@@ -44,7 +45,10 @@ export function MembersTable({
               }
             }}
           >
-            <td>{personName(member.person)}</td>
+            <td><span className="edir-member-name-cell">{member.currentHead
+              // A household headed by a successor shows the successor's photo.
+              ? <span title={t("Household successor: {name}", { name: personName(member.currentHead) })}><Avatar userId={member.currentHead.userId} updatedAt={member.currentHead.profilePhotoUpdatedAt} name={personName(member.currentHead)} size={32} /></span>
+              : <Avatar userId={member.userId} updatedAt={member.person.profilePhotoUpdatedAt} name={personName(member.person)} size={32} />}{personName(member.person)}</span></td>
             <td>{member.memberNumber}</td>
             <td>{t(membershipRoleLabel[member.role])}</td>
             <td>{formatDate(member.joinDate, t.locale)}</td>
