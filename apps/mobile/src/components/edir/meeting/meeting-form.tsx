@@ -146,12 +146,14 @@ function localDate(value: string) {
 }
 
 export function MeetingFormScreen() {
-  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const tenant = useTenantStore((state) => state.tenant);
+  const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const { data, isLoading, error } = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });

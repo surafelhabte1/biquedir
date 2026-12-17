@@ -15,11 +15,13 @@ import { translateKey } from "@/i18n/translationUtil";
 type FormKind = "decision" | "committee" | "office";
 
 export function GovernanceFormScreen() {
-  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const tenant = useTenantStore((state) => state.tenant);
+  const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
   const { form } = useLocalSearchParams<{ form: string }>();
   const { data, isLoading, error } = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });

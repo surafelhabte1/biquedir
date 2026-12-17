@@ -4,9 +4,11 @@ import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import { useTranslation } from "react-i18next";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
+import { MemberAvatar } from "@/src/components/common/member-avatar";
 import { apiRequest } from "@/src/services/api";
 import { useTenantStore } from "@/src/store/tenant.store";
 import { useUserStore } from "@/src/store/auth.store";
@@ -14,11 +16,16 @@ import type { WorkspaceResolution } from "../../../../../packages/contracts/src/
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
+type ProfileData = {
+  avatarUri: string | null;
+};
+
 export function ProfileSection() {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const user = useUserStore((state) => state.userData);
   const tenant = useTenantStore((state) => state.tenant);
+  const activeTenantId = tenant?.id;
   const { data: workspaceResolution } = useQuery({
     queryKey: ["workspace-resolution", user.id, tenant?.product],
     queryFn: () =>
@@ -27,8 +34,27 @@ export function ProfileSection() {
     retry: false,
     staleTime: 60_000,
   });
+  const profileQuery = useQuery({
+    queryKey: ["platform-profile", activeTenantId, user.id],
+    queryFn: () => {
+      if (!activeTenantId) {
+        throw new Error("An active tenant is required to load the profile avatar.");
+      }
+      return apiRequest<ProfileData>(
+        `/api/platform/profile?tenantId=${encodeURIComponent(activeTenantId)}`,
+      );
+    },
+    enabled: Boolean(user.id && activeTenantId),
+    retry: false,
+    staleTime: 60_000,
+  });
+  useEffect(() => {
+    if (profileQuery.error) {
+      console.error("Could not load the current member avatar.", profileQuery.error);
+    }
+  }, [profileQuery.error]);
+
   const name = user.name?.trim() || t(translateKey(en.more.profile.unknownName));
-  const initial = Array.from(name)[0]?.toLocaleUpperCase() ?? "U";
   const accountEmail = user.email?.trim();
   const contact =
     user.phone?.trim() ||
@@ -71,14 +97,12 @@ export function ProfileSection() {
       ]}
     >
       <View style={styles.identity}>
-        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-          <Text
-            disableTranslation
-            style={[styles.avatarInitial, { color: colors.onPrimary }]}
-          >
-            {initial}
-          </Text>
-        </View>
+        <MemberAvatar
+          name={name}
+          tenantId={tenant?.id}
+          avatarUri={profileQuery.data?.avatarUri ?? user.image}
+          size={48}
+        />
         <View style={styles.copy}>
           <Text
             disableTranslation
@@ -165,17 +189,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarInitial: {
-    fontSize: scale(20),
-    fontFamily: "PlusJakartaSansBold",
   },
   copy: {
     flex: 1,

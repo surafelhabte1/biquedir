@@ -41,7 +41,7 @@ const PURPOSES = new Set(["payment-evidence", "profile-photo"]);
 const PHOTO_PURPOSE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
-function storageRoot() {
+export function storageRoot() {
   return resolve(process.env.FILE_STORAGE_DIR ?? join(process.cwd(), "storage"));
 }
 

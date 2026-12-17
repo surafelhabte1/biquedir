@@ -44,6 +44,8 @@ export type FieldConfig<T extends FieldValues> = {
   // validation still needs to live in the zod schema.
   dependsOn?: FieldPath<T>;
   showIf?: (dependentValue: any) => boolean;
+  disabledDependsOn?: FieldPath<T>;
+  disabledIf?: (dependentValue: any) => boolean;
 };
 export type FormWrapperProps<T extends FieldValues> = {
   defaultValues: T;
@@ -64,6 +66,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   onSubmit?: (value: T) => void;
   loading?: boolean;
   disabled?: boolean;
+  onValuesChange?: (values: T) => void;
   headerTitle: string | ReactElement;
   headerShown?: boolean;
   submitButtonPosition?: "header" | "footer";
@@ -96,6 +99,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     onSubmit,
     loading = false,
     disabled = false,
+    onValuesChange,
     headerTitle,
     headerShown = true,
     submitButtonPosition = "header",
@@ -113,6 +117,13 @@ export const FormWrapper = forwardRef(function FormWrapper<
     resolver: zodResolver(schema),
     defaultValues: defaultValues as any,
   });
+
+  useEffect(() => {
+    const subscription = watch((values) => {
+      onValuesChange?.(values);
+    });
+    return () => subscription.unsubscribe();
+  }, [onValuesChange, watch]);
 
   useImperativeHandle(ref, () => ({
     setValue: (name, value) => {
@@ -298,6 +309,11 @@ export const FormWrapper = forwardRef(function FormWrapper<
           }`}
         >
           {visibleFields.map((item: FieldConfig<T>, index: number) => {
+            const disabledValue = item.disabledDependsOn
+              ? watch(item.disabledDependsOn)
+              : undefined;
+            const dynamicallyDisabled =
+              item.disabledIf?.(disabledValue) ?? false;
             return (
               <View
                 key={index}
@@ -317,6 +333,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
                     return (
                       <Field
                         {...item.props}
+                        {...(dynamicallyDisabled ? { disabled: true } : {})}
                         value={field.value}
                         onChangeText={field.onChange}
                         error={!!fieldState.error}

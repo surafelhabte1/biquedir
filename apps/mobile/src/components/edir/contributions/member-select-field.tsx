@@ -1,12 +1,15 @@
 import { Text } from "@/src/components/ui/text";
+import AppButton, { buttonMode } from "@/src/components/ui/button";
 import i18n from "@/i18n";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
+import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, Checkbox, useTheme } from "react-native-paper";
 import { scale } from "react-native-size-matters";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { openMemberSelectionSheet } from "./penalty-member-selection-screen";
 
 export type SelectableMember = {
   membershipId: string;
@@ -16,6 +19,67 @@ export type SelectableMember = {
 };
 
 const visibleLimit = 50;
+
+export function BottomSheetMemberSelectField({
+  members,
+  value = [],
+  onChangeText,
+  errorMessage,
+}: {
+  members: SelectableMember[];
+  value?: string[];
+  onChangeText?: (value: string[]) => void;
+  error?: boolean;
+  errorMessage?: string;
+}) {
+  const { colors } = useTheme();
+  const closeSelectionSheet = () =>
+    useBottomSheetStore.getState().closeBottomSheet();
+  const selectedCountKey =
+    value.length === 1
+      ? en.edir.contributions.oneMemberSelected
+      : en.edir.contributions.multipleMembersSelected;
+
+  function openSelectionSheet() {
+    openMemberSelectionSheet({
+      members,
+      selectedMembershipIds: value,
+      onConfirm: (membershipIds) => {
+        onChangeText?.(membershipIds);
+        closeSelectionSheet();
+      },
+      onCancel: closeSelectionSheet,
+    });
+  }
+
+  return (
+    <View style={styles.bottomSheetField}>
+      <Text
+        disableTranslation
+        style={[styles.caption, { color: colors.onSurfaceVariant }]}
+      >
+        {i18n.t(translateKey(selectedCountKey), { count: value.length })}
+      </Text>
+      <AppButton
+        title={translateKey(
+          value.length > 0
+            ? en.edir.contributions.reviewAndEditSelectedMembers
+            : en.edir.contributions.selectMembers,
+        )}
+        onPress={openSelectionSheet}
+        mode={buttonMode.OUTLINE}
+        textColor={colors.primary}
+        labelStyle={{ fontSize: scale(12) }}
+        style={{ marginBottom: 0 }}
+      />
+      {errorMessage ? (
+        <Text disableTranslation style={{ color: colors.error }}>
+          {errorMessage}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
 
 // FormWrapper field element: searchable multi-select of members, valued as
 // the selected membership ids.
@@ -87,7 +151,12 @@ export function MemberSelectField({
         >
           {allMatchingSelected
             ? i18n.t(translateKey(en.edir.contributions.clearMatching))
-            : `Select all ${matching.length.toLocaleString()} matching`}
+            : i18n.t(
+                translateKey(
+                  en.edir.contributions.selectAllMatchingMembers,
+                ),
+                { count: matching.length.toLocaleString() },
+              )}
         </Button>
       </View>
 
@@ -161,6 +230,9 @@ export function MemberSelectField({
 }
 
 const styles = StyleSheet.create({
+  bottomSheetField: {
+    gap: 8,
+  },
   section: {
     gap: 8,
   },

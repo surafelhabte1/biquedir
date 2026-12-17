@@ -10,6 +10,7 @@ import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { useSignOut } from "@/src/hooks/use-sign-out";
 import Toast from "@/src/utils/toast";
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import {
@@ -33,6 +34,7 @@ import {
   type MembersScope,
 } from "../types";
 import { ContributionHistory } from "./contribution-history";
+import { MemberAvatar } from "@/src/components/common/member-avatar";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
 
@@ -48,13 +50,16 @@ export function MemberDetailsScreen({
   cycle,
   participationId,
   canReadPersons,
+  canEditAvatar,
 }: {
   scope: MembersScope;
   cycle: EqubCycle;
   participationId: string;
   canReadPersons: boolean;
+  canEditAvatar: boolean;
 }) {
   const { colors } = useTheme();
+  const queryClient = useQueryClient();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
@@ -289,6 +294,33 @@ export function MemberDetailsScreen({
         title={row.personName ?? "Member"}
         description={translateKey(en.equb.members.profileInThisOrganization)}
       >
+        <View style={styles.avatar}>
+          <MemberAvatar
+            name={row.personName ?? "Member"}
+            tenantId={scope.tenantId}
+            avatarUri={row.avatarUri}
+            size={68}
+            editable={canEditAvatar}
+            uploadUrl={`/api/equb/tenants/${encodeURIComponent(scope.tenantId)}/workspaces/${encodeURIComponent(scope.workspaceId)}/cycles/${encodeURIComponent(scope.cycleId)}/participants/${encodeURIComponent(participationId)}/avatar`}
+            onAvatarUpdated={async () => {
+              await member.refetch();
+              await Promise.all([
+                queryClient.invalidateQueries({
+                  queryKey: ["platform-profile", scope.tenantId],
+                }),
+                queryClient.invalidateQueries({
+                  queryKey: ["equb-participants", scope.tenantId],
+                }),
+                queryClient.invalidateQueries({
+                  queryKey: ["edir-members", scope.tenantId],
+                }),
+                queryClient.invalidateQueries({
+                  queryKey: ["edir-meetings", scope.tenantId],
+                }),
+              ]);
+            }}
+          />
+        </View>
         {profile.map((item) => (
           <SettingsRow
             key={item.label}
@@ -409,4 +441,5 @@ function TransferOwnershipContent({
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 12 },
+  avatar: { alignItems: "center", paddingVertical: 8 },
 });

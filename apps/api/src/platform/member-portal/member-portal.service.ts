@@ -1094,6 +1094,7 @@ export class MemberPortalService {
         const validAllocations = row.obligationIdentityRef.financepaymentallocationByObligationIdentityId.filter((allocation) => !excluded.has(allocation.paymentRef.status));
         const allocated = validAllocations.reduce((total, allocation) => total.plus(allocation.allocatedAmount), new Prisma.Decimal(0));
         const amount = new Prisma.Decimal(row.amount);
+        const outstanding = Prisma.Decimal.max(new Prisma.Decimal(0), amount.minus(allocated));
         const person = row.edirMembershipRef.userRef;
         return {
           obligationId: row.edirObligationId,
@@ -1113,7 +1114,8 @@ export class MemberPortalService {
           createdAt: row.createdAt.toISOString(),
           amount: amount.toFixed(4),
           paidAmount: allocated.toFixed(4),
-          outstandingAmount: Prisma.Decimal.max(new Prisma.Decimal(0), amount.minus(allocated)).toFixed(4),
+          outstandingAmount: outstanding.toFixed(4),
+          isOverdue: row.status !== "CANCELLED" && row.status !== "VOID" && row.dueDate < today && outstanding.greaterThan(0),
           currency: "ETB",
           status: row.status,
           payments: validAllocations.map((allocation) => ({

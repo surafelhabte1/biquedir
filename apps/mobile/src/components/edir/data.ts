@@ -12,6 +12,7 @@ export type MeetingMember = {
   memberNumber: string;
   name: string;
   phone: string | null;
+  avatarUri?: string | null;
 };
 
 export type MeetingAttendance = {
@@ -19,6 +20,7 @@ export type MeetingAttendance = {
   memberNumber: string;
   memberName: string;
   status: string;
+  avatarUri?: string | null;
 };
 
 export type EdirMeeting = {
@@ -78,7 +80,10 @@ function workspaceBase(tenantId: string, workspaceId: string) {
   return `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}`;
 }
 
-export async function loadEdirData(tenantId: string): Promise<EdirData> {
+export async function loadEdirData(
+  tenantId: string,
+  selectedWorkspaceId?: string,
+): Promise<EdirData> {
   const base = `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces`;
   const availableActions = await apiRequest<AvailableActions>(
     `${base}/available-actions`,
@@ -101,7 +106,14 @@ export async function loadEdirData(tenantId: string): Promise<EdirData> {
     serverNow: string;
   }>(base);
   const serverNowReceivedAt = Date.now();
-  const workspace = collection.workspaces[0] ?? null;
+  const workspace = selectedWorkspaceId
+    ? collection.workspaces.find(
+        (candidate) => candidate.workspaceId === selectedWorkspaceId,
+      ) ?? null
+    : collection.workspaces[0] ?? null;
+  if (selectedWorkspaceId && !workspace) {
+    throw new Error("The selected Edir workspace is unavailable.");
+  }
   if (!workspace) {
     return {
       workspace: null,
@@ -116,11 +128,19 @@ export async function loadEdirData(tenantId: string): Promise<EdirData> {
   const actions = await apiRequest<AvailableActions>(
     `${base}/available-actions?workspaceId=${encodeURIComponent(workspace.workspaceId)}`,
   );
+  const members = actions.readMembers
+    ? await loadMembershipDirectoryPage(
+        tenantId,
+        workspace.workspaceId,
+        1,
+        1,
+      )
+    : null;
 
   return {
     workspace,
     actions,
-    members: null,
+    members,
     serverDate: collection.serverDate,
     serverNow: collection.serverNow,
     serverNowReceivedAt,

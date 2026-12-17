@@ -3,7 +3,12 @@ import { addisCalendarDate, addisInstantDayStart } from "../../bootstrap/time.js
 import { EdirValidation } from "@biquedir/validation";
 import { Prisma, withTenantTransaction } from "@biquedir/database";
 import type { EdirContracts } from "@biquedir/contracts";
-import { edirOperation, ownedWorkspace, audit } from "./edir-operation.js";
+import {
+  edirOperation,
+  ownedWorkspace,
+  audit,
+  isEdirChairperson,
+} from "./edir-operation.js";
 import {
   effectiveRules,
   registrationRules,
@@ -661,6 +666,7 @@ export class EdirWorkspaceService {
           readContributions: false,
           configureContributionSchedule: false,
           recordContributions: false,
+          manageOneOffObligations: false,
           readFamily: false,
           manageFamily: false,
           readWorkspaces: false,
@@ -668,6 +674,7 @@ export class EdirWorkspaceService {
           configure: false,
           readMembers: false,
           register: false,
+          importHouseholds: false,
           updateMembers: false,
           findPerson: false,
           createPerson: false,
@@ -676,6 +683,9 @@ export class EdirWorkspaceService {
           readGovernance: false,
           manageGovernance: false,
         };
+        actions.manageOneOffObligations =
+          !!workspaceId &&
+          (await isEdirChairperson(tx, context, workspaceId, now));
         const checks = [
           ["readWorkspaces", "EDIR_WORKSPACE_READ", false],
           ["establish", "EDIR_WORKSPACE_CREATE", false],
@@ -721,6 +731,13 @@ export class EdirWorkspaceService {
               throw error;
           }
         }
+        const chairperson = Boolean(
+          workspaceId &&
+            (await isEdirChairperson(tx, context, workspaceId, now)),
+        );
+        actions.importHouseholds = chairperson && actions.register;
+        actions.updateMembers = chairperson && actions.updateMembers;
+        actions.manageFamily = chairperson && actions.manageFamily;
         if (actions.establish)
           actions.establish = await hasWorkspaceCapacity(tx, tenantId, now);
         return actions;

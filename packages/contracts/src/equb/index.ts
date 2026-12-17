@@ -122,6 +122,7 @@ export interface EqubShareHolder {
 export interface EqubParticipation {
   cycleParticipationId: string;
   userId: string;
+  avatarUri?: string | null;
   participationNo: number;
   contributionFraction?: number;
   currentStatus: string;

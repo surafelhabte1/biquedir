@@ -26,12 +26,14 @@ export function ContributionsHomeScreen({
   }, [requestedTab]);
   return (
     <View style={{ flex: 1 }}>
-      <ContributionTabs value={tab} onChange={setTab} />
-      {tab === "contributions" ? (
-        <ContributionPeriodsScreen scope={scope} actions={actions} />
-      ) : (
-        <PenaltyFeesScreen scope={scope} actions={actions} />
-      )}
+      <ContributionTabs
+        value={tab}
+        onChange={setTab}
+        contributions={
+          <ContributionPeriodsScreen scope={scope} actions={actions} />
+        }
+        penaltyFees={<PenaltyFeesScreen scope={scope} actions={actions} />}
+      />
     </View>
   );
 }

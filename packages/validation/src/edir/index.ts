@@ -83,6 +83,10 @@ export const OneOffObligationMembersAdd = z.strictObject({
   batchId: z.uuid(),
   membershipIds: z.array(z.uuid()).min(1).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
 });
+export const OneOffObligationUpdate = z.strictObject({
+  reason: z.string().trim().min(3).max(1000).refine(v => !/[\u0000-\u001f\u007f]/.test(v)),
+  dueDate: z.iso.date(),
+});
 /** Cash is handed over in person; the two transfers cover every remote channel. */
 export const ContributionPaymentMethods = PaymentMethodValues;
 export const ContributionPaymentCreate = z.strictObject({
@@ -334,7 +338,13 @@ export const FamilyCreate = z.union([
 export const FamilyUpdate = z.strictObject({
   ...FamilyRelationshipFields,
   relatedPersonName: text(300),
-});
+  ...FamilyMemberPhoneFields,
+}).refine(
+  (value) =>
+    (value.phone === undefined && value.noPhone === undefined) ||
+    hasPhoneChoice(value),
+  { message: PHONE_CHOICE, path: ["phone"] },
+);
 export const FamilyEnd = z.strictObject({ effectiveTo: z.iso.date() });
 export const FamilyStatus = z.strictObject({ status: z.enum(["ALIVE", "DECEASED"]) });
 export const FamilyHeadSuccession = z.strictObject({

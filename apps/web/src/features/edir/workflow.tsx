@@ -319,7 +319,7 @@ export function EdirWorkflow({
             onClearFilters={() => setMemberStatusFilter("ALL")}
             idPrefix="edir-member-directory"
           />
-          {canAdd && <div className="edir-member-directory-actions"><Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>{t("Import XLSX")}</Button><Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>{t("Add member")}</Button></div>}
+          {canAdd && <div className="edir-member-directory-actions">{actions.importHouseholds && <Button variant="secondary" onClick={() => setModal("member-import")} disabled={refreshing || busy || memberLimitReached} title={memberLimitMessage}>{t("Import XLSX")}</Button>}<Button onClick={() => setModal("member")} disabled={refreshing || busy || memberLimitReached} title={addMemberDisabledMessage}>{t("Add member")}</Button></div>}
         </div>}
         {filteredRows.length ? <MembersTable
           members={preview ? filteredRows : filteredRows.slice((memberTablePage - 1) * memberPageSize, memberTablePage * memberPageSize)}

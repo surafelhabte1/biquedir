@@ -57,6 +57,7 @@ export interface Membership {
     givenName: string;
     fatherName: string | null;
     grandfatherName: string | null;
+    avatarUri?: string | null;
     phone?: string | null;
     alternatePhone?: string | null;
     email?: string | null;
@@ -180,6 +181,7 @@ export interface AvailableActions {
   readContributions: boolean;
   configureContributionSchedule: boolean;
   recordContributions: boolean;
+  manageOneOffObligations: boolean;
   readMeetings: boolean;
   manageMeetings: boolean;
   readGovernance: boolean;
@@ -191,6 +193,7 @@ export interface AvailableActions {
   configure: boolean;
   readMembers: boolean;
   register: boolean;
+  importHouseholds: boolean;
   updateMembers: boolean;
   findPerson: boolean;
   createPerson: boolean;

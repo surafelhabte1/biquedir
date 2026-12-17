@@ -42,6 +42,20 @@ export async function createWorkspaceFixtures() {
     if(tenantId) await scope(tenantId,work); else await work();
     return {role,assignment};
   }
+  async function chairperson(userId: string, tenantId: string, accessId: string) {
+    const assignment=randomUUID();
+    let role = "";
+    await scope(tenantId,async()=>{
+      const existing = await admin.query("SELECT role_id FROM platform.role WHERE tenant_id=$1 AND role_code='CHAIRPERSON' AND status='ACTIVE' LIMIT 1",[tenantId]);
+      role = existing.rows[0]?.role_id ?? randomUUID();
+      if (!existing.rows[0]) {
+        roles.push(role);
+        await admin.query("INSERT INTO platform.role(role_id,owner_scope,tenant_id,role_code,name,domain_scope) VALUES($1,'TENANT',$2,'CHAIRPERSON','P02-B1 test chairperson','EDIR')",[role,tenantId]);
+      }
+      await admin.query("INSERT INTO platform.role_assignment(role_assignment_id,user_id,role_id,tenant_id,tenant_access_id,domain_scope,effective_from) VALUES($1,$2,$3,$4,$5,'EDIR',now()-interval '1 hour')",[assignment,userId,role,tenantId,accessId]);
+    });
+    return {role,assignment};
+  }
   async function cleanup(authIds: string[]) {
     // Administrative fixture cleanup, never performed by application runtime.
     await admin.query("BEGIN");
@@ -68,5 +82,5 @@ export async function createWorkspaceFixtures() {
     } catch(error) { await admin.query("ROLLBACK"); throw error; }
     finally { await admin.end(); }
   }
-  return {admin,user,tenant,scope,access,entitlement,grant,cleanup};
+  return {admin,user,tenant,scope,access,entitlement,grant,chairperson,cleanup};
 }

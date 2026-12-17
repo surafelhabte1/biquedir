@@ -31,7 +31,9 @@ function errorText(error: unknown) {
 
 export function MeetingDetailScreen() {
   const { colors } = useTheme();
-  const tenantId = useTenantStore((state) => state.tenant?.id);
+  const tenant = useTenantStore((state) => state.tenant);
+  const tenantId = tenant?.id;
+  const selectedWorkspaceId = tenant?.workspaceId;
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -41,8 +43,8 @@ export function MeetingDetailScreen() {
   const openModal = useModalStore((state) => state.openModal);
   const { meetingId } = useLocalSearchParams<{ meetingId: string }>();
   const workspaceQuery = useQuery({
-    queryKey: ["edir-workspace", tenantId],
-    queryFn: () => loadEdirData(tenantId!),
+    queryKey: ["edir-workspace", tenantId, selectedWorkspaceId],
+    queryFn: () => loadEdirData(tenantId!, selectedWorkspaceId),
     enabled: Boolean(tenantId),
     retry: false,
   });
@@ -219,6 +221,7 @@ export function MeetingDetailScreen() {
       <MeetingDetail
         meeting={meeting}
         data={meetingData}
+        tenantId={tenantId!}
         canManage={canManageMeetings}
         saving={saving}
         onSaveAttendance={(attendance) => void saveAttendance(attendance)}

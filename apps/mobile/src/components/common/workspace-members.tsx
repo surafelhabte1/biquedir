@@ -16,7 +16,13 @@ import {
 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from "react-native";
 import { Checkbox, useTheme } from "react-native-paper";
 import { WorkspaceMemberCard } from "./workspace-components";
 import { scale } from "react-native-size-matters";
@@ -27,6 +33,8 @@ import i18n from "@/i18n";
 export type SearchableListItem = {
   id: string;
   name?: string;
+  tenantId?: string;
+  avatarUri?: string | null;
   details?: string;
   status?: string;
   searchText?: string;
@@ -188,7 +196,9 @@ function ListOptionsSheet({
     (_, index) => {
       const optionPage = index + 1;
       return {
-        title: `${i18n.t(translateKey(en.common.page))} ${optionPage}`,
+        title: `${i18n.t(
+          translateKey(en.common.page, "common.page"),
+        )} ${optionPage}`,
         value: optionPage,
         onPress: () => setPage(optionPage),
       };
@@ -202,7 +212,9 @@ function ListOptionsSheet({
     }),
   );
   const pageSizeOptions: MenuItemtype[] = pageSizes.map((size) => ({
-    title: `${size} ${i18n.t(translateKey(en.common.perPage))}`,
+    title: `${size} ${i18n.t(
+      translateKey(en.common.perPage, "common.perPage"),
+    )}`,
     value: size,
     onPress: () => {
       setPageSize(size);
@@ -336,9 +348,16 @@ function ListOptionsSheet({
               headerTitle={translatedFilterLabel}
               data={filterOptionItems}
               menuSearch={{
-                placeholder: `${translateText(en.common.search, i18n.t)} ${translatedFilterLabel.toLocaleLowerCase()}`,
+                placeholder: `${i18n.t(
+                  translateKey(en.common.search, "common.search"),
+                )} ${translatedFilterLabel.toLocaleLowerCase()}`,
                 filterKey: "title",
-                emptyText: translateText(en.common.noResultsFound, i18n.t),
+                emptyText: i18n.t(
+                  translateKey(
+                    en.common.noResultsFound,
+                    "common.noResultsFound",
+                  ),
+                ),
               }}
               containerStyle={{ marginBottom: 0 }}
               style={{ width: "100%" }}
@@ -349,7 +368,9 @@ function ListOptionsSheet({
 
       {/* Pagination */}
       <SectionHeader
-        title={translateKey(en.common.pagination)}
+        title={i18n.t(
+          translateKey(en.common.pagination, "common.pagination"),
+        )}
         onReset={() => {
           setPageSize(defaultPageSize);
           setPage(1);
@@ -357,13 +378,20 @@ function ListOptionsSheet({
       />
       <View className="flex-row gap-3 mb-5">
         <View className="flex-1">
-          <FieldLabel>{translateKey(en.common.page)}</FieldLabel>
+          <FieldLabel>
+            {i18n.t(translateKey(en.common.page, "common.page"))}
+          </FieldLabel>
           <Select
-            value={i18n.t(translateKey(en.common.pageOf), {
-              page,
-              total: pageCount,
-            })}
-            headerTitle={translateKey(en.common.selectPage)}
+            value={i18n.t(
+              translateKey(en.common.pageOf, "common.pageOf"),
+              {
+                page,
+                total: pageCount,
+              },
+            )}
+            headerTitle={i18n.t(
+              translateKey(en.common.selectPage, "common.selectPage"),
+            )}
             data={pageOptions}
             disabled={!canPaginate}
             containerStyle={{ flex: 1, marginBottom: 0 }}
@@ -373,7 +401,9 @@ function ListOptionsSheet({
         <View className="flex-1">
           <FieldLabel>{pageSizeLabel}</FieldLabel>
           <Select
-            value={`${pageSize} per page`}
+            value={`${pageSize} ${i18n.t(
+              translateKey(en.common.perPage, "common.perPage"),
+            )}`}
             headerTitle={pageSizeLabel}
             data={pageSizeOptions}
             containerStyle={{ flex: 1, marginBottom: 0 }}
@@ -388,7 +418,7 @@ function ListOptionsSheet({
         style={{ borderTopColor: colors.outlineVariant }}
       >
         <Button
-          title={translateKey(en.common.resetAll)}
+          title={i18n.t(translateKey(en.common.resetAll, "common.resetAll"))}
           textColor={colors.primary}
           mode={buttonMode.OUTLINE}
           className="flex-1 h-[52px] mb-0 rounded-xl"
@@ -412,7 +442,9 @@ function ListOptionsSheet({
           }}
         />
         <Button
-          title={`${i18n.t(translateKey(en.common.applyFilters))}${activeCount ? `(${activeCount})` : ""}`}
+          title={`${i18n.t(
+            translateKey(en.common.applyFilters, "common.applyFilters"),
+          )}${activeCount ? `(${activeCount})` : ""}`}
           className="flex-1 h-[52px] mb-0 rounded-xl"
           onPress={() => {
             onApply(
@@ -495,6 +527,8 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
     hasSearchCriteria?: boolean;
     clientSidePagination?: boolean;
     loading?: boolean;
+    refreshing?: boolean;
+    onRefresh?: () => void;
     error?: string;
     onRetry?: () => void;
     onSearch?: (search: string, filterValue: string) => void;
@@ -536,6 +570,7 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
       filterValues: Record<string, string>,
     ) => void;
     renderItem?: (item: TItem) => ReactNode;
+    headerActions?: ReactNode;
   };
 
 export function SearchableFilterListScreen<TItem extends SearchableListItem>({
@@ -552,6 +587,8 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   hasSearchCriteria = true,
   clientSidePagination = false,
   loading = false,
+  refreshing = false,
+  onRefresh,
   error,
   onRetry,
   onSearch,
@@ -587,6 +624,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   matchesSingleSelectFilterGroups,
   onSingleSelectFilterGroupsChange,
   renderItem,
+  headerActions,
 }: SearchableFilterListScreenProps<TItem>) {
   const { colors } = useTheme();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
@@ -865,47 +903,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 <X size={18} color={colors.onSurfaceVariant} />
               </TouchableOpacity>
             )
-          : collapsible && showFilterButton
-            ? () => (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={`${translateText(en.common.open, i18n.t)} ${translateText(itemLabel === "members" ? en.common.members : itemLabel, i18n.t)} ${translateText(en.common.filtersAndPagination, i18n.t)}`}
-                  onPress={showFilterSheet}
-                  className="relative w-11 h-11 items-center justify-center rounded-xl border"
-                  style={{
-                    borderColor:
-                      activeFilterCount > 0 ? colors.primary : colors.outline,
-                    backgroundColor:
-                      activeFilterCount > 0
-                        ? colors.primaryContainer
-                        : colors.surface,
-                  }}
-                >
-                  <SlidersHorizontal
-                    size={19}
-                    color={
-                      activeFilterCount > 0
-                        ? colors.primary
-                        : colors.onSurfaceVariant
-                    }
-                  />
-                  {activeFilterCount > 0 ? (
-                    <View
-                      className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full px-1 items-center justify-center"
-                      style={{ backgroundColor: colors.primary }}
-                    >
-                      <Text
-                        disableTranslation
-                        className="text-[9px]"
-                        style={[font.semibold, { color: colors.onPrimary }]}
-                      >
-                        {activeFilterCount}
-                      </Text>
-                    </View>
-                  ) : null}
-                </TouchableOpacity>
-              )
-            : () => <Search size={19} color={colors.onSurfaceVariant} />
+          : () => <Search size={19} color={colors.onSurfaceVariant} />
       }
       style={{ marginTop: 0, marginBottom: 0 }}
       outlineStyle={{
@@ -963,27 +961,34 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
         overflow: "hidden",
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: optionsExpanded }}
-        onPress={() => setOptionsExpanded((expanded) => !expanded)}
-        style={{
-          minHeight: 54,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-        }}
-      >
-        <SlidersHorizontal size={18} color={colors.primary} />
-        {titleSummary}
-        {optionsExpanded ? (
-          <ChevronUp size={18} color={colors.onSurfaceVariant} />
-        ) : (
-          <ChevronDown size={18} color={colors.onSurfaceVariant} />
-        )}
-      </Pressable>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: optionsExpanded }}
+          onPress={() => setOptionsExpanded((expanded) => !expanded)}
+          style={{
+            minHeight: 54,
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingLeft: 12,
+            paddingRight: 8,
+            paddingVertical: 8,
+          }}
+        >
+          <SlidersHorizontal size={18} color={colors.primary} />
+          {titleSummary}
+          {optionsExpanded ? (
+            <ChevronUp size={18} color={colors.onSurfaceVariant} />
+          ) : (
+            <ChevronDown size={18} color={colors.onSurfaceVariant} />
+          )}
+        </Pressable>
+        {headerActions ? (
+          <View style={{ paddingRight: 12 }}>{headerActions}</View>
+        ) : null}
+      </View>
       {optionsExpanded ? (
         <View
           style={{
@@ -993,7 +998,10 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             gap: 8,
           }}
         >
-          {searchField}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1 }}>{searchField}</View>
+            {filterButton}
+          </View>
         </View>
       ) : null}
     </View>
@@ -1002,6 +1010,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
       {searchField}
       <View className="flex-row items-center justify-between gap-3">
         <View className="flex-1 mx-2">{titleSummary}</View>
+        {headerActions}
         {filterButton}
       </View>
     </View>
@@ -1032,12 +1041,16 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
         ) : error ? (
           <View className="flex-1 items-center justify-center p-6 gap-3">
             <EmptyListState
-              title={`${title} ${translateKey(en.common.unavailable)}`}
+              title={`${title} ${i18n.t(
+                translateKey(en.common.unavailable, "common.unavailable"),
+              )}`}
               description={error}
             />
             {onRetry ? (
               <Button
-                title={translateKey(en.common.tryAgain)}
+                title={i18n.t(
+                  translateKey(en.common.tryAgain, "common.tryAgain"),
+                )}
                 onPress={onRetry}
                 mode={buttonMode.OUTLINE}
                 tranparent
@@ -1055,6 +1068,8 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
               ) : (
                 <WorkspaceMemberCard
                   name={item.name ?? ""}
+                  tenantId={item.tenantId}
+                  avatarUri={item.avatarUri}
                   details={item.details ?? ""}
                   status={item.status ?? ""}
                   onPress={item.onPress}
@@ -1068,6 +1083,16 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 : `${emptyTitle}. ${emptyMessage}`
             }
             alternateRowStyle={false}
+            refreshControl={
+              onRefresh ? (
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={colors.primary}
+                  colors={[colors.primary]}
+                />
+              ) : undefined
+            }
             contentContainerStyle={{
               paddingHorizontal: 16,
               paddingBottom: 24,

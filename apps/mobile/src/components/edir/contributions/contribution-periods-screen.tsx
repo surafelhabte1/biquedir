@@ -1,10 +1,15 @@
 import { SearchableFilterListScreen } from "@/src/components/common/workspace-members";
+import { Index as Loading } from "@/src/components/common/loading";
+import {
+  Index as ContextMenu,
+  type MenuItemtype,
+} from "@/src/components/common/menu";
 import { WorkspaceMessage } from "@/src/components/common/workspace-components";
 import Toast from "@/src/utils/toast";
-import { CalendarPlus } from "lucide-react-native";
+import { CalendarPlus, HandCoins, MoreVertical } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import type { AvailableActions } from "../../../../../../packages/contracts/src/edir";
 import {
   generateNextContribution,
@@ -12,7 +17,10 @@ import {
   useInvalidateContributions,
   type ContributionScope,
 } from "./contribution-data";
-import { openContributionPeriod } from "./contribution-routes";
+import {
+  openAdvanceContributionPayment,
+  openContributionPeriod,
+} from "./contribution-routes";
 import { PeriodCard } from "./period-card";
 import {
   formatDate,
@@ -50,7 +58,16 @@ export function ContributionPeriodsScreen({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [generating, setGenerating] = useState(false);
-  const { periods, pending } = contributions.index;
+  const {
+    periods,
+    pending,
+    nextContributionDate,
+    nextContributionBlockedBySubscription,
+  } = contributions.index;
+  const canCollectAdvance =
+    actions?.recordContributions === true &&
+    nextContributionBlockedBySubscription &&
+    Boolean(nextContributionDate);
 
   const items = useMemo<PeriodItem[]>(
     () =>
@@ -97,6 +114,35 @@ export function ContributionPeriodsScreen({
     }
   }
 
+  const actionItems: MenuItemtype[] = [
+    ...(canGenerate
+      ? [
+          {
+            title: translateKey(
+              en.edir.contributions.generateNextContributionEarly,
+            ),
+            value: "generate",
+            leadingIcon: (
+              <CalendarPlus size={18} color={colors.onSurfaceVariant} />
+            ),
+            onPress: () => void generate(),
+          },
+        ]
+      : []),
+    ...(canCollectAdvance
+      ? [
+          {
+            title: translateKey(en.edir.contributions.collectInAdvance),
+            value: "collect-in-advance",
+            leadingIcon: (
+              <HandCoins size={18} color={colors.onSurfaceVariant} />
+            ),
+            onPress: openAdvanceContributionPayment,
+          },
+        ]
+      : []),
+  ];
+
   if (!canRead) {
     return (
       <WorkspaceMessage
@@ -108,26 +154,20 @@ export function ContributionPeriodsScreen({
     );
   }
 
+  if (contributions.isLoading) {
+    return (
+      <View style={styles.screen}>
+        <Loading
+          showLoadingSpin
+          loadingText={translateKey(en.edir.contributions.loadingContributions)}
+          spinnerSize="large"
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
-      {canGenerate ? (
-        <View style={styles.toolbar}>
-          <Button
-            mode="contained-tonal"
-            onPress={() => void generate()}
-            loading={generating}
-            disabled={generating}
-            icon={({ size, color }) => (
-              <CalendarPlus size={size} color={color} />
-            )}
-            textColor={colors.onSecondaryContainer}
-          >
-            {i18n.t(
-              translateKey(en.edir.contributions.generateNextContributionEarly),
-            )}
-          </Button>
-        </View>
-      ) : null}
       <SearchableFilterListScreen<PeriodItem>
         items={items}
         totalCount={items.length}
@@ -166,6 +206,21 @@ export function ContributionPeriodsScreen({
         clearSearchAccessibilityLabel={translateKey(
           en.edir.contributions.clearPeriodSearch,
         )}
+        collapsible
+        headerActions={
+          actionItems.length ? (
+            <ContextMenu
+              items={actionItems}
+              headerTitle={translateKey(
+                en.edir.contributions.contributionPeriods,
+              )}
+              disabled={generating}
+              icon={<MoreVertical size={20} color={colors.onSurfaceVariant} />}
+              style={{ width: 40, height: 40, alignItems: "center" }}
+              showCloseIcon={true}
+            />
+          ) : null
+        }
         matchesFilter={(item, value) => item.period.dueDate === value}
         emptyTitle={translateKey(en.edir.contributions.noContributionsRecorded)}
         emptyMessage={translateKey(
@@ -176,9 +231,13 @@ export function ContributionPeriodsScreen({
           en.edir.contributions.noContributionPeriodsMatchTheseFilters,
         )}
         loading={contributions.isLoading}
+        refreshing={contributions.isRefetching}
+        onRefresh={() => void contributions.refetch()}
         error={
           contributions.error
-            ? "We couldn't load the contribution register."
+            ? translateKey(
+                en.edir.contributions.weCouldntLoadTheContributionRegister,
+              )
             : undefined
         }
         onRetry={() => void contributions.refetch()}
@@ -199,9 +258,5 @@ export function ContributionPeriodsScreen({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-  },
-  toolbar: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
   },
 });
