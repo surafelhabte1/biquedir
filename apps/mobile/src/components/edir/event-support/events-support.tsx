@@ -5,32 +5,29 @@ import { Text } from "@/src/components/ui/text";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import { apiRequest } from "@/src/services/api";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { router } from "expo-router";
 import { CalendarDays, ChevronRight, Wallet } from "lucide-react-native";
 import { WorkspaceMessage } from "../../equb/workspace-shared";
-import { EventDetails, EventDetailsHeader } from "./events-support-details";
 import {
   formatLabel,
   workspaceBase,
-  type BenefitPageData,
   type EventGroup,
   type SupportCaseRow,
 } from "./events-support-model";
 import type { EdirData } from "../types";
 import { ReportEventForm } from "./report-event-form";
+import { EvidencePreview } from "../contributions/evidence-preview";
 import {
-  SupportPaymentForm,
-  SupportPaymentHeader,
-} from "./support-payment-form";
-import {
-  AssignObligationForm,
-  AssignObligationHeader,
-} from "./assign-obligation-form";
+  benefitsQueryKey,
+  useWorkspaceEdirBenefits,
+} from "./events-support-data";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { getErrorMessage } from "@/src/utils/error-message";
 
 function EventSupportListItem({
   item,
@@ -42,12 +39,15 @@ function EventSupportListItem({
   const { colors } = useTheme();
   const isEvent = item.kind === "EVENT_GROUP";
   const subtitle = isEvent
-    ? `Member #${item.memberNumber} · Latest ${new Date(item.events[0]!.reportedAt).toLocaleDateString()}`
+    ? `Member #${item.memberNumber}`
     : `Member #${item.memberNumber} · ${
         item.subjectName === item.name
           ? "Member affected"
           : `For ${item.subjectName}`
       }`;
+  const latestReportDate = isEvent
+    ? new Date(item.events[0]!.reportedAt).toLocaleDateString()
+    : null;
   const supportingText = isEvent
     ? null
     : `${formatLabel(item.benefitType)} · Opened ${new Date(item.openedAt).toLocaleDateString()}`;
@@ -86,35 +86,18 @@ function EventSupportListItem({
             <Wallet size={20} color={colors.primary} />
           )}
         </View>
-        <View className="min-w-0 flex-1 gap-1">
-          <View className="flex-row items-center justify-between gap-2">
-            <Text
-              disableTranslation
-              numberOfLines={1}
-              className="flex-1 text-sm"
-              style={{
-                color: colors.onSurface,
-                fontFamily: "PlusJakartaSansSemiBold",
-              }}
-            >
-              {item.name}
-            </Text>
-            <View
-              className="rounded-full px-2.5 py-1"
-              style={{ backgroundColor: badgeBackground }}
-            >
-              <Text
-                disableTranslation
-                className="text-xs"
-                style={{
-                  color: badgeColor,
-                  fontFamily: "PlusJakartaSansSemiBold",
-                }}
-              >
-                {badgeLabel}
-              </Text>
-            </View>
-          </View>
+        <View className="min-w-0 flex-1 gap-3">
+          <Text
+            disableTranslation
+            numberOfLines={1}
+            className="text-sm"
+            style={{
+              color: colors.onSurface,
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          >
+            {item.name}
+          </Text>
           <Text
             disableTranslation
             numberOfLines={1}
@@ -123,6 +106,16 @@ function EventSupportListItem({
           >
             {subtitle}
           </Text>
+          {latestReportDate ? (
+            <Text
+              disableTranslation
+              className="text-xs"
+              style={{ color: colors.onSurfaceVariant }}
+            >
+              {translateKey(en.edir.eventsupport.latestReportDate)}:{" "}
+              {latestReportDate}
+            </Text>
+          ) : null}
           {supportingText ? (
             <Text
               disableTranslation
@@ -134,6 +127,21 @@ function EventSupportListItem({
             </Text>
           ) : null}
         </View>
+        <View
+          className="min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 py-1"
+          style={{ backgroundColor: badgeBackground }}
+        >
+          <Text
+            disableTranslation
+            className="text-xs"
+            style={{
+              color: badgeColor,
+              fontFamily: "PlusJakartaSansSemiBold",
+            }}
+          >
+            {badgeLabel}
+          </Text>
+        </View>
         <ChevronRight size={18} color={colors.onSurfaceVariant} />
       </View>
     </TouchableOpacity>
@@ -144,43 +152,38 @@ export function EdirEventsSupport({
   data,
   tenantId,
   registerRecordMemberEventAction,
+  showOpenCases = false,
+  focusEventId,
 }: {
   data: EdirData;
   tenantId: string;
   registerRecordMemberEventAction: (onPress?: () => void) => void;
+  showOpenCases?: boolean;
+  focusEventId?: string;
 }) {
   const { colors } = useTheme();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
-  const setBottomSheetProps = useBottomSheetStore(
-    (state) => state.setBottomSheetProps,
-  );
   const queryClient = useQueryClient();
   const workspace = data.workspace;
   const workspaceId = workspace?.workspaceId;
+  const benefitsKey = benefitsQueryKey(tenantId, workspaceId ?? "");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const query = useQuery({
-    queryKey: ["edir-benefits", tenantId, workspaceId],
-    queryFn: () => {
-      if (!workspaceId) {
-        throw new Error(
-          translateKey(
-            en.edir.eventsupport.cannotLoadEventsWithoutAnEdirWorkspace,
-          ),
-        );
-      }
-      return apiRequest<BenefitPageData>(
-        `${workspaceBase(tenantId, workspaceId)}/benefits`,
-      );
-    },
-    enabled: Boolean(workspaceId && data.actions?.readMembers),
-    retry: false,
-  });
+  const openedFocusRef = useRef<string | null>(null);
+  const openFocusedEventRef = useRef<(group: EventGroup) => void>(() => {});
+  const query = useWorkspaceEdirBenefits(
+    tenantId,
+    workspaceId ?? "",
+    Boolean(data.actions?.readMembers),
+  );
   const benefitData = query.data;
 
   const eventGroups = useMemo(() => {
     const groups = new Map<string, EventGroup>();
-    for (const event of benefitData?.events ?? []) {
+    const events = [...(benefitData?.events ?? [])].sort(
+      (a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt),
+    );
+    for (const event of events) {
       const key = event.membershipId ?? event.eventId;
       const existing = groups.get(key);
       if (existing) {
@@ -211,7 +214,12 @@ export function EdirEventsSupport({
   }, [benefitData?.events]);
 
   const openCases = useMemo(
-    () => (benefitData?.cases ?? []).filter((item) => item.status === "OPEN"),
+    () =>
+      (benefitData?.cases ?? [])
+        .filter((item) => item.status === "OPEN")
+        .sort(
+          (a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt),
+        ),
     [benefitData?.cases],
   );
   const caseRows: SupportCaseRow[] = openCases.map((item) => ({
@@ -222,25 +230,33 @@ export function EdirEventsSupport({
     status: formatLabel(item.status),
     searchText: `${item.memberName ?? ""} ${item.memberNumber} ${item.subjectName} ${item.benefitType}`,
   }));
-  const filterOptions = useMemo(
-    () => [
-      {
-        value: "EVENT_COUNT_ONE",
-        label: translateKey(en.edir.eventsupport.oneEvent),
-      },
-      {
-        value: "EVENT_COUNT_MULTIPLE",
-        label: translateKey(en.edir.eventsupport.multipleEvents),
-      },
+  const filterOptions = useMemo(() => {
+    const options = showOpenCases
+      ? []
+      : [
+          {
+            value: "EVENT_PENDING_REVIEW",
+            label: translateKey(en.edir.eventsupport.pendingReview),
+          },
+          {
+            value: "EVENT_COUNT_ONE",
+            label: translateKey(en.edir.eventsupport.oneEvent),
+          },
+          {
+            value: "EVENT_COUNT_MULTIPLE",
+            label: translateKey(en.edir.eventsupport.multipleEvents),
+          },
+        ];
+    return [
+      ...options,
       ...[...new Set(openCases.map((item) => item.benefitType))]
         .sort()
         .map((value) => ({
           value: `SUPPORT_${value}`,
           label: formatLabel(value),
         })),
-    ],
-    [openCases],
-  );
+    ];
+  }, [openCases, showOpenCases]);
 
   const openReportForm = useCallback(() => {
     if (!workspaceId || !benefitData?.memberships.length) return;
@@ -260,6 +276,9 @@ export function EdirEventsSupport({
       children: (
         <ReportEventForm
           memberships={benefitData.memberships}
+          tenantId={tenantId}
+          workspaceId={workspaceId}
+          serverDate={benefitData.serverDate}
           onSubmit={async (input) => {
             await apiRequest(
               `${workspaceBase(tenantId, workspaceId)}/death-events`,
@@ -269,12 +288,13 @@ export function EdirEventsSupport({
               },
             );
             await queryClient.invalidateQueries({
-              queryKey: ["edir-benefits", tenantId, workspaceId],
+              queryKey: benefitsKey,
             });
           }}
         />
       ),
       snapPoints: ["60%"],
+      scrollableContent: false,
       containerStyle: {
         body: {
           paddingHorizontal: 0,
@@ -306,6 +326,25 @@ export function EdirEventsSupport({
     openReportForm,
     registerRecordMemberEventAction,
   ]);
+
+  useEffect(() => {
+    if (
+      !focusEventId ||
+      !benefitData ||
+      openedFocusRef.current === focusEventId
+    )
+      return;
+    const event = benefitData.events.find(
+      (candidate) => candidate.eventId === focusEventId,
+    );
+    if (!event) return;
+    const group = eventGroups.find(
+      (candidate) => candidate.id === (event.membershipId ?? event.eventId),
+    );
+    if (!group) return;
+    openedFocusRef.current = focusEventId;
+    openFocusedEventRef.current(group);
+  }, [benefitData, eventGroups, focusEventId]);
 
   if (!workspace) {
     return (
@@ -359,101 +398,16 @@ export function EdirEventsSupport({
     );
   }
 
-  const renderEventDetails = (group: EventGroup) => (
-    <EventDetails
-      group={group}
-      cases={benefitData?.cases ?? []}
-      assistance={benefitData?.eventAssistance ?? []}
-      memberships={benefitData?.memberships ?? []}
-      amountSettings={benefitData?.amountSettings}
-      canManageSupport={data?.actions?.manageGovernance ?? false}
-      onRecordSupport={(event, _item, remainingAmount) => {
-        const returnToDetails = () =>
-          setBottomSheetProps({
-            title: <EventDetailsHeader group={group} />,
-            showCloseIcon: false,
-            children: renderEventDetails(group),
-          });
-        setBottomSheetProps({
-          title: (
-            <SupportPaymentHeader event={event} onBack={returnToDetails} />
-          ),
-          showCloseIcon: false,
-          children: (
-            <SupportPaymentForm
-              event={event}
-              remainingAmount={remainingAmount}
-              onBack={returnToDetails}
-              onSubmit={async (input) => {
-                await apiRequest(
-                  `${workspaceBase(tenantId, workspace.workspaceId)}/death-events/${encodeURIComponent(event.eventId)}/support`,
-                  {
-                    method: "POST",
-                    data: input,
-                  },
-                );
-                await queryClient.invalidateQueries({
-                  queryKey: ["edir-benefits", tenantId, workspaceId],
-                });
-              }}
-            />
-          ),
-        });
-      }}
-      onAssignObligation={(event) => {
-        const returnToDetails = () =>
-          setBottomSheetProps({
-            title: <EventDetailsHeader group={group} />,
-            showCloseIcon: false,
-            children: renderEventDetails(group),
-          });
-        setBottomSheetProps({
-          title: (
-            <AssignObligationHeader event={event} onBack={returnToDetails} />
-          ),
-          showCloseIcon: false,
-          children: (
-            <AssignObligationForm
-              event={event}
-              memberships={benefitData?.memberships ?? []}
-              assistance={benefitData?.eventAssistance ?? []}
-              onBack={returnToDetails}
-              onSubmit={async (input) => {
-                await apiRequest(
-                  `${workspaceBase(tenantId, workspace.workspaceId)}/death-events/${encodeURIComponent(event.eventId)}/assistance`,
-                  {
-                    method: "POST",
-                    data: input,
-                  },
-                );
-                await queryClient.invalidateQueries({
-                  queryKey: ["edir-benefits", tenantId, workspaceId],
-                });
-              }}
-            />
-          ),
-        });
-      }}
-    />
-  );
-
   const showEventDetails = (group: EventGroup) => {
-    openBottomSheet({
-      title: <EventDetailsHeader group={group} />,
-      children: renderEventDetails(group),
-      snapPoints: ["75%"],
-      containerStyle: {
-        body: {
-          paddingHorizontal: 10,
-        },
-        header: {
-          paddingRight: 10,
-          paddingLeft: 10,
-        },
+    router.push({
+      pathname: "/edir/events-support/member/[membershipId]",
+      params: {
+        membershipId: group.id,
+        memberName: group.name,
       },
-      showCloseIcon: false,
     });
   };
+  openFocusedEventRef.current = showEventDetails;
 
   const showCaseDetails = (item: SupportCaseRow) => {
     const event = benefitData?.events.find(
@@ -508,19 +462,30 @@ export function EdirEventsSupport({
             </Text>
           ) : null}
           {item.fulfillments.map((fulfillment, index) => (
-            <Text
-              key={`${item.caseId}-${index}`}
-              disableTranslation
-              className="text-xs"
-            >
-              {fulfillment.paymentMethod
-                ? formatLabel(fulfillment.paymentMethod)
-                : formatLabel(fulfillment.type)}
-              : {fulfillment.amount ?? "-"} {fulfillment.currency}
-              {fulfillment.date
-                ? ` · ${new Date(fulfillment.date).toLocaleDateString()}`
-                : ""}
-            </Text>
+            <View key={`${item.caseId}-${index}`} className="gap-1">
+              <Text disableTranslation className="text-xs">
+                {fulfillment.paymentMethod
+                  ? formatLabel(fulfillment.paymentMethod)
+                  : formatLabel(fulfillment.type)}
+                : {fulfillment.amount ?? "-"} {fulfillment.currency}
+                {fulfillment.date
+                  ? ` · ${new Date(fulfillment.date).toLocaleDateString()}`
+                  : ""}
+              </Text>
+              {fulfillment.reference ? (
+                <Text disableTranslation className="text-xs">
+                  {translateKey(en.edir.eventsupport.reference)}:{" "}
+                  {fulfillment.reference}
+                </Text>
+              ) : null}
+              {fulfillment.evidence ? (
+                <EvidencePreview
+                  tenantId={tenantId}
+                  fileId={fulfillment.evidence.fileId}
+                  filename={fulfillment.evidence.filename}
+                />
+              ) : null}
+            </View>
           ))}
         </View>
       ),
@@ -531,8 +496,13 @@ export function EdirEventsSupport({
   return (
     <View className="flex-1">
       <SearchableFilterListScreen<EventGroup | SupportCaseRow>
-        items={[...eventGroups, ...caseRows]}
-        totalCount={eventGroups.length + openCases.length}
+        collapsible
+        items={showOpenCases ? caseRows : [...eventGroups, ...caseRows]}
+        totalCount={
+          showOpenCases
+            ? openCases.length
+            : eventGroups.length + openCases.length
+        }
         page={page}
         pageSize={pageSize}
         onPageChange={setPage}
@@ -542,8 +512,16 @@ export function EdirEventsSupport({
         }}
         defaultPageSize={10}
         clientSidePagination
-        title={translateKey(en.edir.eventsupport.edirEventsAndSupport)}
-        itemLabel={translateKey(en.edir.eventsupport.eventsAndSupportCases)}
+        title={
+          showOpenCases
+            ? translateKey(en.edir.eventsupport.openBenefitCases)
+            : translateKey(en.edir.eventsupport.edirEventsAndSupport)
+        }
+        itemLabel={
+          showOpenCases
+            ? translateKey(en.edir.eventsupport.openBenefitCases)
+            : translateKey(en.edir.eventsupport.eventsAndSupportCases)
+        }
         pageSizeLabel={translateKey(en.edir.eventsupport.recordsPerPage)}
         searchPlaceholder={translateKey(
           en.edir.eventsupport.searchMembersOrPeopleAffected,
@@ -559,13 +537,18 @@ export function EdirEventsSupport({
         allFilterLabel={translateKey(
           en.edir.eventsupport.allEventsAndSupportTypes,
         )}
-        matchesFilter={(item, value) =>
-          item.kind === "EVENT_GROUP"
-            ? value === "EVENT_COUNT_MULTIPLE"
-              ? item.eventCount > 1
-              : value === "EVENT_COUNT_ONE" && item.eventCount === 1
-            : value === `SUPPORT_${item.benefitType}`
-        }
+        matchesFilter={(item, value) => {
+          if (item.kind === "SUPPORT_CASE") {
+            return value === `SUPPORT_${item.benefitType}`;
+          }
+          if (value === "EVENT_PENDING_REVIEW") {
+            return item.events.some(
+              (event) => event.status === "PENDING_REVIEW",
+            );
+          }
+          if (value === "EVENT_COUNT_MULTIPLE") return item.eventCount > 1;
+          return value === "EVENT_COUNT_ONE" && item.eventCount === 1;
+        }}
         searchTextForItem={(item) => item.searchText ?? ""}
         renderItem={(item) => (
           <EventSupportListItem
@@ -584,6 +567,21 @@ export function EdirEventsSupport({
         noResultsMessage={translateKey(
           en.edir.eventsupport.noEventsOrSupportCasesMatchTheseFilters,
         )}
+        loading={query.isFetching && !benefitData}
+        refreshing={query.isFetching}
+        onRefresh={() => void query.refetch()}
+        error={
+          query.isError && benefitData
+            ? getErrorMessage(
+                query.error,
+                translateKey(
+                  en.edir.eventsupport
+                    .weCouldNotLoadEdirEventsAndSupportCheckYourConnectionAndTryAgain,
+                ),
+              )
+            : undefined
+        }
+        onRetry={() => void query.refetch()}
       />
     </View>
   );

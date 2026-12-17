@@ -23,6 +23,7 @@ import {
   type EventMembership,
   type SupportCase,
 } from "./events-support-model";
+import { EvidencePreview } from "../contributions/evidence-preview";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 
@@ -201,6 +202,7 @@ function SupportCaseCard({
   memberships,
   amountSettings,
   canManageSupport,
+  tenantId,
   onRecordSupport,
 }: {
   item: SupportCase;
@@ -208,6 +210,7 @@ function SupportCaseCard({
   memberships: EventMembership[];
   amountSettings: BenefitPageData["amountSettings"];
   canManageSupport: boolean;
+  tenantId: string;
   onRecordSupport: (
     event: DeathEvent,
     item: SupportCase,
@@ -346,6 +349,23 @@ function SupportCaseCard({
                     ? new Date(fulfillment.date).toLocaleDateString()
                     : translateKey(en.edir.eventsupport.dateUnavailable)}
                 </Text>
+                {fulfillment.reference ? (
+                  <Text
+                    disableTranslation
+                    className="text-xs"
+                    style={{ color: colors.onSurfaceVariant }}
+                  >
+                    {translateKey(en.edir.eventsupport.reference)}:{" "}
+                    {fulfillment.reference}
+                  </Text>
+                ) : null}
+                {fulfillment.evidence ? (
+                  <EvidencePreview
+                    tenantId={tenantId}
+                    fileId={fulfillment.evidence.fileId}
+                    filename={fulfillment.evidence.filename}
+                  />
+                ) : null}
               </View>
               <Text
                 disableTranslation
@@ -363,6 +383,8 @@ function SupportCaseCard({
       ) : null}
 
       {canManageSupport &&
+      event.status !== "PENDING_REVIEW" &&
+      event.status !== "REJECTED" &&
       item.status !== "CANCELLED" &&
       item.approval?.decision !== "REJECTED" &&
       supportTotal > 0 &&
@@ -385,8 +407,12 @@ export function EventDetails({
   memberships,
   amountSettings,
   canManageSupport,
+  tenantId,
   onRecordSupport,
   onAssignObligation,
+  onReviewDeathReport,
+  onEditObligation,
+  onRemoveObligation,
 }: {
   group: EventGroup;
   cases: SupportCase[];
@@ -394,12 +420,16 @@ export function EventDetails({
   memberships: EventMembership[];
   amountSettings: BenefitPageData["amountSettings"];
   canManageSupport: boolean;
-  onRecordSupport: (
+  tenantId: string;
+  onRecordSupport?: (
     event: DeathEvent,
     item: SupportCase,
     amount: number,
   ) => void;
-  onAssignObligation: (event: DeathEvent) => void;
+  onAssignObligation?: (event: DeathEvent) => void;
+  onReviewDeathReport?: (event: DeathEvent, decision: "CONFIRM" | "REJECT") => void;
+  onEditObligation?: (item: EventAssistance) => void;
+  onRemoveObligation?: (item: EventAssistance) => void;
 }) {
   const { colors } = useTheme();
   const groupEvents = new Set(group.events.map((event) => event.eventId));
@@ -414,12 +444,12 @@ export function EventDetails({
         icon={<CalendarDays size={17} color={colors.primary} />}
       />
       {group.events.map((event) => {
-        const eventCases = linkedCases.filter(
-          (item) => item.eventId === event.eventId,
-        );
-        const eventAssistance = assistance.filter(
-          (item) => item.eventId === event.eventId,
-        );
+        const eventCases = linkedCases
+          .filter((item) => item.eventId === event.eventId)
+          .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt));
+        const eventAssistance = assistance
+          .filter((item) => item.eventId === event.eventId)
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
         return (
           <View
             key={event.eventId}
@@ -444,6 +474,65 @@ export function EventDetails({
                 </Text>
                 <StatusBadge label={formatLabel(event.status)} />
               </View>
+              {event.householdNameWhenRecorded || event.memberName ? (
+                <Text
+                  disableTranslation
+                  className="text-xs"
+                  style={{ color: colors.onSurfaceVariant }}
+                >
+                  {translateKey(en.edir.eventsupport.householdAtTimeOfReport)}:{" "}
+                  {event.householdNameWhenRecorded ?? event.memberName}
+                </Text>
+              ) : null}
+              {event.status === "PENDING_REVIEW" ? (
+                <View
+                  className="gap-2 rounded-xl p-3"
+                  style={{ backgroundColor: colors.tertiaryContainer }}
+                >
+                  <Text
+                    disableTranslation
+                    className="text-sm"
+                    style={{ color: colors.onTertiaryContainer }}
+                  >
+                    {canManageSupport
+                      ? translateKey(
+                          en.edir.eventsupport.memberReportAwaitingReview,
+                        )
+                      : translateKey(
+                          en.edir.eventsupport.yourReportIsAwaitingReview,
+                        )}
+                  </Text>
+                  {canManageSupport && onReviewDeathReport ? (
+                    <View className="flex-row gap-2">
+                      <Button
+                        title={translateKey(
+                          en.edir.eventsupport.confirmReport,
+                        )}
+                        onPress={() =>
+                          onReviewDeathReport(event, "CONFIRM")
+                        }
+                        className="mb-0 flex-1"
+                      />
+                      <Button
+                        title={translateKey(en.edir.eventsupport.rejectReport)}
+                        onPress={() => onReviewDeathReport(event, "REJECT")}
+                        className="mb-0 flex-1"
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              ) : event.status === "REJECTED" ? (
+                <Text
+                  disableTranslation
+                  className="rounded-xl p-3 text-sm"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    color: colors.onSurfaceVariant,
+                  }}
+                >
+                  {translateKey(en.edir.eventsupport.deathReportWasRejected)}
+                </Text>
+              ) : null}
               <View className="flex-row gap-2">
                 <InfoTile
                   icon={<CalendarDays size={14} color={colors.primary} />}
@@ -469,7 +558,10 @@ export function EventDetails({
                   {event.description || translateKey(en.edir.eventsupport.noDescriptionProvided)}
                 </Text>
               </View>
-              {canManageSupport ? (
+              {canManageSupport &&
+              event.status !== "PENDING_REVIEW" &&
+              event.status !== "REJECTED" &&
+              onAssignObligation ? (
                 <Button
                   title={translateKey(en.edir.eventsupport.assignObligation)}
                   onPress={() => onAssignObligation(event)}
@@ -531,6 +623,42 @@ export function EventDetails({
                           {item.note ? ` · ${item.note}` : ""}
                         </Text>
                       </View>
+                      {canManageSupport ? (
+                        <View className="gap-1">
+                          {onEditObligation ? (
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              accessibilityLabel={translateKey(en.common.edit)}
+                              onPress={() => onEditObligation(item)}
+                              className="rounded-full px-2 py-1"
+                              style={{ backgroundColor: colors.primaryContainer }}
+                            >
+                              <Text
+                                disableTranslation
+                                style={{ color: colors.onPrimaryContainer, fontSize: 11 }}
+                              >
+                                {translateKey(en.common.edit)}
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+                          {onRemoveObligation ? (
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              accessibilityLabel={translateKey(en.common.remove)}
+                              onPress={() => onRemoveObligation(item)}
+                              className="rounded-full px-2 py-1"
+                              style={{ backgroundColor: colors.errorContainer }}
+                            >
+                              <Text
+                                disableTranslation
+                                style={{ color: colors.onErrorContainer, fontSize: 11 }}
+                              >
+                                {translateKey(en.common.remove)}
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+                        </View>
+                      ) : null}
                     </View>
                   ))}
                 </View>
@@ -544,7 +672,8 @@ export function EventDetails({
                     memberships={memberships}
                     amountSettings={amountSettings}
                     canManageSupport={canManageSupport}
-                    onRecordSupport={onRecordSupport}
+                    tenantId={tenantId}
+                    onRecordSupport={onRecordSupport ?? (() => {})}
                   />
                 ))
               ) : (

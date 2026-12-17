@@ -4,12 +4,15 @@ export type EventPerson = {
   userId: string;
   name: string;
   relationship: string;
+  reported?: boolean;
 };
 
 export type EventMembership = {
   membershipId: string;
   memberNumber: string;
   memberName: string;
+  currentHeadName?: string | null;
+  workspaceName?: string;
   people: EventPerson[];
 };
 
@@ -17,8 +20,10 @@ export type DeathEvent = {
   eventId: string;
   membershipId: string | null;
   subjectUserId: string;
+  canRemove?: boolean;
   memberNumber: string;
   memberName?: string;
+  householdNameWhenRecorded?: string | null;
   subjectName: string;
   dateOfDeath: string | null;
   description?: string | null;
@@ -53,6 +58,11 @@ export type SupportCase = {
     status: string;
     reference: string | null;
     paymentMethod?: string;
+    evidence?: {
+      fileId: string;
+      filename: string;
+      mediaType: string;
+    } | null;
   }[];
 };
 
@@ -65,11 +75,16 @@ export type EventAssistance = {
   assignmentRole?: "COORDINATOR" | "MEMBER";
   activityType: string;
   scheduledDate: string | null;
+  createdAt: string;
   note: string | null;
   status: string;
 };
 
 export type BenefitPageData = {
+  serverDate?: string;
+  permissions?: {
+    canCancelReports?: boolean;
+  };
   memberships: EventMembership[];
   events: DeathEvent[];
   cases: SupportCase[];
@@ -78,6 +93,13 @@ export type BenefitPageData = {
     supportAmounts: Record<string, string>;
     customSupportAmounts?: { id: string; name: string; amount: string }[];
   };
+};
+
+export type BenefitMemberSearchPage = {
+  page: number;
+  pageSize: number;
+  total: number;
+  memberships: EventMembership[];
 };
 
 export type EventGroup = SearchableListItem & {
@@ -117,10 +139,22 @@ export function configuredSupportAmount(
         ?.amount ?? 0,
     );
   }
+
   return Number(
     amountSettings?.supportAmounts[relationship] ??
       amountSettings?.supportAmounts.HEAD_OF_HOUSEHOLD ??
       0,
+  );
+}
+
+export function reportHasFinancialSupport(
+  data: BenefitPageData,
+  eventId: string,
+) {
+  return data.cases.some(
+    (item) =>
+      item.eventId === eventId &&
+      (item.approval?.decision === "APPROVED" || item.fulfillments.length > 0),
   );
 }
 

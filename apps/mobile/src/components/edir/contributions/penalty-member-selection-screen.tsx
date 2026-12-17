@@ -4,7 +4,7 @@ import { Text } from "@/src/components/ui/text";
 import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import type { bottomSheetContainerStyleType } from "@/src/components/common/bottom-sheet";
 import type { ContributionMember } from "./types";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Checkbox, useTheme } from "react-native-paper";
 import { translateKey } from "@/i18n/translationUtil";
@@ -31,6 +31,18 @@ type MemberSelectionSheetOptions = {
   onCancel: () => void;
   onClose?: () => void;
   containerStyle?: bottomSheetContainerStyleType;
+};
+
+type MemberSelectionListOptions = {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  clientSidePagination?: boolean;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+  onPageChange: (page: number) => void;
+  onSearch?: (search: string) => void;
 };
 
 export function openMemberSelectionSheet({
@@ -69,19 +81,26 @@ export function PenaltyMemberSelectionScreen({
   onSelectionChange,
   onConfirm,
   onCancel,
+  singleSelect = false,
+  listOptions,
 }: {
   members: SelectableContributionMember[];
   selectedMembershipIds: string[];
   onSelectionChange?: (membershipIds: string[]) => void;
   onConfirm?: (membershipIds: string[]) => void;
   onCancel?: () => void;
+  singleSelect?: boolean;
+  listOptions?: MemberSelectionListOptions;
 }) {
   const { colors } = useTheme();
   const [page, setPage] = useState(1);
   const defaultPageSize = Math.max(10, members.length);
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [filterValue, setFilterValue] = useState("ALL");
-  const [selectionDraft, setSelectionDraft] = useState(selectedMembershipIds);
+  const [selectionDraft, setSelectionDraft] = useState(
+    singleSelect ? selectedMembershipIds.slice(0, 1) : selectedMembershipIds,
+  );
+  const selectedMembershipIdsRef = useRef(selectedMembershipIds);
   const selectionIds = onConfirm ? selectionDraft : selectedMembershipIds;
   const selectedIds = useMemo(() => new Set(selectionIds), [selectionIds]);
   const allMembersSelected =
@@ -109,15 +128,26 @@ export function PenaltyMemberSelectionScreen({
   );
   const filteredItems = useMemo(
     () =>
-      filterValue === "ALL"
+      singleSelect || filterValue === "ALL"
         ? items
         : items.filter((item) => item.status === filterValue),
-    [filterValue, items],
+    [filterValue, items, singleSelect],
   );
 
   useEffect(() => {
-    setSelectionDraft(selectedMembershipIds);
-  }, [selectedMembershipIds]);
+    const unchanged =
+      selectedMembershipIdsRef.current.length === selectedMembershipIds.length &&
+      selectedMembershipIdsRef.current.every(
+        (membershipId, index) =>
+          membershipId === selectedMembershipIds[index],
+      );
+    if (unchanged) return;
+
+    selectedMembershipIdsRef.current = [...selectedMembershipIds];
+    setSelectionDraft(
+      singleSelect ? selectedMembershipIds.slice(0, 1) : selectedMembershipIds,
+    );
+  }, [selectedMembershipIds, singleSelect]);
 
   useEffect(() => {
     setPageSize(defaultPageSize);
@@ -126,14 +156,22 @@ export function PenaltyMemberSelectionScreen({
 
   const updateSelection = (membershipIds: string[]) => {
     setPage(1);
+    const nextMembershipIds = singleSelect
+      ? membershipIds.slice(-1)
+      : membershipIds;
     if (onConfirm) {
-      setSelectionDraft(membershipIds);
+      setSelectionDraft(nextMembershipIds);
     } else {
-      onSelectionChange?.(membershipIds);
+      onSelectionChange?.(nextMembershipIds);
     }
   };
 
   const toggleMember = (membershipId: string) => {
+    if (singleSelect) {
+      updateSelection(selectedIds.has(membershipId) ? [] : [membershipId]);
+      return;
+    }
+
     updateSelection(
       selectedIds.has(membershipId)
         ? selectionIds.filter((id) => id !== membershipId)
@@ -158,7 +196,7 @@ export function PenaltyMemberSelectionScreen({
 
   return (
     <View style={styles.screen}>
-      {members.length > 0 ? (
+      {members.length > 0 && !singleSelect ? (
         <>
           <View style={styles.selectionActions}>
             {!allMembersSelected ? (
@@ -236,20 +274,30 @@ export function PenaltyMemberSelectionScreen({
       ) : null}
       <SearchableFilterListScreen<SelectionItem>
         items={filteredItems}
-        totalCount={filteredItems.length}
-        page={page}
-        pageSize={pageSize}
-        onPageChange={setPage}
+        totalCount={listOptions?.totalCount ?? filteredItems.length}
+        page={listOptions?.page ?? page}
+        pageSize={listOptions?.pageSize ?? pageSize}
+        onPageChange={listOptions?.onPageChange ?? setPage}
         onPageSizeChange={(size) => {
           setPageSize(size);
           setPage(1);
         }}
-        defaultPageSize={defaultPageSize}
-        clientSidePagination
-        collapsible
+        defaultPageSize={listOptions?.pageSize ?? defaultPageSize}
+        clientSidePagination={listOptions?.clientSidePagination ?? true}
+        loading={listOptions?.loading}
+        error={listOptions?.error}
+        onRetry={listOptions?.onRetry}
+        onSearch={listOptions?.onSearch}
+        collapsible={!singleSelect}
         showFilterButton={false}
-        title={translateKey(en.edir.contributions.selectMembers)}
-        itemLabel={translateKey(en.edir.members)}
+        title={translateKey(
+          singleSelect
+            ? en.edir.eventsupport.selectAnEdirMember
+            : en.edir.contributions.selectMembers,
+        )}
+        itemLabel={translateKey(
+          singleSelect ? en.edir.memberstsx.member : en.edir.members,
+        )}
         searchPlaceholder={translateKey(en.edir.searchByNameOrMemberNumber)}
         allFilterValue="ALL"
         allFilterLabel={i18n.t(translateKey(en.edir.contributions.allMembers))}
@@ -306,6 +354,7 @@ export function PenaltyMemberSelectionScreen({
             title={`${i18n.t("common.add")} (${selectionIds.length})`}
             onPress={() => onConfirm(selectionIds)}
             mode={buttonMode.CONTAINED}
+            disabled={singleSelect && selectionIds.length !== 1}
             style={{ marginBottom: 0 }}
           />
           {onCancel ? (

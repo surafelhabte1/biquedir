@@ -70,6 +70,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   headerTitle: string | ReactElement;
   headerShown?: boolean;
   submitButtonPosition?: "header" | "footer";
+  keyboardAvoidingEnabled?: boolean;
 };
 
 export type FormWrapperRef<T extends FieldValues> = {
@@ -103,6 +104,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     headerTitle,
     headerShown = true,
     submitButtonPosition = "header",
+    keyboardAvoidingEnabled = true,
   }: FormWrapperProps<T>,
   ref: React.ForwardedRef<FormWrapperRef<T>>,
 ) {
@@ -237,6 +239,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.surface }}
+      enabled={keyboardAvoidingEnabled}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >

@@ -15,6 +15,7 @@ type DateTimeFieldProps = {
   minDate?: string;
   serverNow?: string;
   serverNowReceivedAt?: number;
+  disabled?: boolean;
 };
 
 function localDate(value?: string) {
@@ -51,6 +52,7 @@ export function DateTimeField({
   minDate,
   serverNow,
   serverNowReceivedAt,
+  disabled = false,
 }: DateTimeFieldProps) {
   const [time, setTime] = useState(() => localTime(value));
   const [date, setDate] = useState(() => localDate(value));
@@ -109,6 +111,7 @@ export function DateTimeField({
         value={date}
         onChangeText={updateDate}
         minDate={minDate}
+        disabled={disabled}
       />
       <TextInput
         label={translateKey(en.edir.datetimefieldtsx.time24HourHhMm)}
@@ -125,6 +128,7 @@ export function DateTimeField({
             : undefined)
         }
         maxLength={5}
+        disabled={disabled}
       />
       {error && !errorMessage ? (
         <Text variant="bodyMedium">

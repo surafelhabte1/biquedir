@@ -88,6 +88,11 @@ export class EdirController {
   reportDeathEvent(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.benefits.report(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
+  @Delete(":workspaceId/death-events/:eventId")
+  @Header("Cache-Control", "no-store")
+  removeOrCancelDeathReport(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
+    return this.benefits.removeOrCancelReport(fromNodeHeaders(req.headers), tenant, workspace, eventId, body);
+  }
   @Post(":workspaceId/death-events/:eventId/support")
   @Header("Cache-Control", "no-store")
   deathEventSupport(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
@@ -97,6 +102,16 @@ export class EdirController {
   @Header("Cache-Control", "no-store")
   deathEventAssistance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("eventId") eventId: string, @Body() body: unknown) {
     return this.benefits.assignAssistance(fromNodeHeaders(req.headers), tenant, workspace, eventId, body);
+  }
+  @Patch(":workspaceId/death-events/assistance/:assignmentId")
+  @Header("Cache-Control", "no-store")
+  updateDeathEventAssistance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("assignmentId") assignmentId: string, @Body() body: unknown) {
+    return this.benefits.updateAssistance(fromNodeHeaders(req.headers), tenant, workspace, assignmentId, body);
+  }
+  @Delete(":workspaceId/death-events/assistance/:assignmentId")
+  @Header("Cache-Control", "no-store")
+  removeDeathEventAssistance(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("assignmentId") assignmentId: string) {
+    return this.benefits.removeAssistance(fromNodeHeaders(req.headers), tenant, workspace, assignmentId);
   }
   @Patch(":workspaceId/death-events/:eventId/review")
   @Header("Cache-Control", "no-store")
