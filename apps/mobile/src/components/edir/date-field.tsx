@@ -1,6 +1,7 @@
 import { CalendarDays } from "lucide-react-native";
 import { Text } from "@/src/components/ui/text";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button, IconButton, useTheme } from "react-native-paper";
 import { DatePickerModal } from "react-native-paper-dates";
@@ -18,6 +19,7 @@ function dateValue(date: Date) {
 export function DateField({
   label,
   value,
+  displayValue,
   onChangeText,
   error,
   errorMessage,
@@ -27,6 +29,7 @@ export function DateField({
 }: {
   label: string;
   value?: string;
+  displayValue?: string;
   onChangeText?: (value: string) => void;
   error?: boolean;
   errorMessage?: string;
@@ -35,6 +38,7 @@ export function DateField({
   disabled?: boolean;
 }) {
   const { colors } = useTheme();
+  const { i18n: activeI18n } = useTranslation();
   const [visible, setVisible] = useState(false);
 
   return (
@@ -65,19 +69,27 @@ export function DateField({
             color: value ? colors.onSurface : colors.onSurfaceVariant,
           }}
         >
-          {value || i18n.t(translateKey(en.edir.datefieldtsx.chooseDate, "edir.datefieldtsx.chooseDate"))}
+          {displayValue ||
+            value ||
+            i18n.t(
+              translateKey(
+                en.edir.datefieldtsx.chooseDate,
+                "edir.datefieldtsx.chooseDate",
+              ),
+            )}
         </Button>
         <IconButton
-          accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {
-            label: label.toLowerCase(),
-          })}
+          accessibilityLabel={i18n.t(
+            translateKey(en.common.chooseLabel),
+            { label: i18n.t(label).toLowerCase() },
+          )}
           icon={({ size }) => <CalendarDays size={size} color={colors.primary} />}
           onPress={() => setVisible(true)}
           disabled={disabled}
         />
       </View>
       <DatePickerModal
-        locale="en"
+        locale={activeI18n.resolvedLanguage?.startsWith("am") ? "am" : "en"}
         mode="single"
         visible={visible}
         date={value ? new Date(`${value}T12:00:00`) : undefined}

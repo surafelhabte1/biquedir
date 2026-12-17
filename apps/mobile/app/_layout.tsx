@@ -17,7 +17,12 @@ import { PushNotificationManager } from "@/src/components/common/push-notificati
 import { NotificationWatcher } from "@/src/hooks/use-notification-watcher";
 import { queryClient } from "@/src/store/query/query-client";
 require("@/global.css");
-import { en, registerTranslation } from "react-native-paper-dates";
+import {
+  registerTranslation,
+  type TranslationsType,
+} from "react-native-paper-dates";
+import enMessages from "@/i18n/locales/en.json";
+import amMessages from "@/i18n/locales/am.json";
 import Modal from "@/src/components/common/modal";
 import {
   darkTheme,
@@ -54,7 +59,45 @@ import {
 } from "lucide-react-native";
 import { scale } from "react-native-size-matters";
 
-registerTranslation("en", en);
+function paperDateTranslations(
+  messages:
+    | typeof enMessages.edir.financialregister.datePicker
+    | typeof amMessages.edir.financialregister.datePicker,
+): TranslationsType {
+  return {
+    selectSingle: messages.selectSingle,
+    selectMultiple: messages.selectMultiple,
+    selectRange: messages.selectRange,
+    save: messages.save,
+    notAccordingToDateFormat: (inputFormat) =>
+      messages.notAccordingToDateFormat.replace("{{value0}}", inputFormat),
+    mustBeHigherThan: (date) =>
+      messages.mustBeHigherThan.replace("{{value0}}", date),
+    mustBeLowerThan: (date) =>
+      messages.mustBeLowerThan.replace("{{value0}}", date),
+    mustBeBetween: (startDate, endDate) =>
+      messages.mustBeBetween
+        .replace("{{value0}}", startDate)
+        .replace("{{value1}}", endDate),
+    dateIsDisabled: messages.dateIsDisabled,
+    previous: messages.previous,
+    next: messages.next,
+    typeInDate: messages.typeInDate,
+    pickDateFromCalendar: messages.pickDateFromCalendar,
+    close: messages.close,
+    hour: messages.hour,
+    minute: messages.minute,
+  };
+}
+
+registerTranslation(
+  "en",
+  paperDateTranslations(enMessages.edir.financialregister.datePicker),
+);
+registerTranslation(
+  "am",
+  paperDateTranslations(amMessages.edir.financialregister.datePicker),
+);
 
 dayjs.extend(relativeTime);
 

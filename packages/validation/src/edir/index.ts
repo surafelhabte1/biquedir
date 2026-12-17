@@ -188,6 +188,9 @@ export const FinancialEntryCreate = z.strictObject({
   occurredAt: z.iso.datetime({ offset: true }),
   reference: z.string().trim().max(200).optional().default(""),
 }).superRefine((entry, context) => {
+  if (entry.paymentMethod !== "CASH" && !entry.evidenceFileId) {
+    context.addIssue({ code: "custom", path: ["evidenceFileId"], message: "Upload a valid evidence document for non-cash transactions." });
+  }
   const incomeCategories = ["DONATION", "GRANT", "OTHER_INCOME"];
   if ((entry.direction === "INCOME") !== incomeCategories.includes(entry.category)) {
     context.addIssue({ code: "custom", path: ["category"], message: "Choose a category that matches the transaction direction." });

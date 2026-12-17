@@ -71,6 +71,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   headerShown?: boolean;
   submitButtonPosition?: "header" | "footer";
   keyboardAvoidingEnabled?: boolean;
+  formatFieldError?: (message: string) => string;
 };
 
 export type FormWrapperRef<T extends FieldValues> = {
@@ -105,6 +106,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     headerShown = true,
     submitButtonPosition = "header",
     keyboardAvoidingEnabled = true,
+    formatFieldError,
   }: FormWrapperProps<T>,
   ref: React.ForwardedRef<FormWrapperRef<T>>,
 ) {
@@ -340,7 +342,12 @@ export const FormWrapper = forwardRef(function FormWrapper<
                         value={field.value}
                         onChangeText={field.onChange}
                         error={!!fieldState.error}
-                        errorMessage={fieldState.error?.message}
+                        errorMessage={
+                          fieldState.error?.message
+                            ? (formatFieldError?.(fieldState.error.message) ??
+                              fieldState.error.message)
+                            : undefined
+                        }
                       />
                     );
                   }}

@@ -1,4 +1,3 @@
-import i18n from "@/i18n";
 import { EvidenceUploadField } from "@/src/components/common/evidence-upload-field";
 import {
   FormWrapper,
@@ -20,9 +19,13 @@ import type { FinancialDirection } from "../../common/financial-register/types";
 import { useState } from "react";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { isAxiosError } from "axios";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import Toast from "@/src/utils/toast";
+import { getErrorMessage } from "@/src/utils/error-message";
 
 type EntryFormValues = {
   direction: FinancialDirection;
@@ -90,6 +93,7 @@ export function FinancialEntryForm({
   onSaved: () => Promise<void>;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const closeBottomSheet = useBottomSheetStore(
     (state) => state.closeBottomSheet,
@@ -122,7 +126,7 @@ export function FinancialEntryForm({
       : [
           {
             value: "BENEFIT_SUPPORT",
-            label: translateKey(en.audit.recordTypes.memberSupport),
+            label: translateKey(en.edir.financialregister.memberSupport),
           },
           {
             value: "MEETING",
@@ -148,7 +152,7 @@ export function FinancialEntryForm({
       name: "category",
       element: StaticSelect,
       props: {
-        label: translateKey(en.common.category),
+        label: translateKey(en.edir.financialregister.category),
         placeholder: translateKey(en.edir.financialregister.selectACategory),
         options: categories,
       },
@@ -157,7 +161,7 @@ export function FinancialEntryForm({
       name: "amount",
       element: TextInput,
       props: {
-        label: translateKey(en.edir.amountETB),
+        label: translateKey(en.edir.financialregister.amountEtb),
         mode: textInputMode.OUTLINE,
         keyboardType: "decimal-pad",
       },
@@ -166,14 +170,19 @@ export function FinancialEntryForm({
       name: "occurredAt",
       element: DateTimeField,
       props: {
-        label: direction === "INCOME" ? "Date received" : "Date incurred",
+        label: translateKey(
+          direction === "INCOME"
+            ? en.edir.financialregister.dateReceived
+            : en.edir.financialregister.dateIncurred,
+        ),
+        timeZone: "Africa/Addis_Ababa",
       },
     },
     {
       name: "description",
       element: TextArea,
       props: {
-        label: translateKey(en.common.description),
+        label: translateKey(en.edir.financialregister.description),
         mode: textInputMode.OUTLINE,
         numberOfLines: 3,
         maxLength: 500,
@@ -183,16 +192,16 @@ export function FinancialEntryForm({
       name: "paymentMethod",
       element: StaticSelect,
       props: {
-        label: translateKey(en.edir.contributions.paymentMethod),
+        label: translateKey(en.edir.financialregister.paymentMethod),
         placeholder: translateKey(en.edir.contributions.selectAPaymentMethod),
         options: PaymentMethodValues.map((value) => ({
           value,
           label:
             value === "MOBILE_TRANSFER"
-              ? "Mobile transfer"
+              ? translateKey(en.edir.contributions.mobileTransfer)
               : value === "BRANCH_TRANSFER"
-                ? "Branch transfer"
-                : "Cash",
+                ? translateKey(en.edir.contributions.branchTransfer)
+                : translateKey(en.edir.contributions.cash),
         })),
       },
     },
@@ -225,7 +234,12 @@ export function FinancialEntryForm({
       evidenceFileId: values.evidenceFileId || null,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Review the entry details.");
+      setError(
+        parsed.error.issues[0]?.message ??
+          t(
+            translateKey(en.edir.financialregister.reviewTheEntryDetails),
+          ),
+      );
       return;
     }
 
@@ -235,25 +249,77 @@ export function FinancialEntryForm({
         `/api/edir/tenants/${encodeURIComponent(tenantId)}/workspaces/${encodeURIComponent(workspaceId)}/financial-register`,
         { method: "POST", data: parsed.data },
       );
-      await onSaved();
-      closeBottomSheet();
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : `Could not record ${direction.toLocaleLowerCase()}.`,
-      );
-    } finally {
       setSaving(false);
+      if (isAxiosError(submitError) && submitError.response?.status === 403) {
+        setError(
+          t(
+            translateKey(
+              en.edir.financialregister.youDoNotHavePermissionToRecordEntries,
+            ),
+          ),
+        );
+        return;
+      }
+      const message = getErrorMessage(
+        submitError,
+        t(
+          translateKey(en.edir.financialregister.couldNotRecordEntry),
+        ),
+      );
+      setError(
+        message ===
+          "Upload a valid evidence document for non-cash transactions."
+          ? t(
+              translateKey(
+                en.edir.financialregister.nonCashEvidenceRequired,
+              ),
+            )
+          : message,
+      );
+      return;
+    }
+
+    setSaving(false);
+    closeBottomSheet();
+    Toast.show({
+      type: "success",
+      text1: t(
+        translateKey(
+          direction === "INCOME"
+            ? en.edir.financialregister.incomeRecorded
+            : en.edir.financialregister.expenseRecorded,
+        ),
+      ),
+    });
+    try {
+      await onSaved();
+    } catch (refreshError) {
+      Toast.show({
+        type: "error",
+        text1: t(
+          translateKey(en.edir.financialregister.entrySavedRegisterRefreshFailed),
+        ),
+        text2: getErrorMessage(
+          refreshError,
+          t(
+            translateKey(en.edir.financialregister.weCouldntLoadThisRegister),
+          ),
+        ),
+      });
     }
   }
 
   return (
     <View className="flex-1 px-1 pb-4">
       <FormWrapper<EntryFormValues>
-        headerTitle={i18n.t(translateKey(en.edir.recordValue), {
-          value0: direction === "INCOME" ? "income" : "expense",
-        })}
+        headerTitle={t(
+          translateKey(
+            direction === "INCOME"
+              ? en.edir.financialregister.recordIncome
+              : en.edir.financialregister.recordExpense,
+          ),
+        )}
         headerShown={false}
         defaultValues={{
           direction,
@@ -274,7 +340,11 @@ export function FinancialEntryForm({
             </Text>
           ) : undefined
         }
-        buttonTitle={`Record ${direction === "INCOME" ? "income" : "expense"}`}
+        buttonTitle={translateKey(
+          direction === "INCOME"
+            ? en.edir.financialregister.recordIncome
+            : en.edir.financialregister.recordExpense,
+        )}
         cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
         onCancel={onCancel}
         submitButtonPosition="footer"
@@ -283,6 +353,16 @@ export function FinancialEntryForm({
         onSubmit={(values) => void save(values)}
         onSuccess={() => {}}
         onError={() => {}}
+        formatFieldError={(message) =>
+          message ===
+          "Upload a valid evidence document for non-cash transactions."
+            ? t(
+                translateKey(
+                  en.edir.financialregister.nonCashEvidenceRequired,
+                ),
+              )
+            : message
+        }
       />
     </View>
   );

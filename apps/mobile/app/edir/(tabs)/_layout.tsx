@@ -77,7 +77,7 @@ export default function EdirTabsLayout() {
         options={{
           title: t(translateKey(en.tabs.finance, "tabs.finance")),
           tabBarAccessibilityLabel: i18n.t(
-            translateKey(en.equb.moretsx.incomeAndExpense),
+            translateKey(en.edir.financialregister.incomeAndExpenses),
           ),
           tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} />,
         }}
