@@ -14,6 +14,7 @@ const noActions: EdirContracts.AvailableActions = {
   readContributions: false,
   configureContributionSchedule: false,
   recordContributions: false,
+  manageOneOffObligations: false,
   readFamily: false,
   manageFamily: false,
   readWorkspaces: false,

@@ -16,7 +16,13 @@ import {
 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from "react-native";
 import { Checkbox, useTheme } from "react-native-paper";
 import { WorkspaceMemberCard } from "./workspace-components";
 import { scale } from "react-native-size-matters";
@@ -521,6 +527,8 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
     hasSearchCriteria?: boolean;
     clientSidePagination?: boolean;
     loading?: boolean;
+    refreshing?: boolean;
+    onRefresh?: () => void;
     error?: string;
     onRetry?: () => void;
     onSearch?: (search: string, filterValue: string) => void;
@@ -579,6 +587,8 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   hasSearchCriteria = true,
   clientSidePagination = false,
   loading = false,
+  refreshing = false,
+  onRefresh,
   error,
   onRetry,
   onSearch,
@@ -893,47 +903,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 <X size={18} color={colors.onSurfaceVariant} />
               </TouchableOpacity>
             )
-          : collapsible && showFilterButton
-            ? () => (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={`${translateText(en.common.open, i18n.t)} ${translateText(itemLabel === "members" ? en.common.members : itemLabel, i18n.t)} ${translateText(en.common.filtersAndPagination, i18n.t)}`}
-                  onPress={showFilterSheet}
-                  className="relative w-11 h-11 items-center justify-center rounded-xl border"
-                  style={{
-                    borderColor:
-                      activeFilterCount > 0 ? colors.primary : colors.outline,
-                    backgroundColor:
-                      activeFilterCount > 0
-                        ? colors.primaryContainer
-                        : colors.surface,
-                  }}
-                >
-                  <SlidersHorizontal
-                    size={19}
-                    color={
-                      activeFilterCount > 0
-                        ? colors.primary
-                        : colors.onSurfaceVariant
-                    }
-                  />
-                  {activeFilterCount > 0 ? (
-                    <View
-                      className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full px-1 items-center justify-center"
-                      style={{ backgroundColor: colors.primary }}
-                    >
-                      <Text
-                        disableTranslation
-                        className="text-[9px]"
-                        style={[font.semibold, { color: colors.onPrimary }]}
-                      >
-                        {activeFilterCount}
-                      </Text>
-                    </View>
-                  ) : null}
-                </TouchableOpacity>
-              )
-            : () => <Search size={19} color={colors.onSurfaceVariant} />
+          : () => <Search size={19} color={colors.onSurfaceVariant} />
       }
       style={{ marginTop: 0, marginBottom: 0 }}
       outlineStyle={{
@@ -979,34 +949,31 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
     </TouchableOpacity>
   ) : null;
   const searchOptions = collapsible ? (
-    <>
-      {headerActions ? (
-        <View style={{ alignItems: "flex-end", paddingHorizontal: 16 }}>
-          {headerActions}
-        </View>
-      ) : null}
-      <View
-        style={{
-          marginHorizontal: 16,
-          marginTop: 8,
-          marginBottom: 8,
-          borderWidth: 1,
-          borderColor: colors.outlineVariant,
-          borderRadius: 12,
-          backgroundColor: colors.surface,
-          overflow: "hidden",
-        }}
-      >
+    <View
+      style={{
+        marginHorizontal: 16,
+        marginTop: 8,
+        marginBottom: 8,
+        borderWidth: 1,
+        borderColor: colors.outlineVariant,
+        borderRadius: 12,
+        backgroundColor: colors.surface,
+        overflow: "hidden",
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: optionsExpanded }}
           onPress={() => setOptionsExpanded((expanded) => !expanded)}
           style={{
             minHeight: 54,
+            flex: 1,
             flexDirection: "row",
             alignItems: "center",
             gap: 10,
-            paddingHorizontal: 12,
+            paddingLeft: 12,
+            paddingRight: 8,
             paddingVertical: 8,
           }}
         >
@@ -1018,20 +985,26 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             <ChevronDown size={18} color={colors.onSurfaceVariant} />
           )}
         </Pressable>
-        {optionsExpanded ? (
-          <View
-            style={{
-              borderTopWidth: 1,
-              borderTopColor: colors.outlineVariant,
-              padding: 10,
-              gap: 8,
-            }}
-          >
-            {searchField}
-          </View>
+        {headerActions ? (
+          <View style={{ paddingRight: 12 }}>{headerActions}</View>
         ) : null}
       </View>
-    </>
+      {optionsExpanded ? (
+        <View
+          style={{
+            borderTopWidth: 1,
+            borderTopColor: colors.outlineVariant,
+            padding: 10,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1 }}>{searchField}</View>
+            {filterButton}
+          </View>
+        </View>
+      ) : null}
+    </View>
   ) : (
     <View className="px-4 pt-4 pb-3 gap-3.5">
       {searchField}
@@ -1110,6 +1083,16 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 : `${emptyTitle}. ${emptyMessage}`
             }
             alternateRowStyle={false}
+            refreshControl={
+              onRefresh ? (
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={colors.primary}
+                  colors={[colors.primary]}
+                />
+              ) : undefined
+            }
             contentContainerStyle={{
               paddingHorizontal: 16,
               paddingBottom: 24,

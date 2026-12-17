@@ -19,11 +19,15 @@ function PenalizeContent({
   periodId: string;
 }) {
   const invalidate = useInvalidateContributions(context.scope);
-  const { periods, pending, latePenaltyAmount } = context.contributions.index;
+  const { periods, pending, obligations, latePenaltyAmount } =
+    context.contributions.index;
   const period = periods.find((item) => item.id === periodId);
   const eligible = useMemo(
-    () => period?.members.filter((item) => isPenaltyDue(item, pending)) ?? [],
-    [pending, period],
+    () =>
+      period?.members.filter((item) =>
+        isPenaltyDue(item, pending, obligations),
+      ) ?? [],
+    [obligations, pending, period],
   );
 
   if (context.actions.recordContributions !== true) {

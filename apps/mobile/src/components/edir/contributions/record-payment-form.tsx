@@ -21,6 +21,7 @@ import {
   type ContributionScope,
 } from "./contribution-data";
 import {
+  addisDateTimeIso,
   evidenceHint,
   formatDate,
   formatEtb,
@@ -44,11 +45,6 @@ type PaymentValues = {
   evidenceFileId: string;
 };
 
-const paidAtIso = (date: string, time: string) => {
-  const value = new Date(`${date}T${time}:00`);
-  return Number.isNaN(value.getTime()) ? "" : value.toISOString();
-};
-
 function paymentSchema(outstanding: number) {
   return z
     .object({
@@ -65,7 +61,12 @@ function paymentSchema(outstanding: number) {
         )
         .refine(
           (value) => Number(value) <= outstanding,
-          `The payment cannot exceed the outstanding balance (${formatEtb(outstanding)}).`,
+          i18n.t(
+            translateKey(
+              en.edir.contributions.paymentExceedsOutstandingBalance,
+            ),
+            { balance: formatEtb(outstanding) },
+          ),
         ),
       paymentMethod: z.enum(["CASH", "MOBILE_TRANSFER", "BRANCH_TRANSFER"]),
       paidDate: z
@@ -86,7 +87,7 @@ function paymentSchema(outstanding: number) {
       evidenceFileId: z.string(),
     })
     .superRefine((values, context) => {
-      const paidAt = paidAtIso(values.paidDate, values.paidTime);
+      const paidAt = addisDateTimeIso(values.paidDate, values.paidTime);
       if (paidAt && Date.parse(paidAt) > Date.now()) {
         context.addIssue({
           code: "custom",
@@ -103,10 +104,14 @@ export function RecordPaymentForm({
   scope,
   obligation,
   onDone,
+  onCancel,
+  headerShown = true,
 }: {
   scope: ContributionScope;
   obligation: Obligation;
   onDone: () => Promise<void>;
+  onCancel?: () => void;
+  headerShown?: boolean;
 }) {
   const { colors } = useTheme();
   const [saving, setSaving] = useState(false);
@@ -175,7 +180,7 @@ export function RecordPaymentForm({
       amount: values.amount.trim(),
       currency: "ETB",
       paymentMethod: values.paymentMethod,
-      paidAt: paidAtIso(values.paidDate, values.paidTime),
+      paidAt: addisDateTimeIso(values.paidDate, values.paidTime),
       externalReference: transfer ? values.externalReference.trim() : "",
       ...(transfer && values.evidenceFileId
         ? { evidenceFileId: values.evidenceFileId }
@@ -183,7 +188,8 @@ export function RecordPaymentForm({
     });
     if (!parsed.success) {
       setError(
-        parsed.error.issues[0]?.message ?? "Review the payment details.",
+        parsed.error.issues[0]?.message ??
+          translateKey(en.edir.contributions.reviewThePaymentDetails),
       );
       return;
     }
@@ -193,8 +199,10 @@ export function RecordPaymentForm({
       Toast.show({
         type: "success",
         text1: isContribution
-          ? "Contribution payment recorded."
-          : "Penalty Fee payment recorded.",
+          ? translateKey(
+              en.edir.contributions.contributionPaymentRecorded,
+            )
+          : translateKey(en.edir.contributions.penaltyFeePaymentRecorded),
       });
       await onDone();
     } catch {
@@ -209,6 +217,10 @@ export function RecordPaymentForm({
   return (
     <FormWrapper<PaymentValues>
       headerTitle={translateKey(en.edir.contributions.recordPayment)}
+      headerShown={headerShown}
+      submitButtonPosition={headerShown ? "header" : "footer"}
+      cancelButtonTitle={translateKey(en.common.cancel, "common.cancel")}
+      onCancel={onCancel}
       defaultValues={{
         amount: paymentInputAmount(obligation.outstandingAmount),
         paymentMethod: "CASH",
@@ -240,7 +252,7 @@ export function RecordPaymentForm({
           >
             {isContribution
               ? translateKey(en.edir.contributions.outstandingContribution)
-              : "Outstanding Penalty Fee"}
+              : translateKey(en.edir.contributions.outstandingPenaltyFee)}
           </Text>
           <Text
             disableTranslation

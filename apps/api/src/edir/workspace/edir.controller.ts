@@ -204,6 +204,16 @@ export class EdirController {
   obligationBatchAddMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("batchId") batchId: string, @Body() body: unknown) {
     return this.contributions.addOneOffMembers(fromNodeHeaders(req.headers), tenant, workspace, batchId, body);
   }
+  @Patch(":workspaceId/obligation-batches/:batchId")
+  @Header("Cache-Control", "no-store")
+  obligationBatchUpdate(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("batchId") batchId: string, @Body() body: unknown) {
+    return this.contributions.updateOneOffBatch(fromNodeHeaders(req.headers), tenant, workspace, batchId, body);
+  }
+  @Delete(":workspaceId/obligation-batches/:batchId")
+  @Header("Cache-Control", "no-store")
+  obligationBatchCancel(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("batchId") batchId: string) {
+    return this.contributions.cancelPenaltyBatch(fromNodeHeaders(req.headers), tenant, workspace, batchId);
+  }
   @Delete(":workspaceId/obligations/:obligationId")
   @Header("Cache-Control", "no-store")
   obligationRemoveMember(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("obligationId") obligationId: string) {

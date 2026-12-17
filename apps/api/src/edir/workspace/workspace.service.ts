@@ -663,6 +663,7 @@ export class EdirWorkspaceService {
           readContributions: false,
           configureContributionSchedule: false,
           recordContributions: false,
+          manageOneOffObligations: false,
           readFamily: false,
           manageFamily: false,
           readWorkspaces: false,
@@ -679,6 +680,9 @@ export class EdirWorkspaceService {
           readGovernance: false,
           manageGovernance: false,
         };
+        actions.manageOneOffObligations =
+          !!workspaceId &&
+          (await isEdirChairperson(tx, context, workspaceId, now));
         const checks = [
           ["readWorkspaces", "EDIR_WORKSPACE_READ", false],
           ["establish", "EDIR_WORKSPACE_CREATE", false],

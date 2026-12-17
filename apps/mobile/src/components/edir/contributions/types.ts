@@ -37,6 +37,7 @@ export type Obligation = {
   membershipId: string;
   memberNumber: string;
   memberName: string;
+  workspaceName?: string;
   type: string;
   reason: string | null;
   periodStart: string | null;
@@ -44,8 +45,10 @@ export type Obligation = {
   dueDate: string;
   createdAt?: string;
   amount: string;
+  paidAmount?: string;
   allocatedAmount: string;
   outstandingAmount: string;
+  isOverdue: boolean;
   currency: string;
   status: string;
   payments: ObligationPayment[];
@@ -76,6 +79,26 @@ export type ContributionsPage = {
   members: ContributionMember[];
   obligations: Obligation[];
   paymentRequests?: PaymentRequest[];
+  schedule?: {
+    version: number;
+    amount: string;
+    currency: string;
+    interval: ContributionInterval;
+    customIntervalDays: number | null;
+    effectiveFrom: string;
+    firstDueDate?: string;
+    collectionTime: string;
+  } | null;
+  nextContributionDate?: string | null;
+  nextContributionBlockedBySubscription?: boolean;
+  advancePayments?: {
+    membershipId: string;
+    amount: string;
+    paidAt: string;
+    paymentMethod: string;
+    status: string;
+  }[];
+  eligibleMembershipIds?: string[];
   amountSettings?: {
     obligationAmounts?: Record<string, string>;
     penaltyAmounts?: Record<string, string>;
@@ -91,6 +114,7 @@ export type CustomObligationAmount = {
 };
 
 export type PaymentStatus = "PENDING" | "PAID" | "PARTIAL" | "UNPAID";
+export type PaymentStatusFilter = PaymentStatus | "OVERDUE";
 
 export type ContributionPeriod = {
   id: string;
@@ -102,13 +126,20 @@ export type ContributionPeriod = {
   members: Obligation[];
 };
 
-export const paymentStatusOptions: { value: PaymentStatus; label: string }[] = [
+export const paymentStatusOptions: {
+  value: PaymentStatusFilter;
+  label: string;
+}[] = [
   {
     value: "PENDING",
     label: translateKey(
       en.edir.contributions.pending,
       "edir.contributions.pending",
     ),
+  },
+  {
+    value: "OVERDUE",
+    label: translateKey(en.edir.contributions.overdue),
   },
   {
     value: "UNPAID",
@@ -154,8 +185,8 @@ const methodLabels: Record<string, string> = {
   // Retired values kept readable for older records.
   BANK_TRANSFER: translateKey(en.edir.contributions.bankTransfer),
   MOBILE_MONEY: translateKey(en.edir.contributions.mobileMoney),
-  CHEQUE: "Cheque",
   OTHER: translateKey(en.common.other),
+  CHEQUE: translateKey(en.edir.contributions.cheque),
 };
 
 export const paymentMethodLabel = (method: string) => {
@@ -178,6 +209,20 @@ export function evidenceHint(method: string) {
   return undefined;
 }
 
+function ethiopianMonthName(value: string) {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const locale =
+    language() === "am"
+      ? "am-ET-u-ca-ethiopic"
+      : "en-ET-u-ca-ethiopic";
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: dateOnly ? "UTC" : ADDIS_TIME_ZONE,
+    month: "long",
+  }).format(date);
+}
+
 const intervalLabels: Record<ContributionInterval, string> = {
   WEEKLY: translateKey(en.common.weekly),
   MONTHLY: translateKey(en.common.monthly),
@@ -192,7 +237,9 @@ export function intervalName(
 ) {
   if (!interval) return null;
   return interval === "CUSTOM"
-    ? `Every ${customDays ?? 1} days`
+    ? i18n.t(translateKey(en.edir.contributions.everyDays), {
+        count: customDays ?? 1,
+      })
     : i18n.t(intervalLabels[interval]);
 }
 
@@ -210,23 +257,70 @@ export function formatEtb(value: string | number) {
 
 export function formatDate(value?: string | null) {
   if (!value) return "-";
-  const date = new Date(
-    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value,
-  );
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en-ET", { dateStyle: "medium" }).format(date);
+  const parts = ethiopianDateParts(value);
+  if (!parts) return value;
+  const month = ethiopianMonthName(value);
+  return language() === "am"
+    ? `${month} ${parts.day}፣ ${parts.year}`
+    : `${month} ${parts.day}, ${parts.year}`;
 }
 
 export function formatDateTime(value?: string | null) {
   if (!value) return "-";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en-ET", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(date);
+  const parts = ethiopianDateParts(value);
+  if (!parts || parts.hour === null || parts.minute === null) {
+    return value;
+  }
+  const locale = language();
+  const month = ethiopianMonthName(value);
+  const date =
+    locale === "am"
+      ? `${month} ${parts.day}፣ ${parts.year}`
+      : `${month} ${parts.day}, ${parts.year}`;
+  const hour = ((parts.hour + 6) % 12) || 12;
+  const clock = `${hour}:${String(parts.minute).padStart(2, "0")}`;
+  const period = i18n.t(clockPeriods[Math.floor(parts.hour / 6)]);
+  const time = locale === "am" ? `${period} ${clock}` : `${clock} ${period}`;
+  return locale === "am" ? `${date} ${time}` : `${date}, ${time}`;
+}
+
+const ADDIS_TIME_ZONE = "Africa/Addis_Ababa";
+const clockPeriods = [
+  translateKey(en.edir.contributions.clockNight),
+  translateKey(en.edir.contributions.clockMorning),
+  translateKey(en.edir.contributions.clockAfternoon),
+  translateKey(en.edir.contributions.clockEvening),
+];
+
+function language() {
+  return i18n.resolvedLanguage?.startsWith("am") ||
+    i18n.language.startsWith("am")
+    ? "am"
+    : "en";
+}
+
+function ethiopianDateParts(value: string) {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-u-ca-ethiopic", {
+    timeZone: dateOnly ? "UTC" : ADDIS_TIME_ZONE,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return {
+    year: read("year"),
+    month: read("month"),
+    day: read("day"),
+    hour: dateOnly ? null : read("hour") % 24,
+    minute: dateOnly ? null : read("minute"),
+  };
 }
 
 export function latestPaidDate(item: Obligation) {
@@ -277,9 +371,37 @@ export function contributionDeadline(item: Obligation) {
     : Number.NaN;
 }
 
+export function isOverdue(item: Obligation) {
+  return item.isOverdue;
+}
+
+export function matchesPaymentStatusFilter(
+  item: Obligation,
+  status: string,
+  pending: Map<string, PaymentRequest[]>,
+) {
+  return status === "OVERDUE"
+    ? isOverdue(item)
+    : paymentStatusFor(item, pending) === status;
+}
+
+export function hasLateContributionPenalty(
+  item: Obligation,
+  obligations: Obligation[],
+) {
+  return obligations.some(
+    (other) =>
+      other.type === "PENALTY" &&
+      other.membershipId === item.membershipId &&
+      other.dueDate === item.dueDate &&
+      /^Late payment penalty for contribution due /.test(other.reason ?? ""),
+  );
+}
+
 export function isPenaltyDue(
   item: Obligation,
   pending: Map<string, PaymentRequest[]>,
+  obligations: Obligation[],
   now = Date.now(),
 ) {
   const deadline = contributionDeadline(item);
@@ -287,7 +409,8 @@ export function isPenaltyDue(
     item.type === "REGULAR_CONTRIBUTION" &&
     ["UNPAID", "PARTIAL"].includes(paymentStatusFor(item, pending)) &&
     Number.isFinite(deadline) &&
-    now >= deadline
+    now >= deadline &&
+    !hasLateContributionPenalty(item, obligations)
   );
 }
 
@@ -346,11 +469,33 @@ export function periodTotals(
 }
 
 export function localDate(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ADDIS_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "00";
+  return `${read("year")}-${read("month")}-${read("day")}`;
 }
 
 export function localTime(date = new Date()) {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ADDIS_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "00";
+  return `${read("hour")}:${read("minute")}`;
+}
+
+export function addisDateTimeIso(date: string, time: string) {
+  if (!date || !time) return "";
+  const value = new Date(`${date}T${time}:00+03:00`);
+  return Number.isNaN(value.getTime()) ? "" : value.toISOString();
 }
 
 /* ── Penalty fees (one-time obligations) ───────────────────── */
@@ -404,6 +549,7 @@ export function obligationTypeName(
 
 export type PenaltyFeeCategory = {
   id: string;
+  batchId: string | null;
   type: string;
   reason: string | null;
   createdAt: string;
@@ -416,7 +562,13 @@ export type PenaltyFeeCategory = {
 export function penaltyFeeCategories(obligations: Obligation[]) {
   const categories = new Map<string, PenaltyFeeCategory>();
   for (const item of obligations) {
-    if (item.type === "REGULAR_CONTRIBUTION") continue;
+    if (
+      item.type === "REGULAR_CONTRIBUTION" ||
+      item.status === "CANCELLED" ||
+      item.status === "VOID"
+    ) {
+      continue;
+    }
     // Older records predate batch ids; rows created together share these
     // fields and their transaction timestamp, so group them the same way.
     let id = item.batchId ?? item.obligationId;
@@ -427,6 +579,7 @@ export function penaltyFeeCategories(obligations: Obligation[]) {
     }
     const category = categories.get(id) ?? {
       id,
+      batchId: item.batchId ?? null,
       type: item.type,
       reason: item.reason,
       createdAt: item.createdAt ?? item.dueDate,
