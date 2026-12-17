@@ -38,6 +38,17 @@ export function useContributions(scope: ContributionScope, enabled = true) {
       members: data?.members ?? [],
       obligationAmounts: data?.amountSettings?.obligationAmounts ?? {},
       customObligationAmounts: data?.amountSettings?.customObligationAmounts ?? [],
+      schedule: data?.schedule ?? null,
+      nextContributionDate: data?.nextContributionDate ?? null,
+      nextContributionBlockedBySubscription:
+        data?.nextContributionBlockedBySubscription ?? false,
+      eligibleMembers: (data?.members ?? []).filter((member) =>
+        data?.eligibleMembershipIds?.includes(member.membershipId),
+      ),
+      advancePayments: data?.advancePayments ?? [],
+      advancePaymentMembershipIds: new Set(
+        (data?.advancePayments ?? []).map((payment) => payment.membershipId),
+      ),
     };
   }, [query.data]);
   return { ...query, index };
@@ -98,5 +109,57 @@ export function generateNextContribution(scope: ContributionScope) {
   return apiRequest<{ createdCount?: number; periodStart?: string | null }>(
     `${workspacePrefix(scope)}/contributions/generate-next`,
     { method: "POST", data: {} },
+  );
+}
+
+export function recordAdvancePayment(
+  scope: ContributionScope,
+  payload: unknown,
+) {
+  return apiRequest<{ createdCount?: number }>(
+    `${workspacePrefix(scope)}/contributions/advance-payments`,
+    { method: "POST", data: payload },
+  );
+}
+
+export function addObligationMembers(
+  scope: ContributionScope,
+  batchId: string,
+  payload: unknown,
+) {
+  return apiRequest<{ createdCount?: number }>(
+    `${workspacePrefix(scope)}/obligation-batches/${encodeURIComponent(batchId)}/members`,
+    { method: "POST", data: payload },
+  );
+}
+
+export function updateObligationBatch(
+  scope: ContributionScope,
+  batchId: string,
+  payload: unknown,
+) {
+  return apiRequest<{ updatedCount: number }>(
+    `${workspacePrefix(scope)}/obligation-batches/${encodeURIComponent(batchId)}`,
+    { method: "PATCH", data: payload },
+  );
+}
+
+export function cancelPenaltyBatch(
+  scope: ContributionScope,
+  batchId: string,
+) {
+  return apiRequest<{ cancelledCount: number }>(
+    `${workspacePrefix(scope)}/obligation-batches/${encodeURIComponent(batchId)}`,
+    { method: "DELETE", suppressGlobalErrorToast: true },
+  );
+}
+
+export function removeObligationMember(
+  scope: ContributionScope,
+  obligationId: string,
+) {
+  return apiRequest<{ obligationId: string; removed: boolean }>(
+    `${workspacePrefix(scope)}/obligations/${encodeURIComponent(obligationId)}`,
+    { method: "DELETE", suppressGlobalErrorToast: true },
   );
 }

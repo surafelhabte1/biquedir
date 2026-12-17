@@ -3,6 +3,7 @@ import { useBottomSheetStore } from "@/src/store/bottom-sheet.store";
 import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetScrollView,
+  BottomSheetView,
 } from "@gorhom/bottom-sheet";
 import React, {
   useCallback,
@@ -30,6 +31,7 @@ const SheetBody = ({
   containerStyle,
   showCloseIcon,
   onClose,
+  fillAvailableHeight,
 }: {
   title?: React.ReactNode;
   content?: React.ReactNode;
@@ -38,16 +40,20 @@ const SheetBody = ({
   containerStyle?: bottomSheetContainerStyleType;
   showCloseIcon?: boolean;
   onClose?: () => void;
+  fillAvailableHeight?: boolean;
 }) => {
   const { colors } = useTheme();
 
   return (
-    // Plain View, not BottomSheetView - this is always rendered inside
-    // BottomSheetScrollView (see Index below), and nesting BottomSheetView's
-    // own layout/height reporting inside BottomSheetScrollView is what was
-    // clipping content past a certain point instead of letting the scroll
-    // view size to it naturally.
-    <View style={[styles.sheetBody, containerStyle?.body]}>
+    // Keep this a plain View so dynamic sizing can measure the sheet body
+    // without nested BottomSheetView layout reporting.
+    <View
+      style={[
+        styles.sheetBody,
+        fillAvailableHeight && styles.fillAvailableHeight,
+        containerStyle?.body,
+      ]}
+    >
       <ListRow
         center={
           title ? (
@@ -77,7 +83,12 @@ const SheetBody = ({
         }
       />
 
-      <View style={styles.contentWrap}>
+      <View
+        style={[
+          styles.contentWrap,
+          fillAvailableHeight && styles.fillAvailableHeight,
+        ]}
+      >
         {typeof content === "string" ? (
           <Text variant="bodyLarge" disableTranslation>
             {content}
@@ -132,6 +143,19 @@ export const Index = () => {
     ),
     [],
   );
+  const sheetBody = (
+    <SheetBody
+      title={props.title}
+      content={props.content}
+      footer={props.footer}
+      containerStyle={props.containerStyle}
+      showCloseIcon={props?.showCloseIcon}
+      onClose={() => bottomSheetRef.current?.close()}
+      fillAvailableHeight={props.scrollableContent === false}
+    >
+      {props.children}
+    </SheetBody>
+  );
 
   useEffect(() => {
     if (props?.show === true) {
@@ -180,18 +204,15 @@ export const Index = () => {
           borderTopRightRadius: 24,
         }}
       >
-        <BottomSheetScrollView keyboardShouldPersistTaps="handled">
-          <SheetBody
-            title={props.title}
-            content={props.content}
-            footer={props.footer}
-            containerStyle={props.containerStyle}
-            showCloseIcon={props?.showCloseIcon}
-            onClose={() => bottomSheetRef.current?.close()}
-          >
-            {props.children}
-          </SheetBody>
-        </BottomSheetScrollView>
+        {props.scrollableContent === false ? (
+          <BottomSheetView style={styles.fillAvailableHeight}>
+            {sheetBody}
+          </BottomSheetView>
+        ) : (
+          <BottomSheetScrollView keyboardShouldPersistTaps="handled">
+            {sheetBody}
+          </BottomSheetScrollView>
+        )}
       </BottomSheet>
     </View>
   );
@@ -204,6 +225,9 @@ const styles = StyleSheet.create({
     gap: 12,
     // The sheet's backgroundStyle supplies the themed surface colour.
     backgroundColor: "transparent",
+  },
+  fillAvailableHeight: {
+    flex: 1,
   },
   contentWrap: {
     gap: 8,

@@ -66,6 +66,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   onSubmit?: (value: T) => void;
   loading?: boolean;
   disabled?: boolean;
+  onValuesChange?: (values: T) => void;
   headerTitle: string | ReactElement;
   headerShown?: boolean;
   submitButtonPosition?: "header" | "footer";
@@ -98,6 +99,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     onSubmit,
     loading = false,
     disabled = false,
+    onValuesChange,
     headerTitle,
     headerShown = true,
     submitButtonPosition = "header",
@@ -115,6 +117,13 @@ export const FormWrapper = forwardRef(function FormWrapper<
     resolver: zodResolver(schema),
     defaultValues: defaultValues as any,
   });
+
+  useEffect(() => {
+    const subscription = watch((values) => {
+      onValuesChange?.(values);
+    });
+    return () => subscription.unsubscribe();
+  }, [onValuesChange, watch]);
 
   useImperativeHandle(ref, () => ({
     setValue: (name, value) => {

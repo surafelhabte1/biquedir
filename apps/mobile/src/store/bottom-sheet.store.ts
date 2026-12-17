@@ -11,6 +11,7 @@ export type BottomSheetPropsType = {
   footer?: ReactElement;
   containerStyle?: bottomSheetContainerStyleType;
   fitToContents?: boolean;
+  scrollableContent?: boolean;
   skipPartiallyExpanded?: boolean;
   keyboardBehavior?: "interactive" | "extend" | "fillParent";
   onClose?: () => void;
@@ -27,6 +28,7 @@ const defaultBottomSheetProps: BottomSheetPropsType = {
   footer: undefined,
   containerStyle: undefined,
   fitToContents: false,
+  scrollableContent: true,
   skipPartiallyExpanded: false,
   keyboardBehavior: undefined,
   onClose: undefined,

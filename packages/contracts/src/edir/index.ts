@@ -177,6 +177,7 @@ export interface AvailableActions {
   readContributions: boolean;
   configureContributionSchedule: boolean;
   recordContributions: boolean;
+  manageOneOffObligations: boolean;
   readMeetings: boolean;
   manageMeetings: boolean;
   readGovernance: boolean;

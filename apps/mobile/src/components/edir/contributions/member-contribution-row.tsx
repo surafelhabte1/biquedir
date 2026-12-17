@@ -51,23 +51,19 @@ export function MemberContributionRow({
           disableTranslation
           style={[styles.caption, { color: colors.onSurfaceVariant }]}
         >
-          #{obligation.memberNumber} {translateKey(en.edir.contributions.paid)}{" "}
-          {latestPaidDate(obligation)}
+          {obligation.workspaceName ? `${obligation.workspaceName} · ` : ""}#
+          {obligation.memberNumber}
+          {status === "PAID" &&
+            `${i18n.t(translateKey(en.edir.contributions.paid))} ${latestPaidDate(obligation)}`}
         </Text>
       </View>
       <View style={styles.right}>
-        <Text
-          disableTranslation
-          style={[styles.amount, { color: colors.onSurface }]}
-        >
-          {formatEtb(obligation.amount)}
-        </Text>
         {outstanding > 0 && status !== "UNPAID" ? (
           <Text
             disableTranslation
             style={[styles.caption, { color: colors.onSurfaceVariant }]}
           >
-            {formatEtb(outstanding)} {translateKey(en.edir.left)}
+            {formatEtb(outstanding)} {i18n.t(translateKey(en.edir.left))}
           </Text>
         ) : null}
         <PaymentStatusBadge status={status} />
@@ -80,11 +76,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 2,
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 5,
     padding: 12,
-    marginBottom: 8,
+    marginBottom: 0,
   },
   copy: {
     flex: 1,
