@@ -33,6 +33,7 @@ import {
 import type { EqubWorkspaceDataResult } from "./workspace-data";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { scale } from "react-native-size-matters";
 
 type EqubOverviewTab = "collection" | "draw" | "payout";
 type MetricItem = {
@@ -109,12 +110,12 @@ const overviewStyles = StyleSheet.create({
     justifyContent: "center",
   },
   roundTotal: {
-    fontSize: 20,
+    fontSize: scale(20),
     lineHeight: 25,
     fontFamily: "PlusJakartaSansBold",
   },
   roundUnit: {
-    fontSize: 10,
+    fontSize: scale(10),
     lineHeight: 14,
     fontFamily: "PlusJakartaSansMedium",
   },
@@ -140,11 +141,11 @@ const overviewStyles = StyleSheet.create({
     borderRadius: 4,
   },
   roundLegendText: {
-    fontSize: 11,
+    fontSize: scale(11),
     fontFamily: "PlusJakartaSansMedium",
   },
   roundLegendValue: {
-    fontSize: 11,
+    fontSize: scale(11),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   stepRow: {
@@ -156,20 +157,20 @@ const overviewStyles = StyleSheet.create({
   },
   stepLabel: {
     flex: 1,
-    fontSize: 12,
+    fontSize: scale(12),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   stepBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
+    paddingHorizontal: scale(9),
+    paddingVertical: scale(4),
+    borderRadius: scale(999),
   },
   stepBadgeText: {
-    fontSize: 10,
+    fontSize: scale(10),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   stepsComplete: {
-    fontSize: 12,
+    fontSize: scale(12),
     fontFamily: "PlusJakartaSansMedium",
   },
 });

@@ -8,6 +8,7 @@ import { DatePickerModal } from "react-native-paper-dates";
 import i18n from "@/i18n";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
+import { scale } from "react-native-size-matters";
 
 function dateValue(date: Date) {
   const year = date.getFullYear();
@@ -45,7 +46,11 @@ export function DateField({
     <View>
       <Text
         variant="labelLarge"
-        style={{ color: colors.onSurfaceVariant, fontFamily: "PlusJakartaSansMedium", fontSize: 12 }}
+        style={{
+          color: colors.onSurfaceVariant,
+          fontFamily: "PlusJakartaSansMedium",
+          fontSize: scale(12),
+        }}
       >
         {label}
       </Text>
@@ -64,7 +69,7 @@ export function DateField({
           contentStyle={{ justifyContent: "flex-start", height: 48 }}
           labelStyle={{
             fontFamily: "PlusJakartaSans",
-            fontSize: 14,
+            fontSize: scale(14),
             marginHorizontal: 14,
             color: value ? colors.onSurface : colors.onSurfaceVariant,
           }}
@@ -79,11 +84,12 @@ export function DateField({
             )}
         </Button>
         <IconButton
-          accessibilityLabel={i18n.t(
-            translateKey(en.common.chooseLabel),
-            { label: i18n.t(label).toLowerCase() },
+          accessibilityLabel={i18n.t(translateKey(en.common.chooseLabel), {
+            label: i18n.t(label).toLowerCase(),
+          })}
+          icon={({ size }) => (
+            <CalendarDays size={size} color={colors.primary} />
           )}
-          icon={({ size }) => <CalendarDays size={size} color={colors.primary} />}
           onPress={() => setVisible(true)}
           disabled={disabled}
         />

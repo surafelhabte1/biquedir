@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import {
   ArrowRight,
   BookOpen,
+  CalendarDays,
   ClipboardList,
   CreditCard,
   Globe,
@@ -57,8 +58,14 @@ const items = [
   {
     title: translateKey(en.more.meetings.title, "more.meetings.title"),
     description: translateKey(en.more.meetings.description, "more.meetings.description"),
+    icon: CalendarDays,
+    path: "/edir/meetings",
+  },
+  {
+    title: translateKey(en.more.governance.title, "more.governance.title"),
+    description: translateKey(en.more.governance.description, "more.governance.description"),
     icon: Landmark,
-    path: "/edir/meetings-decisions",
+    path: "/edir/governance",
   },
   {
     title: translateKey(en.more.auditLog.title, "more.auditLog.title"),

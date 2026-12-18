@@ -29,6 +29,8 @@ export const Index = ({
   disabled,
   search,
   showCloseIcon = false,
+  closeBeforePress = false,
+  accessibilityLabel,
   style,
   trigger = "press",
 }: {
@@ -39,6 +41,8 @@ export const Index = ({
   disabled?: boolean;
   search?: MenuSearchConfig;
   showCloseIcon?: boolean;
+  closeBeforePress?: boolean;
+  accessibilityLabel?: string;
   style?: ViewStyle;
   trigger?: "press" | "longPress";
 }) => {
@@ -78,11 +82,19 @@ export const Index = ({
                 }
                 disabled={item.disabled}
                 onPress={async () => {
+                  if (closeBeforePress) {
+                    setModalProps((prev: ModalPropsType) => ({
+                      ...prev,
+                      show: false,
+                    }));
+                  }
                   await item?.onPress?.(item);
-                  setModalProps((prev: ModalPropsType) => ({
-                    ...prev,
-                    show: false,
-                  }));
+                  if (!closeBeforePress) {
+                    setModalProps((prev: ModalPropsType) => ({
+                      ...prev,
+                      show: false,
+                    }));
+                  }
                   onClose?.();
                 }}
               />
@@ -104,11 +116,19 @@ export const Index = ({
               }
               disabled={item.disabled}
               onPress={async () => {
+                if (closeBeforePress) {
+                  setModalProps((prev: ModalPropsType) => ({
+                    ...prev,
+                    show: false,
+                  }));
+                }
                 await item?.onPress?.(item);
-                setModalProps((prev: ModalPropsType) => ({
-                  ...prev,
-                  show: false,
-                }));
+                if (!closeBeforePress) {
+                  setModalProps((prev: ModalPropsType) => ({
+                    ...prev,
+                    show: false,
+                  }));
+                }
                 onClose?.();
               }}
             />
@@ -127,6 +147,7 @@ export const Index = ({
       search?.placeholder,
       searchEnabled,
       showCloseIcon,
+      closeBeforePress,
       setModalProps,
     ],
   );
@@ -149,6 +170,8 @@ export const Index = ({
         },
         style,
       ]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
     >
       {icon}
     </TouchableOpacity>

@@ -14,6 +14,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import i18n from "@/i18n";
+import { DecisionDetails } from "./decision-details";
+import { decisionTypeLabel } from "../meeting/meeting-labels";
 
 export type GovernanceSectionData =
   | { kind: "decisions"; data: GovernanceData["decisions"] }
@@ -102,10 +104,10 @@ export function GovernanceSection({
 
   const title =
     section.kind === "decisions"
-      ? "Meeting decisions"
+      ? i18n.t(translateKey(en.edir.governance.meetingDecisions))
       : section.kind === "committees"
-        ? "Committees"
-        : "Office holders";
+        ? i18n.t(translateKey(en.edir.governance.committeesTitle))
+        : i18n.t(translateKey(en.edir.governance.officeHolders));
 
   return (
     <Card style={styles.card}>
@@ -116,15 +118,16 @@ export function GovernanceSection({
             section.data.map((decision) => (
               <View key={decision.decisionId} style={styles.item}>
                 <Text disableTranslation variant="titleSmall">
-                  {decision.decisionType}
+                  {decisionTypeLabel(decision.decisionType)}
                 </Text>
-                <Text disableTranslation>{decision.decisionText}</Text>
+                <DecisionDetails text={decision.decisionText} />
                 <Text
                   disableTranslation
                   variant="bodySmall"
                   style={{ color: colors.onSurfaceVariant }}
                 >
-                  {decision.meetingTitle ?? "General"}{" "}
+                  {decision.meetingTitle ??
+                    i18n.t(translateKey(en.edir.governance.generalDecision))}{" "}
                   {translateKey(en.edir.governance.effective)}{" "}
                   {dateLabel(decision.effectiveDate)}
                 </Text>

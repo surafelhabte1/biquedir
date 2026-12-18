@@ -71,6 +71,7 @@ export type FormWrapperProps<T extends FieldValues> = {
   headerShown?: boolean;
   submitButtonPosition?: "header" | "footer";
   keyboardAvoidingEnabled?: boolean;
+  embedded?: boolean;
   formatFieldError?: (message: string) => string;
 };
 
@@ -106,6 +107,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
     headerShown = true,
     submitButtonPosition = "header",
     keyboardAvoidingEnabled = true,
+    embedded = false,
     formatFieldError,
   }: FormWrapperProps<T>,
   ref: React.ForwardedRef<FormWrapperRef<T>>,
@@ -238,10 +240,12 @@ export const FormWrapper = forwardRef(function FormWrapper<
     };
   }, [setModalProps]);
 
+  const ContentContainer = embedded ? View : ScrollView;
+
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.surface }}
-      enabled={keyboardAvoidingEnabled}
+      style={{ flex: embedded ? undefined : 1, backgroundColor: colors.surface }}
+      enabled={keyboardAvoidingEnabled && !embedded}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
@@ -295,17 +299,21 @@ export const FormWrapper = forwardRef(function FormWrapper<
           }}
         />
       )}
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingHorizontal: 16,
-          paddingTop: 10,
-          paddingBottom: 0,
-          gap: 16,
-        }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+      <ContentContainer
+        {...(embedded
+          ? { style: { gap: 16, paddingTop: 8 } }
+          : {
+              style: { flex: 1 },
+              contentContainerStyle: {
+                flexGrow: 1,
+                paddingHorizontal: 16,
+                paddingTop: 10,
+                paddingBottom: 0,
+                gap: 16,
+              },
+              keyboardShouldPersistTaps: "handled" as const,
+              showsVerticalScrollIndicator: false,
+            })}
       >
         {topElement ?? null}
         <View
@@ -383,7 +391,7 @@ export const FormWrapper = forwardRef(function FormWrapper<
             />
           </View>
         )}
-      </ScrollView>
+      </ContentContainer>
     </KeyboardAvoidingView>
   );
 }) as <T extends FieldValues>(

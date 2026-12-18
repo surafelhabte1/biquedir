@@ -264,6 +264,7 @@ export class EdirGovernanceService {
           officeHolders: officeHolders.map((assignment) => ({
             assignmentId: assignment.officeHolderAssignmentId,
             officeCode: assignment.officeCode,
+            membershipId: assignment.edirMembershipId,
             memberNumber: assignment.edirMembershipRef?.memberNumber ?? null,
             memberName: assignment.edirMembershipRef
               ? personName(assignment.edirMembershipRef.userRef)
@@ -273,6 +274,78 @@ export class EdirGovernanceService {
             effectiveFrom: dateText(assignment.effectiveFrom),
             effectiveTo: dateText(assignment.effectiveTo),
           })),
+        };
+      },
+    );
+  }
+
+  committeeDetails(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    committeeId: string,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_GOVERNANCE_READ",
+      workspace,
+      async (tx, _actor, tenantId) => {
+        if (!SharedValidation.UuidSchema.safeParse(committeeId).success)
+          throw new BadRequestException();
+        const committee = await tx.edirCommittee.findFirst({
+          where: { tenantId, edirWorkspaceId: workspace, committeeId },
+          include: {
+            committeeMembers: {
+              orderBy: { createdAt: "asc" },
+              include: {
+                edirMembershipRef: {
+                  select: {
+                    edirMembershipId: true,
+                    currentStatus: true,
+                    memberNumber: true,
+                    userId: true,
+                    userRef: {
+                      select: {
+                        givenName: true,
+                        fatherName: true,
+                        grandfatherName: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
+        if (!committee)
+          throw new NotFoundException("Committee not found in this EDIR.");
+        const avatarUris = await memberAvatarUris(
+          tx,
+          tenantId,
+          committee.committeeMembers.map(
+            ({ edirMembershipRef }) => edirMembershipRef.userId,
+          ),
+        );
+        return {
+          committeeId: committee.committeeId,
+          name: committee.name,
+          status: committee.status,
+          effectiveFrom: dateText(committee.effectiveFrom),
+          effectiveTo: dateText(committee.effectiveTo),
+          members: committee.committeeMembers
+            .map(({ edirMembershipRef }) => ({
+              membershipId: edirMembershipRef.edirMembershipId,
+              memberNumber: edirMembershipRef.memberNumber,
+              memberName: personName(edirMembershipRef.userRef),
+              status: edirMembershipRef.currentStatus,
+              avatarUri: avatarUris.get(edirMembershipRef.userId) ?? null,
+            }))
+            .sort((left, right) =>
+              left.memberNumber.localeCompare(right.memberNumber, undefined, {
+                numeric: true,
+              }),
+            ),
         };
       },
     );
@@ -312,6 +385,184 @@ export class EdirGovernanceService {
       });
       return { meetingId, addedCount: members.length, recipientsQueued };
     });
+  }
+
+  updateMeetingMembers(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    meetingId: string,
+    body: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_MEETING_MANAGE",
+      workspace,
+      async (tx, actor, tenantId, now) => {
+        if (!SharedValidation.UuidSchema.safeParse(meetingId).success)
+          throw new NotFoundException(
+            "The selected meeting is unavailable.",
+          );
+        const parsed = EdirValidation.MeetingMembersUpdate.safeParse(body);
+        if (!parsed.success)
+          throw new BadRequestException(
+            parsed.error.issues[0]?.message ??
+              "Review the selected meeting members.",
+          );
+
+        await tx.$queryRaw`SELECT edir_meeting_id FROM edir.meeting WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_meeting_id=${meetingId}::uuid FOR UPDATE`;
+        const meeting = await tx.edirMeeting.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMeetingId: meetingId,
+          },
+        });
+        if (!meeting)
+          throw new NotFoundException(
+            "The selected meeting is unavailable.",
+          );
+        if (
+          meeting.status !== "SCHEDULED" ||
+          !meeting.scheduledAt ||
+          meeting.scheduledAt <= now
+        )
+          throw new ConflictException(
+            "Members can only be changed before the meeting starts.",
+          );
+
+        const currentAttendance = await tx.edirAttendance.findMany({
+          where: { tenantId, edirMeetingId: meetingId },
+          select: {
+            edirMembershipId: true,
+            edirMembershipRef: {
+              select: {
+                memberNumber: true,
+                userRef: {
+                  select: {
+                    givenName: true,
+                    fatherName: true,
+                    grandfatherName: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+        const selectedIds = new Set(parsed.data.membershipIds);
+        const currentIds = new Set(
+          currentAttendance.map((row) => row.edirMembershipId),
+        );
+        const addedIds = parsed.data.membershipIds.filter(
+          (membershipId) => !currentIds.has(membershipId),
+        );
+        const removedAttendance = currentAttendance.filter(
+          (row) => !selectedIds.has(row.edirMembershipId),
+        );
+
+        const members = addedIds.length
+          ? await tx.edirMembership.findMany({
+              where: {
+                tenantId,
+                edirWorkspaceId: workspace,
+                currentStatus: "ACTIVE",
+                edirMembershipId: { in: addedIds },
+              },
+              select: meetingInviteeSelect,
+            })
+          : [];
+        if (members.length !== addedIds.length)
+          throw new BadRequestException(
+            "One or more selected members are not active in this EDIR.",
+          );
+
+        if (members.length) {
+          await tx.edirAttendance.createMany({
+            data: members.map((member) => ({
+              tenantId,
+              edirMeetingId: meetingId,
+              edirMembershipId: member.edirMembershipId,
+              attendanceStatus: "INVITED",
+              recordedAt: now,
+            })),
+          });
+        }
+        if (removedAttendance.length) {
+          await tx.edirAttendance.deleteMany({
+            where: {
+              tenantId,
+              edirMeetingId: meetingId,
+              edirMembershipId: {
+                in: removedAttendance.map((row) => row.edirMembershipId),
+              },
+            },
+          });
+        }
+
+        const recipientsQueued = members.length
+          ? await notifyMeetingInvitees(
+              tx,
+              tenantId,
+              workspace,
+              actor,
+              meeting,
+              members,
+            )
+          : 0;
+        if (members.length || removedAttendance.length) {
+          const label = (
+            memberNumber: string,
+            person: {
+              givenName: string;
+              fatherName: string | null;
+              grandfatherName: string | null;
+            },
+          ) => `#${memberNumber} ${personName(person)}`;
+          const labels = (values: string[]) =>
+            values.slice(0, 50).join(", ") +
+            (values.length > 50
+              ? ` and ${values.length - 50} more`
+              : "");
+          await audit(
+            tx,
+            tenantId,
+            actor,
+            "EDIR_MEETING",
+            meetingId,
+            "EDIR_MEETING_MEMBERS_UPDATED",
+            {
+              after: {
+                Meeting: meeting.title,
+                "Members added": members.length,
+                "Added members": labels(
+                  members.map((member) =>
+                    label(member.memberNumber, member.userRef),
+                  ),
+                ),
+                "Members removed": removedAttendance.length,
+                "Removed members": labels(
+                  removedAttendance.map((row) =>
+                    label(
+                      row.edirMembershipRef.memberNumber,
+                      row.edirMembershipRef.userRef,
+                    ),
+                  ),
+                ),
+                "SMS queued": recipientsQueued,
+              },
+            },
+          );
+        }
+
+        return {
+          meetingId,
+          addedCount: members.length,
+          removedCount: removedAttendance.length,
+          recipientsQueued,
+        };
+      },
+    );
   }
 
   schedule(headers: Headers, tenant: string, workspace: string, body: unknown) {
@@ -592,6 +843,17 @@ export class EdirGovernanceService {
     );
   }
 
+  cancelMeeting(headers: Headers, tenant: string, workspace: string, meetingId: string) {
+    return edirOperation(headers, tenant, "EDIR_MEETING_MANAGE", workspace, async (tx, actor, tenantId) => {
+      const meeting = await tx.edirMeeting.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMeetingId: meetingId } });
+      if (!meeting) throw new NotFoundException("Meeting not found in this EDIR.");
+      if (meeting.status !== "SCHEDULED") throw new ConflictException("Only scheduled meetings can be cancelled.");
+      await tx.edirMeeting.update({ where: { edirMeetingId: meetingId }, data: { status: "CANCELLED" } });
+      await audit(tx, tenantId, actor, "EDIR_MEETING", meetingId, "EDIR_MEETING_CANCELLED");
+      return { meetingId, status: "CANCELLED" };
+    });
+  }
+
   createDecision(
     headers: Headers,
     tenant: string,
@@ -609,19 +871,27 @@ export class EdirGovernanceService {
           throw new BadRequestException(
             parsed.error.issues[0]?.message ?? "Review the decision details.",
           );
-        if (
-          parsed.data.meetingId &&
-          !(await tx.edirMeeting.findFirst({
+        if (parsed.data.meetingId) {
+          await tx.$queryRaw`SELECT edir_meeting_id FROM edir.meeting WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_meeting_id=${parsed.data.meetingId}::uuid FOR UPDATE`;
+          const meeting = await tx.edirMeeting.findFirst({
             where: {
               tenantId,
               edirWorkspaceId: workspace,
               edirMeetingId: parsed.data.meetingId,
             },
-          }))
-        )
-          throw new NotFoundException(
-            "The selected meeting is unavailable in this EDIR.",
-          );
+          });
+          if (!meeting)
+            throw new NotFoundException(
+              "The selected meeting is unavailable in this EDIR.",
+            );
+          if (meeting.status === "CLOSED")
+            throw new ConflictException(
+              "A decision cannot be recorded for a closed meeting.",
+            );
+        }
+        if (parsed.data.meetingId && await tx.edirGovernanceDecision.findFirst({ where: { tenantId, edirWorkspaceId: workspace, edirMeetingId: parsed.data.meetingId } })) {
+          throw new ConflictException("Only one decision can be recorded for a meeting.");
+        }
         const decision = await tx.edirGovernanceDecision.create({
           data: {
             tenantId,
@@ -646,6 +916,30 @@ export class EdirGovernanceService {
         return { decisionId: decision.governanceDecisionId };
       },
     );
+  }
+
+  deleteDecision(headers: Headers, tenant: string, workspace: string, decisionId: string) {
+    return edirOperation(headers, tenant, "EDIR_GOVERNANCE_MANAGE", workspace, async (tx, actor, tenantId) => {
+      const decision = await tx.edirGovernanceDecision.findFirst({ where: { tenantId, edirWorkspaceId: workspace, governanceDecisionId: decisionId } });
+      if (!decision) throw new NotFoundException("Decision not found in this EDIR.");
+      if (decision.edirMeetingId) {
+        await tx.$queryRaw`SELECT edir_meeting_id FROM edir.meeting WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND edir_meeting_id=${decision.edirMeetingId}::uuid FOR UPDATE`;
+        const meeting = await tx.edirMeeting.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            edirMeetingId: decision.edirMeetingId,
+          },
+        });
+        if (meeting?.status === "CLOSED")
+          throw new ConflictException(
+            "A decision cannot be removed from a closed meeting.",
+          );
+      }
+      await tx.edirGovernanceDecision.delete({ where: { governanceDecisionId: decisionId } });
+      await audit(tx, tenantId, actor, "EDIR_GOVERNANCE_DECISION", decisionId, "EDIR_GOVERNANCE_DECISION_DELETED");
+      return { decisionId };
+    });
   }
 
   createCommittee(
@@ -698,6 +992,221 @@ export class EdirGovernanceService {
           "EDIR_COMMITTEE_CREATED",
         );
         return { committeeId: committee.committeeId };
+      },
+    );
+  }
+
+  updateCommittee(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    committeeId: string,
+    body: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_GOVERNANCE_MANAGE",
+      workspace,
+      async (tx, actor, tenantId) => {
+        if (!SharedValidation.UuidSchema.safeParse(committeeId).success)
+          throw new BadRequestException();
+        const parsed = EdirValidation.CommitteeUpdate.safeParse(body);
+        if (!parsed.success)
+          throw new BadRequestException(
+            parsed.error.issues[0]?.message ?? "Review the committee details.",
+          );
+        const current = await tx.edirCommittee.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            committeeId,
+          },
+        });
+        if (!current)
+          throw new NotFoundException("Committee not found in this EDIR.");
+        const duplicate = await tx.edirCommittee.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            committeeId: { not: committeeId },
+            name: { equals: parsed.data.name, mode: "insensitive" },
+            status: "ACTIVE",
+          },
+          select: { committeeId: true },
+        });
+        if (duplicate)
+          throw new ConflictException(
+            "An active committee already uses this name.",
+          );
+        await tx.edirCommittee.update({
+          where: { committeeId },
+          data: {
+            name: parsed.data.name,
+            effectiveFrom: new Date(
+              `${parsed.data.effectiveFrom}T00:00:00.000Z`,
+            ),
+          },
+        });
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_COMMITTEE",
+          committeeId,
+          "EDIR_COMMITTEE_UPDATED",
+        );
+        return { committeeId };
+      },
+    );
+  }
+
+  updateCommitteeMembers(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    committeeId: string,
+    body: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_GOVERNANCE_MANAGE",
+      workspace,
+      async (tx, actor, tenantId) => {
+        if (!SharedValidation.UuidSchema.safeParse(committeeId).success)
+          throw new BadRequestException();
+        const parsed = EdirValidation.CommitteeMembersUpdate.safeParse(body);
+        if (!parsed.success)
+          throw new BadRequestException(
+            parsed.error.issues[0]?.message ??
+              "Review the committee member selection.",
+          );
+        const membershipIds = parsed.data.membershipIds;
+        await tx.$queryRaw`SELECT committee_id FROM edir.committee WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND committee_id=${committeeId}::uuid FOR UPDATE`;
+        const committee = await tx.edirCommittee.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            committeeId,
+          },
+        });
+        if (!committee)
+          throw new NotFoundException("Committee not found in this EDIR.");
+        const currentMemberships = await tx.edirCommitteeMember.findMany({
+          where: { tenantId, edirWorkspaceId: workspace, committeeId },
+          select: { edirMembershipId: true },
+        });
+        const currentMembershipIds = new Set(
+          currentMemberships.map(({ edirMembershipId }) => edirMembershipId),
+        );
+        const requestedMemberships = membershipIds.length
+          ? await tx.edirMembership.findMany({
+              where: {
+                tenantId,
+                edirWorkspaceId: workspace,
+                edirMembershipId: { in: membershipIds },
+              },
+              select: { edirMembershipId: true, currentStatus: true },
+            })
+          : [];
+        if (requestedMemberships.length !== membershipIds.length)
+          throw new BadRequestException(
+            "One or more selected members are not in this EDIR.",
+          );
+        if (
+          requestedMemberships.some(
+            ({ edirMembershipId, currentStatus }) =>
+              currentStatus !== "ACTIVE" &&
+              !currentMembershipIds.has(edirMembershipId),
+          )
+        )
+          throw new BadRequestException(
+            "Only active members can be added to a committee.",
+          );
+        const requestedMembershipIds = new Set(membershipIds);
+        const removedMembershipIds = [...currentMembershipIds].filter(
+          (membershipId) => !requestedMembershipIds.has(membershipId),
+        );
+        const addedMembershipIds = membershipIds.filter(
+          (membershipId) => !currentMembershipIds.has(membershipId),
+        );
+        if (removedMembershipIds.length) {
+          await tx.edirCommitteeMember.deleteMany({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              committeeId,
+              edirMembershipId: { in: removedMembershipIds },
+            },
+          });
+        }
+        if (addedMembershipIds.length) {
+          await tx.edirCommitteeMember.createMany({
+            data: addedMembershipIds.map((edirMembershipId) => ({
+              tenantId,
+              edirWorkspaceId: workspace,
+              committeeId,
+              edirMembershipId,
+            })),
+          });
+        }
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_COMMITTEE",
+          committeeId,
+          "EDIR_COMMITTEE_MEMBERS_UPDATED",
+          {
+            addedCount: addedMembershipIds.length,
+            removedCount: removedMembershipIds.length,
+          },
+        );
+        return {
+          committeeId,
+          addedCount: addedMembershipIds.length,
+          removedCount: removedMembershipIds.length,
+        };
+      },
+    );
+  }
+
+  deleteCommittee(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    committeeId: string,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_GOVERNANCE_MANAGE",
+      workspace,
+      async (tx, actor, tenantId) => {
+        if (!SharedValidation.UuidSchema.safeParse(committeeId).success)
+          throw new BadRequestException();
+        await tx.$queryRaw`SELECT committee_id FROM edir.committee WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid AND committee_id=${committeeId}::uuid FOR UPDATE`;
+        const committee = await tx.edirCommittee.findFirst({
+          where: { tenantId, edirWorkspaceId: workspace, committeeId },
+          select: { committeeId: true },
+        });
+        if (!committee)
+          throw new NotFoundException("Committee not found in this EDIR.");
+        await tx.edirOfficeHolderAssignment.updateMany({
+          where: { tenantId, edirWorkspaceId: workspace, committeeId },
+          data: { committeeId: null },
+        });
+        await tx.edirCommittee.delete({ where: { committeeId } });
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_COMMITTEE",
+          committeeId,
+          "EDIR_COMMITTEE_DELETED",
+        );
+        return { committeeId };
       },
     );
   }
@@ -787,6 +1296,118 @@ export class EdirGovernanceService {
           "EDIR_OFFICE_HOLDER_ASSIGNED",
         );
         return { assignmentId: assignment.officeHolderAssignmentId };
+      },
+    );
+  }
+
+  updateOfficeHolder(
+    headers: Headers,
+    tenant: string,
+    workspace: string,
+    assignmentId: string,
+    body: unknown,
+  ) {
+    return edirOperation(
+      headers,
+      tenant,
+      "EDIR_GOVERNANCE_MANAGE",
+      workspace,
+      async (tx, actor, tenantId) => {
+        if (!SharedValidation.UuidSchema.safeParse(assignmentId).success)
+          throw new BadRequestException();
+        const parsed = EdirValidation.OfficeHolderUpdate.safeParse(body);
+        if (!parsed.success)
+          throw new BadRequestException(
+            parsed.error.issues[0]?.message ??
+              "Review the office holder details.",
+          );
+        await tx.$queryRaw`SELECT edir_workspace_id FROM edir.workspace WHERE tenant_id=${tenantId}::uuid AND edir_workspace_id=${workspace}::uuid FOR UPDATE`;
+        const current = await tx.edirOfficeHolderAssignment.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            officeHolderAssignmentId: assignmentId,
+          },
+        });
+        if (!current)
+          throw new NotFoundException("Office holder assignment not found.");
+        if (current.effectiveTo)
+          throw new ConflictException(
+            "Ended office holder assignments cannot be updated.",
+          );
+        const nextMembershipId =
+          parsed.data.membershipId ?? current.edirMembershipId;
+        const membership = nextMembershipId
+          ? await tx.edirMembership.findFirst({
+              where: {
+                tenantId,
+                edirWorkspaceId: workspace,
+                edirMembershipId: nextMembershipId,
+                ...(nextMembershipId === current.edirMembershipId
+                  ? {}
+                  : { currentStatus: "ACTIVE" }),
+              },
+              select: { userId: true, currentHeadUserId: true },
+            })
+          : null;
+        if (nextMembershipId && !membership)
+          throw new NotFoundException("Select an active member in this EDIR.");
+        const nextCommitteeId =
+          parsed.data.committeeId === undefined
+            ? current.committeeId
+            : parsed.data.committeeId || null;
+        if (
+          nextCommitteeId &&
+          nextCommitteeId !== current.committeeId &&
+          !(await tx.edirCommittee.findFirst({
+            where: {
+              tenantId,
+              edirWorkspaceId: workspace,
+              committeeId: nextCommitteeId,
+              status: "ACTIVE",
+            },
+            select: { committeeId: true },
+          }))
+        )
+          throw new NotFoundException("The selected committee is unavailable.");
+        const effectiveFrom = new Date(
+          `${parsed.data.effectiveFrom}T00:00:00.000Z`,
+        );
+        const overlapping = await tx.edirOfficeHolderAssignment.findFirst({
+          where: {
+            tenantId,
+            edirWorkspaceId: workspace,
+            officeHolderAssignmentId: { not: assignmentId },
+            officeCode: { equals: parsed.data.officeCode, mode: "insensitive" },
+            OR: [
+              { effectiveTo: null },
+              { effectiveTo: { gte: effectiveFrom } },
+            ],
+          },
+        });
+        if (overlapping)
+          throw new ConflictException(
+            "This office already has an assignment during that period. End the current assignment first.",
+          );
+        await tx.edirOfficeHolderAssignment.update({
+          where: { officeHolderAssignmentId: assignmentId },
+          data: {
+            committeeId: nextCommitteeId,
+            officeCode: parsed.data.officeCode,
+            edirMembershipId: nextMembershipId,
+            userId: membership ? householdAccountId(membership) : current.userId,
+            effectiveFrom,
+          },
+        });
+        await audit(
+          tx,
+          tenantId,
+          actor,
+          "EDIR_OFFICE_HOLDER",
+          assignmentId,
+          "EDIR_OFFICE_HOLDER_UPDATED",
+        );
+        return { assignmentId };
       },
     );
   }

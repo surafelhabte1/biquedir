@@ -2,10 +2,13 @@ import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { Text } from "@/src/components/ui/text";
 import { TextInput, textInputMode } from "@/src/components/ui/text-inputs";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { formatDate } from "@/src/components/edir/contributions/types";
+import { useTheme } from "react-native-paper";
+import { useTranslation } from "react-i18next";
+import { formatWeekdayDateTime } from "@/src/components/edir/contributions/types";
 import { DateField } from "./date-field";
+import { scale } from "react-native-size-matters";
 
 type DateTimeFieldProps = {
   label: string;
@@ -70,6 +73,19 @@ function dateTimeIsAfter(
   return Boolean(value && Date.parse(value) > timestamp);
 }
 
+function formatGregorianDate(value: string, language: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  const locale = language.startsWith("am")
+    ? "am-ET-u-ca-gregory"
+    : "en-US-u-ca-gregory";
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
 export function DateTimeField({
   label,
   value,
@@ -82,8 +98,16 @@ export function DateTimeField({
   timeZone,
   disabled = false,
 }: DateTimeFieldProps) {
+  const { i18n } = useTranslation();
+  const { colors } = useTheme();
   const [time, setTime] = useState(() => localTime(value, timeZone));
   const [date, setDate] = useState(() => localDate(value, timeZone));
+  useEffect(() => {
+    const nextDate = localDate(value, timeZone);
+    if (!nextDate) return;
+    setDate(nextDate);
+    setTime(localTime(value, timeZone));
+  }, [timeZone, value]);
   const serverNowTimestamp = useMemo(
     () => (serverNow ? Date.parse(serverNow) : Number.NaN),
     [serverNow],
@@ -98,15 +122,12 @@ export function DateTimeField({
     !dateTimeIsAfter(date, time, currentServerTime, timeZone);
 
   function suggestedTime(dateValue: string) {
-    if (
-      dateValue !== minDate ||
-      !Number.isFinite(currentServerTime)
-    ) {
+    if (dateValue !== minDate || !Number.isFinite(currentServerTime)) {
       return "09:00";
     }
 
     const nextMinute = new Date(
-      Math.ceil(currentServerTime / 60_000) * 60_000,
+      (Math.floor(currentServerTime / 60_000) + 1) * 60_000,
     );
     if (localDate(nextMinute.toISOString(), timeZone) !== dateValue) {
       return "23:59";
@@ -121,8 +142,7 @@ export function DateTimeField({
 
   function updateDate(nextDate: string) {
     const nextTime =
-      !minDate ||
-      dateTimeIsAfter(nextDate, time, currentServerTime, timeZone)
+      !minDate || dateTimeIsAfter(nextDate, time, currentServerTime, timeZone)
         ? time
         : suggestedTime(nextDate);
     setDate(nextDate);
@@ -132,14 +152,37 @@ export function DateTimeField({
 
   return (
     <View style={{ gap: 8 }}>
-      <DateField
-        label={label}
-        value={date}
-        displayValue={date ? formatDate(date) : undefined}
-        onChangeText={updateDate}
-        minDate={minDate}
-        disabled={disabled}
-      />
+      <View>
+        <DateField
+          label={label}
+          value={date}
+          displayValue={
+            date
+              ? formatGregorianDate(
+                  date,
+                  i18n.resolvedLanguage ?? i18n.language,
+                )
+              : undefined
+          }
+          onChangeText={updateDate}
+          minDate={minDate}
+          disabled={disabled}
+        />
+        {date ? (
+          <Text
+            disableTranslation
+            variant="bodySmall"
+            style={{
+              color: error || timeIsInPast ? colors.error : colors.error,
+              fontSize: scale(12),
+              fontWeight: "600",
+              marginTop: 4,
+            }}
+          >
+            = {formatWeekdayDateTime(localDateTime(date, time, timeZone))}
+          </Text>
+        ) : null}
+      </View>
       <TextInput
         label={translateKey(en.edir.datetimefieldtsx.time24HourHhMm)}
         value={time}
@@ -151,7 +194,9 @@ export function DateTimeField({
         errorMessage={
           errorMessage ??
           (timeIsInPast
-            ? translateKey(en.edir.datetimefieldtsx.chooseAFutureTimeOrSelectALaterDate)
+            ? translateKey(
+                en.edir.datetimefieldtsx.chooseAFutureTimeOrSelectALaterDate,
+              )
             : undefined)
         }
         maxLength={5}

@@ -115,12 +115,15 @@ export const MeetingSchedule = z.strictObject({
   meetingType: z.enum(["GENERAL_ASSEMBLY", "COMMITTEE", "SPECIAL", "OTHER"]),
   scheduledAt: z.iso.datetime({ offset: true }),
   location: optionalText(300),
-  agenda: optionalText(5000),
+  agenda: optionalText(20000),
   notifyMembers: z.boolean().default(true),
   membershipIds: z.array(z.uuid()).min(1).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
 });
 export const MeetingAddMembers = z.strictObject({
   membershipIds: z.array(z.uuid()).min(1, "Select at least one member to add.").max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
+});
+export const MeetingMembersUpdate = z.strictObject({
+  membershipIds: z.array(z.uuid()).max(20000).refine(ids => new Set(ids).size === ids.length, "Remove duplicate members from the selection."),
 });
 export const MeetingAttendance = z.strictObject({
   heldAt: z.iso.datetime({ offset: true }).optional(),
@@ -139,9 +142,17 @@ export const CommitteeCreate = z.strictObject({
   name: z.string().trim().min(2).max(200),
   effectiveFrom: z.iso.date(),
 });
+export const CommitteeUpdate = CommitteeCreate;
+export const CommitteeMembersUpdate = MeetingMembersUpdate;
 export const OfficeHolderAssign = z.strictObject({
   committeeId: z.uuid().optional(),
   membershipId: z.uuid(),
+  officeCode: z.string().trim().min(2).max(120),
+  effectiveFrom: z.iso.date(),
+});
+export const OfficeHolderUpdate = z.strictObject({
+  committeeId: z.union([z.literal(""), z.uuid()]).optional(),
+  membershipId: z.uuid().optional(),
   officeCode: z.string().trim().min(2).max(120),
   effectiveFrom: z.iso.date(),
 });

@@ -143,10 +143,20 @@ export class EdirController {
   closeMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string) {
     return this.governance.closeMeeting(fromNodeHeaders(req.headers), tenant, workspace, meetingId);
   }
+  @Patch(":workspaceId/meetings/:meetingId/cancel")
+  @Header("Cache-Control", "no-store")
+  cancelMeeting(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string) {
+    return this.governance.cancelMeeting(fromNodeHeaders(req.headers), tenant, workspace, meetingId);
+  }
   @Post(":workspaceId/meetings/:meetingId/members")
   @Header("Cache-Control", "no-store")
   addMeetingMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {
     return this.governance.addMeetingMembers(fromNodeHeaders(req.headers), tenant, workspace, meetingId, body);
+  }
+  @Patch(":workspaceId/meetings/:meetingId/members")
+  @Header("Cache-Control", "no-store")
+  updateMeetingMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("meetingId") meetingId: string, @Body() body: unknown) {
+    return this.governance.updateMeetingMembers(fromNodeHeaders(req.headers), tenant, workspace, meetingId, body);
   }
   @Post(":workspaceId/meetings/:meetingId/attendance")
   @Header("Cache-Control", "no-store")
@@ -163,15 +173,45 @@ export class EdirController {
   governanceDecision(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.governance.createDecision(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
+  @Delete(":workspaceId/governance/decisions/:decisionId")
+  @Header("Cache-Control", "no-store")
+  deleteGovernanceDecision(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("decisionId") decisionId: string) {
+    return this.governance.deleteDecision(fromNodeHeaders(req.headers), tenant, workspace, decisionId);
+  }
   @Post(":workspaceId/governance/committees")
   @Header("Cache-Control", "no-store")
   governanceCommittee(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.governance.createCommittee(fromNodeHeaders(req.headers), tenant, workspace, body);
   }
+  @Patch(":workspaceId/governance/committees/:committeeId")
+  @Header("Cache-Control", "no-store")
+  updateGovernanceCommittee(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("committeeId") committeeId: string, @Body() body: unknown) {
+    return this.governance.updateCommittee(fromNodeHeaders(req.headers), tenant, workspace, committeeId, body);
+  }
+  @Get(":workspaceId/governance/committees/:committeeId")
+  @Header("Cache-Control", "no-store")
+  governanceCommitteeDetails(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("committeeId") committeeId: string) {
+    return this.governance.committeeDetails(fromNodeHeaders(req.headers), tenant, workspace, committeeId);
+  }
+  @Patch(":workspaceId/governance/committees/:committeeId/members")
+  @Header("Cache-Control", "no-store")
+  updateGovernanceCommitteeMembers(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("committeeId") committeeId: string, @Body() body: unknown) {
+    return this.governance.updateCommitteeMembers(fromNodeHeaders(req.headers), tenant, workspace, committeeId, body);
+  }
+  @Delete(":workspaceId/governance/committees/:committeeId")
+  @Header("Cache-Control", "no-store")
+  deleteGovernanceCommittee(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("committeeId") committeeId: string) {
+    return this.governance.deleteCommittee(fromNodeHeaders(req.headers), tenant, workspace, committeeId);
+  }
   @Post(":workspaceId/governance/office-holders")
   @Header("Cache-Control", "no-store")
   governanceOfficeHolder(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Body() body: unknown) {
     return this.governance.assignOfficeHolder(fromNodeHeaders(req.headers), tenant, workspace, body);
+  }
+  @Patch(":workspaceId/governance/office-holders/:assignmentId")
+  @Header("Cache-Control", "no-store")
+  updateGovernanceOfficeHolder(@Req() req: Request, @Param("tenantId") tenant: string, @Param("workspaceId") workspace: string, @Param("assignmentId") assignmentId: string, @Body() body: unknown) {
+    return this.governance.updateOfficeHolder(fromNodeHeaders(req.headers), tenant, workspace, assignmentId, body);
   }
   @Patch(":workspaceId/governance/office-holders/:assignmentId/end")
   @Header("Cache-Control", "no-store")

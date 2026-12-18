@@ -37,6 +37,7 @@ import en from "@/i18n/locales/en.json";
 import { translateKey } from "@/i18n/translationUtil";
 import { CollectionFilters } from "./collection-filters";
 import { CollectionSubscriptionInstallmentForm } from "./collection-subscription-installment-form";
+import { scale } from "react-native-size-matters";
 
 export type CollectionAddRoundAction = {
   onPress: () => void;
@@ -600,7 +601,7 @@ const componentStyles = StyleSheet.create({
     borderRadius: 999,
   },
   currentBadgeText: {
-    fontSize: 10,
+    fontSize: scale(10),
     fontFamily: "PlusJakartaSansSemiBold",
   },
   progressSummary: {

@@ -20,6 +20,7 @@ import { useTheme } from "react-native-paper";
 import { Index as TouchableOpacity } from "@/src/components/ui/touchable-opacity";
 import { Text } from "@/src/components/ui/text";
 import { copyEqubBankAccountNumber } from "./bank-account-utils";
+import { scale } from "react-native-size-matters";
 
 export function GeneralSettingsCard({
   profile,
@@ -31,8 +32,7 @@ export function GeneralSettingsCard({
   onEdit?: () => void;
 }) {
   const { colors } = useTheme();
-  const activeOfficerRoles =
-    profile.officerRoles ?? cycleOfficerRoles ?? [];
+  const activeOfficerRoles = profile.officerRoles ?? cycleOfficerRoles ?? [];
   const rows: { label: string; value?: string }[] = [
     {
       label: translateKey(en.equb.historyscreentsx.savingPerRound),
@@ -143,12 +143,15 @@ export function GeneralSettingsCard({
               >
                 {account.bankName}
               </Text>
-              <Text disableTranslation style={{ color: colors.onSurfaceVariant }}>
+              <Text
+                disableTranslation
+                style={{ color: colors.onSurfaceVariant }}
+              >
                 {account.accountNumber}
               </Text>
               <Text
                 disableTranslation
-                style={{ color: colors.onSurfaceVariant, fontSize: 11 }}
+                style={{ color: colors.onSurfaceVariant, fontSize: scale(11) }}
               >
                 {translateKey(
                   account.isActive
@@ -159,9 +162,7 @@ export function GeneralSettingsCard({
             </View>
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel={translateKey(
-                en.equb.setup.copyAccountNumber,
-              )}
+              accessibilityLabel={translateKey(en.equb.setup.copyAccountNumber)}
               onPress={() =>
                 void copyEqubBankAccountNumber(account.accountNumber)
               }

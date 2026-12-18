@@ -11,6 +11,7 @@ import { useTheme } from "react-native-paper";
 import { Text } from "@/src/components/ui/text";
 import { translateKey } from "@/i18n/translationUtil";
 import en from "@/i18n/locales/en.json";
+import { scale } from "react-native-size-matters";
 
 export default function EqubMembersRoute() {
   const { colors } = useTheme();
@@ -48,7 +49,7 @@ export default function EqubMembersRoute() {
             <Text
               style={{
                 color: colors.onSurfaceVariant,
-                fontSize: 12,
+                fontSize: scale(12),
                 textAlign: "center",
               }}
             >

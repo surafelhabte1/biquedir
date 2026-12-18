@@ -571,9 +571,12 @@ export type SearchableFilterListScreenProps<TItem extends SearchableListItem> =
     ) => void;
     renderItem?: (item: TItem) => ReactNode;
     headerActions?: ReactNode;
+    toolbarActions?: ReactNode;
+    embedded?: boolean;
   };
 
 export function SearchableFilterListScreen<TItem extends SearchableListItem>({
+  embedded = false,
   items,
   totalCount,
   page,
@@ -625,6 +628,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   onSingleSelectFilterGroupsChange,
   renderItem,
   headerActions,
+  toolbarActions,
 }: SearchableFilterListScreenProps<TItem>) {
   const { colors } = useTheme();
   const openBottomSheet = useBottomSheetStore((state) => state.openBottomSheet);
@@ -1002,6 +1006,7 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
             <View style={{ flex: 1 }}>{searchField}</View>
             {filterButton}
           </View>
+          {toolbarActions}
         </View>
       ) : null}
     </View>
@@ -1017,10 +1022,15 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
   );
 
   return (
-    <View className="flex-1">
+    <View className={embedded ? undefined : "flex-1"}>
       {searchOptions}
+      {!collapsible && toolbarActions ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+          {toolbarActions}
+        </View>
+      ) : null}
 
-      <View className="flex-1">
+      <View className={embedded ? undefined : "flex-1"}>
         {showInitialPrompt ? (
           <EmptyListState
             icon={searchPromptIcon}
@@ -1058,6 +1068,29 @@ export function SearchableFilterListScreen<TItem extends SearchableListItem>({
                 className="mb-0"
               />
             ) : null}
+          </View>
+        ) : embedded ? (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 24, gap: 8 }}>
+            {visibleItems.length ? visibleItems.map((item) => (
+              <View key={item.id}>
+                {renderItem ? renderItem(item) : (
+                  <WorkspaceMemberCard
+                    name={item.name ?? ""}
+                    tenantId={item.tenantId}
+                    avatarUri={item.avatarUri}
+                    details={item.details ?? ""}
+                    status={item.status ?? ""}
+                    onPress={item.onPress}
+                  />
+                )}
+              </View>
+            )) : (
+              <EmptyListState
+                title={emptyTitle}
+                description={listTotalCount || appliedSearch || filterValue !== allFilterValue
+                  ? noResultsMessage : emptyMessage}
+              />
+            )}
           </View>
         ) : (
           <FlatList

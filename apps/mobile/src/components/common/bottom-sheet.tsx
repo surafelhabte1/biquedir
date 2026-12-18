@@ -105,7 +105,6 @@ const SheetBody = ({
 };
 
 export const Index = () => {
-  const open = useBottomSheetStore((state) => state.openBottomSheet);
   const props = useBottomSheetStore((state) => state.bottomSheetProps);
   const close = useBottomSheetStore((state) => state.closeBottomSheet);
 
@@ -123,8 +122,8 @@ export const Index = () => {
   const autoSize = props.fitToContents === true || props.snapPoints === "auto";
 
   const snapPoints = useMemo(() => {
-    if (props.snapPoints === "auto") return ["100%"];
-    return props.snapPoints ?? (props.fitToContents ? ["100%"] : ["40%"]);
+    if (props.snapPoints === "auto") return undefined;
+    return props.snapPoints ?? (props.fitToContents ? undefined : ["40%"]);
   }, [props.fitToContents, props.snapPoints]);
 
   const handleClose = useCallback(() => {
@@ -151,7 +150,7 @@ export const Index = () => {
       containerStyle={props.containerStyle}
       showCloseIcon={props?.showCloseIcon}
       onClose={() => bottomSheetRef.current?.close()}
-      fillAvailableHeight={props.scrollableContent === false}
+      fillAvailableHeight={!autoSize && props.scrollableContent === false}
     >
       {props.children}
     </SheetBody>
@@ -188,7 +187,7 @@ export const Index = () => {
         // breaking BottomSheetScrollView's scrolling. Must be explicitly
         // false unless a caller opts into automatic sizing.
         enableDynamicSizing={autoSize}
-        maxDynamicContentSize={autoSize ? windowHeight : undefined}
+        maxDynamicContentSize={autoSize ? windowHeight * 0.9 : undefined}
         enablePanDownToClose
         onClose={handleClose}
         backdropComponent={renderBackdrop}
@@ -205,7 +204,7 @@ export const Index = () => {
         }}
       >
         {props.scrollableContent === false ? (
-          <BottomSheetView style={styles.fillAvailableHeight}>
+          <BottomSheetView style={!autoSize && styles.fillAvailableHeight}>
             {sheetBody}
           </BottomSheetView>
         ) : (
